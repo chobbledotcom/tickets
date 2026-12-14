@@ -3,26 +3,35 @@ import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { recordFacts, recordPanel } from "#test/blackbox/record-pages.ts";
-import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
+import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   choicesOffered,
   rowsOnList,
 } from "#test/specs/support/form-controls/reading.ts";
+import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const stockRowCells = (row: HTMLTableRowElement) =>
   Array.from(row.children, (cell) => cell.textContent);
 
+const stockListRow = async (world: TicketsWorld, name: string) => {
+  const browser = await openWarehouse(world);
+  const row = requireValue(
+    rowsOnList(browser.page, /\/admin\/stock\/items\/(\d+)/).find(
+      (entry) => entry.name === name,
+    ),
+    `The stock list does not show ${name}`,
+  );
+  return stockRowCells(row.element);
+};
+
 const createWarehouseBin = async (
   world: TicketsWorld,
   name: string,
   extra: Record<string, string> = {},
 ) => {
-  const browser = await adminBrowser(world);
-  await browser.clickLink("Warehouse");
-  await browser.clickLink("Locations");
-  await browser.clickLink("Add location");
+  const browser = await openWarehouse(world, "Locations", "Add location");
   await browser.submitForm(
     { code: name, kind: "bin", name, ...extra },
     "Create location",
@@ -48,9 +57,7 @@ const addStockInWarehouse = async (
   fields: Record<string, string>,
   pool?: string,
 ) => {
-  const browser = await adminBrowser(world);
-  await browser.clickLink("Warehouse");
-  await browser.clickLink("Add stock");
+  const browser = await openWarehouse(world, "Add stock");
   const keys = pool ? ["locationId", "poolId"] : ["locationId"];
   const selected = browser.selectForm("Create stock item", keys);
   await browser.sendSelectedForm(selected, {
@@ -88,15 +95,7 @@ Then(
     sku: string,
     location: string,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    const row = requireValue(
-      rowsOnList(browser.page, /\/admin\/stock\/items\/(\d+)/).find(
-        (entry) => entry.name === name,
-      ),
-      `The stock list does not show ${name}`,
-    );
-    expect(stockRowCells(row.element)).toEqual(
+    expect(await stockListRow(this, name)).toEqual(
       expect.arrayContaining([sku, location, "—"]),
     );
   },
@@ -105,10 +104,7 @@ Then(
 When(
   "the owner tries to retire the location {string}",
   async function (this: TicketsWorld, name: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Locations");
-    await browser.clickLink(name);
+    const browser = await openWarehouse(this, "Locations", name);
     await browser.submitForm({}, "Retire");
   },
 );
@@ -127,9 +123,7 @@ Then(
 When(
   "the owner changes the status of {string} with {string}",
   async function (this: TicketsWorld, name: string, button: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(name);
+    const browser = await openWarehouse(this, name);
     await browser.submitForm({}, button);
   },
 );
@@ -140,9 +134,7 @@ const attachAccessory = async (
   parentName: string,
   extra: Record<string, string> = {},
 ) => {
-  const browser = await adminBrowser(world);
-  await browser.clickLink("Warehouse");
-  await browser.clickLink(parentName);
+  const browser = await openWarehouse(world, parentName);
   const selected = browser.selectForm("Attach accessory", ["accessoryItemId"]);
   const choice = requireValue(
     choicesOffered(selected.form, "accessoryItemId").find(({ label }) =>
@@ -180,9 +172,7 @@ Then(
     accessoryName: string,
     expected: DataTable,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(accessoryName);
+    const browser = await openWarehouse(this, accessoryName);
     const table = recordPanel(browser.page, t("stock.kit.parents_heading"));
     const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
     expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
@@ -203,8 +193,7 @@ Then(
 Given(
   "the owner adds a listing named {string}",
   async function (this: TicketsWorld, name: string) {
-    const browser = await adminBrowser(this);
-    await browser.visit("/admin/listing/new");
+    const browser = await openAdminPage(this, "/admin/listing/new");
     await browser.clickLink(t("listings_table.listing_type_picker_custom"));
     await browser.submitForm(
       { maxAttendees: "10", maxQuantity: "1", name, unitPrice: "0" },
@@ -231,17 +220,14 @@ Given(
   },
 );
 
-const linkStockToListing = (pool: boolean) =>
+const linkStockToListing = (...links: string[]) =>
   async function (
     this: TicketsWorld,
     name: string,
     listing: string,
     quantityRequired: string,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    if (pool) await browser.clickLink("Pools");
-    await browser.clickLink(name);
+    const browser = await openWarehouse(this, ...links, name);
     const selected = browser.selectForm("Link listing", ["listingId"]);
     await browser.sendSelectedForm(selected, {
       listingId: selectedChoice(selected.form, "listingId", listing),
@@ -251,34 +237,25 @@ const linkStockToListing = (pool: boolean) =>
 
 When(
   "the owner links {string} to listing {string} with needed quantity {string}",
-  linkStockToListing(false),
+  linkStockToListing(),
 );
 
 Given(
   "the owner links pool {string} to listing {string} with needed quantity {string}",
-  linkStockToListing(true),
+  linkStockToListing("Pools"),
 );
 
 Then(
   "the stock list shows {string} linked to {string}",
   async function (this: TicketsWorld, itemName: string, listingsText: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    const row = requireValue(
-      rowsOnList(browser.page, /\/admin\/stock\/items\/(\d+)/).find(
-        (entry) => entry.name === itemName,
-      ),
-      `The stock list does not show ${itemName}`,
-    );
-    expect(stockRowCells(row.element)).toContain(listingsText);
+    expect(await stockListRow(this, itemName)).toContain(listingsText);
   },
 );
 
 Then(
   "{string} cannot be deleted while stock is linked to it",
   async function (this: TicketsWorld, listingName: string) {
-    const browser = await adminBrowser(this);
-    await browser.visit("/admin");
+    const browser = await openAdminPage(this, "/admin");
     await browser.clickLink(listingName);
     await browser.clickLink("Actions");
     await browser.clickLink("Delete");
@@ -311,8 +288,7 @@ When(
 When(
   "the owner filters the stock list by kit state {string}",
   async function (this: TicketsWorld, label: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
+    const browser = await openWarehouse(this);
     const choice = requireValue(
       choicesOffered(browser.currentHtml, "kit_state").find(
         (entry) => entry.label === label,
@@ -340,8 +316,7 @@ Then(
 When(
   "the owner turns on reserved items counting as ready in Warehouse settings",
   async function (this: TicketsWorld) {
-    const browser = await adminBrowser(this);
-    await browser.visit("/admin/settings/warehouse");
+    const browser = await openAdminPage(this, "/admin/settings/warehouse");
     await browser.submitForm({ warehouseReservedReady: "true" }, "Save");
   },
 );
@@ -354,9 +329,7 @@ Then(
     usageText: string,
     alertText: string,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Locations");
+    const browser = await openWarehouse(this, "Locations");
     const row = requireValue(
       rowsOnList(browser.currentHtml, /\/admin\/stock\/locations\/(\d+)/).find(
         (entry) => entry.name === name,

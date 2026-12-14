@@ -3,9 +3,11 @@
 import { logActivity } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
+import { equalIf, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { sql } from "#db/sql.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import {
   activeAllocationsForItemsOn,
@@ -44,6 +46,7 @@ export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
 export type AllocateStockInput =
   AllocationCoreFields<AllocationCreateStatus> & {
+    readonly attendeeId?: number;
     readonly idempotencyKey?: string | undefined;
     readonly includeKit?: boolean | undefined;
   };
@@ -68,32 +71,62 @@ export type AllocateStockError =
         | "item_missing";
     };
 
+// API keys cannot contain a colon. The root id keeps separate hires of
+// the same kit distinct even if the operator later changes its contents.
+const allocationKeys = ({
+  idempotencyKey: key,
+  includeKit,
+}: AllocateStockInput) => {
+  if (key === undefined) return null;
+  const kit = `kit:${key}`;
+  return { both: [key, kit], root: includeKit ? kit : key };
+};
+
+const accessoryKey = (rootId: number, itemId: number | "*") =>
+  `accessory:${rootId}:${itemId}`;
+
+const replayAccessoriesOn = async (tx: TxScope, root: StockAllocation) => {
+  const pattern = accessoryKey(root.id, "*");
+  const rows = from(allocTable)
+    .where({ listingAttendeeId: root.listingAttendeeId })
+    .where((row) => valued<boolean>(sql`${row.idempotencyKey} GLOB ${pattern}`))
+    .sortedBy("id")
+    .everyColumn();
+  return resultRows(await tx.execute(rows));
+};
+
 const checkIdempotentReplayOn = async (
   tx: TxScope,
   input: AllocateStockInput,
+  keys: ReturnType<typeof allocationKeys>,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError> | null> => {
-  if (input.idempotencyKey === undefined) return null;
+  if (keys === null) return null;
   const prior = await firstRowOn(
     tx,
-    from(allocTable)
-      .where({ idempotencyKey: input.idempotencyKey })
-      .everyColumn(),
+    from(allocTable).where({ idempotencyKey: keys.both }).everyColumn(),
   );
   if (prior === undefined) return null;
-  return allocationReplayMatches(prior, input)
-    ? okResult({
-        accessoryAllocations: [],
-        allocation: prior,
-        replayed: true,
-      })
-    : errorResult({ code: "idempotency_conflict" });
+  if (
+    prior.idempotencyKey !== keys.root ||
+    !allocationReplayMatches(prior, input)
+  ) {
+    return errorResult({ code: "idempotency_conflict" });
+  }
+  return okResult({
+    accessoryAllocations: input.includeKit
+      ? await replayAccessoriesOn(tx, prior)
+      : [],
+    allocation: prior,
+    replayed: true,
+  });
 };
 
-const loadTargetBookingOn = async (tx: TxScope, listingAttendeeId: number) => {
+const loadTargetBookingOn = async (tx: TxScope, input: AllocateStockInput) => {
   const booking = await firstRowOn(
     tx,
     customerBookingRows()
-      .where({ id: listingAttendeeId })
+      .where({ id: input.listingAttendeeId })
+      .where((line) => equalIf(line.attendeeId, input.attendeeId))
       .select(customerBookingFields),
   );
   if (booking === undefined) {
@@ -138,13 +171,14 @@ const insertPlannedRowOn = async (
   itemsById: ReadonlyMap<number, LiveAllocationItem>,
   input: AllocateStockInput,
   now: string,
+  idempotencyKey: string | null,
 ): Promise<StockAllocation> => {
   const item = requiredMapValue(itemsById, entry.itemId);
   const allocation = await writtenRowOn(
     tx,
     await allocRecords.insertStatement({
       created: now,
-      idempotencyKey: entry.isAccessory ? null : (input.idempotencyKey ?? null),
+      idempotencyKey,
       listingAttendeeId: input.listingAttendeeId,
       quantity: entry.quantity,
       revision: 1,
@@ -210,13 +244,11 @@ export const allocateStockToBooking = (
   input: AllocateStockInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
   withTransaction(async (tx) => {
-    const replay = await checkIdempotentReplayOn(tx, input);
+    const keys = allocationKeys(input);
+    const replay = await checkIdempotentReplayOn(tx, input, keys);
     if (replay !== null) return replay;
 
-    const bookingResult = await loadTargetBookingOn(
-      tx,
-      input.listingAttendeeId,
-    );
+    const bookingResult = await loadTargetBookingOn(tx, input);
     if (!bookingResult.ok) return bookingResult;
     const booking = bookingResult.value;
 
@@ -242,14 +274,18 @@ export const allocateStockToBooking = (
     const { itemsById, rootItem } = validated.value;
 
     const now = nowIso();
-    const inserted = await mapSequential((entry: PlannedAllocationItem) =>
-      insertPlannedRowOn(tx, entry, itemsById, input, now),
-    )(planned);
-    const [rootAllocation, ...accessoryAllocations] = inserted;
-    const savedRoot = requireValue(
-      rootAllocation,
-      "Root allocation missing after insert",
-    );
+    const insert = (entry: PlannedAllocationItem, key: string | null) =>
+      insertPlannedRowOn(tx, entry, itemsById, input, now, key);
+    const [root, ...accessories] = planned;
+    const rootEntry = requireValue(root, "The allocation plan has no root");
+    const savedRoot = await insert(rootEntry, keys?.root ?? null);
+    const accessoryAllocations = await mapSequential(
+      (entry: PlannedAllocationItem) =>
+        insert(
+          entry,
+          keys === null ? null : accessoryKey(savedRoot.id, entry.itemId),
+        ),
+    )(accessories);
     await logActivity(
       `${STOCK_ALLOCATION_ACTIVITY_NAME} '${rootItem.sku}' (${input.status}, qty ${input.quantity}) on '${booking.listingName}'`,
       booking.listingId,

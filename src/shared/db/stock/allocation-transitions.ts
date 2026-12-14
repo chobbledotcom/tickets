@@ -5,8 +5,7 @@
 
 import { pick } from "@std/collections";
 import { logActivity } from "#db/activity-log.ts";
-import { type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchOn } from "#db/read.ts";
+import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -25,7 +24,7 @@ import {
   sameRevisionAndStatus,
   writtenRowOn,
 } from "#db/stock/revision-writes.ts";
-import { byId, mapSequential, requiredMapValue, sumOf } from "#fp";
+import { byId, mapSequential, requiredMapValue, sumByKey } from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
 import {
@@ -51,6 +50,7 @@ import {
   STOCK_ALLOCATION_ACTIVITY_NAME,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
+import type { StoredStatus } from "#shared/stock/status-machine.ts";
 import {
   type DateString,
   parseDateStringOrThrow,
@@ -83,12 +83,7 @@ export type TransitionAllocationsError = {
 };
 
 const deliveryOwnsBookingOnDate = (
-  line: {
-    readonly endAgentId: number | null;
-    readonly endAt: string | null;
-    readonly startAgentId: number | null;
-    readonly startAt: string | null;
-  },
+  line: StoredTransitionTarget,
   scope: DeliveryTransitionScope,
 ): boolean => {
   const startMatches =
@@ -195,58 +190,33 @@ const syncItemAfterTransitionOn = (
   return syncBulkLossAfterTransitionOn(tx, ctx);
 };
 
-type StoredTransitionTarget = {
-  readonly attendeeId: number;
-  readonly created: string;
-  readonly endAgentId: number | null;
-  readonly endAt: string | null;
-  readonly id: number;
-  readonly listingAttendeeId: number;
-  readonly listingId: number;
-  readonly quantity: number;
-  readonly revision: number;
-  readonly startAgentId: number | null;
-  readonly startAt: string | null;
-  readonly status: StockAllocation["status"];
-  readonly stockItemId: number;
-};
+type StoredTransitionTarget = Awaited<
+  ReturnType<typeof loadTransitionTargetsOn>
+>[number];
 
 type ValidTransitionTarget = {
-  readonly next: {
-    readonly revision: number;
-    readonly status: StockAllocation["status"];
-  };
+  readonly next: StoredStatus<StockAllocation["status"]>;
   readonly stored: StoredTransitionTarget;
 };
 
 const loadTransitionTargetsOn = async (
   tx: TxScope,
   targetIds: readonly number[],
-): Promise<StoredTransitionTarget[]> => {
-  const [rows] = await readBatchOn(tx, [
-    from(allocTable, { listingAttendee: {} })
-      .where((alloc) => among(alloc.id, targetIds))
-      .select((alloc) => ({
-        ...pick(alloc, [
-          "created",
-          "id",
-          "listingAttendeeId",
-          "quantity",
-          "revision",
-          "status",
-          "stockItemId",
-        ]),
-        ...pick(alloc.listingAttendee, [
-          "attendeeId",
-          "endAgentId",
-          "endAt",
-          "listingId",
-          "startAgentId",
-          "startAt",
-        ]),
-      })),
-  ]);
-  return rows;
+) => {
+  const query = from(allocTable, { listingAttendee: {} })
+    .where((alloc) => among(alloc.id, targetIds))
+    .select((alloc) => ({
+      ...pick(alloc, ["id", "quantity", "revision", "status", "stockItemId"]),
+      ...pick(alloc.listingAttendee, [
+        "attendeeId",
+        "endAgentId",
+        "endAt",
+        "listingId",
+        "startAgentId",
+        "startAt",
+      ]),
+    }));
+  return resultRows(await tx.execute(query));
 };
 
 const planOneTarget = (
@@ -269,17 +239,18 @@ const planOneTarget = (
   return plan.ok ? okResult({ next: plan.value, stored }) : plan;
 };
 
-const groupQuantityOf = sumOf(
-  (entry: ValidTransitionTarget) => entry.stored.quantity,
+const transitionQuantitiesByItem = sumByKey(
+  (target: ValidTransitionTarget) => target.stored.stockItemId,
+  (target) => target.stored.quantity,
 );
 
 const checkOutRefusalOrNull = (
-  targetsByItem: ReadonlyMap<number, readonly ValidTransitionTarget[]>,
+  quantitiesByItem: ReadonlyMap<number, number>,
   state: AllocationLiveState,
 ): StockAllocationFailure | null => {
-  for (const [itemId, group] of targetsByItem.entries()) {
+  for (const [itemId, allocationQuantity] of quantitiesByItem) {
     const refusal = checkOutTransitionRefusal({
-      allocationQuantity: groupQuantityOf(group),
+      allocationQuantity,
       existingActive: requiredMapValue(state.activeByItem, itemId),
       item: requiredMapValue(state.itemsById, itemId),
     });
@@ -288,10 +259,6 @@ const checkOutRefusalOrNull = (
   return null;
 };
 
-const hasDuplicateTargets = (
-  targets: readonly AllocationTransitionTarget[],
-): boolean => new Set(targets.map((target) => target.id)).size < targets.length;
-
 /** Transition one or many stock allocations through `STOCK_ALLOCATION_MACHINE`
  *  atomically inside one write transaction. Validates all targets before
  *  writing any row. */
@@ -299,9 +266,10 @@ export const transitionStockAllocations = (
   input: TransitionAllocationsInput,
 ): Promise<Result<TransitionAllocationsSuccess, TransitionAllocationsError>> =>
   withTransaction(async (tx) => {
-    if (hasDuplicateTargets(input.targets))
-      return errorResult({ code: "stale" });
     const targetIds = input.targets.map((target) => target.id);
+    const transitioningIds = new Set(targetIds);
+    if (transitioningIds.size < targetIds.length)
+      return errorResult({ code: "stale" });
     const storedById = byId(await loadTransitionTargetsOn(tx, targetIds));
     const planned = input.targets.map((target) =>
       planOneTarget(target, storedById, input),
@@ -312,19 +280,16 @@ export const transitionStockAllocations = (
     }
     const validTargets = planned.map((entry) => requireSuccess(entry));
 
-    const itemIds = [...new Set(validTargets.map((t) => t.stored.stockItemId))];
+    const quantitiesByItem = transitionQuantitiesByItem(validTargets);
+    const itemIds = [...quantitiesByItem.keys()];
     const itemsById = await readAllocationItemsOn(tx, itemIds);
     const activeByItem = await activeAllocationsForItemsOn(
       tx,
       itemIds,
       settingsRead.timezone,
     );
-    const targetsByItem = Map.groupBy(
-      validTargets,
-      (target) => target.stored.stockItemId,
-    );
     if (input.event === "check_out") {
-      const refusal = checkOutRefusalOrNull(targetsByItem, {
+      const refusal = checkOutRefusalOrNull(quantitiesByItem, {
         activeByItem,
         itemsById,
       });
@@ -345,25 +310,19 @@ export const transitionStockAllocations = (
         ),
     )(validTargets);
 
-    const transitioningIds = new Set(targetIds);
-    const warningGroups = await mapSequential(
-      async ([itemId, group]: readonly [
-        number,
-        readonly ValidTransitionTarget[],
-      ]) => {
-        const item = requiredMapValue(itemsById, itemId);
-        const existingActive = requiredMapValue(activeByItem, itemId);
-        const remainingActive =
-          input.event === "check_out"
-            ? existingActive
-            : existingActive.filter((row) => !transitioningIds.has(row.id));
-        return syncItemAfterTransitionOn(tx, input.event, {
-          item,
-          remainingActive,
-          totalQuantity: groupQuantityOf(group),
-        });
-      },
-    )([...targetsByItem.entries()]);
+    const warningGroups = await mapSequential((itemId: number) => {
+      const item = requiredMapValue(itemsById, itemId);
+      const existingActive = requiredMapValue(activeByItem, itemId);
+      const remainingActive =
+        input.event === "check_out"
+          ? existingActive
+          : existingActive.filter((row) => !transitioningIds.has(row.id));
+      return syncItemAfterTransitionOn(tx, input.event, {
+        item,
+        remainingActive,
+        totalQuantity: requiredMapValue(quantitiesByItem, itemId),
+      });
+    })(itemIds);
 
     const firstTarget = validTargets[0];
     if (firstTarget !== undefined) {

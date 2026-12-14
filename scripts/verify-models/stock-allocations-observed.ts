@@ -19,7 +19,11 @@ import {
   addLocation,
   itemForm,
 } from "#scripts/verify-models/stock-fixtures.ts";
-import { observeLinkTrail } from "#scripts/verify-models/stock-link-model.ts";
+import {
+  findLinkPair,
+  observeLinkTrail,
+} from "#scripts/verify-models/stock-link-model.ts";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   errorResult,
@@ -69,15 +73,7 @@ const prepare = async () => {
   const slug = "hire-tent";
   const listing = await createListing({
     ...testListingInput({
-      bookableDays: [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday",
-      ],
+      bookableDays: [...VALID_DAY_NAMES],
       customisableDays: true,
       durationDays: 3,
       listingType: "daily",
@@ -133,22 +129,7 @@ const activeAllocationsQuery = () =>
     "stockItemId",
   );
 
-const findActiveSlot = <
-  Row extends {
-    readonly listingAttendeeId: number;
-    readonly stockItemId: number;
-  },
->(
-  rows: readonly Row[],
-  fixture: Fixture,
-  itemId: number,
-  slot: AllocSlotId,
-): Row | undefined =>
-  rows.find(
-    (row) =>
-      row.stockItemId === itemId &&
-      row.listingAttendeeId === fixture.slots[slot],
-  );
+const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
 const stored = async (fixture: Fixture) => {
   const [items, allocs] = await readBatchPrimary([
@@ -164,7 +145,8 @@ const stored = async (fixture: Fixture) => {
     "Missing bulk item",
   );
   const slotStatus = (itemId: number, slot: AllocSlotId): string =>
-    findActiveSlot(allocs, fixture, itemId, slot)?.status ?? "none";
+    findLinkPair(allocs, ...ALLOCATION_KEYS, itemId, fixture.slots[slot])
+      ?.status ?? "none";
   return {
     revision: () => unitRow.revision,
     state: {
@@ -184,15 +166,6 @@ const toCodeResult = <Value>(
   result: Result<Value, { readonly code: string }>,
 ): Result<Value, string> =>
   result.ok ? okResult(result.value) : errorResult(result.error.code);
-
-const activeAllocationFor = async (
-  fixture: Fixture,
-  itemId: number,
-  slot: AllocSlotId,
-) => {
-  const [rows] = await readBatchPrimary([activeAllocationsQuery()]);
-  return findActiveSlot(rows, fixture, itemId, slot);
-};
 
 const ALLOCATION_EVENTS = {
   cancelAlloc: "cancel",
@@ -222,18 +195,20 @@ const send = async (
   }
   const [action, item, slot] = command;
   const itemId = item === 1 ? fixture.unitId : fixture.bulkId;
+  const listingAttendeeId = fixture.slots[slot];
   if (action === "reserve" || action === "checkoutNow") {
     return toCodeResult(
       await allocateStockToBooking({
-        listingAttendeeId: fixture.slots[slot],
+        listingAttendeeId,
         quantity: 1,
         status: action === "reserve" ? "reserved" : "checked_out",
         stockItemId: itemId,
       }),
     );
   }
+  const [rows] = await readBatchPrimary([activeAllocationsQuery()]);
   const active = requireValue(
-    await activeAllocationFor(fixture, itemId, slot),
+    findLinkPair(rows, ...ALLOCATION_KEYS, itemId, listingAttendeeId),
     "Missing active allocation",
   );
   return toCodeResult(

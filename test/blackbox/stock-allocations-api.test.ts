@@ -110,10 +110,8 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     expect(await room.list()).toEqual([hold]);
 
     await room.move(hold, "cancel");
-    const kit = await room.create(band, pa, {
-      include_kit: true,
-      status: "reserved",
-    });
+    const options = { idempotency_key: "kit-key-1", include_kit: true };
+    const kit = await room.create(band, pa, options);
     expect(kit.allocation.stock_item_id).toBe(pa.id);
     expect(
       kit.accessory_allocations
@@ -123,6 +121,48 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       [mic.id, 1],
       [cables.id, 2],
     ]);
+    await room.requireAccessory(pa, await room.unit("STAND-01"));
+    await room.reserve(band, cables);
+    expect(await room.create(band, pa, options, true)).toEqual({
+      ...kit,
+      replayed: true,
+    });
+    const changed = await room.request(band, pa, {
+      idempotency_key: options.idempotency_key,
+    });
+    expect(changed.status).toBe(409);
+    expect(changed.body).toMatchObject({ code: "idempotency_conflict" });
+    const rows = await room.list(
+      `?listing_attendee_id=${band.listingAttendeeId}`,
+    );
+    expect(rows).toHaveLength(4);
+    const next = await room.book("Band 3", SUN);
+    const unkeyed = await room.create(next, pa, { include_kit: true });
+    expect(unkeyed.accessory_allocations).toHaveLength(3);
+  });
+
+  it("distinguishes a kit request even when the kit is empty", async () => {
+    const room = await hire("Stand Hire");
+    const stand = await room.unit("STAND-02");
+    const a = await room.book("Stand A", SAT);
+    const b = await room.book("Stand B", SUN);
+    const options = { idempotency_key: "stand-key", include_kit: true };
+    const empty = await room.create(a, stand, options);
+    const clamp = await room.unit("CLAMP-01");
+    await room.requireAccessory(stand, clamp);
+    expect(await room.create(a, stand, options, true)).toEqual({
+      ...empty,
+      replayed: true,
+    });
+    const plain = { idempotency_key: "stand-key-2" };
+    await room.create(b, stand, plain);
+    const changed = await room.request(b, stand, {
+      ...plain,
+      include_kit: true,
+    });
+    expect(changed.status).toBe(409);
+    expect(changed.body).toMatchObject({ code: "idempotency_conflict" });
+    expect(await room.list(`?stock_item_id=${clamp.id}`)).toEqual([]);
   });
 
   it("replays only the same request and keeps the key out of every response", async () => {

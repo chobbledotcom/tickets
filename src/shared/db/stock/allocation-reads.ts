@@ -7,7 +7,6 @@ import { pick } from "@std/collections";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import {
-  among,
   type Condition,
   desc,
   equal,
@@ -16,12 +15,10 @@ import {
   inQuery,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import type { NodeOf, Out } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { RowsStatement } from "#db/sql.ts";
 import {
-  type AllocationWindowFields,
   activeAllocationsWithWindowsQuery,
   allocationWindowSelect,
   bookingLineBaseSelect,
@@ -33,20 +30,17 @@ import {
   stockItemsWithLocationsQuery,
 } from "#db/stock/listing-links.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
-import { byId, requiredMapValue, sumByKey, unique } from "#fp";
+import { byId, mapNotNullish, requiredMapValue, sumByKey, unique } from "#fp";
+import { sortedByString } from "#fp-strings";
 import {
   bookingWindowOf,
   peakOverlappingQuantity,
-  type StockBookingDates,
 } from "#shared/stock/allocations.ts";
-import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
-import type { ForecastResourceRow } from "#shared/stock/forecast.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
   isStockItemUsable,
   type StockAllocationStatus,
-  type StockItemStatus,
 } from "#shared/stock/machines.ts";
 
 const allocTable = tables.stock_allocations;
@@ -83,84 +77,49 @@ export const listStockAllocations = (
       .everyColumn(),
   );
 
-/** One active allocation summary for attendee tabs and run sheets. Uses only
- *  DB-key-sealed item and location fields (zero owner-key PII).
- *  @unread-fields dynamic-read: read by propertyColumns. */
-export type ActiveBookingAllocation = Pick<
-  StockAllocation,
-  | "id"
-  | "listingAttendeeId"
-  | "quantity"
-  | "revision"
-  | "status"
-  | "stockItemId"
-> & {
-  readonly itemName: string;
-  readonly itemStatus: StockItemStatus;
-  readonly locationPath: string;
-  readonly poolId: number | null;
-  readonly sku: string;
-};
+const bookingAllocations = () =>
+  from(allocTable, { listingAttendee: {}, stockItem: { location: {} } });
 
-type AllocationJoinNode = Node<
-  "stock_allocations",
-  {
-    listingAttendee: Record<never, never>;
-    stockItem: { location: Record<never, never> };
-  }
+type BookingAllocationRead = ReturnType<typeof bookingAllocations>;
+
+const bookingAllocationColumns = (alloc: NodeOf<BookingAllocationRead>) => ({
+  ...pick(alloc, [
+    "id",
+    "listingAttendeeId",
+    "quantity",
+    "revision",
+    "status",
+    "stockItemId",
+  ]),
+  itemName: alloc.stockItem.name,
+  itemStatus: alloc.stockItem.status,
+  locationPath: alloc.stockItem.location.path,
+  poolId: alloc.stockItem.poolId,
+  sku: alloc.stockItem.sku,
+});
+
+/** Attendee tabs and run sheets need no owner key. */
+export type ActiveBookingAllocation = Readonly<
+  Out<ReturnType<typeof bookingAllocationColumns>>
 >;
 
-type AllocationQueryOptions = {
-  readonly activeOnly: boolean;
-  readonly newestFirst?: boolean;
-};
-
-const bookingAllocationsQuery = (
-  filter: (alloc: AllocationJoinNode) => Condition,
-  options: AllocationQueryOptions,
-): RowsStatement<ActiveBookingAllocation> => {
-  const scoped = from(allocTable, {
-    listingAttendee: {},
-    stockItem: { location: {} },
-  }).where((alloc): readonly Condition[] => [
-    filter(alloc),
-    !options.activeOnly || among(alloc.status, ACTIVE_ALLOCATION_STATUSES),
-  ]);
-  const ordered = options.newestFirst
-    ? scoped.orderBy((alloc) => [desc(alloc.id)])
-    : scoped.sortedBy("id");
-  return ordered.select((alloc) => ({
-    ...pick(alloc, [
-      "id",
-      "listingAttendeeId",
-      "quantity",
-      "revision",
-      "status",
-      "stockItemId",
-    ]),
-    itemName: alloc.stockItem.name,
-    itemStatus: alloc.stockItem.status,
-    locationPath: alloc.stockItem.location.path,
-    poolId: alloc.stockItem.poolId,
-    sku: alloc.stockItem.sku,
-  }));
-};
-
-const attendeeAllocationsQuery = (
-  attendeeId: number,
-  options: AllocationQueryOptions,
-): RowsStatement<ActiveBookingAllocation> =>
-  bookingAllocationsQuery(
-    (alloc) => equal(alloc.listingAttendee.attendeeId, attendeeId),
-    options,
+const attendeeAllocations = (attendeeId: number) =>
+  bookingAllocations().where((alloc) =>
+    equal(alloc.listingAttendee.attendeeId, attendeeId),
   );
+
+const activeAllocationsQuery = (read: BookingAllocationRead) =>
+  read
+    .where({ status: ACTIVE_ALLOCATION_STATUSES })
+    .sortedBy("id")
+    .select(bookingAllocationColumns);
 
 /** Read active allocations for one attendee when the warehouse feature is enabled. */
 export const readAttendeeActiveAllocations = (
   attendeeId: number,
 ): Promise<ActiveBookingAllocation[]> =>
   settingsRead.features.warehouse
-    ? readRows(attendeeAllocationsQuery(attendeeId, { activeOnly: true }))
+    ? readRows(activeAllocationsQuery(attendeeAllocations(attendeeId)))
     : Promise.resolve([]);
 
 /** Active allocations for a specific list of `listing_attendees.id` rows on
@@ -169,35 +128,33 @@ export const activeAllocationsForBookingRowIds = async (
   listingAttendeeIds: readonly number[],
 ): Promise<ReadonlyMap<number, readonly ActiveBookingAllocation[]>> => {
   const rows = await readRows(
-    bookingAllocationsQuery(
-      (alloc) => among(alloc.listingAttendeeId, listingAttendeeIds),
-      { activeOnly: true },
+    activeAllocationsQuery(
+      bookingAllocations().where({ listingAttendeeId: listingAttendeeIds }),
     ),
   );
   return Map.groupBy(rows, (row) => row.listingAttendeeId);
 };
 
-/** One allocation row shown on `/admin/stock/items/:id` Overview.
- *  @unread-fields dynamic-read: revision is read via allocationActionsColumn. */
-export type ItemAllocationView = AllocationWindowFields & {
-  readonly attendeeId: number;
-  readonly attendeeName: string;
-  readonly listingName: string;
-  readonly revision: number;
-};
+const itemAllocationColumns = (
+  alloc: Parameters<typeof allocationWindowSelect>[0],
+) => ({
+  ...allocationWindowSelect(alloc),
+  attendeeId: alloc.listingAttendee.attendeeId,
+  listingName: alloc.listingAttendee.listing.name,
+  revision: alloc.revision,
+});
 
-/** Query statement for recent allocations of one stock item (active first). */
+export type ItemAllocationView = Readonly<
+  Out<ReturnType<typeof itemAllocationColumns>>
+> & { readonly attendeeName: string };
+
+/** The item Overview shows the 50 most recent allocations. */
 export const itemAllocationsQuery = (stockItemId: number) =>
   from(allocTable, { listingAttendee: { listing: {} } })
     .where({ stockItemId })
     .orderBy((alloc) => [desc(alloc.id)])
     .limit(50)
-    .select((alloc) => ({
-      ...allocationWindowSelect(alloc),
-      attendeeId: alloc.listingAttendee.attendeeId,
-      listingName: alloc.listingAttendee.listing.name,
-      revision: alloc.revision,
-    }));
+    .select(itemAllocationColumns);
 
 /** Decrypt each customer name once, after the query selects the visible rows. */
 export const withAllocationAttendeeNames = async <
@@ -214,50 +171,16 @@ export const withAllocationAttendeeNames = async <
   }));
 };
 
-/** Candidate stock item for the booking allocation picker, with live free
- *  quantity on that booking's date window. */
-export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
-  readonly freeQuantity: number;
-  readonly hasRequiredKit: boolean;
-  readonly locationPath: string;
-  readonly recommended: boolean;
-};
+export type AttendeeStockLineView = Awaited<
+  ReturnType<typeof loadAttendeeStockTabData>
+>[number];
 
-/** One requirement row (from a pool or a direct item link) for a booking line. */
-export type BookingStockRequirement = Pick<
-  ForecastResourceRow,
-  "id" | "kind" | "name" | "allocated"
-> & {
-  readonly required: number;
-};
-
-const agentNameOf = (
-  agentById: ReadonlyMap<number, { readonly name: string }>,
-  agentId: number | null,
-): string | null =>
-  agentId === null ? null : requiredMapValue(agentById, agentId).name;
-
-/** One real customer booking line on `/admin/attendees/:id/stock`. */
-export type AttendeeStockLineView = StockBookingDates & {
-  readonly allocations: readonly ActiveBookingAllocation[];
-  readonly candidates: readonly BookingPickerCandidate[];
-  readonly endAgentName: string | null;
-  readonly endDone: boolean;
-  readonly endTime: string;
-  readonly listingAttendeeId: number;
-  readonly listingName: string;
-  readonly quantity: number;
-  readonly requirements: readonly BookingStockRequirement[];
-  readonly startAgentName: string | null;
-  readonly startDone: boolean;
-  readonly startTime: string;
-};
+export type BookingPickerCandidate =
+  AttendeeStockLineView["candidates"][number];
 
 /** Load all booking lines, requirements, allocations, and date-filtered picker
  *  candidates for `/admin/attendees/:attendeeId/stock` in one primary batch. */
-export const loadAttendeeStockTabData = async (
-  attendeeId: number,
-): Promise<AttendeeStockLineView[]> => {
+export const loadAttendeeStockTabData = async (attendeeId: number) => {
   const [
     lines,
     allocs,
@@ -286,10 +209,9 @@ export const loadAttendeeStockTabData = async (
           "startTime",
         ]),
       })),
-    attendeeAllocationsQuery(attendeeId, {
-      activeOnly: false,
-      newestFirst: true,
-    }),
+    attendeeAllocations(attendeeId)
+      .orderBy((alloc) => [desc(alloc.id)])
+      .select(bookingAllocationColumns),
     stockItemsWithLocationsQuery(),
     activeAllocationsWithWindowsQuery(),
     ...stockCatalogLinkReads(),
@@ -300,6 +222,8 @@ export const loadAttendeeStockTabData = async (
   const poolById = byId(pools);
   const itemById = byId(allItems);
   const agentById = byId(agents);
+  const agentNameOf = (id: number | null) =>
+    id === null ? null : requiredMapValue(agentById, id).name;
   const poolLinksByListing = Map.groupBy(poolLinks, (link) => link.listingId);
   const itemLinksByListing = Map.groupBy(itemLinks, (link) => link.listingId);
   const allocsByLine = Map.groupBy(allocs, (alloc) => alloc.listingAttendeeId);
@@ -313,14 +237,15 @@ export const loadAttendeeStockTabData = async (
       .filter((link) => link.requiredInKit)
       .map((link) => link.parentItemId),
   );
-  const usableItems = allItems.filter((item) => isStockItemUsable(item));
+  type PickerItem = (typeof allItems)[number];
+  const usableItems = sortedByString((item: PickerItem) => item.sku)(
+    allItems.filter(isStockItemUsable),
+  );
 
   return lines.map((line) => {
     const window = bookingWindowOf(line, timezone);
     const lineAllocs = allocsByLine.get(line.id) ?? [];
-    const activeLineAllocs = lineAllocs.filter((alloc) =>
-      isAllocationActive(alloc),
-    );
+    const activeLineAllocs = lineAllocs.filter(isAllocationActive);
     const reqPools = poolLinksByListing.get(line.listingId) ?? [];
     const reqItems = itemLinksByListing.get(line.listingId) ?? [];
     const reqPoolIds = new Set(reqPools.map((link) => link.poolId));
@@ -333,7 +258,7 @@ export const loadAttendeeStockTabData = async (
       )(activeLineAllocs);
     const byPool = allocatedBy("poolId");
     const byItem = allocatedBy("stockItemId");
-    const requirements: BookingStockRequirement[] = [
+    const requirements = [
       ...reqPools.map((link) => ({
         allocated: byPool.get(link.poolId) ?? 0,
         id: link.poolId,
@@ -341,7 +266,7 @@ export const loadAttendeeStockTabData = async (
         name: requiredMapValue(poolById, link.poolId).name,
         required: line.quantity * link.quantityRequired,
       })),
-      ...reqItems.map((link): BookingStockRequirement => {
+      ...reqItems.map((link) => {
         const item = requiredMapValue(itemById, link.stockItemId);
         return {
           allocated: byItem.get(item.id) ?? 0,
@@ -353,40 +278,29 @@ export const loadAttendeeStockTabData = async (
       }),
     ];
 
-    const candidates: BookingPickerCandidate[] = usableItems
-      .flatMap((item): readonly BookingPickerCandidate[] => {
-        const { peak } = peakOverlappingQuantity(
-          activeIntervalsByItem.get(item.id) ?? [],
-          window,
-        );
-        const freeQuantity = Math.max(0, item.quantity - peak);
-        if (freeQuantity <= 0) return [];
-        const recommended =
-          reqItemIds.has(item.id) ||
-          (item.poolId !== null && reqPoolIds.has(item.poolId));
-        return [
-          {
-            ...pick(item, [
-              "id",
-              "locationPath",
-              "name",
-              "sku",
-              "status",
-              "trackingMode",
-            ]),
-            freeQuantity,
-            hasRequiredKit: itemsWithKit.has(item.id),
-            recommended,
-          },
-        ];
-      })
-      .toSorted((a, b) =>
-        a.recommended !== b.recommended
-          ? a.recommended
-            ? -1
-            : 1
-          : a.sku.localeCompare(b.sku),
+    const candidates = mapNotNullish((item: PickerItem) => {
+      const { peak } = peakOverlappingQuantity(
+        activeIntervalsByItem.get(item.id) ?? [],
+        window,
       );
+      const freeQuantity = item.quantity - peak;
+      if (freeQuantity <= 0) return null;
+      return {
+        ...pick(item, [
+          "id",
+          "locationPath",
+          "name",
+          "sku",
+          "status",
+          "trackingMode",
+        ]),
+        freeQuantity,
+        hasRequiredKit: itemsWithKit.has(item.id),
+        recommended:
+          reqItemIds.has(item.id) ||
+          (item.poolId !== null && reqPoolIds.has(item.poolId)),
+      } as const;
+    })(usableItems);
 
     return {
       ...pick(line, [
@@ -400,12 +314,12 @@ export const loadAttendeeStockTabData = async (
       ]),
       allocations: lineAllocs,
       candidates,
-      endAgentName: agentNameOf(agentById, line.endAgentId),
+      endAgentName: agentNameOf(line.endAgentId),
       endDone: line.endDone === 1,
       listingAttendeeId: line.id,
       requirements,
-      startAgentName: agentNameOf(agentById, line.startAgentId),
+      startAgentName: agentNameOf(line.startAgentId),
       startDone: line.startDone === 1,
-    };
+    } as const;
   });
 };

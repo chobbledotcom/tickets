@@ -13,10 +13,7 @@ import {
   kitMembersOf,
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
-import {
-  itemActiveAllocationRowsQuery,
-  summarizeActiveAllocations,
-} from "#db/stock/allocation-guards.ts";
+import { itemAllocationStatusesQuery } from "#db/stock/allocation-guards.ts";
 import {
   type ItemAllocationView,
   itemAllocationsQuery,
@@ -41,6 +38,7 @@ import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
   allowedItemEventsWithAllocations,
+  itemAllocationHold,
   type MovementPlace,
   movementPlace,
 } from "#shared/stock/items.ts";
@@ -163,7 +161,7 @@ export const stockItemOverviewData = async (
     ...itemKitReads(item.id, canAttach),
     itemListingLinks.withNames(item.id),
     itemMovementsQuery(item.id),
-    itemActiveAllocationRowsQuery(item.id),
+    itemAllocationStatusesQuery(item.id),
     itemAllocationsQuery(item.id),
     from(tables.stock_pools)
       .where({ id: item.poolId ?? -1 })
@@ -172,7 +170,6 @@ export const stockItemOverviewData = async (
   ]);
   const itemById = byId(items);
   const locationId = requiredMapValue(itemById, item.id).locationId;
-  const activeCounts = summarizeActiveAllocations(activeAllocRows);
   const allocations = await withAllocationAttendeeNames(
     recentAllocs,
     privateKey,
@@ -180,11 +177,10 @@ export const stockItemOverviewData = async (
   return {
     ...kitMembersOf(links, items, locations, item.id),
     allocations,
-    allowedEvents: allowedItemEventsWithAllocations({
-      checkedOutCount: activeCounts.checkedOutCount,
-      reservedCount: activeCounts.reservedCount,
-      status: item.status,
-    }),
+    allowedEvents: allowedItemEventsWithAllocations(
+      item.status,
+      itemAllocationHold(activeAllocRows),
+    ),
     attachableChoices: choices
       ? attachableAccessoryChoices(item.id, choices, links)
       : [],

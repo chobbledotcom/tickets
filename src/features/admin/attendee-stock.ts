@@ -3,8 +3,7 @@
  * (`POST /admin/attendees/:attendeeId/stock/allocate`).
  */
 
-import { readRows } from "#db/read.ts";
-import { and, equal } from "#db/select/expression.ts";
+import { readExists } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -47,10 +46,10 @@ export const handleAttendeeStockAllocate = (
     request,
     async (_session, form) => {
       const attendeeId = params.attendeeId as number;
-      const attendee = await readRows(
-        from(tables.attendees).where({ id: attendeeId }).probe(),
+      const exists = await readExists(
+        from(tables.attendees).where({ id: attendeeId }),
       );
-      if (attendee.length === 0) return notFoundResponse();
+      if (!exists) return notFoundResponse();
       const returnPath = adminPath("attendeeStock", { attendeeId });
       const parsed = readAllocateStockForm(form);
       if (!parsed.ok) {
@@ -60,24 +59,10 @@ export const handleAttendeeStockAllocate = (
           false,
         );
       }
-      const owned = await readRows(
-        from(tables.listing_attendees)
-          .where((line) =>
-            and(
-              equal(line.id, parsed.value.listingAttendeeId),
-              equal(line.attendeeId, attendeeId),
-            ),
-          )
-          .probe(),
-      );
-      if (owned.length === 0) {
-        return redirect(
-          returnPath,
-          t("stock.allocation.error.booking_missing"),
-          false,
-        );
-      }
-      const created = await allocateStockToBooking(parsed.value);
+      const created = await allocateStockToBooking({
+        ...parsed.value,
+        attendeeId,
+      });
       if (!created.ok) {
         return redirect(returnPath, formatAllocateError(created.error), false);
       }

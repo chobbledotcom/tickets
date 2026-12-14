@@ -36,6 +36,7 @@ import { byId, groupToMap } from "#fp";
 import {
   type ActiveAllocationInterval,
   bookingWindowOf,
+  checkedOutQuantityOf,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
@@ -52,12 +53,12 @@ export type ActiveAllocationWithWindow = ActiveAllocationInterval & {
   readonly id: number;
 };
 
-/** Shared date-window and identity fields of a joined allocation row.
- *  @unread-fields dynamic-read: id is read via allocationActionsColumn. */
-export type AllocationWindowFields = StockBookingDates & {
+/** @unread-fields dynamic-read: groupActiveAllocationsByItem picks the id. */
+type ActiveAllocationWindowRow = StockBookingDates & {
   readonly id: number;
   readonly quantity: number;
   readonly status: StockAllocationStatus;
+  readonly stockItemId: number;
 };
 
 /** Select the shared allocation + booking date window fields on a joined node. */
@@ -95,10 +96,6 @@ export const activeAllocationsWithWindowsQuery = (
       ...allocationWindowSelect(alloc),
       stockItemId: alloc.stockItemId,
     }));
-
-type ActiveAllocationWindowRow = AllocationWindowFields & {
-  readonly stockItemId: number;
-};
 
 /** Shared booking-line projection columns joined with `listings`. */
 export const bookingLineBaseSelect = (
@@ -153,32 +150,20 @@ export const activeAllocationsForItemsOn = (
     (rows) => groupActiveAllocationsByItem(rows, timezone),
   );
 
-/** Live allocation summary facts for one stock item inside a transaction. */
-export type ItemAllocationSummary = {
-  readonly activeCount: number;
-  readonly checkedOutCount: number;
-  readonly peakAllocatedQuantity: number;
-  readonly reservedCount: number;
-};
-
-/** Compute active allocation counts and global peak demand for one item on `tx`. */
+/** An edit must cover both the peak demand and all units out now. */
 export const itemAllocationFactsOn = async (
   tx: TxScope,
   stockItemId: number,
   timezone: string,
-): Promise<ItemAllocationSummary> => {
+) => {
   const active =
     (await activeAllocationsForItemsOn(tx, [stockItemId], timezone)).get(
       stockItemId,
     ) ?? [];
-  const { checkedOutCount, checkedOutQuantity, reservedCount } =
-    summarizeActiveAllocations(active);
   const peak = peakOverlappingQuantity(active, null).peak;
   return {
-    activeCount: active.length,
-    checkedOutCount,
-    peakAllocatedQuantity: Math.max(checkedOutQuantity, peak),
-    reservedCount,
+    activeAllocationCount: active.length,
+    peakAllocatedQuantity: Math.max(checkedOutQuantityOf(active), peak),
   };
 };
 
@@ -248,7 +233,12 @@ export const repointMergedAllocations = repointMergedBookingRows(() => [
 ]);
 
 export const itemActiveAllocationRowsQuery = (stockItemId: number) =>
-  activeAllocationRowsQuery().where({ stockItemId }).pick("quantity", "status");
+  activeAllocationRowsQuery().where({ stockItemId });
+
+export const itemAllocationStatusesQuery = (stockItemId: number) =>
+  itemActiveAllocationRowsQuery(stockItemId)
+    .groupBy((row) => [row.status])
+    .pick("status");
 
 /** Live item fields needed during allocation creates and transitions. */
 export type LiveAllocationItem = StockItemCoreFields & {
@@ -317,31 +307,4 @@ export const readAllocationItemsOn = (
           "trackingMode",
         ),
     byId,
-  );
-
-/** Summarise active allocation rows from `itemActiveAllocationRowsQuery`. */
-export const summarizeActiveAllocations = (
-  rows: readonly Pick<ActiveAllocationInterval, "quantity" | "status">[],
-): {
-  readonly allocatedQuantity: number;
-  readonly checkedOutCount: number;
-  readonly checkedOutQuantity: number;
-  readonly reservedCount: number;
-} =>
-  rows.reduce(
-    (acc, row) => ({
-      allocatedQuantity: acc.allocatedQuantity + row.quantity,
-      checkedOutCount:
-        acc.checkedOutCount + (row.status === "checked_out" ? 1 : 0),
-      checkedOutQuantity:
-        acc.checkedOutQuantity +
-        (row.status === "checked_out" ? row.quantity : 0),
-      reservedCount: acc.reservedCount + (row.status === "reserved" ? 1 : 0),
-    }),
-    {
-      allocatedQuantity: 0,
-      checkedOutCount: 0,
-      checkedOutQuantity: 0,
-      reservedCount: 0,
-    },
   );

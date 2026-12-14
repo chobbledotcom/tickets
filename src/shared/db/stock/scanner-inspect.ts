@@ -19,19 +19,20 @@ import {
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
-import {
-  itemActiveAllocationRowsQuery,
-  summarizeActiveAllocations,
-} from "#db/stock/allocation-guards.ts";
+import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads } from "#db/stock/query.ts";
-import { byId, requiredMapValue } from "#fp";
+import { byId, requiredMapValue, sumOf } from "#fp";
+import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import {
   type LocationCapacity,
   locationCapacities,
 } from "#shared/stock/calculators.ts";
 import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
-import { allowedItemEventsWithAllocations } from "#shared/stock/items.ts";
+import {
+  allowedItemEventsWithAllocations,
+  itemAllocationHold,
+} from "#shared/stock/items.ts";
 import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_ON_HAND_STATUSES,
@@ -92,6 +93,8 @@ export type InspectedWarehouseRecord =
 
 const NO_ATTRIBUTES: ListingAttributesById = new Map();
 
+const allocatedQuantityOf = sumOf((row: { quantity: number }) => row.quantity);
+
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
@@ -101,7 +104,7 @@ const inspectStockItem = async (
       from(tables.stock_locations).pick("id", "name", "path", "status"),
       allKitLinksQuery(),
       kitItemChoicesQuery(),
-      itemActiveAllocationRowsQuery(id),
+      itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
     ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
@@ -116,7 +119,6 @@ const inspectStockItem = async (
     })),
   );
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
-  const allocSummary = summarizeActiveAllocations(activeAllocRows);
   return {
     accessories: accessories.map((acc) =>
       pick(acc, [
@@ -130,16 +132,15 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allocatedQuantity: allocSummary.allocatedQuantity,
-    allowedEvents: allowedItemEventsWithAllocations({
-      checkedOutCount: allocSummary.checkedOutCount,
-      reservedCount: allocSummary.reservedCount,
-      status: stored.status,
-    }),
+    allocatedQuantity: allocatedQuantityOf(activeAllocRows),
+    allowedEvents: allowedItemEventsWithAllocations(
+      stored.status,
+      itemAllocationHold(activeAllocRows),
+    ),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),
-    checkedOutQuantity: allocSummary.checkedOutQuantity,
+    checkedOutQuantity: checkedOutQuantityOf(activeAllocRows),
     item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
     kind: "stock_item",
     kitRollup: kitRollupFor(

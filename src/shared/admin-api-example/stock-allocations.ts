@@ -161,7 +161,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     },
     {
       description:
-        "Assign a stock item (and optionally its required kit accessories) to a customer order line as reserved or checked_out. Supports idempotency_key for safe retries and returns 409 on date overlap, physical checkout lock, insufficient quantity, or blocked kit accessories",
+        "Assign a stock item to an order line as reserved or checked_out. Set include_kit to true to assign its required accessories. Retry with the same idempotency_key and include_kit to get the original assignments. A different kit choice returns 409. Date overlap, a physical checkout lock, insufficient quantity or blocked accessories also return 409.",
       fields: schemaRows(stockAllocationApi.createBodySchema),
       method: "POST",
       path: allocationPath,

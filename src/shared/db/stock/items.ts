@@ -7,7 +7,7 @@
  * write.
  */
 
-import type { TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -19,6 +19,7 @@ import {
 } from "#db/stock/accessories.ts";
 import {
   itemAllocationFactsOn,
+  itemAllocationStatusesQuery,
   syncUnitItemStatusOn,
 } from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
@@ -54,6 +55,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
+  itemAllocationHold,
   itemTransitionBlockedByAllocations,
   type StockItemFacts,
   type StockItemSaveFailure,
@@ -150,18 +152,17 @@ const savedFacts = async (
     input.poolId === null || input.poolId === undefined
       ? true
       : await existsOn(tx, recordsOf(tables.stock_pools).byId(input.poolId));
-  const allocFacts =
+  const allocationFacts =
     id === null
-      ? null
+      ? {}
       : await itemAllocationFactsOn(tx, id, settingsRead.timezone);
   return {
-    activeAllocationCount: allocFacts?.activeCount ?? 0,
+    ...allocationFacts,
     hasMultiUnitAccessoryLink:
       id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
     hasMultiUnitListingLink:
       id === null ? false : await hasMultiUnitListingLink(tx, id),
     location: location ?? null,
-    peakAllocatedQuantity: allocFacts?.peakAllocatedQuantity ?? 0,
     poolMissing: !poolRow,
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
@@ -308,16 +309,12 @@ export const transitionStockItem: (
 > = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   check: async (tx, id, next, stored, command) => {
-    const allocs = await itemAllocationFactsOn(tx, id, settingsRead.timezone);
+    const active = resultRows(
+      await tx.execute(itemAllocationStatusesQuery(id)),
+    );
+    const hold = itemAllocationHold(active);
     if (
-      itemTransitionBlockedByAllocations(
-        {
-          checkedOutCount: allocs.checkedOutCount,
-          reservedCount: allocs.reservedCount,
-          status: stored.status,
-        },
-        command.event,
-      )
+      itemTransitionBlockedByAllocations(stored.status, hold, command.event)
     ) {
       return "has_active_allocations";
     }
@@ -337,16 +334,16 @@ export const transitionStockItem: (
     );
     if (
       item.trackingMode === UNIT_TRACKING_MODE &&
-      item.status === "available"
-    ) {
-      const allocs = await itemAllocationFactsOn(
+      item.status === "available" &&
+      (await existsOn(
         tx,
-        item.id,
-        settingsRead.timezone,
-      );
-      if (allocs.reservedCount > 0) {
-        return syncUnitItemStatusOn(tx, item, "reserved");
-      }
+        from(tables.stock_allocations).where({
+          status: "reserved",
+          stockItemId: item.id,
+        }),
+      ))
+    ) {
+      return syncUnitItemStatusOn(tx, item, "reserved");
     }
     return item;
   },

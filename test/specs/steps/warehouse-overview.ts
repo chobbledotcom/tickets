@@ -11,17 +11,16 @@ import {
   recordPanel,
   recordRows,
 } from "#test/blackbox/record-pages.ts";
-import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import { cookiesOf, sendDoorJson } from "#test/specs/support/door.ts";
+import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 When(
   "the owner puts away {string} in {string} with the warehouse scanner",
   async function (this: TicketsWorld, sku: string, path: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Open scanner");
+    const browser = await openWarehouse(this, "Open scanner");
     const app = createApp(browser.handleRequest, cookiesOf(browser));
     const read = async <Schema extends v.GenericSchema>(
       url: string,

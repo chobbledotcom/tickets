@@ -4,14 +4,14 @@ import { requireValue } from "#shared/required-value.ts";
 import { jsonWrite } from "#src/ui/client/dom.ts";
 import { keyNamed } from "#test/specs/support/api-keys.ts";
 import { askedAsKey } from "#test/specs/support/api-request.ts";
-import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
+import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 
 When(
   "the owner opens {string} from the warehouse {string} list",
   async function (this: TicketsWorld, name: string, list: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
+    const browser = await openWarehouse(this);
     if (list === "locations") await browser.clickLink("Locations");
     await browser.clickLink(name);
   },

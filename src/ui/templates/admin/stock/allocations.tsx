@@ -157,13 +157,13 @@ const AllocateForm = ({
   action: string;
   line: AttendeeStockLineView;
 }): JSX.Element | null => {
-  if (line.candidates.length === 0) {
-    return <p class="small">{t("stock.allocation.no_candidates")}</p>;
-  }
   const [recommended, others] = partition(
     (item: BookingPickerCandidate) => item.recommended,
   )(line.candidates);
-  const defaultIncludeKit = line.candidates[0]?.hasRequiredKit === true;
+  const firstItem = recommended[0] ?? others[0];
+  if (!firstItem) {
+    return <p class="small">{t("stock.allocation.no_candidates")}</p>;
+  }
   const selectId = `alloc-item-${line.listingAttendeeId}`;
   const qtyId = `alloc-qty-${line.listingAttendeeId}`;
   const kitId = `alloc-kit-${line.listingAttendeeId}`;
@@ -201,7 +201,7 @@ const AllocateForm = ({
       </label>
       <label for={kitId}>
         <input
-          checked={defaultIncludeKit}
+          checked={firstItem.hasRequiredKit}
           id={kitId}
           name="includeKit"
           type="checkbox"

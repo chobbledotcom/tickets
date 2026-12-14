@@ -3,20 +3,18 @@ import { expect } from "@std/expect";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { recordPanel, recordRows } from "#test/blackbox/record-pages.ts";
-import { adminBrowser } from "#test/specs/support/browser.ts";
+import { openAdminPage } from "#test/specs/support/browser.ts";
 import { organiserAddsBooking } from "#test/specs/support/by-hand.ts";
 import { choicesOffered } from "#test/specs/support/form-controls/reading.ts";
 import { putsOnSaleByTheDay } from "#test/specs/support/listings.ts";
+import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 Given(
   "the owner creates a stock pool named {string}",
   async function (this: TicketsWorld, name: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Pools");
-    await browser.clickLink("Add pool");
+    const browser = await openWarehouse(this, "Pools", "Add pool");
     await browser.submitForm({ name }, "Create pool");
   },
 );
@@ -35,8 +33,7 @@ const openCustomerStockTab = async (
   world: TicketsWorld,
   customerName: string,
 ) => {
-  const browser = await adminBrowser(world);
-  await browser.visit("/admin/attendees");
+  const browser = await openAdminPage(world, "/admin/attendees");
   await browser.clickLink(customerName);
   await browser.clickLink("Stock");
   return browser;
@@ -94,9 +91,7 @@ When(
 When(
   "the owner opens stock item {string}",
   async function (this: TicketsWorld, name: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(name);
+    await openWarehouse(this, name);
   },
 );
 
@@ -108,8 +103,10 @@ Then(
     to: string,
     poolName: string,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.visit(`/admin/stock/forecast?from=${from}&to=${to}`);
+    const browser = await openAdminPage(
+      this,
+      `/admin/stock/forecast?from=${from}&to=${to}`,
+    );
     for (const day of [from, to]) {
       const panel = recordPanel(browser.page, formatDateLabel(day));
       const rows = recordRows(panel).map(({ cells }) => cells.map(cellText));

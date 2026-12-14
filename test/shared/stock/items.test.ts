@@ -4,6 +4,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   allowedItemEventsWithAllocations,
+  itemAllocationHold,
   itemTransitionBlockedByAllocations,
   movementPlace,
   STOCK_ITEM_FAILURE_STATUS,
@@ -328,64 +329,45 @@ describe("stock item rules", () => {
     expect(() => stockItemValues({ trackingMode: "" })).toThrow();
   });
 
-  it("gates manual item transitions based on active allocation counts", () => {
-    // Checked-out allocation blocks every manual event.
-    expect(
-      allowedItemEventsWithAllocations({
-        checkedOutCount: 1,
-        reservedCount: 0,
-        status: "checked_out",
-      }),
-    ).toEqual([]);
-    expect(
-      itemTransitionBlockedByAllocations(
-        { checkedOutCount: 1, reservedCount: 0, status: "available" },
-        "start_maintenance",
-      ),
-    ).toBe(true);
+  const reserved = { status: "reserved" } as const;
+  const checkedOut = { status: "checked_out" } as const;
 
-    // Future reservation allows maintenance/damaged/missing and check_in from missing only.
-    expect(
-      allowedItemEventsWithAllocations({
-        checkedOutCount: 0,
-        reservedCount: 2,
-        status: "reserved",
-      }),
-    ).toEqual(["start_maintenance", "report_damaged", "report_missing"]);
-    expect(
-      allowedItemEventsWithAllocations({
-        checkedOutCount: 0,
-        reservedCount: 1,
-        status: "maintenance",
-      }),
-    ).toEqual(["finish_maintenance", "report_damaged", "report_missing"]);
-    expect(
-      allowedItemEventsWithAllocations({
-        checkedOutCount: 0,
-        reservedCount: 1,
-        status: "missing",
-      }),
-    ).toEqual(["check_in"]);
-    expect(
-      itemTransitionBlockedByAllocations(
-        { checkedOutCount: 0, reservedCount: 1, status: "checked_out" },
-        "check_in",
-      ),
-    ).toBe(true);
-    expect(
-      itemTransitionBlockedByAllocations(
-        { checkedOutCount: 0, reservedCount: 1, status: "available" },
-        "retire",
-      ),
-    ).toBe(true);
+  it("offers manual events in button order for each allocation hold", () => {
+    const cases = [
+      ["checked_out", [checkedOut], []],
+      ["available", [reserved, checkedOut], []],
+      [
+        "reserved",
+        [reserved, reserved],
+        ["start_maintenance", "report_damaged", "report_missing"],
+      ],
+      [
+        "maintenance",
+        [reserved],
+        ["finish_maintenance", "report_damaged", "report_missing"],
+      ],
+      ["missing", [reserved], ["check_in"]],
+      ["missing", [], ["check_in", "retire"]],
+    ] as const;
+    for (const [status, active, events] of cases) {
+      const hold = itemAllocationHold(active);
+      expect(allowedItemEventsWithAllocations(status, hold)).toEqual(events);
+    }
+  });
 
-    // No active allocations: full item machine available.
-    expect(
-      allowedItemEventsWithAllocations({
-        checkedOutCount: 0,
-        reservedCount: 0,
-        status: "missing",
-      }),
-    ).toEqual(["check_in", "retire"]);
+  it("blocks only manual commands that conflict with an allocation", () => {
+    const cases = [
+      ["available", [checkedOut], "start_maintenance", true],
+      ["checked_out", [reserved], "check_in", true],
+      ["available", [reserved], "retire", true],
+      ["missing", [checkedOut, reserved], "check_in", true],
+      ["available", [], "retire", false],
+    ] as const;
+    for (const [status, active, event, blocked] of cases) {
+      const hold = itemAllocationHold(active);
+      expect(itemTransitionBlockedByAllocations(status, hold, event)).toBe(
+        blocked,
+      );
+    }
   });
 });

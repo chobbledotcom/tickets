@@ -7,6 +7,7 @@ import * as v from "valibot";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  type StockAllocationStatus,
   type StockItemEvent,
   type StockItemStatus,
   type StockLocationState,
@@ -24,6 +25,7 @@ import {
 import {
   SHARED_STOCK_FAILURE_STATUS,
   type StatusDeleteFailure,
+  type StatusState,
   type StatusTransitionFailure,
 } from "#shared/stock/status-machine.ts";
 
@@ -167,11 +169,16 @@ export const stockItemRefusalOrNull = (
   return locationRefusalOrNull(facts);
 };
 
-/** Counts of active allocations that govern manual item status transitions. */
-export type ItemAllocationState = {
-  readonly checkedOutCount: number;
-  readonly reservedCount: number;
-  readonly status: StockItemStatus;
+type ItemHold = "checked_out" | "reserved" | "none";
+
+/** A checkout takes priority over a reservation for another date. */
+export const itemAllocationHold = (
+  active: readonly StatusState<StockAllocationStatus>[],
+): ItemHold => {
+  if (active.length === 0) return "none";
+  return active.some((row) => row.status === "checked_out")
+    ? "checked_out"
+    : "reserved";
 };
 
 const RESERVED_ONLY_PERMITTED_EVENTS: readonly StockItemEvent[] = [
@@ -181,28 +188,30 @@ const RESERVED_ONLY_PERMITTED_EVENTS: readonly StockItemEvent[] = [
   "report_missing",
 ];
 
-/** Whether active booking allocations refuse a manual stock item event.
- *  Checked-out allocations block every manual event. Future reservations still
- *  allow maintenance, damage, and missing workflows so operators can repair
- *  or report gear ahead of hire dates. */
+/** A reservation permits repairs and the return of a missing item. */
 export const itemTransitionBlockedByAllocations = (
-  state: ItemAllocationState,
+  status: StockItemStatus,
+  hold: ItemHold,
   event: StockItemEvent,
 ): boolean => {
-  if (state.checkedOutCount > 0) return true;
-  if (state.reservedCount === 0) return false;
+  if (hold !== "reserved") return hold === "checked_out";
   if (RESERVED_ONLY_PERMITTED_EVENTS.includes(event)) return false;
-  return !(event === "check_in" && state.status === "missing");
+  return !(event === "check_in" && status === "missing");
 };
 
-/** The manual item status events permitted under the item's live allocation
- *  counts, in button order. */
+/** The manual events in button order. */
 export const allowedItemEventsWithAllocations = (
-  state: ItemAllocationState,
-): StockItemEvent[] =>
-  STOCK_ITEM_MACHINE.eventsFrom(state.status).filter(
-    (event) => !itemTransitionBlockedByAllocations(state, event),
-  );
+  status: StockItemStatus,
+  hold: ItemHold,
+): StockItemEvent[] => {
+  if (hold === "checked_out") return [];
+  const events = STOCK_ITEM_MACHINE.eventsFrom(status);
+  return hold === "none"
+    ? events
+    : events.filter(
+        (event) => !itemTransitionBlockedByAllocations(status, hold, event),
+      );
+};
 
 /** The values of a save that have a default. A JSON create can leave each
  *  one out. */

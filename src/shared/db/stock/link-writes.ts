@@ -189,6 +189,7 @@ const bindLinkTable = <
     ({ [childKey]: childId, [parentKey]: itemId }) as Matching<Node<Name>> &
       Matching<Node<Name, JoinSpec>>;
   return {
+    childKey,
     joined: (itemId: number, childId: number) =>
       from(table, joins).where(where(itemId, childId)),
     links,
