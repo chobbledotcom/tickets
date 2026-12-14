@@ -1,10 +1,6 @@
 import type { Holiday, HolidayInput } from "#db/holidays.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import {
-  deleteNamedRecord,
-  doAuthenticatedFormRequest,
-  lastRecordOf,
-} from "./request.ts";
+import { doAuthenticatedFormRequest, lastRecordOf } from "./request.ts";
 
 /** A hand-built holiday row, for tests that sort or fold without a database. */
 export const testHoliday = (overrides: Partial<Holiday> = {}): Holiday => ({
@@ -44,41 +40,5 @@ export const createTestHoliday = (
       return holidays.getAll();
     }),
     "create holiday",
-  );
-};
-
-/** The holiday as it is stored now. Editing and deleting both need it: the
- * edit form re-sends the fields it does not change, and the delete form
- * confirms by name. */
-const storedHoliday = async (holidayId: number): Promise<Holiday> => {
-  const { records } = await import("#db/record-table.ts");
-  return (await records.holidays.find(holidayId)) as Holiday;
-};
-
-export const updateTestHoliday = async (
-  holidayId: number,
-  updates: { endDate?: string; name?: string; startDate?: string },
-): Promise<Holiday> => {
-  const existing = await storedHoliday(holidayId);
-
-  return doAuthenticatedFormRequest(
-    `/admin/holidays/${holidayId}/edit`,
-    {
-      endDate: updates.endDate ?? existing.endDate,
-      name: updates.name ?? existing.name,
-      startDate: updates.startDate ?? existing.startDate,
-    },
-    () => storedHoliday(holidayId),
-    "update holiday",
-  );
-};
-
-export const deleteTestHoliday = async (holidayId: number): Promise<void> => {
-  const existing = await storedHoliday(holidayId);
-
-  return deleteNamedRecord(
-    `/admin/holidays/${holidayId}/delete`,
-    existing.name,
-    "delete holiday",
   );
 };

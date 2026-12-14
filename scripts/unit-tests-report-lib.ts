@@ -36,6 +36,9 @@ import { nonBlankLines } from "./lines.ts";
 export type FileLines = {
   path: string;
   lines: number;
+  /** False for non-pure `src/` shells/templates covered by black-box tests;
+   *  omitted (or true) means the source expects a mirrored unit test. */
+  pure?: boolean;
 };
 
 /** How to read the tree and which files are exempt from the "needs a test"
@@ -86,6 +89,7 @@ export const DEFAULT_OPTIONS: ReportOptions = {
   // These test trees exercise the app as a whole or test the tooling itself,
   // so they deliberately don't mirror a single source file.
   exemptTestPrefixes: [
+    "test/blackbox/",
     "test/e2e/",
     "test/integration/",
     "test/scripts/",
@@ -226,8 +230,10 @@ export const buildReport = (
     else ownedTests.get(owner)!.push(test);
   }
 
-  const described = sources.map((s, i) =>
-    describeSource(s, ownedTests.get(prefixes[i]!)!),
+  // Non-pure sources stay in the ownership map so legacy mirror tests are not
+  // misreported as orphans, while only pure sources ask for mirror tests.
+  const described = sources.flatMap((s, i) =>
+    s.pure === false ? [] : [describeSource(s, ownedTests.get(prefixes[i]!)!)],
   );
 
   return {

@@ -177,6 +177,21 @@ describe("buildReport", () => {
     expect(report.totalSources).toBe(0);
   });
 
+  it("omits non-pure sources from untested counts while keeping their mirrors out of orphans", () => {
+    const report = buildReport(
+      [
+        src("src/features/admin/holidays.ts", 50, false),
+        src("src/features/admin/news.ts", 50, false),
+        src("src/shared/pure.ts", 20, true),
+      ],
+      [tst("test/features/admin/news.test.ts", 30)],
+      options,
+    );
+    expect(report.totalSources).toBe(1);
+    expect(report.untested.map((s) => s.path)).toEqual(["src/shared/pure.ts"]);
+    expect(report.orphanTests).toEqual([]);
+  });
+
   it("orders untested biggest-first and ranked thinnest-first", () => {
     const report = buildReport(
       [
@@ -300,6 +315,7 @@ describe("DEFAULT_OPTIONS and DEFAULT_LIMIT", () => {
     expect(DEFAULT_OPTIONS.testRoot).toBe("test");
     expect(DEFAULT_OPTIONS.exemptSourcePrefixes).toEqual(["src/locales/"]);
     expect(DEFAULT_OPTIONS.exemptTestPrefixes).toEqual([
+      "test/blackbox/",
       "test/e2e/",
       "test/integration/",
       "test/scripts/",
