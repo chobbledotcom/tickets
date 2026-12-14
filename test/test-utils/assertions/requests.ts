@@ -130,7 +130,7 @@ export const expectAttendeeCounts = async (
 
 /** A visitor who is not logged in is sent to the login page. For an admin
  * address that the admin surface does not declare: the black-box walk in
- * `test/blackbox/admin-guards.test.ts` asks every declared one. */
+ * `test/blackbox/contracts/admin-guards.test.ts` asks every declared one. */
 export const testRequiresAuth = (path: string): void => {
   it("redirects to login when not authenticated", async () => {
     expectAdminRedirect(await handleRequest(mockRequest(path)));

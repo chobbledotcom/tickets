@@ -21,8 +21,8 @@ import {
   returnPage,
   rosterOf,
   useCardShop,
-} from "#test/blackbox/card-shop.ts";
-import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
+} from "#test/blackbox/bookings/card-shop.ts";
+import type { FakeCheckout } from "#test/blackbox/bookings/fake-stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {

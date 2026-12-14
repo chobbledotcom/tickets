@@ -11,7 +11,7 @@ import {
   childOf,
   shopWithCategory,
   topLevel,
-} from "#test/blackbox/categories-support.ts";
+} from "#test/blackbox/categories/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const statuses = defineOrderedCollection({
