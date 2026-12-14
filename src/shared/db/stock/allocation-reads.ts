@@ -144,6 +144,7 @@ const itemAllocationColumns = (
   revision: alloc.revision,
 });
 
+/** @unread-fields dynamic-read: allocationDateText and allocationActionsColumn. */
 export type ItemAllocationView = Readonly<
   Out<ReturnType<typeof itemAllocationColumns>>
 > & { readonly attendeeName: string };

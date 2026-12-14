@@ -53,7 +53,6 @@ export type ActiveAllocationWithWindow = ActiveAllocationInterval & {
   readonly id: number;
 };
 
-/** @unread-fields dynamic-read: groupActiveAllocationsByItem picks the id. */
 type ActiveAllocationWindowRow = StockBookingDates & {
   readonly id: number;
   readonly quantity: number;
