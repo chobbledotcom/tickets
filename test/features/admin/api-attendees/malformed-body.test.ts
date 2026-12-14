@@ -16,13 +16,27 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
+const bookingFor = (listingId: number) => (body: Record<string, unknown>) =>
+  createBooking(listingId, body);
+
+const assertInvalidBookings = async (
+  send: (body: Record<string, unknown>) => Promise<Response>,
+  cases: readonly (readonly [Record<string, unknown>, string])[],
+) => {
+  for (const [body, error] of cases) {
+    await assertJson(send(body), 400, (parsed) =>
+      expect(parsed.error).toBe(error),
+    );
+  }
+};
+
 describeWithEnv(
   "Admin API - POST /api/admin/attendees refuses a malformed body",
   { db: true },
   () => {
     it("contact fields that are not text or fail their format", async () => {
       const listing = await createTestListing({ name: "Bad Contact Fair" });
-      for (const [body, error] of [
+      await assertInvalidBookings(bookingFor(listing.id), [
         [{ email: 5 }, "email must be text"],
         [{ email: "not-an-email" }, "Please enter a valid email address"],
         [{ phone: 5 }, "phone must be text"],
@@ -37,11 +51,7 @@ describeWithEnv(
           { special_instructions: "x".repeat(251) },
           "Special instructions must be 250 characters or fewer",
         ],
-      ] as const) {
-        await assertJson(createBooking(listing.id, body), 400, (parsed) =>
-          expect(parsed.error).toBe(error),
-        );
-      }
+      ]);
       await assertJson(
         createBooking(listing.id, { name: "x".repeat(251) }),
         400,
@@ -150,7 +160,9 @@ describeWithEnv(
 
     it("a missing or malformed lines array, status, or retry token", async () => {
       const listing = await createTestListing({ name: "Bad Shape Fair" });
-      for (const [body, error] of [
+      const send = (body: Record<string, unknown>) =>
+        apiRequest("/api/admin/attendees", { body, method: "POST" });
+      await assertInvalidBookings(send, [
         [{ name: "No lines" }, "lines is required"],
         [{ lines: "nope", name: "Bad lines" }, "lines must be an array"],
         [
@@ -289,13 +301,7 @@ describeWithEnv(
           },
           "created must be a valid instant as 2026-09-01T09:00:00Z",
         ],
-      ] as const) {
-        await assertJson(
-          apiRequest("/api/admin/attendees", { body, method: "POST" }),
-          400,
-          (parsed) => expect(parsed.error).toBe(error),
-        );
-      }
+      ]);
     });
 
     it("answers that are malformed, ask the wrong kind, or miss the booking", async () => {
@@ -316,7 +322,7 @@ describeWithEnv(
       });
       await listingQuestions.setIds(listing.id, [meal.id, freeText.id]);
 
-      for (const [body, error] of [
+      await assertInvalidBookings(bookingFor(listing.id), [
         [{ answers: 5 }, "answers must be an array"],
         [{ answers: [5] }, "answers[0] must name a question and an answer"],
         [
@@ -399,11 +405,7 @@ describeWithEnv(
           },
           `answers[1] answers question ${meal.id} twice`,
         ],
-      ] as const) {
-        await assertJson(createBooking(listing.id, body), 400, (parsed) =>
-          expect(parsed.error).toBe(error),
-        );
-      }
+      ]);
     });
 
     it("answers 400 when the atomic create refuses", async () => {

@@ -10,6 +10,7 @@ import {
   adminRedirect,
   databaseBusyResponse,
   downloadResponse,
+  type EncodedResponse,
   errorRedirect,
   htmlResponse,
   icsResponse,
@@ -49,12 +50,13 @@ import { expectTemporaryError } from "#test-utils/temporary-error.ts";
 
 describeWithEnv("route responses", { db: true }, () => {
   describe("encoded responses", () => {
-    for (const [build, type, body] of [
+    const formats: readonly (readonly [EncodedResponse, string, string])[] = [
       [htmlResponse, "text/html", "<p>Hello</p>"],
       [plainResponse, "text/plain", "Hello"],
       [icsResponse, "text/calendar", "BEGIN:VCALENDAR"],
       [rssResponse, "application/rss+xml", "<rss/>"],
-    ] as const) {
+    ];
+    for (const [build, type, body] of formats) {
       it(`returns ${type} with its body and charset`, async () => {
         const response = build(body, 201);
         expect(response.status).toBe(201);
@@ -364,7 +366,7 @@ describeWithEnv("route responses", { db: true }, () => {
       );
     });
 
-    for (const [method, autoRefresh] of [
+    const refreshByMethod: readonly (readonly [string, boolean])[] = [
       ["GET", true],
       ["HEAD", true],
       ["POST", false],
@@ -372,7 +374,8 @@ describeWithEnv("route responses", { db: true }, () => {
       ["PATCH", false],
       ["DELETE", false],
       ["OPTIONS", false],
-    ] as const) {
+    ];
+    for (const [method, autoRefresh] of refreshByMethod) {
       it(`applies the temporary error refresh policy for ${method}`, async () => {
         await expectTemporaryError(autoRefresh)(
           await temporaryErrorResponse(method),

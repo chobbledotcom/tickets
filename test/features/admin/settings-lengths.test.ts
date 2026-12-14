@@ -90,7 +90,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     });
   }
 
-  for (const [route, name] of [
+  const externalCallCases: readonly (readonly [string, string])[] = [
     ["stripe", "stripeSecretKey"],
     ["square", "squareAccessToken"],
     ["square", "squareLocationId"],
@@ -101,7 +101,8 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     ["host-subdomain", "subdomain"],
     ["listing-column-order", "columnOrder"],
     ["attendee-column-order", "columnOrder"],
-  ] as const) {
+  ];
+  for (const [route, name] of externalCallCases) {
     it(`refuses oversized ${route} ${name} before external calls`, async () => {
       using fetch = stubFetch(new Error("Unexpected external call"));
       const { response } = await adminFormPost(`/admin/settings/${route}`, {

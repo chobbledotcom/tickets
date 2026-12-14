@@ -22,7 +22,7 @@ const fullyRefundedCharge = (): ChargeMoney =>
   });
 
 describe("whether a refund may be sent", () => {
-  for (const [name, outcome, expected] of [
+  const outcomes: readonly (readonly [string, ObservationOutcome, string])[] = [
     ["nothing has gone back yet", { kind: "ready" }, "send"],
     [
       "the money is already back",
@@ -35,11 +35,8 @@ describe("whether a refund may be sent", () => {
       { issue: { kind: "partial_refund" }, kind: "conflict" },
       "refused",
     ],
-  ] as const satisfies readonly (readonly [
-    string,
-    ObservationOutcome,
-    string,
-  ])[]) {
+  ];
+  for (const [name, outcome, expected] of outcomes) {
     it(`answers ${expected} when ${name}`, () => {
       expect(admitRefund(outcome).kind).toBe(expected);
     });
@@ -59,7 +56,11 @@ describe("whether a refund may be sent", () => {
 
   // The whole point of the guard: these are the readings that must not reach a
   // provider, judged from charge facts rather than from a hand-written outcome.
-  for (const [name, charges, expected] of [
+  const chargeCases: readonly (readonly [
+    string,
+    readonly ChargeMoney[],
+    string,
+  ])[] = [
     ["an untouched charge", [chargeMoneyWith()], "send"],
     [
       "a charge already given back",
@@ -90,11 +91,8 @@ describe("whether a refund may be sent", () => {
       [fullyRefundedCharge(), chargeMoneyWith()],
       "refused",
     ],
-  ] as const satisfies readonly (readonly [
-    string,
-    readonly ChargeMoney[],
-    string,
-  ])[]) {
+  ];
+  for (const [name, charges, expected] of chargeCases) {
     it(`answers ${expected} for ${name}`, () => {
       expect(admitRefund(refundOutcomeOf([...charges])).kind).toBe(expected);
     });
@@ -102,7 +100,11 @@ describe("whether a refund may be sent", () => {
 });
 
 describe("why money was not sent", () => {
-  for (const [name, admission, expected] of [
+  const cases: readonly (readonly [
+    string,
+    Parameters<typeof admissionReason>[0],
+    string,
+  ])[] = [
     [
       "money already returned",
       { kind: "already_returned" },
@@ -139,11 +141,8 @@ describe("why money was not sent", () => {
       { issue: { kind: "partial_refund" }, kind: "refused" },
       "needs the owner to look at it (partial_refund)",
     ],
-  ] as const satisfies readonly (readonly [
-    string,
-    Parameters<typeof admissionReason>[0],
-    string,
-  ])[]) {
+  ];
+  for (const [name, admission, expected] of cases) {
     it(`explains ${name}`, () => {
       expect(admissionReason(admission)).toBe(expected);
     });

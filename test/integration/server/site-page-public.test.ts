@@ -141,7 +141,7 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
         name: "Empty Group",
         slug: "eg",
       });
-      for (const [type, id] of [
+      const pageItems: readonly (readonly ["listing" | "group", number])[] = [
         ["listing", live.id],
         ["listing", dead.id],
         ["listing", child.id],
@@ -150,7 +150,8 @@ describeWithEnv("server (public site pages)", { db: true }, () => {
         ["listing", tier.id],
         ["group", fullGroup.id],
         ["group", emptyGroup.id],
-      ] as const) {
+      ];
+      for (const [type, id] of pageItems) {
         await addPageItem(page.id, type, id);
       }
       const html = await assertPublicHtml("/page/catalogue");

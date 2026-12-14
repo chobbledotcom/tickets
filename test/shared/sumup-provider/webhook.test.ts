@@ -57,10 +57,11 @@ describe("sumup-provider resolveWebhookSession", () => {
   // Blank, or longer than any id SumUp mints: the same fixed refusal as
   // every other unstaged callback, before even a database lookup — so the
   // payload is never echoed into a log and the answer's shape leaks nothing.
-  for (const [name, id] of [
+  const invalidIds: readonly (readonly [string, string])[] = [
     ["a blank id", ""],
     ["an id too long to be real", "x".repeat(256)],
-  ] as const) {
+  ];
+  for (const [name, id] of invalidIds) {
     it(`refuses ${name} without any lookup`, async () => {
       await withSumupCheckoutRead({ status: "missing" }, async (calls) => {
         expect(await resolve(id)).toBe("retry");
@@ -96,7 +97,10 @@ describe("sumup-provider resolveWebhookSession", () => {
   // The staging row already proved the checkout is ours, so anything but a
   // clean read answers retryably: acknowledging is terminal, and a paid
   // checkout would sit with the money taken and no booking.
-  for (const [name, read] of [
+  const failedReads: readonly (readonly [
+    string,
+    Parameters<typeof withSumupCheckoutRead>[0],
+  ])[] = [
     ["SumUp says it does not exist", { status: "missing" }],
     [
       "SumUp cannot be reached",
@@ -106,7 +110,8 @@ describe("sumup-provider resolveWebhookSession", () => {
       "the answer contradicts our facts",
       { reason: "mismatched_account", status: "invalid" },
     ],
-  ] as const) {
+  ];
+  for (const [name, read] of failedReads) {
     it(`asks to be retried when ${name}`, async () => {
       await stageSumupCheckout();
       await withSumupCheckoutRead(read, async () => {
@@ -115,11 +120,15 @@ describe("sumup-provider resolveWebhookSession", () => {
     });
   }
 
-  for (const [name, checkoutOverrides] of [
+  const malformedCharges: readonly (readonly [
+    string,
+    Parameters<typeof sumupCheckout>[0],
+  ])[] = [
     ["a malformed paid charge", { currency: "GB" }],
     ["a paid charge with no readable amount", { amountMinor: null }],
     ["a paid charge with no currency", { currency: null }],
-  ] as const) {
+  ];
+  for (const [name, checkoutOverrides] of malformedCharges) {
     it(`returns a refundable rejection for ${name}`, async () => {
       const sessionId = await stageSumupCheckout();
       await withFetchedSumupCheckout(
@@ -172,11 +181,12 @@ describe("sumup-provider resolveWebhookSession", () => {
   // we can neither read it nor prove the charge is ours to refund; refusing
   // retryably keeps SumUp redelivering instead of stranding a paid charge.
   // "ref_other" is staged under its own SumUp id below.
-  for (const [name, reference] of [
+  const invalidReferences: readonly (readonly [string, string])[] = [
     ["is blank", ""],
     ["matches no staged row", "unrelated"],
     ["maps to a different staged row", "ref_other"],
-  ] as const) {
+  ];
+  for (const [name, reference] of invalidReferences) {
     it(`asks to be retried when the checkout reference ${name}`, async () => {
       await stageSumupCheckout();
       const sessionId = await storeSumupCheckout("ref_other", SUMUP_META);

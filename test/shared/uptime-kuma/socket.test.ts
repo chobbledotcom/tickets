@@ -220,7 +220,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  for (const [name, frame, detail] of [
+  const frames: readonly (readonly [string, string | Uint8Array, string])[] = [
     ["binary frame", new Uint8Array(), "non_string_frame type=object"],
     ["unknown frame", "9", "unexpected_frame prefix=9 len=1"],
     ["non-numeric frame", "secret", "unexpected_frame prefix=none len=6"],
@@ -237,7 +237,8 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     ["bad acknowledgement", "43bad", "ack_frame <root>:tuple(null)"],
     ["bad acknowledgement data", "430{}", "ack:0 <root>:array(object)"],
     ["unknown acknowledgement", "4399[]", "unknown_ack id=99"],
-  ] as const) {
+  ];
+  for (const [name, frame, detail] of frames) {
     it(`rejects a ${name}`, async () => {
       using setup = socketSetup();
       connect(setup);

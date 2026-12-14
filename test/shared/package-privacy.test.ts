@@ -167,7 +167,7 @@ describe("hasNamedBookingPath", () => {
     [2, { hideListings: true, name: "Box Kit" }],
   ]);
 
-  for (const [ids, expected] of [
+  const paths: readonly (readonly [readonly number[], boolean])[] = [
     [[], false],
     [[0], true],
     [[1], true],
@@ -176,7 +176,8 @@ describe("hasNamedBookingPath", () => {
     [[2, 0], true],
     [[2, 1], true],
     [[2, 99], false],
-  ] as const) {
+  ];
+  for (const [ids, expected] of paths) {
     it(`identifies a named path in ${JSON.stringify(ids)}`, () => {
       expect(hasNamedBookingPath(DISPLAYS, ids)).toBe(expected);
     });

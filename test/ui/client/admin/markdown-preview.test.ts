@@ -224,7 +224,7 @@ describe("the markdown preview", () => {
     expect(contentIn(window).innerHTML).toBe("<p>Second answer</p>");
   });
 
-  for (const [name, body] of [
+  const fieldLayouts: readonly (readonly [string, string])[] = [
     [
       "matching names in separate forms",
       `<form>${FIELD}</form><form>${FIELD}</form>`,
@@ -240,7 +240,8 @@ describe("the markdown preview", () => {
         FIELD +
         '<textarea data-markdown-preview name="content:1">Three</textarea>',
     ],
-  ] as const) {
+  ];
+  for (const [name, body] of fieldLayouts) {
     it(`keeps separate windows for ${name}`, async () => {
       using _fetch = stubFetch((_url, init) => {
         const text = new URLSearchParams(String(init?.body)).get("content");
@@ -273,12 +274,13 @@ describe("the markdown preview", () => {
     });
   }
 
-  for (const [name, stale] of [
+  const staleReplies: readonly (readonly [string, Response | Error])[] = [
     ["text", new Response("<p>Old answer</p>")],
     ["empty text", new Response("")],
     ["a refused request", new Response("no", { status: 500 })],
     ["a network failure", new Error("offline")],
-  ] as const) {
+  ];
+  for (const [name, stale] of staleReplies) {
     it(`ignores an older request with ${name} that settles last`, async () => {
       using pending = pendingPreviews();
       pending.second.resolve(new Response("<p>Latest answer</p>"));

@@ -26,7 +26,7 @@ import { from } from "#db/select/query.ts";
 import type { Node, Query, Where } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
-  type NewRowOf,
+  type RequiredFieldsOf,
   type RowOf,
   type TableHandle,
   type TableName,
@@ -53,10 +53,8 @@ import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /** A new row as the code holds it: a value for every column that the
  *  database cannot fill, and any of the others. */
-export type NewRecord<Name extends TableName> = {
-  [Column in keyof NewRowOf<Name>]: DecodedRowOf<Name>[Column &
-    keyof DecodedRowOf<Name>];
-};
+export type NewRecord<Name extends TableName> = RecordChanges<Name> &
+  Pick<DecodedRowOf<Name>, RequiredFieldsOf<Name>>;
 
 /** New values for some columns of a row, as the code holds them. */
 export type RecordChanges<Name extends TableName> = Partial<DecodedRowOf<Name>>;
@@ -67,7 +65,7 @@ const givingRow = <Name extends TableName>(
   table: TableHandle<Name>,
   write: Write<Name>,
 ): RowsStatement<DecodedRowOf<Name>> =>
-  write.returning(
+  write.returning<ColumnName<Name>>(
     ...(table.columns.map(([column]) => fieldName(column)) as [
       ColumnName<Name>,
       ...ColumnName<Name>[],
