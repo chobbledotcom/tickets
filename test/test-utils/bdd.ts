@@ -17,15 +17,16 @@ const filter = createTestNameFilter(
   Deno.test,
 );
 
-export const {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  it,
-  test,
-} = filter;
+export const { afterAll, afterEach, beforeAll, beforeEach, describe, test } =
+  filter;
+
+// Without this overload, TypeScript builds a tuple type for each test name and callback.
+type NamedTest = (
+  name: string,
+  fn: (this: unknown, t: Deno.TestContext) => void | Promise<void>,
+) => void;
+
+export const it: NamedTest & typeof filter.it = filter.it;
 
 /** Run `setup` before each test and call the cleanup function it returns after. */
 export const useEachCleanup = (
