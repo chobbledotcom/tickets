@@ -14,6 +14,7 @@ import {
 } from "#db/stock/query.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import { adminReturnPath } from "#routes/admin/login-return.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -266,18 +267,15 @@ const listingHandlers = itemLinkHandlers("listing", {
   refusals: stockItemListingRefusals,
 });
 
-const safeAdminReturnTo = (raw: string): string =>
-  raw.startsWith("/admin/") && !raw.startsWith("//")
-    ? raw
-    : adminPath("stockItems", {});
-
 /** Handle single or bulk allocation transitions posted from item Overview or
  *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
 const handleAllocationTransition = (request: Request): Promise<Response> =>
   warehouseFormGuardAt("stockAllocationTransition")(
     request,
     async (_session, form) => {
-      const returnTo = safeAdminReturnTo(form.getString("returnTo"));
+      const returnTo =
+        adminReturnPath(form.getString("returnTo")) ??
+        adminPath("stockItems", {});
       const read = readAllocationTransitionForm(form);
       if (!read.ok) {
         return redirect(

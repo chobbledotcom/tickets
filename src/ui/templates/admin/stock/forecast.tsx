@@ -15,6 +15,7 @@ import { upcomingWeekendRange } from "#shared/stock/forecast-wire.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";
 import { Panel, StatStrip } from "#templates/components/dashboard.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -89,13 +90,7 @@ const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
       <ul class="forecast-alerts">
         {day.alerts.map((alert) => (
           <li>
-            <a
-              href={adminPath("attendeeStock", {
-                attendeeId: alert.attendeeId,
-              })}
-            >
-              {alertText(alert)}
-            </a>
+            <a href={attendeeStockHref(alert.attendeeId)}>{alertText(alert)}</a>
           </li>
         ))}
       </ul>
@@ -109,11 +104,7 @@ const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
         <ul>
           {day.unassignedBookings.map((booking) => (
             <li>
-              <a
-                href={adminPath("attendeeStock", {
-                  attendeeId: booking.attendeeId,
-                })}
-              >
+              <a href={attendeeStockHref(booking.attendeeId)}>
                 {t("stock.forecast.unassigned_item", {
                   count: booking.unassignedCount,
                   customer: booking.attendeeName,
@@ -188,10 +179,7 @@ export const stockForecastPage = (
 ): string => {
   const activeDays =
     view.forecast?.days.filter(
-      (day) =>
-        day.resources.length > 0 ||
-        day.alerts.length > 0 ||
-        day.unassignedBookings.length > 0,
+      (day) => day.resources.length > 0 || day.alerts.length > 0,
     ) ?? [];
 
   return renderAdminPageSpec({

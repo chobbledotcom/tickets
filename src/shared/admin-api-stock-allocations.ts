@@ -11,12 +11,14 @@ import {
   CreateStockAllocationBodySchema,
   StockAllocationBlockerSchema,
   StockAllocationRowSchema,
+  type StockAllocationWarning,
   StockAllocationWarningSchema,
 } from "#shared/stock/allocation-wire.ts";
 import {
   filterSpec,
   POSITIVE_WHOLE_NUMBER_RULE,
 } from "#shared/stock/filter-parse.ts";
+import type { StockForecast } from "#shared/stock/forecast.ts";
 import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import {
   listingLinkChildApi,
@@ -24,6 +26,7 @@ import {
 } from "#shared/stock/item-listings.ts";
 import {
   STOCK_ALLOCATION_MACHINE,
+  type StockAllocationStatus,
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
@@ -32,6 +35,7 @@ import {
 } from "#shared/stock/pools.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 
 const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
@@ -84,6 +88,7 @@ export const stockAllocationApi = {
     StockAllocationRowSchema,
   ),
   createBodySchema: CreateStockAllocationBodySchema,
+  createConflictSchema: StockAllocationKitConflictSchema,
   createResponseSchema: StockAllocationCreateResponseSchema,
   custom: {
     transition: {
@@ -112,11 +117,37 @@ export const stockPoolAndAllocationResources = {
   "stock-pools": stockPoolApi,
 } as const;
 
-export const wireStockAllocation = serializeWire(StockAllocationRowSchema);
-export const wireStockAllocationCreate = serializeWire(
-  stockAllocationApi.createResponseSchema,
-);
-export const wireStockAllocationTransition = serializeWire(
-  stockAllocationApi.custom.transition.responseSchema,
-);
-export const wireStockForecast = serializeWire(StockForecastResponseSchema);
+type StockAllocationWireInput = {
+  readonly created: string;
+  readonly id: number;
+  readonly listingAttendeeId: number;
+  readonly quantity: number;
+  readonly revision: number;
+  readonly status: StockAllocationStatus;
+  readonly stockItemId: number;
+  readonly updatedAt: string;
+};
+
+export const wireStockAllocation = serializeWire<
+  typeof StockAllocationRowSchema,
+  StockAllocationWireInput
+>(StockAllocationRowSchema);
+export const wireStockAllocationCreate = serializeWire<
+  typeof StockAllocationCreateResponseSchema,
+  {
+    readonly accessoryAllocations: readonly StockAllocationWireInput[];
+    readonly allocation: StockAllocationWireInput;
+    readonly replayed: boolean;
+  }
+>(stockAllocationApi.createResponseSchema);
+export const wireStockAllocationTransition = serializeWire<
+  typeof StockAllocationTransitionResponseSchema,
+  {
+    readonly allocation: StockAllocationWireInput;
+    readonly warnings: readonly StockAllocationWarning[];
+  }
+>(stockAllocationApi.custom.transition.responseSchema);
+export const wireStockForecast = serializeWire<
+  typeof StockForecastResponseSchema,
+  StockForecast & { readonly from: DateString; readonly to: DateString }
+>(StockForecastResponseSchema);

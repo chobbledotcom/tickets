@@ -12,20 +12,15 @@ import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import {
   among,
   type Condition,
+  type Expr,
   equal,
   inQuery,
   not,
-  valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  sqlList,
-} from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import {
   recordMovement,
   sameRevisionAndStatus,
@@ -166,12 +161,16 @@ export const itemAllocationFactsOn = async (
   };
 };
 
-/** Whether a `listingAttendee` row currently holds an active stock allocation. */
-export const HOLDS_ACTIVE_ALLOCATIONS = valued<boolean>(
-  sql`EXISTS (SELECT 1 FROM stock_allocations AS stockAllocation
-    WHERE stockAllocation.listing_attendee_id = listingAttendee.id
-      AND stockAllocation.status IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)}))`,
-);
+/** Whether a booking row currently holds an active stock allocation. */
+export const holdsActiveAllocations = (
+  line: Node<"listing_attendees">,
+): Expr<boolean> =>
+  from(tables.stock_allocations)
+    .where((alloc) => [
+      equal(alloc.listingAttendeeId, line.id),
+      activeAllocation(alloc),
+    ])
+    .exists();
 
 const clearTerminalAllocations = (
   where: Where<Node<"listing_attendees">>,

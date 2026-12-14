@@ -33,6 +33,9 @@ import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 export const itemStatusWord = catalogLabel("stock.item_status");
 
+export const attendeeStockHref = (attendeeId: number): string =>
+  adminPath(isReadOnly() ? "attendee" : "attendeeStock", { attendeeId });
+
 export const allocationDateText = ({
   endAt,
   listingDate,

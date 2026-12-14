@@ -3,6 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   attachPoolListingRefusalOrNull,
+  groupItemsByPool,
+  poolSupplyCounts,
   STOCK_POOL_FAILURE_STATUS,
   STOCK_POOL_LISTING_FAILURE_STATUS,
   StockPoolListingRowSchema,
@@ -37,5 +39,28 @@ describe("stock pool rules", () => {
     expect(v.parse(StockPoolListingRowSchema, link)).toEqual(link);
     const quantity = StockPoolListingRowSchema.entries.quantity_required;
     expect(v.is(quantity, 0)).toBe(false);
+  });
+
+  it("groups items by pool including standalone items and counts live supply", () => {
+    const items = [
+      { id: 1, poolId: 2, quantity: 3, status: "available" as const },
+      { id: 2, poolId: 2, quantity: 2, status: "reserved" as const },
+      { id: 3, poolId: 2, quantity: 1, status: "checked_out" as const },
+      { id: 4, poolId: 2, quantity: 4, status: "maintenance" as const },
+      { id: 5, poolId: 2, quantity: 2, status: "damaged" as const },
+      { id: 6, poolId: 2, quantity: 5, status: "retired" as const },
+      { id: 7, poolId: null, quantity: 1, status: "missing" as const },
+    ];
+    const grouped = groupItemsByPool(items);
+    expect(grouped.get(2)?.map((item) => item.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(grouped.get(null)?.map((item) => item.id)).toEqual([7]);
+    expect(poolSupplyCounts(grouped.get(2) ?? [])).toEqual({
+      outOfServiceCount: 6,
+      usableCount: 6,
+    });
+    expect(poolSupplyCounts(grouped.get(null) ?? [])).toEqual({
+      outOfServiceCount: 1,
+      usableCount: 0,
+    });
   });
 });

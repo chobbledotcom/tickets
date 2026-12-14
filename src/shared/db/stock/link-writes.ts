@@ -247,6 +247,28 @@ export type LinkPairSelect<Name extends LinkTableName, Stored> = (
   scoped: ReturnType<(typeof linkTableOps)[Name]["joined"]>,
 ) => RowsStatement<Stored>;
 
+/** Confirmed detach handler for a parent-to-child stock link pair. */
+export type DetachConfirmed<Failure extends string = "notFound"> = (
+  parentId: number,
+  childId: number,
+  confirmation: string | null,
+) => Promise<Result<void, Failure | "confirmation_mismatch">>;
+
+/** Transactional reader, updater, and detachers for one stock link table. */
+export type PairLinkOps<Name extends LinkTableName, Stored> = {
+  readonly detach: (
+    itemId: number,
+    childId: number,
+  ) => Promise<Result<void, "notFound">>;
+  readonly detachConfirmed: DetachConfirmed;
+  readonly read: (
+    tx: TxScope,
+    itemId: number,
+    childId: number,
+  ) => Promise<Stored | undefined>;
+  readonly update: (typeof linkTableOps)[Name]["update"];
+};
+
 /** Build the transactional pair reader, updater, and plain/confirmed detachers
  *  for one stock link table. */
 export const pairLinkOps = <
@@ -256,7 +278,7 @@ export const pairLinkOps = <
   table: TableHandle<Name>,
   kind: "accessory" | "listing",
   select: LinkPairSelect<Name, Stored>,
-) => {
+): PairLinkOps<Name, Stored> => {
   const ops = linkTableOps[table.name];
   const activityName = LINK_ACTIVITY_NAMES[table.name];
   const read = (tx: TxScope, itemId: number, childId: number) =>

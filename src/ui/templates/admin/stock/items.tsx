@@ -8,6 +8,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import {
@@ -46,6 +47,7 @@ import {
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   allocationDateText,
+  attendeeStockHref,
   itemStatusWord,
   revisionEditPanel,
   StatusPanel,
@@ -218,9 +220,7 @@ export const StockItemEditPanel = ({
 const itemAllocationsTable = (returnTo: string) =>
   defineTable<ItemAllocationView>([
     translatedTableColumn("terms.attendee", (row) => (
-      <a href={adminPath("attendeeStock", { attendeeId: row.attendeeId })}>
-        {row.attendeeName}
-      </a>
+      <a href={attendeeStockHref(row.attendeeId)}>{row.attendeeName}</a>
     )),
     translatedTableColumn("terms.listing", (row) => row.listingName),
     translatedTableColumn(
@@ -231,7 +231,7 @@ const itemAllocationsTable = (returnTo: string) =>
     translatedTableColumn("stock.item.status", (row) =>
       allocationStatusWord(row.status),
     ),
-    allocationActionsColumn(returnTo),
+    ...(isReadOnly() ? [] : [allocationActionsColumn(returnTo)]),
   ]);
 
 export const StockItemOverviewPanel = (

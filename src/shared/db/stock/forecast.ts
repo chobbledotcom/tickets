@@ -18,7 +18,7 @@ import {
   activeAllocationRowsQuery,
   customerBookingFields,
   customerBookingRows,
-  HOLDS_ACTIVE_ALLOCATIONS,
+  holdsActiveAllocations,
 } from "#db/stock/allocation-guards.ts";
 import { withAllocationAttendeeNames } from "#db/stock/allocation-reads.ts";
 import { stockCatalogLinkReads } from "#db/stock/listing-links.ts";
@@ -44,7 +44,7 @@ const forecastBookings = (start: DateString, end: DateString) =>
           ),
         ),
         and(equal(line.startAt, null), notEqual<string>(line.listing.date, "")),
-        HOLDS_ACTIVE_ALLOCATIONS,
+        holdsActiveAllocations(line),
       ),
     ])
     .select((line) => ({

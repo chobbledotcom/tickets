@@ -13,6 +13,7 @@ import {
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
+import type { DetachConfirmed } from "#db/stock/link-writes.ts";
 import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
@@ -51,12 +52,6 @@ type StockParentSpec = {
   readonly label: string;
   readonly policy: ReturnType<typeof recordJsonPolicy>;
 };
-
-type DetachConfirmedFn<Failure extends string> = (
-  parentId: number,
-  childId: number,
-  confirmation: string | null,
-) => Promise<Result<void, Failure | "confirmation_mismatch">>;
 
 /** Parent-scoped child link API builder shared by stock items and stock pools. */
 export const stockParentLinkApi = (parent: StockParentSpec) => {
@@ -120,7 +115,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       parentId: number,
       parsed: v.InferOutput<CreateSchema>,
     ) => Promise<Result<Row, Failure>>;
-    readonly detach: DetachConfirmedFn<Failure>;
+    readonly detach: DetachConfirmed<Failure>;
     readonly label: string;
     readonly refusals: RefusalWords<Failure>;
     readonly responseKey: "accessory" | "listing";
@@ -195,7 +190,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       readonly attach: ListingLinkWrite<Row, Failure>;
       readonly getLinks: (parentId: number) => Promise<Row[] | null>;
       readonly ops: {
-        readonly detachConfirmed: DetachConfirmedFn<Failure>;
+        readonly detachConfirmed: DetachConfirmed<Failure>;
       };
       readonly update: ListingLinkWrite<Row, Failure>;
     },

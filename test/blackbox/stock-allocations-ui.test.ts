@@ -2,8 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { addedThrough, addListing, openApi } from "#test/blackbox/seed.ts";
+import { boxText, followed, loggedIn } from "#test/blackbox/settings.ts";
 import {
   addPool,
   deliveryRoom,
@@ -18,6 +21,7 @@ import {
 import { LIST } from "#test/blackbox/stock-items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAgentSession } from "#test-utils/session.ts";
 
 describeWithEnv(
   "blackbox > stock allocations UI and deliveries",
@@ -30,6 +34,9 @@ describeWithEnv(
       await linkPoolListing(api, pool.id, room.daily.id);
       const tent = await room.unit("TENT-01", { pool_id: pool.id });
       const spare = await room.bulk("PEG-SET", 6);
+      const kitBox = await room.unit("KIT-BOX");
+      const pegBag = await room.unit("PEG-BAG", { item_kind: "accessory" });
+      await room.requireAccessory(kitBox, pegBag);
       const alice = await room.book("Alice UI", SAT);
       const bob = await room.book("Bob UI", SUN);
       await room.assign(alice);
@@ -46,6 +53,9 @@ describeWithEnv(
         reserve,
         checkOutNow,
       ]);
+      expect(stock.html).toMatch(
+        /<input\b[^>]*name="includeKit"[^>]*\bchecked\b|<input\b[^>]*\bchecked\b[^>]*name="includeKit"/,
+      );
       const stockItemId = String(tent.id);
       const tampered = await pressStock(app, stock, reserve, {
         listingAttendeeId: String(bob.listingAttendeeId),
@@ -100,6 +110,19 @@ describeWithEnv(
         "returned",
         "returned",
       ]);
+
+      const kitAssigned = await pressStock(
+        app,
+        await app.get(`${bob.path}/stock`),
+        reserve,
+        { includeKit: "1", stockItemId: String(kitBox.id) },
+      );
+      expect(kitAssigned.status).toBe(302);
+      expect(
+        (await room.list(`?listing_attendee_id=${bob.listingAttendeeId}`))
+          .map((row) => row.stock_item_id)
+          .toSorted((a, b) => a - b),
+      ).toEqual([kitBox.id, pegBag.id]);
     });
 
     it("limits stock actions to the driver's deliveries", async () => {
@@ -150,6 +173,14 @@ describeWithEnv(
       );
       for (const [row, event, day, message, item, status] of [
         [otherHold, "check_out", date, "not_yours", other, "reserved"],
+        [
+          { id: 999999, revision: 1 },
+          "check_out",
+          date,
+          "not_yours",
+          other,
+          "reserved",
+        ],
         [own, "mark_lost", date, "not_yours", speaker, "checked_out"],
         [
           own,
@@ -179,6 +210,56 @@ describeWithEnv(
           (row) => row.status,
         ),
       ).toEqual(["returned", "returned"]);
+    });
+
+    it("returns 404 on driver stock transitions when warehouse is off", async () => {
+      const app = await loggedIn();
+      const api = await openApi(app);
+      await app.submit("/admin/features/logistics", { enabled: "true" });
+      const vanId = await addedThrough(app, "/admin/logistics", () =>
+        app.submit("/admin/logistics", { name: "Van Off" }),
+      );
+      const listing = await addListing(api, {
+        bookable_days: VALID_DAY_NAMES,
+        listing_type: "daily",
+        max_attendees: 5,
+        max_quantity: 5,
+        maximum_days_after: 365,
+        minimum_days_before: 0,
+        name: "No Warehouse Delivery",
+        uses_logistics: true,
+      });
+      const date = today();
+      const created = await api.post("/api/admin/attendees", {
+        email: "nowh@example.test",
+        lines: [{ date, durationDays: 1, listingId: listing.id, quantity: 1 }],
+        name: "No Warehouse Customer",
+      });
+      expect(created.status).toBe(201);
+      const attendeeId = (created.body as { attendee: { id: number } }).attendee
+        .id;
+      await app.submit(`/admin/attendees/${attendeeId}/logistics`, {
+        logisticsEnd: String(vanId),
+        logisticsEndTime: "18:00",
+        logisticsStart: String(vanId),
+        logisticsStartTime: "09:00",
+      });
+      const session = await createTestAgentSession({
+        agentIds: [vanId],
+        username: "driver-off",
+      });
+      const driver = createApp(inProcess, session.cookie);
+      const sheet = await driver.get(SHEET);
+      expect(sheet.status).toBe(200);
+      expect(sheet.html).not.toContain(`${SHEET}/stock`);
+      const offPost = await driver.postRaw(`${SHEET}/stock`, {
+        allocationId: "1",
+        csrfToken: boxText(sheet.html, "csrfToken"),
+        date,
+        event: "check_out",
+        revision: "1",
+      });
+      expect(offPost.status).toBe(404);
     });
   },
 );

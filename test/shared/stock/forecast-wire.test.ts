@@ -20,6 +20,7 @@ describe("stock forecast wire rules", () => {
       [null, null, today, "2026-06-25"],
       ["2026-06-13", "", "2026-06-13", "2026-06-26"],
       ["", "2026-06-14", today, "2026-06-14"],
+      [" 2026-06-13 ", " 2026-06-13 ", "2026-06-13", "2026-06-13"],
     ] as const) {
       expect(parseForecastRange(from, to, today)).toEqual({
         ok: true,

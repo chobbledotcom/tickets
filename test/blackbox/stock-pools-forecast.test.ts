@@ -39,6 +39,7 @@ import {
 import { addLocation, openWarehouse } from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 const FORECAST_API = "/api/admin/warehouse/forecast";
@@ -262,6 +263,14 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       t("stock.forecast.undated_note", { count: 1 }),
     ]);
     expect((await forecast(api)).days).toHaveLength(14);
+    {
+      using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+      const readOnlyPage = await app.get(FORECAST_PAGE + range);
+      expect(readOnlyPage.status).toBe(200);
+      expect(readOnlyPage.html).toContain(`href="${bob.path}"`);
+      expect(readOnlyPage.html).toContain(`href="${alice.path}"`);
+      expect(readOnlyPage.html).not.toContain('/stock"');
+    }
   });
 
   it("flags a refunded order that still has stock without a specific SKU", async () => {
@@ -323,6 +332,8 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     for (const [query, reason] of [
       ["from=not-a-date", "invalid_date"],
       ["to=not-a-date", "invalid_date"],
+      ["from=2026-12-20&from=2026-12-21", "invalid_date"],
+      ["to=2026-12-20&to=2026-12-21", "invalid_date"],
       ["from=2026-12-25&to=2026-12-20", "range_inverted"],
       ["from=2026-01-01&to=2026-06-01", "range_too_long"],
     ] as const) {

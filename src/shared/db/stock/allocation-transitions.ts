@@ -225,7 +225,11 @@ const planOneTarget = (
   input: TransitionAllocationsInput,
 ): Result<ValidTransitionTarget, StockAllocationFailure> => {
   const stored = storedById.get(target.id);
-  if (stored === undefined) return errorResult("notFound");
+  if (stored === undefined) {
+    return errorResult(
+      input.deliveryScope !== undefined ? "not_yours" : "notFound",
+    );
+  }
   if (
     input.deliveryScope !== undefined &&
     !deliveryOwnsBookingOnDate(stored, input.deliveryScope)

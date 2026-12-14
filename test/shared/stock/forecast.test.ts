@@ -200,7 +200,84 @@ describe("stock forecast pure rules", () => {
     ]);
     expect(sunday?.alerts).toEqual([]);
     expect(sunday?.resources[0]?.shortage).toBe(0);
+    expect(sunday?.resources[1]).toMatchObject({
+      needed: 10,
+      shortage: 0,
+      sku: "CHAIR-FOLD",
+      spare: 10,
+      usableSupply: 20,
+    });
     expect(sunday?.unassignedBookings).toEqual([alice]);
+  });
+
+  it("multiplies pool and kit link quantities and ignores zero-quantity or empty refunded bookings", () => {
+    const forecast = computeStockForecast({
+      allocations: [],
+      bookings: [
+        booking(20, "Multi Guest", 301, { quantity: 2 }),
+        booking(21, "Zero Guest", 302, { quantity: 0 }),
+        booking(22, "Refunded Empty", 303, { refunded: true }),
+      ],
+      days: [sat],
+      itemLinks: [itemLink(1, 30, 2)],
+      items: [
+        item(30, "Stage Deck", "DECK-1", {
+          quantity: 10,
+          trackingMode: "bulk",
+        }),
+        item(31, "Deck Clamp", "CLAMP-1", {
+          quantity: 12,
+          trackingMode: "bulk",
+        }),
+        item(32, "Pole 1", "POLE-1", { poolId: 3 }),
+      ],
+      kitLinks: [stockKitLink(30, 31, { quantityRequired: 3 })],
+      poolLinks: [{ listingId: 1, poolId: 3, quantityRequired: 2 }],
+      pools: [{ id: 3, name: "Stage Poles" }],
+      today,
+    });
+    expect(forecast.alertCount).toBe(0);
+    expect(forecast.days[0]?.resources).toEqual([
+      {
+        allocated: 0,
+        id: 3,
+        kind: "pool",
+        name: "Stage Poles",
+        needed: 4,
+        outOfService: 0,
+        shortage: 3,
+        sku: null,
+        spare: 0,
+        unassigned: 4,
+        usableSupply: 1,
+      },
+      {
+        allocated: 0,
+        id: 30,
+        kind: "item",
+        name: "Stage Deck",
+        needed: 4,
+        outOfService: 0,
+        shortage: 0,
+        sku: "DECK-1",
+        spare: 6,
+        unassigned: 4,
+        usableSupply: 10,
+      },
+      {
+        allocated: 0,
+        id: 31,
+        kind: "item",
+        name: "Deck Clamp",
+        needed: 12,
+        outOfService: 0,
+        shortage: 0,
+        sku: "CLAMP-1",
+        spare: 0,
+        unassigned: 12,
+        usableSupply: 12,
+      },
+    ]);
   });
 
   it("reports empty pools and broken items but skips missing links", () => {

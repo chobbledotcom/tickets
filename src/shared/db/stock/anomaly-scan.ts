@@ -18,7 +18,7 @@ import {
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Query } from "#db/select/shape.ts";
+import type { Node } from "#db/select/shape.ts";
 import {
   type TableHandle,
   type TableName,
@@ -26,7 +26,6 @@ import {
   tables,
 } from "#db/select/tables.ts";
 import { type RowsStatement, sql } from "#db/sql.ts";
-import { linkTableOps } from "#db/stock/link-writes.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -210,6 +209,16 @@ const ITEM_ALLOCATION_STATUS_MISMATCH_SPEC = itemSpec(
           ),
         ),
       ),
+      and(
+        equal(item.trackingMode, UNIT_TRACKING_MODE),
+        equal(item.status, "available"),
+        hasRow(
+          tables.stock_allocations,
+          itemAllocationsWhere(item, (alloc) =>
+            equal(alloc.status, "reserved"),
+          ),
+        ),
+      ),
     ),
   true,
 );
@@ -286,30 +295,45 @@ const ITEM_MISSING_SCAN_TOKEN_SPEC = itemSpec(
 
 const STOCK_SCAN_BUDGET = 10_000;
 
-const danglingEdgeQuery = <Key extends string>(
+const danglingEdgeQuery = <Name extends TableName>(
   limit: number,
-  {
-    childKey,
-    links,
-    parentKey,
-  }: {
-    readonly childKey: Key;
-    readonly links: Query<Record<Key, Expr<number>>, never>;
-    readonly parentKey: Key;
+  spec: {
+    readonly left: (row: Node<Name>) => Expr<number>;
+    readonly leftTable: TableHandle<TableWithId>;
+    readonly right: (row: Node<Name>) => Expr<number>;
+    readonly rightTable: TableHandle<TableWithId>;
+    readonly table: TableHandle<Name>;
   },
-  parents: TableHandle<TableWithId>,
-  children: TableHandle<TableWithId>,
 ): RowsStatement<EdgeIdsRow> =>
-  links
+  from(spec.table)
     .where((row) =>
       or(
-        missingIn(parents, row[parentKey]),
-        missingIn(children, row[childKey]),
+        missingIn(spec.leftTable, spec.left(row)),
+        missingIn(spec.rightTable, spec.right(row)),
       ),
     )
-    .orderBy((row) => [row[parentKey], row[childKey]])
+    .orderBy((row) => [spec.left(row), spec.right(row)])
     .limit(limit)
-    .select((row) => ({ left: row[parentKey], right: row[childKey] }));
+    .select((row) => ({
+      left: spec.left(row),
+      right: spec.right(row),
+    }));
+
+const danglingListingEdgeQuery = <
+  Name extends "stock_item_listings" | "stock_pool_listings",
+>(
+  limit: number,
+  table: TableHandle<Name>,
+  leftTable: TableHandle<TableWithId>,
+  cols: (row: Node<Name>) => readonly [Expr<number>, Expr<number>],
+): RowsStatement<EdgeIdsRow> =>
+  danglingEdgeQuery(limit, {
+    left: (row) => cols(row)[0],
+    leftTable,
+    right: (row) => cols(row)[1],
+    rightTable: tables.listings,
+    table,
+  });
 
 const formatEdges = (
   prefix: "stock_accessory" | "stock_listing" | "stock_pool_listing",
@@ -350,23 +374,24 @@ export const scanStockAnomalies = async (
     tableSpecQuery(limit, ITEM_MISSING_POOL_SPEC),
     tableSpecQuery(limit, ITEM_RETIRED_LINKS_SPEC),
     tableSpecQuery(limit, ITEM_UNIT_QUANTITY_SPEC),
-    danglingEdgeQuery(
+    danglingEdgeQuery(limit, {
+      left: (row) => row.parentItemId,
+      leftTable: tables.stock_items,
+      right: (row) => row.accessoryItemId,
+      rightTable: tables.stock_items,
+      table: tables.stock_item_accessories,
+    }),
+    danglingListingEdgeQuery(
       limit,
-      linkTableOps.stock_item_accessories,
+      tables.stock_item_listings,
       tables.stock_items,
-      tables.stock_items,
+      (row) => [row.stockItemId, row.listingId],
     ),
-    danglingEdgeQuery(
+    danglingListingEdgeQuery(
       limit,
-      linkTableOps.stock_item_listings,
-      tables.stock_items,
-      tables.listings,
-    ),
-    danglingEdgeQuery(
-      limit,
-      linkTableOps.stock_pool_listings,
+      tables.stock_pool_listings,
       tables.stock_pools,
-      tables.listings,
+      (row) => [row.poolId, row.listingId],
     ),
     tableSpecQuery(limit, LOCATION_MISSING_SCAN_TOKEN_SPEC),
     tableSpecQuery(limit, ITEM_MISSING_SCAN_TOKEN_SPEC),

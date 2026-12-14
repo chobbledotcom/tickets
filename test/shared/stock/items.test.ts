@@ -331,6 +331,11 @@ describe("stock item rules", () => {
 
   const reserved = { status: "reserved" } as const;
   const checkedOut = { status: "checked_out" } as const;
+  const terminal = [
+    { status: "returned" },
+    { status: "cancelled" },
+    { status: "lost" },
+  ] as const;
 
   it("offers manual events in button order for each allocation hold", () => {
     const cases = [
@@ -348,6 +353,7 @@ describe("stock item rules", () => {
       ],
       ["missing", [reserved], ["check_in"]],
       ["missing", [], ["check_in", "retire"]],
+      ["missing", terminal, ["check_in", "retire"]],
     ] as const;
     for (const [status, active, events] of cases) {
       const hold = itemAllocationHold(active);
@@ -362,6 +368,7 @@ describe("stock item rules", () => {
       ["available", [reserved], "retire", true],
       ["missing", [checkedOut, reserved], "check_in", true],
       ["available", [], "retire", false],
+      ["available", terminal, "retire", false],
     ] as const;
     for (const [status, active, event, blocked] of cases) {
       const hold = itemAllocationHold(active);

@@ -34,12 +34,12 @@ export const inBookingSlot =
 export const matchingBookingListingIds = (
   attendeeId: number,
   bookings: readonly BookingSlotColumns[],
-  predicate: Condition,
+  predicate: (row: Node<"listing_attendees">) => Condition,
 ): SqlStatement => {
   const read = from(tables.listing_attendees).where((row) => {
     const matches = (booking: BookingSlotColumns) =>
       and(...inBookingSlot(attendeeId, booking)(row));
-    return [predicate, or(...bookings.map(matches))];
+    return [predicate(row), or(...bookings.map(matches))];
   });
   return read.columns((row) => sql`DISTINCT ${row.listingId}`);
 };

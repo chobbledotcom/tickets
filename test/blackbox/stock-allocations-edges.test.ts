@@ -3,7 +3,8 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
 import type { Fields } from "#test/blackbox/driver.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import { addedThrough } from "#test/blackbox/seed.ts";
+import { boxText, followed } from "#test/blackbox/settings.ts";
 import {
   ALLOC_TRANSITION_HTML,
   deliveryRoom,
@@ -75,6 +76,23 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
     const bulkPage = await app.get(`${LIST}/${bulk.id}`);
     expect(bulkPage.status).toBe(200);
     expect(bulkPage.html).toContain("Undated Job");
+    const servicingId = await addedThrough(app, "/admin/servicing", () =>
+      app.submit("/admin/servicing/new", {
+        [`quantity${room.listing.id}`]: "1",
+        name: "Annual Check",
+      }),
+    );
+    const servicingAlloc = await app.postRaw(
+      `/admin/attendees/${servicingId}/stock/allocate`,
+      {
+        csrfToken: boxText(tab.html, "csrfToken"),
+        listingAttendeeId: String(job.listingAttendeeId),
+        status: "reserved",
+        stockItemId: String(unit.id),
+      },
+    );
+    expect(servicingAlloc.status).toBe(404);
+
     {
       using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
       expect((await app.get(job.path)).html).not.toContain(
@@ -82,16 +100,30 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       );
       expect((await app.get(stock)).status).toBe(302);
       expect((await driver.get(SHEET)).html).not.toContain(`${SHEET}/stock`);
+      const readOnlyItem = await app.get(`${LIST}/${unit.id}`);
+      expect(readOnlyItem.status).toBe(200);
+      expect(readOnlyItem.html).toContain(`href="${job.path}"`);
+      expect(readOnlyItem.html).not.toContain(`href="${stock}"`);
+      expect(readOnlyItem.html).not.toContain(
+        `<th>${t("stock.allocation.actions")}</th>`,
+      );
     }
 
     const page = await app.get(`${LIST}/${unit.id}`);
     const submit = (fields: Fields) =>
       app.submitPage(page, ALLOC_TRANSITION_HTML, fields);
-    const invalid = await submit({
-      event: "bogus",
-      returnTo: "https://evil.test/steal",
-    });
-    expect(invalid.location).toContain(LIST);
+    for (const badReturnTo of [
+      "https://evil.test/steal",
+      "/admin/..//evil.com",
+      "/admin/../../public",
+      "/admin/logout",
+    ]) {
+      const invalid = await submit({
+        event: "bogus",
+        returnTo: badReturnTo,
+      });
+      expect(invalid.location).toMatch(new RegExp(`^${LIST}\\?`));
+    }
     const pair = `${out.id}:${out.revision}`;
     const errors: [Fields, string][] = [
       [{ allocationId: null, revision: null, target: [pair, pair] }, "stale"],

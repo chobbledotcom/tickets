@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockPoolRow } from "#shared/stock/pools.ts";
+import type { Api } from "#test/blackbox/api.ts";
 import { followed, redirectOf } from "#test/blackbox/settings.ts";
 import {
   ALLOC_PATH,
@@ -25,6 +26,12 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { withEnv } from "#test-utils/env.ts";
+
+const POOL_NOT_FOUND = [404, "Pool not found"];
+
+const removePool = (api: Api, { id, name }: StockPoolRow) =>
+  // single-assignment-ignore: the API client sends a DELETE request
+  api.delete(`${POOLS_PATH}/${id}`, { confirm_identifier: name });
 
 describeWithEnv(
   "blackbox > stock pool and allocation edges",
@@ -100,26 +107,35 @@ describeWithEnv(
       expect(readOnly.html).not.toContain("/edit");
     });
 
-    it("returns 404 if another owner deletes the pool after confirmation", async () => {
+    it("returns 404 if another owner deletes the pool after confirmation or lookup", async () => {
       const { api } = await openWarehouse();
-      const { id, name } = await addPool(api, "Gone");
-      using _removed = writeBeforeTransaction(
-        sql`DELETE FROM stock_pools WHERE id = ${id}`,
-      );
-      const status = await api.statusOf("DELETE", `${POOLS_PATH}/${id}`, {
-        confirm_identifier: name,
-      });
-      expect(status).toBe(404);
+      const gone = await addPool(api, "Gone");
+      {
+        using _removed = writeBeforeTransaction(
+          sql`DELETE FROM stock_pools WHERE id = ${gone.id}`,
+        );
+        expect(refusalOf(await removePool(api, gone))).toEqual(POOL_NOT_FOUND);
+      }
+      const renamed = await addPool(api, "Gone Update");
+      {
+        using _removed = writeBeforeTransaction(
+          sql`DELETE FROM stock_pools WHERE id = ${renamed.id}`,
+        );
+        const answer = await api.put(`${POOLS_PATH}/${renamed.id}`, {
+          name: "Too Late",
+        });
+        expect(refusalOf(answer)).toEqual(POOL_NOT_FOUND);
+      }
     });
 
-    it("checks the pool name at confirmation and serialises competing writes", async () => {
-      const { api } = await openWarehouse();
-      const remove = ({ id, name }: StockPoolRow) =>
-        // single-assignment-ignore: the API client sends a DELETE request
-        api.delete(`${POOLS_PATH}/${id}`, { confirm_identifier: name });
+    it("checks the pool name at confirmation, logs deletion once and serialises competing writes", async () => {
+      const { api, app } = await openWarehouse();
+      const remove = (pool: StockPoolRow) => removePool(api, pool);
       const pool = await addPool(api, "Race Del");
       const deletes = await raced([remove(pool), remove(pool)]);
-      expect(deletes.map(([status]) => status)).toEqual([200, 404]);
+      expect(deletes).toEqual([[200, null], POOL_NOT_FOUND]);
+      const logHtml = (await app.get("/admin/log")).html;
+      expect(logHtml.split("Stock pool 'Race Del' deleted")).toHaveLength(2);
       const other = await addPool(api, "Race Upd");
       const path = `${POOLS_PATH}/${other.id}`;
       const name = "Race Upd 2";
@@ -135,10 +151,10 @@ describeWithEnv(
       const remaining = await listedPools(api);
       // The rename can commit before confirmation, after it, or after deletion.
       expect([
-        [200, stale, [{ id: other.id, name }]],
-        [200, [200, null], []],
-        [404, [200, null], []],
-      ]).toContainEqual([rename.status, refusalOf(deletion), remaining]);
+        [[200, null], stale, [{ id: other.id, name }]],
+        [[200, null], [200, null], []],
+        [POOL_NOT_FOUND, [200, null], []],
+      ]).toContainEqual([refusalOf(rename), refusalOf(deletion), remaining]);
     });
 
     it("refuses invalid assignments, reports both kit blockers and warns only about future losses", async () => {
@@ -163,6 +179,11 @@ describeWithEnv(
       expect((await api.post(ALLOC_PATH, { stock_item_id: -1 })).status).toBe(
         400,
       );
+      expect(
+        refusalOf(
+          await room.transition({ id: 999999, revision: 1 }, "check_out"),
+        ),
+      ).toEqual([404, "Allocation not found"]);
       for (const [line, item, code] of [
         [{ listingAttendeeId: 999999 }, parent, "booking_missing"],
         [booking, { id: 999999 }, "item_missing"],

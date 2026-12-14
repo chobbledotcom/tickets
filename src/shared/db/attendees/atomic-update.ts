@@ -26,12 +26,20 @@ import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
-import { among, type Condition, or, valued } from "#db/select/expression.ts";
+import {
+  among,
+  type Condition,
+  equal,
+  or,
+  valued,
+} from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import {
   clearTerminalAllocationsForBookingRow,
-  HOLDS_ACTIVE_ALLOCATIONS,
+  holdsActiveAllocations,
 } from "#db/stock/allocation-guards.ts";
 import { type Changes, update } from "#db/write.ts";
 import { mapNotNullish, partition, requiredMapValue, unique } from "#fp";
@@ -259,10 +267,10 @@ export const removedLineAnswersFor = (
 ): RemovedLineAnswers => (deleteAnswers ? "delete" : "refuse");
 
 /** True for a booking row that holds answers. */
-const HOLDS_ANSWERS = valued<boolean>(
-  sql`EXISTS (SELECT 1 FROM attendee_answers AS answer
-    WHERE answer.booking_row_id = listingAttendee.id)`,
-);
+const holdsAnswers = (row: Node<"listing_attendees">) =>
+  from(tables.attendee_answers)
+    .where((answer) => equal(answer.bookingRowId, row.id))
+    .exists();
 
 /** Check the live slot, not changes(): an absent ordinary row stays a no-op. */
 const removedRowGuard = (
@@ -273,8 +281,8 @@ const removedRowGuard = (
   bookingRowAbortGuard(attendeeId, booking, (row) =>
     or(
       among(row.subscriptionStatus, CANCELLABLE_STATUSES),
-      HOLDS_ACTIVE_ALLOCATIONS,
-      answers === "refuse" && HOLDS_ANSWERS,
+      holdsActiveAllocations(row),
+      answers === "refuse" && holdsAnswers(row),
     ),
   );
 
@@ -289,7 +297,7 @@ const editStatements = (
 ): SqlStatement[] => {
   const statements = [
     ...stock.map((booking) =>
-      bookingRowAbortGuard(attendeeId, booking, () => HOLDS_ACTIVE_ALLOCATIONS),
+      bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
     ),
     ...removed.flatMap((booking) => [
       removedRowGuard(attendeeId, booking, answers),
@@ -332,7 +340,7 @@ export type AttendeeEditOptions = Partial<EditRules> & {
 };
 
 const listingIdsForBookingsWhere =
-  (predicate: Condition) =>
+  (predicate: (row: Node<"listing_attendees">) => Condition) =>
   async (
     attendeeId: number,
     bookings: readonly ListingAttendeeRow[],
@@ -345,9 +353,9 @@ const listingIdsForBookingsWhere =
   };
 
 const allocatedListingIdsForBookings = listingIdsForBookingsWhere(
-  HOLDS_ACTIVE_ALLOCATIONS,
+  holdsActiveAllocations,
 );
-export const answeredListingIds = listingIdsForBookingsWhere(HOLDS_ANSWERS);
+export const answeredListingIds = listingIdsForBookingsWhere(holdsAnswers);
 
 const refused = (
   reason: AttendeeUpdateFailureReason,

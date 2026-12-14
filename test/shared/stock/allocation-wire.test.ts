@@ -78,6 +78,11 @@ describe("stock allocation wire schemas and HTML forms", () => {
       for (const value of values) expect(v.parse(schema, value)).toBe(value);
       expect(v.is(schema, "")).toBe(false);
     }
+    const available = StockAllocationBlockerSchema.entries.available;
+    expect(v.is(available, 0)).toBe(true);
+    expect(v.is(available, undefined)).toBe(true);
+    expect(v.is(available, -1)).toBe(false);
+    expect(v.is(available, 1.5)).toBe(false);
   });
 
   it("reads kit flags, quantities and statuses from the allocation form", () => {

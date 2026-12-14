@@ -3,7 +3,8 @@
  * (`POST /admin/attendees/:attendeeId/stock/allocate`).
  */
 
-import { readExists } from "#db/read.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { queryOnePrimary } from "#db/client.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -46,9 +47,12 @@ export const handleAttendeeStockAllocate = (
     request,
     async (_session, form) => {
       const attendeeId = params.attendeeId as number;
-      const exists = await readExists(
-        from(tables.attendees).where({ id: attendeeId }),
-      );
+      const exists =
+        (await queryOnePrimary(
+          from(tables.attendees)
+            .where({ id: attendeeId, kind: ATTENDEE_KIND })
+            .probe(),
+        )) !== null;
       if (!exists) return notFoundResponse();
       const returnPath = adminPath("attendeeStock", { attendeeId });
       const parsed = readAllocateStockForm(form);

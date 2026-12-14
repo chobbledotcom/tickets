@@ -22,7 +22,11 @@ import {
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
-import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
+import {
+  integerAtLeast,
+  parsePositiveInt,
+  parseSignedInt,
+} from "#shared/validation/number.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
 /** Only these fields can leave the API. The replay key stays private. */
@@ -52,7 +56,7 @@ export const CreateStockAllocationBodySchema = v.object({
 
 /** One required accessory that blocked a kit allocation. */
 export const StockAllocationBlockerSchema = v.object({
-  available: v.optional(v.number()),
+  available: v.optional(integerAtLeast(0)),
   conflict_day: v.optional(v.nullable(v.string())),
   item_id: PositiveWholeNumber,
   name: v.string(),

@@ -381,14 +381,15 @@ export const resultWrites =
     };
   };
 
-/** The create and update of a record with one blind index. */
-type IndexedPair<Row, Input, Taken extends string> = {
-  readonly create: ResultWrite<Row, [input: Input], Taken>;
-  readonly update: ResultWrite<
-    Row,
-    [id: number, input: Input],
-    Taken | "notFound"
-  >;
+/** Shared-transaction create and update pair returning domain failure codes. */
+export type SharedResultWritePair<
+  Row,
+  Input,
+  CreateFailure extends string,
+  UpdateFailure extends string = CreateFailure,
+> = {
+  readonly create: ResultWrite<Row, [input: Input], CreateFailure>;
+  readonly update: ResultWrite<Row, [id: number, input: Input], UpdateFailure>;
 };
 
 /** The writes of a record whose one blind index refuses a value another row
@@ -400,7 +401,7 @@ export const indexedResultWrites = <
   Input,
   Taken extends string,
 >(
-  writes: IndexedPair<Row, Input, Taken>,
+  writes: SharedResultWritePair<Row, Input, Taken, Taken | "notFound">,
   words: {
     readonly destroy: (row: Row) => Promise<unknown>;
     readonly message?: (error: Taken | "notFound") => string;
@@ -422,10 +423,7 @@ export const indexedResultWrites = <
 export const sharedResultWrites =
   <Failure extends string>(words: RefusalWords<Failure>) =>
   <Row extends { id: number }, Input>(
-    writes: {
-      readonly create: ResultWrite<Row, [input: Input], Failure>;
-      readonly update: ResultWrite<Row, [id: number, input: Input], Failure>;
-    },
+    writes: SharedResultWritePair<Row, Input, Failure>,
     destroyById: (id: number) => Promise<Result<unknown, Failure>>,
   ) =>
     resultWrites<Row, Input, Failure, DeleteVerdict>({

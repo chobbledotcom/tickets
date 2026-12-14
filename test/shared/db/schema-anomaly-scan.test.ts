@@ -294,6 +294,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       room.api,
       itemBody(room, { sku: "RET-ALLOC" }),
     );
+    const availReservedItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "AVAIL-RES" }),
+    );
     await execute(
       sql`UPDATE stock_items SET pool_id = 999 WHERE id = ${badPoolItem.id}`,
     );
@@ -318,6 +322,7 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     await execute(
       sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
           VALUES (${lineId}, ${retiredAllocItem.id}, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${availReservedItem.id}, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
                  (${lineId}, ${unit.id}, 1, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
                  (${lineId}, ${bulk.id}, 3, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
     );
@@ -360,6 +365,11 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         key: "stock_allocation_status_mismatch",
         recordId: `stock_item:${retiredAllocItem.id}`,
         state: "retired",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${availReservedItem.id}`,
+        state: "available",
       },
     ]);
     const schemaHtml = (await room.app.get("/admin/schema")).html;

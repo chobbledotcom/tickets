@@ -19,7 +19,6 @@ import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
-  StockAllocationKitConflictSchema,
   stockAllocationApi,
   wireStockAllocation,
   wireStockAllocationCreate,
@@ -86,7 +85,7 @@ const allocationCreateErrorResponse = (
   const day = "conflictDay" in failure ? failure.conflictDay : null;
   const body =
     code === "kit_blocked"
-      ? v.parse(StockAllocationKitConflictSchema, { ...failure, error })
+      ? v.parse(stockAllocationApi.createConflictSchema, { ...failure, error })
       : {
           available: shortage?.available,
           code,

@@ -6,8 +6,7 @@
  */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchPrimary } from "#db/read.ts";
-import { existsOn } from "#db/record-table.ts";
+import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -18,13 +17,11 @@ import {
 } from "#db/stock/listing-links.ts";
 import {
   findStockRow,
-  firstRowOn,
   keyedSave,
   writtenRowOn,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
@@ -38,10 +35,7 @@ import {
   type StockPoolDeleteFailure,
   type StockPoolSaveFailure,
 } from "#shared/stock/pools.ts";
-import {
-  STOCK_POOL_ACTIVITY_NAME,
-  stockKeyText,
-} from "#shared/stock/primitives.ts";
+import { stockKeyText } from "#shared/stock/primitives.ts";
 
 const table = tables.stock_pools;
 const linksTable = tables.stock_pool_listings;
@@ -120,18 +114,14 @@ export const deleteStockPool = (
   id: number,
 ): Promise<Result<null, StockPoolDeleteFailure>> =>
   withTransaction(async (tx) => {
-    const stored = await firstRowOn(
-      tx,
-      from(table).where({ id }).pick("id", "name"),
-    );
-    if (stored === undefined) return errorResult("notFound");
-    const [hasItems, hasLinks] = await Promise.all([
-      existsOn(tx, from(tables.stock_items).where({ poolId: id })),
-      existsOn(tx, from(linksTable).where({ poolId: id })),
+    const [found, items, links] = await readBatchOn(tx, [
+      from(table).where({ id }).probe(),
+      from(tables.stock_items).where({ poolId: id }).probe(),
+      from(linksTable).where({ poolId: id }).probe(),
     ]);
-    if (hasItems || hasLinks) return errorResult("pool_in_use");
+    if (found.length === 0) return errorResult("notFound");
+    if (items.length > 0 || links.length > 0) return errorResult("pool_in_use");
     await writtenRowOn(tx, deleteFrom(table).where({ id }).returning("id"), id);
-    await logNameActivity(STOCK_POOL_ACTIVITY_NAME)(stored.name, "deleted", tx);
     return okResult(null);
   });
 

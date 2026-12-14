@@ -10,6 +10,12 @@ import {
 import { warehouseFeatureGate } from "#routes/admin/stock-link-actions.ts";
 import { htmlResponse } from "#routes/response.ts";
 import { pageGuardAt } from "#routes/route-gates.ts";
+import {
+  paramSpec,
+  readParam,
+  SingleTextParamSchema,
+} from "#shared/param-faults.ts";
+import { errorResult } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { StockForecast } from "#shared/stock/forecast.ts";
 import { parseForecastRange } from "#shared/stock/forecast-wire.ts";
@@ -22,6 +28,8 @@ import {
   type StockForecastPageView,
   stockForecastPage,
 } from "#templates/admin/stock/forecast.tsx";
+
+const singleDateParam = paramSpec(SingleTextParamSchema, "");
 
 const RANGE_ERROR_KEYS = {
   invalid_date: "stock.forecast.error.invalid_date",
@@ -53,7 +61,12 @@ export const respondStockForecast = async (
   );
   const fromRaw = params.get("from");
   const toRaw = params.get("to");
-  const range = parseForecastRange(fromRaw, toRaw, today);
+  const fromParam = readParam(params, "from", singleDateParam);
+  const toParam = readParam(params, "to", singleDateParam);
+  const range =
+    fromParam.ok && toParam.ok
+      ? parseForecastRange(fromParam.value, toParam.value, today)
+      : errorResult("invalid_date" as const);
   if (!range.ok) {
     return handlers.onError({
       error: t(RANGE_ERROR_KEYS[range.error]),

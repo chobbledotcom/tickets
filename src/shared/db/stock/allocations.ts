@@ -46,10 +46,14 @@ export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
 export type AllocateStockInput =
   AllocationCoreFields<AllocationCreateStatus> & {
-    readonly attendeeId?: number;
-    readonly idempotencyKey?: string | undefined;
     readonly includeKit?: boolean | undefined;
-  };
+  } & (
+      | { readonly attendeeId: number; readonly idempotencyKey?: undefined }
+      | {
+          readonly attendeeId?: undefined;
+          readonly idempotencyKey?: string | undefined;
+        }
+    );
 
 type AllocateStockSuccess = {
   readonly accessoryAllocations: readonly StockAllocation[];

@@ -15,9 +15,10 @@ import {
   inQuery,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { NodeOf, Out } from "#db/select/shape.ts";
+import type { NodeOf } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import {
   activeAllocationsWithWindowsQuery,
   allocationWindowSelect,
@@ -35,12 +36,16 @@ import { sortedByString } from "#fp-strings";
 import {
   bookingWindowOf,
   peakOverlappingQuantity,
+  type StockBookingDates,
 } from "#shared/stock/allocations.ts";
+import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import type { StockResourceSummary } from "#shared/stock/forecast.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
   isStockItemUsable,
   type StockAllocationStatus,
+  type StockItemStatus,
 } from "#shared/stock/machines.ts";
 
 const allocTable = tables.stock_allocations;
@@ -98,10 +103,21 @@ const bookingAllocationColumns = (alloc: NodeOf<BookingAllocationRead>) => ({
   sku: alloc.stockItem.sku,
 });
 
-/** Attendee tabs and run sheets need no owner key. */
-export type ActiveBookingAllocation = Readonly<
-  Out<ReturnType<typeof bookingAllocationColumns>>
->;
+/** Attendee tabs and run sheets need no owner key.
+ *  @unread-fields dynamic-read: allocatedBy keys and transition targets. */
+export type ActiveBookingAllocation = {
+  readonly id: number;
+  readonly itemName: string;
+  readonly itemStatus: StockItemStatus;
+  readonly listingAttendeeId: number;
+  readonly locationPath: string;
+  readonly poolId: number | null;
+  readonly quantity: number;
+  readonly revision: number;
+  readonly sku: string;
+  readonly status: StockAllocationStatus;
+  readonly stockItemId: number;
+};
 
 const attendeeAllocations = (attendeeId: number) =>
   bookingAllocations().where((alloc) =>
@@ -145,12 +161,20 @@ const itemAllocationColumns = (
 });
 
 /** @unread-fields dynamic-read: allocationDateText and allocationActionsColumn. */
-export type ItemAllocationView = Readonly<
-  Out<ReturnType<typeof itemAllocationColumns>>
-> & { readonly attendeeName: string };
+export type ItemAllocationView = StockBookingDates & {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly id: number;
+  readonly listingName: string;
+  readonly quantity: number;
+  readonly revision: number;
+  readonly status: StockAllocationStatus;
+};
 
 /** The item Overview shows the 50 most recent allocations. */
-export const itemAllocationsQuery = (stockItemId: number) =>
+export const itemAllocationsQuery = (
+  stockItemId: number,
+): RowsStatement<Omit<ItemAllocationView, "attendeeName">> =>
   from(allocTable, { listingAttendee: { listing: {} } })
     .where({ stockItemId })
     .orderBy((alloc) => [desc(alloc.id)])
@@ -172,16 +196,37 @@ export const withAllocationAttendeeNames = async <
   }));
 };
 
-export type AttendeeStockLineView = Awaited<
-  ReturnType<typeof loadAttendeeStockTabData>
->[number];
+export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
+  readonly freeQuantity: number;
+  readonly hasRequiredKit: boolean;
+  readonly locationPath: string;
+  readonly recommended: boolean;
+};
 
-export type BookingPickerCandidate =
-  AttendeeStockLineView["candidates"][number];
+export type BookingStockRequirement = StockResourceSummary & {
+  readonly required: number;
+};
+
+export type AttendeeStockLineView = StockBookingDates & {
+  readonly allocations: readonly ActiveBookingAllocation[];
+  readonly candidates: readonly BookingPickerCandidate[];
+  readonly endAgentName: string | null;
+  readonly endDone: boolean;
+  readonly endTime: string;
+  readonly listingAttendeeId: number;
+  readonly listingName: string;
+  readonly quantity: number;
+  readonly requirements: readonly BookingStockRequirement[];
+  readonly startAgentName: string | null;
+  readonly startDone: boolean;
+  readonly startTime: string;
+};
 
 /** Load all booking lines, requirements, allocations, and date-filtered picker
  *  candidates for `/admin/attendees/:attendeeId/stock` in one primary batch. */
-export const loadAttendeeStockTabData = async (attendeeId: number) => {
+export const loadAttendeeStockTabData = async (
+  attendeeId: number,
+): Promise<AttendeeStockLineView[]> => {
   const [
     lines,
     allocs,

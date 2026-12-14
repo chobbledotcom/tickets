@@ -173,13 +173,13 @@ type ItemHold = "checked_out" | "reserved" | "none";
 
 /** A checkout takes priority over a reservation for another date. */
 export const itemAllocationHold = (
-  active: readonly StatusState<StockAllocationStatus>[],
-): ItemHold => {
-  if (active.length === 0) return "none";
-  return active.some((row) => row.status === "checked_out")
+  rows: readonly StatusState<StockAllocationStatus>[],
+): ItemHold =>
+  rows.some((row) => row.status === "checked_out")
     ? "checked_out"
-    : "reserved";
-};
+    : rows.some((row) => row.status === "reserved")
+      ? "reserved"
+      : "none";
 
 const RESERVED_ONLY_PERMITTED_EVENTS: readonly StockItemEvent[] = [
   "start_maintenance",

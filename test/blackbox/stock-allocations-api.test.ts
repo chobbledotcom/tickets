@@ -122,7 +122,7 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       [cables.id, 2],
     ]);
     await room.requireAccessory(pa, await room.unit("STAND-01"));
-    await room.reserve(band, cables);
+    await room.create(band, cables, { idempotency_key: "other-key-1" });
     expect(await room.create(band, pa, options, true)).toEqual({
       ...kit,
       replayed: true,
@@ -137,8 +137,20 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     );
     expect(rows).toHaveLength(4);
     const next = await room.book("Band 3", SUN);
-    const unkeyed = await room.create(next, pa, { include_kit: true });
-    expect(unkeyed.accessory_allocations).toHaveLength(3);
+    const racedKit = { idempotency_key: "kit-race-1", include_kit: true };
+    const [firstRace, secondRace] = await Promise.all([
+      room.request(next, pa, racedKit),
+      room.request(next, pa, racedKit),
+    ]);
+    expect([firstRace.status, secondRace.status].toSorted()).toEqual([
+      200, 201,
+    ]);
+    const winner = firstRace.status === 201 ? firstRace.body : secondRace.body;
+    const replay = firstRace.status === 200 ? firstRace.body : secondRace.body;
+    expect(replay).toEqual({ ...(winner as object), replayed: true });
+    expect(
+      (winner as { accessory_allocations: unknown[] }).accessory_allocations,
+    ).toHaveLength(3);
   });
 
   it("distinguishes a kit request even when the kit is empty", async () => {
@@ -148,6 +160,7 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     const b = await room.book("Stand B", SUN);
     const options = { idempotency_key: "stand-key", include_kit: true };
     const empty = await room.create(a, stand, options);
+    expect(empty.accessory_allocations).toEqual([]);
     const clamp = await room.unit("CLAMP-01");
     await room.requireAccessory(stand, clamp);
     expect(await room.create(a, stand, options, true)).toEqual({
@@ -182,6 +195,12 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       replayed: true,
     });
     expect((await room.request(b, rig, options)).status).toBe(409);
+    const statusMismatch = await room.request(a, rig, {
+      ...options,
+      status: "checked_out",
+    });
+    expect(statusMismatch.status).toBe(409);
+    expect(statusMismatch.body).toMatchObject({ code: "idempotency_conflict" });
     expect(
       await room.list(`?attendee_id=${a.attendeeId}&status=reserved`),
     ).toEqual([allocation]);
@@ -199,6 +218,11 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     expect((await room.transition(stale, "check_out")).status).toBe(409);
     const checked = await room.move(allocation, "check_out");
     expect(checked.allocation.status).toBe("checked_out");
+    expect(await room.create(a, rig, options, true)).toEqual({
+      accessory_allocations: [],
+      allocation: checked.allocation,
+      replayed: true,
+    });
 
     const fresh = await room.unit("RIG-02");
     const results = await raced([

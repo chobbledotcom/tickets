@@ -4,7 +4,12 @@ import { pick } from "@std/collections";
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { type Expr, equal, equalIf } from "#db/select/expression.ts";
+import {
+  type Expr,
+  equal,
+  equalIf,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Query, Selection } from "#db/select/shape.ts";
 import {
@@ -20,6 +25,7 @@ import {
   LINK_ACTIVITY_NAMES,
   type LinkPairSelect,
   linkTableOps,
+  type PairLinkOps,
   type PlannedLinkWrite,
   pairLinkOps,
   readParentLinksOnPrimary,
@@ -27,20 +33,32 @@ import {
 } from "#db/stock/link-writes.ts";
 import { type ColumnName, insertInto, type NewValues } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
+import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 
 /** Forecast and attendee stock reads share this batch. */
-export const stockCatalogLinkReads = () =>
-  [
-    from(tables.stock_pool_listings).everyColumn(),
-    from(tables.stock_item_listings).everyColumn(),
-    allKitLinksQuery(),
-    from(tables.stock_pools).sortedBy("id").pick("id", "name"),
-  ] as const;
+export const stockCatalogLinkReads = (): readonly [
+  RowsStatement<DecodedRowOf<"stock_pool_listings">>,
+  RowsStatement<DecodedRowOf<"stock_item_listings">>,
+  RowsStatement<DecodedRowOf<"stock_item_accessories">>,
+  RowsStatement<{ readonly id: number; readonly name: string }>,
+] => [
+  from(tables.stock_pool_listings).everyColumn(),
+  from(tables.stock_item_listings).everyColumn(),
+  allKitLinksQuery(),
+  from(tables.stock_pools).sortedBy("id").pick("id", "name"),
+];
 
 export const itemsAtLocations = () =>
   from(tables.stock_items, { location: {} });
 
-export const stockItemsWithLocationsQuery = (poolId?: number) =>
+export const stockItemsWithLocationsQuery = (
+  poolId?: number,
+): RowsStatement<
+  StockItemCoreFields & {
+    readonly locationPath: string;
+    readonly poolId: number | null;
+  }
+> =>
   itemsAtLocations()
     .where((item) => equalIf(item.poolId, poolId))
     .sortedBy("id")
@@ -64,8 +82,59 @@ export type ListingLinkWrite<Row, Failure extends string> = (
   quantityRequired: number,
 ) => Promise<Result<Row, Failure>>;
 
+type ListingLinkTableName = "stock_item_listings" | "stock_pool_listings";
+
+type ListingLinkResource<
+  Name extends ListingLinkTableName,
+  Stored,
+  Failure extends string,
+> = {
+  readonly attach: ListingLinkWrite<
+    DecodedRowOf<Name>,
+    Failure | "listing_missing" | "notFound"
+  >;
+  readonly getLinks: (parentId: number) => Promise<DecodedRowOf<Name>[] | null>;
+  readonly linkedParentIds: (listingId: number) => ValuesStatement<number>;
+  readonly ops: PairLinkOps<Name, Stored>;
+  readonly update: ListingLinkWrite<
+    DecodedRowOf<Name>,
+    Failure | "listing_missing" | "notFound"
+  >;
+  readonly withNames: (
+    parentId?: number,
+  ) => RowsStatement<DecodedRowOf<Name> & { readonly listingName: string }>;
+};
+
+type ListingLinkSpec<
+  ParentTableName extends TableWithId,
+  Parent extends { readonly name: string },
+  Stored,
+  Failure extends string,
+> = {
+  readonly checkAttach: (
+    parent: Parent,
+    alreadyAttached: boolean,
+    quantityRequired: number,
+  ) => Failure | null;
+  readonly checkUpdate?: (
+    stored: Stored,
+    quantityRequired: number,
+  ) => Failure | null;
+  readonly parentQuery: (parentId: number) => RowsStatement<Parent>;
+  readonly parentTable: TableHandle<ParentTableName>;
+};
+
+type ListingLinkBinder<
+  Name extends ListingLinkTableName,
+  ParentTableName extends TableWithId,
+  Parent extends { readonly name: string },
+  Stored,
+> = <Failure extends string>(
+  spec: ListingLinkSpec<ParentTableName, Parent, Stored, Failure>,
+) => ListingLinkResource<Name, Stored, Failure>;
+
 const bindListingTable = <
-  Name extends "stock_item_listings" | "stock_pool_listings",
+  Name extends ListingLinkTableName,
   Key extends ColumnName<Name> & ("stockItemId" | "poolId"),
   Link extends Record<Key, Expr<number>> & {
     readonly listingId: Expr<number>;
@@ -95,7 +164,7 @@ const bindListingTable = <
   const named = links.join("listing", tables.listings, (link) =>
     equal(link.listingId, link.listing.id),
   );
-  const linkedParentIds = (listingId: number) =>
+  const linkedParentIds = (listingId: number): ValuesStatement<number> =>
     links
       .where((link) => equal(link.listingId, listingId))
       .values((link) => link[parentKey]);
@@ -120,19 +189,9 @@ const bindListingTable = <
     ParentTableName extends TableWithId,
     Parent extends { readonly name: string },
     Failure extends string,
-  >(spec: {
-    readonly checkAttach: (
-      parent: Parent,
-      alreadyAttached: boolean,
-      quantityRequired: number,
-    ) => Failure | null;
-    readonly checkUpdate?: (
-      stored: Stored,
-      quantityRequired: number,
-    ) => Failure | null;
-    readonly parentQuery: (parentId: number) => RowsStatement<Parent>;
-    readonly parentTable: TableHandle<ParentTableName>;
-  }) => {
+  >(
+    spec: ListingLinkSpec<ParentTableName, Parent, Stored, Failure>,
+  ) => {
     type Row = DecodedRowOf<Name>;
     type CommandFailure = Failure | "listing_missing" | "notFound";
 
@@ -220,7 +279,27 @@ const listingPair = <
     targetName: link.listing.name,
   }));
 
-export const listingLinkResource = {
+export const listingLinkResource: {
+  readonly stock_item_listings: ListingLinkBinder<
+    "stock_item_listings",
+    "stock_items",
+    Pick<
+      DecodedRowOf<"stock_items">,
+      "id" | "name" | "status" | "trackingMode"
+    >,
+    {
+      readonly itemName: string;
+      readonly itemTrackingMode: DecodedRowOf<"stock_items">["trackingMode"];
+      readonly targetName: string;
+    }
+  >;
+  readonly stock_pool_listings: ListingLinkBinder<
+    "stock_pool_listings",
+    "stock_pools",
+    Pick<DecodedRowOf<"stock_pools">, "id" | "name">,
+    { readonly itemName: string; readonly targetName: string }
+  >;
+} = {
   stock_item_listings: bindListingTable(
     linkTableOps.stock_item_listings,
     (query) =>

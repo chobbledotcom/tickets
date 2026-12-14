@@ -2,7 +2,6 @@
 /** Stock demand per booking and resource, then per day. */
 
 import { pick } from "@std/collections";
-import type * as v from "valibot";
 import {
   byId,
   identity,
@@ -13,7 +12,6 @@ import {
   sumByKey,
   sumOf,
 } from "#fp";
-import type { CamelCasedDeep } from "#shared/column-names.ts";
 import { addDays } from "#shared/dates.ts";
 import {
   type AllocationCoreFields,
@@ -25,8 +23,6 @@ import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
-import type { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
-import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
 import {
   isStockItemOutOfService,
@@ -35,51 +31,98 @@ import {
 import {
   groupItemsByPool,
   poolSupplyCounts,
-  type StockPoolListingRowSchema,
   type StockPoolRow,
 } from "#shared/stock/pools.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-type ForecastResponse = CamelCasedDeep<
-  v.InferOutput<typeof StockForecastResponseSchema>
->;
-export type ForecastDay = ForecastResponse["days"][number] & {
-  readonly date: DateString;
+export type ForecastAlertKind =
+  | "out_of_service_assigned"
+  | "overdue_return"
+  | "refunded_with_stock";
+
+/** @unread-fields external-output: serialized by wireStockForecast. */
+export type ForecastAlert = {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly kind: ForecastAlertKind;
+  readonly listingAttendeeId: number;
+  readonly sku: string | null;
+  readonly stockItemId: number | null;
 };
-export type ForecastResourceRow = ForecastDay["resources"][number];
-export type ForecastAlert = ForecastDay["alerts"][number];
-export type StockForecast = Omit<ForecastResponse, "from" | "to" | "days"> & {
+
+export type StockResourceSummary = {
+  readonly allocated: number;
+  readonly id: number;
+  readonly kind: "item" | "pool";
+  readonly name: string;
+};
+
+/** @unread-fields external-output: wireStockForecast and propertyColumns. */
+export type ForecastResourceRow = StockResourceSummary & {
+  readonly needed: number;
+  readonly outOfService: number;
+  readonly shortage: number;
+  readonly sku: string | null;
+  readonly spare: number;
+  readonly unassigned: number;
+  readonly usableSupply: number;
+};
+
+export type ForecastUnassignedBooking = {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly listingAttendeeId: number;
+  readonly listingName: string;
+  readonly unassignedCount: number;
+};
+
+export type ForecastDay = {
+  readonly alerts: readonly ForecastAlert[];
+  readonly date: DateString;
+  readonly resources: readonly ForecastResourceRow[];
+  readonly unassignedBookings: readonly ForecastUnassignedBooking[];
+};
+
+/** @unread-fields dynamic-read: FORECAST_STATS and wireStockForecast. */
+export type StockForecast = {
+  readonly alertCount: number;
+  readonly bookingsNeedingStock: number;
   readonly days: readonly ForecastDay[];
+  readonly outOfServiceItems: number;
+  readonly shortageDays: number;
+  readonly undatedActiveAllocations: number;
 };
 
 type ForecastItem = StockItemCoreFields & {
   readonly poolId: number | null;
 };
-type ForecastBooking = Omit<
-  ForecastDay["unassignedBookings"][number],
-  "unassignedCount"
-> & {
+
+type ForecastBooking = {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly listingAttendeeId: number;
   readonly listingId: number;
+  readonly listingName: string;
   readonly quantity: number;
   readonly refunded: boolean;
   readonly window: BookingWindow;
 };
 
-type ListingLinks<Schema extends v.GenericSchema> = readonly CamelCasedDeep<
-  v.InferOutput<Schema>
->[];
+type ForecastLink<Key extends string> = Readonly<
+  { listingId: number; quantityRequired: number } & Record<Key, number>
+>;
 
-type ForecastInput = {
-  readonly allocations: readonly AllocationCoreFields[];
-  readonly bookings: readonly ForecastBooking[];
-  readonly days: readonly DateString[];
-  readonly itemLinks: ListingLinks<typeof StockItemListingRowSchema>;
-  readonly items: readonly ForecastItem[];
-  readonly kitLinks: readonly StockKitLink[];
-  readonly poolLinks: ListingLinks<typeof StockPoolListingRowSchema>;
-  readonly pools: readonly StockPoolRow[];
-  readonly today: DateString;
-};
+type ForecastInput = Readonly<{
+  allocations: readonly AllocationCoreFields[];
+  bookings: readonly ForecastBooking[];
+  days: readonly DateString[];
+  itemLinks: readonly ForecastLink<"stockItemId">[];
+  items: readonly ForecastItem[];
+  kitLinks: readonly StockKitLink[];
+  poolLinks: readonly ForecastLink<"poolId">[];
+  pools: readonly StockPoolRow[];
+  today: DateString;
+}>;
 
 type ResourceKey = `${ForecastResourceRow["kind"]}:${number}`;
 type Amount = { key: ResourceKey; quantity: number };
@@ -150,7 +193,7 @@ const requirementsOf = (
   const pools = Map.groupBy(input.poolLinks, (link) => link.listingId);
   const direct = Map.groupBy(input.itemLinks, (link) => link.listingId);
   return (booking: ForecastBooking): Amount[] => {
-    if (booking.refunded) return [];
+    if (booking.refunded || booking.quantity <= 0) return [];
     const { listingId, quantity } = booking;
     return [
       ...(pools.get(listingId) ?? []).map(
