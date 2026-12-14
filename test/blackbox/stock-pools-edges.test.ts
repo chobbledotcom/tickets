@@ -30,8 +30,7 @@ import { withEnv } from "#test-utils/env.ts";
 const POOL_NOT_FOUND = [404, "Pool not found"];
 
 const removePool = (api: Api, { id, name }: StockPoolRow) =>
-  // single-assignment-ignore: the API client sends a DELETE request
-  api.delete(`${POOLS_PATH}/${id}`, { confirm_identifier: name });
+  api.del(`${POOLS_PATH}/${id}`, { confirm_identifier: name });
 
 describeWithEnv(
   "blackbox > stock pool and allocation edges",
