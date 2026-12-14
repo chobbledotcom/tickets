@@ -37,6 +37,7 @@ import {
   type ActiveAllocationInterval,
   bookingWindowOf,
   peakOverlappingQuantity,
+  type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import { type SavedMovement, statusChangeOf } from "#shared/stock/items.ts";
@@ -53,12 +54,9 @@ export type ActiveAllocationWithWindow = ActiveAllocationInterval & {
 
 /** Shared date-window and identity fields of a joined allocation row.
  *  @unread-fields dynamic-read: id is read via allocationActionsColumn. */
-export type AllocationWindowFields = {
-  readonly endAt: string | null;
+export type AllocationWindowFields = StockBookingDates & {
   readonly id: number;
-  readonly listingDate: string;
   readonly quantity: number;
-  readonly startAt: string | null;
   readonly status: StockAllocationStatus;
 };
 

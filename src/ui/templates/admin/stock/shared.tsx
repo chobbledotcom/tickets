@@ -9,6 +9,7 @@ import type { Field } from "#shared/forms/field.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { StockBookingDates } from "#shared/stock/allocations.ts";
 import type {
   StockItemEvent,
   StockItemStatus,
@@ -36,11 +37,8 @@ export const allocationDateText = ({
   endAt,
   listingDate,
   startAt,
-}: {
-  endAt: string | null;
-  listingDate: string;
-  startAt: string | null;
-}): string => (startAt ? formatDateRangeLabel(startAt, endAt) : listingDate);
+}: StockBookingDates): string =>
+  startAt ? formatDateRangeLabel(startAt, endAt) : listingDate;
 
 export const StockRecordSheet = ({
   children,

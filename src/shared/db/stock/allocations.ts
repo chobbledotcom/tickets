@@ -48,7 +48,7 @@ export type AllocateStockInput =
     readonly includeKit?: boolean | undefined;
   };
 
-export type AllocateStockSuccess = {
+type AllocateStockSuccess = {
   readonly accessoryAllocations: readonly StockAllocation[];
   readonly allocation: StockAllocation;
   readonly replayed: boolean;

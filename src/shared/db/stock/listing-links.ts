@@ -106,8 +106,8 @@ const bindListingTable = <
     query
       .where((link) => equalIf(link[parentKey], parentId))
       .orderBy((link) => [link.listingId]);
-  const parentColumn = (link: Record<Key, Expr<number>>) =>
-    pick(link, [parentKey]);
+  const parentColumn = (link: Link) =>
+    ({ [parentKey]: link[parentKey] }) as Record<Key, Expr<number>>;
   const withNames = (parentId?: number) =>
     forParent(named, parentId).select((link) => ({
       ...parentColumn(link),

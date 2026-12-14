@@ -37,6 +37,7 @@ import { byId, requiredMapValue, sumByKey, unique } from "#fp";
 import {
   bookingWindowOf,
   peakOverlappingQuantity,
+  type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type { ForecastResourceRow } from "#shared/stock/forecast.ts";
@@ -237,20 +238,17 @@ const agentNameOf = (
   agentId === null ? null : requiredMapValue(agentById, agentId).name;
 
 /** One real customer booking line on `/admin/attendees/:id/stock`. */
-export type AttendeeStockLineView = {
+export type AttendeeStockLineView = StockBookingDates & {
   readonly allocations: readonly ActiveBookingAllocation[];
   readonly candidates: readonly BookingPickerCandidate[];
   readonly endAgentName: string | null;
-  readonly endAt: string | null;
   readonly endDone: boolean;
   readonly endTime: string;
   readonly listingAttendeeId: number;
-  readonly listingDate: string;
   readonly listingName: string;
   readonly quantity: number;
   readonly requirements: readonly BookingStockRequirement[];
   readonly startAgentName: string | null;
-  readonly startAt: string | null;
   readonly startDone: boolean;
   readonly startTime: string;
 };

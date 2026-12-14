@@ -147,8 +147,7 @@ export type StockPoolListingMember = StockPoolListing & {
   readonly listingName: string;
 };
 
-/** One pool linked to a listing on `/admin/listing/:id/stock`.
- *  @unread-fields dynamic-read: supply counts rendered via propertyColumns. */
+/** One pool on the Stock tab of a listing. */
 export type ListingPoolMember = StockPoolListing &
   PoolSupplyCounts & {
     readonly poolName: string;

@@ -42,8 +42,7 @@ export const itemListingLinks = listingLinkResource.stock_item_listings({
 
 export type StockItemListing = DecodedRowOf<"stock_item_listings">;
 
-/** One linked listing on a stock item Overview.
- *  @unread-fields dynamic-read: listingName is read via linkedListingsLinkTable. */
+/** One linked listing on a stock item Overview. */
 export type StockItemListingMember = StockItemListing & {
   readonly listingName: string;
 };

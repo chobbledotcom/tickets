@@ -59,15 +59,17 @@ export type BookingWindow = {
   readonly startDay: DateString;
 } | null;
 
+export type StockBookingDates = {
+  readonly endAt: string | null;
+  readonly listingDate: string;
+  readonly startAt: string | null;
+};
+
 /** Derive the effective half-open calendar-day window of a booking line.
  *  Daily rows read `start_at` and `end_at`. Dated standard listings read one
  *  day from `listings.date` in the site timezone. Undated rows return `null`. */
 export const bookingWindowOf = (
-  input: {
-    readonly endAt: string | null;
-    readonly listingDate: string;
-    readonly startAt: string | null;
-  },
+  input: StockBookingDates,
   timezone: string,
 ): BookingWindow => {
   if (input.startAt !== null && input.startAt !== "") {
