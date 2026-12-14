@@ -7,16 +7,8 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Api } from "#test/blackbox/api.ts";
-import type { App } from "#test/blackbox/driver.ts";
-import {
-  addedThrough,
-  addShopRecords,
-  childId,
-  createdId,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { openShop, type Shop } from "#test/blackbox/seed.ts";
+import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
 
@@ -40,9 +32,7 @@ interface Doomed {
 }
 
 /** A seeded shop: the owner with every feature on, and its records. */
-interface Shop {
-  api: Api;
-  app: App;
+interface DoomedShop extends Shop {
   rows: Doomed[];
 }
 
@@ -65,89 +55,27 @@ const both = (
   page: { label, path: page },
 });
 
-const seededShop = async (): Promise<Shop> => {
-  const app = await loggedInWithFeatures();
-  const keyId = await addedThrough(app, "/admin/api-keys", () =>
-    openApi(app, "Robot key"),
-  );
-  const api = await openApi(app);
-  const { attendeeId, groupId, listing } = await addShopRecords(api);
-  const attributeId = await createdId(
-    api,
-    "/api/admin/attributes",
-    "attribute",
-    {
-      name: "Size",
-    },
-  );
-  const optionId = await childId(
-    api,
-    `/api/admin/attributes/${attributeId}/options`,
-    "attribute",
-    "options",
-    { text: "Large" },
-  );
-  const questionId = await createdId(api, "/api/admin/questions", "question", {
-    display_type: "radio",
-    text: "Diet?",
-  });
-  const answerId = await childId(
-    api,
-    `/api/admin/questions/${questionId}/answers`,
-    "question",
-    "answers",
-    { text: "Vegan" },
-  );
-  const pageId = await createdId(api, "/api/admin/site-pages", "page", {
-    name: "About Us",
-    slug: "about-us",
-  });
-  const sourceId = await createdId(
-    api,
-    "/api/admin/external-sources",
-    "source",
-    {
-      name: "Carrier",
-      url_pattern: "https://carrier.example/{external_id}",
-    },
-  );
-  const linkId = await createdId(
-    api,
-    `/api/admin/external-sources/${sourceId}/links`,
-    "link",
-    { external_id: "INV-1", link_id: listing.id, link_type: "listing" },
-  );
-  const redirectId = await createdId(api, "/api/admin/redirects", "redirect", {
-    from_path: "/old-page",
-    to_url: "/new-page",
-  });
-  const statusId = await createdId(
-    api,
-    "/api/admin/attendee-statuses",
-    "status",
-    {
-      name: "VIP",
-    },
-  );
-  const holidayId = await createdId(api, "/api/admin/holidays", "holiday", {
-    end_date: "2030-12-26",
-    name: "Winter Break",
-    start_date: "2030-12-25",
-  });
-  const userId = await addedThrough(app, "/admin/users", () =>
-    app.submit(
-      "/admin/users/new",
-      { adminLevel: "manager", username: "sam" },
-      "/admin/users",
-    ),
-  );
-  const newsId = await addedThrough(app, "/admin/site/news", () =>
-    app.submit(
-      "/admin/site/news/new",
-      { name: "Launch Day" },
-      "/admin/site/news",
-    ),
-  );
+const seededShop = async (): Promise<DoomedShop> => {
+  const shop = await openShop();
+  const {
+    answerId,
+    attendeeId,
+    attributeId,
+    groupId,
+    holidayId,
+    keyId,
+    linkId,
+    listing,
+    newsId,
+    optionId,
+    pageId,
+    questionId,
+    redirectId,
+    sourceId,
+    statusId,
+    userId,
+  } = await seedAllSubjects(shop);
+  const { api, app } = shop;
 
   const options = `/attributes/${attributeId}/options/${optionId}`;
   const answers = `/questions/${questionId}/answers/${answerId}`;
@@ -287,8 +215,7 @@ const apiProblems = async (
   shop: Shop,
   row: Doomed & { api: Delete },
 ): Promise<string[]> => {
-  // single-assignment-ignore: an API DELETE request, not a Map
-  const answer = await shop.api.delete(row.api.path, {
+  const answer = await shop.api.del(row.api.path, {
     confirm_identifier: WRONG,
   });
   const expected = { error: apiMessage(row.api.label) };

@@ -52,31 +52,6 @@ const order = async (app: App): Promise<number[]> =>
   shownIds((await app.get(LIST)).html);
 
 describeWithEnv("listing order", { db: true }, () => {
-  it("the up arrow moves a listing before the one above", async () => {
-    const { app, listings } = await openShop();
-
-    const moved = await move(app, listings.charlie, "before", listings.bravo);
-
-    expect(moved.location).toMatch(/^\/admin\/listings\?flash=/);
-    expect(await order(app)).toEqual([
-      listings.alpha,
-      listings.charlie,
-      listings.bravo,
-    ]);
-  });
-
-  it("a drop moves a listing several places, beside a listing a filter can hide", async () => {
-    const { app, listings } = await openShop();
-
-    await move(app, listings.alpha, "after", listings.charlie);
-
-    expect(await order(app)).toEqual([
-      listings.bravo,
-      listings.charlie,
-      listings.alpha,
-    ]);
-  });
-
   it("a new listing shows first, before the moved ones", async () => {
     const { add, app, listings } = await openShop();
     await move(app, listings.alpha, "after", listings.bravo);

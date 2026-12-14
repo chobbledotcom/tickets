@@ -3,15 +3,9 @@
  * the lines that say what each of them shows.
  */
 
-import type { Api } from "#test/blackbox/api.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
-
-export interface Shop {
-  api: Api;
-  app: App;
-}
 
 /** The addresses of one record's pages. A record has no create page or no
  * Actions tab when its row has no such address. */

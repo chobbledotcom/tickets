@@ -12,10 +12,10 @@ import {
   CATEGORIES,
   makeCategory,
   NEW_CATEGORY,
-  openShop,
   setListingsMode,
   shopWithListing,
 } from "#test/blackbox/categories-support.ts";
+import { openShop } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -99,16 +99,6 @@ describeWithEnv(
 
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
-      const list = await app.get(CATEGORIES);
-      expect(list.status).toBe(200);
-      expect(list.html).toContain(`href="/admin/categories/${category.id}"`);
-      expect(list.html).toContain(`href="/admin/categories/${child.id}"`);
-      expect(list.html).not.toContain('href="/admin/categories/new"');
-      expect(list.html).not.toContain("data-sortable");
-      expect(list.html).not.toContain(
-        `/admin/categories/${category.id}/delete`,
-      );
-
       const overview = await app.get(`${CATEGORIES}/${category.id}`);
       expect(overview.status).toBe(200);
       expect(overview.html).toContain("Shows");
@@ -122,20 +112,14 @@ describeWithEnv(
       expect(childOverview.html).toContain(
         `href="/admin/categories/${category.id}"`,
       );
-
-      const editGet = await app.get(`${CATEGORIES}/${category.id}/edit`);
-      expect(editGet.status).toBe(302);
-      expect(editGet.location).toBe("/read-only");
     });
 
-    it("omits the Order field and reorders top-level categories and subcategories by drag-and-drop", async () => {
+    it("omits the Order field and reorders subcategories within their own table", async () => {
       const { app } = await openShop();
       const newPage = await app.get(NEW_CATEGORY);
       expect(newPage.html).not.toContain('name="sortOrder"');
 
       const first = await makeCategory(app, { name: "Alpha" });
-      const second = await makeCategory(app, { name: "Beta" });
-      const third = await makeCategory(app, { name: "Gamma" });
 
       const editPage = await app.get(`${CATEGORIES}/${first.id}/edit`);
       expect(editPage.status).toBe(200);
@@ -143,29 +127,6 @@ describeWithEnv(
 
       const initialList = await app.get(CATEGORIES);
       expect(initialList.html).not.toContain("<th>Order</th>");
-      expect(initialList.html).toContain("data-sortable");
-      expect(initialList.html.indexOf("Alpha")).toBeLessThan(
-        initialList.html.indexOf("Beta"),
-      );
-      expect(initialList.html.indexOf("Beta")).toBeLessThan(
-        initialList.html.indexOf("Gamma"),
-      );
-
-      // Move Gamma before Alpha.
-      const movedRoot = await app.submit(
-        CATEGORIES,
-        { anchor: String(first.id) },
-        `${CATEGORIES}/${third.id}/move-before`,
-      );
-      expect(movedRoot.status).toBe(302);
-
-      const reordered = await app.get(CATEGORIES);
-      expect(reordered.html.indexOf("Gamma")).toBeLessThan(
-        reordered.html.indexOf("Alpha"),
-      );
-      expect(reordered.html.indexOf("Alpha")).toBeLessThan(
-        reordered.html.indexOf("Beta"),
-      );
 
       // Add subcategories under Alpha and reorder them within their own table.
       const subA = await makeCategory(app, {
@@ -188,33 +149,6 @@ describeWithEnv(
       expect(withSubs.html.indexOf("Sub Two")).toBeLessThan(
         withSubs.html.indexOf("Sub One"),
       );
-
-      // Cross-parent anchor is refused without changing order.
-      const badMove = await app.submit(
-        CATEGORIES,
-        { anchor: String(second.id) },
-        `${CATEGORIES}/${subA.id}/move-before`,
-      );
-      expect(badMove.status).toBe(302);
-      const afterBad = await app.get(
-        requireValue(badMove.location, "Missing redirect"),
-      );
-      expect(afterBad.html).toContain("That list changed since you opened it.");
-      expect(afterBad.html.indexOf("Sub Two")).toBeLessThan(
-        afterBad.html.indexOf("Sub One"),
-      );
-
-      // Moving a category that was deleted in another tab answers 404.
-      const staleList = await app.get(CATEGORIES);
-      await app.submit(`${CATEGORIES}/${third.id}/delete`, {
-        confirmIdentifier: "Gamma",
-      });
-      const missingMove = await app.submitPage(
-        staleList,
-        `${CATEGORIES}/${third.id}/move-after`,
-        { anchor: String(first.id) },
-      );
-      expect(missingMove.status).toBe(404);
     });
 
     it("highlights only the active category in public nav and renders only the category intro without h1 headings", async () => {

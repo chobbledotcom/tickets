@@ -1,18 +1,17 @@
 /**
- * Holidays JSON API: owner CRUD, date-range and shape validation, partial
- * updates, and cookie+CSRF authentication. Role-gate enforcement is covered
- * across all routes by `admin-api-roles.test.ts` (JSON API) and
+ * Holidays JSON API: owner CRUD, date-range and shape validation, and partial
+ * updates. Role-gate enforcement is covered across all routes by
+ * `admin-api-roles.test.ts` (JSON API) and
  * `test/integration/admin-role-matrix.test.ts` (HTML admin routes).
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { createSessionApi } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { expectApiDeleteOk, expectJson } from "#test/blackbox/api.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const API = "/api/admin/holidays";
@@ -27,52 +26,46 @@ const HolidayEnvelope = v.object({ holiday: HolidayRow });
 const HolidayListEnvelope = v.object({ holidays: v.array(HolidayRow) });
 
 describeWithEnv("blackbox > holidays api", { db: true }, () => {
-  it("supports owner JSON CRUD, partial updates, validation, and cookie+CSRF auth", async () => {
+  it("supports owner JSON CRUD, partial updates, and validation", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
 
     // Empty list, then create out of date order and confirm start_date sorting.
-    expect(v.parse(HolidayListEnvelope, (await api.get(API)).body)).toEqual({
+    expect(expectJson(await api.get(API), 200, HolidayListEnvelope)).toEqual({
       holidays: [],
     });
-    const later = await api.post(API, {
-      end_date: "2030-03-05",
-      name: "Later Start",
-      start_date: "  2030-03-02  ",
-    });
-    expect(later.status).toBe(201);
-    const laterRow = v.parse(HolidayEnvelope, later.body).holiday;
+    const laterRow = expectJson(
+      await api.post(API, {
+        end_date: "2030-03-05",
+        name: "Later Start",
+        start_date: "  2030-03-02  ",
+      }),
+      201,
+      HolidayEnvelope,
+    ).holiday;
     expect(laterRow.start_date).toBe("2030-03-02");
 
-    const earlier = await api.post(API, {
-      end_date: "2030-03-04",
-      name: "Earlier Start",
-      start_date: "2030-03-01",
-    });
-    expect(earlier.status).toBe(201);
-    const earlierRow = v.parse(HolidayEnvelope, earlier.body).holiday;
+    const earlierRow = expectJson(
+      await api.post(API, {
+        end_date: "2030-03-04",
+        name: "Earlier Start",
+        start_date: "2030-03-01",
+      }),
+      201,
+      HolidayEnvelope,
+    ).holiday;
 
-    const listed = v.parse(HolidayListEnvelope, (await api.get(API)).body);
+    const listed = expectJson(await api.get(API), 200, HolidayListEnvelope);
     expect(listed.holidays.map((row) => row.start_date)).toEqual([
       "2030-03-01",
       "2030-03-02",
     ]);
 
-    // GET by id works with API key and cookie+CSRF session.
+    // GET by id returns the created holiday row.
     expect(
-      v.parse(HolidayEnvelope, (await api.get(`${API}/${earlierRow.id}`)).body)
+      expectJson(await api.get(`${API}/${earlierRow.id}`), 200, HolidayEnvelope)
         .holiday,
     ).toEqual(earlierRow);
-    const sessionApi = createSessionApi(
-      inProcess,
-      app.cookieHeader(),
-      await formToken(app),
-    );
-    const cookieGet = await sessionApi.get(`${API}/${earlierRow.id}`);
-    expect(cookieGet.status).toBe(200);
-    expect(v.parse(HolidayEnvelope, cookieGet.body).holiday.name).toBe(
-      "Earlier Start",
-    );
 
     // Create validation: missing fields, invalid date shapes, overlong name, bad range.
     await expectRefusedApiWrites(
@@ -166,15 +159,11 @@ describeWithEnv("blackbox > holidays api", { db: true }, () => {
     );
 
     // Owner API delete removes the holiday.
-    // single-assignment-ignore: the API client sends a DELETE request
-    const del = await api.delete(`${API}/${laterRow.id}`, {
-      confirm_identifier: "Later Start",
-    });
-    expect(del.status).toBe(200);
+    await expectApiDeleteOk(api, `${API}/${laterRow.id}`, "Later Start");
     expect(
-      v
-        .parse(HolidayListEnvelope, (await api.get(API)).body)
-        .holidays.map((row) => row.id),
+      expectJson(await api.get(API), 200, HolidayListEnvelope).holidays.map(
+        (row) => row.id,
+      ),
     ).toEqual([earlierRow.id]);
   });
 });

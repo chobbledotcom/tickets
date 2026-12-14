@@ -6,12 +6,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import * as v from "valibot";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
-import type { Api } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news-support.ts";
-import { loggedInWithFeatures, openApi } from "#test/blackbox/seed.ts";
+import { openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,28 +17,12 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const NEWS_FEED_LINK =
   '<link rel="alternate" type="application/rss+xml" title="News" href="/feeds/news.rss" />';
 
-const ImageAnswer = v.object({
-  image: v.object({
-    id: v.number(),
-    thumb_url: v.string(),
-    url: v.string(),
-  }),
-});
-
-/** Upload an image through the admin API and return its id and URLs. */
-const uploadImage = async (api: Api, body: Record<string, unknown>) => {
-  const made = await api.post("/api/admin/images", body);
-  expect(made.status).toBe(201);
-  return v.parse(ImageAnswer, made.body).image;
-};
-
 /** Send an unauthenticated public GET request. */
 const visit = (path: string) => createApp(inProcess).get(path);
 
 describeWithEnv("blackbox > public news", { db: true }, () => {
   it("gates public /news and /feeds/news.rss when empty, then serves list, slug updates, RSS, and head links", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
 
     // Prepare the head pages so every public page serves 200.
     expect(
@@ -200,11 +182,14 @@ describeWithEnv(
   { db: true, storage: "local" },
   () => {
     it("links images in chosen order, renders card thumb, single/multi gallery, and img#id references", async () => {
-      const app = await loggedInWithFeatures();
-      const api = await openApi(app);
+      const { api, app } = await openShop();
 
-      const firstImg = await uploadImage(api, PREVIEW_IMAGES[0].body);
-      const secondImg = await uploadImage(api, {
+      const firstImg = await uploadImage(
+        api,
+        PREVIEW_IMAGES[0].body.name,
+        PREVIEW_IMAGES[0].body,
+      );
+      const secondImg = await uploadImage(api, "Solo Pic", {
         ...PREVIEW_IMAGES[1].body,
         alt_text: "",
         name: "Solo Pic",

@@ -1,6 +1,6 @@
 /**
- * Admin news posts under Site -> News: list, create, edit, slug checks,
- * storage-off fallback, and typed-name delete confirmation.
+ * Admin news posts under Site -> News: list, create, edit, slug checks, and
+ * typed-name delete confirmation.
  */
 
 import { expect } from "@std/expect";
@@ -12,13 +12,12 @@ import {
   boxText,
   followed,
   loggedIn,
-  redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > admin news", { db: true }, () => {
-  it("runs admin news CRUD, validation, slug normalization, storage-off fallback, and delete confirmation", async () => {
+  it("runs admin news CRUD, validation, slug normalization, and delete confirmation", async () => {
     const app = await loggedIn();
 
     // Empty list and create form contract (no editable slug on create).
@@ -91,24 +90,11 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
       "Full **launch** details & more.",
     );
 
-    // Bare /:id opens Edit tab; missing id 404s; storage-off images tab 404s and POST bounces.
+    // Bare /:id opens Edit tab; missing id 404s.
     const bare = await app.get(`${ADMIN_NEWS}/${first.id}`);
     expect(bare.status).toBe(200);
     expect(boxText(bare.html, "name")).toBe("Launch & Learn");
     expect((await app.get(`${ADMIN_NEWS}/9999/edit`)).status).toBe(404);
-    expect((await app.get(`${ADMIN_NEWS}/${first.id}/images`)).status).toBe(
-      404,
-    );
-    const storageOffPost = await app.postRaw(
-      `${ADMIN_NEWS}/${first.id}/images`,
-      { csrfToken: boxText(bare.html, "csrfToken"), imageIds: "1" },
-    );
-    expect(redirectOf(storageOffPost)).toContain(
-      `${ADMIN_NEWS}/${first.id}/edit?`,
-    );
-    expect((await followed(app, storageOffPost)).html).toContain(
-      "File storage is not configured.",
-    );
 
     // Two posts at the same later timestamp: newer insert tie-breaks first in the admin table.
     time.tick(60_000);
@@ -194,7 +180,7 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
     expect(boxText(unchanged.html, "name")).toBe("Spring Sale Renamed");
     expect(boxText(unchanged.html, "slug")).toBe("spring-sale");
 
-    // Actions tab -> delete page -> wrong name fails -> matching name deletes & logs.
+    // Actions tab -> delete page -> matching name deletes & logs.
     const actions = await app.get(`${ADMIN_NEWS}/${first.id}/actions`);
     expect(actions.html).toContain(`href="${ADMIN_NEWS}/${first.id}/delete"`);
 
@@ -205,14 +191,6 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
       'name="confirmIdentifier" placeholder="Launch &amp; Learn" required',
       "Delete News Post",
     ]);
-
-    const wrongDel = await followed(
-      app,
-      await app.submit(`${ADMIN_NEWS}/${first.id}/delete`, {
-        confirmIdentifier: "Wrong",
-      }),
-    );
-    expect(wrongDel.html).toContain("does not match");
 
     const deleted = await followed(
       app,

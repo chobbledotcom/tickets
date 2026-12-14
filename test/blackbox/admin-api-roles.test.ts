@@ -145,8 +145,7 @@ const probe = (client: Api, route: DeclaredRoute) => {
     case "PUT":
       return client.put(path, body);
     case "DELETE":
-      // single-assignment-ignore: an API DELETE request, not a Map
-      return client.delete(path, body);
+      return client.del(path, body);
   }
 };
 

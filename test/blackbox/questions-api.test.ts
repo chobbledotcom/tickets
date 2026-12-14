@@ -9,23 +9,32 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { createSessionApi } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import {
+  expectApiDeleteOk,
+  expectApiError,
+  expectJson,
+} from "#test/blackbox/api.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   addAnswerApi,
   createQuestionApi,
-  okJson,
   QuestionEnvelope,
   QuestionListEnvelope,
 } from "#test/blackbox/questions-support.ts";
-import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
-import { loggedInWithFeatures, openApi } from "#test/blackbox/seed.ts";
-import { activityLog, followed, formToken } from "#test/blackbox/settings.ts";
+import {
+  expectChildNotFound,
+  expectRefusedApiWrites,
+} from "#test/blackbox/record-pages.ts";
+import { openShop } from "#test/blackbox/seed.ts";
+import {
+  activityLog,
+  followed,
+  formToken,
+  openSessionApi,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -36,8 +45,7 @@ const OVER_ANSWER_ERROR = `Answer text must be ${MAX_INPUT_LENGTH} characters or
 
 describeWithEnv("blackbox > questions api", { db: true }, () => {
   it("supports question and answer JSON CRUD, wire shapes, caps, cross-question 404s, and cookie auth", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
 
     // Empty collection returns { questions: [] }.
     const empty = await api.get(API_QUESTIONS);
@@ -83,18 +91,19 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       });
       expect(leveled.answer_level).toBe(answerLevel);
       // Editing without answer_level preserves a non-booking stored answer level.
-      const keptLevel = okJson(
+      const keptLevel = expectJson(
         await api.put(`${API_QUESTIONS}/${leveled.id}`, {
           text: `Note (${answerLevel}) updated`,
         }),
+        200,
         QuestionEnvelope,
       ).question;
       expect(keptLevel.answer_level).toBe(answerLevel);
-      // single-assignment-ignore: API DELETE request, not a Map
-      const delLeveled = await api.delete(`${API_QUESTIONS}/${leveled.id}`, {
-        confirm_identifier: keptLevel.text,
-      });
-      expect(delLeveled.status).toBe(200);
+      await expectApiDeleteOk(
+        api,
+        `${API_QUESTIONS}/${leveled.id}`,
+        keptLevel.text,
+      );
     }
 
     const cappedText = "y".repeat(MAX_TEXTAREA_LENGTH);
@@ -103,14 +112,13 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       text: cappedText,
     });
     expect(
-      okJson(await api.get(`${API_QUESTIONS}/${capped.id}`), QuestionEnvelope)
-        .question.text,
+      expectJson(
+        await api.get(`${API_QUESTIONS}/${capped.id}`),
+        200,
+        QuestionEnvelope,
+      ).question.text,
     ).toBe(cappedText);
-    // single-assignment-ignore: API DELETE request, not a Map
-    const delCapped = await api.delete(`${API_QUESTIONS}/${capped.id}`, {
-      confirm_identifier: cappedText,
-    });
-    expect(delCapped.status).toBe(200);
+    await expectApiDeleteOk(api, `${API_QUESTIONS}/${capped.id}`, cappedText);
 
     // Create refusals leave collection unchanged.
     await expectRefusedApiWrites(
@@ -184,12 +192,12 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       },
     ]);
 
-    const listed = await api.get(API_QUESTIONS);
-    expect(listed.status).toBe(200);
     expect(
-      v
-        .parse(QuestionListEnvelope, listed.body)
-        .questions.map((q) => [q.text, q.answers.map((a) => a.text)]),
+      expectJson(
+        await api.get(API_QUESTIONS),
+        200,
+        QuestionListEnvelope,
+      ).questions.map((q) => [q.text, q.answers.map((a) => a.text)]),
     ).toEqual([
       ["Shirt size?", ["Small", "Large"]],
       ["Menu choice?", ["Only"]],
@@ -208,17 +216,17 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       ],
       `${API_QUESTIONS}/${first.id}`,
     );
-    const freeAnswerRefused = await api.post(
-      `${API_QUESTIONS}/${free.id}/answers`,
-      { text: "Nope" },
-    );
-    expect([freeAnswerRefused.status, freeAnswerRefused.body]).toEqual([
+    expectApiError(
+      await api.post(`${API_QUESTIONS}/${free.id}/answers`, { text: "Nope" }),
       400,
-      { error: "Free-text questions don't have answer options." },
-    ]);
+      "Free-text questions don't have answer options.",
+    );
     expect(
-      okJson(await api.get(`${API_QUESTIONS}/${free.id}`), QuestionEnvelope)
-        .question.answers,
+      expectJson(
+        await api.get(`${API_QUESTIONS}/${free.id}`),
+        200,
+        QuestionEnvelope,
+      ).question.answers,
     ).toEqual([]);
 
     const maxAnswerText = "c".repeat(MAX_INPUT_LENGTH);
@@ -227,8 +235,9 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     expect(maxAnswer.text).toBe(maxAnswerText);
 
     // PUT question: partial text keeps answers, radio <-> select switch, type locks, assign_all on/silent/off, refusals.
-    const renamed = okJson(
+    const renamed = expectJson(
       await api.put(`${API_QUESTIONS}/${first.id}`, { text: "T-shirt size?" }),
+      200,
       QuestionEnvelope,
     ).question;
     expect(renamed).toMatchObject({
@@ -238,57 +247,64 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     });
 
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, {
           display_type: "select",
         }),
+        200,
         QuestionEnvelope,
       ).question.display_type,
     ).toBe("select");
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, {
           display_type: "radio",
         }),
+        200,
         QuestionEnvelope,
       ).question.display_type,
     ).toBe("radio");
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, {
           display_type: "free_text",
         }),
+        200,
         QuestionEnvelope,
       ).question.display_type,
     ).toBe("radio");
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${free.id}`, {
           display_type: "radio",
           text: "Still free?",
         }),
+        200,
         QuestionEnvelope,
       ).question,
     ).toMatchObject({ display_type: "free_text", text: "Still free?" });
 
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, { assign_all: true }),
+        200,
         QuestionEnvelope,
       ).question.assign_all,
     ).toBe(true);
     // Omitting assign_all on JSON PUT preserves assign_all: true.
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, {
           text: "T-shirt size?",
         }),
+        200,
         QuestionEnvelope,
       ).question.assign_all,
     ).toBe(true);
     expect(
-      okJson(
+      expectJson(
         await api.put(`${API_QUESTIONS}/${first.id}`, { assign_all: false }),
+        200,
         QuestionEnvelope,
       ).question.assign_all,
     ).toBe(false);
@@ -310,13 +326,14 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     );
 
     // Answer PUT rename, 250-char cap refusal, cross-question & missing answerId 404s, and DELETE.
-    const renamedAns = await api.put(
-      `${API_QUESTIONS}/${first.id}/answers/${large.id}`,
-      { text: "Extra large" },
-    );
-    expect(renamedAns.status).toBe(200);
     expect(
-      v.parse(QuestionEnvelope, renamedAns.body).question.answers[1]?.text,
+      expectJson(
+        await api.put(`${API_QUESTIONS}/${first.id}/answers/${large.id}`, {
+          text: "Extra large",
+        }),
+        200,
+        QuestionEnvelope,
+      ).question.answers[1]?.text,
     ).toBe("Extra large");
 
     await expectRefusedApiWrites(
@@ -330,47 +347,32 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       `${API_QUESTIONS}/${first.id}`,
     );
 
-    for (const [wrongQ, wrongA] of [
-      [solo.id, large.id],
-      [first.id, 999999],
-    ] as const) {
-      const badPut = await api.put(
-        `${API_QUESTIONS}/${wrongQ}/answers/${wrongA}`,
-        { text: "Nope" },
-      );
-      expect([badPut.status, badPut.body]).toEqual([
-        404,
-        { error: "Answer not found" },
-      ]);
-      // single-assignment-ignore: API DELETE request, not a Map
-      const badDel = await api.delete(
-        `${API_QUESTIONS}/${wrongQ}/answers/${wrongA}`,
-        { confirm_identifier: "Nope" },
-      );
-      expect([badDel.status, badDel.body]).toEqual([
-        404,
-        { error: "Answer not found" },
-      ]);
-    }
+    await expectChildNotFound(api, {
+      childSegment: "answers",
+      error: "Answer not found",
+      foreignChildId: onlyAnswer.id,
+      otherParentPath: `${API_QUESTIONS}/${solo.id}`,
+      parentPath: `${API_QUESTIONS}/${first.id}`,
+      putBody: { text: "Nope" },
+    });
 
-    // single-assignment-ignore: API DELETE request, not a Map
-    const delMax = await api.delete(
+    await expectApiDeleteOk(
+      api,
       `${API_QUESTIONS}/${first.id}/answers/${maxAnswer.id}`,
-      { confirm_identifier: maxAnswerText },
+      maxAnswerText,
     );
-    expect([delMax.status, delMax.body]).toEqual([200, { status: "ok" }]);
     expect(
-      okJson(
+      expectJson(
         await api.get(`${API_QUESTIONS}/${first.id}`),
+        200,
         QuestionEnvelope,
       ).question.answers.map((a) => a.id),
     ).toEqual([small.id, large.id]);
-    // single-assignment-ignore: API DELETE request, not a Map
-    const delOnly = await api.delete(
+    await expectApiDeleteOk(
+      api,
       `${API_QUESTIONS}/${solo.id}/answers/${onlyAnswer.id}`,
-      { confirm_identifier: "Only" },
+      "Only",
     );
-    expect([delOnly.status, delOnly.body]).toEqual([200, { status: "ok" }]);
 
     // HTML-to-API parity: HTML edit omitting answerLevel & assignAll preserves stored assign_all, display_type, and answer_level.
     const csrfToken = await formToken(app);
@@ -382,8 +384,9 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     expect((await followed(app, silentEdit)).html).toContain(
       "Question updated",
     );
-    const soloAfter = okJson(
+    const soloAfter = expectJson(
       await api.get(`${API_QUESTIONS}/${solo.id}`),
+      200,
       ADMIN_API_RESOURCES.questions.singleSchema,
     );
     expect(soloAfter.question).toMatchObject({
@@ -398,22 +401,19 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     );
 
     // Owner cookie+CSRF session works on JSON API reads (validated against CLI contract schema) and deletes.
-    const sessionApi = createSessionApi(
-      inProcess,
-      app.cookieHeader(),
-      csrfToken,
-    );
+    const sessionApi = await openSessionApi(app);
     expect(
-      okJson(
+      expectJson(
         await sessionApi.get(API_QUESTIONS),
+        200,
         ADMIN_API_RESOURCES.questions.listSchema,
       ).questions,
     ).toHaveLength(3);
-    // single-assignment-ignore: API DELETE request, not a Map
-    const delFirst = await sessionApi.delete(`${API_QUESTIONS}/${first.id}`, {
-      confirm_identifier: "T-shirt size?",
-    });
-    expect([delFirst.status, delFirst.body]).toEqual([200, { status: "ok" }]);
+    await expectApiDeleteOk(
+      sessionApi,
+      `${API_QUESTIONS}/${first.id}`,
+      "T-shirt size?",
+    );
     expect((await api.get(`${API_QUESTIONS}/${first.id}`)).status).toBe(404);
 
     const logHtml = await activityLog(app);

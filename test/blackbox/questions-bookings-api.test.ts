@@ -8,23 +8,22 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { createSessionApi } from "#test/blackbox/api.ts";
+import {
+  createSessionApi,
+  expectApiDeleteOk,
+  expectJson,
+} from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   addAnswerApi,
   createQuestionApi,
-  okJson,
   QuestionBookingsEnvelope,
   QuestionEnvelope,
   QuestionListEnvelope,
 } from "#test/blackbox/questions-support.ts";
-import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const AttendeeCreated = v.object({ attendee: v.object({ id: v.number() }) });
@@ -34,8 +33,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     it("returns choice and free-text bookings newest-first, sorted listing_ids, empty listing_ids on deleted listing, and hydrated times_selected", async () => {
-      const app = await loggedInWithFeatures();
-      const api = await openApi(app);
+      const { api, app } = await openShop();
 
       const firstListing = await addListing(api, {
         max_attendees: 10,
@@ -114,8 +112,9 @@ describeWithEnv(
       );
 
       // Choice bookings return newest-first with exact wire rows and ascending listing_ids.
-      const sizeBookings = okJson(
+      const sizeBookings = expectJson(
         await api.get(`${API_QUESTIONS}/${size.id}/bookings`),
+        200,
         QuestionBookingsEnvelope,
       ).bookings;
       expect(sizeBookings).toEqual([
@@ -154,8 +153,9 @@ describeWithEnv(
       // Free-text booking decrypts the buyer's words; owner cookie session is accepted.
       const sessionApi = createSessionApi(inProcess, app.cookieHeader());
       expect(
-        okJson(
+        expectJson(
           await sessionApi.get(`${API_QUESTIONS}/${notes.id}/bookings`),
+          200,
           QuestionBookingsEnvelope,
         ).bookings,
       ).toEqual([
@@ -172,14 +172,16 @@ describeWithEnv(
       ]);
 
       // Trigger-maintained times_selected totals (Small=1, Large=2) appear on single GET, list GET, and HTML detail.
-      const single = okJson(
+      const single = expectJson(
         await api.get(`${API_QUESTIONS}/${size.id}`),
+        200,
         QuestionEnvelope,
       ).question;
       expect(single.answers.map((a) => a.times_selected)).toEqual([1, 2]);
 
-      const listed = okJson(
+      const listed = expectJson(
         await api.get(API_QUESTIONS),
+        200,
         QuestionListEnvelope,
       ).questions;
       expect(listed[0]?.answers.map((a) => a.times_selected)).toEqual([1, 2]);
@@ -189,8 +191,9 @@ describeWithEnv(
       expect(detailHtml).toContain('<td class="col-quantity">2</td>');
 
       // Every write response that returns the question carries hydrated times_selected totals.
-      const putQ = okJson(
+      const putQ = expectJson(
         await api.put(`${API_QUESTIONS}/${size.id}`, { assign_all: false }),
+        200,
         QuestionEnvelope,
       ).question;
       expect(putQ.answers.map((a) => a.times_selected)).toEqual([1, 2]);
@@ -199,24 +202,25 @@ describeWithEnv(
       expect(postAns.answers.map((a) => a.times_selected)).toEqual([1, 2, 0]);
       const medium = postAns.answers[2]!;
 
-      const putAns = okJson(
+      const putAns = expectJson(
         await api.put(`${API_QUESTIONS}/${size.id}/answers/${medium.id}`, {
           text: "Extra large",
         }),
+        200,
         QuestionEnvelope,
       ).question;
       expect(putAns.answers.map((a) => a.times_selected)).toEqual([1, 2, 0]);
 
       // Deleting a listing removes its booking lines while leaving the booking and its answer (`listing_ids: []`).
-      // single-assignment-ignore: API DELETE request, not a Map
-      const delListing = await api.delete(
+      await expectApiDeleteOk(
+        api,
         `/api/admin/listings/${secondListing.id}`,
-        { confirm_identifier: "Second Show" },
+        "Second Show",
       );
-      expect(delListing.status).toBe(200);
 
-      const afterDelete = okJson(
+      const afterDelete = expectJson(
         await api.get(`${API_QUESTIONS}/${size.id}/bookings`),
+        200,
         QuestionBookingsEnvelope,
       ).bookings;
       expect(

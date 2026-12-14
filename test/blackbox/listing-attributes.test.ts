@@ -13,14 +13,13 @@ import {
   addAttribute,
   boxOf,
   changeAttribute,
-  openShop,
   openWalks,
   type SeededAttribute,
   selectionOf,
 } from "#test/blackbox/attributes.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
-import { addListing, createdId } from "#test/blackbox/seed.ts";
+import { addListing, createdId, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
@@ -136,8 +135,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
 
   it("removes the options of an attribute from every listing with the attribute", async () => {
     const shop = await openWalks();
-    // single-assignment-ignore: an API DELETE request, not a Map
-    const answer = await shop.api.delete(`${ATTRIBUTES}/${shop.pace.id}`, {
+    const answer = await shop.api.del(`${ATTRIBUTES}/${shop.pace.id}`, {
       confirm_identifier: "Pace",
     });
     expect(answer.status).toBe(200);
