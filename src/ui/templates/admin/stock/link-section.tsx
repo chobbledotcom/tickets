@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared section and column helpers for stock link panels (linked listings,
  * kit accessories, and a listing's Stock tab).

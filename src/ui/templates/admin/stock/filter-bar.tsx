@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The filter form of the stock items list: its controls, the words that say
  * what the list shows, and the message beside each refused filter.

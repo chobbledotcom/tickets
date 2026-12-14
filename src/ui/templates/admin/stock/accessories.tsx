@@ -1,3 +1,4 @@
+// effects: pure
 /** Kit readiness, accessories, and parent items on a stock item Overview. */
 
 import type { StockItemKitMember } from "#db/stock/accessories.ts";

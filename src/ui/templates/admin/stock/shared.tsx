@@ -1,3 +1,4 @@
+// effects: pure
 /** The parts that the stock location pages and the stock item pages share. */
 
 import { t } from "#i18n";

@@ -1,3 +1,4 @@
+// effects: pure
 /** Linked listings on a stock item Overview and linked stock on a listing. */
 
 import type {
