@@ -37,7 +37,6 @@ const moduleName = (node: ProgramNode): string | undefined => {
     case "TSExternalModuleReference":
       return literal(node.expression);
     case "TSImportType":
-      return literal(node.source ?? node.argument);
     case "ImportDeclaration":
     case "ImportExpression":
     case "ExportAllDeclaration":

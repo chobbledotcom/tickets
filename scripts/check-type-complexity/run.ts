@@ -71,12 +71,13 @@ const project = async (
   changed: string[],
   read: ReadSource,
   original: (file: string) => Promise<string | undefined>,
+  collect: typeof collectGateScriptFiles,
 ): Promise<Project> => {
   const after = aliases(await read(config));
   const text = changed.includes(config) ? await original(config) : undefined;
   const before = text === undefined ? after : aliases(text);
   if (before !== after && JSON.stringify(before) !== JSON.stringify(after)) {
-    const trees = await mapSequential(collectGateScriptFiles)(roots);
+    const trees = await mapSequential(collect)(roots);
     return { after, before, files: trees.flat() };
   }
   const files = changed.filter(
@@ -92,6 +93,7 @@ export const checkComplexity = async (
   run: RunCommand,
   output: CheckOutput,
   read: ReadSource,
+  collect = collectGateScriptFiles,
 ): Promise<number> => {
   const base = await mergeBaseOrThrow(run, "type complexity check");
   const original = (file: string) => fileAtRevision(run, base, file);
@@ -107,8 +109,15 @@ export const checkComplexity = async (
   ]);
   const main = SOURCE_DIRS.filter((root) => root !== payments);
   const projects = [
-    await project("deno.json", main, changed, read, original),
-    await project(`${payments}/deno.json`, [payments], changed, read, original),
+    await project("deno.json", main, changed, read, original, collect),
+    await project(
+      `${payments}/deno.json`,
+      [payments],
+      changed,
+      read,
+      original,
+      collect,
+    ),
   ];
   const scan = async ({ after, before, files }: Project) => {
     const check = async (file: string) => {

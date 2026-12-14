@@ -160,7 +160,9 @@ describe("generic type warnings", () => {
   it("follows the key through a local Extract helper, but not a fixed lookup", () => {
     const source = `export type Kind<F, K> = Extract<F[number], { key: K }>["kind"];
       type ByColumn<F> = { [K in Keys<F> as Kind<F, K> extends Hidden ? never : K]: F };
-      type Fixed<F> = { [K in Keys<F>]: Kind<F, "name"> };`;
+      type Fixed<F> = { [K in Keys<F>]: Kind<F, "name"> };
+      type Named<T> = Extract<T, { key: "name" }>;
+      type Names<F> = { [K in keyof F]: Named<F[K]> };`;
     expect(issues(source)).toEqual(["warning mapped-extract ByColumn"]);
   });
 

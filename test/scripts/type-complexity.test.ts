@@ -18,11 +18,13 @@ const scan = async (
   text: string,
   {
     base,
+    baseConfig,
     file = path,
     headConfig = config,
     tracked = true,
   }: {
     base?: string;
+    baseConfig?: string;
     file?: string;
     headConfig?: string;
     tracked?: boolean;
@@ -37,18 +39,22 @@ const scan = async (
   const run = stubRun({
     "git diff --name-only --diff-filter=d -z base": {
       code: 0,
-      stdout: tracked ? file : "",
+      stdout: baseConfig === undefined ? (tracked ? file : "") : "deno.json",
     },
     "git ls-files --others --exclude-standard -z": {
       code: 0,
       stdout: tracked ? "" : file,
     },
     "git merge-base HEAD origin/main": { code: 0, stdout: "base" },
+    [lsTree("base", "deno.json")]: holds("deno.json"),
+    [gitShow("base", "deno.json")]: { code: 0, stdout: baseConfig ?? "" },
     [lsTree("base", file)]:
       base === undefined ? { code: 0, stdout: "" } : holds(file),
     [gitShow("base", file)]: { code: 0, stdout: base ?? "" },
   });
-  const code = await checkComplexity(run, output, read);
+  const code = await checkComplexity(run, output, read, (root) =>
+    Promise.resolve(file.startsWith(`${root}/`) ? [file] : []),
+  );
   return { code, log: output.lines.join("\n") };
 };
 
@@ -90,6 +96,11 @@ describe("SDK boundaries", () => {
       import "stripe-mock";
       import "./three.ts";
     `);
+    expect(result.code).toBe(0);
+  });
+
+  it("does not treat a computed import as a literal SDK name", async () => {
+    const result = await scan("declare const stripe: string; import(stripe);");
     expect(result.code).toBe(0);
   });
 
@@ -142,6 +153,28 @@ describe("type complexity ratchet", () => {
     const warning = await scan("type Query<T> = Readonly<{ load(): T }>;");
     expect(warning.code).toBe(0);
     expect(warning.log).toContain(`Warning: ${path}:1 [generic-readonly]`);
+  });
+
+  it("detects a new SDK import when only its import map target changes", async () => {
+    const source = 'import client from "#payments";';
+    const baseConfig = JSON.stringify({ imports: { "#payments": "./api.ts" } });
+    const result = await scan(source, { base: source, baseConfig });
+    expect(result.code).toBe(1);
+    expect(result.log).toContain(`${path}:1 [sdk-import]`);
+  });
+
+  it("fails the gate if Git cannot list the changed files", async () => {
+    const run = stubRun({
+      "git diff --name-only --diff-filter=d -z base": {
+        code: 128,
+        stderr: "bad revision",
+        stdout: "",
+      },
+      "git merge-base HEAD origin/main": { code: 0, stdout: "base" },
+    });
+    await expect(
+      checkComplexity(run, capturedCheckOutput(), Deno.readTextFile),
+    ).rejects.toThrow("git diff failed: bad revision");
   });
 
   it("rejects a local declaration in place of the SDK in the import map", async () => {
