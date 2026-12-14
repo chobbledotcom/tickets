@@ -20,9 +20,12 @@ import {
   rosterOf,
   THANK_YOU_URL,
   useCardShop,
-} from "#test/blackbox/card-shop.ts";
-import { type AnswerLevel, attendeeIds } from "#test/blackbox/discos.ts";
-import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
+} from "#test/blackbox/bookings/card-shop.ts";
+import {
+  type AnswerLevel,
+  attendeeIds,
+} from "#test/blackbox/bookings/discos.ts";
+import type { FakeCheckout } from "#test/blackbox/bookings/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";

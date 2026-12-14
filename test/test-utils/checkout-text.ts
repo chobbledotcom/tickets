@@ -4,7 +4,7 @@ import {
   type AnswerLevel,
   addQuestion,
   fieldFor,
-} from "#test/blackbox/discos.ts";
+} from "#test/blackbox/bookings/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import type { SeededListing } from "#test/blackbox/seed.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";

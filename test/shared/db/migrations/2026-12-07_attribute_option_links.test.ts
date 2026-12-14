@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { openWalks, scopeOf, selectionOf } from "#test/blackbox/attributes.ts";
+import {
+  openWalks,
+  scopeOf,
+  selectionOf,
+} from "#test/blackbox/attributes/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   indexExists,

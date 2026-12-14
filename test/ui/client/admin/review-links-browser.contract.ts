@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import {
   addLinkedReview,
   withReviews,
-} from "#test/blackbox/reviews-support.ts";
+} from "#test/blackbox/reviews/support.ts";
 import {
   describeWithBrowser,
   withSignedInPage,

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
+import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";

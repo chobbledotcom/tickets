@@ -8,7 +8,7 @@ import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
-import { attendeeIds } from "#test/blackbox/discos.ts";
+import { attendeeIds } from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {

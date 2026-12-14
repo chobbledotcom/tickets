@@ -10,7 +10,10 @@
 
 import { type CleanupTask, runCleanups } from "#scripts/cleanup.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
-import type { FakeCheckout, FakeStripe } from "#test/blackbox/fake-stripe.ts";
+import type {
+  FakeCheckout,
+  FakeStripe,
+} from "#test/blackbox/bookings/fake-stripe.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Group, Listing } from "#types";
 /** Every kind of thing a story can keep by name, and what each name holds. */
