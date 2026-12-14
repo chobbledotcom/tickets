@@ -6,17 +6,13 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { requireValue } from "#shared/required-value.ts";
-import {
-  ADMIN_NEWS,
-  createNewsPostForm,
-  postRawForm,
-} from "#test/blackbox/news-support.ts";
+import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news-support.ts";
 import {
   activityLog,
   boxText,
   followed,
   loggedIn,
+  redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -103,19 +99,14 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
     expect((await app.get(`${ADMIN_NEWS}/${first.id}/images`)).status).toBe(
       404,
     );
-    const { followApp, response: storageOffPost } = await postRawForm(
-      app,
+    const storageOffPost = await app.postRaw(
       `${ADMIN_NEWS}/${first.id}/images`,
-      boxText(bare.html, "csrfToken"),
-      { imageIds: "1" },
+      { csrfToken: boxText(bare.html, "csrfToken"), imageIds: "1" },
     );
-    expect(storageOffPost.status).toBe(302);
-    const bounceTo = requireValue(
-      storageOffPost.headers.get("location"),
-      "storage-off bounce location",
+    expect(redirectOf(storageOffPost)).toContain(
+      `${ADMIN_NEWS}/${first.id}/edit?`,
     );
-    expect(bounceTo).toContain(`${ADMIN_NEWS}/${first.id}/edit?`);
-    expect((await followApp.get(bounceTo)).html).toContain(
+    expect((await followed(app, storageOffPost)).html).toContain(
       "File storage is not configured.",
     );
 

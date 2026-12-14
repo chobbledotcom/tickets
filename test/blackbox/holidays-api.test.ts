@@ -1,19 +1,20 @@
 /**
- * Holidays JSON API and role gate: owner CRUD, date-range and shape validation,
- * partial updates, cookie+CSRF auth, and manager refusal on both HTML and JSON
- * surfaces using a valid signed CSRF token.
+ * Holidays JSON API: owner CRUD, date-range and shape validation, partial
+ * updates, and cookie+CSRF authentication. Role-gate enforcement is covered
+ * across all routes by `admin-api-roles.test.ts` (JSON API) and
+ * `test/integration/admin-role-matrix.test.ts` (HTML admin routes).
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { createSessionApi } from "#test/blackbox/api.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
+import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
-import { loggedIn } from "#test/blackbox/settings.ts";
+import { formToken, loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
-const PAGE = "/admin/holidays";
 const API = "/api/admin/holidays";
 
 const HolidayRow = v.object({
@@ -25,30 +26,8 @@ const HolidayRow = v.object({
 const HolidayEnvelope = v.object({ holiday: HolidayRow });
 const HolidayListEnvelope = v.object({ holidays: v.array(HolidayRow) });
 
-/** Send a JSON request with a cookie session (and optional CSRF token). */
-const sessionJson = (
-  method: string,
-  path: string,
-  cookie: string,
-  options: { body?: unknown; csrfToken?: string } = {},
-) =>
-  inProcess(
-    new Request(`http://localhost${path}`, {
-      body: options.body === undefined ? null : JSON.stringify(options.body),
-      headers: {
-        cookie,
-        host: "localhost",
-        ...(options.csrfToken ? { "x-csrf-token": options.csrfToken } : {}),
-        ...(options.body !== undefined
-          ? { "content-type": "application/json" }
-          : {}),
-      },
-      method,
-    }),
-  );
-
 describeWithEnv("blackbox > holidays api", { db: true }, () => {
-  it("supports owner JSON CRUD, partial updates, validation, cookie+CSRF auth, and manager refusal", async () => {
+  it("supports owner JSON CRUD, partial updates, validation, and cookie+CSRF auth", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
 
@@ -84,63 +63,68 @@ describeWithEnv("blackbox > holidays api", { db: true }, () => {
       v.parse(HolidayEnvelope, (await api.get(`${API}/${earlierRow.id}`)).body)
         .holiday,
     ).toEqual(earlierRow);
-    const { cookie, csrfToken } = await loginAsAdmin();
-    const cookieGet = await sessionJson(
-      "GET",
-      `${API}/${earlierRow.id}`,
-      cookie,
-      { csrfToken },
+    const sessionApi = createSessionApi(
+      inProcess,
+      app.cookieHeader(),
+      await formToken(app),
     );
+    const cookieGet = await sessionApi.get(`${API}/${earlierRow.id}`);
     expect(cookieGet.status).toBe(200);
-    expect(v.parse(HolidayEnvelope, await cookieGet.json()).holiday.name).toBe(
+    expect(v.parse(HolidayEnvelope, cookieGet.body).holiday.name).toBe(
       "Earlier Start",
     );
 
     // Create validation: missing fields, invalid date shapes, overlong name, bad range.
-    const badCreates: [Record<string, unknown>, string][] = [
+    await expectRefusedApiWrites(
+      api,
+      "POST",
+      API,
       [
-        { end_date: "2026-01-02", start_date: "2026-01-01" },
-        "name is required",
+        [
+          { end_date: "2026-01-02", start_date: "2026-01-01" },
+          "name is required",
+        ],
+        [{ end_date: "2026-01-02", name: "X" }, "start_date is required"],
+        [{ name: "X", start_date: "2026-01-01" }, "end_date is required"],
+        [
+          { end_date: "2026-08-31", name: "Unpadded", start_date: "2026-7-1" },
+          "start_date has an invalid value",
+        ],
+        [
+          {
+            end_date: "2026-08-31",
+            name: "Rollover",
+            start_date: "2026-02-30",
+          },
+          "start_date has an invalid value",
+        ],
+        [
+          {
+            end_date: "2026-08-31",
+            name: "Datetime",
+            start_date: "2026-07-01T00:00",
+          },
+          "start_date has an invalid value",
+        ],
+        [
+          { end_date: "2026-08-31", name: "Wording", start_date: "soon" },
+          "start_date has an invalid value",
+        ],
+        [
+          {
+            end_date: "2026-08-31",
+            name: "H".repeat(251),
+            start_date: "2026-07-01",
+          },
+          "Holiday name must be 250 characters or fewer",
+        ],
+        [
+          { end_date: "2026-12-20", name: "Bad", start_date: "2026-12-25" },
+          "End date must be on or after the start date",
+        ],
       ],
-      [{ end_date: "2026-01-02", name: "X" }, "start_date is required"],
-      [{ name: "X", start_date: "2026-01-01" }, "end_date is required"],
-      [
-        { end_date: "2026-08-31", name: "Unpadded", start_date: "2026-7-1" },
-        "start_date has an invalid value",
-      ],
-      [
-        { end_date: "2026-08-31", name: "Rollover", start_date: "2026-02-30" },
-        "start_date has an invalid value",
-      ],
-      [
-        {
-          end_date: "2026-08-31",
-          name: "Datetime",
-          start_date: "2026-07-01T00:00",
-        },
-        "start_date has an invalid value",
-      ],
-      [
-        { end_date: "2026-08-31", name: "Wording", start_date: "soon" },
-        "start_date has an invalid value",
-      ],
-      [
-        {
-          end_date: "2026-08-31",
-          name: "H".repeat(251),
-          start_date: "2026-07-01",
-        },
-        "Holiday name must be 250 characters or fewer",
-      ],
-      [
-        { end_date: "2026-12-20", name: "Bad", start_date: "2026-12-25" },
-        "End date must be on or after the start date",
-      ],
-    ];
-    for (const [body, error] of badCreates) {
-      const res = await api.post(API, body);
-      expect([res.status, res.body]).toEqual([400, { error }]);
-    }
+      API,
+    );
 
     // Partial updates preserve untouched fields, trim padded dates, and enforce rules.
     const renamed = await api.put(`${API}/${earlierRow.id}`, {
@@ -157,88 +141,29 @@ describeWithEnv("blackbox > holidays api", { db: true }, () => {
       start_date: "  2030-06-01",
     });
     expect(redated.status).toBe(200);
-    const saved = {
+    expect(v.parse(HolidayEnvelope, redated.body).holiday).toEqual({
       end_date: "2030-06-30",
       id: earlierRow.id,
       name: "Renamed Only",
       start_date: "2030-06-01",
-    };
-    expect(v.parse(HolidayEnvelope, redated.body).holiday).toEqual(saved);
-
-    const badUpdates: [Record<string, unknown>, string][] = [
-      [{ name: "" }, "name cannot be empty"],
-      [{ name: 123 }, "name must be a string"],
-      [{ start_date: "2030-02-30" }, "start_date has an invalid value"],
-      [{ start_date: 42 }, "start_date has an invalid value"],
-      [
-        { start_date: "2030-07-01" },
-        "End date must be on or after the start date",
-      ],
-    ];
-    for (const [body, error] of badUpdates) {
-      const res = await api.put(`${API}/${earlierRow.id}`, body);
-      expect([res.status, res.body]).toEqual([400, { error }]);
-    }
-    expect(
-      v.parse(HolidayEnvelope, (await api.get(`${API}/${earlierRow.id}`)).body)
-        .holiday,
-    ).toEqual(saved);
-
-    // Manager is refused by the role gate (with a valid signed CSRF token) on HTML and JSON.
-    const managerCookie = await createTestManagerSession();
-    const manager = createApp(inProcess, managerCookie);
-    expect((await manager.get(PAGE)).status).toBe(403);
-    const managerPagePost = await inProcess(
-      new Request(`http://localhost${PAGE}`, {
-        body: new URLSearchParams({
-          csrfToken,
-          endDate: "2027-05-02",
-          name: "Manager Page Holiday",
-          startDate: "2027-05-01",
-        }),
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          cookie: managerCookie,
-          host: "localhost",
-          origin: "http://localhost",
-        },
-        method: "POST",
-      }),
-    );
-    expect(managerPagePost.status).toBe(403);
-
-    const managerApiGet = await sessionJson("GET", API, managerCookie);
-    expect([managerApiGet.status, await managerApiGet.json()]).toEqual([
-      403,
-      { error: "Forbidden" },
-    ]);
-    const managerApiPost = await sessionJson("POST", API, managerCookie, {
-      body: {
-        end_date: "2027-05-02",
-        name: "Blocked",
-        start_date: "2027-05-01",
-      },
-      csrfToken,
     });
-    expect([managerApiPost.status, await managerApiPost.json()]).toEqual([
-      403,
-      { error: "Forbidden" },
-    ]);
-    const managerApiDelete = await sessionJson(
-      "DELETE",
-      `${API}/${laterRow.id}`,
-      managerCookie,
-      { csrfToken },
+
+    await expectRefusedApiWrites(
+      api,
+      "PUT",
+      `${API}/${earlierRow.id}`,
+      [
+        [{ name: "" }, "name cannot be empty"],
+        [{ name: 123 }, "name must be a string"],
+        [{ start_date: "2030-02-30" }, "start_date has an invalid value"],
+        [{ start_date: 42 }, "start_date has an invalid value"],
+        [
+          { start_date: "2030-07-01" },
+          "End date must be on or after the start date",
+        ],
+      ],
+      `${API}/${earlierRow.id}`,
     );
-    expect([managerApiDelete.status, await managerApiDelete.json()]).toEqual([
-      403,
-      { error: "Forbidden" },
-    ]);
-    expect(
-      v
-        .parse(HolidayListEnvelope, (await api.get(API)).body)
-        .holidays.map((row) => row.id),
-    ).toEqual([laterRow.id, earlierRow.id]);
 
     // Owner API delete removes the holiday.
     // single-assignment-ignore: the API client sends a DELETE request

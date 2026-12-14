@@ -146,6 +146,15 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect(model.currentChildren[0]?.href).toBe(`/ticket/${listing.slug}`);
   });
 
+  it("skips a dangling listing edge without failing", async () => {
+    const page = await addPage("Dangling", "dangling", 1);
+    await addPageItem(page.id, "listing", 999_999);
+
+    const model = await publicNavModel(pageKey(page.id));
+
+    expect(model.currentChildren).toEqual([]);
+  });
+
   for (const unlinked of unlinkedChildCases) {
     it(unlinked.name, async () => {
       const { model } = await navShowingListing(

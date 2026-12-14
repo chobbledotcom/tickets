@@ -27,7 +27,17 @@ import {
 } from "#test-utils/markdown-writes.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
 import { createOwing } from "./invoice-helpers.ts";
-import { findPage } from "./site-pages/helpers.ts";
+
+/** Read one stored site page by slug through the admin API. */
+const findPage = async (slug: string) => {
+  const listed = await assertJson<{
+    "site-pages": { content: string; slug: string }[];
+  }>(apiRequest("/api/admin/site-pages"), 200);
+  return requireValue(
+    listed["site-pages"].find((row) => row.slug === slug),
+    `No page with slug ${slug}`,
+  );
+};
 
 /** The group with this name, read from the stored rows. */
 const groupNamed = async (name: string) =>

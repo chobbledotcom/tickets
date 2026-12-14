@@ -12,6 +12,7 @@ import { DEMO_HOLIDAY_NAMES } from "#shared/demo/samples.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { App } from "#test/blackbox/driver.ts";
+import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
@@ -50,27 +51,6 @@ const createHolidayForm = async (
     )[1],
   );
   return { id, landed };
-};
-
-/** Submit invalid holiday fields and confirm 400 status, error text, and kept values. */
-const expectRefusedHolidayForm = async (
-  app: App,
-  path: string,
-  fields: { endDate: string; name: string; startDate: string },
-  message: string,
-  extra?: string,
-) => {
-  const bad = await app.submit(path, fields);
-  expect(bad.status).toBe(400);
-  expect(bad.html).toContain(message);
-  if (extra) expect(bad.html).toContain(extra);
-  if (fields.name) expect(boxText(bad.html, "name")).toBe(fields.name);
-  if (fields.startDate) {
-    expect(boxText(bad.html, "startDate")).toBe(fields.startDate);
-  }
-  if (fields.endDate) {
-    expect(boxText(bad.html, "endDate")).toBe(fields.endDate);
-  }
 };
 
 describeWithEnv("blackbox > holidays", { db: true }, () => {
@@ -155,7 +135,9 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       ],
     ] as const;
     for (const [fields, message] of createErrors) {
-      await expectRefusedHolidayForm(app, PAGE, fields, message, "New Year");
+      await expectRefusedForm(app, PAGE, fields, message, {
+        alsoContains: "New Year",
+      });
     }
     const afterRefusedCreate = await app.get(PAGE);
     expect(afterRefusedCreate.html).not.toContain("Backwards");
@@ -182,12 +164,7 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       ],
     ] as const;
     for (const [fields, message] of editErrors) {
-      await expectRefusedHolidayForm(
-        app,
-        `${PAGE}/${id}/edit`,
-        fields,
-        message,
-      );
+      await expectRefusedForm(app, `${PAGE}/${id}/edit`, fields, message);
     }
 
     // Valid edit saves and flashes on the holiday page.
