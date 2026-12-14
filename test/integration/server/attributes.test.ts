@@ -4,8 +4,8 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { handleRequest } from "#routes";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,

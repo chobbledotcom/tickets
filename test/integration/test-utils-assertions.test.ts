@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { followRedirectWithFlash } from "#test-utils/assertions.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("test-utils/assertions", { db: true }, () => {

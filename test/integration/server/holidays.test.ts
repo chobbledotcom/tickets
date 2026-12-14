@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { expectActivityLogShows } from "#test-utils/assertions/requests.ts";
 import {
-  expectActivityLogShows,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

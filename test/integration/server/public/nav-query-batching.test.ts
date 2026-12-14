@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { assertPublicHtml } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";

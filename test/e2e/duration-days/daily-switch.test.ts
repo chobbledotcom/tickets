@@ -5,7 +5,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { optionChosen } from "#test/specs/support/form-controls/reading.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {

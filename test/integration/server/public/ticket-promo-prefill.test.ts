@@ -4,12 +4,12 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { handleRequest } from "#routes";
 import { formatCurrency } from "#shared/currency.ts";
 import { matchKey } from "#shared/keys.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertPublicHtml,
   expectFlash,
-  expectIncludesAll,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   capturedModifierQuantity,
   stubCheckout,
@@ -22,8 +22,8 @@ import {
 } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 /** A whole-order 10% discount unlocked by `code`, so the page offers the

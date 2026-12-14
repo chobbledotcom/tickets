@@ -7,12 +7,9 @@ import {
   expectManualAddWebhook,
   stubWebhookFetch,
 } from "#test/shared/webhook/helpers.ts";
-import {
-  assertAdminHtml,
-  expectFlash,
-  expectHtmlResponse,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import {
   expectAttendeeAdded,

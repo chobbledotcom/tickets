@@ -3,14 +3,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
-import { assertAdminHtml, expectIncludesAll } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestListing,
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > hidden listings", { db: true }, () => {

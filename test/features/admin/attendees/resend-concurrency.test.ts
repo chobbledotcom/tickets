@@ -13,7 +13,7 @@ import { settings } from "#db/settings.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { t } from "#i18n";
 import { withErrorSpy } from "#test/shared/webhook/helpers.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendeeWithFlags,

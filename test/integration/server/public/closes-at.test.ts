@@ -16,11 +16,9 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import {
-  assertPublicHtml,
-  expectFlash,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -29,7 +27,7 @@ import {
   pastCloseTime,
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 /** POSTs `formData` to `path` after closing `listingIdToClose` mid-submission
  * (having already fetched a valid CSRF token while it was still open) and

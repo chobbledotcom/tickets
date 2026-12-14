@@ -11,6 +11,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   type AttendeeLineInput,
@@ -18,7 +19,6 @@ import {
   submitAttendeeEdit,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 const existingAttendeeLines = async (

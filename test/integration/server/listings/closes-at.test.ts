@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { formatCountdown } from "#routes/format.ts";
 import { nowMs } from "#shared/now.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertAdminHtml,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

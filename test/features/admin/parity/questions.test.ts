@@ -14,7 +14,8 @@ import {
 import { t } from "#i18n";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import {
   ownerApiGet,

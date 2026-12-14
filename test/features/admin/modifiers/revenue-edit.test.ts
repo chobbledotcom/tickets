@@ -8,11 +8,9 @@ import {
 } from "#db/modifiers.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-  followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier, insertModifierUsage } from "#test-utils/modifiers.ts";

@@ -5,9 +5,9 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { withSuccessfulStripeWebhook } from "#test-utils/settings.ts";
 

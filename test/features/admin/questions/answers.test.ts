@@ -6,11 +6,10 @@ import { records } from "#db/record-table.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
-  expectHtmlResponse,
   expectRedirectWithFlash,
-  expectStatus,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withFailingOrderTrigger } from "#test-utils/db-helpers/failing-order.ts";
 import { addAnswer, createQuestion } from "#test-utils/questions/helpers.ts";

@@ -2,6 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { unzipSync } from "fflate";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
 import { getHeader } from "#test-utils/assertions.ts";
 import { configureAppleWallet, generateTestCerts } from "#test-utils/crypto.ts";
@@ -9,7 +10,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   expectMultiTokenPass404,
   expectPassRouteIgnoresNonGet,

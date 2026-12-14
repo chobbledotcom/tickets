@@ -12,7 +12,7 @@ import {
   decryptFirstAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("ticket view > tax", { db: true }, () => {
   type TaxedPage = [

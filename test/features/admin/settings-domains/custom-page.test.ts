@@ -9,7 +9,7 @@ import {
 } from "#test/features/admin/settings-domains/support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockRequestWithHost } from "#test-utils/mocks.ts";
+import { mockRequestWithHost } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 describeCustomDomain("custom domain settings page", (enable) => {

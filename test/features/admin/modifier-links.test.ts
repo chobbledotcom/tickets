@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { modifierListings } from "#db/modifiers.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {

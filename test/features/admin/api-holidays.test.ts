@@ -12,10 +12,9 @@ import {
 } from "#test-utils/api/admin-json.ts";
 import {
   assertApiDeleteOk,
-  assertJson,
-  expectApiError,
   expectRejectsEmptyName,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/requests.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
 import {

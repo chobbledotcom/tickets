@@ -12,12 +12,12 @@ import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   insertModifier,
   linkModifierAnswer,

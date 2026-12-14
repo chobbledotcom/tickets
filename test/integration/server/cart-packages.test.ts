@@ -11,12 +11,12 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   createFreePackage,
   expectPackageBookingAccepted,
   submitPackageBooking,
 } from "#test-utils/packages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /**
  * Multi-slug cart bookings (`/ticket/<slug>+<slug>`) where slugs name PACKAGE

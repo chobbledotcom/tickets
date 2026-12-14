@@ -5,19 +5,17 @@ import { encryptBytes } from "#crypto/encryption.ts";
 import { handleRequest } from "#routes";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectBrokenImageResponse,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectBrokenImageResponse } from "#test-utils/assertions/html.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { JPEG_HEADER } from "#test-utils/factories.ts";
 import {
-  mockRequest,
   withCdnProxy,
   withExpectedError,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** Reusable proxy route test path */
 const PROXY_PATH = "/image/abc123-def4-5678-9abc-def012345678";

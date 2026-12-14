@@ -14,7 +14,7 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { apiRequest, testCookie } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 

@@ -7,8 +7,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 
 /** Make the Alice attendee both wallet routes render and return her token.
  *  Configures the wallet first when the test needs one. */

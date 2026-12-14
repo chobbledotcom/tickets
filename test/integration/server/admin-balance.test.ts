@@ -6,17 +6,17 @@ import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { testRequiresAuth } from "#test-utils/assertions/requests.ts";
 import {
   expectHtml,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";

@@ -4,7 +4,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAllAttributesWithOptions } from "#db/attributes.ts";
-import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import {

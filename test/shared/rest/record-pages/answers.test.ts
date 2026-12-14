@@ -9,7 +9,6 @@ import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   callRoute,
   createAs,
@@ -21,6 +20,7 @@ import {
   refusedWrite,
   testLandings,
 } from "#test-utils/record-pages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 /** A page GET from the test owner's session. */

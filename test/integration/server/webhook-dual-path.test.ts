@@ -12,7 +12,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta } from "#test-utils/factories.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";

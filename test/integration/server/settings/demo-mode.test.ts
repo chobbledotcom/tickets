@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin settings)", { db: true }, () => {

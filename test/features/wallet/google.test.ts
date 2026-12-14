@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectHtml, expectRedirect } from "#test-utils/assertions.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -10,7 +11,6 @@ import {
   configureGoogleWallet,
   setGoogleWalletEnvVars,
 } from "#test-utils/google-wallet.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   expectMultiTokenPass404,
   expectPassRouteIgnoresNonGet,

@@ -10,13 +10,10 @@ import {
   adminListingPage,
   setupAdminTest,
 } from "#test-utils/admin-fixture.ts";
-import {
-  assertAdminHtml,
-  expectFlash,
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import {
   brunoOnTwoListings,
   createDualPackageAttendee,
@@ -28,7 +25,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 /** A listing plus "John Doe" attendee with the thank-you URL set — shared

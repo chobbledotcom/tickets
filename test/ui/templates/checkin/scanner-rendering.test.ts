@@ -12,12 +12,12 @@ import {
   readTicketPage,
   setupCheckinTest,
 } from "#test/features/checkin/helpers.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
 

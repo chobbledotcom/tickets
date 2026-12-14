@@ -22,12 +22,12 @@ import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
 import {
   chargeMoney,
   foundCharge,
   fullyRefundedMoney,
 } from "#test-utils/payment-state.ts";
+import { mockRequest, mockWebhookRequest } from "#test-utils/request.ts";
 import { setupSumUp } from "#test-utils/settings.ts";
 import {
   expectBookedExactlyOnce,

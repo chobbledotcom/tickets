@@ -4,11 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { sitePages } from "#db/site-pages.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
-import {
-  expectFlash,
-  expectHtmlResponse,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { BASE, create, findPage } from "./helpers.ts";

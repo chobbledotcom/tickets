@@ -14,11 +14,9 @@ import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { parseFlashValue } from "#shared/cookies.ts";
 import { nowMs } from "#shared/now.ts";
-import {
-  cachedAdminPage,
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { cachedAdminPage } from "#test-utils/assertions/html.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

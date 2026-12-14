@@ -1,83 +1,19 @@
 import { afterEach } from "@std/testing/bdd";
 import { bracket } from "#fp";
-import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { urlFromFetchInput } from "#test-utils/fetch-stub.ts";
 import { withTempDir } from "#test-utils/files.ts";
-import {
-  appendTestFormValues,
-  type TestFormValues,
-} from "#test-utils/form-values.ts";
-import {
-  TEST_STORAGE_ZONE,
-  type TestRequestOptions,
-} from "#test-utils/internal.ts";
+import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 
 export const restoreStubsAfterEach = (stubs: { restore(): void }[]): void => {
   afterEach(() => {
     for (const active of stubs.splice(0)) active.restore();
   });
-};
-
-export const mockRequestWithHost = (
-  path: string,
-  host: string,
-  options: RequestInit = {},
-): Request => {
-  const headers = new Headers(options.headers);
-  headers.set("host", host);
-  return new Request(`http://${host}${path}`, { ...options, headers });
-};
-
-export const mockRequest = (path: string, options: RequestInit = {}): Request =>
-  mockRequestWithHost(path, "localhost", options);
-
-/** A form-encoded request body, the one place test form values become a
- *  urlencoded string. */
-const formBody = (data: TestFormValues): string => {
-  const params = new URLSearchParams();
-  appendTestFormValues(params, data);
-  return params.toString();
-};
-
-export const mockFormRequest = (
-  path: string,
-  data: TestFormValues = {},
-  cookie?: string,
-): Request => {
-  const body = formBody(data);
-  const headers: HeadersInit = {
-    "content-type": "application/x-www-form-urlencoded",
-    host: "localhost",
-  };
-  if (cookie) {
-    headers.cookie = cookie;
-  }
-  return new Request(`http://localhost${path}`, {
-    body,
-    headers,
-    method: "POST",
-  });
-};
-
-/** Build a JSON API `Request` (no auth) for passing to `handleRequest`. */
-export const jsonRequest = (
-  path: string,
-  options: { method?: string; body?: Record<string, unknown> | undefined } = {},
-): Request => {
-  const { method = "GET", body } = options;
-  const headers: Record<string, string> = { host: "localhost" };
-  const init: RequestInit = { headers, method };
-  if (body) {
-    headers["content-type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
-  return new Request(`http://localhost${path}`, init);
 };
 
 export const mockAdminLoginRequest = async (
@@ -87,68 +23,6 @@ export const mockAdminLoginRequest = async (
   const token = csrfToken ?? (await signCsrfToken());
   return mockFormRequest("/admin/login", { ...data, csrfToken: token });
 };
-
-export const mockMultipartRequest = (
-  path: string,
-  data: TestFormValues = {},
-  cookie?: string,
-  file?: {
-    name: string;
-    fieldName: string;
-    data: Uint8Array;
-    contentType: string;
-  },
-): Request => {
-  const formData = new FormData();
-  appendTestFormValues(formData, data);
-  if (file) {
-    const blob = new Blob([new Uint8Array(file.data)], {
-      type: file.contentType,
-    });
-    formData.append(file.fieldName, blob, file.name);
-  }
-  const headers: HeadersInit = { host: "localhost" };
-  if (cookie) headers.cookie = cookie;
-  return new Request(`http://localhost${path}`, {
-    body: formData,
-    headers,
-    method: "POST",
-  });
-};
-
-export const mockWebhookRequest = (
-  body: Record<string, unknown>,
-  headers: Record<string, string> = {},
-): Request =>
-  new Request("http://localhost/payment/webhook", {
-    body: JSON.stringify(body),
-    headers: {
-      "content-type": "application/json",
-      host: "localhost",
-      ...headers,
-    },
-    method: "POST",
-  });
-
-export const mockSetupFormRequest = (
-  data: Record<string, string>,
-  csrfToken: string,
-): Request =>
-  mockFormRequest("/setup", {
-    acceptAgreement: "yes",
-    ...data,
-    csrfToken,
-  });
-
-export const mockTicketFormRequest = (
-  slug: string,
-  data: Record<string, string>,
-  csrfToken: string,
-): Request =>
-  mockFormRequest(`/ticket/${slug}`, {
-    ...data,
-    csrfToken,
-  });
 
 export const withExpectedError = bracket(
   // Overlay-scoped so the flag stays inside this worker: written to the real
@@ -320,49 +194,6 @@ export const withBunnyDeleteCapture = (
     opts.withConfig !== false,
   );
 };
-
-export const testRequest = (
-  path: string,
-  token?: string | null,
-  options: TestRequestOptions = {},
-): Request => {
-  const { cookie, method, data } = options;
-  const headers: Record<string, string> = { host: "localhost" };
-
-  if (token) {
-    headers.cookie = `${getSessionCookieName()}=${token}`;
-  } else if (cookie) {
-    headers.cookie = cookie;
-  }
-
-  if (data) {
-    headers["content-type"] = "application/x-www-form-urlencoded";
-    return new Request(`http://localhost${path}`, {
-      body: formBody(data),
-      headers,
-      method: method ?? "POST",
-    });
-  }
-
-  return new Request(`http://localhost${path}`, {
-    headers,
-    method: method ?? "GET",
-  });
-};
-/** Send a test request for `path` to the app and return the Response. */
-export const awaitTestRequest = (
-  path: string,
-  tokenOrOptions?: string | TestRequestOptions | null,
-): Promise<Response> =>
-  handleRequest(
-    typeof tokenOrOptions === "object" && tokenOrOptions !== null
-      ? testRequest(path, null, tokenOrOptions)
-      : testRequest(path, tokenOrOptions),
-  );
-
-/** GET `path` from the app and return its rendered HTML. */
-export const testPageHtml = async (path: string): Promise<string> =>
-  (await awaitTestRequest(path)).text();
 
 export const cdnOkResponse = (): Response =>
   new Response(null, { status: 201 });

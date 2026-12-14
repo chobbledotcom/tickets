@@ -4,11 +4,9 @@ import { execute } from "#db/client.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import {
-  expectFlash,
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttendee,

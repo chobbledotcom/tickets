@@ -6,9 +6,10 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { invalidateUsersCache } from "#db/users.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { assertPublicHtml, expectIncludesAll } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,

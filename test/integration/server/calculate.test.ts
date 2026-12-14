@@ -15,8 +15,8 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { postRunningTotal, quoteTicketHtml } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { setupAnswerTier } from "#test-utils/modifiers.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { createStripeListing } from "#test-utils/stripe-listing.ts";
 
 describeWithEnv("server (/calculate running total)", { db: true }, () => {

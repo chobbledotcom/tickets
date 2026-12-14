@@ -7,8 +7,8 @@ import { records } from "#db/record-table.ts";
 import { addPageItem } from "#db/site-page-items.ts";
 import { handleRequest } from "#routes";
 import { nonEmptyString } from "#shared/validation/string.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertPublicHtml,
   expectIncludesAll,
   expectRedirect,
   expectStatus,
@@ -20,7 +20,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   featureSetting,
   useSetting,

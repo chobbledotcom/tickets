@@ -49,7 +49,7 @@ describeWithEnv(
     it("control: the attendee edit page 200s for a normal attendee id", async () => {
       const { attendee } = await createRealAttendee();
       const { cookie } = await getTestSession();
-      const { awaitTestRequest } = await import("#test-utils/mocks.ts");
+      const { awaitTestRequest } = await import("#test-utils/app-request.ts");
       const response = await awaitTestRequest(
         `/admin/attendees/${attendee.id}`,
         { cookie },

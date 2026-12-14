@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlash,
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,

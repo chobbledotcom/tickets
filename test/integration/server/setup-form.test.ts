@@ -2,20 +2,18 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  assertPublicHtml,
-  expectFlashRedirect,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import {
-  awaitTestRequest,
   mockFormRequest,
   mockRequest,
   mockSetupFormRequest,
-} from "#test-utils/mocks.ts";
+} from "#test-utils/request.ts";
 import { reloginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (setup form)", { db: true }, () => {

@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { submitDeleteIncomplete } from "#test-utils/attendees/helpers.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";

@@ -7,7 +7,8 @@ import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
 import { expectApiDeactivation } from "#test-utils/admin-listing-status.ts";
-import { assertJson, expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {

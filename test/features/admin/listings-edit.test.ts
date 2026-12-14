@@ -15,11 +15,8 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import {
-  expectIncludesAll,
-  expectRedirect,
-  parseFlashCookie,
-} from "#test-utils/assertions.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -37,7 +34,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm, testListingInput } from "#test-utils/factories.ts";
 import { groupRescuedChildAddOn } from "#test-utils/listing-parents/helpers.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   adminGet,

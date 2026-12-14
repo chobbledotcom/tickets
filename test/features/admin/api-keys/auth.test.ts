@@ -14,7 +14,7 @@ import { MAX_APIKEY_ATTEMPTS } from "#shared/limits.ts";
 import { assertJson, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { createKeyedRoleSession } from "#test-utils/role-sessions.ts";
 import {
   createTestApiKeyFull,

@@ -1,5 +1,5 @@
 import { handleRequest } from "#routes";
-import { mockRequestWithHost } from "#test-utils/mocks.ts";
+import { mockRequestWithHost } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 export const secureAdminCookie = async (): Promise<string> => {

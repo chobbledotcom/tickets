@@ -5,7 +5,7 @@ import { execute } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { t } from "#i18n";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   bookTestAttendeeWithFlags,
   markNotificationSendsOwed,

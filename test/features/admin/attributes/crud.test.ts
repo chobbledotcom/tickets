@@ -11,8 +11,8 @@ import {
   getAttributeForm,
 } from "#templates/fields/attribute.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtmlResponse,
   expectRedirect,
   expectStatus,

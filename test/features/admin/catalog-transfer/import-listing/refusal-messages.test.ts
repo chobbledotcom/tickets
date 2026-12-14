@@ -11,7 +11,7 @@ import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("catalog import refusal messages", { db: true }, () => {

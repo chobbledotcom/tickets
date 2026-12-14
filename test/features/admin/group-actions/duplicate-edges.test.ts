@@ -5,7 +5,10 @@ import { listingAttributeOptions } from "#db/attributes.ts";
 import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
-import { expectFlash, parseFlashCookie } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  parseFlashCookie,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   assignTestAttributeOptions,

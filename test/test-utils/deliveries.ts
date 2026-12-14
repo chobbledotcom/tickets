@@ -19,15 +19,12 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
 
 /** Assign logistics agents (vans) to the owner test user, so the staff run

@@ -6,11 +6,8 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { expectActivityLogged } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-  expectStatus,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
 import { importFile, importUpload } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

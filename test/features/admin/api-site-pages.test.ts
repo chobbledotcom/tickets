@@ -16,11 +16,8 @@ import { publicNavModel } from "#routes/public/site-nav.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
-import {
-  assertApiDeleteOk,
-  assertJson,
-  expectApiError,
-} from "#test-utils/assertions.ts";
+import { assertApiDeleteOk } from "#test-utils/assertions/requests.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages } from "#test-utils/feature-suites.ts";

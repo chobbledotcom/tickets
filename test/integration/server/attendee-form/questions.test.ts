@@ -5,6 +5,7 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildAttendeeEditForm } from "#test-utils/db-helpers/attendees.ts";
@@ -13,7 +14,6 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv(

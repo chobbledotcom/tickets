@@ -20,7 +20,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { validEmail } from "#test-utils/email.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   connectResendProvider,
   enablePublicSite,

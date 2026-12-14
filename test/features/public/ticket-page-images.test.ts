@@ -13,8 +13,8 @@ import {
   updateTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { createFreePackage } from "#test-utils/packages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import type { Image } from "#types";
 

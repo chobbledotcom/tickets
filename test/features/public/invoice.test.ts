@@ -15,7 +15,7 @@ import { insertBareAttendee } from "#test/integration/balance-helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 const CREATED = "2026-11-03T09:00:00.000Z";
 

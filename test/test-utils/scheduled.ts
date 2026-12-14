@@ -4,7 +4,7 @@ import { toBase64Url } from "#crypto/utils.ts";
 import { insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { serveFromBunny } from "#test-utils/entry.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 export const TEST_SCHEDULED_KEY = toBase64Url(new Uint8Array(32).fill(7));
 

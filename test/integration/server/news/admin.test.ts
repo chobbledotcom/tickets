@@ -6,10 +6,10 @@ import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";

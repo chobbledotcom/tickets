@@ -7,7 +7,8 @@ import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { feedDiscoveryTag } from "#templates/public/shared.tsx";
-import { assertPublicHtml, expectIncludesAll } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -16,7 +17,7 @@ import {
   createTestListing,
   pastCloseTime,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv(

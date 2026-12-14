@@ -4,9 +4,9 @@ import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { records } from "#db/record-table.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlash,
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

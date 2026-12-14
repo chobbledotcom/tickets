@@ -7,9 +7,9 @@ import { sitePlanMemberError } from "#shared/package-membership.ts";
 import {
   expectErrorFlash,
   expectFlash,
-  expectIncludesAll,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,

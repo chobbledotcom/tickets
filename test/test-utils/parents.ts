@@ -11,9 +11,10 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
-import { awaitTestRequest, testPageHtml } from "#test-utils/mocks.ts";
+import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import type { Listing } from "#types";
-import { expectAttendeeCounts, expectFlash } from "./assertions.ts";
+import { expectFlash } from "./assertions/redirect.ts";
+import { expectAttendeeCounts } from "./assertions/requests.ts";
 import { enablePublicSite } from "./settings.ts";
 
 export * from "./parents-scenario.ts";

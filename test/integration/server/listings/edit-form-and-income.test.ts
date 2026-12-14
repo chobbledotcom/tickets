@@ -6,11 +6,9 @@ import {
   invalidateListingsCache,
 } from "#db/listings/records.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  assertAdminHtml,
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";

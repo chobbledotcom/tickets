@@ -27,8 +27,8 @@ import {
   visitorTriesToBook,
 } from "#test/specs/support/public-booking.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
 import { completePaidCheckout } from "#test-utils/order-journey.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { makeSumupClient, withSumupClient } from "#test-utils/sumup.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";

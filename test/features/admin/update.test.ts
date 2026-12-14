@@ -17,7 +17,8 @@ import {
   useLocalStoragePath,
 } from "#test-utils/_shared-site-update.ts";
 import { expectAreaRoutes } from "#test-utils/area-routes.ts";
-import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubReleaseFetch } from "#test-utils/fetch-stub.ts";

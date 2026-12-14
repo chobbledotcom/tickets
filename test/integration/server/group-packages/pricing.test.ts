@@ -12,8 +12,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

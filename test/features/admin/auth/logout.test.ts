@@ -2,7 +2,7 @@ import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin logout)", { db: true }, () => {

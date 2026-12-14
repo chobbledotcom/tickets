@@ -16,11 +16,12 @@ import { fillSoleCapacityListing } from "#test-utils/db-helpers/attendee-payment
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { mockRequest, withExpectedError } from "#test-utils/mocks.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import {
   expectSessionFailed,
   getProcessedPayment,
 } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   expectWebhookKeptAndRefunded,

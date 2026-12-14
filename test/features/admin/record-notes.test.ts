@@ -19,14 +19,12 @@ import {
 } from "#routes/admin/record-notes.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import {
-  expectIncludesAll,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
 
 describe("bindNoteRoutes", () => {

@@ -7,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
-import { mockRequest, mockSetupFormRequest } from "#test-utils/mocks.ts";
+import { mockRequest, mockSetupFormRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (setup concurrency)", { db: true }, () => {
   beforeEach(async () => {

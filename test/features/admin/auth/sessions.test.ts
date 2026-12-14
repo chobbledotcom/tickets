@@ -4,21 +4,20 @@ import { describe, it } from "@std/testing/bdd";
 import { createSession, getSession } from "#db/sessions.ts";
 import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertAdminHtml,
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectIncludesAll,
   FLASH_TEST_ID,
   flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLiveSessions } from "#test-utils/live-sessions.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin sessions)", { db: true }, () => {

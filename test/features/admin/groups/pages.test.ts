@@ -11,7 +11,7 @@ import { createOwnerNote, getNoteRows } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
 import { deleteGroup } from "#shared/records/groups.ts";
-import { parseFlashCookie } from "#test-utils/assertions.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,

@@ -1,24 +1,151 @@
-/**
- * Shared response and result assertions. The redirect/flash helpers live in
- * `assertions/redirect.ts` and the page-body helpers in `assertions/html.ts`;
- * both re-exported here so tests keep one import path.
- *
- * `session.ts` and the DB query modules are imported on first call, never
- * statically: a static import would load them into every test file that
- * imports this module.
- */
-
+/** Checks for values and responses. No app, session or database imports. */
 import { assert, assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
 import { rejectedError } from "#test-utils/errors.ts";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
-import { expectIncludesAll } from "./assertions/html.ts";
-import { expectAdminRedirect } from "./assertions/redirect.ts";
+import { escapeForRegex } from "#test-utils/regex.ts";
 
-export * from "./assertions/html.ts";
-export * from "./assertions/redirect.ts";
+/** Assert every substring appears in the text; returns the text for further
+ *  checks. The positive half of {@link expectHtml}, for callers that already
+ *  hold the body text rather than a `Response`. */
+export const expectIncludesAll = (
+  text: string,
+  substrings: string[],
+): string => {
+  for (const s of substrings) assertStringIncludes(text, s);
+  return text;
+};
+
+/** The one form control tag on a page with the given name — input, textarea,
+ * or select — so a test can check the exact attributes a form serves
+ * (default, bounds, required). */
+export const inputNamed = (html: string, name: string): string => {
+  // The lookahead keeps a longer tag like input-widget out, the whitespace
+  // before name= keeps a longer attribute like data-name out, and escaping
+  // keeps regex characters in a name literal.
+  const tag = html.match(
+    new RegExp(
+      `<(?:input|textarea|select)(?=\\s)[^>]*\\sname="${escapeForRegex(name)}"[^>]*>`,
+    ),
+  )?.[0];
+  if (!tag) throw new Error(`No control named ${name} on the page`);
+  return tag;
+};
+
+export const expectHtmlResponse = async (
+  response: Response,
+  status: number,
+  ...substrings: string[]
+): Promise<string> => expectHtml(response, { contains: substrings, status });
+
+/** Return the complete table row containing the given text. */
+export const tableRowContaining = (html: string, text: string): string => {
+  for (
+    let start = html.indexOf("<tr");
+    start >= 0;
+    start = html.indexOf("<tr", start + 1)
+  ) {
+    const end = html.indexOf("</tr>", start);
+    if (end === -1) break;
+    const row = html.slice(start, end + 5);
+    if (row.includes(text)) return row;
+  }
+  throw new Error(`No table row containing "${text}" found`);
+};
+
+/** Assert an HTTP response's body HTML. Works with any request method —
+ *  `adminGet`, `handleRequest(mockRequest(...))`, direct handler calls —
+ *  because it takes the `Response` itself. Supports optional status check,
+ *  positive (`contains`) and negative (`notContains`) substring assertions. */
+export const expectHtml = async (
+  response: Response,
+  opts: {
+    status?: number | undefined;
+    contains?: string[] | undefined;
+    notContains?: string[] | undefined;
+  } = {},
+): Promise<string> => {
+  if (opts.status !== undefined) expect(response.status).toBe(opts.status);
+  const html = await response.text();
+  expectIncludesAll(html, opts.contains ?? []);
+  for (const s of opts.notContains ?? []) assert(!html.includes(s));
+  return html;
+};
+
+// A booking's quantity cell only proves the bookings summary is right if it
+// sits in the same table row as its listing link — otherwise swapping two
+// bookings' quantities would still pass. The tempered `(?!</tr>)` keeps the
+// match inside one <tr>.
+export const expectListingRowQuantity = (
+  html: string,
+  listingId: number,
+  quantity: number,
+): void => {
+  expect(html).toMatch(
+    new RegExp(
+      `/admin/listing/${listingId}"(?:(?!</tr>)[\\s\\S])*?<td class="col-quantity">${quantity}</td>`,
+    ),
+  );
+};
+
+/** Assert that HTML content is properly escaped — `<script>` shows as
+ *  `&lt;script&gt;`. */
+export const expectHtmlEscaped = (html: string): void => {
+  assert(!html.includes("<script>"));
+  assertStringIncludes(html, "&lt;script&gt;");
+};
+
+/** Visible text labels of every `<option>` inside the `<select
+ *  aria-label="…">` dropdown, in document order. Includes disabled and prompt
+ *  options, so callers see exactly what the user sees — e.g. the "Select a
+ *  date" clear option the date picker splices in between past and future
+ *  dates. */
+export const selectOptionLabels = (
+  html: string,
+  ariaLabel: string,
+): (string | undefined)[] => {
+  const inner = html.match(
+    new RegExp(
+      `<select[^>]*aria-label="${escapeForRegex(ariaLabel)}"[^>]*>([\\s\\S]*?)<\\/select>`,
+    ),
+  )![1]!;
+  return [...inner.matchAll(/<option[^>]*>([^<]+)</g)].map((m) => m[1]);
+};
+
+/** The rendered attendee-editor line index for a listing's row (its FIRST
+ * line, or the line on `packageGroupId`'s path), scraped from the form's
+ * hidden `lineListing<i>` / `linePackage<i>` inputs. Null when the
+ * listing has no rendered line on that path. */
+export const attendeeLineIndex = (
+  html: string,
+  listingId: number,
+  packageGroupId = 0,
+): string | null => {
+  const listingFields = html.matchAll(
+    /name="lineListing(\d+)"[^>]*value="(\d+)"/g,
+  );
+  for (const match of listingFields) {
+    if (Number(match[2]) !== listingId) continue;
+    const index = match[1]!;
+    const packageField = new RegExp(
+      `name="linePackage${index}"[^>]*value="(\\d+)"`,
+    ).exec(html);
+    const lineGroup = packageField ? Number(packageField[1]) : 0;
+    if (lineGroup === packageGroupId) return index;
+  }
+  return null;
+};
+
+/** Assert a payment-failure response reads as the buyer's named refusal and
+ *  carries no staff detail — the guard the payment-failure viewer tests
+ *  share. The message names the branch's own buyer copy. */
+export const expectBuyerRefusalWithoutStaffPanel = async (
+  response: Response,
+  message: string,
+): Promise<void> => {
+  const page = await response.text();
+  assertStringIncludes(page, message);
+  assert(!page.includes("Staff diagnostics"));
+};
 
 export const expectStatus =
   (status: number) =>
@@ -35,49 +162,6 @@ export const expectFormErrorPage = async (
   expect(response.status).toBe(400);
   expect(await response.text()).toContain(message);
 };
-
-export const expectActivityLogShows = async (
-  name: string,
-  verb: string,
-): Promise<void> => {
-  const { adminGet } = await import("#test-utils/session.ts");
-  const response = await adminGet("/admin/log");
-  const body = await response.text();
-  expectIncludesAll(body, [name, verb]);
-};
-
-const listingActivityLogHasMessage = async (
-  listingId: number,
-  substring: string,
-): Promise<boolean> => {
-  const { getListingActivityLog } = await import("#test-utils/activity-log.ts");
-  const entries = await getListingActivityLog(listingId);
-  return entries.some((entry) => entry.message.includes(substring));
-};
-
-type ListingActivityLogCheck = (
-  listingId: number,
-  substring: string,
-) => Promise<void>;
-
-/** Assert whether the listing's activity log holds an entry whose message
- * includes `substring` — one check, specialised below into the "has it" and
- * "has not" forms the tests read with. */
-const expectListingActivityLog =
-  (present: boolean) =>
-  async (listingId: number, substring: string): Promise<void> => {
-    expect(await listingActivityLogHasMessage(listingId, substring)).toBe(
-      present,
-    );
-  };
-
-/** Assert the listing's activity log has an entry whose message includes `substring`. */
-export const expectListingActivityLogContains: ListingActivityLogCheck =
-  expectListingActivityLog(true);
-
-/** Assert the listing's activity log has no entry whose message includes `substring`. */
-export const expectListingActivityLogLacks: ListingActivityLogCheck =
-  expectListingActivityLog(false);
 
 export const expectTestAttendeeCsvColumns = (
   row: string | undefined,
@@ -100,20 +184,6 @@ export const expectCsvDownloadHeaders = (
   const disposition = response.headers.get("content-disposition");
   assertExists(disposition);
   expectIncludesAll(disposition, ["attachment", filenameFragment]);
-};
-
-/** Fetch a listing's CSV export as the given admin, assert 200, return the body. */
-export const fetchListingExportCsv = async (
-  listingId: number,
-  cookie: string,
-  query = "",
-): Promise<string> => {
-  const response = await awaitTestRequest(
-    `/admin/listing/${listingId}/export${query}`,
-    { cookie },
-  );
-  expect(response.status).toBe(200);
-  return await response.text();
 };
 
 export const expectJsonResponse =
@@ -161,58 +231,6 @@ export const expectApiError = (
 ): Promise<unknown> =>
   assertApiError(request, status, (error) => expect(error).toBe(message));
 
-/** PUT `{ name: "" }` to a JSON API entity endpoint and assert the standard
- *  400 "name cannot be empty" rejection. The PUT-name-empty validation is
- *  shared by every writable-named admin entity (holidays, groups, listings),
- *  so hoisting the assertion here keeps each api test focused on the
- *  behaviour specific to that resource. */
-export const expectRejectsEmptyName = async (path: string): Promise<void> => {
-  const { apiRequest } = await import("#test-utils/session.ts");
-  await assertJson(
-    apiRequest(path, { body: { name: "" }, method: "PUT" }),
-    400,
-    (body) => {
-      expect(body.error).toBe("name cannot be empty");
-    },
-  );
-};
-
-/** DELETE a named resource via the admin JSON API with a confirmation and
- *  assert the standard `{ status: "ok" }` 200 response. */
-export const assertApiDeleteOk = async (
-  url: string,
-  confirmationName: string,
-): Promise<void> => {
-  const { apiRequest } = await import("#test-utils/session.ts");
-  await assertJson(
-    apiRequest(url, {
-      body: { confirm_identifier: confirmationName },
-      method: "DELETE",
-    }),
-    200,
-    (body) => {
-      expect(body.status).toBe("ok");
-    },
-  );
-};
-
-/** Asserts each listing in `expectations` ended up with exactly `count` raw
- *  attendee rows, and (when given) that the single resulting attendee's
- *  `quantity` matches. This is the "who got booked, and for how many" check
- *  repeated after almost every multi-listing booking POST. */
-export const expectAttendeeCounts = async (
-  expectations: { count: number; listingId: number; quantity?: number }[],
-): Promise<void> => {
-  const { getAttendeesRaw } = await import(
-    "#test-utils/db-helpers/attendees.ts"
-  );
-  for (const { count, listingId, quantity } of expectations) {
-    const attendees = await getAttendeesRaw(listingId);
-    expect(attendees.length).toBe(count);
-    if (quantity !== undefined) expect(attendees[0]?.quantity).toBe(quantity);
-  }
-};
-
 /** Await `promise` expecting it to reject, and return the thrown error's
  *  message string. Useful when you need to assert on a substring of the
  *  message (Deno's `rejects.toThrow` doesn't return the message). */
@@ -222,15 +240,6 @@ export const rejectionMessage = async (
 
 export const matchGroup = (text: string, pattern: RegExp, group = 1): string =>
   text.match(pattern)![group]!;
-
-/** A visitor who is not logged in is sent to the login page. For an admin
- * address that the admin surface does not declare: the black-box walk in
- * `test/blackbox/admin-guards.test.ts` asks every declared one. */
-export const testRequiresAuth = (path: string): void => {
-  it("redirects to login when not authenticated", async () => {
-    expectAdminRedirect(await handleRequest(mockRequest(path)));
-  });
-};
 
 /** Assert each stored column value is an `enc:` ciphertext envelope (encrypted
  * at rest, never plaintext). */
@@ -253,3 +262,43 @@ export const expectAltTextPreview = async (
   assert(!body.includes("<img"));
   assertStringIncludes(body, `<p>${name}</p>`);
 };
+
+export const expectRedirect = (
+  response: Response,
+  ...patterns: (string | RegExp)[]
+): string => {
+  expect(response.status).toBe(302);
+  const location = getHeader(response, "location");
+  for (const p of patterns) {
+    if (typeof p === "string") {
+      assertStringIncludes(location, p);
+    } else {
+      expect(location).toMatch(p);
+    }
+  }
+  return location;
+};
+
+export const expectAdminRedirect = (response: Response): string =>
+  expectRedirect(response, "/admin");
+
+/** A successful public booking redirects to the reserved/thank-you page
+ * carrying one or more attendee tokens in the query string. */
+export const expectReservedRedirectWithTokens = (response: Response): void => {
+  expectRedirect(response, /^\/ticket\/reserved\?tokens=.+$/);
+};
+
+/** The exact `form` search param of a redirect's Location (the flash anchor
+ * targeting a specific CsrfForm), or null when absent. Parsed rather than
+ * substring-matched so a wrong-but-prefixed form id (settings-square vs
+ * settings-square-webhook) can't pass. */
+export const redirectFormId = (response: Response): string | null =>
+  new URL(getHeader(response, "location"), "http://localhost").searchParams.get(
+    "form",
+  );
+
+export const expectCheckoutRedirect = (response: Response): string =>
+  expectRedirect(response, /^https:\/\//);
+
+export const getHeader = (response: Response, name: string): string =>
+  response.headers.get(name)!;

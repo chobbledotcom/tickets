@@ -3,14 +3,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { handleRequest } from "#routes";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-  followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   createTestApiKeyFull,

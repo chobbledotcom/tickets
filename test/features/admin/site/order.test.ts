@@ -5,10 +5,12 @@ import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectRedirect,
-  expectRedirectWithFlash,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";

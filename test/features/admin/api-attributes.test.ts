@@ -9,9 +9,9 @@ import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
 import {
   assertApiDeleteOk,
-  assertJson,
   expectRejectsEmptyName,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/requests.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import {
   createTestAttribute,
   createTestAttributeOption,

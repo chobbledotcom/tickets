@@ -3,14 +3,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
 import {
   expect404ForNonGetStatic,
   expectLongCacheHeaders,
   expectStaticFile,
 } from "#test-utils/public/static-route-checks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
 
 /** The compiled stylesheet is one media query per topic, compressed, with flat

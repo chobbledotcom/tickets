@@ -2,10 +2,8 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {

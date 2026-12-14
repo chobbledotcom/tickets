@@ -10,15 +10,12 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { handleRequest } from "#routes";
+import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { csrfTokenOrSignedFallback } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
-import {
-  awaitTestRequest,
-  mockTicketFormRequest,
-  testPageHtml,
-} from "#test-utils/mocks.ts";
+import { mockTicketFormRequest } from "#test-utils/request.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
 import { createDailyTestListing, createTestListing } from "./listings.ts";

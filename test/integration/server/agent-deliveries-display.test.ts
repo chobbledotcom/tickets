@@ -11,6 +11,7 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { setLogisticsAssignments } from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -20,7 +21,6 @@ import {
   makeTodayBooking,
   makeVan,
 } from "#test-utils/deliveries.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 import { enableFeature, withSetting } from "#test-utils/settings.ts";

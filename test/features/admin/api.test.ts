@@ -11,11 +11,9 @@ import {
   postJson,
   putJson,
 } from "#test-utils/api/admin-json.ts";
-import {
-  assertAdminHtml,
-  expectApiError,
-  expectRejectsEmptyName,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectRejectsEmptyName } from "#test-utils/assertions/requests.ts";
+import { expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

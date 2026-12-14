@@ -17,19 +17,13 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
-import {
-  mockMultipartRequest,
-  mockRequest,
-  withStorageDisabled,
-  withStorageMock,
-} from "#test-utils/mocks.ts";
+import { withStorageDisabled, withStorageMock } from "#test-utils/mocks.ts";
+import { mockMultipartRequest, mockRequest } from "#test-utils/request.ts";
 import {
   createTestManagerSession,
   testCookie,

@@ -1,7 +1,5 @@
-import {
-  expectAttendeeCounts,
-  expectReservedRedirectWithTokens,
-} from "#test-utils/assertions.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
+import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 
 /**
  * Asserts a multi-listing booking reserved both listings — one attendee each,

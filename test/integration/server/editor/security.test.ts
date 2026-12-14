@@ -18,7 +18,7 @@ import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts"
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
 import { testListingInput } from "#test-utils/factories.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import {
   createTestEditorSession,
   getTestSession,

@@ -5,18 +5,18 @@ import { handleRequest } from "#routes";
 import { toMajorUnits } from "#shared/currency.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { expectImageErrorRedirect } from "#test/integration/server/images/helpers.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { PDF_BYTES } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import {
   installUrlHandler,
-  mockMultipartRequest,
   withFetchMock,
   withStorageDisabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 /** Build form data for listing edit with all required fields */

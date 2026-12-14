@@ -10,9 +10,9 @@ import { t } from "#i18n";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
 import { addLocation, moveLocation } from "#test/blackbox/stock-locations.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > stock attributes", { db: true }, () => {

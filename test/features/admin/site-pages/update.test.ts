@@ -5,8 +5,8 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { records } from "#db/record-table.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
-  expectFlash,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,

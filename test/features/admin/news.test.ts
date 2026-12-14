@@ -7,7 +7,7 @@ import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import { imageNamesForItem, makeImage } from "#test-utils/admin-images.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { adminFormPost } from "#test-utils/session.ts";

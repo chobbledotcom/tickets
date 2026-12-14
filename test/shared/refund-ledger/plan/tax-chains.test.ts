@@ -36,7 +36,7 @@ import {
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

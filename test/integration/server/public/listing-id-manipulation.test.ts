@@ -2,10 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import {
-  expectAttendeeCounts,
-  expectReservedRedirectWithTokens,
-} from "#test-utils/assertions.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
+import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm, submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair-named.ts";
@@ -14,7 +12,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { singleItem } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv(
   "server public > booking form listing_id manipulation",

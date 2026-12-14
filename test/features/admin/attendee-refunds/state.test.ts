@@ -8,14 +8,12 @@ import {
   markAsRefunded,
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   protectedStateOf,
   putRowState,

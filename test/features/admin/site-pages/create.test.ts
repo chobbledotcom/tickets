@@ -7,8 +7,8 @@ import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";

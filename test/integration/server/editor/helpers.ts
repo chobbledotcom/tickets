@@ -2,8 +2,9 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { awaitTestRequest, mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { getTestSession } from "#test-utils/session.ts";
 
 /** GET `path` with the given session cookie. */

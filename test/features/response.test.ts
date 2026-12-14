@@ -40,10 +40,10 @@ import {
   siteNotActivatedPage,
 } from "#templates/public/errors.tsx";
 import {
-  expectHtmlResponse,
   expectRedirectWithFlash,
   parseFlashCookie,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { expectTemporaryError } from "#test-utils/temporary-error.ts";

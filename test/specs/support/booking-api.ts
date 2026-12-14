@@ -14,7 +14,7 @@ import type {
   ReadAboutOneThing,
   TicketsWorld,
 } from "#test/specs/support/world.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** What the API answered: the code it sent back, and the body it sent with it. */
 export interface ApiAnswer {

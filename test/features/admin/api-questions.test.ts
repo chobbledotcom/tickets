@@ -10,11 +10,8 @@ import {
   requestAs,
   requestAsManager,
 } from "#test-utils/api/admin-json.ts";
-import {
-  assertApiDeleteOk,
-  assertJson,
-  expectApiError,
-} from "#test-utils/assertions.ts";
+import { assertApiDeleteOk } from "#test-utils/assertions/requests.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import { apiRequest, testCookie, testCsrfToken } from "#test-utils/session.ts";
 

@@ -3,11 +3,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAttributeWithOptions } from "#db/attributes.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectStatus,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createAttributeViaRoute,

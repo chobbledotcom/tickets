@@ -7,10 +7,10 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import {
   cdnOkResponse,
   installUrlHandler,
-  mockFormRequest,
   withFetchMock,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 /** Submit a POST to /admin/listing/:id/delete with confirmation */

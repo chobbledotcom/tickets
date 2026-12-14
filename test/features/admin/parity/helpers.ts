@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import { assertJson } from "#test-utils/assertions.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import {
   requestAsSession,
   testCookie,

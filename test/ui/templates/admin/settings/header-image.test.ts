@@ -8,23 +8,27 @@ import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
   assertAdminHtml,
   expectBrokenImageResponse,
-  expectFlashRedirect,
+} from "#test-utils/assertions/html.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { JPEG_HEADER, PDF_BYTES } from "#test-utils/factories.ts";
 import {
-  mockFormRequest,
-  mockMultipartRequest,
-  mockRequest,
   withCdnProxy,
   withCdnRejecting,
   withStorageDisabled,
   withStorageEnabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import {
+  mockFormRequest,
+  mockMultipartRequest,
+  mockRequest,
+} from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
 

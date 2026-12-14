@@ -5,6 +5,7 @@ import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -14,7 +15,6 @@ import {
   queryPlanOfSent,
   subscribe,
 } from "#test-utils/db-helpers/subscriptions.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 import {
   featureSetting,

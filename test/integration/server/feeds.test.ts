@@ -20,7 +20,7 @@ import {
   deactivateTestListing,
   pastCloseTime,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 /** Fetch a feed URL and return the body text */

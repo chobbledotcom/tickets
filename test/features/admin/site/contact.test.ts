@@ -3,19 +3,21 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectIncludesAll,
-  expectRedirect,
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+  expectRedirect,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site contact)", { db: true }, () => {

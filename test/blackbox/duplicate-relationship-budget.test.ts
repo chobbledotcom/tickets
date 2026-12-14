@@ -11,11 +11,10 @@ import { times } from "#test-utils/arrays.ts";
 import {
   expectErrorFlash,
   expectFlash,
-  expectIncludesAll,
-  expectRedirect,
   expectRedirectWithFlash,
   parseFlashCookie,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { baseListingForm } from "#test-utils/factories.ts";

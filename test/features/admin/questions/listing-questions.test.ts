@@ -4,8 +4,8 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
@@ -13,8 +13,8 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withPoisonedWrite } from "#test-utils/db-poison.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { addAnswer, createQuestion } from "#test-utils/questions/helpers.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   adminGet,

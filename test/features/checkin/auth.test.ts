@@ -6,6 +6,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -16,7 +17,6 @@ import {
   assignBookingToAgent,
   insertSecondBookingRow,
 } from "#test-utils/logistics.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
   createTestAgentSession,

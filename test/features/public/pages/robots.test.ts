@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
-import { assertPublicHtml } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -14,7 +14,7 @@ import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
 
 const robotsTagFor = async (path: string): Promise<Headers> =>

@@ -24,7 +24,7 @@ import {
 import type { App, Target } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures, openApiKey } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** The path a route serves with a plausible id, for a guard that runs before
  *  any record lookup. */

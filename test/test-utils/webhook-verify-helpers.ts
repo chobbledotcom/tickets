@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { handleRequest } from "#routes";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { stubWebhookVerify } from "#test-utils/settings.ts";
 
 type VerifyEvent = Parameters<typeof stubWebhookVerify>[0];

@@ -7,7 +7,7 @@ import {
   throughParent,
 } from "#routes/entity.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import {
   createTestManagerSession,
   testCookie,

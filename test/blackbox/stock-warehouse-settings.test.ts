@@ -19,9 +19,9 @@ import {
   moveItem,
   stockRoom,
 } from "#test/blackbox/stock-items.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > warehouse settings", { db: true }, () => {

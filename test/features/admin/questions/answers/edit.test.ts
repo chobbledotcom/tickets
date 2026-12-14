@@ -2,9 +2,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlash,
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,

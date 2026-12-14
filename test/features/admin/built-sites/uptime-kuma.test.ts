@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { restoreStubsAfterEach } from "#test-utils/mocks.ts";
 import {

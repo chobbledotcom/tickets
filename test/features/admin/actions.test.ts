@@ -5,7 +5,7 @@ import {
   getDateFilter,
   getMonthFilter,
 } from "#routes/admin/actions.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 const asked = (query: string): Request =>
   mockRequest(`/admin/attendees${query}`);

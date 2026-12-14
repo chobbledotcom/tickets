@@ -14,12 +14,12 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { captureCheckoutIntent } from "#test-utils/checkout.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   insertModifier,
   modifierUsageAmount,
   modifierUsageCount,
 } from "#test-utils/modifiers.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   createProgrammeCharge,
   createSave10Promo,

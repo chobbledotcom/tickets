@@ -7,6 +7,8 @@ import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
+} from "#test-utils/assertions/redirect.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,
