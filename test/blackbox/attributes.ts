@@ -5,6 +5,7 @@
  */
 
 import * as v from "valibot";
+import { requireValue } from "#shared/required-value.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import {
@@ -16,7 +17,37 @@ import {
   type SeededListing,
 } from "#test/blackbox/seed.ts";
 
+export const ADMIN_ATTRIBUTES = "/admin/attributes";
 export const ATTRIBUTES = "/api/admin/attributes";
+
+export const AttributeOptionRow = v.object({
+  attribute_id: v.number(),
+  id: v.number(),
+  sort_order: v.number(),
+  text: v.string(),
+});
+
+export const AttributeRow = v.object({
+  id: v.number(),
+  name: v.string(),
+  options: v.array(AttributeOptionRow),
+  scope: v.string(),
+  sort_order: v.number(),
+});
+
+export const AttributeEnvelope = v.object({ attribute: AttributeRow });
+export const AttributeListEnvelope = v.object({
+  attributes: v.array(AttributeRow),
+});
+
+/** Extract the numeric attribute id from an admin attribute redirect URL. */
+export const attributeIdFrom = (location: string): number =>
+  Number(
+    requireValue(
+      /\/admin\/attributes\/(\d+)/.exec(location),
+      "attribute redirect id",
+    )[1],
+  );
 
 const ErrorAnswer = v.object({ error: v.string() });
 

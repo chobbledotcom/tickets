@@ -122,3 +122,12 @@ export const expectRefusedApiWrites = async (
     expect((await api.get(unchangedPath)).body).toEqual(before);
   }
 };
+
+/** Assert every label appears in `html` in strictly increasing order. */
+export const expectOrder = (html: string, labels: readonly string[]): void => {
+  const positions = labels.map((label) => html.indexOf(label));
+  for (const [index, position] of positions.entries()) {
+    expect(position).toBeGreaterThan(-1);
+    if (index > 0) expect(positions[index - 1]).toBeLessThan(position);
+  }
+};

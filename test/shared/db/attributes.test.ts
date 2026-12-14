@@ -1,17 +1,20 @@
+/**
+ * Technical database invariants for `attributes`: batch grouping for multiple
+ * entities (including shared options and cross-entity-type isolation) and
+ * `splitOptionIds` order/duplicate preservation and scope filtering.
+ */
+
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  attributeOptionsOrder,
-  attributesOrder,
+  ATTRIBUTE_OPTION_LINKS,
   deleteAttribute,
-  deleteAttributeOption,
-  getAllAttributesWithOptions,
-  getAttributeWithOptions,
   getSelectedAttributesForListings,
   listingAttributeOptions,
   splitOptionIds,
 } from "#db/attributes.ts";
-import { withTransaction } from "#db/client.ts";
+import { queryAll, withTransaction } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttribute,
@@ -20,74 +23,8 @@ import {
 } from "#test-utils/db-helpers/attributes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
-const names = <T extends { name: string }>(items: T[]): string[] =>
-  items.map((item) => item.name);
-
-const optionTexts = <T extends { text: string }>(items: T[]): string[] =>
-  items.map((item) => item.text);
-
 describeWithEnv("db > attributes", { db: true }, () => {
-  it("lists attributes and options in their display order", async () => {
-    const first = await createTestAttributeWithOptions("Difficulty", [
-      "Beginner",
-      "Advanced",
-    ]);
-    const second = await createTestAttributeWithOptions("Format", [
-      "Online",
-      "In person",
-    ]);
-
-    await attributesOrder.arrange({ keys: [second.id, first.id] });
-    await attributeOptionsOrder.arrange({
-      keys: [first.options[1]!.id, first.options[0]!.id],
-      scope: first.id,
-    });
-
-    const attributes = await getAllAttributesWithOptions();
-    expect(names(attributes)).toEqual(["Format", "Difficulty"]);
-    expect(optionTexts(attributes[1]!.options)).toEqual([
-      "Advanced",
-      "Beginner",
-    ]);
-  });
-
-  it("loads one attribute with its options, or null for a missing attribute", async () => {
-    const attribute = await createTestAttributeWithOptions("Access", [
-      "Step-free",
-    ]);
-
-    const found = await getAttributeWithOptions(attribute.id);
-    expect(found?.name).toBe("Access");
-    expect(optionTexts(found?.options ?? [])).toEqual(["Step-free"]);
-    expect(await getAttributeWithOptions(999_999)).toBeNull();
-  });
-
-  it("stores selected option ids for a listing and replaces them on save", async () => {
-    const listing = await createTestListing({ name: "Mapped listing" });
-    const attribute = await createTestAttributeWithOptions("Level", [
-      "Gentle",
-      "Intense",
-    ]);
-
-    await listingAttributeOptions.setIds(listing.id, [
-      attribute.options[1]!.id,
-      attribute.options[1]!.id,
-      attribute.options[0]!.id,
-    ]);
-    expect(await listingAttributeOptions.getIds(listing.id)).toEqual([
-      attribute.options[0]!.id,
-      attribute.options[1]!.id,
-    ]);
-
-    await listingAttributeOptions.setIds(listing.id, [
-      attribute.options[0]!.id,
-    ]);
-    expect(await listingAttributeOptions.getIds(listing.id)).toEqual([
-      attribute.options[0]!.id,
-    ]);
-  });
-
-  it("resolves selected attributes for many listings", async () => {
+  it("resolves selected attributes for many listings, deduplicating shared options and isolating entity types", async () => {
     const morning = await createTestListing({ name: "Morning" });
     const evening = await createTestListing({ name: "Evening" });
     const difficulty = await createTestAttributeWithOptions("Difficulty", [
@@ -98,75 +35,46 @@ describeWithEnv("db > attributes", { db: true }, () => {
       "Studio",
       "Online",
     ]);
+    const stockOnly = await createTestAttribute("Voltage", "stock");
+    const volts = await createTestAttributeOption(stockOnly.id, "12 V");
 
+    // Both listings select `Hard` (covers shared-option dedup in collectUniqueOptions).
     await listingAttributeOptions.setIds(morning.id, [
       difficulty.options[1]!.id,
       place.options[0]!.id,
     ]);
     await listingAttributeOptions.setIds(evening.id, [
       difficulty.options[0]!.id,
+      difficulty.options[1]!.id,
     ]);
+    // A stock_item link sharing morning.id must not leak into listing results.
+    await ATTRIBUTE_OPTION_LINKS.stock_item.setIds(morning.id, [volts.id]);
 
     const byListing = await getSelectedAttributesForListings([
       morning.id,
       evening.id,
       morning.id,
     ]);
-    expect(names(byListing.get(morning.id) ?? [])).toEqual([
-      "Difficulty",
-      "Place",
+    expect(
+      (byListing.get(morning.id) ?? []).map((a) => [
+        a.name,
+        a.options.map((o) => o.text),
+      ]),
+    ).toEqual([
+      ["Difficulty", ["Hard"]],
+      ["Place", ["Studio"]],
     ]);
-    expect(optionTexts(byListing.get(morning.id)?.[0]?.options ?? [])).toEqual([
-      "Hard",
-    ]);
-    expect(names(byListing.get(evening.id) ?? [])).toEqual(["Difficulty"]);
+    expect(
+      (byListing.get(evening.id) ?? []).map((a) => [
+        a.name,
+        a.options.map((o) => o.text),
+      ]),
+    ).toEqual([["Difficulty", ["Easy", "Hard"]]]);
     expect(byListing.has(999_999)).toBe(false);
-  });
-
-  it("returns an empty map when no listing ids are requested", async () => {
     expect(await getSelectedAttributesForListings([])).toEqual(new Map());
   });
 
-  it("deleting an option removes its listing assignments only", async () => {
-    const listing = await createTestListing({ name: "Option delete listing" });
-    const attribute = await createTestAttributeWithOptions("Season", [
-      "Spring",
-      "Autumn",
-    ]);
-    await listingAttributeOptions.setIds(
-      listing.id,
-      attribute.options.map((option) => option.id),
-    );
-
-    await deleteAttributeOption(attribute.options[0]!.id);
-
-    expect(await listingAttributeOptions.getIds(listing.id)).toEqual([
-      attribute.options[1]!.id,
-    ]);
-    const found = await getAttributeWithOptions(attribute.id);
-    expect(optionTexts(found?.options ?? [])).toEqual(["Autumn"]);
-  });
-
-  it("deleting an attribute removes its options and listing assignments", async () => {
-    const listing = await createTestListing({
-      name: "Attribute delete listing",
-    });
-    const attribute = await createTestAttributeWithOptions("Audience", [
-      "Adults",
-      "Families",
-    ]);
-    await listingAttributeOptions.setIds(
-      listing.id,
-      attribute.options.map((option) => option.id),
-    );
-
-    await deleteAttribute(attribute.id);
-
-    expect(await getAttributeWithOptions(attribute.id)).toBeNull();
-    expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
-  });
-
-  it("splits the submitted option ids by whether a listing can select them", async () => {
+  it("splits the submitted option ids by whether a target kind can select them", async () => {
     const food = await createTestAttributeWithOptions("Food", [
       "Vegan",
       "Halal",
@@ -177,14 +85,13 @@ describeWithEnv("db > attributes", { db: true }, () => {
     const colour = await createTestAttribute("Colour", "all");
     const red = (await createTestAttributeOption(colour.id, "Red")).id;
     const submitted = [halal!, 123_456, volts, red, vegan!, vegan!, 123_456];
-    const split = {
-      selectable: [halal, red, vegan, vegan],
-      unselectable: [123_456, volts],
-    };
 
     expect(
       await withTransaction((tx) => splitOptionIds(tx, "listing", submitted)),
-    ).toEqual(split);
+    ).toEqual({
+      selectable: [halal, red, vegan, vegan],
+      unselectable: [123_456, volts],
+    });
     expect(
       await withTransaction((tx) =>
         splitOptionIds(tx, "stock_item", [volts, red, vegan!]),
@@ -193,5 +100,18 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(
       await withTransaction((tx) => splitOptionIds(tx, "listing", [])),
     ).toEqual({ selectable: [], unselectable: [] });
+  });
+
+  it("removes child attribute_options rows when deleting an attribute", async () => {
+    const doomed = await createTestAttributeWithOptions("Doomed", [
+      "One",
+      "Two",
+    ]);
+    await deleteAttribute(doomed.id);
+    expect(
+      await queryAll<{ id: number }>(
+        sql`SELECT id FROM attribute_options WHERE attribute_id = ${doomed.id}`,
+      ),
+    ).toEqual([]);
   });
 });
