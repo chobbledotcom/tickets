@@ -13,8 +13,8 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
   enableFeature,
@@ -119,6 +119,18 @@ describeWithEnv("public page time limits", { db: true }, () => {
     );
     clock.tick(60_000);
     expect(await (await visit(path)).text()).toBe(first);
+
+    await rawDbClient().execute({
+      args: [member.id],
+      sql: "UPDATE listings SET created = '2026-06-03T11:47:00.000Z' WHERE id = ?",
+    });
+    const revised = await (await visit(path)).text();
+    expect(revised).toContain(
+      `UID:package-${group.id}@localhost\r\nDTSTAMP:20260603T114700Z`,
+    );
+    expect(revised).toContain(
+      `UID:listing-${second.id}@localhost\r\nDTSTAMP:20260602T143001Z`,
+    );
   });
 
   it("stops offering a book link at the site's read-only cutoff", async () => {

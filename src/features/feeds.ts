@@ -34,6 +34,7 @@ import { nowIso } from "#shared/now.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { replacing } from "#shared/replacements.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ListingWithCount,
@@ -130,13 +131,12 @@ const itemScheduleLines = (item: {
     item.location ? `LOCATION:${escapeIcs(item.location)}` : null,
   ]);
 
-/** A bookable package has members but no creation date of its own.
- * Its newest member supplies the calendar stamp, not an RSS publication date. */
+/** getListingsByGroupIds returns members newest first. A package has no
+ * RSS publication date, but its newest member supplies the calendar stamp. */
 const calendarStamp = (item: FeedItem): string => {
   if (item.created !== null) return item.created;
-  return item.members.reduce((latest, member) =>
-    member.created > latest.created ? member : latest,
-  ).created;
+  const newest = itemAt(item.members, 0, "The package has no members.");
+  return newest.created;
 };
 
 const buildVListing = (item: FeedItem, domain: string): string =>

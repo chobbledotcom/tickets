@@ -32,7 +32,7 @@ import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { withMigrationLock } from "#test-utils/db-helpers/migration-lock.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";

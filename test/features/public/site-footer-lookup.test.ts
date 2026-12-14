@@ -7,15 +7,16 @@ import { bumpSettingsVersion, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertPublicHtml,
   expectHtmlResponse,
   expectRedirect,
   expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 const footerTag = `<footer class="site-footer">`;

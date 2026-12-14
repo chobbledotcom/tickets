@@ -178,6 +178,18 @@ describeWithEnv("serve-app", { db: true }, () => {
       }
     });
 
+    it("marks a redirect without a cache policy as private at Bunny", async () => {
+      const response = await serveFromBunny(
+        request("/listings?utm_source=test"),
+      );
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe("/listings");
+      expect(response.headers.get("cache-control")).toBeNull();
+      expect(response.headers.get("x-tickets-origin-cache")).toBe(
+        "private, no-store",
+      );
+    });
+
     it("keeps the origin policy distinct from Bunny's browser cache header", async () => {
       await enablePublicSite();
       const privatePage = await serveFromBunny(request("/listings?probe=1"));
