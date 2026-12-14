@@ -43,23 +43,9 @@ type OptionalColumnOf<Name extends TableName> = Extract<
   readonly [string, ColumnKind<unknown, "optional">]
 >[0];
 
-/** Resolve each table on its own before a query can name several tables. */
-type DeclaredRows = {
-  [Name in TableName]: {
-    [Each in ColumnsByTable[Name] as Each[0]]: StoredIn<Each[1]>;
-  };
-};
-
-/** For a union of tables, take the value from each row that has the column. */
-type ValueOfColumn<Row, Column> = Row extends unknown
-  ? StoredAt<Row, Column>
-  : never;
-
+/** A column can have a different stored type on each table in a query. */
 export type DeclaredRow<Name extends TableName> = {
-  [Column in ColumnsByTable[Name][0]]: ValueOfColumn<
-    DeclaredRows[Name],
-    Column
-  >;
+  [Each in ColumnsByTable[Name] as Each[0]]: StoredIn<Each[1]>;
 };
 
 /** The codecs of one table, or none. */
@@ -90,11 +76,11 @@ type RowThrough<Name extends TableName, Stored extends boolean> = [
   Unfit,
 ] extends [never]
   ? {
-      [Column in keyof DeclaredRow<Name>]: Column extends keyof CodecsOf<Name>
+      [Column in ColumnsByTable[Name][0]]: Column extends keyof CodecsOf<Name>
         ? Stored extends true
           ? StoredOf<CodecsOf<Name>[Column]>
           : AppOf<CodecsOf<Name>[Column]>
-        : StoredAt<DeclaredRow<Name>, Column>;
+        : DeclaredRow<Name>[Column];
     }
   : never;
 
@@ -124,6 +110,12 @@ type FillableFields<
     ? Column
     : never]: StoredColumns<Name>[Column];
 }>;
+
+/** The fields that a new row must supply. */
+export type RequiredFieldsOf<Name extends TableName> = keyof FillableFields<
+  Name,
+  false
+>;
 
 /** A new row of a table: every field that the database cannot fill, and any
  *  of the others. */
