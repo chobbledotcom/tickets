@@ -3,6 +3,7 @@ import { act, type BunnyIo, getScript, read } from "#scripts/bunny-api.ts";
 import { siteCachePolicy } from "#scripts/bunny-cache-policy.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
 
 const BUNNY_HOST =
   /^(?:https?:\/\/)?[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.(?:bunny\.run|b-cdn\.net)\/?$/i;
@@ -36,8 +37,10 @@ const ZoneRule = v.object({
 });
 
 const ZoneCache = v.object({
+  CacheControlMaxAgeOverride: integerAtLeast(-1),
   CacheKeyHeaders: v.nullable(v.string()),
   EdgeRules: v.array(ZoneRule),
+  EnableSmartCache: v.boolean(),
 });
 
 type ExistingRule = v.InferOutput<typeof ZoneRule>;
@@ -93,6 +96,13 @@ export const configureSiteCache = async (
   const path = `/pullzone/${zoneId}`;
   const zone = await read(io, "Read cache rules", "GET", path, ZoneCache);
   if (!zone.ok) return zone;
+  // Smart Cache excludes HTML. A zero lifetime disables the edge cache.
+  const { CacheControlMaxAgeOverride, EnableSmartCache } = zone.value;
+  if (!EnableSmartCache && CacheControlMaxAgeOverride > 0) {
+    return errorResult(
+      `Pull zone ${zoneId} forces an HTML cache lifetime of ${CacheControlMaxAgeOverride} seconds. Before you deploy, disable caching in Bunny. Set Cache expiration time to "Override: do not cache". Clear old cache entries. Then repeat the dry run.`,
+    );
+  }
   const headers = (zone.value.CacheKeyHeaders ?? "")
     .split(",")
     .map((name) => name.trim())

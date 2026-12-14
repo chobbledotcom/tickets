@@ -61,6 +61,30 @@ export interface MaintenanceTaskDeclaration {
   wakePolicy: MaintenanceWakePolicy;
 }
 
+export const ORGANIC_WAKE = {
+  externalAllowance: 0,
+  wakePolicy: "organic_safe",
+} as const;
+
+export const tasksForWake = (
+  tasks: readonly MaintenanceTaskDeclaration[],
+  {
+    externalAllowance,
+    wakePolicy,
+  }: {
+    externalAllowance: number;
+    wakePolicy: MaintenanceWakePolicy;
+  },
+): readonly MaintenanceTaskDeclaration[] =>
+  wakePolicy === "scheduled_only"
+    ? tasks
+    : tasks.filter(
+        (task) =>
+          task.wakePolicy === wakePolicy &&
+          task.check.maxExternalCalls + task.maxExternalCalls <=
+            externalAllowance,
+      );
+
 export const maintenanceStartupCalls = (
   tasks: readonly MaintenanceTaskDeclaration[],
 ): { database: number; external: number; total: number } => {

@@ -1,47 +1,34 @@
 // effects: pure
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
-import { once } from "#fp";
+import { once, partition } from "#fp";
 import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
 import { hasCredentials } from "#shared/cache-headers.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { getEnv } from "#shared/env.ts";
-import { START_DATE_FIELD } from "#shared/order-select.ts";
 import { normalizePath } from "#shared/path.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { isUpdateInProgress } from "#shared/read-only-mode.ts";
-import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";
+import { routePathPatternToRegex } from "#shared/route-pattern.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 
-/** Each route accepts at most one calendar date. Null means no query. */
-const FIXED_PAGES: Readonly<Record<string, string | null>> = {
-  "/": null,
-  "/contact": null,
-  "/feeds/listings.ics": null,
-  "/feeds/listings.rss": null,
-  "/feeds/news.rss": null,
-  "/listings": "date",
-  "/news": null,
-  "/order": START_DATE_FIELD,
-  "/reviews": null,
-  "/sitemap.xml": null,
-  "/terms": null,
-};
+type PublicPage = (typeof PUBLIC_PAGES)[keyof typeof PUBLIC_PAGES];
 
-const SLUG_PAGES: Readonly<Record<string, string | null>> = {
-  "/category": "date",
-  "/news": null,
-  "/page": null,
-};
+const [fixed, patterns] = partition(
+  (page: PublicPage) => !page.path.includes(":"),
+)(Object.values(PUBLIC_PAGES));
+const exactPages = new Map<string, PublicPage>(
+  fixed.map((page) => [page.path, page]),
+);
+const patternPages = patterns.map(({ path, dateField }) => ({
+  dateField,
+  regex: routePathPatternToRegex(path),
+}));
 
-const dateFieldForPage = (path: string): string | null | undefined => {
-  const fixed = FIXED_PAGES[path];
-  if (fixed !== undefined) return fixed;
-  const slash = path.lastIndexOf("/");
-  return SLUG_PARAM_SERVES.test(path.slice(slash + 1))
-    ? SLUG_PAGES[path.slice(0, slash)]
-    : undefined;
-};
+const dateFieldForPage = (path: string): string | null | undefined =>
+  (exactPages.get(path) ?? patternPages.find(({ regex }) => regex.test(path)))
+    ?.dateField;
 
 /** Null keeps private requests and unknown query fields on the normal route. */
 export const publicPageVariantOrNull = (

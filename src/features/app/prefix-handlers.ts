@@ -18,6 +18,7 @@ import {
   type RouteHandlerFn,
 } from "#routes/router.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { readOnlyPage } from "#templates/public/errors.tsx";
 import type { PrefixGate } from "./prefix-fold.ts";
@@ -55,12 +56,12 @@ export const getPostRoute = <
   load: () => Promise<Module>,
   getKey: GetKey,
   postKey: PostKey,
-  path: string,
+  path: `/${string}`,
 ): PathMethodRoute =>
   routerFromModule(load, (module) =>
     defineRoutes({
-      [`GET /${path}`]: module[getKey],
-      [`POST /${path}`]: module[postKey],
+      [`GET ${path}`]: module[getKey],
+      [`POST ${path}`]: module[postKey],
     }),
   );
 
@@ -107,9 +108,6 @@ export const requirePublicSiteGet =
   (path, method) =>
     path === expectedPath ? disabledPublicSiteGet(path, method) : null;
 
-const publicPagePath = (prefix: string): string =>
-  prefix === "" ? "/" : `/${prefix}`;
-
 /** One public page's handler, picked from the loaded page module. */
 type PublicPagePick = (
   pages: PublicPagesModule,
@@ -135,18 +133,15 @@ type PublicSiteGetRoute = {
 /** The route facts every public page shares: its exact-path gate, its GET-only
  * proof, and its handler. */
 export const publicPageRoute = (
-  prefix: string,
+  path: `/${string}`,
   pick: PublicPagePick,
-): PublicSiteGetRoute => {
-  const path = publicPagePath(prefix);
-  return {
-    gate: requirePublicSiteGet(path),
-    getOnly: true,
-    handler: exactPathHandler(path, async (request) =>
-      pick(await loadPublicPages())(request),
-    ),
-  };
-};
+): PublicSiteGetRoute => ({
+  gate: requirePublicSiteGet(path),
+  getOnly: true,
+  handler: exactPathHandler(path, async (request) =>
+    pick(await loadPublicPages())(request),
+  ),
+});
 
 /** The route facts a public page behind the site switch shares, such as the
  * news list: a GET answers the page, or the login redirect. */
@@ -159,7 +154,9 @@ export const publicSiteGetRoute = (
 });
 
 export const legacyEventsRedirectHandler = exactPathHandler("/events", () =>
-  settingsRead.features.site ? redirectResponse("/listings") : null,
+  settingsRead.features.site
+    ? redirectResponse(PUBLIC_PAGES.listings.path)
+    : null,
 );
 
 export const orderJsPrefixHandler = exactPathHandler(
@@ -169,7 +166,7 @@ export const orderJsPrefixHandler = exactPathHandler(
 
 export const customCssPrefixHandler = exactPathHandler(
   "/custom.css",
-  async () => (await handlerLoaders.customCss())(),
+  async (request) => (await handlerLoaders.customCss())(request),
 );
 
 export const apiPrefixHandler: PathMethodRoute = async (

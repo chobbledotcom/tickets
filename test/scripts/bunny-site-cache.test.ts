@@ -5,6 +5,7 @@ import {
   configureSiteCache,
   readCacheTarget,
 } from "#scripts/bunny-site-cache.ts";
+import { expectedZoneSettings } from "./cache-settings.ts";
 import { answer } from "./preview/fake-bunny.ts";
 
 const zonePath = "/pullzone/66";
@@ -47,8 +48,11 @@ const existing = {
   ReadOnly: false,
 };
 const zoneWith = (...EdgeRules: object[]) => ({
+  CacheControlMaxAgeOverride: -1,
+  CacheControlPublicMaxAgeOverride: 600,
   CacheKeyHeaders: "X-Theme, ACCEPT-LANGUAGE, x-theme",
   EdgeRules,
+  EnableSmartCache: false,
 });
 
 const privateRequests = [
@@ -157,6 +161,21 @@ describe("existing Bunny site cache", () => {
   });
 
   for (const [reason, zone, error] of [
+    [
+      "an absent cache lifetime",
+      { ...zoneWith(), CacheControlMaxAgeOverride: undefined },
+      "Read cache rules returned an invalid response",
+    ],
+    [
+      "an absent Smart Cache setting",
+      { ...zoneWith(), EnableSmartCache: undefined },
+      "Read cache rules returned an invalid response",
+    ],
+    [
+      "an unknown cache lifetime",
+      { ...zoneWith(), CacheControlMaxAgeOverride: -2 },
+      "Read cache rules returned an invalid response",
+    ],
     [
       "a disabled rule at a reserved position",
       zoneWith({
@@ -272,11 +291,11 @@ describe("existing Bunny site cache", () => {
       [
         "POST",
         zonePath,
-        expect.objectContaining({
+        {
+          ...expectedZoneSettings,
           CacheKeyHeaders:
             "X-Theme,ACCEPT-LANGUAGE,Cookie,Authorization,Proxy-Authorization",
-          EnableSmartCache: false,
-        }),
+        },
       ],
     ]);
     for (const [, , body] of bunny.calls().slice(2, -1)) {

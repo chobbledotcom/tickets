@@ -12,6 +12,7 @@ import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
@@ -24,6 +25,15 @@ import {
 const browse = (path: string, headers: HeadersInit = {}): Promise<Response> =>
   inProcess(new Request(`https://shop.example${path}`, { headers }));
 
+const expectPolicy = (response: Response, seconds: number) => {
+  expect(getHeader(response, "vary")).toBe(
+    "Accept-Language, Cookie, Authorization, Proxy-Authorization",
+  );
+  expect(getHeader(response, "cache-control")).toBe(
+    `public, max-age=0, s-maxage=${seconds}, must-revalidate`,
+  );
+};
+
 const revalidate = async (path: string, tag: string) => {
   const queries: string[] = [];
   const restore = recordQueries(queries);
@@ -32,6 +42,7 @@ const revalidate = async (path: string, tag: string) => {
     expect(response.status).toBe(304);
     expect(await response.text()).toBe("");
     expect(getHeader(response, "etag")).toBe(tag);
+    expectPolicy(response, 60);
     return queries;
   } finally {
     restore();
@@ -43,6 +54,7 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     await enablePublicSite();
     const first = await browse("/sitemap.xml");
     expect(await first.text()).toContain("<urlset");
+    expectPolicy(first, 60);
     const tag = getHeader(first, "etag");
     expect(await revalidate("/sitemap.xml", tag)).toHaveLength(1);
     const existing = await browse("/sitemap.xml", { "if-none-match": "*" });
@@ -169,12 +181,49 @@ describeWithEnv("time-sensitive public page revalidation", { db: true }, () => {
     const open = await browse("/order");
     expect(await open.text()).toContain(`name="select_${listing.id}"`);
     const tag = getHeader(open, "etag");
-    expect(getHeader(open, "cache-control")).toContain("s-maxage=5,");
-    expect((await browse("/order", { "if-none-match": tag })).status).toBe(304);
-    time.tick(5_001);
+    expectPolicy(open, 5);
+    time.tick(2_000);
+    const hit = await browse("/order", { "if-none-match": tag });
+    expect(hit.status).toBe(304);
+    expectPolicy(hit, 3);
+    time.tick(3_001);
     const closed = await browse("/order", { "if-none-match": tag });
     expect(closed.status).toBe(200);
     expect(await closed.text()).toContain("Unavailable");
     expect(getHeader(closed, "etag")).not.toBe(tag);
   });
+});
+
+describeWithEnv("public responses delayed by maintenance", { db: true }, () => {
+  for (const status of [200, 304]) {
+    it(`does not extend freshness past a cutoff on a ${status}`, async () => {
+      await enablePublicSite();
+      await createTestListing();
+      const cutoff = `${status === 200 ? 2037 : 2038}-01-05T18:00:00Z`;
+      using _env = withEnv({ READ_ONLY_FROM: cutoff });
+      using time = new FakeTime(Date.parse(cutoff) - 66_000);
+      const path = "/listings";
+      await browse(path);
+      await rawDbClient().execute(
+        "UPDATE maintenance_tasks SET next_run_at = 0 WHERE name = 'database_pruning'",
+      );
+      const tag = getHeader(await browse(path), "etag");
+      time.tick(61_000);
+      using _delay = aroundDbRead(
+        (statement) =>
+          /INSERT OR IGNORE INTO "?maintenance_tasks/i.test(statement),
+        (read) => {
+          time.tick(6_000);
+          return read();
+        },
+      );
+      const response = await browse(
+        path,
+        status === 304 ? { "if-none-match": tag } : {},
+      );
+      expect(response.status).toBe(status);
+      expect(Date.now()).toBeGreaterThan(Date.parse(cutoff));
+      expectPolicy(response, 0);
+    });
+  }
 });

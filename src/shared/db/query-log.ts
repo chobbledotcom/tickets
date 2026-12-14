@@ -11,6 +11,7 @@
  */
 
 import { QUERY_LOG_SLOT, type QueryLogState } from "#db/query-log-read.ts";
+import { isReadSql } from "#db/sql-text.ts";
 import { addToTotal, lazyRef } from "#fp";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import { shouldSuppressDebugLogs } from "#shared/log-settings.ts";
@@ -101,9 +102,6 @@ const [getN1NotifyOnly, setN1NotifyOnly] = lazyRef<boolean>(() => false);
 export const setN1GuardNotifyOnly = (value: boolean | null): void =>
   setN1NotifyOnly(value);
 /* jscpd:ignore-end */
-
-/** Only single-statement reads are the N+1-prone shape we count. */
-const isReadSql = (sql: string): boolean => /^\s*(?:with|select)\b/i.test(sql);
 
 /**
  * Report a violation without a static `logger` import. The db client imports

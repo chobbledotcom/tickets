@@ -1,10 +1,14 @@
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { topLevel } from "#test/blackbox/categories-support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import {
+  emptyResultSet,
+  stubResultSet,
+} from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
@@ -56,6 +60,43 @@ describeWithEnv("public page reads", { db: true }, () => {
     const page = await createApp(inProcess).get(`/category/${category.slug}`);
     expect(page.status).toBe(200);
     expect(page.html).toContain("Shows on the primary");
+  });
+
+  it("serves the right stylesheet for a new page while the replica lags", async () => {
+    using _clock = new FakeTime(Date.now() + 60_000);
+    using _remote = withEnv({ DB_URL: "libsql://primary.test" });
+    const visitor = createApp(inProcess);
+    const peer = rawDbClient();
+    const css = (query: string) =>
+      inProcess(new Request(`http://localhost/custom.css${query}`));
+    await peer.batch([
+      "INSERT OR REPLACE INTO settings (key, value) VALUES ('settings_version', '41')",
+      "INSERT OR REPLACE INTO settings (key, value) VALUES ('custom_css', 'body{color:red}')",
+    ]);
+    expect(await (await css("?v=41")).text()).toBe("body{color:red}");
+    await peer.batch([
+      "UPDATE settings SET value = '42' WHERE key = 'settings_version'",
+      "UPDATE settings SET value = 'body{color:blue}' WHERE key = 'custom_css'",
+    ]);
+    using _lag = aroundDbRead(
+      (sql) => sql.startsWith("SELECT value FROM settings WHERE key ="),
+      () => Promise.resolve(stubResultSet([{ value: "41" }])),
+    );
+    expect((await visitor.get("/listings?probe=1")).html).toContain(
+      "/custom.css?v=41",
+    );
+    expect((await visitor.get("/listings")).html).toContain("/custom.css?v=42");
+    const current = await css("?v=42");
+    expect(current.status).toBe(200);
+    expect(await current.text()).toBe("body{color:blue}");
+    expect(current.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    for (const query of ["", "?v=41", "?v=43", "?v=42&v=42", "?v=42x"]) {
+      const stale = await css(query);
+      expect(stale.headers.get("cache-control")).toBe("no-store");
+      expect(await stale.text()).toBe("body{color:blue}");
+    }
   });
 
   it("keeps its loaded terms while another request changes the process snapshot", async () => {

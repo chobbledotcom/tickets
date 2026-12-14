@@ -99,7 +99,10 @@ const requestErrorResponse =
         () => page(method === "GET" || method === "HEAD"),
         503,
       ),
-      { "retry-after": `${retryAfterSeconds}` },
+      {
+        "cache-control": "private, no-store",
+        "retry-after": `${retryAfterSeconds}`,
+      },
     );
 
 export const temporaryErrorResponse: RequestErrorResponse =

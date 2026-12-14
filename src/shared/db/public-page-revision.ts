@@ -22,13 +22,18 @@ const revisionQuery = (maintain: SqlStatement) =>
 const REVISION_ONLY = revisionQuery(sql`0`);
 
 const withOrganicWake = once(async () => {
-  const [{ maintenanceDue }, { MAINTENANCE_TASKS }] = await Promise.all([
+  const [
+    { maintenanceDue },
+    { ORGANIC_WAKE, tasksForWake },
+    { MAINTENANCE_TASKS },
+  ] = await Promise.all([
     import("#shared/maintenance/claims.ts"),
+    import("#shared/maintenance/definition.ts"),
     import("#shared/maintenance/registry.ts"),
   ]);
-  const names = MAINTENANCE_TASKS.filter(
-    (task) => task.wakePolicy === "organic_safe" && task.maxExternalCalls === 0,
-  ).map((task) => task.name);
+  const names = tasksForWake(MAINTENANCE_TASKS, ORGANIC_WAKE).map(
+    (task) => task.name,
+  );
   return revisionQuery(maintenanceDue(names));
 });
 

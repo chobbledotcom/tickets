@@ -1,9 +1,10 @@
 // effects: pure
-import type { Client } from "@libsql/client";
+import type { Client, InStatement } from "@libsql/client";
 
 const SQL_PARTS =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[()]|[\w$\u0080-\uffff]+/g;
-const COMMAND = /^(?:SELECT|INSERT|UPDATE|DELETE|REPLACE)$/i;
+const READ = /^\s*SELECT(?![\w$\u0080-\uffff])/i;
+const WRITE = /^\s*(?:INSERT|UPDATE|DELETE|REPLACE)(?![\w$\u0080-\uffff])/i;
 const LEADING_COMMENTS = /^\s*(?:(?:--[^\r\n]*|\/\*[\s\S]*?\*\/)\s*)+/;
 
 /** Read the final statement after a CTE for write detection and safe read retries. */
@@ -17,7 +18,9 @@ export const writeSqlOf = (statement: string): string => {
     const word = part[0];
     if (word === "(") depth++;
     else if (word === ")") depth--;
-    else if (depth === 0 && COMMAND.test(word)) return sql.slice(part.index);
+    else if (depth === 0 && (READ.test(word) || WRITE.test(word))) {
+      return sql.slice(part.index);
+    }
   }
   return sql;
 };
@@ -31,5 +34,7 @@ export const sqlOf = (
       ? statement[0]
       : statement.sql;
 
-export const isReadSql = (sql: string): boolean =>
-  /^\s*select\b/i.test(writeSqlOf(sql));
+export const isReadSql = (sql: string): boolean => READ.test(writeSqlOf(sql));
+
+export const writesRows = (statement: InStatement): boolean =>
+  WRITE.test(writeSqlOf(sqlOf(statement)));

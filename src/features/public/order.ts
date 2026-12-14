@@ -39,6 +39,7 @@ import {
   orderedSelectionKeys,
   selectedStartDate,
 } from "#shared/order-select.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { orderGalleryPage } from "#templates/public/order-gallery.tsx";
 import type { ListingWithCount } from "#types";
@@ -280,7 +281,7 @@ const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) =>
 /** Route public order requests. */
 export const routeOrder = createRouter(
   defineRoutes({
-    "GET /order": handleOrder,
+    [PUBLIC_PAGES.order.get]: handleOrder,
     "GET /order/availability": handleOrderAvailability,
   }),
 );

@@ -22,7 +22,9 @@ import {
   type MaintenanceWakePolicy,
   maintenanceStartupCalls,
   maintenanceTaskByName,
+  ORGANIC_WAKE,
   TASK_RUNNER_CALL_RESERVE,
+  tasksForWake,
 } from "./definition.ts";
 
 export type RunMaintenanceOptions = {
@@ -34,15 +36,6 @@ export type RunMaintenanceOptions = {
 
 const taskCalls = (task: MaintenanceTaskDeclaration): number =>
   task.maxDatabaseCalls + task.maxExternalCalls;
-
-const tasksForWake = (
-  declarations: readonly MaintenanceTaskDeclaration[],
-  wakePolicy: MaintenanceWakePolicy,
-): readonly MaintenanceTaskDeclaration[] =>
-  declarations.filter(
-    (task) =>
-      wakePolicy === "scheduled_only" || task.wakePolicy === "organic_safe",
-  );
 
 const taskFits = (
   task: MaintenanceTaskDeclaration,
@@ -193,10 +186,10 @@ const runMaintenance = (
     options.externalAllowance ?? combinedAllowance,
     combinedAllowance,
   );
-  const candidates = tasksForWake(
-    declarations,
-    options.wakePolicy ?? "scheduled_only",
-  );
+  const candidates = tasksForWake(declarations, {
+    externalAllowance,
+    wakePolicy: options.wakePolicy ?? "scheduled_only",
+  });
   const startup = maintenanceStartupCalls(candidates);
   if (
     startup.database > databaseAllowance ||
@@ -218,11 +211,7 @@ const runMaintenance = (
 /** Run only database-safe work from an ordinary foreground request. */
 const runOrganicMaintenance = (
   declarations: readonly MaintenanceTaskDeclaration[],
-): Promise<void> =>
-  runMaintenance(declarations, {
-    externalAllowance: 0,
-    wakePolicy: "organic_safe",
-  });
+): Promise<void> => runMaintenance(declarations, ORGANIC_WAKE);
 
 export const maintenance = {
   run: runMaintenance,

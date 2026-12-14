@@ -14,6 +14,7 @@ import {
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
   enableFeature,
@@ -97,11 +98,25 @@ describeWithEnv("public page time limits", { db: true }, () => {
     const { group, member } = await createPackageWithMember("Weekend", {
       name: "Pass",
     });
+    const second = await createTestListing({
+      groupId: group.id,
+      name: "Encore",
+    });
+    await rawDbClient().execute({
+      args: [member.id, member.id, second.id],
+      sql: `UPDATE listings SET created = CASE id
+        WHEN ? THEN '2026-06-01T09:12:34.000Z'
+        ELSE '2026-06-02T14:30:01.000Z' END WHERE id IN (?, ?)`,
+    });
     using clock = new FakeTime("2027-01-05T12:00:00Z");
     const path = "/feeds/listings.ics";
     const first = await (await visit(path)).text();
-    expect(first).toContain(`UID:package-${group.id}@`);
-    expect(first).toContain(`UID:listing-${member.id}@`);
+    expect(first).toContain(
+      `UID:package-${group.id}@localhost\r\nDTSTAMP:20260602T143001Z`,
+    );
+    expect(first).toContain(
+      `UID:listing-${member.id}@localhost\r\nDTSTAMP:20260601T091234Z`,
+    );
     clock.tick(60_000);
     expect(await (await visit(path)).text()).toBe(first);
   });

@@ -8,7 +8,6 @@
 import type { Client, ResultSet, TransactionMode } from "@libsql/client";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { enforceTransactionRoundTripGuard, trackSql } from "#db/query-log.ts";
-import { writesRows } from "#db/revision-writes.ts";
 import {
   createDbClient,
   invalidateForSql,
@@ -42,10 +41,6 @@ export const executeScript = async (
   const bound = statements.find((statement) => statement.args.length > 0);
   if (bound) {
     throw new Error(`A script statement cannot bind values: ${bound.sql}`);
-  }
-  if (statements.some(writesRows)) {
-    await getDb().batch([...statements], "write");
-    return;
   }
   const script = `${statements.map((statement) => statement.sql).join(";\n")};`;
   await withRoundTripGuard(dbGetter()).executeMultiple(script);

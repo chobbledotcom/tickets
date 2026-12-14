@@ -50,6 +50,14 @@ describe("anonymous public browsing variants", () => {
     expect(new Set(variants).size).toBe(paths.length);
   });
 
+  it("keeps the requested path but decodes the one date field", () => {
+    for (const path of ["/listings/", "/category/full-day//"]) {
+      expect(variant(`${path}?%64ate=2028-02-29`)).toBe(
+        `https://tickets.example${path}?date=2028-02-29`,
+      );
+    }
+  });
+
   it("never shares a form, token, private feed or ambiguous date", () => {
     for (const path of [
       "/admin",
@@ -65,6 +73,16 @@ describe("anonymous public browsing variants", () => {
       "/listings?date=2028-02-29&date=2028-03-01",
       "/listings?date=2028-02-29&token=private",
       "/terms?date=2028-02-29",
+      "/category",
+      "/category/full-day?start_date=2028-02-29",
+      "/category/full-day?date=2028-02-29&date=2028-02-29",
+      "/category/full-day/sessions",
+      "/category/:slug",
+      "/news/post?date=2028-02-29",
+      "/page/post?date=2028-02-29",
+      "/page/with%2Fslash",
+      "/sitemap-xml",
+      "/feeds/listingsXics",
       "/caldav/events.ics",
       "/feeds/listings.rss?token=private",
       "/page/_bad",

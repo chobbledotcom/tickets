@@ -5,11 +5,8 @@ import {
   type ResultSet,
 } from "@libsql/client";
 import { advanceContentRevision } from "#db/revision-sql.ts";
-import { sqlOf, writeSqlOf } from "#db/sql-text.ts";
+import { writesRows } from "#db/sql-text.ts";
 import { requireValue } from "#shared/required-value.ts";
-
-export const writesRows = (statement: InStatement): boolean =>
-  /^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(writeSqlOf(sqlOf(statement)));
 
 type RunBatch = (statements: InStatement[]) => Promise<ResultSet[]>;
 

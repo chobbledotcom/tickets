@@ -1,31 +1,37 @@
 /**
- * Served with the same long, immutable cache as the static assets, so the CDN
- * answers almost every request. The stylesheet route is the only route that
- * reads the custom_css value. The CSP builder reads the same cached snapshot
- * from the standard settings load, never a query of its own, when it names
- * the stylesheet's fonts. The page `<link>` cache-busts with
- * `?v=<settings version>`, so an edit bumps the version and is fetched fresh.
+ * A page can reach a different isolate from its stylesheet request. Only
+ * the primary can match the requested version to the CSS in one read.
  *
  * The response is always `text/css`, even when the setting is blank, so a
  * browser can only ever treat the body as a stylesheet.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
+import { requireOnePrimary } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import { encodeBody } from "#routes/response.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";
 
-/** Handle `GET /custom.css`. */
-export const handleCustomCss = (): Response =>
-  // Pre-encode to bytes: Bunny Edge intermittently fails to decode raw string
-  // bodies, so all text responses go out as Uint8Array (see encodeBody).
-  new Response(encodeBody(settingsRead.customCss), {
+const stylesheet = sql`SELECT
+  COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS version,
+  COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.CUSTOM_CSS}), '') AS css`;
+
+export const handleCustomCss = async (request: Request): Promise<Response> => {
+  const { css, version } = await requireOnePrimary<{
+    css: string;
+    version: string;
+  }>(stylesheet);
+  const query = new URL(request.url).searchParams;
+  const current = query.size === 1 && query.get("v") === version;
+  return new Response(encodeBody(css), {
     headers: {
-      "cache-control": PUBLIC_IMMUTABLE,
+      "cache-control": current ? PUBLIC_IMMUTABLE : "no-store",
       "content-type": CSS_CONTENT_TYPE,
     },
   });
+};
 
 /** True when a response is already a stylesheet (content-type is `text/css`). */
 export const isCssResponse = (response: Response): boolean =>

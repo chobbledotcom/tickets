@@ -1,10 +1,13 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import {
+  execute,
   executeBatch,
+  executeBatchWithResults,
   queryBatch,
   queryBatchPrimary,
   setDb,
+  withTransaction,
 } from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { sql } from "#db/sql.ts";
@@ -13,7 +16,7 @@ import {
   runWithSubrequestBudget,
 } from "#shared/subrequest-budget.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { hranaTestDatabase } from "#test-utils/hrana.ts";
+import { hranaTestDatabase, hranaTestSqlite } from "#test-utils/hrana.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 describe("primary pipeline budget and retries", () => {
@@ -66,6 +69,64 @@ describe("primary pipeline budget and retries", () => {
       expect(remote.requests).toHaveLength(2);
     });
   }
+
+  it("sends each write and its revision in one HTTP request", async () => {
+    using remote = hranaTestSqlite();
+    await remote.local.batch([
+      sql`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`,
+      sql`INSERT INTO settings VALUES ('content_revision', 'initial')`,
+      sql`CREATE TABLE counters (n INTEGER)`,
+    ]);
+    setDb(remote.client);
+    const revision = async () => {
+      const result = await remote.local.execute(
+        sql`SELECT value FROM settings WHERE key = 'content_revision'`,
+      );
+      return result.rows[0]!.value;
+    };
+    const increment = sql`UPDATE counters SET n = n + 1 RETURNING n`;
+    const double = sql`UPDATE counters SET n = n * 2 RETURNING n`;
+    await runWithSubrequestBudget(async () => {
+      const inserted = await execute(
+        sql`INSERT INTO counters VALUES (1) RETURNING n`,
+      );
+      expect(inserted.rows).toEqual([{ n: 1 }]);
+      expect(getSubrequestUsage().database).toBe(1);
+      const single = await revision();
+      expect(single).not.toBe("initial");
+
+      const results = await executeBatchWithResults([increment, double]);
+      expect(results.map(({ rows }) => rows)).toEqual([[{ n: 2 }], [{ n: 4 }]]);
+      expect(getSubrequestUsage().database).toBe(2);
+      const batch = await revision();
+      expect(batch).not.toBe(single);
+
+      const token = await withTransaction(async (tx) => {
+        expect((await tx.execute(increment)).rows).toEqual([{ n: 5 }]);
+        const first = await revision();
+        expect(first).not.toBe(batch);
+        const changed = await tx.batch([double, increment]);
+        expect(changed.map(({ rows }) => rows)).toEqual([
+          [{ n: 10 }],
+          [{ n: 11 }],
+        ]);
+        return first;
+      });
+      expect(await revision()).toBe(token);
+      expect(getSubrequestUsage().database).toBe(6);
+    });
+
+    // The SDK sends BEGIN with the first transaction batch.
+    expect(
+      remote.requests.map((ops) => ops.filter((op) => op !== "store_sql")),
+    ).toEqual([
+      ["batch", "close"],
+      ["batch", "close"],
+      ["batch"],
+      ["batch"],
+      ["COMMIT", "close"],
+    ]);
+  });
 
   it("does not replay a native write after an upstream failure", async () => {
     using remote = hranaTestDatabase({

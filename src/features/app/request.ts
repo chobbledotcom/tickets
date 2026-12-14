@@ -8,6 +8,7 @@ import {
   MigrationInProgressError,
   MissingSettingsTableError,
 } from "#db/migrations/errors.ts";
+import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { settings } from "#db/settings.ts";
 import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
@@ -64,7 +65,11 @@ import { detectIframeMode } from "#shared/request-context.ts";
 import { SessionKeyError } from "#shared/session-private-key.ts";
 import { getRethrowErrors } from "#shared/test-overrides.ts";
 import { siteNotActivatedPage } from "#templates/public/errors.tsx";
-import { type PipelineResult, servePublicPage } from "./public-cache.ts";
+import {
+  finishResponse,
+  type PipelineResult,
+  servePublicPage,
+} from "./public-cache.ts";
 import { defineAppRoute, routeMainApp, servesBodyRequests } from "./routes.ts";
 import {
   bufferRequestIfNeeded,
@@ -327,44 +332,52 @@ const routeWithCache: RequestStep<PipelineResult> = async (
   method,
 ) => {
   seedEffectiveDomainHost(url);
-  try {
-    const variant = publicPageVariantOrNull(request, url);
-    const render = () => runRequestPipeline(request, url, path, method);
-    if (variant === null) return await render();
-    return await servePublicPage(
-      variant,
-      path,
-      request.headers.get("if-none-match"),
-      render,
-    );
-  } catch (error) {
-    return {
-      maintain: true,
-      response: await handleRoutingError(error, method, path),
-    };
-  }
+  const variant = publicPageVariantOrNull(request, url);
+  const render = () => runRequestPipeline(request, url, path, method);
+  const route = async (): Promise<PipelineResult> => {
+    try {
+      if (variant === null) return await render();
+      return await servePublicPage(
+        variant,
+        path,
+        request.headers.get("if-none-match"),
+        render,
+      );
+    } catch (error) {
+      return {
+        maintain: true,
+        response: await handleRoutingError(error, method, path),
+      };
+    }
+  };
+  return variant === null ? route() : runWithPublicPageReads(route);
 };
 
 /** Run the application request pipeline. */
-const processRequest = async (request: Request): Promise<Response> => {
-  const { url, path, method } = parseRequest(request);
-  const getElapsed = createRequestTimer();
-  detectIframeMode(url);
-  clearSavedFormData();
+const processRequest = requestScopedHandler(
+  async (request): Promise<PipelineResult> => {
+    const { url, path, method } = parseRequest(request);
+    const getElapsed = createRequestTimer();
+    detectIframeMode(url);
+    clearSavedFormData();
 
-  const result = await routeWithCache(request, url, path, method);
-  const { maintain } = result;
-  const response = logAndReturn(
-    ensureCustomCssResponse(path, result.response),
-    method,
-    path,
-    getElapsed,
-  );
-  if (maintain) {
-    await runOrganicMaintenanceAfterResponse(method, path, response);
-  }
-  return response;
-};
+    const result = await routeWithCache(request, url, path, method);
+    const { maintain } = result;
+    const response = logAndReturn(
+      ensureCustomCssResponse(path, result.response),
+      method,
+      path,
+      getElapsed,
+    );
+    if (maintain) {
+      await runOrganicMaintenanceAfterResponse(method, path, response);
+    }
+    return response === result.response ? result : { maintain, response };
+  },
+);
 
 /** Handle one request inside every request-scoped store. */
-export const handleRequest = requestScopedHandler(processRequest);
+export const handleRequest = async (
+  request: Request,
+  clientIp?: string,
+): Promise<Response> => finishResponse(await processRequest(request, clientIp));

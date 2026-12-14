@@ -9,6 +9,7 @@ import {
   bufferRequestBody,
   type RequestTransform,
 } from "#routes/request-body.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { isPathUnder } from "#shared/url-safety.ts";
 
 const CUSTOM_CSS_PATH = "/custom.css";
@@ -30,7 +31,7 @@ const ORGANIC_UNSAFE_PREFIXES = [
   "/calculate",
   "/gwallet",
   "/join",
-  "/order",
+  PUBLIC_PAGES.order.path,
   "/pay",
   "/payment",
   "/renew",
@@ -54,7 +55,7 @@ const shouldRunOrganicMaintenance = (
 const [getNextOrganicWake, setNextOrganicWake] = lazyRef(() => 0);
 
 export const canWakeOnRevalidation = (path: string): boolean =>
-  path !== "/sitemap.xml" &&
+  path !== PUBLIC_PAGES.sitemap.path &&
   Date.now() >= getNextOrganicWake() &&
   shouldRunOrganicMaintenance("GET", path, 304);
 

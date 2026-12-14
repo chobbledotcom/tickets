@@ -24,6 +24,9 @@ This is the recommended way to deploy it. Fork the repo, connect it to Bunny,
 and deploy via GitHub Actions - you can pull in upstream changes and push your
 own customisations on your own schedule.
 
+**Before you deploy to an existing site**, [check its cache policy](#apply-the-policy-to-an-existing-site).
+If Bunny forces HTML into the cache, disable the cache and clear old entries first.
+
 1. **Fork or clone** this repository
 2. **Create a Bunny Database** in the
    [Bunny dashboard](https://dash.bunny.net) - note the database URL and token
@@ -64,21 +67,25 @@ visitor's `If-None-Match` header. That request needs a render.
 
 #### Apply the policy to an existing site
 
-Deploy the build that sends public page ETags first.
 Set `BUNNY_ACCESS_KEY` for the site's Bunny account in `.env` or the environment.
 Do not put the key on the command line.
 
-1. Run `deno task cache:site <script-id>` to inspect the target without a write.
-2. Check the reported script hostname and pull zone ID against the site in Bunny.
-3. Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
+1. Before you deploy, run `deno task cache:site <script-id>`. This dry run makes no changes.
+2. Check the reported hostname and pull zone ID against the site in Bunny.
+3. If the zone forces HTML into the cache, set **Cache expiration time** to **Override: do not cache**.
+   Check for **Edge Rules** that force a lifetime for HTML, even with Smart Cache on.
+   Disable those overrides. [Clear old cache entries](https://bunny.net/docs/cdn/purge-cache) and wait for the purge to finish.
+   Repeat the dry run.
+4. After the dry run succeeds, deploy the build that sends public page ETags.
+5. Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
 
 The command installs rules that bypass private requests before it enables HTML caching.
 It does not change the database, upload code, or purge a cache.
-If the zone already forces HTML into the cache, disable caching and clear those old entries before rollout.
-If the command reports a conflicting rule, review that rule before you change the zone.
+The command cannot check that you cleared old entries.
+If it reports a rule conflict, review that rule before you change the zone.
 Preview deploys apply the same policy without a manual command.
 
-To turn HTML caching off, set the zone's cache expiration time to **Do not cache**.
+To turn HTML caching off, set **Cache expiration time** to **Override: do not cache**.
 Keep the privacy rules in place.
 
 #### Manual configuration

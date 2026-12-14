@@ -20,6 +20,7 @@ type FakeScript = {
 type FakeDatabase = { id: string; name: string; tokens: number };
 
 export type FakeBunnyOptions = {
+  cache?: { CacheControlMaxAgeOverride: number; EnableSmartCache: boolean };
   /** Deleting a script also deletes its pull zone. */
   cascadePullZone?: boolean;
   /** Answer `"METHOD /path"` with this status and a Bunny error body. */
@@ -207,8 +208,11 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
         const id = Number(captures[0]);
         return pullZones.has(id)
           ? answer(200, {
+              CacheControlMaxAgeOverride: 0,
               CacheKeyHeaders: null,
               EdgeRules: Array.from(rules.get(id)?.values() ?? []),
+              EnableSmartCache: false,
+              ...options.cache,
             })
           : NOT_FOUND("pull zone");
       },

@@ -48,6 +48,26 @@ describe("cache:site", () => {
     expect(result.stdout).toContain(`deno task cache:site 2 --apply ${HOST}`);
   });
 
+  for (const [mode, args] of [
+    ["dry run", ["2"]],
+    ["apply", APPLY],
+  ] as const) {
+    it(`stops ${mode} before any write when the zone forces HTML into the cache`, async () => {
+      const result = await command([...args], {
+        cache: { CacheControlMaxAgeOverride: 3600, EnableSmartCache: false },
+      });
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual([SCRIPT, ZONE]);
+      expect(result.stdout).toEqual([
+        `Target: ${HOST} (script 2, pull zone 1002).`,
+        ...(mode === "dry run" ? ["Dry run. No changes made."] : []),
+      ]);
+      expect(result.stderr).toEqual([
+        'Pull zone 1002 forces an HTML cache lifetime of 3600 seconds. Before you deploy, disable caching in Bunny. Set Cache expiration time to "Override: do not cache". Clear old cache entries. Then repeat the dry run.',
+      ]);
+    });
+  }
+
   for (const host of [
     "site-1.b-cdn.net",
     "site-2.bunny.run",

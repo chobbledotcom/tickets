@@ -2,6 +2,7 @@
 import { parseAcceptLanguage } from "#i18n";
 import { runWithPendingWork } from "#shared/pending-work.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
+import type { PromiseTask } from "#shared/request-scoped.ts";
 import { runWithSubrequestBudget } from "#shared/subrequest-budget.ts";
 
 /**
@@ -12,11 +13,11 @@ import { runWithSubrequestBudget } from "#shared/subrequest-budget.ts";
  * context: queued pending work flushes as the context unwinds, and the wrap
  * keeps that flush inside the request's allowance.
  */
-export const runWithRequestScopes = (
+export const runWithRequestScopes = <T>(
   request: Request,
   clientIp: string,
-  fn: () => Promise<Response>,
-): Promise<Response> => {
+  fn: PromiseTask<T>,
+): Promise<T> => {
   const locale = parseAcceptLanguage(request.headers.get("accept-language"));
   return runWithSubrequestBudget(() =>
     runWithRequestContext(request, { clientIp, locale }, () =>
@@ -25,10 +26,8 @@ export const runWithRequestScopes = (
   );
 };
 
-type RequestHandler = (request: Request) => Promise<Response>;
-
 export const requestScopedHandler =
-  (handler: RequestHandler) =>
+  <T>(handler: (request: Request) => Promise<T>) =>
   // An in-process call has no connection, so it records the client IP "direct".
-  (request: Request, clientIp = "direct"): Promise<Response> =>
+  (request: Request, clientIp = "direct"): Promise<T> =>
     runWithRequestScopes(request, clientIp, () => handler(request));

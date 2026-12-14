@@ -1,4 +1,3 @@
-import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import { canWakeOnRevalidation } from "#routes/app/rules.ts";
 import { PUBLIC_PAGE_HEADERS } from "#shared/cache-headers.ts";
@@ -11,15 +10,20 @@ import {
 } from "#shared/public-page-etag.ts";
 import { getCurrentCsrfToken, getLocale } from "#shared/request-context.ts";
 
-export type PipelineResult = { maintain: boolean; response: Response };
-
-type PageValidator = { tag: string; deadline: number };
+export type PipelineResult = {
+  maintain: boolean;
+  response: Response;
+  validator?: { tag: string; deadline: number };
+};
 const VARY = PUBLIC_PAGE_HEADERS.join(", ");
 
-const setCachePolicy = (
-  response: Response,
-  { tag, deadline }: PageValidator,
-): Response => {
+/** Maintenance and pending work can use up the page's remaining lifetime. */
+export const finishResponse = ({
+  response,
+  validator,
+}: PipelineResult): Response => {
+  if (!validator) return response;
+  const { tag, deadline } = validator;
   const seconds = Math.max(
     0,
     Math.min(60, Math.floor((deadline - nowMs()) / 1000)),
@@ -33,8 +37,14 @@ const setCachePolicy = (
   return response;
 };
 
-const notModified = (validator: PageValidator): Response =>
-  setCachePolicy(new Response(null, { status: 304 }), validator);
+const notModified = (
+  validator: NonNullable<PipelineResult["validator"]>,
+  maintain: boolean,
+): PipelineResult => ({
+  maintain,
+  response: new Response(null, { status: 304 }),
+  validator,
+});
 
 export const servePublicPage = async (
   variant: string,
@@ -45,36 +55,25 @@ export const servePublicPage = async (
   const state = await readPublicPageRevisionOrNull(
     condition !== null && canWakeOnRevalidation(path),
   );
-  if (state === null) return runWithPublicPageReads(render);
+  if (state === null) return render();
   const context = publicPageTagContext(variant, getLocale(), state.revision);
   const matched = matchingPublicPageTagOrNull(condition, context, nowMs());
-  if (matched) {
-    return {
-      maintain: state.maintain === 1,
-      response: notModified(matched),
-    };
-  }
-  return runWithPublicPageReads(async () => {
-    const clock = beginPublicPageDeadline();
-    const result = await render();
-    const { response } = result;
-    if (
-      response.status !== 200 ||
-      response.headers.has("set-cookie") ||
-      getCurrentCsrfToken()
-    )
-      return result;
-    // A concurrent write can mix two revisions in one page.
-    const after = await readPublicPageRevisionOrNull();
-    if (state.revision !== after?.revision) return result;
-    const deadline = clock.until;
-    const validator = { deadline, tag: publicPageTag(context, deadline) };
-    return {
-      maintain: result.maintain,
-      response:
-        condition?.trim() === "*"
-          ? notModified(validator)
-          : setCachePolicy(response, validator),
-    };
-  });
+  if (matched) return notModified(matched, state.maintain === 1);
+  const clock = beginPublicPageDeadline();
+  const result = await render();
+  const { response } = result;
+  if (
+    response.status !== 200 ||
+    response.headers.has("set-cookie") ||
+    getCurrentCsrfToken()
+  )
+    return result;
+  // A concurrent write can mix two revisions in one page.
+  const after = await readPublicPageRevisionOrNull();
+  if (state.revision !== after?.revision) return result;
+  const deadline = clock.until;
+  const validator = { deadline, tag: publicPageTag(context, deadline) };
+  return condition?.trim() === "*"
+    ? notModified(validator, result.maintain)
+    : { ...result, validator };
 };

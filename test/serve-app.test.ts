@@ -37,6 +37,7 @@ import {
   scheduledAuthorization,
   TEST_SCHEDULED_KEY,
 } from "#test-utils/scheduled.ts";
+import { enablePublicSite, settingValue } from "#test-utils/settings.ts";
 import { expectTemporaryError } from "#test-utils/temporary-error.ts";
 
 const request = (path: string): Request =>
@@ -178,8 +179,14 @@ describeWithEnv("serve-app", { db: true }, () => {
     });
 
     it("keeps the origin policy distinct from Bunny's browser cache header", async () => {
+      await enablePublicSite();
       const privatePage = await serveFromBunny(request("/listings?probe=1"));
       const asset = await serveFromBunny(request("/style.css?ts=1"));
+      expect(privatePage.status).toBe(200);
+      expect(privatePage.headers.get("cache-control")).toBe(
+        "private, no-store",
+      );
+      expect(asset.status).toBe(200);
       expect(privatePage.headers.get("x-tickets-origin-cache")).toBe(
         "private, no-store",
       );
@@ -189,15 +196,19 @@ describeWithEnv("serve-app", { db: true }, () => {
     });
 
     it("permits browser reuse only for immutable assets on private requests", async () => {
+      await enablePublicSite();
+      const version = await settingValue("settings_version");
       const policy = async (path: string) => {
         const req = request(path);
         req.headers.set("cookie", "session=test");
         const response = await serveFromBunny(req);
+        expect(response.status).toBe(200);
         return response.headers.get("x-tickets-origin-cache");
       };
-      expect(await policy("/custom.css?v=1")).toBe(
+      expect(await policy(`/custom.css?v=${version}`)).toBe(
         "private, max-age=31536000, immutable",
       );
+      expect(await policy("/custom.css?v=invalid")).toBe("no-store");
       expect(await policy("/listings")).toBe("private, no-store");
       expect(await policy("/admin/scanner-sw.js")).toBe("no-cache");
     });

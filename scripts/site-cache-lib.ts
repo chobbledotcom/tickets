@@ -47,6 +47,7 @@ export const runSiteCache = (io: CacheIo): Promise<number> => {
       return 1;
     }
     const result = await configureSiteCache(bunny, zoneId, apply);
+    if (!apply) io.stdout("Dry run. No changes made.");
     if (!result.ok) {
       io.stderr(result.error);
       return 1;
@@ -54,7 +55,7 @@ export const runSiteCache = (io: CacheIo): Promise<number> => {
     if (apply) {
       io.stdout("Applied the public-page cache policy.");
     } else {
-      io.stdout("Dry run. No changes made.");
+      io.stdout("Deploy the build that sends public page ETags first.");
       io.stdout(
         "The command below updates the Tickets edge rules and pull zone settings. The rules bypass private requests and cache only explicit public responses.",
       );

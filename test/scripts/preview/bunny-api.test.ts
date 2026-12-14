@@ -7,6 +7,7 @@ import {
   previewApi,
   type ScriptId,
 } from "#scripts/preview/bunny-api.ts";
+import { expectedZoneSettings } from "../cache-settings.ts";
 import {
   apiAnswering,
   apiOn,
@@ -103,7 +104,7 @@ const CHECKS: Check[] = [
   },
   {
     expected: OK,
-    name: "installs privacy rules before it permits HTML in the cache",
+    name: "installs privacy rules before it turns off Smart Cache on a zone with a fixed lifetime",
     observe: (bunny) => [
       bunny.scripts.get(1)?.cookiesAllowed,
       bunny.writes().map((call) => call.path),
@@ -120,18 +121,11 @@ const CHECKS: Check[] = [
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001",
       ],
-      expect.objectContaining({
-        CacheControlMaxAgeOverride: -1,
-        CacheControlPublicMaxAgeOverride: -1,
-        CacheKeyHeaders:
-          "Accept-Language,Cookie,Authorization,Proxy-Authorization",
-        DisableCookies: false,
-        EnableHostnameVary: true,
-        EnableSmartCache: false,
-        IgnoreQueryStrings: false,
-        QueryStringVaryParameters: [],
-      }),
+      expectedZoneSettings,
     ],
+    options: {
+      cache: { CacheControlMaxAgeOverride: 3600, EnableSmartCache: true },
+    },
     run: (api) => api.configureZone(zone(1001)),
     seed: withScript,
   },
