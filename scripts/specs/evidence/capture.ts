@@ -1,7 +1,7 @@
-import { chromium } from "playwright";
 import { settings } from "#db/settings.ts";
 import { defineScreenshotBrowserLauncher } from "#scripts/browser-options.ts";
 import { defineLoopbackServer } from "#scripts/loopback-server.ts";
+import { chromium } from "#scripts/playwright.ts";
 import { chromiumExecutable } from "#scripts/screenshots/browser.ts";
 import { capturePreparedPage } from "#scripts/screenshots/capture.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";

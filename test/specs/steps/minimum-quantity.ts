@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { bookingError } from "#booking/form.ts";
@@ -29,6 +28,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import { controlsIn } from "#test-utils/test-browser/forms.ts";

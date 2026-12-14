@@ -1,4 +1,4 @@
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import { logActivity } from "#db/activity-log.ts";
 import { dbName, hasRecentBackup } from "#db/backup-storage.ts";
 import {

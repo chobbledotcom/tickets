@@ -2,7 +2,7 @@
  * Sessions table operations
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { execute, queryAll, queryOne } from "#db/client.ts";

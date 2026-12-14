@@ -1,5 +1,4 @@
 import { afterEach, beforeEach } from "@std/testing/bdd";
-import { Window } from "happy-dom";
 import { orderWidgetBody } from "#routes/assets.ts";
 import {
   buildCatalog,
@@ -12,6 +11,7 @@ import {
   createGlobalStash,
   fireEvent,
   requireElement,
+  Window,
 } from "#test-utils/happy-dom.ts";
 
 export const ORIGIN = "https://tickets.test";

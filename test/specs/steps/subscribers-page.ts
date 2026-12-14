@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { adminBrowser, ORGANISER } from "#test/specs/support/browser.ts";
 import { editorJourney } from "#test/specs/support/editors.ts";
@@ -14,6 +13,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 /** The customer's row on the Subscriptions page the owner last opened. */
 const customerRow = (world: TicketsWorld): string =>

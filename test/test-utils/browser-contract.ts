@@ -6,12 +6,17 @@
  */
 
 import { afterAll, beforeAll } from "@std/testing/bdd";
-import { type Browser, chromium, type Locator, type Page } from "playwright";
 import {
   defineScreenshotBrowserLauncher,
   withStrictBrowserTimeouts,
 } from "#scripts/browser-options.ts";
 import { defineLoopbackServer } from "#scripts/loopback-server.ts";
+import {
+  type Browser,
+  chromium,
+  type Locator,
+  type Page,
+} from "#scripts/playwright.ts";
 import { chromiumExecutable } from "#scripts/screenshots/browser.ts";
 import { denoServeHandler } from "#src/serve-app.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

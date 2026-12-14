@@ -10,7 +10,7 @@
  * ship with the bundle.
  */
 
-// @ts-types="npm:@types/leaflet@^1.9.20"
+// @ts-types="./leaflet-surface.d.ts"
 import * as leaflet from "leaflet";
 import {
   initLogisticsMap,

@@ -1,7 +1,6 @@
 /** Somebody the site emails follows the link in their copy and chooses what
  * may be sent to them. */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -34,6 +33,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The person in the scenarios that never send an email first: somebody the
  * site has seen before, acting on their own page. */

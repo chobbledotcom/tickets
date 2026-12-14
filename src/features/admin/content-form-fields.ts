@@ -5,7 +5,7 @@
  * API reads each box's label and cap from these fields.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { t } from "#i18n";
 import { defineForm, type FormDefinition } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";

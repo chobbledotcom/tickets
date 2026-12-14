@@ -2,7 +2,8 @@
 /** Pure stock measurement calculators: weight, volume, footprint, and location
  *  subtree capacity. All arithmetic uses exact integer units (g, mm, cm³, cm²). */
 
-import { distinctBy, pick } from "@std/collections";
+import { distinctBy } from "@std/collections/distinct-by";
+import { pick } from "@std/collections/pick";
 import {
   byId,
   compact,

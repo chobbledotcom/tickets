@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser } from "playwright";
 import sharp from "sharp";
 import { launchGuideBrowser } from "#scripts/guides/browser.ts";
 import { recordSession } from "#scripts/guides/record/session.ts";
 import type { GuideAction } from "#scripts/guides/storyboard.ts";
 import { parseGuideTimeline } from "#scripts/guides/timeline.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
+import type { Browser } from "#scripts/playwright.ts";
 import { DESKTOP_SCREENSHOT_PROFILE } from "#scripts/screenshots/profile.ts";
 import { launchScreenshotBrowser } from "#test/scripts/screenshots-browser-helpers.ts";
 import { newGuidePage } from "./browser-helpers.ts";

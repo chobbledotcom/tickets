@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser } from "playwright";
+import type { Browser } from "#scripts/playwright.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 import {
   countLayerRgbPixels,

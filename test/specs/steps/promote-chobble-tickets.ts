@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import {
   openAsNewcomer,
@@ -6,6 +5,7 @@ import {
 } from "#test/specs/support/browser.ts";
 import { footerHtml } from "#test/specs/support/site-pictures.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 When(
   "the owner ticks Bottom of site and saves it",

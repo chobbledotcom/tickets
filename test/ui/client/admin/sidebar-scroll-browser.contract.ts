@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Page } from "playwright";
+import type { Page } from "#scripts/playwright.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 const desktop = { height: 180, width: 1024 };

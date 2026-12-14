@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/deno";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
@@ -20,6 +19,7 @@ import {
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
+import * as Sentry from "#test-utils/sentry-deno.ts";
 
 const DSN = "https://abc123@bugs.example.test/2";
 
@@ -391,7 +391,7 @@ describe("sentry", () => {
               finishFetch = resolve;
             }),
         );
-        const eventReady = Promise.withResolvers<Sentry.Event>();
+        const eventReady = Promise.withResolvers<Sentry.ErrorEvent>();
         const stopCapturing = client.on("beforeSendEvent", (event) =>
           eventReady.resolve(event),
         );

@@ -4,7 +4,7 @@
  *  exact combined search over a whole set of children lives in
  *  {@link #shared/capacity-fit.ts}. */
 
-import { intersect } from "@std/collections";
+import { intersect } from "@std/collections/intersect";
 
 /** Units of a shared capped group consumed by one parent+child order. The
  * parent line and its single required child line each take one spot in the

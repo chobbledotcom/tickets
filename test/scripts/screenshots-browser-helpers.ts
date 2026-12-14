@@ -1,11 +1,11 @@
 import { Buffer } from "node:buffer";
 import { expect } from "@std/expect";
-import { type Browser, chromium, type Page } from "playwright";
 import sharp from "sharp";
 import {
   defineScreenshotBrowserLauncher,
   withStrictBrowserTimeouts,
 } from "#scripts/browser-options.ts";
+import { type Browser, chromium, type Page } from "#scripts/playwright.ts";
 import { chromiumExecutable } from "#scripts/screenshots/browser.ts";
 import {
   capturePreparedLayers,

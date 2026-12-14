@@ -6,7 +6,6 @@
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import * as fc from "fast-check";
 import { base64ToBase64Url, fromBase64Url, toBase64 } from "#crypto/utils.ts";
 import {
   buildQrBookPayload,
@@ -15,6 +14,7 @@ import {
   verifyQrBookToken,
 } from "#shared/qr-token.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 100, seed: 20261018 } as const;
 

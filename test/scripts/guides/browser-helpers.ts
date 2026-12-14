@@ -1,8 +1,9 @@
 /** Shared browser setup for the guide browser contracts. */
-import type { Browser, Page } from "playwright";
+
 import sharp from "sharp";
 import { withStrictBrowserTimeouts } from "#scripts/browser-options.ts";
 import type { LoopbackServer } from "#scripts/loopback-server.ts";
+import type { Browser, Page } from "#scripts/playwright.ts";
 
 /** Open a page at `url` with the guide browser's strict limits. `scale` lets a
  * caller mimic the video build, which opens the render page at 2x. */

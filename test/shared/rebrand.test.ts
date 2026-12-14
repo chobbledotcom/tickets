@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { IntlMessageFormat } from "intl-messageformat";
+import { IntlMessageFormat } from "#i18n";
 import { buildReplacer } from "#shared/rebrand.ts";
 
 describe("buildReplacer", () => {

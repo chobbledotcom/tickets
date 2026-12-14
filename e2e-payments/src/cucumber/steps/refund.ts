@@ -5,7 +5,6 @@
  */
 
 import { Then, When } from "@cucumber/cucumber";
-import type { Locator } from "playwright";
 import { type BrowserSession, requirePageText } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
@@ -22,6 +21,7 @@ import {
   classifyReturnedLocalDue,
   classifySubmittedRefund,
 } from "#e2e/refund-outcome.ts";
+import type { Locator } from "#scripts/playwright.ts";
 import {
   attendeeOverviewFacts,
   attendeeTabOf,

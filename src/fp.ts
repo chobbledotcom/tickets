@@ -7,7 +7,12 @@
  * actual work to the standard library.
  */
 
-import * as collections from "@std/collections";
+import * as stdChunk from "@std/collections/chunk";
+import { distinct } from "@std/collections/distinct";
+import { distinctBy } from "@std/collections/distinct-by";
+import * as stdMapNotNullish from "@std/collections/map-not-nullish";
+import * as stdPartition from "@std/collections/partition";
+import * as stdSumOf from "@std/collections/sum-of";
 
 export { addToTotal, sumByKey } from "#shared/fp-totals.ts";
 
@@ -101,13 +106,13 @@ export const flatMap =
 export const partition =
   <T>(predicate: (item: T) => boolean) =>
   (array: readonly T[]): [T[], T[]] =>
-    collections.partition(array, predicate);
+    stdPartition.partition(array, predicate);
 
 /** Curried map that drops null/undefined results in one pass. */
 export const mapNotNullish =
   <T, U>(fn: (item: T) => U | null | undefined) =>
   (array: Iterable<T>): U[] =>
-    collections.mapNotNullish(array, fn);
+    stdMapNotNullish.mapNotNullish(array, fn);
 
 /** Check items in order and stop at the first reported problem. */
 export const firstProblem =
@@ -141,13 +146,13 @@ export const sortedNumbers = (array: readonly number[]): number[] =>
   unique([...array]).toSorted((a: number, b: number) => a - b);
 
 /** Remove duplicates. Keeps first occurrences in order. */
-export const unique = <T>(array: T[]): T[] => collections.distinct(array);
+export const unique = <T>(array: T[]): T[] => distinct(array);
 
 /** Remove duplicates by key function. Keeps first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
   (array: T[]): T[] =>
-    collections.distinctBy(array, fn);
+    distinctBy(array, fn);
 
 /** Group rows by key into a Map. Keeps first-occurrence and input order. */
 export const groupToMap =
@@ -312,7 +317,7 @@ export const joinStrings = reduce((acc: string, s: string) => acc + s, "");
 export const sumOf =
   <T>(selector: (item: T) => number) =>
   (array: Iterable<T>): number =>
-    collections.sumOf(array, selector);
+    stdSumOf.sumOf(array, selector);
 
 /** Sum an array of numbers. */
 export const sum = sumOf((n: number) => n);
@@ -359,7 +364,7 @@ export const extendedBy =
 export const chunk =
   (size: number) =>
   <T>(array: T[]): T[][] =>
-    collections.chunk(array, size);
+    stdChunk.chunk(array, size);
 
 /** Whole numbers from `start` up to (excluding) `end`. */
 export const range = (start: number, end: number): number[] =>

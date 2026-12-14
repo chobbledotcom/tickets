@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import {
   attendeeAccount,
@@ -30,6 +29,7 @@ import {
   theBooking,
 } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

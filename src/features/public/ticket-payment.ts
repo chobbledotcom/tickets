@@ -1,6 +1,6 @@
 /** Paid payment flow, availability checks, and the booking page context. */
 
-import { intersect } from "@std/collections";
+import { intersect } from "@std/collections/intersect";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import {
   type FoldBase,

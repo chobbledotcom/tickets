@@ -3,7 +3,6 @@
  * refuses, and what a change does to every signed-in window.
  */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -23,6 +22,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
 
 Given(

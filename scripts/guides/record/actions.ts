@@ -4,13 +4,13 @@
  * the two cannot disagree about a selector.
  */
 
-import type { Locator, Page } from "playwright";
 import sharp from "sharp";
 import type { GuideAction } from "#scripts/guides/storyboard.ts";
 import type {
   GuideRect,
   GuideTimelineEvent,
 } from "#scripts/guides/timeline.ts";
+import type { Locator, Page } from "#scripts/playwright.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";
 
 const CURSOR_MOVE_MS = 300;

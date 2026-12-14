@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
 import {
@@ -9,6 +8,7 @@ import {
 } from "#test/specs/support/groups.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 
 /** The group whose Actions tab was opened, so the `Then` steps can build

@@ -1,5 +1,5 @@
 // effects: pure
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 
 const stockTarget = <

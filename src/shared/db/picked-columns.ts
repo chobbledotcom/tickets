@@ -5,7 +5,7 @@
  * picked column through its codec, as it does for a builder read.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { withSources } from "#db/select/sources.ts";
 import { type SqlStatement, sqlAliased } from "#db/sql.ts";
 

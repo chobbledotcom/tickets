@@ -8,7 +8,6 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import type { Window } from "happy-dom";
 import { initMarkdownPreview } from "#src/ui/client/admin/markdown-preview.ts";
 import { initAdminModalShell } from "#src/ui/client/admin/modal.ts";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
@@ -19,6 +18,7 @@ import {
   createDomInstaller,
   requireElement,
   requireElements,
+  type Window,
 } from "#test-utils/happy-dom.ts";
 import { flush } from "#test-utils/markdown-image-dialog.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

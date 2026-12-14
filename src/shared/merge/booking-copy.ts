@@ -2,7 +2,7 @@
 /** The booking columns that an attendee merge copies to the target as they
  * are. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 

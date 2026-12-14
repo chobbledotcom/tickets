@@ -1,4 +1,4 @@
-import type { Browser, chromium, LaunchOptions } from "playwright";
+import type { Browser, chromium, LaunchOptions } from "#scripts/playwright.ts";
 
 type Chromium = typeof chromium;
 

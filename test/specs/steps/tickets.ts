@@ -1,4 +1,3 @@
-import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
@@ -26,6 +25,7 @@ import {
 } from "#test/specs/support/tickets.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
 
 /** The words on the ticket the person is holding, for every Then that reads

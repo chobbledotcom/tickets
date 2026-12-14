@@ -1,9 +1,12 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { HTMLButtonElement, type Window } from "happy-dom";
 import { initShareButtons } from "#src/ui/client/admin/share-button.ts";
-import { createDomInstaller } from "#test-utils/happy-dom.ts";
+import {
+  createDomInstaller,
+  HTMLButtonElement,
+  type Window,
+} from "#test-utils/happy-dom.ts";
 
 describe("share buttons", () => {
   const dom = createDomInstaller();

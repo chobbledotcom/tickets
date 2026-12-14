@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
 import { initImageLibrary } from "#src/ui/client/admin/image-library.ts";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import {
@@ -10,6 +9,7 @@ import {
   fireEvent,
   requireElement,
   requireElements,
+  type Window,
 } from "#test-utils/happy-dom.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

@@ -6,7 +6,7 @@
  * `submit`, `confirm_label`, `title`, and each paragraph.
  */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";

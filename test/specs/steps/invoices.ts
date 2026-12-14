@@ -1,6 +1,5 @@
 /** The stories about the invoices an organiser sends for what a booking owes. */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { formatCurrency } from "#shared/currency.ts";
@@ -32,6 +31,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { findAllLinks, pageText } from "#test-utils/test-browser/parsing.ts";
 

@@ -1,10 +1,10 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { IntlMessageFormat } from "intl-messageformat";
 import {
   ensureMessageGroups,
   getRegisteredLocales,
+  IntlMessageFormat,
   parseAcceptLanguage,
   resetI18nForTest,
   t,

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser, Page } from "playwright";
 import sharp from "sharp";
+import type { Browser, Page } from "#scripts/playwright.ts";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";
 import {

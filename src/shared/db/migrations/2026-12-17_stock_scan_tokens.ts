@@ -1,6 +1,6 @@
 /** Add permanent QR scan tokens and partial unique blind indexes to stock tables. */
 
-import { chunk } from "@std/collections";
+import { chunk } from "@std/collections/chunk";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateSecureToken } from "#crypto/utils.ts";

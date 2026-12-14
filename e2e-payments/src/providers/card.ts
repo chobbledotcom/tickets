@@ -7,7 +7,6 @@
  * tweak to one selector doesn't break the whole flow.
  */
 
-import type { Frame, Locator, Page } from "playwright";
 import { fillLocator } from "#e2e/browser.ts";
 import { log, warn } from "#e2e/log.ts";
 import {
@@ -15,6 +14,7 @@ import {
   type VisibleAction,
 } from "#e2e/providers/visible-action.ts";
 import { pollUntil } from "#e2e/util.ts";
+import type { Frame, Locator, Page } from "#scripts/playwright.ts";
 
 const REQUIRED_FILL_TIMEOUT = 15_000;
 const OPTIONAL_FILL_TIMEOUT = 8_000;
@@ -33,7 +33,7 @@ const withFirstVisible = <T>(
   page: Page,
   selectors: string[],
   timeoutMs: number,
-  act: VisibleAction<T>,
+  act: VisibleAction<T, Locator>,
 ): Promise<T | null> =>
   pollUntil(
     timeoutMs,
@@ -48,7 +48,7 @@ const withFirstVisible = <T>(
   );
 
 const uncheckMatched =
-  (label: string, timeoutMs: number): VisibleAction<boolean> =>
+  (label: string, timeoutMs: number): VisibleAction<boolean, Locator> =>
   async (loc: Locator, selector: string): Promise<boolean> => {
     if (!(await loc.isChecked({ timeout: timeoutMs }))) return false;
     await loc.uncheck({ timeout: timeoutMs });

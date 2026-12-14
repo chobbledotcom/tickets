@@ -1,7 +1,7 @@
 /** These joins retain the same real rows across the model evidence boundaries. */
 
 import { assert } from "@std/assert";
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { stub } from "@std/testing/mock";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
 import { execute, executeBatch } from "#db/client.ts";

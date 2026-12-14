@@ -7,7 +7,6 @@
 // properties never read the wall clock or the ambient timezone.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import * as fc from "fast-check";
 import { addDays } from "#shared/dates.ts";
 import {
   dayStartEpochMs,
@@ -16,6 +15,7 @@ import {
   utcToLocalInput,
 } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 100, seed: 20261018 } as const;
 

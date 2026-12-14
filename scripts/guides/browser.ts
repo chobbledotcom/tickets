@@ -1,15 +1,15 @@
 /** One Chromium lifecycle for the recorder and the renderer. Both need a real
  * browser for a short local job; both must close it even when the job throws. */
 
+import { defineScreenshotBrowserLauncher } from "#scripts/browser-options.ts";
+import { withCleanup } from "#scripts/cleanup.ts";
+import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
 import {
   type Browser,
   type BrowserContextOptions,
   chromium,
   type Page,
-} from "playwright";
-import { defineScreenshotBrowserLauncher } from "#scripts/browser-options.ts";
-import { withCleanup } from "#scripts/cleanup.ts";
-import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
+} from "#scripts/playwright.ts";
 import { chromiumExecutable } from "#scripts/screenshots/browser.ts";
 import { DESKTOP_SCREENSHOT_PROFILE } from "#scripts/screenshots/profile.ts";
 

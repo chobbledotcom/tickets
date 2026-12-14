@@ -5,13 +5,13 @@
  */
 
 import { join } from "@std/path";
-import type { Page } from "playwright";
 import type { GuideAction } from "#scripts/guides/storyboard.ts";
 import type {
   GuideFrame,
   GuideTimeline,
   GuideTimelineEvent,
 } from "#scripts/guides/timeline.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { type ActionRecorder, executeGuideActions } from "./actions.ts";
 import { type Screencast, withScreencast } from "./screencast.ts";
 

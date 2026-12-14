@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { unzipSync } from "fflate";
+import { unzipSync } from "#shared/zip.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
 import { getHeader } from "#test-utils/assertions.ts";

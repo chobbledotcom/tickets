@@ -10,7 +10,7 @@
  * `specialInstructions`.
  */
 
-import { omit } from "@std/collections";
+import { omit } from "@std/collections/omit";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";

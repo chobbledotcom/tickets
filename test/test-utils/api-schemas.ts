@@ -4,7 +4,7 @@
  * canonical shape instead of re-deriving it (hand-rolled key checks or casts).
  */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import {
   ApiQuantitySchema,

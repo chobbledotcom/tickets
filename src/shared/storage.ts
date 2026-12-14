@@ -143,7 +143,7 @@ const dispatchStorage = async <T>(
 };
 
 /** Lazily load the Bunny storage SDK on first Bunny operation. */
-const loadStorageSdk = once(() => import("@bunny.net/storage-sdk"));
+const loadStorageSdk = once(() => import("#shared/bunny-storage-sdk.ts"));
 
 type StorageSdk = Awaited<ReturnType<typeof loadStorageSdk>>;
 type StorageZoneHandle = ReturnType<

@@ -3,8 +3,6 @@
  * it appears.
  */
 
-// jscpd:ignore-start
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { ORGANISER } from "#test/specs/support/browser.ts";
 import {
@@ -24,6 +22,8 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+// jscpd:ignore-start
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 // jscpd:ignore-end
 

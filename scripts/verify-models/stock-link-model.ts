@@ -1,4 +1,6 @@
-import { mapKeys, mapValues, zip } from "@std/collections";
+import { mapKeys } from "@std/collections/map-keys";
+import { mapValues } from "@std/collections/map-values";
+import { zip } from "@std/collections/zip";
 import { executeReturningRow } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";

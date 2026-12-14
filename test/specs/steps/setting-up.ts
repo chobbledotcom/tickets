@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -21,6 +20,7 @@ import {
   whatSetterWasTold,
 } from "#test/specs/support/setting-up.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given("nobody has set the site up", (): Promise<void> => aSiteNobodyHasSetUp());
 

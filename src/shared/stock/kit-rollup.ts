@@ -2,7 +2,7 @@
 /** Pure DAG kit rollups and readiness evaluation for assembled stock kits.
  *  Runs in O(V + E) topological order over reachable kit accessories. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import * as v from "valibot";
 import {
   addToTotal,

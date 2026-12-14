@@ -1,4 +1,3 @@
-import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
@@ -10,6 +9,7 @@ import {
 } from "#test/specs/support/form-controls/reading.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 
 const stockRowCells = (row: HTMLTableRowElement) =>
   Array.from(row.children, (cell) => cell.textContent);

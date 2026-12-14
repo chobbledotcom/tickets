@@ -7,12 +7,12 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import type { Window } from "happy-dom";
 import { initCheckoutPopup } from "#src/ui/client/admin/checkout-popup.ts";
 import {
   createDomInstaller,
   createGlobalStash,
   requireElement,
+  type Window,
 } from "#test-utils/happy-dom.ts";
 
 const ORIGIN = "https://admin.test";

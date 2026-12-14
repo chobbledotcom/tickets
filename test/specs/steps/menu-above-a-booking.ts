@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { addPageItem } from "#db/site-page-items.ts";
@@ -13,6 +12,7 @@ import { customerOpensBundlePage } from "#test/specs/support/bundles.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
 import { combinedPath } from "#test/specs/support/sales-pages.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
 import type { SitePageItemType } from "#types";
 

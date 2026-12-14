@@ -10,7 +10,7 @@
  * fall on a busy machine.
  */
 
-import { Given } from "@cucumber/cucumber";
+import { Given } from "#test-utils/cucumber.ts";
 import { requiredSpecRunsPath } from "./record-step.ts";
 
 /** How many rows the outline fixture runs, so how many lines to wait for. */

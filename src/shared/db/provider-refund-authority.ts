@@ -1,7 +1,7 @@
 /** Atomic storage for the one provider-refund authority. */
 
 import type { ResultSet } from "@libsql/client";
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { execute, queryAll, queryOne, resultRows } from "#db/client.ts";
 import { storePaymentReference } from "#db/payment-reference-store.ts";
 import { pickedColumns } from "#db/picked-columns.ts";

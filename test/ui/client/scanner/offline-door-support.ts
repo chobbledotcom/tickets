@@ -17,10 +17,10 @@
  */
 
 import { expect } from "@std/expect";
-import type { Page } from "playwright";
 import { encode } from "uqr";
 import * as v from "valibot";
 import { withStrictBrowserTimeouts } from "#scripts/browser-options.ts";
+import type { Page } from "#scripts/playwright.ts";
 import {
   StoredListSchema,
   type TicketCacheEntry,

@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { CUSTOMER, ORGANISER } from "#test/specs/support/browser.ts";
 import {
@@ -11,6 +10,7 @@ import {
 } from "#test/specs/support/list-narrowing.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 When(
   "the organiser opens their list",
