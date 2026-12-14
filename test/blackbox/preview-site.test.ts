@@ -15,6 +15,7 @@ import {
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
+import { hireUnitStatuses } from "#scripts/preview/hires.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
@@ -23,6 +24,7 @@ import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
+import { checkPreviewHires } from "#test/scripts/preview/check-hires.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
@@ -156,15 +158,16 @@ describeWithEnv(
         ]),
       ).toEqual(
         PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
+          const status =
+            hireUnitStatuses.get(body.sku) ??
+            planStatusTrail(STOCK_SYSTEM.machines.item, events).status;
           const names = (listingsBySku.get(body.sku) ?? []).map(
             (link) => link.listingName,
           );
           return [
             body.sku,
             String(body.quantity ?? 1),
-            t(
-              `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-            ),
+            t(`stock.item_status.${status}`),
             locationPath,
             names.length === 0 ? "—" : names.join(", "),
           ];
@@ -240,10 +243,12 @@ describeWithEnv(
         t("stock.listing_stock.none"),
         t("stock.listing_stock.attach"),
       ]);
+      const allocations = await checkPreviewHires(owner);
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
+      expect(await checkPreviewHires(owner)).toEqual(allocations);
     });
 
     it("skips links for retired stock items with warnings on a second pass", async () => {
@@ -322,8 +327,8 @@ describeWithEnv(
         PLAN.owner,
         PACE,
       );
-      expect(secondRun.ok).toBe(true);
-      const warnings = (secondRun.ok ? secondRun.value : []).filter((line) =>
+      if (!secondRun.ok) throw new Error(secondRun.error);
+      const warnings = secondRun.value.filter((line) =>
         line.startsWith("Warning:"),
       );
       expect(warnings).toEqual([

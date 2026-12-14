@@ -67,18 +67,28 @@ preview only accepts a Stripe test key. A key that does not start with
 After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
 The command turns on every admin feature. It then adds the example records:
 
-- one group and four listings, with one listing in the group
+- one group, four events and two daily hire listings
 - three categories (two at the top level and one child) with the listing linked to a parent and its child
 - listings page intro copy and the category submenu navigation mode
 - an about page with the listing linked to it
 - copy for the home page, the about page, and every listing
 - two images linked to the listing and the about page
-- two customers on the listing
+- two customers at the Big Show and eight hire customers
 - two reviews linked to the listing and the group
 - warehouse locations in a tree, with some moved to Full and In quarantine
-- stock items, with status moves that add rows to their history
+- 18 stock items and three pools for microphones, speakers and lights
 - stock-to-listing links, including one bulk item that serves two listings with different needed quantities
 - kit accessory links, including one shared accessory linked to two parent items
+- a Tour Van run sheet for the owner, with drop-offs and collections
+- stock reservations, checked-out kits, an overdue speaker and a returned light
+
+Open **Deliveries** to check out the sound kit or record the return of the
+lights. The first run uses the day of the first seed. Later deploys keep the
+dates. Use the date picker to see that run again.
+
+In **Forecast**, select the date four days after the first run to see peak demand.
+Two customers need six lights between them. Only three lights are in service.
+Open the Stock tab for Imani Cole to assign the second light.
 
 The command runs on every deploy and keeps each record that already has the
 same name, path, or SKU. A later deploy therefore does not add a second copy.
@@ -115,8 +125,9 @@ schemas across:
 - the Cucumber specs in `specs/`
 - the admin API examples in `src/shared/admin-api-example/`
 
-The preview seed writes through the public admin API. That path also forces
-each new feature to expose its records and edits through the admin API.
+The preview seed writes records through the public admin API. The seed uses
+the admin forms for the van and delivery times. It keeps other drivers and
+existing schedules. The seed disables email and webhooks for example bookings.
 
 ## Names
 

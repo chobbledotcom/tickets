@@ -364,6 +364,8 @@ describe("runPreview", () => {
         ["Stock item MIC-01", "available", "reserved"],
         ["Stock item AMP-01", "available", "maintenance"],
         ["Stock item STND-01", "available", "in_transit"],
+        ["Stock item PA-04", "available", "maintenance"],
+        ["Stock item LED-04", "available", "maintenance"],
       ];
       const lines = err[1]!.split("\n");
       expect(lines.filter((line) => line.startsWith("Warning:"))).toEqual(

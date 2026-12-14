@@ -13,8 +13,8 @@ import {
   PREVIEW_STOCK_POOL_LISTINGS,
   PREVIEW_STOCK_POOLS,
 } from "#scripts/preview/fixtures.ts";
+import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
 import {
-  groupLinksBySku,
   planStatusTrail,
   stockLinkLine,
   warehouseRecordLine,
@@ -134,18 +134,15 @@ export const seedLines = (
           : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
     ),
-    ...[...groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku").values()]
-      .flat()
-      .map(({ itemSku, listingName }) =>
-        stockLinkLine("Listing link", itemSku, listingName, created),
-      ),
+    ...PREVIEW_STOCK_LISTINGS.map(({ itemSku, listingName }) =>
+      stockLinkLine("Listing link", itemSku, listingName, created),
+    ),
     ...PREVIEW_STOCK_POOL_LISTINGS.map(({ listingName, poolName }) =>
       stockLinkLine("Pool link", poolName, listingName, created),
     ),
-    ...[...groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku").values()]
-      .flat()
-      .map(({ accessorySku, parentSku }) =>
-        stockLinkLine("Kit link", parentSku, accessorySku, created),
-      ),
+    ...PREVIEW_STOCK_ACCESSORIES.map(({ accessorySku, parentSku }) =>
+      stockLinkLine("Kit link", parentSku, accessorySku, created),
+    ),
+    ...PREVIEW_HIRES.map(({ name }) => `Customer ${name} ${mode}.`),
   ];
 };

@@ -8,24 +8,20 @@
 
 import * as v from "valibot";
 import { compact, map, sameOrder } from "#fp";
+import { ensureAttendees, ensureHires } from "#scripts/preview/bookings.ts";
 import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
   loginWhenReady,
   type OwnerSiteStep,
 } from "#scripts/preview/configure.ts";
 import {
-  PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_IMAGES,
   PREVIEW_LISTINGS,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
-import {
-  ensureRecords,
-  type RootSeeder,
-  rootSeeder,
-} from "#scripts/preview/records.ts";
+import { type RootSeeder, rootSeeder } from "#scripts/preview/records.ts";
 import {
   csrfTokenOrNull,
   formEntriesOrNull,
@@ -50,14 +46,10 @@ import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
   type AdminApiRequest,
   type AdminApiTransport,
-  adminApiCustomRoute,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import {
-  ADMIN_API_RESOURCES,
-  AttendeeRowSchema,
-} from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -71,10 +63,6 @@ const UPDATE_TEXT = "The site is being updated.";
  * edge isolate can go idle and drop `UPDATE_IN_PROGRESS` instead of being kept
  * awake by rapid polling. */
 const MAX_UPDATE_ATTEMPTS = 7;
-
-const ListingAttendeesSchema = v.object({
-  attendees: v.array(AttendeeRowSchema),
-});
 
 const ContentPageRowSchema = v.looseObject({
   content: v.optional(v.string()),
@@ -234,48 +222,6 @@ const linkListingToPage = async (
   return "Listing linked to the about page.";
 };
 
-/** Ensure every preview customer is booked on the listing. */
-const ensureAttendees = async (
-  transport: AdminApiTransport,
-  listingId: number,
-): Promise<string[]> =>
-  linesOf(
-    await ensureRecords(
-      "name",
-      async () =>
-        v.parse(
-          ListingAttendeesSchema,
-          await adminApiCustomRoute(
-            transport,
-            ADMIN_API_RESOURCES.listings,
-            "attendees",
-            listingId,
-          ),
-        ).attendees,
-      PREVIEW_ATTENDEES.map((person) => ({
-        create: async () =>
-          (
-            await adminApiWrite(
-              transport,
-              ADMIN_API_RESOURCES.attendees,
-              "create",
-              undefined,
-              {
-                email: person.email,
-                lines: [{ listingId, quantity: 1 }],
-                name: person.name,
-              },
-            )
-          ).attendee,
-        key: person.name,
-        lines: {
-          created: `Customer ${person.name} created.`,
-          kept: `Customer ${person.name} kept.`,
-        },
-      })),
-    ),
-  );
-
 /** Ensure every preview review exists and links to both listing and group. */
 const ensureReviews = async (
   seed: RootSeeder,
@@ -316,6 +262,7 @@ const ensureReviews = async (
 const seedSignedIn = async (
   client: SiteClient,
   pace: Pace,
+  username: string,
 ): Promise<Result<string[]>> => {
   const features = await enableFeatures(client, pace);
   if (!features.ok) return features;
@@ -394,8 +341,15 @@ const seedSignedIn = async (
     page: page.id,
     stock_item: warehouse.firstItemId,
   });
-  const customers = await ensureAttendees(transport, listing.id);
+  const customers = linesOf(await ensureAttendees(transport, listing.id));
   const reviews = await ensureReviews(seed, listing.id, group.id);
+  const hires = await ensureHires(
+    client,
+    username,
+    transport,
+    listingIdByName,
+    warehouse.itemIdBySku,
+  );
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
@@ -411,11 +365,12 @@ const seedSignedIn = async (
     ...customers,
     ...reviews,
     ...warehouse.lines,
+    ...hires,
   ]);
 };
 
 /** Add the example records to a preview that is already set up. */
 export const seedSite: OwnerSiteStep<string[]> = (client, owner, pace) =>
   andThen(loginWhenReady(client, owner, pace), () =>
-    catchResult(seedSignedIn(client, pace)),
+    catchResult(seedSignedIn(client, pace, owner.username)),
   );

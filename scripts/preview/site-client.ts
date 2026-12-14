@@ -35,8 +35,14 @@ export interface SiteClient {
   /** Open `path`, find the form with this `action` on it, and send it. The
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
-  /** Find the form with `action` in already-fetched `html`, and send it. */
-  submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
+  /** Send the form in `html`. Extra entries add choices to a checkbox group
+   * without a change to the choices that the form already holds. */
+  submitHtml(
+    html: string,
+    fields: Fields,
+    action: string,
+    ...extra: [string, string][]
+  ): Promise<Page>;
 }
 
 const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
@@ -109,6 +115,7 @@ export const csrfTokenOrNull = (html: string): string | null => {
 const withFields = (
   entries: [string, string][],
   fields: Fields,
+  extra: [string, string][],
 ): [string, string][] => {
   const known = new Set(entries.map(([name]) => name));
   const replaced = entries.map(([name, value]): [string, string | null] => [
@@ -116,7 +123,7 @@ const withFields = (
     fields[name] === undefined ? value : fields[name],
   ]);
   const added = Object.entries(fields).filter(([name]) => !known.has(name));
-  return [...replaced, ...added].filter(
+  return [...replaced, ...added, ...extra].filter(
     (entry): entry is [string, string] => entry[1] !== null,
   );
 };
@@ -167,18 +174,19 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
-  const submitHtml = (
-    html: string,
-    fields: Fields,
-    action: string,
-  ): Promise<Page> => {
+  const submitHtml: SiteClient["submitHtml"] = (
+    html,
+    fields,
+    action,
+    ...extra
+  ) => {
     const form = formWithAction(html, action);
     if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }
     return request(action, {
       body: new URLSearchParams(
-        withFields(inputEntries(form), fields),
+        withFields(inputEntries(form), fields, extra),
       ).toString(),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       method: "POST",

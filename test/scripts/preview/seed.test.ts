@@ -17,6 +17,7 @@ import {
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
+import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
@@ -130,7 +131,7 @@ describe("seedSite", () => {
       { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
     expect(site.attendees.map((attendee) => attendee.name)).toEqual(
-      PREVIEW_ATTENDEES.map((person) => person.name),
+      [...PREVIEW_ATTENDEES, ...PREVIEW_HIRES].map((person) => person.name),
     );
     expect(site.reviews.map((review) => review.name)).toEqual(
       PREVIEW_REVIEWS.map((review) => review.name),
@@ -218,10 +219,34 @@ describe("seedSite", () => {
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
-    expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
+    expect(site.attendees).toHaveLength(
+      PREVIEW_ATTENDEES.length + PREVIEW_HIRES.length,
+    );
+    expect(
+      secondRunCalls.filter((call) => call.startsWith("POST /api/")),
+    ).toEqual([]);
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
     expect(site.locations).toHaveLength(PREVIEW_STOCK_LOCATIONS.length);
     expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
+  });
+
+  it("resumes a failed return without a second hire or check-out", async () => {
+    const options = { refuseReturn: true };
+    const { result, retry, site } = await run(options);
+    expect(result).toEqual({
+      error: "Nora Lane: LED-03: return refused (status 409)",
+      ok: false,
+    });
+    const first = site.calls.length;
+    Object.assign(options, { refuseReturn: false });
+    expect((await retry()).ok).toBe(true);
+    expect(
+      site.calls.slice(first).filter((call) => call.endsWith("/transition")),
+    ).toHaveLength(1);
+    expect(site.attendees).toHaveLength(
+      PREVIEW_ATTENDEES.length + PREVIEW_HIRES.length,
+    );
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
   });
 
   it("updates existing listing text, categories, page text, and image links when they drifted", async () => {

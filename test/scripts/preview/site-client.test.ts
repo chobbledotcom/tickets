@@ -169,6 +169,19 @@ describe("createSiteClient", () => {
     expect(new URL(requests[0]?.url ?? "").pathname).toBe("/page");
   });
 
+  it("adds a checked value without replacing other choices of that name", async () => {
+    const { requests, send } = site();
+    const client = createSiteClient("https://s.example", send);
+    const html = `<form action="/save">
+      <input type="checkbox" name="userIds" value="7" checked>
+      <input type="checkbox" name="userIds" value="8">
+      <input type="checkbox" name="userIds" value="9" checked>
+    </form>`;
+    await client.submitHtml(html, {}, "/save", ["userIds", "8"]);
+    const sent = new URLSearchParams(await bodyOf(requests[0]));
+    expect(sent.getAll("userIds")).toEqual(["7", "9", "8"]);
+  });
+
   it("finds the form by the address of the page when no action is named", async () => {
     const { requests, send } = site();
 

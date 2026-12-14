@@ -17,6 +17,13 @@ import type {
   StockItemEvent,
   StockLocationEvent,
 } from "#shared/stock/machines.ts";
+import {
+  HIRE_ACCESSORIES,
+  HIRE_ITEM_LINKS,
+  HIRE_ITEMS,
+  HIRE_LISTINGS,
+  HIRE_POOL_LINKS,
+} from "./hire-stock.ts";
 
 export const PREVIEW_GROUP = {
   max_attendees: 10,
@@ -33,9 +40,7 @@ export const PREVIEW_LISTING = {
 } as const satisfies CreateListingBody;
 
 /* jscpd:ignore-start -- static data, not code */
-/** Example listings seeded on the preview. The first is the primary listing
- *  linked to the group, categories, images, customers, and reviews. The second
- *  shares warehouse stock with it; the last two stay unlinked to stock. */
+/** The first listing has the group, categories, images, customers and reviews. */
 export const PREVIEW_LISTINGS = [
   PREVIEW_LISTING,
   {
@@ -62,6 +67,7 @@ export const PREVIEW_LISTINGS = [
     max_attendees: 10,
     name: "Storytelling Circle",
   },
+  ...HIRE_LISTINGS,
 ] as const satisfies readonly CreateListingBody[];
 /* jscpd:ignore-end */
 
@@ -297,7 +303,11 @@ export const PREVIEW_STOCK_ATTRIBUTE = {
 } as const;
 
 /** Stock pools seeded on the preview via the admin API. */
-export const PREVIEW_STOCK_POOLS = [{ name: "Stage Microphones" }] as const;
+export const PREVIEW_STOCK_POOLS = [
+  { name: "Stage Microphones" },
+  { name: "Portable Speakers" },
+  { name: "Stage Lights" },
+] as const;
 
 export type PreviewPoolName = (typeof PREVIEW_STOCK_POOLS)[number]["name"];
 
@@ -392,6 +402,7 @@ export const PREVIEW_STOCK_ITEMS = [
     events: ["dispatch_transfer"],
     locationPath: "VAN1",
   },
+  ...HIRE_ITEMS,
 ] as const satisfies readonly PreviewStockItem[];
 
 export type PreviewItemSku =
@@ -412,6 +423,7 @@ export const PREVIEW_STOCK_LISTINGS = [
   { itemSku: "MIC-01", listingName: "Big Show", quantityRequired: 1 },
   { itemSku: "CBL-XLR", listingName: "Big Show", quantityRequired: 2 },
   { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
+  ...HIRE_ITEM_LINKS,
 ] as const satisfies readonly PreviewStockListing[];
 
 export type PreviewStockPoolListing = {
@@ -427,6 +439,7 @@ export const PREVIEW_STOCK_POOL_LISTINGS = [
     poolName: "Stage Microphones",
     quantityRequired: 1,
   },
+  ...HIRE_POOL_LINKS,
 ] as const satisfies readonly PreviewStockPoolListing[];
 
 export type PreviewStockAccessory = {
@@ -461,5 +474,6 @@ export const PREVIEW_STOCK_ACCESSORIES = [
     quantityRequired: 1,
     requiredInKit: true,
   },
+  ...HIRE_ACCESSORIES,
 ] as const satisfies readonly PreviewStockAccessory[];
 /* jscpd:ignore-end */

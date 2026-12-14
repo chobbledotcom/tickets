@@ -1,6 +1,8 @@
 import { requiredMapValue } from "#fp";
 import type { Send } from "#scripts/preview/site-client.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { fakeDeliveries } from "./fake-deliveries.ts";
+import { fakeHires } from "./fake-hires.ts";
 import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
@@ -13,6 +15,7 @@ import {
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
 export type FakeSeedOptions = {
+  refuseReturn?: boolean;
   /** The status of each setup page request, in order. The last one repeats. */
   setupAnswers?: number[];
   loginRefused?: boolean;
@@ -399,6 +402,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const specialApiRoutes = [
+    fakeHires(options),
+    fakeDeliveries(),
     fixedPageOrNull,
     attributeOptionRoute,
     updateRowRoute,

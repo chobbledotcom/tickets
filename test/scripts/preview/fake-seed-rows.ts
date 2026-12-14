@@ -109,13 +109,18 @@ export const seedRowBuilders = (
   dropReviewGroupLink: boolean | undefined,
 ): Record<ResourceKind, (id: number, body: JsonBody) => AnyRow> => ({
   attendee: (id, body) => {
-    const [line] = body.lines as { listingId: number }[];
+    const [line] = body.lines as {
+      date?: string;
+      listingId: number;
+      quantity: number;
+    }[];
     return {
+      date: line!.date ?? null,
       email: body.email as string,
       id,
       listing_id: line!.listingId,
       name: body.name as string,
-      quantity: 1,
+      quantity: line!.quantity,
     };
   },
   attribute: (id, body) => ({
