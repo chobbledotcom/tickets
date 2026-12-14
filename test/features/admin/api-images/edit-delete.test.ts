@@ -28,11 +28,8 @@ import {
   makeImage,
   putImage,
 } from "#test-utils/admin-images.ts";
-import {
-  assertApiDeleteOk,
-  assertJson,
-  expectApiError,
-} from "#test-utils/assertions.ts";
+import { assertApiDeleteOk } from "#test-utils/assertions/requests.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";

@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import { jsonWrite } from "#src/ui/client/dom.ts";
@@ -6,6 +5,7 @@ import { keyNamed } from "#test/specs/support/api-keys.ts";
 import { askedAsKey } from "#test/specs/support/api-request.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 When(
   "the owner opens {string} from the warehouse {string} list",

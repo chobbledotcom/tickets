@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { singleRefundResultError } from "#routes/admin/attendee-refunds/single-result.ts";
 import type { RefundBatchResult } from "#routes/admin/refunds/provider.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 
 const ATTENDEE_ID = 42;
 const ACTIONS_URL = `/admin/attendees/${ATTENDEE_ID}/actions`;

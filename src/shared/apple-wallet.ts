@@ -9,12 +9,12 @@
  * - signature: CMS/PKCS #7 detached signature of manifest.json
  */
 
-import { zipSync } from "fflate";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { signManifest } from "#shared/apple-wallet/cms.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 import { WALLET_ICONS } from "#shared/wallet-icons.ts";
+import { zipSync } from "#shared/zip.ts";
 
 /** Shared wallet pass data common to both Apple and Google Wallet */
 export type WalletPassData = {

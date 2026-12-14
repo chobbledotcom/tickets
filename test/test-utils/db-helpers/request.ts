@@ -4,7 +4,7 @@
  *  admin create/update/delete test helper below. */
 import { handleRequest } from "#routes";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockFormRequest, mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockMultipartRequest } from "#test-utils/request.ts";
 import { getTestSession } from "#test-utils/session.ts";
 
 async function doAuthenticatedRequest<T>(

@@ -1,5 +1,5 @@
-import type { Page } from "playwright";
 import { failAfterCleanups, runCleanups } from "#scripts/cleanup.ts";
+import type { Page } from "#scripts/playwright.ts";
 
 const removeScreenshotStyles = (styleMarker: string): void => {
   const removeFromOpenRoots = (root: Document | ShadowRoot): void => {

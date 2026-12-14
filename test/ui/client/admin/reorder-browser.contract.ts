@@ -12,7 +12,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Locator, Page } from "playwright";
+import type { Locator, Page } from "#scripts/playwright.ts";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

@@ -8,8 +8,9 @@ import {
 } from "#shared/payments.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { stubCheckout } from "#test-utils/checkout.ts";
-import { awaitTestRequest, mockProviderType } from "#test-utils/mocks.ts";
+import { mockProviderType } from "#test-utils/mocks.ts";
 
 export interface StripeStub {
   calls: () => number;

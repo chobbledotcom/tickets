@@ -10,14 +10,11 @@ import { it } from "@std/testing/bdd";
 import { isFooterDebugEnabled } from "#db/query-log-read.ts";
 import { handleRequest } from "#routes";
 import { routeAdmin } from "#routes/admin/index.ts";
-import { assertAdminHtml } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   adminGet,

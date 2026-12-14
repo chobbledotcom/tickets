@@ -57,7 +57,7 @@ describeWithEnv("admin guide routes", { db: true }, () => {
   });
 
   it("turns an unauthenticated visitor away", async () => {
-    const { awaitTestRequest } = await import("#test-utils/mocks.ts");
+    const { awaitTestRequest } = await import("#test-utils/app-request.ts");
     const response = await awaitTestRequest("/admin/guide");
     expect(response.status).toBe(302);
   });

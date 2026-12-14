@@ -3,7 +3,6 @@
  * carries, and what the owner is told when one did not go.
  */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -38,6 +37,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import type { RecordedFetchCall } from "#test-utils/mocks.ts";
 
 /** The site's own words, read from production rather than written out here:

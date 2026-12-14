@@ -4,13 +4,13 @@
  * many days they want, so short and long stays can want the same day.
  */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import {
   dayFromToday,
   guest,
   openStayListing,
 } from "#test/specs/support/stays.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { expectStayCanBeBooked, tryToBook } from "./stays-booking.ts";
 
 Given(

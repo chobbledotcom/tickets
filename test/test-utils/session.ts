@@ -9,6 +9,7 @@ import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
+import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
@@ -18,12 +19,8 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import {
-  awaitTestRequest,
-  mockAdminLoginRequest,
-  mockMultipartRequest,
-  testPageHtml,
-} from "#test-utils/mocks.ts";
+import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   createKeyedRoleSession,

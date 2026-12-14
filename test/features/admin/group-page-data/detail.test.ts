@@ -5,6 +5,7 @@ import { postTransfers } from "#accounting/store.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { account } from "#shared/ledger/account.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -15,7 +16,6 @@ import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { tx } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import { theWayToPost } from "#test-utils/test-browser/pressing.ts";

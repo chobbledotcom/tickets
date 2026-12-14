@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import type { Locator, Page } from "playwright";
+import type { Locator, Page } from "#scripts/playwright.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 export const EDITOR_BUTTON = ".md-toolbar-image";

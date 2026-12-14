@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -17,6 +16,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 /** The list the organiser downloaded, as the file's own text. */
 const downloadedList = (world: TicketsWorld): string =>

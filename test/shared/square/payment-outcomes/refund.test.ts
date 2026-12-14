@@ -1,10 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
+import type {
+  RefundAttemptResult,
+  RefundRejectionReason,
+} from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import { squareApi } from "#shared/square/api.ts";
 import type { RefundPaymentInput } from "#shared/square/client.ts";
-import type { SquareRefund } from "#shared/square/wire.ts";
+import type { SquareMoney, SquareRefund } from "#shared/square/wire.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { gbp } from "#test-utils/payment-state.ts";
 import {
@@ -115,10 +118,14 @@ describeSquare(() => {
       });
     });
 
-    for (const [status, reason] of [
+    const rejectedRefunds: readonly (readonly [
+      SquareRefund["status"],
+      RefundRejectionReason,
+    ])[] = [
       ["REJECTED", "rejected"],
       ["FAILED", "failed"],
-    ] as const) {
+    ];
+    for (const [status, reason] of rejectedRefunds) {
       it(`reports ${status} as ${reason}`, async () => {
         expect(await refundOutcomeFor(squareRefund(status))).toEqual({
           kind: "rejected",
@@ -135,10 +142,11 @@ describeSquare(() => {
       ).toEqual({ kind: "uncertain", reason: "mismatched_parent" });
     });
 
-    for (const [name, amountMoney] of [
+    const mismatchedAmounts: readonly (readonly [string, SquareMoney])[] = [
       ["amount", { amount: 4199n, currency: "GBP" }],
       ["currency", { amount: 4200n, currency: "USD" }],
-    ] as const) {
+    ];
+    for (const [name, amountMoney] of mismatchedAmounts) {
       it(`keeps a refund with the wrong ${name} uncertain`, async () => {
         expect(
           await refundOutcomeFor(squareRefund("COMPLETED", { amountMoney })),
@@ -148,7 +156,10 @@ describeSquare(() => {
 
     // An answer Square words in a way we cannot read leaves the refund
     // uncertain: the money may well have moved, so nothing may call it rejected.
-    for (const [name, body] of [
+    const malformedAnswers: readonly (readonly [
+      string,
+      Record<string, unknown>,
+    ])[] = [
       ["missing refund", {}],
       ["empty id", squareRefundBody({ id: "" })],
       ["blank id", squareRefundBody({ id: " " })],
@@ -162,7 +173,8 @@ describeSquare(() => {
           },
         }),
       ],
-    ] as const) {
+    ];
+    for (const [name, body] of malformedAnswers) {
       it(`keeps a ${name} answer uncertain`, async () => {
         const outcome = await withSquareAnswer(body, () =>
           squareApi.refundCharge(refundRequest()),

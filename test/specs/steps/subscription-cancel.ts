@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { adminBrowser, ORGANISER } from "#test/specs/support/browser.ts";
 import { managerBrowser } from "#test/specs/support/staff-accounts.ts";
@@ -14,6 +13,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 const CANCEL_BUTTON = "Cancel subscription";
 

@@ -1,8 +1,8 @@
 import { Buffer } from "node:buffer";
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser, Page } from "playwright";
 import sharp from "sharp";
+import type { Browser, Page } from "#scripts/playwright.ts";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 import {

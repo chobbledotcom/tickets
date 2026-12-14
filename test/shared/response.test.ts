@@ -4,7 +4,7 @@ import { fail, ok } from "#shared/response.ts";
 import {
   expectRedirectWithFlash,
   parseFlashCookie,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 
 describe("ok", () => {
   it("returns a 302 redirect with success flash cookie", () => {

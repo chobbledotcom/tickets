@@ -1,6 +1,6 @@
-import type { Page } from "playwright";
 import type { BrowserSession } from "#e2e/browser.ts";
 import type { ProviderName } from "#e2e/config.ts";
+import type { Page } from "#scripts/playwright.ts";
 
 export type { ProviderName };
 

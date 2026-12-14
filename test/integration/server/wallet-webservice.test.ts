@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { unzipSync } from "fflate";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { unzipSync } from "#shared/zip.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { configureAppleWallet } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

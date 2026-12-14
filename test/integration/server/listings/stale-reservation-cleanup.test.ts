@@ -5,8 +5,8 @@ import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv(

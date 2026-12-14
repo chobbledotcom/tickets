@@ -1,5 +1,3 @@
-import type { Locator } from "playwright";
-
 export interface VisibleLocator {
   first(): this;
   isVisible(options?: { timeout?: number }): Promise<boolean>;
@@ -9,10 +7,10 @@ export interface VisibleRoot<TLocator extends VisibleLocator = VisibleLocator> {
   locator(selector: string): TLocator;
 }
 
-export type VisibleAction<T, TLocator extends VisibleLocator = Locator> = (
-  locator: TLocator,
-  selector: string,
-) => Promise<T>;
+export type VisibleAction<
+  T,
+  TLocator extends VisibleLocator = VisibleLocator,
+> = (locator: TLocator, selector: string) => Promise<T>;
 
 export type VisibleAttempt<T> =
   | { matched: true; value: T }
@@ -22,7 +20,7 @@ export type VisibleAttempt<T> =
  * is not ready yet, so the caller can poll this root again. */
 export const tryFirstVisibleIn = async <
   T,
-  TLocator extends VisibleLocator = Locator,
+  TLocator extends VisibleLocator = VisibleLocator,
 >(
   root: VisibleRoot<TLocator>,
   selectors: string[],

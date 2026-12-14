@@ -6,9 +6,10 @@ import {
   type RefundCtx,
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
 import { refundCompletes, withRefundMock } from "#test-utils/refund-routes.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 type RefundSurface = {

@@ -13,10 +13,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  expectIncludesAll,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";

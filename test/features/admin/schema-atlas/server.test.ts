@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   assertAdminHtml,
   cachedAdminPage,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 

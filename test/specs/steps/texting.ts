@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { ORGANISER } from "#test/specs/support/browser.ts";
@@ -21,6 +20,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given("the gateway is set up", (): Promise<void> => gatewayIsSetUp());
 

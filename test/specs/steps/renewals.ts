@@ -1,4 +1,3 @@
-import { Given, Then } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -9,6 +8,7 @@ import {
   subscriberOn,
 } from "#test/specs/support/subscriptions.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then } from "#test-utils/cucumber.ts";
 
 Given(
   "Stripe took a renewal of {word} on {word}",

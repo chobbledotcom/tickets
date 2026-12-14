@@ -6,10 +6,11 @@ import { attendeeTaxSavedMessage } from "#routes/admin/attendee-tax.ts";
 import { parseTaxSettings } from "#routes/admin/settings/tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
-import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
 
 type TaxValues = Parameters<typeof parseTaxSettings>[0];

@@ -6,7 +6,7 @@ import { handleRequest } from "#routes";
 import { runSumupRecovery } from "#shared/sumup/recovery-run.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import {
   expectBookedExactlyOnce,
   makeSumupCheckoutDue,

@@ -17,7 +17,7 @@ describe("detectRelativeImport", () => {
     );
   });
 
-  for (const [name, source] of [
+  const staticImports: readonly (readonly [string, string])[] = [
     ["flags a side-effect import", 'import "../b.ts";'],
     ["flags a static named import", 'import { x } from "../b.ts";'],
     ["flags a static default import", 'import x from "../b.ts";'],
@@ -36,7 +36,8 @@ describe("detectRelativeImport", () => {
       "flags a type-only re-export from a parent path",
       'export type { Foo } from "../b.ts";',
     ],
-  ] as const) {
+  ];
+  for (const [name, source] of staticImports) {
     it(name, () => {
       expect(detect(source)).toEqual(violation(source.replace(/;$/, "")));
     });
@@ -202,7 +203,7 @@ describe("detectRelativeImport", () => {
     expect(detect('export { x } from "valibot";')).toEqual([]);
   });
 
-  for (const [name, source, snippet] of [
+  const templateImports: readonly (readonly [string, string, string])[] = [
     [
       "flags a side-effect import with a parent-walking template prefix",
       "import `../pages/${name}.ts`;",
@@ -218,7 +219,8 @@ describe("detectRelativeImport", () => {
       "import { x } from `../pages/${name}.ts`;",
       "import { x } from `../pages/",
     ],
-  ] as const) {
+  ];
+  for (const [name, source, snippet] of templateImports) {
     it(name, () => {
       expect(detect(source)).toEqual(violation(snippet));
     });

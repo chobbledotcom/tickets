@@ -7,10 +7,10 @@ import {
   imageNamesForItem,
   makeImage,
 } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestEditorSession } from "#test-utils/session.ts";
 
 describeWithEnv("editor listing images", { db: true, storage: "cdn" }, () => {

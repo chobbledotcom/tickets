@@ -2,13 +2,13 @@
  * browser does the drawing; Deno only seeks the timeline and saves the result. */
 
 import { join } from "@std/path";
-import type { Page } from "playwright";
 import { withCleanup } from "#scripts/cleanup.ts";
 import { withRenderBrowserPage } from "#scripts/guides/browser.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { readGuideTimeline } from "#scripts/guides/session-timeline.ts";
 import type { GuideTimeline } from "#scripts/guides/timeline.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { startGuideRenderServer } from "./server.ts";
 
 const waitForRenderer = (page: Page): Promise<unknown> =>

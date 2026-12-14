@@ -63,10 +63,11 @@ describe("uncertain refund reread judgment", () => {
     });
   }
 
-  for (const [name, charge] of [
+  const mismatchedCharges: readonly (readonly [string, ChargeMoney])[] = [
     ["amount", chargeMoney(900, 900)],
     ["currency", chargeMoney(1000, 1000, "USD")],
-  ] as const) {
+  ];
+  for (const [name, charge] of mismatchedCharges) {
     it(`refuses a fresh charge with a different captured ${name}`, () => {
       expect(judge({ resource: charge, status: "found" })).toEqual({
         kind: "uncertain",
@@ -75,7 +76,7 @@ describe("uncertain refund reread judgment", () => {
     });
   }
 
-  for (const [name, charge] of [
+  const inconclusiveCharges: readonly (readonly [string, ChargeMoney])[] = [
     ["no refund", chargeMoney()],
     [
       "pending refund",
@@ -86,7 +87,8 @@ describe("uncertain refund reread judgment", () => {
     ],
     ["partial refund", chargeMoney(1000, 400)],
     ["over-refund", chargeMoney(1000, 1200)],
-  ] as const) {
+  ];
+  for (const [name, charge] of inconclusiveCharges) {
     it(`preserves the uncertain answer after observing ${name}`, () => {
       expect(judge({ resource: charge, status: "found" })).toEqual(uncertain);
     });
@@ -94,7 +96,11 @@ describe("uncertain refund reread judgment", () => {
 });
 
 describe("rejected refund reread judgment", () => {
-  for (const [name, freshCharge, reason] of [
+  const failedReads: readonly (readonly [
+    string,
+    ProviderRead<ChargeMoney>,
+    Extract<RefundAttemptResult, { kind: "uncertain" }>["reason"],
+  ])[] = [
     ["missing", { status: "missing" }, "missing_documented_resource"],
     ["unavailable", { reason: "timeout", status: "unavailable" }, "timeout"],
     [
@@ -102,11 +108,8 @@ describe("rejected refund reread judgment", () => {
       { reason: "malformed_money", status: "invalid" },
       "malformed_money",
     ],
-  ] as const satisfies readonly (readonly [
-    string,
-    ProviderRead<ChargeMoney>,
-    Extract<RefundAttemptResult, { kind: "uncertain" }>["reason"],
-  ])[]) {
+  ];
+  for (const [name, freshCharge, reason] of failedReads) {
     it(`keeps the recovery target protected after a ${name} read`, () => {
       expect(
         refundOutcomeAfterReread({ attempt: rejected, freshCharge, request }),
@@ -229,7 +232,7 @@ for (const adapter of [
       });
     });
 
-    for (const [state, charge] of [
+    const observedRefunds: readonly (readonly [string, ChargeMoney])[] = [
       [
         "pending",
         chargeMoneyWith({
@@ -240,7 +243,8 @@ for (const adapter of [
         }),
       ],
       ["partial", chargeMoney(1000, 400)],
-    ] as const) {
+    ];
+    for (const [state, charge] of observedRefunds) {
       it(`protects a rejected send after observing a ${state} refund`, async () => {
         expect(await refundAfterRead(adapter, charge, rejected)).toEqual({
           calls: ["send", "read"],
@@ -254,11 +258,15 @@ for (const adapter of [
       throw new Error("Completed refund fixture was not completed");
     }
     const accepted: RefundAttemptResult = { ...completed, kind: "accepted" };
-    for (const [state, answer] of [
+    const answersWithoutReread: readonly (readonly [
+      string,
+      RefundAttemptResult,
+    ])[] = [
       ["accepted", accepted],
       ["completed", completed],
       ["not sent", { kind: "not_sent", reason: "not_configured" }],
-    ] as const satisfies readonly (readonly [string, RefundAttemptResult])[]) {
+    ];
+    for (const [state, answer] of answersWithoutReread) {
       it(`does not reread a provider answer that was ${state}`, async () => {
         expect(await refundAfterRead(adapter, chargeMoney(), answer)).toEqual({
           calls: ["send"],

@@ -8,10 +8,8 @@ import { records } from "#db/record-table.ts";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { account } from "#shared/ledger/account.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import {
-  assertJson,
-  expectListingActivityLogContains,
-} from "#test-utils/assertions.ts";
+import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   attendeeExists,

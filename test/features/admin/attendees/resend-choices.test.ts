@@ -8,10 +8,8 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectIncludesAll,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   emptyBookingLine,
   setupListingAndAttendee,

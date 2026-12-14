@@ -14,7 +14,7 @@ import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { createTestApiKeyFull, requestAsApiKey } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 

@@ -38,13 +38,13 @@ import {
 import { configureTestEmail } from "#test-utils/email.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import {
   expectProcessedPaymentReference,
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 const contactCountsByHash = async (hash: string) =>

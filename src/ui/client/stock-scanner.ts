@@ -6,7 +6,7 @@
  * and delegated dynamic buttons to `stock-scanner-modes.ts`.
  */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";

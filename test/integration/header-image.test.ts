@@ -1,7 +1,8 @@
 import { assert } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { assertAdminHtml, expectHtmlResponse } from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminGet } from "#test-utils/session.ts";
 

@@ -13,7 +13,7 @@ import {
   invalidateListingsCache,
 } from "#db/listings/records.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
-import { expectFlashError } from "#test-utils/assertions.ts";
+import { expectFlashError } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import {

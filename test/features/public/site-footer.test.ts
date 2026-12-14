@@ -22,18 +22,15 @@ import {
   settle,
 } from "#test/integration/balance-helpers.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  assertPublicHtml,
-  expectHtmlResponse,
-  expectStatus,
-} from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { withMigrationLock } from "#test-utils/db-helpers/migration-lock.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";

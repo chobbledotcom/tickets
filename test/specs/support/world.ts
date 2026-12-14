@@ -1,4 +1,3 @@
-import type { World } from "@cucumber/cucumber";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { CleanupTask } from "#scripts/cleanup.ts";
 import type { EvidencePages } from "#scripts/specs/evidence/pages.ts";
@@ -23,6 +22,7 @@ import type {
   WhereTheCodeLed,
 } from "#test/specs/support/shown-code.ts";
 import type { LostSumupPayment } from "#test/specs/support/sumup-recovery.ts";
+import type { World } from "#test-utils/cucumber.ts";
 import { withEnv } from "#test-utils/env.ts";
 import type { RecordedFetchCall } from "#test-utils/mocks.ts";
 import type {

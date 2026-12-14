@@ -1,7 +1,7 @@
 /** Check that an admin settings form refuses a value and stores nothing. */
 
 import { expect } from "@std/expect";
-import { expectErrorFlash } from "#test-utils/assertions.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 /** Post `fields` to `path`, then pin the error flash and the stored value,

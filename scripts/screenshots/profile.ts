@@ -1,4 +1,4 @@
-import type { BrowserContextOptions } from "playwright";
+import type { BrowserContextOptions } from "#scripts/playwright.ts";
 
 export const SCREENSHOT_PROFILE_NAMES = ["mobile", "desktop"] as const;
 export type ScreenshotProfileName = (typeof SCREENSHOT_PROFILE_NAMES)[number];

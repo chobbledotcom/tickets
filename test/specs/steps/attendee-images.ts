@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { setListingGroups } from "#db/groups.ts";
@@ -18,6 +17,7 @@ import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { findOrCreateGroup, groupNamed } from "#test/specs/support/groups.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The group the Attendees-page steps filter by. Every scenario starts from
  * an empty database, so one fixed name carries nothing over. */

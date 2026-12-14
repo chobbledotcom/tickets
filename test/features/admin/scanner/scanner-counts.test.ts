@@ -9,12 +9,12 @@ import { it } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
 import { handleRequest } from "#routes";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { requestAsSession, testCsrfToken } from "#test-utils/session.ts";
 

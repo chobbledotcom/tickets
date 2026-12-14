@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { bookingIdsOnListing } from "#test/specs/support/attendee-pages.ts";
 import { expectTicketAnswersOnPage } from "#test/specs/support/buyer-questions.ts";
@@ -11,6 +10,7 @@ import {
   startPaidTicketCheckout,
 } from "#test/specs/support/sealed-checkout.ts";
 import { step } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
   "the site takes card payments and sells a {word} for {word}",

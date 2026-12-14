@@ -6,19 +6,16 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
-  inputNamed,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  awaitTestRequest,
-  installRecordingFetch,
-  mockFormRequest,
-  withMocks,
-} from "#test-utils/mocks.ts";
+import { installRecordingFetch, withMocks } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { activateContactForm, enablePublicSite } from "#test-utils/settings.ts";
 
 const BOTPOISON_ENV = {

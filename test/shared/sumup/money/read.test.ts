@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import type { ChargeMoney } from "#payment/resources.ts";
+import type { ChargeMoney, RefundObservation } from "#payment/resources.ts";
 import { readSumupCharge } from "#shared/sumup/money.ts";
 import type { SumupTransactionMoney } from "#shared/sumup/transaction.ts";
 import { sumupApi } from "#shared/sumup.ts";
@@ -57,13 +57,14 @@ describe("reading SumUp transaction money as charge money", () => {
     expect(await readCharge(transaction([]))).toEqual(charge([]));
   });
 
-  for (const [status, expected] of [
+  const refundStatuses: readonly (readonly [string, RefundObservation])[] = [
     ["REFUNDED", { amount: gbp(400), status: "completed" }],
     ["SUCCESSFUL", { amount: gbp(400), status: "completed" }],
     ["PENDING", { amount: gbp(400), status: "pending" }],
     ["SCHEDULED", { amount: gbp(400), status: "pending" }],
     ["FAILED", { amount: gbp(400), status: "failed" }],
-  ] as const) {
+  ];
+  for (const [status, expected] of refundStatuses) {
     it(`reads a ${status} event as a ${expected.status} refund`, async () => {
       expect(await readCharge(transaction([{ amount: 4, status }]))).toEqual(
         charge([expected]),
@@ -81,11 +82,15 @@ describe("reading SumUp transaction money as charge money", () => {
     });
   }
 
-  for (const [name, amount] of [
+  const invalidRefundAmounts: readonly (readonly [
+    string,
+    RefundEvent["amount"],
+  ])[] = [
     ["no amount", undefined],
     ["an amount that is not a real number", Number.POSITIVE_INFINITY],
     ["more decimals than the currency has", 4.001],
-  ] as const) {
+  ];
+  for (const [name, amount] of invalidRefundAmounts) {
     it(`refuses a refund event with ${name}`, async () => {
       expect(
         await readCharge(transaction([{ amount, status: "REFUNDED" }])),
@@ -93,15 +98,16 @@ describe("reading SumUp transaction money as charge money", () => {
     });
   }
 
-  for (const [name, values] of [
+  const invalidTransactions: readonly (readonly [
+    string,
+    Partial<SumupTransactionMoney>,
+  ])[] = [
     ["no amount", { amount: undefined }],
     ["more decimals than the currency has", { amount: 10.001 }],
     ["a currency that is not a currency", { currency: "GB" }],
     ["no currency", { currency: undefined }],
-  ] as const satisfies readonly (readonly [
-    string,
-    Partial<SumupTransactionMoney>,
-  ])[]) {
+  ];
+  for (const [name, values] of invalidTransactions) {
     it(`refuses transaction money with ${name}`, async () => {
       expect(await readCharge(transaction([], values))).toEqual(MALFORMED);
     });

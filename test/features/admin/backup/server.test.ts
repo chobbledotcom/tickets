@@ -5,8 +5,8 @@ import { logActivities } from "#db/activity-log.ts";
 import { lazyRef } from "#fp";
 import { initSentry } from "#shared/sentry.ts";
 import { runWithStorageConfig, uploadRaw } from "#shared/storage.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtml,
   expectHtmlResponse,
   expectIncludesAll,

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import Stripe from "stripe";
 import { createStripeClient } from "#shared/stripe/client.ts";
 import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
 import { stripeResponseFor } from "#test-utils/stripe/responses.ts";
+import Stripe from "#test-utils/stripe/sdk.ts";
 
 type RecordedRequest = {
   authorization: string | null;
@@ -66,9 +66,7 @@ it("the small client matches stripe-node requests for every used operation", asy
     success_url: "https://example.com/success",
   };
   const webhookParams = {
-    api_version: STRIPE_API_VERSION as NonNullable<
-      Stripe.WebhookEndpointCreateParams["api_version"]
-    >,
+    api_version: STRIPE_API_VERSION,
     enabled_events: [
       "checkout.session.completed",
       "checkout.session.async_payment_succeeded",

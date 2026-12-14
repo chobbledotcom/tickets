@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser } from "playwright";
 import sharp from "sharp";
 import { withStrictBrowserTimeouts } from "#scripts/browser-options.ts";
+import type { Browser } from "#scripts/playwright.ts";
 import { capturePreparedPage } from "#scripts/screenshots/capture.ts";
 import { isolateElementCss } from "#scripts/screenshots/checks.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";

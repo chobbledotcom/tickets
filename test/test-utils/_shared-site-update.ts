@@ -7,7 +7,8 @@ import {
   updateBuildTagMeta,
   updatePageMeta,
 } from "#shared/update-page-markers.ts";
-import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import {
   MOCK_RELEASE,

@@ -3,7 +3,6 @@
  * the organiser is told when the site refuses to keep the note.
  */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { regionShowsPicture } from "#test/specs/support/attendee-images.ts";
@@ -23,6 +22,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The region a rendered note shows in, on the record page and the person's
  * page alike. */

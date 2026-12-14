@@ -8,14 +8,12 @@ import {
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import {
-  assertAdminHtml,
-  expectFlashRedirect,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookLegacyPaidAttendee } from "#test-utils/historical-payment-references.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { bookTaggedWithBlankIndex } from "#test-utils/tagged-payment-rows.ts";
 

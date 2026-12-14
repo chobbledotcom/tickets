@@ -5,8 +5,8 @@
 // and run count, so every run generates the same cases.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import * as fc from "fast-check";
 import { type Column, CSV } from "#shared/csv/index.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 100, seed: 20261018 } as const;
 

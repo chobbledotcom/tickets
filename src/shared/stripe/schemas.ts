@@ -1,5 +1,4 @@
 // effects: pure
-import type Stripe from "stripe";
 import * as v from "valibot";
 import { ResourceIdSchema } from "#payment/resource-id.ts";
 import {
@@ -17,7 +16,7 @@ const StripePaymentStatuses = [
   "no_payment_required",
   "paid",
   "unpaid",
-] as const satisfies readonly Stripe.Checkout.Session["payment_status"][];
+] as const;
 const StripePaymentStatusSchema = v.picklist(StripePaymentStatuses);
 
 export type StripeCheckoutSession = {
@@ -29,7 +28,7 @@ export type StripeCheckoutSession = {
    *  currency never defaults to the site's. */
   currency?: string | null;
   id: string;
-  metadata: Stripe.Checkout.Session["metadata"];
+  metadata: Record<string, string> | null;
   mode: (typeof StripeSessionModes)[number];
   payment_intent: string | null;
   payment_status: (typeof StripePaymentStatuses)[number];
@@ -44,17 +43,9 @@ export type StripeCheckoutSession = {
   url: string | null;
 };
 
-const StripeSessionModes = [
-  "payment",
-  "setup",
-  "subscription",
-] as const satisfies readonly Stripe.Checkout.Session["mode"][];
+const StripeSessionModes = ["payment", "setup", "subscription"] as const;
 
-const StripeSessionStatuses = [
-  "complete",
-  "expired",
-  "open",
-] as const satisfies readonly Stripe.Checkout.Session["status"][];
+const StripeSessionStatuses = ["complete", "expired", "open"] as const;
 
 export const StripeCheckoutSessionSchema = v.object({
   amount_total: v.nullable(v.number()),
@@ -140,23 +131,19 @@ export type StripePaidInvoice = v.InferOutput<
   typeof StripePaidInvoiceListSchema
 >["data"][number];
 
-export type StripeExpandedPaymentIntent = Pick<Stripe.PaymentIntent, "id"> & {
-  latest_charge: null | Pick<
-    Stripe.Charge,
-    | "amount_captured"
-    | "amount_refunded"
-    | "captured"
-    | "currency"
-    | "paid"
-    | "status"
-  >;
-};
+const StripeChargeStatuses = ["failed", "pending", "succeeded"] as const;
+const StripeChargeStatusSchema = v.picklist(StripeChargeStatuses);
 
-const StripeChargeStatusSchema = v.picklist([
-  "failed",
-  "pending",
-  "succeeded",
-] as const satisfies readonly Stripe.Charge.Status[]);
+export type StripeExpandedPaymentIntent = StripeResource & {
+  latest_charge: null | {
+    amount_captured: number;
+    amount_refunded: number;
+    captured: boolean;
+    currency: string;
+    paid: boolean;
+    status: (typeof StripeChargeStatuses)[number];
+  };
+};
 
 /** The latest charge is expanded with its captured money and settled state.
  * The intended amount can exceed a partial capture, so it is not evidence of
@@ -184,9 +171,11 @@ const StripeRefundStatuses = [
   "pending",
   "requires_action",
   "succeeded",
-] as const satisfies readonly NonNullable<Stripe.Refund["status"]>[];
+] as const;
 
-export type StripeRefund = Pick<Stripe.Refund, "amount" | "currency" | "id"> & {
+export type StripeRefund = StripeResource & {
+  amount: number;
+  currency: string;
   payment_intent: string;
   status: (typeof StripeRefundStatuses)[number] | null;
 };
@@ -200,20 +189,19 @@ export const StripeRefundSchema: v.GenericSchema<unknown, StripeRefund> =
     status: v.nullable(v.picklist(StripeRefundStatuses)),
   });
 
-export type StripeBalance = Pick<Stripe.Balance, "livemode">;
+export type StripeBalance = { livemode: boolean };
 
 export const StripeBalanceSchema: v.GenericSchema<unknown, StripeBalance> =
   v.object({ livemode: v.boolean() });
 
-const StripeWebhookEndpointStatuses = [
-  "disabled",
-  "enabled",
-] as const satisfies readonly Stripe.WebhookEndpoint["status"][];
+const StripeWebhookEndpointStatuses = ["disabled", "enabled"] as const;
 
-export type StripeWebhookEndpoint = Pick<
-  Stripe.WebhookEndpoint,
-  "enabled_events" | "id" | "url"
-> & { status: (typeof StripeWebhookEndpointStatuses)[number] };
+export type StripeWebhookEndpoint = {
+  enabled_events: string[];
+  id: string;
+  status: (typeof StripeWebhookEndpointStatuses)[number];
+  url: string;
+};
 
 export const StripeWebhookEndpointSchema: v.GenericSchema<
   unknown,
@@ -225,10 +213,8 @@ export const StripeWebhookEndpointSchema: v.GenericSchema<
   url: NonEmptyTextSchema,
 });
 
-export type StripeCreatedWebhookEndpoint = Pick<
-  Stripe.WebhookEndpoint,
-  "id"
-> & {
+export type StripeCreatedWebhookEndpoint = {
+  id: string;
   secret: string;
 };
 
@@ -240,10 +226,13 @@ export const StripeCreatedWebhookEndpointSchema: v.GenericSchema<
   secret: NonEmptyTextSchema,
 });
 
-export type StripeDeletedWebhookEndpoint = Pick<
-  Stripe.DeletedWebhookEndpoint,
-  "deleted" | "id"
->;
+export type StripeDeletedWebhookEndpoint = StripeResource & {
+  /**
+   * @unread-fields schema-driven: StripeDeletedWebhookEndpointSchema requires
+   * deleted: true on delete responses.
+   */
+  deleted: true;
+};
 
 export const StripeDeletedWebhookEndpointSchema: v.GenericSchema<
   unknown,
@@ -264,9 +253,9 @@ export type StripeWebhookEndpointList = v.InferOutput<
 
 export type StripeErrorFields = {
   error: {
-    code?: Stripe.StripeRawError["code"];
-    message: NonNullable<Stripe.StripeRawError["message"]>;
-    type?: Stripe.StripeRawError["type"];
+    code?: string | undefined;
+    message: string;
+    type?: string | undefined;
   };
 };
 
@@ -275,16 +264,8 @@ export const StripeErrorBodySchema: v.GenericSchema<
   StripeErrorFields
 > = v.object({
   error: v.object({
-    code: v.optional(
-      v.custom<NonNullable<Stripe.StripeRawError["code"]>>(
-        (value) => typeof value === "string",
-      ),
-    ),
+    code: v.optional(v.string()),
     message: NonEmptyTextSchema,
-    type: v.optional(
-      v.custom<NonNullable<Stripe.StripeRawError["type"]>>(
-        (value) => typeof value === "string",
-      ),
-    ),
+    type: v.optional(v.string()),
   }),
 });

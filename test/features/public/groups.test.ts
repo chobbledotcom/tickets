@@ -20,7 +20,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Group } from "#types";
 

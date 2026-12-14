@@ -1,5 +1,5 @@
 // effects: pure
-import { intersect } from "@std/collections";
+import { intersect } from "@std/collections/intersect";
 import type { CartLengthItem } from "#booking/cart-conflicts.ts";
 import { childKindOf, SPAN_RULES } from "#booking/span-rules.ts";
 import type { Holiday } from "#db/holidays.ts";

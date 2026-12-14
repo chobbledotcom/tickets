@@ -1,7 +1,8 @@
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import type { Listing } from "#types";
 

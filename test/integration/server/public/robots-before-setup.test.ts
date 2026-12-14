@@ -7,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { handleRobotsTxt } from "#routes/robots-txt.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv(

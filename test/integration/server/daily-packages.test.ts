@@ -17,11 +17,11 @@ import {
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   expectPackageBookingAccepted,
   submitPackageBooking,
 } from "#test-utils/packages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** A start date comfortably inside every member's booking window. */
 const bookingDate = (): DateString => addDays(testDate(todayInTz("UTC")), 2);
@@ -379,7 +379,9 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
 
   it("a hidden package's day-count error names the package, not the member", async () => {
     const { createFlexPackage } = await import("#test-utils/packages.ts");
-    const { parseFlashCookie } = await import("#test-utils/assertions.ts");
+    const { parseFlashCookie } = await import(
+      "#test-utils/assertions/redirect.ts"
+    );
     const { group } = await createFlexPackage("Hush Kit", "hush-kit");
     await records.groups.update(group.id, { hidePackageListings: true });
 

@@ -8,7 +8,7 @@ import { handleRequest } from "#routes";
 import { bookPaidReservation } from "#test/integration/server/_shared-setup.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   setPublicReservation,
   stubPaidSession,

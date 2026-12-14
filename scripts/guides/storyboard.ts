@@ -9,8 +9,8 @@
  */
 
 import * as v from "valibot";
-import { RequiredTextSchema } from "#shared/rest/field-kinds.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 import { StableIdSchema, type WithReadonlyValues } from "./schema-parts.ts";
 
 const WHOLE_ADDRESS_PATTERN = /^\/(?!.*\{).*$/;

@@ -1,4 +1,5 @@
 // effects: pure
+// @ts-types="./liquid-surface.d.ts"
 import { Liquid } from "liquidjs";
 import { once } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";

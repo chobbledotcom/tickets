@@ -7,6 +7,7 @@
  * wires it to the environment and the format cache.
  */
 
+// @ts-types="./icu-parser-surface.d.ts"
 import {
   isLiteralElement,
   isPluralElement,

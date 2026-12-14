@@ -1,4 +1,4 @@
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import { executeReturningRow } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import {

@@ -8,10 +8,8 @@ import {
   requirePaymentProviderRecovery,
   withValidatedDomain,
 } from "#test/features/admin/settings-domains/support.ts";
-import {
-  expectFlashRedirect,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

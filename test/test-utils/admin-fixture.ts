@@ -1,8 +1,9 @@
 /** The standard admin fixture and the request helpers built on it: one
  * listing, its "John Doe" attendee, and the owner session. */
+
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { AdminTestContext } from "#test-utils/internal.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { getTestSession } from "#test-utils/session.ts";
 
 export const setupAdminTest = async (

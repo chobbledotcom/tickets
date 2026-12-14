@@ -9,8 +9,8 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { getTestSession } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 

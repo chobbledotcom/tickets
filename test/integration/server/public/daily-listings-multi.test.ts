@@ -7,11 +7,9 @@ import {
   ALL_WEEKDAYS,
   createDailyListing,
 } from "#test/integration/server/public/daily-listing.ts";
-import {
-  assertPublicHtml,
-  expectFlash,
-  expectReservedRedirectWithTokens,
-} from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import {
   bookTwoListingsAsTestUser,
   submitMultiTicketForm,

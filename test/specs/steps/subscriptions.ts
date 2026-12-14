@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -26,6 +25,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 type Interval = "week" | "month" | "year";

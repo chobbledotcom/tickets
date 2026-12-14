@@ -1,7 +1,5 @@
-import type Stripe from "stripe";
 import { settingsRead } from "#db/settings/read.ts";
 import { ErrorCode } from "#shared/logger.ts";
-import type { WebhookEvent } from "#shared/payments.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";
 import {
   type ProviderDelivery,
@@ -48,9 +46,6 @@ const stripeSignatureParts = ({
   }
   return { ok: true, signatures, timestamp };
 };
-
-export type StripeWebhookEvent = WebhookEvent &
-  Pick<Stripe.Event, "id" | "type">;
 
 /** Stripe signs `<seconds>.<body>` and sends hex digests in the header. */
 const stripeWebhookScheme: ProviderWebhookScheme = {

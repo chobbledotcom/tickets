@@ -1,4 +1,4 @@
-import { cachedAdminPage } from "#test-utils/assertions.ts";
+import { cachedAdminPage } from "#test-utils/assertions/html.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 /**

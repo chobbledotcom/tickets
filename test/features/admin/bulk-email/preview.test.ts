@@ -11,12 +11,9 @@ import {
   useResend,
 } from "#test/integration/server/bulk-email/helpers.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectFlash,
-  expectFlashRedirect,
-  expectIncludesAll,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 

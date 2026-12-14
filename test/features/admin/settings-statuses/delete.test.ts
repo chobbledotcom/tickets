@@ -17,10 +17,8 @@ import { execute } from "#db/client.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";

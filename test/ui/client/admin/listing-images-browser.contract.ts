@@ -10,9 +10,9 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Page } from "playwright";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";

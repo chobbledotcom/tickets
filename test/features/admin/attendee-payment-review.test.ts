@@ -8,17 +8,14 @@ import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { nowIso } from "#shared/now.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectRedirect,
-  parseFlashCookie,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
 import {
   CLAIM_MIRROR,
   protectedStateOf,
@@ -29,6 +26,7 @@ import {
   storedRecordOf,
 } from "#test-utils/payment-claim.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import {
   createTestManagerSession,
   testCookie,

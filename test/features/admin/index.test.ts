@@ -9,9 +9,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectLoginRedirectWithReturn } from "#test-utils/login-redirect.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   createTestEditorSession,
   getTestSession,

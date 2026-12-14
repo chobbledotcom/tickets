@@ -19,19 +19,17 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  mockMultipartRequest,
   withBunnyStorageStub,
   withCdnRejecting,
   withExpectedError,
   withStorageDisabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv(

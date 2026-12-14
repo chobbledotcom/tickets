@@ -2,7 +2,6 @@
  * copy carries it, and what the owner wrote as code or as a web address
  * beside it. */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -20,6 +19,7 @@ import {
 } from "#test/specs/support/bulk-email.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The message the owner writes when they name a picture: their words, then
  * the reference the editor's dropdown leaves in the box. The words may name

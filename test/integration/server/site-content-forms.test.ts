@@ -3,10 +3,10 @@ import { it } from "@std/testing/bdd";
 import { hasNewsPosts } from "#db/news-posts.ts";
 import { sitePages } from "#db/site-pages.ts";
 import {
-  expectHtmlResponse,
   expectRedirectWithFlash,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

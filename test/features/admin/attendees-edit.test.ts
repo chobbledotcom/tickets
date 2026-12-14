@@ -13,7 +13,10 @@ import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map, pipe } from "#fp";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import { expectErrorFlash, expectFlash } from "#test-utils/assertions.ts";
+import {
+  expectErrorFlash,
+  expectFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";

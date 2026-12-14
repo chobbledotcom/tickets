@@ -4,7 +4,11 @@
  * `record-contract.ts` re-exports every type declared here.
  */
 
-import type { DecodedRowOf, NewRowOf, TableWithId } from "#db/select/tables.ts";
+import type {
+  DecodedRowOf,
+  RequiredFieldsOf,
+  TableWithId,
+} from "#db/select/tables.ts";
 
 /** The stored shapes one record declaration names. A record that omits a
  * read shape reads its write row.
@@ -75,20 +79,15 @@ type Agree<A, B> = [Pick<A, SharedKeys<A, B>>] extends [
     : false
   : false;
 
-/** The keys that a value of `T` must hold. */
-type RequiredKeys<T> = {
-  [Key in keyof T]-?: Record<never, never> extends Pick<T, Key> ? never : Key;
-}[keyof T];
-
-/** The tables that a generated write of this record can change. The decoded
- * row of such a table agrees with the row of the record on each shared
- * column. The row of the record holds each column that a new row must give.
- * A record's row can hold values that its reads add, and leave out columns
- * that the table fills. */
-export type RecordTableOf<Shape extends RecordShape> = {
-  [Name in TableWithId]: Agree<DecodedRowOf<Name>, RowOf<Shape>> extends true
-    ? RequiredKeys<NewRowOf<Name>> extends keyof RowOf<Shape>
-      ? Name
-      : never
-    : never;
-}[TableWithId];
+/** Whether `Name` can back a generated write of `Shape`. Its decoded row
+ * agrees with the record's row on each shared column, and the record's row
+ * holds each column that a new row must give. A record's row can hold values
+ * that its reads add, and leave out columns that the table fills. */
+export type TableFitsRecord<
+  Name extends TableWithId,
+  Shape extends RecordShape,
+> = Name extends TableWithId
+  ? RequiredFieldsOf<Name> extends keyof RowOf<Shape>
+    ? Agree<DecodedRowOf<Name>, RowOf<Shape>>
+    : false
+  : false;

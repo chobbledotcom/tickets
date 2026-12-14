@@ -5,7 +5,7 @@ import { handleRequest } from "#routes";
 import {
   expectFlash,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 /**

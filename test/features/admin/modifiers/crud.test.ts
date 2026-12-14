@@ -6,13 +6,10 @@ import { handleRequest } from "#routes";
 import { toMinorUnits } from "#shared/currency.ts";
 import { MAX_PERCENT_CHARGE } from "#shared/price-modifier.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
-import {
-  expectHtmlResponse,
-  expectStatus,
-  followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,

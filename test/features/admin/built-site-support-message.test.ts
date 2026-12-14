@@ -8,11 +8,9 @@ import {
   supportMessageApi,
 } from "#shared/site-support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-  followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { withEnv } from "#test-utils/env.ts";

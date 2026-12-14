@@ -6,8 +6,8 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   expectBookedExactlyOnce,
   stageSignedSumupCheckout,

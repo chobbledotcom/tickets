@@ -10,8 +10,8 @@ import { handleRequest } from "#routes";
 import {
   expectFlash,
   expectFlashError,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { groupOverrideRows } from "#test-utils/db-helpers/group-prices.ts";
 import {
@@ -22,7 +22,7 @@ import {
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { groupScopedAddOn } from "#test-utils/listing-parents/helpers.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, getTestSession } from "#test-utils/session.ts";
 
 /** The confirmed removal post: the typed group name plus the hidden ids. */

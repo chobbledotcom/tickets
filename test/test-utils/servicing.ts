@@ -30,10 +30,11 @@ import { getAllListings } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { nowMs } from "#shared/now.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { getTestSession, withTestSession } from "#test-utils/session.ts";
 import type { Attendee, Listing, ListingWithCount } from "#types";
 

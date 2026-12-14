@@ -1,6 +1,6 @@
 // test-groups: run-alone
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { once } from "#fp";

@@ -15,14 +15,11 @@ import {
   settingsHandler,
 } from "#routes/admin/settings/helpers.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import {
-  expectFlash,
-  expectRedirect,
-  redirectFormId,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect, redirectFormId } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { type MockOf, mockFn } from "#test-utils/mock-fn.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import {
   makeMockErrorPage,

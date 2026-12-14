@@ -20,13 +20,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeeKindsByIds } from "#db/attendees/queries.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   createServicingHold,
   expectServicingLink,

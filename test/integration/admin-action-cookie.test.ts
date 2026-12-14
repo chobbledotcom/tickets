@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("admin action success cookie", { db: true }, () => {

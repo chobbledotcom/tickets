@@ -7,6 +7,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -15,7 +16,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectLoginRedirectWithReturn } from "#test-utils/login-redirect.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 

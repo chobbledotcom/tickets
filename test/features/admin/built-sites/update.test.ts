@@ -13,7 +13,7 @@ import {
   useLocalStoragePath,
 } from "#test-utils/_shared-site-update.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";

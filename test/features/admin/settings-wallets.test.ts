@@ -2,18 +2,16 @@ import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import {
-  expectFlashRedirect,
-  expectHtml,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   configureGoogleWallet,
   setGoogleWalletEnvVars,
 } from "#test-utils/google-wallet.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {

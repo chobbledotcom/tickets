@@ -12,17 +12,14 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
-import { expectApiError, expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectApiError } from "#test-utils/assertions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
-import {
-  cdnOkResponse,
-  mockMultipartRequest,
-  mockRequest,
-  withBunnyStorageStub,
-} from "#test-utils/mocks.ts";
+import { cdnOkResponse, withBunnyStorageStub } from "#test-utils/mocks.ts";
+import { mockMultipartRequest, mockRequest } from "#test-utils/request.ts";
 import { apiRequest, testCookie } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
 import type { Image } from "#types";

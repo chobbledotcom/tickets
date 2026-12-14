@@ -9,8 +9,11 @@
  * exist before (deleted on restore).
  */
 
-import { Window } from "happy-dom";
+// @ts-types="./happy-dom-surface.d.ts"
+import { HTMLButtonElement, HTMLElement, Window } from "happy-dom";
 import { requireValue } from "#shared/required-value.ts";
+
+export { HTMLButtonElement, HTMLElement, Window };
 
 export interface GlobalStash {
   restore: () => void;

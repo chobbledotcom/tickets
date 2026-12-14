@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
@@ -11,6 +10,7 @@ import {
   runScheduledMaintenance,
 } from "#test/specs/support/retention.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
   "an old finished SumUp checkout, an equally old one still waiting to hear, and a recent finished one",

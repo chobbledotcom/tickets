@@ -4,7 +4,6 @@ import { handleRequest } from "#routes";
 import { assertJson } from "#test-utils/assertions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
 import {
   insertModifier,
   linkModifierGroup,
@@ -13,6 +12,7 @@ import {
   patchModifier,
 } from "#test-utils/modifiers.ts";
 import { postChildren } from "#test-utils/parents.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { apiRequest, getTestSession } from "#test-utils/session.ts";
 
 type TestListing = Awaited<ReturnType<typeof createTestListing>>;

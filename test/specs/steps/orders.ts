@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
@@ -14,6 +13,7 @@ import {
   attendeeLineIndex,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { testDate } from "#test-utils/dates.ts";
 import {
   lineCountFor,

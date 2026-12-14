@@ -3,6 +3,7 @@ import * as v from "valibot";
 import {
   integerAtLeast,
   NonNegativeIntSchema,
+  NonNegativeNumberSchema,
 } from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { NullableStringSchema } from "#shared/validation/string.ts";
@@ -25,8 +26,6 @@ const ActiveSchema = v.pipe(
   v.union([v.boolean(), v.literal(0), v.literal(1)]),
   v.transform((value) => value === true || value === 1),
 );
-
-const TimeoutSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
 
 /** Shared Chobble Tickets group row parsed from monitorList. */
 export interface UptimeKumaGroup {
@@ -72,7 +71,7 @@ const RawMonitorSchema = v.object({
   interval: integerAtLeast(1),
   method: v.string(),
   name: v.string(),
-  timeout: TimeoutSchema,
+  timeout: NonNegativeNumberSchema,
   type: v.literal("http"),
   upsideDown: ActiveSchema,
   url: NullableStringSchema,

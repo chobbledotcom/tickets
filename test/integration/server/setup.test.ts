@@ -16,13 +16,9 @@ import {
   settingsTableExists,
   tableExists,
 } from "#test-utils/migrations.ts";
-import {
-  mockRequest,
-  mockSetupFormRequest,
-  withExpectedError,
-  withMocks,
-} from "#test-utils/mocks.ts";
+import { withExpectedError, withMocks } from "#test-utils/mocks.ts";
 import { recordQueries, wrapDbClient } from "#test-utils/record-queries.ts";
+import { mockRequest, mockSetupFormRequest } from "#test-utils/request.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
 describeWithEnv("server (setup)", { db: true }, () => {

@@ -6,7 +6,8 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {

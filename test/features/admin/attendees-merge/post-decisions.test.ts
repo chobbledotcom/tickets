@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectAnswerConflictMerged,
   submitBookingDecision,

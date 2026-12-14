@@ -1,9 +1,9 @@
-import { Then, When } from "@cucumber/cucumber";
 import {
   addCustomerByHand,
   expectCustomerOnListing,
 } from "#test/specs/support/add-customer.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 When(
   "the organiser adds {string} as a customer for the {word}",

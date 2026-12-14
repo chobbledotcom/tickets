@@ -8,7 +8,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withColdMessages } from "#test-utils/i18n.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { enablePublicApi, enablePublicSite } from "#test-utils/settings.ts";
 

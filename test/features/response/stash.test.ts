@@ -12,7 +12,7 @@ import { FORM_STASH_MAX_BYTES } from "#shared/limits.ts";
 import {
   expectRedirectWithFlash,
   parseFlashCookie,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("redirect form re-fill stash", () => {

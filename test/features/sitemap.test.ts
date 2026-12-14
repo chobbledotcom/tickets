@@ -26,8 +26,8 @@ import {
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
 import { testListingInput } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { soldOutParentInGroup } from "#test-utils/parents.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
 

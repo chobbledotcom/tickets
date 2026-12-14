@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { moveTickets } from "#db/attendees/update.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -18,7 +19,6 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminGet,
   createTestManagerSession,

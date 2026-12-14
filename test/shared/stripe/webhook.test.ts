@@ -55,7 +55,7 @@ describeStripe("stripe", () => {
       await activateStripe(TEST_SECRET, "we_test_ts");
 
       // Create listing with proper signature
-      const listing: stripeWebhook.StripeWebhookEvent = {
+      const listing = {
         data: { object: { id: "cs_test" } },
         id: "evt_ts_test",
         type: "checkout.session.completed",

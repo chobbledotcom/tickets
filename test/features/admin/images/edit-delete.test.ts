@@ -19,10 +19,8 @@ import {
   imageOnListingAndGroup,
   makeImage,
 } from "#test-utils/admin-images.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDeactivatedTestListing,
@@ -30,11 +28,11 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { linkListingImages } from "#test-utils/image-projections.ts";
 import {
-  mockFormRequest,
   withCdnRejecting,
   withStorageDisabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import type { Image } from "#types";
 

@@ -6,10 +6,8 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { renderListingEditError } from "#routes/admin/listings-edit-save.ts";
 import { FormParams } from "#shared/form-data.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

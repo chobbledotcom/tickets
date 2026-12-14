@@ -10,12 +10,8 @@ import type { PaymentReviewChange } from "#payment/row-transitions.ts";
 import { handleRequest } from "#routes";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
 import { paymentsApi } from "#shared/payments.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
-import {
-  mockFormRequest,
-  mockProviderType,
-  withMocks,
-} from "#test-utils/mocks.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { mockProviderType, withMocks } from "#test-utils/mocks.ts";
 import {
   acceptedRefund,
   chargeMoney,
@@ -23,6 +19,7 @@ import {
   foundCharge,
   fullyRefundedMoney,
 } from "#test-utils/payment-state.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
 

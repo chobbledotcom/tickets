@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
@@ -15,6 +14,7 @@ import {
 } from "#test/specs/support/contact-records.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The record page the organiser is looking at. */

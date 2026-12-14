@@ -33,7 +33,6 @@ import {
   useErrorLogSpy,
 } from "#test-utils/debug-log.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { paidSession } from "#test-utils/payment-session.ts";
 import {
   chargeMoney,
@@ -42,6 +41,7 @@ import {
   fullyRefundedMoney,
 } from "#test-utils/payment-state.ts";
 import { refundCompletes, withRefundMock } from "#test-utils/refund-routes.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   webhookEvent,

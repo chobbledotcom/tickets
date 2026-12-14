@@ -6,6 +6,7 @@
  * rides the request scope instead of being threaded through every function.
  */
 
+// @ts-types="./intl-messageformat-surface.d.ts"
 import { IntlMessageFormat } from "intl-messageformat";
 import { lazyRef } from "#fp";
 import {

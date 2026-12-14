@@ -2,7 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
-import { assertAdminHtml, expectHtmlResponse } from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
   generateGoogleTestCreds,
   generateTestCerts,

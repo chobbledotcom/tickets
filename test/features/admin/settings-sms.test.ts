@@ -11,7 +11,7 @@ import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import {
   expectFlash,
   expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

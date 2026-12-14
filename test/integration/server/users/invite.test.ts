@@ -15,15 +15,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
-  expectFlashRedirect,
-  expectHtmlResponse,
   FLASH_TEST_ID,
   flashCookieHeader,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {

@@ -11,10 +11,10 @@ import {
   handleHostSubdomainPost,
 } from "#routes/admin/settings/domains.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 // Bunny stays unconfigured, so a length message here proves the limit runs

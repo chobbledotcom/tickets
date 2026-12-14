@@ -12,14 +12,11 @@ import { sql } from "#db/sql.ts";
 import { resetI18nForTest, t } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
-import {
-  expectHtmlResponse,
-  expectRedirect,
-  followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 const getUnsubscribe = (query = ""): Promise<Response> =>
   handleRequest(mockRequest(`/unsubscribe${query}`));

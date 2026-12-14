@@ -13,7 +13,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { freeTextQuestionsOn } from "#test-utils/db-helpers/question-seeds.ts";
 import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   BLANK_SESSION_METADATA,
   paidSession,
@@ -24,6 +23,7 @@ import {
   withRefundAnswering,
   withSucceedingRefundFor,
 } from "#test-utils/rejected-charge.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   expectBookedExactlyOnce,
   stageReleasedSumupCheckout,

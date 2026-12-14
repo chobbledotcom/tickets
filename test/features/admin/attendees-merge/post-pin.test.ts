@@ -6,7 +6,7 @@ import { updateAttendeePII } from "#db/attendees/update.ts";
 import { queryOne } from "#db/client.ts";
 import { contactHash, forgetContact } from "#db/contact-preferences.ts";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { mergePair, submitMerge } from "#test-utils/attendees/merge.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
