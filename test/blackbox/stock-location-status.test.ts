@@ -286,19 +286,13 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       );
 
       using _removed = removeBeforeWrite(id);
-      const sent = await app.target(
-        new Request(`http://localhost${path}/status`, {
-          body: new URLSearchParams({
-            csrfToken,
-            event: "quarantine",
-            revision: String(revision),
-          }),
-          headers: { cookie: app.cookieHeader(), host: "localhost" },
-          method: "POST",
-        }),
-      );
+      const sent = await app.postRaw(`${path}/status`, {
+        csrfToken,
+        event: "quarantine",
+        revision: String(revision),
+      });
       expect(sent.status).toBe(404);
-      expect(await sent.text()).toContain(t("public.not_found.heading"));
+      expect(sent.html).toContain(t("public.not_found.heading"));
       expect(await listed(api)).toEqual([]);
     });
 

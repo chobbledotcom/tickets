@@ -7,8 +7,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import { csrfTokenOrNull } from "#scripts/preview/site-client.ts";
+import { createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { formToken } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
 import { moveLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -224,31 +225,19 @@ describeWithEnv(
         });
         const freeImageId = (freeUpload.body as { image: { id: number } }).image
           .id;
-        const editorCsrf =
-          csrfTokenOrNull(
-            (await editor.get(`/admin/images/${freeImageId}/edit`)).html,
-          ) ?? "";
-        expect(editorCsrf).not.toBe("");
-        const editorPut = (payload: object) =>
-          editor.target(
-            new Request(`http://localhost/api/admin/images/${freeImageId}`, {
-              body: JSON.stringify(payload),
-              headers: {
-                "content-type": "application/json",
-                cookie: editor.cookieHeader(),
-                origin: "http://localhost",
-                "x-csrf-token": editorCsrf,
-              },
-              method: "PUT",
-            }),
-          );
-        const editorApiAttach = await editorPut({
-          items: [{ item_id: tent.id, item_type: "stock_item" }],
+        const editorApi = createSessionApi(
+          editor.target,
+          editor.cookieHeader(),
+          await formToken(editor, `/admin/images/${freeImageId}/edit`),
+        );
+        const editorApiAttach = await editorApi.put(
+          `/api/admin/images/${freeImageId}`,
+          { items: [{ item_id: tent.id, item_type: "stock_item" }] },
+        );
+        expect(editorApiAttach).toEqual({
+          body: { error: t("images.warehouse_target_gated") },
+          status: 403,
         });
-        expect(editorApiAttach.status).toBe(403);
-        expect(
-          ((await editorApiAttach.json()) as { error: string }).error,
-        ).toBe(t("images.warehouse_target_gated"));
         expect(
           (
             (await room.api.get(`/api/admin/images/${freeImageId}`)).body as {
@@ -257,9 +246,13 @@ describeWithEnv(
           ).image.items,
         ).toEqual([]);
         // Same PUT without warehouse target succeeds for editor; owner can attach stock_item.
-        expect((await editorPut({ name: "Free photo renamed" })).status).toBe(
-          200,
-        );
+        expect(
+          (
+            await editorApi.put(`/api/admin/images/${freeImageId}`, {
+              name: "Free photo renamed",
+            })
+          ).status,
+        ).toBe(200);
         expect(
           (
             await room.api.put(`/api/admin/images/${freeImageId}`, {

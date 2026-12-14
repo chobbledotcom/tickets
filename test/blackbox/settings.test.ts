@@ -1,8 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { createApp } from "#test/blackbox/driver.ts";
 import {
   boxText,
   boxTicked,
+  formToken,
   inputsNamed,
   redirectOf,
 } from "#test/blackbox/settings.ts";
@@ -55,4 +57,16 @@ it("a page with no box, or with two, fails loudly", () => {
   expect(() =>
     boxTicked('<input name="on"><input checked name="on">', "on"),
   ).toThrow(message);
+});
+
+it("reads a form CSRF token from the default settings page or a named path", async () => {
+  const app = createApp((request) =>
+    Promise.resolve(
+      new Response(
+        `<input name="csrfToken" type="hidden" value="tok:${new URL(request.url).pathname}">`,
+      ),
+    ),
+  );
+  expect(await formToken(app)).toBe("tok:/admin/settings/payment");
+  expect(await formToken(app, "/admin/")).toBe("tok:/admin/");
 });

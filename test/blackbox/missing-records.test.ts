@@ -10,6 +10,7 @@ import { t } from "#i18n";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import { formToken } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const MISSING_ID = "999999";
@@ -47,14 +48,6 @@ const recordRoutes = Object.values(ADMIN_SURFACE.destinations).filter(
 const missingPath = (pattern: string): string =>
   pattern.replaceAll(/:\w+/g, MISSING_ID);
 
-/** The token from a form that the owner's settings page offers. */
-const formToken = async (app: App): Promise<string> => {
-  const { html } = await app.get("/admin/settings/payment");
-  const token = html.match(/name="csrfToken" type="hidden" value="([^"]+)"/);
-  if (token?.[1] === undefined) throw new Error("The page has no form token.");
-  return token[1];
-};
-
 /** The owner, with every feature turned on, so that each record route
  * looks up its record instead of answering for a feature that is off. */
 const loggedIn = async (): Promise<App> => {
@@ -70,28 +63,6 @@ const loggedIn = async (): Promise<App> => {
     );
   }
   return app;
-};
-
-/** The status of a form that the owner sends to `path` with a good token. */
-const sendForm = async (
-  app: App,
-  path: string,
-  token: string,
-): Promise<number> => {
-  const response = await inProcess(
-    new Request(`http://localhost${path}`, {
-      body: new URLSearchParams({ csrfToken: token }).toString(),
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        cookie: app.cookieHeader(),
-        host: "localhost",
-        origin: "http://localhost",
-      },
-      method: "POST",
-    }),
-  );
-  await response.body?.cancel();
-  return response.status;
 };
 
 describeWithEnv("a record that does not exist", { db: true }, () => {
@@ -116,11 +87,9 @@ describeWithEnv("a record that does not exist", { db: true }, () => {
     const token = await formToken(app);
     const wrong: string[] = [];
     for (const destination of recordRoutes) {
-      const status = await sendForm(
-        app,
-        missingPath(destination.pattern),
-        token,
-      );
+      const { status } = await app.postRaw(missingPath(destination.pattern), {
+        csrfToken: token,
+      });
       const expected = JSON_IDS.has(destination.id)
         ? 400
         : FIELDS_FIRST_IDS.has(destination.id)

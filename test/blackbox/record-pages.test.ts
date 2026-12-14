@@ -1,8 +1,15 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { createApi } from "#test/blackbox/api.ts";
 import { createApp } from "#test/blackbox/driver.ts";
 import { labelsOfKind } from "#test/blackbox/record-labels-faces.ts";
-import { errorOn, fieldsetsOf, listRows } from "#test/blackbox/record-pages.ts";
+import {
+  errorOn,
+  expectRefusedApiWrites,
+  expectRefusedForm,
+  fieldsetsOf,
+  listRows,
+} from "#test/blackbox/record-pages.ts";
 import { idOf } from "#test/blackbox/redirects.ts";
 
 describe("the records a page shows", () => {
@@ -63,5 +70,57 @@ describe("the records a page shows", () => {
       ["Tent", "3 m3"],
       ["Pegs", "1 L"],
     ]);
+  });
+
+  it("checks refused form submissions with preserved values and optional extra text", async () => {
+    const app = createApp((request) =>
+      Promise.resolve(
+        request.method === "GET"
+          ? new Response(
+              '<form method="POST" action="/items"><input name="name"><input name="code"></form>',
+            )
+          : new Response(
+              '<div class="error">Name is required</div><p>Existing row</p><input name="name" value=""><input name="code" value="A1">',
+              { status: 400 },
+            ),
+      ),
+    );
+    await expectRefusedForm(
+      app,
+      "/items",
+      { code: "A1", name: "" },
+      "Name is required",
+    );
+    await expectRefusedForm(
+      app,
+      "/items/new",
+      { code: "A1" },
+      "Name is required",
+      { action: "/items", alsoContains: "Existing row" },
+    );
+  });
+
+  it("checks refused API writes for both POST and PUT, with and without an unchanged GET check", async () => {
+    const api = createApi(
+      (request) =>
+        Promise.resolve(
+          request.method === "GET"
+            ? new Response('{"item":{"id":1,"name":"Kept"}}', { status: 200 })
+            : new Response(`{"error":"Bad ${request.method}"}`, {
+                status: 400,
+              }),
+        ),
+      "k1",
+    );
+    await expectRefusedApiWrites(api, "POST", "/items", [
+      [{ name: "" }, "Bad POST"],
+    ]);
+    await expectRefusedApiWrites(
+      api,
+      "PUT",
+      "/items/1",
+      [[{ name: "" }, "Bad PUT"]],
+      "/items/1",
+    );
   });
 });
