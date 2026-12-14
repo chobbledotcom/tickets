@@ -6,6 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
   addGroup,
   addListing,
@@ -21,7 +22,6 @@ import {
 import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
-  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

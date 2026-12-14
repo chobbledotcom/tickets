@@ -10,6 +10,7 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
   addGroup,
   addListing,
@@ -20,7 +21,6 @@ import { formToken } from "#test/blackbox/settings.ts";
 import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
-  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

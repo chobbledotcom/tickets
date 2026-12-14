@@ -1,7 +1,38 @@
+import type { TransactionMode } from "@libsql/client";
+import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
+import { withEnv } from "#test-utils/env.ts";
 
 type PoisonedWrite = (body: () => Promise<void>) => Promise<void>;
 type SqlStatement = { sql: string };
+export type RecordedBatch = {
+  mode: TransactionMode | undefined;
+  sqls: string[];
+};
+
+/** Run `body` with `DB_URL` pointed at a primary host while recording every
+ *  `db.batch` call's transaction mode and SQL strings. */
+export const recordPrimaryBatches = async (
+  body: () => Promise<void>,
+): Promise<RecordedBatch[]> => {
+  const realBatch = getDb().batch.bind(getDb());
+  const calls: RecordedBatch[] = [];
+  using _env = withEnv({ DB_URL: "http://primary.example" });
+  using _batchStub = stub(
+    getDb(),
+    "batch",
+    (statements: unknown, mode?: TransactionMode) => {
+      // single-assignment-ignore: test spy records intercepted batch calls
+      calls.push({
+        mode,
+        sqls: (statements as SqlStatement[]).map(({ sql }) => sql),
+      });
+      return realBatch(statements as never, mode);
+    },
+  );
+  await body();
+  return calls;
+};
 type RunPoisonedBatch = <Result>(
   statements: SqlStatement[],
   delegate: () => Promise<Result>,

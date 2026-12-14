@@ -256,4 +256,8 @@ it("writeRequiredText reads the supplied or stored text", () => {
     error: "name cannot be empty",
     ok: false,
   });
+  expect(writeRequiredText("name", undefined, "")).toEqual({
+    error: "name cannot be empty",
+    ok: false,
+  });
 });

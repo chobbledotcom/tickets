@@ -5,7 +5,7 @@
 
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
-import { map } from "#fp";
+import { map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { answerTextForm } from "#routes/admin/settings/questions/forms.ts";
@@ -56,7 +56,7 @@ const questionListingsFor =
   (listingNames: Map<number, string[]>, totalListings: number) =>
   (question: QuestionWithAnswers): { count: number; title: string } =>
     questionListings({
-      listingNames: listingNames.get(question.id) ?? [],
+      listingNames: requiredMapValue(listingNames, question.id),
       question,
       totalListings,
     });
@@ -64,9 +64,9 @@ const questionListingsFor =
 export const adminQuestionsPage = (
   questions: QuestionWithAnswers[],
   session: AdminSession,
-  error?: string,
-  listingNames: Map<number, string[]> = new Map(),
-  totalListings = 0,
+  error: string | undefined,
+  listingNames: Map<number, string[]>,
+  totalListings: number,
 ): string =>
   reorderableListPage({
     columns: [

@@ -63,6 +63,15 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
 
       await room.app.submit("/admin/features/attributes", { enabled: "true" });
 
+      // Manager on empty attributes tab sees empty message without Create/Manage links.
+      const manager = createApp(inProcess, await createTestManagerSession());
+      const mgrEmptyTab = await manager.get(
+        `/admin/stock/items/${tent.id}/attributes`,
+      );
+      expect(mgrEmptyTab.html).toContain("No attributes created yet.");
+      expect(mgrEmptyTab.html).not.toContain("Create attributes");
+      expect(mgrEmptyTab.html).not.toContain('href="/admin/attributes"');
+
       // Create one attribute per scope: listing, stock, location, all.
       const makeAttr = async (name: string, scope: string, opt: string) => {
         const created = await room.api.post("/api/admin/attributes", {
@@ -87,6 +96,46 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       const locAttr = await makeAttr("Climate", "location", "Dry");
       const allAttr = await makeAttr("Priority", "all", "High");
 
+      // Empty usage states on stock- and location-scoped attribute and option pages.
+      expectIncludesAll(
+        (await room.app.get(`/admin/attributes/${stockAttr.id}`)).html,
+        [
+          '<th class="col-quantity">Stock items</th>',
+          "No stock items have this attribute set yet.",
+        ],
+      );
+      expectIncludesAll(
+        (
+          await room.app.get(
+            `/admin/attributes/${stockAttr.id}/options/${stockAttr.optionId}/edit`,
+          )
+        ).html,
+        [
+          "Stock items using this option",
+          "Set on 0 stock items.",
+          "No stock items have this option set yet.",
+        ],
+      );
+      expectIncludesAll(
+        (await room.app.get(`/admin/attributes/${locAttr.id}`)).html,
+        [
+          '<th class="col-quantity">Locations</th>',
+          "No locations have this attribute set yet.",
+        ],
+      );
+      expectIncludesAll(
+        (
+          await room.app.get(
+            `/admin/attributes/${locAttr.id}/options/${locAttr.optionId}/edit`,
+          )
+        ).html,
+        [
+          "Locations using this option",
+          "Set on 0 locations.",
+          "No locations have this option set yet.",
+        ],
+      );
+
       // Item Attributes tab offers stock + all only; owner sees Manage attributes.
       const itemAttrPage = await room.app.get(
         `/admin/stock/items/${tent.id}/attributes`,
@@ -96,13 +145,13 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         "Mains",
         "Priority",
         "High",
+        '<input name="revision" type="hidden" value="',
         t("attributes.listing.manage"),
       ]);
       expect(itemAttrPage.html).not.toContain("Difficulty");
       expect(itemAttrPage.html).not.toContain("Climate");
 
       // Manager can save stock attributes and does NOT see the owner-only Manage link.
-      const manager = createApp(inProcess, await createTestManagerSession());
       const mgrItemAttrPage = await manager.get(
         `/admin/stock/items/${tent.id}/attributes`,
       );
@@ -190,6 +239,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       );
       expectIncludesAll(stockAttrDetail.html, [
         t("attributes.stock_items.heading"),
+        "<th>Stock item</th>",
         `href="/admin/stock/items/${tent.id}"`,
         "TENT-01 — Tent renamed",
         "<td>Mains</td>",
@@ -199,9 +249,30 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       );
       expectIncludesAll(stockOptEdit.html, [
         t("attributes.edit_option.stock_items_heading"),
+        "<th>Stock item</th>",
         "Set on 1 stock item.",
         "TENT-01 — Tent renamed",
       ]);
+      expectIncludesAll(
+        (await room.app.get(`/admin/attributes/${locAttr.id}`)).html,
+        [
+          "<th>Location</th>",
+          `href="/admin/stock/locations/${createdLocWithAttr.id}"`,
+        ],
+      );
+      expectIncludesAll(
+        (
+          await room.app.get(
+            `/admin/attributes/${locAttr.id}/options/${locAttr.optionId}/edit`,
+          )
+        ).html,
+        [
+          "Locations using this option",
+          "<th>Location</th>",
+          "Set on 2 locations.",
+          `href="/admin/stock/locations/${createdLocWithAttr.id}"`,
+        ],
+      );
 
       const allAttrDetail = await room.app.get(
         `/admin/attributes/${allAttr.id}`,
@@ -255,6 +326,11 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         expect(
           (await moveLocation(room.api, loc.id, "retire", revision)).status,
         ).toBe(200);
+        if (loc.id === createdLocWithAttr.id) {
+          expect(
+            (await room.app.get(`/admin/attributes/${locAttr.id}`)).html,
+          ).toContain(`class="muted" href="/admin/stock/locations/${loc.id}"`);
+        }
         // single-assignment-ignore: the API client sends a DELETE request
         const deleted = await room.api.delete(
           `/api/admin/stock-locations/${loc.id}`,
@@ -274,6 +350,9 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         t("attributes.stock_locations.heading"),
       );
       const locAttrOff = await room.app.get(`/admin/attributes/${locAttr.id}`);
+      expect(locAttrOff.html).toContain(
+        '<th class="col-quantity">Records</th>',
+      );
       expect(locAttrOff.html).not.toContain(
         t("attributes.stock_locations.heading"),
       );
