@@ -5,6 +5,7 @@ import { addDays } from "#shared/dates.ts";
 import type { Fields } from "#test/blackbox/driver.ts";
 import { addedThrough } from "#test/blackbox/seed.ts";
 import { boxText, followed } from "#test/blackbox/settings.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   ALLOC_TRANSITION_HTML,
   deliveryRoom,
@@ -14,7 +15,6 @@ import {
   SHEET,
   today,
 } from "#test/blackbox/stock-allocations.ts";
-import { LIST } from "#test/blackbox/stock-items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

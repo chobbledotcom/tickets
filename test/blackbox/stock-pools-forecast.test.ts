@@ -11,11 +11,19 @@ import {
   checkOut,
   deliverPayment,
   useCardShop,
-} from "#test/blackbox/card-shop.ts";
+} from "#test/blackbox/bookings/card-shop.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows, recordForms } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { loggedIn, redirectOf } from "#test/blackbox/settings.ts";
+import {
+  addItem,
+  changeItem,
+  itemBody,
+  PATH,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
+import { addLocation, openWarehouse } from "#test/blackbox/stock/locations.ts";
 import {
   addPool,
   allocations,
@@ -29,14 +37,6 @@ import {
   today,
   wireAnswer,
 } from "#test/blackbox/stock-allocations.ts";
-import {
-  addItem,
-  changeItem,
-  itemBody,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock-items.ts";
-import { addLocation, openWarehouse } from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

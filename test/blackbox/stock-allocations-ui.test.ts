@@ -7,6 +7,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addedThrough, addListing, openApi } from "#test/blackbox/seed.ts";
 import { boxText, followed, loggedIn } from "#test/blackbox/settings.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   addPool,
   deliveryRoom,
@@ -18,7 +19,6 @@ import {
   SUN,
   today,
 } from "#test/blackbox/stock-allocations.ts";
-import { LIST } from "#test/blackbox/stock-items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";

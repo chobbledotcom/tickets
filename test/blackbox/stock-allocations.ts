@@ -40,8 +40,8 @@ import {
   type Row,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock-items.ts";
-import { listedRows } from "#test/blackbox/stock-locations.ts";
+} from "#test/blackbox/stock/items.ts";
+import { listedRows } from "#test/blackbox/stock/locations.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 import { selectForm } from "#test-utils/test-browser/pressing.ts";
 

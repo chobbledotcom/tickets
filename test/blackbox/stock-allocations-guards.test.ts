@@ -4,14 +4,14 @@ import * as v from "valibot";
 import { WarehouseInspectResponseSchema } from "#shared/admin-api-stock.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { addPool, hire, SAT, SUN } from "#test/blackbox/stock-allocations.ts";
 import {
   changeItem,
   moveItem,
   PATH,
   savedItem,
-} from "#test/blackbox/stock-items.ts";
-import { addLocation, refusalOf } from "#test/blackbox/stock-locations.ts";
+} from "#test/blackbox/stock/items.ts";
+import { addLocation, refusalOf } from "#test/blackbox/stock/locations.ts";
+import { addPool, hire, SAT, SUN } from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 

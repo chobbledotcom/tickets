@@ -5,6 +5,12 @@ import { t } from "#i18n";
 import type { StockPoolRow } from "#shared/stock/pools.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import { followed, redirectOf } from "#test/blackbox/settings.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
+import {
+  openWarehouse,
+  raced,
+  refusalOf,
+} from "#test/blackbox/stock/locations.ts";
 import {
   ALLOC_PATH,
   addPool,
@@ -16,12 +22,6 @@ import {
   POOLS_PATH,
   SAT,
 } from "#test/blackbox/stock-allocations.ts";
-import { LIST } from "#test/blackbox/stock-items.ts";
-import {
-  openWarehouse,
-  raced,
-  refusalOf,
-} from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";

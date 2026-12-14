@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { raced, refusalOf } from "#test/blackbox/stock/locations.ts";
 import {
   ALLOC_PATH,
   hire,
   SAT,
   SUN,
 } from "#test/blackbox/stock-allocations.ts";
-import { raced, refusalOf } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
 
