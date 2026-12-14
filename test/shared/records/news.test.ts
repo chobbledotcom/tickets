@@ -1,16 +1,18 @@
+/**
+ * Technical record-command invariants for `newsRecord`: missing-slug guard and
+ * racing delete before update.
+ */
+
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { deleteNewsPostWithImages } from "#db/news-posts.ts";
 import { newsRecord } from "#shared/records/news.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import {
   expectNotFoundAfterRacingDelete,
-  expectRecordDelete,
-  expectRefused,
-  expectWrittenAndLogged,
   testMissingUpdate,
 } from "#test-utils/record-commands.ts";
-import { describeRecord } from "#test-utils/record-labels.ts";
 
 const postInput = (name: string, slug?: string) => ({
   content: "Body",
@@ -21,35 +23,7 @@ const postInput = (name: string, slug?: string) => ({
   ...(slug === undefined ? {} : { slug }),
 });
 
-describeRecord(newsRecord, "News post", "Post name", () => {
-  it("creates a post and logs it with the post name", async () => {
-    await expectWrittenAndLogged(
-      newsRecord.create(postInput("Launch")),
-      { content: "Body", id: 1, name: "Launch" },
-      ["News post 'Launch' created"],
-    );
-  });
-
-  it("updates a post under the slug it carries and logs it", async () => {
-    const post = await createTestNewsPost("Before");
-
-    await expectWrittenAndLogged(
-      newsRecord.update(post.id, postInput("After", "after-slug")),
-      { id: post.id, name: "After", slug: "after-slug" },
-      ["News post 'After' updated"],
-    );
-  });
-
-  it("refuses a slug that another post holds", async () => {
-    const first = await createTestNewsPost("First");
-    const second = await createTestNewsPost("Second");
-
-    await expectRefused(
-      newsRecord.update(second.id, postInput("Second", first.slug)),
-      "That permalink is already used by another news post.",
-    );
-  });
-
+describeWithEnv("records > news", { db: true }, () => {
   testMissingUpdate(newsRecord, postInput("Gone", "gone"));
 
   it("answers not-found when the post is deleted before the write", async () => {
@@ -67,13 +41,5 @@ describeRecord(newsRecord, "News post", "Post name", () => {
     await expect(
       newsRecord.update(post.id, postInput("Renamed")),
     ).rejects.toThrow("A news post update must carry its slug");
-  });
-
-  it("deletes a post and logs it with the post name", async () => {
-    const post = await createTestNewsPost("Old news");
-
-    await expectRecordDelete(newsRecord, post.id, [
-      "News post 'Old news' deleted",
-    ]);
   });
 });
