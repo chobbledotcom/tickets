@@ -3,50 +3,35 @@
  * pages are.
  */
 
-import { assert } from "@std/assert";
 import {
   PREVIEW_GROUP,
   PREVIEW_LISTING,
   PREVIEW_PAGE,
-  PREVIEW_REVIEW,
 } from "#scripts/preview/fixtures.ts";
-import type { Api } from "#test/blackbox/api.ts";
-import type { Pages, Shop } from "#test/blackbox/record-labels-faces.ts";
+import type { Pages } from "#test/blackbox/record-labels-faces.ts";
 import {
-  addedThrough,
   addGroup,
   addImage,
   addListing,
-  childId,
-  createdId,
-  openApi,
+  type Shop,
 } from "#test/blackbox/seed.ts";
-
-/** Add a record through the form of its create page, and give its number. */
-const addThroughForm = (
-  { app }: Shop,
-  list: string,
-  fields: Record<string, string>,
-): Promise<number> =>
-  addedThrough(app, list, () => app.submit(`${list}/new`, fields, list));
-
-/** A record that the shop adds through its create page. */
-const formRecord =
-  (base: string, fields: Record<string, string>) =>
-  async (shop: Shop): Promise<Pages> =>
-    under(base, await addThroughForm(shop, base, fields));
-
-/** A record that the shop adds through the API, with a create page. */
-const apiRecord =
-  (base: string, api: string, key: string, body: unknown) =>
-  async (shop: Shop): Promise<Pages> =>
-    under(base, await createdId(shop.api, api, key, body));
-
-/** A record that the shop adds through the API, with no create page. */
-const apiRecordWithoutNew =
-  (base: string, api: string, key: string, body: unknown) =>
-  async (shop: Shop): Promise<Pages> =>
-    underWithoutNew(base, await createdId(shop.api, api, key, body));
+import {
+  addThroughForm,
+  seedAnswer,
+  seedApiKey,
+  seedAttribute,
+  seedAttributeOption,
+  seedHoliday,
+  seedLogisticsAgent,
+  seedModifier,
+  seedNews,
+  seedQuestion,
+  seedRedirect,
+  seedReview,
+  seedSitePage,
+  seedStatus,
+  seedUser,
+} from "#test/blackbox/shop-subjects.ts";
 
 /** The pages of a record with a create page and an Actions tab. */
 const under = (base: string, id: number): Pages => ({
@@ -63,50 +48,37 @@ const underWithoutNew = (base: string, id: number): Pages => ({
   list: base,
 });
 
-const makeAttribute = (api: Api): Promise<number> =>
-  createdId(api, "/api/admin/attributes", "attribute", { name: "Size" });
-
-const makeQuestion = (api: Api): Promise<number> =>
-  createdId(api, "/api/admin/questions", "question", {
-    display_type: "radio",
-    text: "Diet?",
-  });
-
 /** How the shop makes each record, and where its pages are. */
 export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
   answer: async ({ api }) => {
-    const question = await makeQuestion(api);
-    const path = `/api/admin/questions/${question}/answers`;
-    const answer = await childId(api, path, "question", "answers", {
-      text: "Vegan",
-    });
+    const question = await seedQuestion(api, "Diet?");
+    const answer = await seedAnswer(api, question, "Vegan");
     return { delete: `/admin/questions/${question}/answers/${answer}/delete` };
   },
-  apiKey: async ({ app }) => {
-    const id = await addedThrough(app, "/admin/api-keys", () =>
-      openApi(app, "Robot key"),
-    );
-    return { delete: `/admin/api-keys/${id}/delete`, list: "/admin/api-keys" };
-  },
+  apiKey: async ({ app }) => ({
+    delete: `/admin/api-keys/${await seedApiKey(app, "Robot key")}/delete`,
+    list: "/admin/api-keys",
+  }),
   attribute: async ({ api }) =>
-    under("/admin/attributes", await makeAttribute(api)),
+    under("/admin/attributes", await seedAttribute(api, "Size")),
   attributeOption: async ({ api }) => {
-    const attribute = await makeAttribute(api);
-    const path = `/api/admin/attributes/${attribute}/options`;
-    const option = await childId(api, path, "attribute", "options", {
-      text: "Large",
-    });
+    const attribute = await seedAttribute(api, "Size");
+    const option = await seedAttributeOption(api, attribute, "Large");
     return {
       delete: `/admin/attributes/${attribute}/options/${option}/delete`,
     };
   },
-  builtSite: formRecord("/admin/built-sites", {
-    dbToken: "token",
-    dbUrl: "libsql://demo.example",
-    hostingId: "demo",
-    name: "Demo Shop",
-    siteUrl: "https://demo.example",
-  }),
+  builtSite: async ({ app }) =>
+    under(
+      "/admin/built-sites",
+      await addThroughForm(app, "/admin/built-sites", {
+        dbToken: "token",
+        dbUrl: "libsql://demo.example",
+        hostingId: "demo",
+        name: "Demo Shop",
+        siteUrl: "https://demo.example",
+      }),
+    ),
   emailTemplate: async ({ app }) => {
     const saved = await app.submit(
       "/admin/emails",
@@ -122,16 +94,8 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
   },
   group: async ({ api }) =>
     under("/admin/groups", await addGroup(api, PREVIEW_GROUP.name)),
-  holiday: apiRecordWithoutNew(
-    "/admin/holidays",
-    "/api/admin/holidays",
-    "holiday",
-    {
-      end_date: "2030-12-26",
-      name: "Winter Break",
-      start_date: "2030-12-25",
-    },
-  ),
+  holiday: async ({ api }) =>
+    underWithoutNew("/admin/holidays", await seedHoliday(api, "Winter Break")),
   image: async ({ api }) => {
     const listing = await addListing(api, {
       max_attendees: 5,
@@ -153,66 +117,34 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
       list: "/admin/listings",
     };
   },
-  logisticsAgent: async ({ app }) => {
-    const page = "/admin/logistics";
-    const linkedIds = async (): Promise<Set<number>> => {
-      const html = (await app.get(page)).html;
-      return new Set(
-        [...html.matchAll(/href="\/admin\/logistics\/(\d+)[/"]/g)].map(
-          (found) => Number(found[1]),
-        ),
-      );
-    };
-    const before = await linkedIds();
-    await app.submit(page, { name: "Van Dan" }, "/admin/logistics");
-    const added = [...(await linkedIds())].filter((id) => !before.has(id));
-    assert(added.length === 1, "The Logistics page shows no one new agent.");
-    const id = added[0]!;
-    return {
-      actions: `/admin/logistics/${id}/actions`,
-      delete: `/admin/logistics/${id}/delete`,
-      list: page,
-    };
-  },
-  modifier: formRecord("/admin/modifiers", {
-    calcValue: "10",
-    name: "Early bird",
-  }),
-  news: formRecord("/admin/site/news", { name: "Launch Day" }),
+  logisticsAgent: async ({ app }) =>
+    underWithoutNew(
+      "/admin/logistics",
+      await seedLogisticsAgent(app, "Van Dan"),
+    ),
+  modifier: async ({ app }) =>
+    under("/admin/modifiers", await seedModifier(app, "Early bird")),
+  news: async ({ app }) =>
+    under("/admin/site/news", await seedNews(app, "Launch Day")),
   question: async ({ api }) =>
-    under("/admin/questions", await makeQuestion(api)),
+    under("/admin/questions", await seedQuestion(api, "Diet?")),
   redirect: async ({ api }) => {
-    const id = await createdId(api, "/api/admin/redirects", "redirect", {
-      from_path: "/old-page",
-      to_url: "/new-page",
-    });
+    const id = await seedRedirect(api, "/old-page", "/new-page");
     return {
       delete: `/admin/redirects/${id}/delete`,
       list: "/admin/redirects",
       new: "/admin/redirects/new",
     };
   },
-  review: formRecord("/admin/site/reviews", {
-    date: PREVIEW_REVIEW.date,
-    name: PREVIEW_REVIEW.name,
-    rating: String(PREVIEW_REVIEW.rating),
-    text: PREVIEW_REVIEW.text,
-    url: PREVIEW_REVIEW.url,
-  }),
-  sitePage: apiRecord("/admin/site/pages", "/api/admin/site-pages", "page", {
-    name: PREVIEW_PAGE.name,
-    slug: PREVIEW_PAGE.slug,
-  }),
-  status: apiRecordWithoutNew(
-    "/admin/settings/statuses",
-    "/api/admin/attendee-statuses",
-    "status",
-    {
-      name: "VIP",
-    },
-  ),
-  user: formRecord("/admin/users", {
-    adminLevel: "manager",
-    username: "sam",
-  }),
+  review: async ({ api }) =>
+    under("/admin/site/reviews", await seedReview(api)),
+  sitePage: async ({ api }) =>
+    under(
+      "/admin/site/pages",
+      await seedSitePage(api, PREVIEW_PAGE.name, PREVIEW_PAGE.slug),
+    ),
+  status: async ({ api }) =>
+    underWithoutNew("/admin/settings/statuses", await seedStatus(api, "VIP")),
+  user: async ({ app }) =>
+    under("/admin/users", await seedUser(app, "sam", "manager")),
 };

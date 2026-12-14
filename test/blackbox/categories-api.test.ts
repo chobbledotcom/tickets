@@ -8,9 +8,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { CategoryRowSchema } from "#shared/records/category-body.ts";
-import type { Api } from "#test/blackbox/api.ts";
-import { addTicket, openShop } from "#test/blackbox/categories-support.ts";
+import { type Api, expectJson } from "#test/blackbox/api.ts";
+import { addTicket } from "#test/blackbox/categories-support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
+import { openShop } from "#test/blackbox/seed.ts";
 import {
   PublicCategoryDetailSchema,
   PublicCategorySummarySchema,
@@ -53,15 +54,12 @@ const publicGet = async (
   return { body: await response.json(), status: response.status };
 };
 
-const addCategory = async (api: Api, body: Record<string, unknown>) => {
-  const answer = await api.post(ADMIN_CATEGORIES, body);
-  expect(answer.status).toBe(201);
-  return v.parse(CategoryAnswer, answer.body).category;
-};
+const addCategory = async (api: Api, body: Record<string, unknown>) =>
+  expectJson(await api.post(ADMIN_CATEGORIES, body), 201, CategoryAnswer)
+    .category;
 
 const removeCategory = (api: Api, id: number, confirm_identifier: string) =>
-  // single-assignment-ignore: the API client sends a DELETE request
-  api.delete(`${ADMIN_CATEGORIES}/${id}`, { confirm_identifier });
+  api.del(`${ADMIN_CATEGORIES}/${id}`, { confirm_identifier });
 
 describeWithEnv("categories admin and public JSON API", { db: true }, () => {
   it("creates, lists in tree order, reads, updates, and deletes categories over the admin API", async () => {

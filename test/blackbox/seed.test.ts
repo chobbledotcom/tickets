@@ -27,6 +27,7 @@ const owner = (made: Page, pages: Record<string, string>) => {
     cookieHeader: () => "",
     get: (path) => Promise.resolve(page(200, pages[path] ?? "")),
     logIn: () => Promise.resolve(page(302)),
+    postMultipart: () => Promise.resolve(made),
     postRaw: () => Promise.resolve(made),
     submit: () => Promise.resolve(made),
     submitPage: () => Promise.resolve(made),
@@ -39,7 +40,7 @@ const owner = (made: Page, pages: Record<string, string>) => {
 const answering = (answer: Answer) => {
   const posted: { body: unknown; path: string }[] = [];
   const api: Api = {
-    delete: () => Promise.resolve(answer),
+    del: () => Promise.resolve(answer),
     get: () => Promise.resolve(answer),
     post: (path, body) => {
       posted.push({ body, path });

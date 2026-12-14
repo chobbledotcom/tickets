@@ -184,8 +184,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     // Detaching frees both sides.
     const linkPath = `${PATH}/${amp.id}/accessories/${cables.id}`;
     const detachLink = (body: Record<string, unknown>) =>
-      // single-assignment-ignore: the API client sends a DELETE request
-      room.api.delete(linkPath, body);
+      room.api.del(linkPath, body);
     const confirmed = { confirm_identifier: cables.name };
     for (const body of [{}, { confirm_identifier: amp.name }]) {
       expect((await detachLink(body)).status).toBe(400);
@@ -328,8 +327,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       });
       expect(errorOf(update)).toEqual([404, "Item not found"]);
     }
-    // single-assignment-ignore: the API client sends a DELETE request
-    const detach = await room.api.delete(missingParentLink, {
+    const detach = await room.api.del(missingParentLink, {
       confirm_identifier: mic.name,
     });
     expect(errorOf(detach)).toEqual([404, "Item not found"]);
@@ -354,8 +352,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       errorOf(await moveItem(room.api, mic.id, "retire", mic.revision)),
     ).toEqual(itemRefusal("has_kit_links"));
 
-    // single-assignment-ignore: the API client sends a DELETE request
-    await room.api.delete(`${PATH}/${bag.id}/accessories/${mic.id}`, {
+    await room.api.del(`${PATH}/${bag.id}/accessories/${mic.id}`, {
       confirm_identifier: mic.name,
     });
     expect(

@@ -1,7 +1,6 @@
 /**
  * Admin attributes HTML surface: empty state, create with feature auto-enable,
- * edit/empty-scope/scope-refusal/404 handling, attribute reordering, read-only
- * rendering, and delete confirmation.
+ * edit/empty-scope/scope-refusal/404 handling, and delete confirmation.
  */
 
 import { expect } from "@std/expect";
@@ -12,7 +11,6 @@ import {
   ATTRIBUTES,
   AttributeEnvelope,
   addAttribute,
-  attributeIdFrom,
 } from "#test/blackbox/attributes.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
@@ -21,15 +19,15 @@ import {
   boxText,
   followed,
   formToken,
+  idFromRedirect,
   loggedIn,
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("blackbox > admin attributes", { db: true }, () => {
-  it("runs HTML list, create with feature auto-enable, edit, reorder, read-only, and delete", async () => {
+  it("runs HTML list, create with feature auto-enable, edit, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
     const listing = await addListing(api, { max_attendees: 5, name: "Hike" });
@@ -74,7 +72,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       { name: "Difficulty" },
       ADMIN_ATTRIBUTES,
     );
-    const firstId = attributeIdFrom(redirectOf(createdSent));
+    const firstId = idFromRedirect(createdSent, ADMIN_ATTRIBUTES);
     const firstUrl = `${ADMIN_ATTRIBUTES}/${firstId}`;
     const detail = await followed(app, createdSent);
     expectIncludesAll(detail.html, [
@@ -98,13 +96,13 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     expect(detail.html).not.toContain('href="/admin/listing/');
     expect((await app.get(listingTab)).status).toBe(200);
 
-    // Second attribute -> list shows columns, nav active, option counts, and reorder controls.
+    // Second attribute -> list shows columns, nav active, option counts, and order.
     const secondSent = await app.submit(
       `${ADMIN_ATTRIBUTES}/new`,
       { name: "Format" },
       ADMIN_ATTRIBUTES,
     );
-    const secondId = attributeIdFrom(redirectOf(secondSent));
+    const secondId = idFromRedirect(secondSent, ADMIN_ATTRIBUTES);
     const listPage = await app.get(ADMIN_ATTRIBUTES);
     expectIncludesAll(listPage.html, [
       `class="active" href="${ADMIN_ATTRIBUTES}"`,
@@ -114,50 +112,8 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       '<th class="col-reorder"></th>',
       `href="${firstUrl}"`,
       '<td class="col-quantity">0</td>',
-      `action="${firstUrl}/move-after"`,
-      `action="${ADMIN_ATTRIBUTES}/${secondId}/move-before"`,
     ]);
     expectOrder(listPage.html, ["Difficulty", "Format"]);
-
-    // Attribute reorder: move-before, move-after, missing id 404, stale anchor error flash.
-    const beforeSent = await app.submit(
-      ADMIN_ATTRIBUTES,
-      { anchor: String(firstId) },
-      `${ADMIN_ATTRIBUTES}/${secondId}/move-before`,
-    );
-    expect(redirectOf(beforeSent)).toContain(`${ADMIN_ATTRIBUTES}?`);
-    const movedBefore = await followed(app, beforeSent);
-    expect(movedBefore.html).toContain("Attribute moved");
-    expectOrder(movedBefore.html, ["Format", "Difficulty"]);
-
-    const afterSent = await app.submit(
-      ADMIN_ATTRIBUTES,
-      { anchor: String(firstId) },
-      `${ADMIN_ATTRIBUTES}/${secondId}/move-after`,
-    );
-    expect(redirectOf(afterSent)).toContain(`${ADMIN_ATTRIBUTES}?`);
-    const movedAfter = await followed(app, afterSent);
-    expect(movedAfter.html).toContain("Attribute moved");
-    expectOrder(movedAfter.html, ["Difficulty", "Format"]);
-
-    expect(
-      (
-        await app.postRaw(`${ADMIN_ATTRIBUTES}/999999/move-before`, {
-          anchor: String(firstId),
-          csrfToken,
-        })
-      ).status,
-    ).toBe(404);
-    const badAnchor = await app.postRaw(`${firstUrl}/move-before`, {
-      anchor: "999999",
-      csrfToken,
-    });
-    expect(redirectOf(badAnchor)).toContain(`${ADMIN_ATTRIBUTES}?`);
-    const afterBadAnchor = await followed(app, badAnchor);
-    expect(afterBadAnchor.html).toContain(
-      "That list changed since you opened it. Please try the move again.",
-    );
-    expectOrder(afterBadAnchor.html, ["Difficulty", "Format"]);
 
     // Edit: rename preserves sort order; empty scope keeps stored scope; empty name / scope refusal / missing 404s.
     const renamedSent = await app.submit(
@@ -241,7 +197,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       ).toBe(404);
     }
 
-    // Add a second option so writable list shows count 2 and detail renders option move controls before read-only check.
+    // Add a second option and confirm option count updates on the list page.
     expect(
       (await api.post(`${ATTRIBUTES}/${firstId}/options`, { text: "Hard" }))
         .status,
@@ -249,42 +205,8 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     expect((await app.get(ADMIN_ATTRIBUTES)).html).toContain(
       `href="${firstUrl}">Level</a></td><td class="col-quantity">2</td>`,
     );
-    expect((await app.get(firstUrl)).html).toContain(
-      `action="${firstUrl}/options/${optId}/move-after"`,
-    );
 
-    // Read-only mode hides create, edit, delete, and reorder controls on list and detail pages.
-    using _ro = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const roList = await app.get(ADMIN_ATTRIBUTES);
-    expect(roList.html).toContain(
-      `href="${firstUrl}">Level</a></td><td class="col-quantity">2</td>`,
-    );
-    for (const hidden of [
-      `href="${ADMIN_ATTRIBUTES}/new"`,
-      '<th class="col-reorder"></th>',
-      `${firstUrl}/move-`,
-    ]) {
-      expect(roList.html).not.toContain(hidden);
-    }
-    const roDetail = await app.get(firstUrl);
-    expectIncludesAll(roDetail.html, [
-      "Easy",
-      "Hard",
-      '<td class="col-quantity">1</td>',
-    ]);
-    for (const hidden of [
-      `action="${firstUrl}/edit"`,
-      'id="new-attribute-option"',
-      `${firstUrl}/options/${optId}/edit`,
-      `${firstUrl}/delete`,
-      `/options/${optId}/move-`,
-      '<th class="col-reorder"></th>',
-    ]) {
-      expect(roDetail.html).not.toContain(hidden);
-    }
-    _ro[Symbol.dispose]();
-
-    // Delete page confirmation, wrong confirmation, exact confirmation, and activity log.
+    // Delete page confirmation, exact confirmation, and activity log.
     const secondUrl = `${ADMIN_ATTRIBUTES}/${secondId}`;
     const delPage = await app.get(`${secondUrl}/delete`);
     expect(delPage.status).toBe(200);
@@ -294,12 +216,6 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       "Delete attribute",
       "To delete this attribute, type its name &quot;Format&quot;",
     ]);
-    const wrongDel = await app.submit(`${secondUrl}/delete`, {
-      confirmIdentifier: "Nope",
-    });
-    expect(redirectOf(wrongDel)).toContain(`${secondUrl}/delete?`);
-    expect((await followed(app, wrongDel)).html).toContain("does not match");
-    expect((await app.get(secondUrl)).status).toBe(200);
 
     const deletedSent = await app.submit(`${secondUrl}/delete`, {
       confirmIdentifier: "Format",

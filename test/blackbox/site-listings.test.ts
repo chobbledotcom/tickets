@@ -8,12 +8,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import {
-  addTicket,
-  openShop,
-  topLevel,
-} from "#test/blackbox/categories-support.ts";
+import { addTicket, topLevel } from "#test/blackbox/categories-support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { openShop } from "#test/blackbox/seed.ts";
 import {
   followed,
   inputsNamed,
@@ -230,8 +227,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     expect((await api.post(API_LISTINGS_PAGE, { content: "x" })).status).toBe(
       400,
     );
-    // single-assignment-ignore: the API client sends a DELETE request
-    expect((await api.delete(API_LISTINGS_PAGE, {})).status).toBe(400);
+    expect((await api.del(API_LISTINGS_PAGE, {})).status).toBe(400);
 
     // Turning Categories off omits public_listings_mode from GET and refuses writes to it.
     await app.submit("/admin/features/categories", { enabled: null });

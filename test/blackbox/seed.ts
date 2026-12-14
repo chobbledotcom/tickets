@@ -105,11 +105,43 @@ export const addGroup = async (api: Api, name: string): Promise<number> =>
     GroupAnswer,
   ).group.id;
 
-const ImageAnswer = v.object({ image: v.looseObject({ id: v.number() }) });
+const ImageAnswer = v.object({
+  image: v.looseObject({
+    id: v.number(),
+    thumb_url: v.string(),
+    url: v.string(),
+  }),
+});
+
+/** An image as the admin API answers after an upload. */
+export interface SeededImage {
+  id: number;
+  thumb_url: string;
+  url: string;
+}
 
 /** A real 1×1 PNG as base64 text, the smallest file an image create takes. */
 const ONE_PIXEL_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+
+/** Upload a 1×1 PNG to the image library and return its id and URLs. */
+export const uploadImage = async (
+  api: Api,
+  name: string,
+  extra: Record<string, unknown> = {},
+): Promise<SeededImage> => {
+  const { image } = created(
+    "image",
+    await api.post("/api/admin/images", {
+      content_type: "image/png",
+      file: ONE_PIXEL_PNG,
+      name,
+      ...extra,
+    }),
+    ImageAnswer,
+  );
+  return { id: image.id, thumb_url: image.thumb_url, url: image.url };
+};
 
 /** Add an image to the library, show it on one record after the record's
  * other images, and give back its number. The site needs image storage. */
@@ -118,15 +150,7 @@ export const addImage = async (
   name: string,
   item: { item_id: number; item_type: string },
 ): Promise<number> => {
-  const { id } = created(
-    "image",
-    await api.post("/api/admin/images", {
-      content_type: "image/png",
-      file: ONE_PIXEL_PNG,
-      name,
-    }),
-    ImageAnswer,
-  ).image;
+  const { id } = await uploadImage(api, name);
   answered(
     `Showing image ${id}`,
     await api.put(`/api/admin/images/${id}`, { items: [item] }),
@@ -175,6 +199,18 @@ export const loggedInWithFeatures = async (): Promise<App> => {
   return app;
 };
 
+/** A logged-in owner and a key for the admin JSON API. */
+export interface Shop {
+  api: Api;
+  app: App;
+}
+
+/** A shop with every feature on, and a key for its admin JSON API. */
+export const openShop = async (): Promise<Shop> => {
+  const app = await loggedInWithFeatures();
+  return { api: await openApi(app), app };
+};
+
 /** One listing, one group and one booking, made through the API. */
 export const addShopRecords = async (api: Api) => {
   const listing = await addListing(api, {
@@ -196,17 +232,10 @@ export const createdId = async (
   path: string,
   key: string,
   body: unknown,
-): Promise<number> => {
-  const answer = await api.post(path, body);
-  assertEquals(
-    answer.status,
-    201,
-    `${path} answered ${JSON.stringify(answer.body)}`,
-  );
-  return v.parse(v.object({ [key]: IdRow }), answer.body)[key]!.id;
-};
+): Promise<number> =>
+  created(key, await api.post(path, body), v.object({ [key]: IdRow }))[key]!.id;
 
-/** The id of the first child that a create of a child answered with. */
+/** The id of the newest child that a create of a child answered with. */
 export const childId = async (
   api: Api,
   path: string,
@@ -214,14 +243,16 @@ export const childId = async (
   childrenKey: string,
   body: unknown,
 ): Promise<number> => {
-  const answer = await api.post(path, body);
-  const parent = v.parse(
+  const parent = created(
+    childrenKey,
+    await api.post(path, body),
     v.object({
-      [parentKey]: v.looseObject({ [childrenKey]: v.tuple([IdRow]) }),
+      [parentKey]: v.looseObject({
+        [childrenKey]: v.pipe(v.array(IdRow), v.minLength(1)),
+      }),
     }),
-    answer.body,
   )[parentKey]!;
-  return parent[childrenKey]![0].id;
+  return parent[childrenKey]!.at(-1)!.id;
 };
 
 /** The numbers that the page links to under `prefix`. */

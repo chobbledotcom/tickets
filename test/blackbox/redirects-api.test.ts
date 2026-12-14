@@ -153,19 +153,19 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       const { api, app } = await openShop(["/old", "/new"]);
       const path = `${PATH}/${await firstId(api)}`;
       expect(
-        (await api.delete(path, { confirm_identifier: "/other" })).status,
+        (await api.del(path, { confirm_identifier: "/other" })).status,
       ).toBe(400);
       expect(await listed(api)).toHaveLength(1);
 
-      expect(
-        (await api.delete(path, { confirm_identifier: "/old" })).status,
-      ).toBe(200);
+      expect((await api.del(path, { confirm_identifier: "/old" })).status).toBe(
+        200,
+      );
       expect(await listed(api)).toEqual([]);
       expect((await sentFrom("/old"))[0]).toBe(404);
       expect((await app.get("/admin/redirects")).html).not.toContain("/old");
-      expect(
-        (await api.delete(path, { confirm_identifier: "/old" })).status,
-      ).toBe(404);
+      expect((await api.del(path, { confirm_identifier: "/old" })).status).toBe(
+        404,
+      );
     });
   });
 

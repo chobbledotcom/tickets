@@ -195,8 +195,7 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
         itemBody(room, { name: "Tent two", sku: "TENT-02" }),
       );
       const answers = await answersOf([tent, retired], (item) =>
-        // single-assignment-ignore: the API client sends a DELETE request
-        room.api.delete(`${PATH}/${item.id}`, {
+        room.api.del(`${PATH}/${item.id}`, {
           confirm_identifier: item.name,
         }),
       );
@@ -210,8 +209,7 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       const retired = await addRetiredItem(room.api, itemBody(room));
       await expect(
         withStockItemBackInUse(() =>
-          // single-assignment-ignore: the API client sends a DELETE request
-          room.api.delete(`${PATH}/${retired.id}`, {
+          room.api.del(`${PATH}/${retired.id}`, {
             confirm_identifier: retired.name,
           }),
         ),
