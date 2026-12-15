@@ -57,6 +57,8 @@ export type TextSettingsFormConfig = SettingsFormBase<FieldFormCopy> & {
   step?: string;
   minlength?: number;
   required?: true;
+  /** Custom refusal when a required box is posted blank. */
+  requiredMessageKey?: string;
   /** Show the placeholder as the value when nothing is saved yet. */
   valueFallback?: "placeholder";
 };

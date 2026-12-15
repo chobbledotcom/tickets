@@ -47,6 +47,7 @@ describe("admin feature templates", () => {
       assertStringIncludes(html, `href="/admin/features/${feature.slug}"`);
     }
     expectIncludesAll(html, [
+      'id="settings-features"',
       '<td><a href="/admin/features/attributes">Attributes</a></td><td>Enabled</td>',
       '<td><a href="/admin/features/site">Site</a></td><td>Disabled</td>',
     ]);
@@ -57,9 +58,9 @@ describe("admin feature templates", () => {
     const html = renderFeature({ enabled: true });
 
     expectIncludesAll(html, [
+      '<div class="prose">',
       'action="/admin/features/attributes"',
-      '<input checked name="enabled" type="checkbox" value="true">',
-      "Enable this feature",
+      '<label class="checkbox"><input checked name="enabled" type="checkbox" value="true"> Enable this feature</label>',
       "Save feature",
     ]);
     assert(!html.includes("This feature is in use."));
@@ -70,7 +71,7 @@ describe("admin feature templates", () => {
     const html = renderFeature({ enabled: true, inUse: true });
 
     expectIncludesAll(html, [
-      "<strong>Status:</strong> Enabled",
+      '<div class="prose"><p><strong>Status:</strong> Enabled</p>',
       "This feature is in use.",
       "Remove its saved items before you disable it.",
     ]);

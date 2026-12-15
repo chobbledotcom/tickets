@@ -235,6 +235,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     max: 10,
     min: 0,
     required: true,
+    requiredMessageKey: "error.booking_fee_range",
     routeLabel: "Order fee",
     step: "0.1",
   }),

@@ -63,8 +63,8 @@ src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selec
 
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.
-src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:04c5s6o # split("T")[0] always exists, and the empty input returned before this line
-src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:04c5s6o # publicLinkPath is absent or a function, so both boolean terms always agree
+src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:1rr8php # split("T")[0] always exists, and the empty input returned before this line
+src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:1rr8php # publicLinkPath is absent or a function, so both boolean terms always agree
 
 # Paid-payment processing: orderEdgeDriftedFromFacts passes listing/child/package
 # shells into buildBookingTree solely for node keys, never availability or visibility.

@@ -42,10 +42,10 @@ export const savedFormValueOrNull = (name: string): string | null => {
   return form?.has(name) ? form.get(name) : null;
 };
 
-/** Return a restorable field value without exposing passwords or files. */
+/** Return a restorable field value without exposing passwords, secrets, or files. */
 export const getSavedFieldValue = (field: Field): string => {
   const form = currentRequestStore()?.savedForm?.form;
-  if (!form || SENSITIVE_FIELD_TYPES.has(field.type)) return "";
+  if (!form || SENSITIVE_FIELD_TYPES.has(field.type) || field.secret) return "";
   if (field.type === "checkbox-group") return form.getAll(field.name).join(",");
   return readSubmittedFieldValue(form, field) ?? "";
 };

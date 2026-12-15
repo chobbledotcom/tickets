@@ -9,7 +9,11 @@ import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
+import {
+  extractInputValue,
+  hasCheckedInput,
+  inputTagWithValue,
+} from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
 
@@ -255,6 +259,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     });
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "none")).toBe(true);
-    expect(inputTagWithValue(html, "", "taxRate")).not.toBe("");
+    expect(html).toContain('name="taxRate"');
+    expect(extractInputValue(html, "taxRate")).toBeNull();
   });
 });

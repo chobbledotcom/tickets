@@ -48,6 +48,8 @@ export type FieldType =
   | InputFieldType
   | "textarea"
   | "select"
+  | "radio"
+  | "checkbox"
   | "checkbox-group"
   | "file";
 
@@ -60,7 +62,8 @@ export type InputFieldType =
   | "date"
   | "datetime"
   | "datetime-local"
-  | "money";
+  | "money"
+  | "hidden";
 
 /** An either/or pair with another control, declared as data. While this
  *  field holds, the paired-controls script disables the counterpart. It
@@ -73,6 +76,7 @@ interface FieldBase<
   TSection extends string,
 > {
   accept?: never;
+  allowUnknown?: never;
   autocomplete?: string;
   autofocus?: boolean;
   /** Trusted template HTML rendered immediately before the field's label. */
@@ -92,6 +96,7 @@ interface FieldBase<
   inputmode?: string;
   invalidMessage?: string;
   label: string;
+  labelClass?: never;
   /** Trusted template HTML rendered immediately after the field's label text,
    *  inside the same <label> (a link beside the label, for example). */
   labelSuffixHtml?: string;
@@ -106,9 +111,13 @@ interface FieldBase<
   pattern?: string;
   placeholder?: string;
   publicLinkPath?: (value: string) => string;
+  raw?: never;
   required?: boolean;
   requiredMessage?: string;
+  rows?: never;
+  secret?: never;
   section?: TSection;
+  step?: never;
   title?: string;
   type: TType;
   validate?: (value: string) => string | null;
@@ -119,7 +128,19 @@ interface FieldBase<
 export type InputField<
   TName extends string = string,
   TSection extends string = string,
-> = FieldBase<InputFieldType, TName, TSection>;
+> = FieldWithProperties<
+  InputFieldType,
+  TName,
+  TSection,
+  {
+    /** Keep submitted whitespace verbatim instead of trimming. */
+    raw?: true;
+    /** Masked secret field: sentinel bypasses caps and yields SecretFieldResult. */
+    secret?: true;
+    /** Numeric step increment for number inputs. */
+    step?: string;
+  }
+>;
 
 type FieldWithProperties<
   TType extends FieldType,
@@ -141,34 +162,41 @@ export type TextareaField<
     disabled?: boolean;
     /** Marks this as markdown-authored, enabling the in-editor preview link. */
     markdown?: boolean;
+    /** Visible row height when declared explicitly. */
+    rows?: number;
+    /** Masked secret textarea: sentinel bypasses caps and yields SecretFieldResult. */
+    secret?: true;
   }
 >;
 
 export type ChoiceField<
-  TType extends "select" | "checkbox-group",
+  TType extends "select" | "radio" | "checkbox-group",
   TValue extends string = string,
+  TName extends string = string,
+  TSection extends string = string,
+> = TType extends FieldType
+  ? FieldWithProperties<
+      TType,
+      TName,
+      TSection,
+      {
+        allowUnknown?: TType extends "select" ? true : never;
+        options: ChoiceOptions<TValue>;
+        parse?: never;
+      }
+    >
+  : never;
+
+type DirectField<
+  TType extends "checkbox" | "file",
+  TProperties extends object,
   TName extends string = string,
   TSection extends string = string,
 > = FieldWithProperties<
   TType,
   TName,
   TSection,
-  { options: ChoiceOptions<TValue>; parse?: never }
->;
-
-export type FileField<
-  TName extends string = string,
-  TSection extends string = string,
-> = FieldWithProperties<
-  "file",
-  TName,
-  TSection,
-  {
-    accept?: string;
-    defaultValue?: never;
-    parse?: never;
-    validate?: never;
-  }
+  TProperties & { parse?: never; validate?: never }
 >;
 
 /** A field's `type` controls exactly which properties it can carry. */
@@ -179,8 +207,15 @@ export type Field<
   | InputField<TName, TSection>
   | TextareaField<TName, TSection>
   | ChoiceField<"select", string, TName, TSection>
+  | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
-  | FileField<TName, TSection>;
+  | DirectField<"checkbox", { labelClass?: string }, TName, TSection>
+  | DirectField<
+      "file",
+      { accept?: string; defaultValue?: never },
+      TName,
+      TSection
+    >;
 
 /** Inputs that take free text entered fresh. Nothing else bounds their
  *  length, so they answer to the default input limit. The other input types
@@ -200,6 +235,14 @@ export const effectiveMaxLength = (field: Field): number | undefined => {
     ? Math.min(field.maxlength ?? MAX_INPUT_LENGTH, MAX_INPUT_LENGTH)
     : field.maxlength;
 };
+
+/** Copy only the defined entries from a partial object. */
+export const definedProperties = <T extends Record<string, unknown>>(
+  properties: T,
+): { [K in keyof T]?: Exclude<T[K], undefined> } =>
+  Object.fromEntries(
+    Object.entries(properties).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
 
 /** The text of one box with the box's cap and label. A box with no cap
  *  gives no entry. */

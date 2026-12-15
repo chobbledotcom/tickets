@@ -77,6 +77,7 @@ describe("EmailNotificationsForm", () => {
     expectIncludesAll(on, [
       'action="/admin/settings/email/test"',
       'id="settings-email-test"',
+      'class="secondary"',
       "Send Test Email",
     ]);
   });
@@ -89,7 +90,7 @@ describe("EmailNotificationsForm", () => {
       'action="/admin/settings/email"',
       'id="settings-email"',
       "Save Email Settings",
-      'href="/admin/guide#email"',
+      ' <a href="/admin/guide#email">',
     ]);
   });
 });
