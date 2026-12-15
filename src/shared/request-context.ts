@@ -14,6 +14,7 @@ import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
+import type { PublicPageClock } from "#shared/public-page-deadline.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
 import type { SessionState } from "#shared/session-context.ts";
@@ -70,6 +71,8 @@ export type RequestStore = {
    * seeding (src/shared/config.ts). Unset until the request seeds it, so
    * reads fall back instead of carrying another request's domain. */
   effectiveDomain?: string;
+  /** The clock and first time limit of a cacheable anonymous page. */
+  publicPageClock?: PublicPageClock;
   /** The page content's id→image-URL table, merged in by the page's markdown
    * loaders (src/shared/db/images.ts) and read by renderMarkdown's default.
    * Unset until one writes it, so reads resolve no img#N reference. */

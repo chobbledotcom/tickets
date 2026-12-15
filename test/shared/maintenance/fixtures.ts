@@ -15,7 +15,6 @@ export const declaration = (
   const { check, ...taskOverrides } = overrides;
   return {
     check: {
-      enabled: () => true,
       maxDatabaseCalls: 0,
       maxExternalCalls: 0,
       settingsKeys: [],

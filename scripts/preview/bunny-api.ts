@@ -7,31 +7,38 @@
 
 import * as v from "valibot";
 import {
+  act,
+  type BunnyIo,
+  clientFor,
+  getScript,
+  type PullZoneId,
+  read,
+  ScriptSchema,
+  scriptDetails,
+} from "#scripts/bunny-api.ts";
+import { configureSiteCache } from "#scripts/bunny-site-cache.ts";
+import {
   deployScriptCode,
   formatBunnyError,
 } from "#scripts/deploy-edge-lib.ts";
-import type { FetchText } from "#scripts/fetch-text.ts";
 import { mapped } from "#scripts/preview/steps.ts";
 import {
   BUNNY_DB_STORAGE_REGION,
   databasePageSchema,
-  edgeScriptSchema,
 } from "#shared/bunny-answers.ts";
-import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
+import { bunnyInit } from "#shared/bunny-api.ts";
 import { databaseTokenFromResponse } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-
-export type BunnyIo = { accessKey: string; fetchText: FetchText };
+import { integerAtLeast } from "#shared/validation/number.ts";
 
 /** Each Bunny id has its own type, so a script id cannot be passed where a
  * pull zone id or a database id belongs. A schema makes the id where an answer
  * names it. */
-const ScriptIdSchema = v.pipe(v.number(), v.brand("ScriptId"));
-const PullZoneIdSchema = v.pipe(v.number(), v.brand("PullZoneId"));
+const ScriptIdSchema = v.pipe(integerAtLeast(1), v.brand("ScriptId"));
 const DatabaseIdSchema = v.pipe(v.string(), v.brand("DatabaseId"));
 
 export type ScriptId = number & v.Brand<"ScriptId">;
-export type PullZoneId = number & v.Brand<"PullZoneId">;
+export type { PullZoneId };
 export type DatabaseId = string & v.Brand<"DatabaseId">;
 
 export type ScriptRef = { id: ScriptId; name: string };
@@ -47,12 +54,6 @@ const DATABASES_PER_PAGE = 50;
 const ScriptListSchema = v.object({
   HasMoreItems: v.boolean(),
   Items: v.array(v.object({ Id: ScriptIdSchema, Name: v.string() })),
-});
-
-/** A script as the get call and the create call give it. */
-const ScriptSchema = v.object({
-  ...edgeScriptSchema.entries,
-  LinkedPullZones: v.array(v.object({ Id: PullZoneIdSchema })),
 });
 
 const CreatedScriptSchema = v.object({
@@ -74,63 +75,6 @@ const CreatedDatabaseSchema = v.object({ db_id: DatabaseIdSchema });
 const DatabaseConfigSchema = v.object({
   primary_regions: v.array(v.object({ id: v.string() })),
 });
-
-/** The shared client over the injected fetch step. The script's fetch result
- *  carries no headers, and the Bunny client reads only the status and text. */
-const NO_HEADERS = new Headers();
-
-const clientFor = (io: BunnyIo) =>
-  bunnyClientFor(io.accessKey, async (url, buildInit) => {
-    const answer = await io.fetchText(url, buildInit());
-    return {
-      headers: NO_HEADERS,
-      ok: answer.ok,
-      status: answer.status,
-      text: answer.text,
-    };
-  });
-
-/** One request whose JSON answer must match a schema. */
-const read = async <T>(
-  io: BunnyIo,
-  label: string,
-  method: string,
-  path: string,
-  schema: v.GenericSchema<unknown, T>,
-  body?: unknown,
-): Promise<Result<T>> => {
-  const answer = await clientFor(io).request(
-    path,
-    bunnyInit(method, body === undefined ? undefined : JSON.stringify(body)),
-    schema,
-    label,
-  );
-  return answer.ok ? okResult(answer.value) : errorResult(answer.error.error);
-};
-
-/** One request whose answer carries nothing to read. A missing thing counts
- * as done when the caller says so: a delete of a gone thing is a success. */
-const act = async (
-  io: BunnyIo,
-  label: string,
-  method: string,
-  path: string,
-  options: { body?: unknown; missingIsDone?: boolean } = {},
-): Promise<Result<void>> => {
-  const client = clientFor(io);
-  const init = bunnyInit(
-    method,
-    options.body === undefined ? undefined : JSON.stringify(options.body),
-  );
-  if (options.missingIsDone === true) {
-    const response = await client.raw(path, init);
-    return response.ok || response.status === 404
-      ? okResult(undefined)
-      : errorResult(formatBunnyError(label, response));
-  }
-  const answer = await client.send(path, init, label);
-  return answer.ok ? okResult(undefined) : errorResult(answer.error.error);
-};
 
 /** A delete. A thing that is already gone counts as deleted. */
 const remove = (io: BunnyIo, label: string, path: string) =>
@@ -196,35 +140,6 @@ const listDatabases = (io: BunnyIo): Promise<Result<DatabaseRef[]>> =>
       items: answer.databases,
     }),
   );
-
-/** The hostname and linked pull zone of a script. A script without either
- * breaks what the create call promised, so the read fails. */
-const scriptDetails = (
-  script: v.InferOutput<typeof ScriptSchema>,
-  label: string,
-): Result<ScriptDetails> => {
-  const [pullZone] = script.LinkedPullZones;
-  return pullZone === undefined || script.DefaultHostname === ""
-    ? errorResult(`${label} gave a script with no hostname or pull zone.`)
-    : okResult({
-        defaultHostname: script.DefaultHostname,
-        pullZoneId: pullZone.Id,
-      });
-};
-
-const getScript = async (
-  io: BunnyIo,
-  id: ScriptId,
-): Promise<Result<ScriptDetails>> => {
-  const script = await read(
-    io,
-    "Get script",
-    "GET",
-    `/compute/script/${id}`,
-    ScriptSchema,
-  );
-  return script.ok ? scriptDetails(script.value, "Get script") : script;
-};
 
 const createScript = async (
   io: BunnyIo,
@@ -343,10 +258,7 @@ const issueDatabaseToken: DatabaseCall<string> = async (io, id) => {
 
 /** The preview calls, bound to one account key and one fetch. */
 export const previewApi = (io: BunnyIo) => ({
-  allowCookies: (pullZoneId: PullZoneId) =>
-    act(io, "Allow pull zone cookies", "POST", `/pullzone/${pullZoneId}`, {
-      body: { DisableCookies: false },
-    }),
+  configureZone: (id: PullZoneId) => configureSiteCache(io, id, "apply"),
   createDatabase: (name: string) => createDatabase(io, name),
   createScript: (name: string, code: string) => createScript(io, name, code),
   databaseNamedOrNull: (name: string) => namedOrNull(listDatabases(io), name),

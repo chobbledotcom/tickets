@@ -8,7 +8,11 @@ import {
   updateBuildTagMeta,
   updatePageMeta,
 } from "#shared/update-page-markers.ts";
+import { installedZone } from "./cache-settings.ts";
+import { answer } from "./preview/fake-bunny.ts";
 
+const SCRIPT_URL = "https://api.bunny.net/compute/script/42";
+const ZONE_URL = "https://api.bunny.net/pullzone/1001";
 const UPDATE_SECRET_URL = "https://api.bunny.net/compute/script/42/secrets";
 const READ_ONLY_URL = "https://site.example/read-only";
 
@@ -39,6 +43,17 @@ const stubFetch = (
   let pageCalls = 0;
   const fetchText: FetchText = (url, init) => {
     calls.push({ init, url });
+    if (url === SCRIPT_URL) {
+      return Promise.resolve(
+        answer(200, {
+          DefaultHostname: "site.bunny.run",
+          LinkedPullZones: [{ Id: 1001 }],
+        }),
+      );
+    }
+    if (url === ZONE_URL && init.method === "GET") {
+      return Promise.resolve(answer(200, installedZone));
+    }
     if (url === READ_ONLY_URL) {
       const next = pages[pageCalls++] ?? pages[pages.length - 1] ?? activePage;
       return Promise.resolve(
@@ -124,7 +139,11 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    const [setCall, pageCall] = calls;
+    expect(calls.slice(0, 2).map((call) => call.url)).toEqual([
+      SCRIPT_URL,
+      ZONE_URL,
+    ]);
+    const [, , setCall, pageCall] = calls;
     expect(setCall?.url).toBe(UPDATE_SECRET_URL);
     expect(setCall?.init.method).toBe("PUT");
     expect(JSON.parse(setCall?.init.body as string)).toEqual({
@@ -136,7 +155,7 @@ describe("runUpdateMode", () => {
       "Content-Type": "application/json",
     });
     expect(pageCall?.url).toBe(READ_ONLY_URL);
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(4);
   });
 
   it("the page fetch carries an abort timeout so a stall cannot wedge the wait", async () => {
@@ -145,7 +164,7 @@ describe("runUpdateMode", () => {
       [activePage],
     );
     await runUpdateMode(["begin", "42", "https://site.example"], io(fetchText));
-    const [setCall, pageCall] = calls;
+    const [, , setCall, pageCall] = calls;
     // The page fetch must end on its own before the wait's deadline, or a
     // stalled connection keeps the command pending forever.
     expect(pageCall?.init.signal).toBeInstanceOf(AbortSignal);
@@ -163,7 +182,7 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(4);
   });
 
   it("begin removes the flag when the site never goes read-only", async () => {
@@ -186,13 +205,11 @@ describe("runUpdateMode", () => {
     expect((error as Error).message).toMatch(/Re-run the deploy to retry/);
     // The schedule spent its three quiet gaps: 10, 20, and 30 seconds.
     expect(time).toBe(60_000);
-    // The removal used the same primitive the end phase uses. The calls
-    // interleave: upsert, three page checks, then the list and the delete.
-    expect(calls.length).toBe(6);
-    expect(calls[4]?.init.method).toBe("GET");
-    expect(calls[4]?.url).toBe(UPDATE_SECRET_URL);
-    expect(calls[5]?.init.method).toBe("DELETE");
-    expect(calls[5]?.url).toBe(`${UPDATE_SECRET_URL}/7`);
+    expect(calls.length).toBe(8);
+    expect(calls[6]?.init.method).toBe("GET");
+    expect(calls[6]?.url).toBe(UPDATE_SECRET_URL);
+    expect(calls[7]?.init.method).toBe("DELETE");
+    expect(calls[7]?.url).toBe(`${UPDATE_SECRET_URL}/7`);
   });
 
   it("begin reports a removal failure alongside the run-out", async () => {
@@ -234,12 +251,14 @@ describe("runUpdateMode", () => {
     expect(code).toBe(0);
     // Set the flag, check once, then clear the flag. No wait.
     expect(calls.map((call) => call.url)).toEqual([
+      SCRIPT_URL,
+      ZONE_URL,
       UPDATE_SECRET_URL,
       READ_ONLY_URL,
       UPDATE_SECRET_URL,
       `${UPDATE_SECRET_URL}/7`,
     ]);
-    expect(calls[3]?.init.method).toBe("DELETE");
+    expect(calls[5]?.init.method).toBe("DELETE");
     expect(logged.join("\n")).toContain("The site is not activated");
   });
 
@@ -255,12 +274,13 @@ describe("runUpdateMode", () => {
       [response(false, 503, notActivatedPageMeta())],
     );
     expect(await runEndMode(fetchText)).toBe(0);
-    // One page check, then the list that finds no flag. No wait.
     expect(calls.map((call) => call.url)).toEqual([
       READ_ONLY_URL,
+      SCRIPT_URL,
+      ZONE_URL,
       UPDATE_SECRET_URL,
     ]);
-    expect(calls[1]?.init.method).toBe("GET");
+    expect(calls[3]?.init.method).toBe("GET");
   });
 
   it("end waits for the new build, then deletes the flag by id", async () => {
@@ -279,12 +299,12 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    const [, listCall, deleteCall] = calls;
+    const [, , , listCall, deleteCall] = calls;
     expect(listCall?.init.method).toBe("GET");
     expect(listCall?.init.headers).toEqual({ AccessKey: "key" });
     expect(deleteCall?.url).toBe(`${UPDATE_SECRET_URL}/7`);
     expect(deleteCall?.init.method).toBe("DELETE");
-    expect(calls.length).toBe(3);
+    expect(calls.length).toBe(5);
   });
 
   it("end removes nothing when the flag is already gone", async () => {
@@ -297,7 +317,7 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(4);
   });
 
   it("end surfaces a failed Bunny call", async () => {
@@ -331,11 +351,16 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    expect(calls[0]?.url).toBe(READ_ONLY_URL);
-    expect(calls[1]?.url).toBe(READ_ONLY_URL);
-    expect(calls[2]?.init.method).toBe("GET");
-    expect(calls[3]?.url).toBe(`${UPDATE_SECRET_URL}/7`);
-    expect(calls.length).toBe(4);
+    expect(calls.map((call) => call.url)).toEqual([
+      READ_ONLY_URL,
+      READ_ONLY_URL,
+      SCRIPT_URL,
+      ZONE_URL,
+      UPDATE_SECRET_URL,
+      `${UPDATE_SECRET_URL}/7`,
+    ]);
+    expect(calls[4]?.init.method).toBe("GET");
+    expect(calls[5]?.init.method).toBe("DELETE");
   });
 
   it("end never clears the flag while only the old build answers", async () => {
@@ -415,10 +440,12 @@ describe("runUpdateMode", () => {
       READ_ONLY_URL,
       READ_ONLY_URL,
       READ_ONLY_URL,
+      SCRIPT_URL,
+      ZONE_URL,
       UPDATE_SECRET_URL,
       `${UPDATE_SECRET_URL}/7`,
     ]);
-    expect(calls[4]?.init.method).toBe("DELETE");
+    expect(calls[6]?.init.method).toBe("DELETE");
   });
 
   it("a failed page check aborts the end wait with the flag still set", async () => {

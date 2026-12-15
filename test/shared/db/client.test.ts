@@ -117,6 +117,16 @@ describeWithEnv("db > client", { db: true }, () => {
     return { modes, result: await read() };
   };
 
+  it("a primary read scope preserves a write's returned rows", async () => {
+    using _env = withEnv({ DB_URL: "libsql://primary-only.test" });
+    const row = await runWithPrimaryReads(() =>
+      queryOne(
+        sql`INSERT INTO settings (key, value) VALUES ('returning_test', 'saved') RETURNING value`,
+      ),
+    );
+    expect(row).toEqual({ value: "saved" });
+  });
+
   it("primary read scopes use remote write mode and local read mode", async () => {
     const { modes, result } = await batchModesWhile(async () => {
       await queryBatch([sql`SELECT 1`]);

@@ -14,6 +14,7 @@ import { generateKeyPair } from "#crypto/hybrid.ts";
 import { generateDataKey, wrapDataKeyForPassword } from "#crypto/keys.ts";
 
 import { withTransaction } from "#db/client.ts";
+import { publicPageRef } from "#db/public-page-reads.ts";
 import { notEqual } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { bumpSettingsVersion } from "#db/settings/cache.ts";
@@ -23,14 +24,11 @@ import { settingUpsert } from "#db/settings/raw-writes.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { buildCreateUserStatement } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
-import { lazyRef } from "#fp";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-const [getSetupCompleteCache, setSetupCompleteCache] = lazyRef<boolean>(
-  () => false,
-);
-const [getSetupConfirmed, setSetupConfirmed] = lazyRef<boolean>(() => false);
+const [getSetupCompleteCache, setSetupCompleteCache, clearSetupCache] =
+  publicPageRef(() => false);
 const SETUP_CLAIM_VALUE = "claiming";
 const SETUP_DONE_VALUE = "true";
 
@@ -42,23 +40,19 @@ export class SetupAlreadyCompleteError extends Error {
 }
 
 export const isSetupComplete = async (): Promise<boolean> => {
-  const confirmed = getSetupConfirmed();
-  const cached = getSetupCompleteCache();
-  if (confirmed && cached) return true;
+  if (getSetupCompleteCache()) return true;
   // Fetch only the one key we read. `loadKeys` serves it from cache when the
   // version is unchanged, so this is near-free on a warm isolate.
   await loadKeys([CONFIG_KEYS.SETUP_COMPLETE]);
   const isComplete = getRawCached(CONFIG_KEYS.SETUP_COMPLETE) === "true";
   if (isComplete) {
     setSetupCompleteCache(true);
-    setSetupConfirmed(true);
   }
   return isComplete;
 };
 
 export const clearSetupCompleteCache = (): void => {
-  setSetupCompleteCache(null);
-  setSetupConfirmed(null);
+  clearSetupCache();
 };
 
 // The permanent short-circuit survives no full reset/restore: no table
@@ -132,5 +126,4 @@ export const completeSetup = async (
   // succeeds without another DB round-trip.
   invalidateCache();
   setSetupCompleteCache(true);
-  setSetupConfirmed(true);
 };

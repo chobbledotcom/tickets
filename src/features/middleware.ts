@@ -7,6 +7,7 @@ import { compact } from "#fp";
 import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
 import { encodeBody } from "#routes/response.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
+import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
 import {
   getEmbedHosts,
   isBotpoisonEnabled,
@@ -234,7 +235,7 @@ export const applySecurityHeaders = async (
   // Prevent CDN from caching dynamic responses — static assets already set
   // their own cache-control (for example, "public, max-age=31536000, immutable")
   if (!hasCacheControl) {
-    response.headers.set("cache-control", "private, no-store");
+    response.headers.set("cache-control", PRIVATE_NO_STORE);
   }
 
   return response;

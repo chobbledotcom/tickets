@@ -1,7 +1,7 @@
 import type { Client } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isReadSql, sqlOf, writeSqlOf } from "#db/sql-text.ts";
+import { isReadSql, sqlOf, writeSqlOf, writesRows } from "#db/sql-text.ts";
 
 describe("SQL text", () => {
   for (const statement of [
@@ -21,22 +21,33 @@ describe("SQL text", () => {
     });
   }
 
-  for (const sql of [
-    "",
-    "SELECTED 1",
-    "SELECT_1",
-    "PRAGMA table_info(listings)",
-    "EXPLAIN SELECT 1",
-    "-- comment\nSELECT 1",
-    "/* comment */ SELECT 1",
-    "INSERT INTO listings VALUES (1)",
-    "UPDATE listings SET id = 2",
-    "DELETE FROM listings",
-    "REPLACE INTO listings VALUES (1)",
-  ]) {
+  for (const [sql, writes] of [
+    ["", false],
+    ["SELECTED 1", false],
+    ["SELECT_1", false],
+    ["SELECT$column", false],
+    ["UPDATE$column", false],
+    ["PRAGMA table_info(listings)", false],
+    ["EXPLAIN SELECT 1", false],
+    ["INSERT INTO listings VALUES (1)", true],
+    ["UPDATE listings SET id = 2", true],
+    ["DELETE FROM listings", true],
+    ["REPLACE INTO listings VALUES (1)", true],
+  ] as const) {
     it(`does not classify non-SELECT SQL as a read: ${JSON.stringify(sql)}`, () => {
       expect(isReadSql(sql)).toBe(false);
+      expect(writesRows(sql)).toBe(writes);
       expect(writeSqlOf(sql)).toBe(sql);
+    });
+  }
+
+  for (const comment of ["-- comment\n", "/* comment */ "]) {
+    it(`classifies reads and writes after ${JSON.stringify(comment)}`, () => {
+      expect(isReadSql(`${comment}SELECT 1`)).toBe(true);
+      const update = "UPDATE listings SET id = 2";
+      expect(writeSqlOf(comment + update)).toBe(update);
+      expect(isReadSql(comment + update)).toBe(false);
+      expect(writesRows(comment + update)).toBe(true);
     });
   }
 
@@ -44,6 +55,7 @@ describe("SQL text", () => {
     "WITH chosen AS (SELECT 1) ",
     "WITH chosen AS (WITH nested AS (SELECT 1) SELECT * FROM nested) ",
     "WITH a$SELECT AS (SELECT 1), \u03b1SELECT\u03b2 AS (SELECT 2) ",
+    "WITH update$items AS (SELECT 1), delete\u03b1 AS (SELECT 2) ",
     "WITH chosen AS (SELECT ') SELECT' AS name /* ) SELECT */ -- ) SELECT\n) ",
     'WITH "SELECT"("column") AS (SELECT 1), [INSERT] AS (SELECT 2), `UPDATE` AS (SELECT 3) ',
     " \nwith chosen AS (SELECT (1)), other AS (SELECT 2)\n",
@@ -59,6 +71,9 @@ describe("SQL text", () => {
       it(`classifies the final command in ${prefix}${command}`, () => {
         expect(writeSqlOf(prefix + command)).toBe(command);
         expect(isReadSql(prefix + command)).toBe(command.startsWith("SELECT"));
+        expect(writesRows({ sql: prefix + command })).toBe(
+          !command.startsWith("SELECT"),
+        );
       });
     }
   }

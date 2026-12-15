@@ -38,7 +38,6 @@ import {
 } from "#db/settings/setup.ts";
 import {
   clearTestOverrides,
-  data,
   getTestOverrides,
   type SettingsData,
   setSnapshotField,
@@ -120,7 +119,7 @@ const settingsIo = {
     appleWallet: appleWallet.createUpdateSettings(encryptedUpdate),
     bookingFee: async (v: string): Promise<void> => {
       await writeOrDelete(CONFIG_KEYS.BOOKING_FEE, v);
-      data.booking_fee = v || "0";
+      setSnapshotField("booking_fee", v || "0");
     },
     /** Save the stylesheet and the fonts flag it derives in one batch. */
     customCss: async (v: string): Promise<void> => {

@@ -23,6 +23,7 @@ import {
   emptyResultSet,
   stubClient,
   stubResultSet,
+  stubStatementClient,
 } from "#test-utils/db-helpers/result-set.ts";
 
 /**
@@ -42,8 +43,6 @@ import {
 describe("db > client transient upstream retry", () => {
   const upstreamError = (status: number): LibsqlError =>
     new LibsqlError(`Server returned HTTP status ${status}`, "SERVER_ERROR");
-  const clientWith = (run: () => Promise<ResultSet>): Client =>
-    stubClient({ execute: run });
   const clientWithBatch = (run: () => Promise<ResultSet[]>): Client =>
     stubClient({ batch: run });
 
@@ -56,7 +55,7 @@ describe("db > client transient upstream retry", () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
-      clientWith(() => {
+      stubStatementClient(() => {
         attempts++;
         return attempts === 1
           ? Promise.reject(upstreamError(status))
@@ -78,7 +77,7 @@ describe("db > client transient upstream retry", () => {
   ): Promise<void> => {
     let attempts = 0;
     setDb(
-      clientWith(() => {
+      stubStatementClient(() => {
         attempts++;
         return Promise.reject(failure);
       }),
@@ -124,7 +123,7 @@ describe("db > client transient upstream retry", () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
-      clientWith(() => {
+      stubStatementClient(() => {
         attempts++;
         return attempts === 1
           ? Promise.reject(upstreamError(421))

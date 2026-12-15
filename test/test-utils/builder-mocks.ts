@@ -152,7 +152,7 @@ export const stubBuildSiteApis = (opts: BuildSiteMockOptions = {}) => ({
   ),
   updatePzStub: stub(
     bunnyCdnApi,
-    "updatePullZone",
+    "configurePullZoneCache",
     bunnyOk(opts.updatePullZoneResult),
   ),
 });
