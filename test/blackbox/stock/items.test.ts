@@ -180,11 +180,13 @@ describeWithEnv("stock items", { db: true }, () => {
       );
       expect(pageText(identity)).toBe("Tent one");
       expect(recordFacts(overview)).toEqual({
+        "Checked out": "0",
         Location: "B1",
+        "On hand": "1",
         Pool: "—",
-        Quantity: "1",
         SKU: "TENT-01",
         Status: "Available",
+        "Total stock": "1",
       });
       const tasks = pageRegion(
         overview,

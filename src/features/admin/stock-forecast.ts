@@ -43,7 +43,9 @@ type ForecastRequestSuccess = {
   readonly today: DateString;
 };
 
-/** Parse the range, load forecast data, and map ok or error to a Response. */
+import { KitQuantityOverflow } from "#shared/stock/kit-rollup.ts";
+
+/** Parse the range and load the forecast. */
 export const respondStockForecast = async (
   request: Request,
   handlers: {
@@ -79,7 +81,19 @@ export const respondStockForecast = async (
   const forecast = await loadStockForecastData({
     ...requestRange,
     privateKey: await requireRequestPrivateKey(),
+  }).catch((error: unknown) => {
+    if (error instanceof KitQuantityOverflow) return error;
+    throw error;
   });
+  if (forecast instanceof KitQuantityOverflow) {
+    return handlers.onError({
+      ...requestRange,
+      error: t("stock.allocation.error.kit_quantity_overflow", {
+        id: forecast.itemId,
+      }),
+      forecast: null,
+    });
+  }
   return handlers.onOk({ ...requestRange, forecast });
 };
 

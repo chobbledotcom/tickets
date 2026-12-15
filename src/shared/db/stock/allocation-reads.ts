@@ -22,45 +22,51 @@ import type { NodeOf } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
-import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import {
   ALLOCATION_ROW_COLS,
-  activeAllocationsWithWindowsQuery,
   allocationWindowSelect,
-  type BookingDateBounds,
   bookingLineBaseSelect,
   customerBookingRows,
   groupActiveAllocationsByItem,
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
-import { stockItemsWithLocationsQuery } from "#db/stock/listing-links.ts";
+import {
+  demandReads,
+  pickerAvailability,
+  pickerQuery,
+  type StockPicker,
+} from "#db/stock/picker.ts";
 import { stockPoolsWhere } from "#db/stock/pools.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
 import {
   byId,
   compact,
-  isNotNullish,
   mapNotNullish,
   requiredMapValue,
   unique,
   uniqueBy,
 } from "#fp";
 import { sortedByString } from "#fp-strings";
-import { intervalBounds } from "#shared/dates.ts";
-import { requiredKitItemIds } from "#shared/stock/accessories.ts";
 import {
   type BookingWindow,
   bookingWindowOf,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
-import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import {
+  onHandQuantityOf,
+  type StockItemCoreFields,
+} from "#shared/stock/calculators.ts";
 import {
   bookingRequirementsOf,
   creditBookingAllocations,
   parseResourceKey,
   type StockResourceSummary,
 } from "#shared/stock/demand.ts";
+import {
+  KitQuantityOverflow,
+  readKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
@@ -254,6 +260,7 @@ export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
   readonly freeQuantity: number;
   readonly hasRequiredKit: boolean;
   readonly locationPath: string;
+  readonly onHand: number;
   readonly recommended: boolean;
 };
 
@@ -267,6 +274,7 @@ export type AttendeeStockLineView = StockBookingDates & {
   readonly endAgentName: string | null;
   readonly endDone: boolean;
   readonly endTime: string;
+  readonly overflowItemId: number | null;
   readonly listingAttendeeId: number;
   readonly listingName: string;
   readonly quantity: number;
@@ -279,25 +287,15 @@ export type AttendeeStockLineView = StockBookingDates & {
 const bookingWindowKey = (window: BookingWindow): string =>
   window === null ? "" : `${window.startDay}|${window.endDay}`;
 
-const windowBoundsOf = (
-  windows: readonly BookingWindow[],
-): BookingDateBounds | undefined => {
-  if (!windows.every(isNotNullish)) return;
-  const { end, start } = intervalBounds(
-    windows,
-    (window) => window.startDay,
-    (window) => window.endDay,
-  );
-  return { maxEndExclusive: end, minStart: start };
-};
-
-/** Load all booking lines, requirements, allocations, and date-filtered picker
- *  candidates for `/admin/attendees/:attendeeId/stock`. Scopes listing links,
- *  pools, logistics agents, and daily active allocations to this attendee's
- *  lines and booking windows, while keeping all usable items selectable. */
+/** Each booking date range shares one page of stock choices. */
 export const loadAttendeeStockTabData = async (
   attendeeId: number,
-): Promise<AttendeeStockLineView[]> => {
+  filter: StockPicker,
+): Promise<{
+  lines: AttendeeStockLineView[];
+  next: number | undefined;
+  found: boolean;
+}> => {
   const [lines, allocs] = await readBatchPrimary([
     customerBookingRows()
       .where((line) => [
@@ -321,7 +319,7 @@ export const loadAttendeeStockTabData = async (
       .orderBy(newestFirst)
       .select(bookingAllocationColumns),
   ]);
-  if (lines.length === 0) return [];
+  if (lines.length === 0) return { found: false, lines: [], next: undefined };
 
   const timezone = settingsRead.timezone;
   const datedLines = lines.map((line) => ({
@@ -333,17 +331,16 @@ export const loadAttendeeStockTabData = async (
   const agentIds = unique(
     compact(lines.flatMap((line) => [line.startAgentId, line.endAgentId])),
   );
-  const [allItems, allActive, poolLinks, itemLinks, kitLinks, pools, agents] =
+  const [demand, kitLinks, names, page, poolLinks, itemLinks, pools, agents] =
     await readBatchPrimary([
-      stockItemsWithLocationsQuery(),
-      activeAllocationsWithWindowsQuery(undefined, windowBoundsOf(lineWindows)),
+      ...demandReads(lineListingIds),
+      await pickerQuery(filter),
       from(tables.stock_pool_listings)
         .where({ listingId: lineListingIds })
         .everyColumn(),
       from(tables.stock_item_listings)
         .where({ listingId: lineListingIds })
         .everyColumn(),
-      allKitLinksQuery(),
       stockPoolsWhere((pool) =>
         inQuery(
           pool.id,
@@ -356,26 +353,21 @@ export const loadAttendeeStockTabData = async (
     ]);
 
   const poolById = byId(pools);
-  const itemById = byId(allItems);
+  const itemById = byId(names);
   const agentById = byId(agents);
   const agentNameOf = (id: number | null) =>
     id === null ? null : requiredMapValue(agentById, id).name;
   const requirementsFor = bookingRequirementsOf(
-    { itemLinks, items: allItems, kitLinks, poolLinks },
-    itemById,
+    { itemLinks, items: demand, kitLinks, poolLinks },
+    byId(demand),
   );
   const allocsByLine = Map.groupBy(allocs, (alloc) => alloc.listingAttendeeId);
-  const activeIntervalsByItem = groupActiveAllocationsByItem(
-    allActive,
-    timezone,
-  );
-  // Every required path starts with a required edge.
-  const itemsWithKit = new Set(
-    requiredKitItemIds(kitLinks, (link) => link.parentItemId),
-  );
-  type PickerItem = (typeof allItems)[number];
+  const { items, active, checkedOut, kitParents, next } =
+    await pickerAvailability(page, demand, filter, lineWindows);
+  const activeIntervalsByItem = groupActiveAllocationsByItem(active, timezone);
+  type PickerItem = (typeof items)[number];
   const usableItems = sortedByString((item: PickerItem) => item.sku)(
-    allItems.filter(isStockItemUsable),
+    items.filter(isStockItemUsable),
   );
   // Compute overlap peaks once per distinct booking window across all lines.
   const freeByWindowKey = new Map(
@@ -394,18 +386,24 @@ export const loadAttendeeStockTabData = async (
     ]),
   );
 
-  return datedLines.map(({ line, window }) => {
+  const results = datedLines.map(({ line, window }) => {
     const freeForWindow = requiredMapValue(
       freeByWindowKey,
       bookingWindowKey(window),
     );
     const lineAllocs = allocsByLine.get(line.id) ?? [];
     const activeLineAllocs = lineAllocs.filter(isAllocationActive);
-    const expected = requirementsFor({
-      listingId: line.listingId,
-      quantity: line.quantity,
-      refunded: Boolean(line.refunded),
-    });
+    const needs = readKitQuantity(() =>
+      requirementsFor({
+        listingId: line.listingId,
+        quantity: line.quantity,
+        refunded: Boolean(line.refunded),
+      }),
+    );
+    const overflowItemId =
+      needs instanceof KitQuantityOverflow ? needs.itemId : null;
+    const expected =
+      needs instanceof KitQuantityOverflow ? new Map<never, never>() : needs;
     const assigned = creditBookingAllocations(
       expected,
       activeLineAllocs.flatMap((row) =>
@@ -458,7 +456,8 @@ export const loadAttendeeStockTabData = async (
           "trackingMode",
         ]),
         freeQuantity,
-        hasRequiredKit: itemsWithKit.has(item.id),
+        hasRequiredKit: kitParents.has(item.id),
+        onHand: onHandQuantityOf(item, checkedOut.get(item.id) ?? 0),
         recommended:
           expected.has(`item:${item.id}`) ||
           (item.poolId !== null && expected.has(`pool:${item.poolId}`)),
@@ -480,9 +479,11 @@ export const loadAttendeeStockTabData = async (
       endAgentName: agentNameOf(line.endAgentId),
       endDone: line.endDone === 1,
       listingAttendeeId: line.id,
+      overflowItemId,
       requirements,
       startAgentName: agentNameOf(line.startAgentId),
       startDone: line.startDone === 1,
     } as const;
   });
+  return { found: page.length > 0, lines: results, next };
 };

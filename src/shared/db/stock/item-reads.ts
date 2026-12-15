@@ -32,6 +32,7 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
+import { checkedOutMapOf } from "#db/stock/on-hand.ts";
 import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
@@ -124,6 +125,7 @@ export const shownMovement = ({
 /** The identity and task data shown beside an item. */
 export type StockItemOverview = {
   readonly accessories: readonly StockItemKitMember[];
+  readonly checkedOutQuantity: number;
   readonly allocations: readonly ItemAllocationView[];
   readonly allowedEvents: readonly StockItemEvent[];
   readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
@@ -150,6 +152,7 @@ export const stockItemOverviewData = async (
     items,
     links,
     locations,
+    checkedOut,
     linkedListings,
     movements,
     activeAllocRows,
@@ -169,6 +172,7 @@ export const stockItemOverviewData = async (
     ...choiceReads,
   ]);
   const itemById = byId(items);
+  const outByItem = checkedOutMapOf(checkedOut);
   const locationId = requiredMapValue(itemById, item.id).locationId;
   const allocations = await withAllocationAttendeeNames(
     recentAllocs,
@@ -185,11 +189,13 @@ export const stockItemOverviewData = async (
       ? attachableAccessoryChoices(item.id, choices, links)
       : [],
     attachableListings: attachableListingChoicesFor(listings, linkedListings),
+    checkedOutQuantity: outByItem.get(item.id) ?? 0,
     kitRollup: kitRollupFor(
       item.id,
       itemById,
       links,
       settingsRead.warehouseReservedReady,
+      outByItem,
     ),
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),

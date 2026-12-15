@@ -13,7 +13,10 @@ import {
   getAllServicingEvents,
   getServicingEvent,
   recordServiceCost,
+  ServiceBookingChanged,
   type ServicingEvent,
+  type ServicingEventInput,
+  serviceBookingKey,
   servicingHoldsListing,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
@@ -86,6 +89,7 @@ const renderCreate = async (
 const loadEditPage = async (
   id: number,
   session: AuthSession,
+  retry?: ServicingEventInput,
 ): Promise<string | null> => {
   const event = await getServicingEvent(id);
   if (!event) return null;
@@ -106,6 +110,7 @@ const loadEditPage = async (
     deletedHolds,
     event,
     listings,
+    retry,
     session,
   });
 };
@@ -240,16 +245,30 @@ const servicingFormHandler = createIdEntityHandler<ServicingEvent>(
 )(formGuardAt("/admin/servicing/:id"));
 
 const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
-  servicingFormHandler(async (event, _session, form, _request, { id }) => {
+  servicingFormHandler(async (event, session, form, _request, { id }) => {
     const costResponse = await handleCostPost(id, form, event);
     if (costResponse) return costResponse;
-    return redirectServicingResult(
-      id,
-      async () => {
-        const input = await parseCreateInput(form);
-        return updateServicingEvent(id, input);
+    const expected =
+      form.getString("originalBookings") || serviceBookingKey(event);
+    const input = await parseCreateInput(form).catch((error: unknown) =>
+      servicingErrorRedirect(id, error),
+    );
+    if (input instanceof Response) return input;
+    const updated = await updateServicingEvent(id, input, expected).catch(
+      async (error: unknown) => {
+        if (!(error instanceof ServiceBookingChanged)) {
+          return servicingErrorRedirect(id, error);
+        }
+        const page = await loadEditPage(id, session, input);
+        return page ? htmlResponse(page, 409) : notFoundResponse();
       },
-      (updated) => t("servicing.success.updated", { name: updated.name }),
+    );
+    if (updated instanceof Response) return updated;
+    return adminRedirect(
+      "servicingEdit",
+      { id },
+      t("servicing.success.updated", { name: updated.name }),
+      true,
     );
   });
 

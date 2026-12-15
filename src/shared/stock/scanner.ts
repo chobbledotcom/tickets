@@ -17,14 +17,17 @@ import {
   type StockKitLink,
   type StockMeasureItem,
 } from "#shared/stock/calculators.ts";
-import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
+import { canMoveStock, locationTakes } from "#shared/stock/items.ts";
 import {
   STOCK_ITEM_MACHINE,
   StockItemStatusSchema,
   type StockLocationState,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
-import type { SkippedAccessoryReason } from "#shared/stock/primitives.ts";
+import {
+  type SkippedAccessoryReason,
+  SkippedAccessoryReasonSchema,
+} from "#shared/stock/primitives.ts";
 import type {
   AuditItemSummary,
   SkippedAccessory,
@@ -113,17 +116,18 @@ export const findMoveOverload = (
 /** One candidate accessory considered for `include_accessories` on a move. */
 export type MovableAccessoryCandidate = Pick<
   StockMeasureItem,
-  "id" | "locationId" | "name" | "sku" | "status"
+  "id" | "locationId" | "name" | "quantity" | "sku" | "status" | "trackingMode"
 >;
 
 const accessorySkipReason = (
   item: MovableAccessoryCandidate,
   fromLocationId: number,
   destination: StockLocationState & { readonly id: number },
+  checkedOut: number,
 ): SkippedAccessoryReason | null => {
   if (item.locationId === destination.id) return "already_there";
   if (item.locationId !== fromLocationId) return "different_location";
-  if (!itemIsMovable(item)) return "not_movable";
+  if (!canMoveStock(item, checkedOut)) return "not_movable";
   if (!locationTakes(destination, item.status)) return "location_closed";
   return null;
 };
@@ -136,6 +140,7 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
   destination: StockLocationState & { readonly id: number },
   itemsById: ReadonlyMap<number, Item>,
   kitLinks: readonly KitEdge[],
+  checkedOut?: ReadonlyMap<number, number>,
 ): {
   readonly skipped: readonly SkippedAccessory[];
   readonly toMove: readonly Item[];
@@ -144,7 +149,12 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
     kitDescendantIds(kitLinks, parentId),
   ).map((item) => ({
     item,
-    reason: accessorySkipReason(item, fromLocationId, destination),
+    reason: accessorySkipReason(
+      item,
+      fromLocationId,
+      destination,
+      checkedOut?.get(item.id) ?? 0,
+    ),
   }));
   const [moving, staying] = partition(
     (entry: (typeof judged)[number]) => entry.reason === null,
@@ -229,7 +239,12 @@ const SCANNER_PAGE_WORDS = {
   editRecord: { holes: [], key: "stock.scanner.edit_record" },
   itemLabel: { holes: [], key: "stock.scanner.item_label" },
   kitLabel: { holes: [], key: "stock.kit.readiness" },
+  kitOverflow: { holes: [], key: "stock.kit.overflow" },
   kitReady: { holes: ["ready", "total"], key: "stock.scanner.kit_ready" },
+  kitShort: {
+    holes: ["available", "required", "short"],
+    key: "stock.kit.short_quantity",
+  },
   locationLabel: { holes: [], key: "stock.scanner.location_label" },
   movedOk: { holes: ["path", "sku"], key: "stock.scanner.moved_ok" },
   movedReplayed: {
@@ -238,13 +253,20 @@ const SCANNER_PAGE_WORDS = {
   },
   moveHere: { holes: [], key: "stock.scanner.move_here" },
   networkError: { holes: [], key: "stock.scanner.network_error" },
+  noneHere: { holes: [], key: "stock.item.error.not_movable" },
   ofLimit: { holes: ["limit", "load"], key: "stock.metrics.of_limit" },
+  onHand: { holes: [], key: "stock.metrics.on_hand" },
   onHandHere: { holes: [], key: "stock.scanner.on_hand_here" },
   overloadConfirm: {
     holes: ["details", "path"],
     key: "stock.scanner.overload_confirm",
   },
   pageError: { holes: [], key: "stock.scanner.page_error" },
+  partialMove: { holes: ["count", "out"], key: "stock.item.partial_move" },
+  partialReceipt: {
+    holes: ["count", "out", "sku"],
+    key: "stock.scanner.partial_receipt",
+  },
   putawayLocked: { holes: ["path"], key: "stock.scanner.putaway_locked" },
   putawayNeedLocation: {
     holes: [],
@@ -280,6 +302,11 @@ const SCANNER_PAGE_WORDS = {
  *  words, and the label of each status and each item event. */
 export const STOCK_SCANNER_WORDS = {
   ...SCANNER_PAGE_WORDS,
+  ...labelWords(
+    "skip_",
+    "stock.scanner.skip",
+    SkippedAccessoryReasonSchema.options,
+  ),
   ...labelWords(
     "itemEvent_",
     "stock.item.event",

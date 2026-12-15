@@ -402,10 +402,7 @@ const handleDeliveriesStock = deliveryPost(
       return deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate);
     }
     const moved = await transitionStockAllocations({
-      deliveryScope: {
-        allowedAgentIds: await userAgents.getIds(session.userId),
-        date,
-      },
+      deliveryScope: { date, userId: session.userId },
       event,
       targets,
     });

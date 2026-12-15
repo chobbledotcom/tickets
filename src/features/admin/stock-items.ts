@@ -77,7 +77,7 @@ const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
   edit: async (item, _ctx, rejected) =>
     StockItemEditPanel({
-      choices: await stockItemChoices(),
+      choices: await stockItemChoices(item.id),
       item,
       ...submittedValueProps(rejected),
     }),

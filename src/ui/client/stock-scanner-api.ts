@@ -171,6 +171,9 @@ const moveMessage = (
       path: locationPath,
       sku,
     }),
+    ...(parsed.partial_moves ?? []).map(({ count, out, sku }) =>
+      ctx.wording.format("partialReceipt", { count, out, sku }),
+    ),
     parsed.moved_accessories.length > 0
       ? ctx.wording.format("accessoriesMoved", {
           count: parsed.moved_accessories.length,
@@ -181,6 +184,9 @@ const moveMessage = (
           count: parsed.skipped_accessories.length,
         })
       : null,
+    ...parsed.skipped_accessories.map(
+      ({ sku, reason }) => `${sku}: ${ctx.wording.word(`skip_${reason}`)}`,
+    ),
   ]).join(" ");
 
 export const parseConflict =

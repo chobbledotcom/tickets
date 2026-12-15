@@ -62,6 +62,7 @@ describe("ui > client > stock-scanner", () => {
                 revision: 3,
                 sku: "SPK-1",
                 status: "checked_out",
+                tracking_mode: "unit",
                 weight_g: 500,
               },
               replayed: false,
@@ -201,6 +202,7 @@ describe("ui > client > stock-scanner", () => {
                   revision: 3,
                   sku: "SPK-1",
                   status: "checked_out",
+                  tracking_mode: "unit",
                   weight_g: 500,
                 },
                 replayed: true,
@@ -240,7 +242,7 @@ describe("ui > client > stock-scanner", () => {
     ).toContain("accessoriesMoved:1");
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
-    ).toContain("accessoriesSkipped:1");
+    ).toContain("accessoriesSkipped:1 BAG-1: skip_not_movable");
     document.getElementById("stock-scanner-putaway-clear")!.click();
 
     document

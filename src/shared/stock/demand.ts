@@ -14,7 +14,10 @@ import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
-import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
+import {
+  requiredKitAccessories,
+  safeKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
 import { groupItemsByPool } from "#shared/stock/pools.ts";
 
@@ -177,6 +180,11 @@ export const partitionPhysicalSupply = (
 ): ReadonlyMap<StockResourceKey, number> =>
   totalByResource(input.items.flatMap((item) => partitionOneItem(item, input)));
 
+type RequirementItem = Pick<
+  DemandItem,
+  "id" | "poolId" | "status" | "trackingMode"
+>;
+
 type RequiredAccessory = {
   readonly itemId: number;
   readonly quantityRequired: number;
@@ -185,18 +193,23 @@ type RequiredAccessory = {
 const accessoryAmounts = (
   accessories: readonly RequiredAccessory[],
   count: number,
-  items: ReadonlyMap<number, DemandItem>,
+  items: ReadonlyMap<number, RequirementItem>,
 ): StockResourceAmount[] =>
   accessories.flatMap(({ itemId, quantityRequired }) =>
     items.has(itemId)
-      ? [{ key: `item:${itemId}` as const, quantity: count * quantityRequired }]
+      ? [
+          {
+            key: `item:${itemId}` as const,
+            quantity: safeKitQuantity(count * quantityRequired, itemId),
+          },
+        ]
       : [],
   );
 
 /** Accessories required by every usable member of a pool (using the smallest
  *  shared quantity across those usable members). */
 const sharedPoolKitOf = (
-  members: readonly DemandItem[],
+  members: readonly RequirementItem[],
   requiredFor: (itemId: number) => readonly RequiredAccessory[],
 ): readonly RequiredAccessory[] => {
   const [first, ...rest] = members.filter(isStockItemUsable);
@@ -232,19 +245,20 @@ const mergeMaxByKey = (
     ]),
   );
 
-export type DemandCatalog = Readonly<{
-  itemLinks: readonly DemandLink<"stockItemId">[];
-  items: readonly DemandItem[];
-  kitLinks: readonly StockKitLink[];
-  poolLinks: readonly DemandLink<"poolId">[];
-}>;
+export type DemandCatalog<Item extends RequirementItem = DemandItem> =
+  Readonly<{
+    itemLinks: readonly DemandLink<"stockItemId">[];
+    items: readonly Item[];
+    kitLinks: readonly StockKitLink[];
+    poolLinks: readonly DemandLink<"poolId">[];
+  }>;
 
 /** Listings that share a kit or pool share its expansion. An accessory linked
  *  both directly on the listing and inside a linked kit takes the larger count
  *  rather than double-counting. */
 export const bookingRequirementsOf = (
-  input: DemandCatalog,
-  items: ReadonlyMap<number, DemandItem>,
+  input: DemandCatalog<RequirementItem>,
+  items: ReadonlyMap<number, RequirementItem>,
 ) => {
   const required = requiredKitAccessories(input.kitLinks);
   const membersByPool = groupItemsByPool(input.items);
@@ -268,7 +282,14 @@ export const bookingRequirementsOf = (
     const poolLinksFor = pools.get(listingId) ?? [];
     const directLinksFor = (direct.get(listingId) ?? []).flatMap((link) => {
       const root = items.get(link.stockItemId);
-      return root ? [{ count: quantity * link.quantityRequired, root }] : [];
+      return root
+        ? [
+            {
+              count: safeKitQuantity(quantity * link.quantityRequired, root.id),
+              root,
+            },
+          ]
+        : [];
     });
     const explicit: StockResourceAmount[] = [
       ...poolLinksFor.map(
@@ -296,9 +317,9 @@ export const bookingRequirementsOf = (
         accessoryAmounts(requiredMapValue(kits, root.id)(), count, items),
       ),
     ];
-    return mergeMaxByKey(
-      totalByResource(explicit),
-      totalByResource(kitImplied),
-    );
+    const implied = totalByResource(kitImplied);
+    for (const [key, count] of implied)
+      safeKitQuantity(count, parseResourceKey(key).id);
+    return mergeMaxByKey(totalByResource(explicit), implied);
   };
 };

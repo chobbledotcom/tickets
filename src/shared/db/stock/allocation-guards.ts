@@ -215,9 +215,11 @@ export const itemAllocationFactsOn = async (
       stockItemId,
     ) ?? [];
   const peak = peakOverlappingQuantity(active, null).peak;
+  const checkedOutQuantity = checkedOutQuantityOf(active);
   return {
     activeAllocationCount: active.length,
-    peakAllocatedQuantity: Math.max(checkedOutQuantityOf(active), peak),
+    checkedOutQuantity,
+    peakAllocatedQuantity: Math.max(checkedOutQuantity, peak),
   };
 };
 

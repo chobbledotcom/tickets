@@ -9,7 +9,6 @@
 
 import { resultRows, type TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
 import { equal, inQuery, inStatement, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -27,6 +26,10 @@ import {
   type StockMemberSummary,
   stockMemberResolver,
 } from "#db/stock/link-writes.ts";
+import {
+  checkedOutMapOf,
+  checkedOutQuantitiesQuery,
+} from "#db/stock/on-hand.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
@@ -80,12 +83,6 @@ export const STOCK_MEASURE_COLUMNS = [
   "widthMm",
 ] as const;
 
-/** Item measurements and labels for kit rollups. */
-export const kitItemChoicesQuery = () =>
-  from(itemsTable)
-    .sortedBy("id")
-    .pick(...STOCK_MEASURE_COLUMNS);
-
 /** The root and every item that its kit reaches in one direction. */
 const kitIds = (id: number, direction: "parents" | "accessories") => {
   const parent = sql`link.parent_item_id`;
@@ -127,6 +124,7 @@ export const itemKitReads = (id: number, canAttach: boolean) => {
     related.pick(...STOCK_MEASURE_COLUMNS),
     links.everyColumn(),
     locations.pick("id", "path"),
+    checkedOutQuantitiesQuery(descendants),
   ] as const;
 };
 
@@ -171,12 +169,10 @@ export const getStockItemKitLinks = async (
   readonly kitRollup: KitRollup;
   readonly parents: StockItemAccessory[];
 } | null> => {
-  const [exists, items, links] = await readBatchPrimary([
-    recordsOf(itemsTable).byId(itemId).probe(),
-    kitItemChoicesQuery(),
-    allKitLinksQuery(),
-  ]);
-  if (exists.length === 0) return null;
+  const [items, links, , checkedOut] = await readBatchPrimary(
+    itemKitReads(itemId, false),
+  );
+  if (items.length === 0) return null;
   const accessories = links
     .filter((link) => link.parentItemId === itemId)
     .toSorted((a, b) => a.accessoryItemId - b.accessoryItemId);
@@ -188,6 +184,7 @@ export const getStockItemKitLinks = async (
     byId(items),
     links,
     settingsRead.warehouseReservedReady,
+    checkedOutMapOf(checkedOut),
   );
   return { accessories, kitRollup, parents };
 };

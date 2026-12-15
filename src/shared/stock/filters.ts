@@ -31,6 +31,8 @@ export type StockMeasuredFilter = v.InferOutput<
   typeof StockMeasuredFilterSchema
 >;
 
+export const StockQuantityFilterSchema = v.picklist(["on_hand"]);
+
 /** Parsed stock item filter choices. */
 export type StockItemFilterState = {
   readonly attributes: SelectedAttributeFilters;
@@ -43,6 +45,7 @@ export type StockItemFilterState = {
   readonly measured: StockMeasuredFilter | null;
   readonly minWeightG: number | null;
   readonly q: string;
+  readonly quantity: v.InferOutput<typeof StockQuantityFilterSchema> | null;
   readonly statuses: readonly StockItemStatus[];
   readonly trackingMode: TrackingMode | null;
 };
@@ -58,47 +61,58 @@ export const EMPTY_STOCK_FILTERS: StockItemFilterState = {
   measured: null,
   minWeightG: null,
   q: "",
+  quantity: null,
   statuses: [],
   trackingMode: null,
 };
 
-const picklistFilter = <
-  Key extends "itemKind" | "kitState" | "measured" | "trackingMode",
-  Option extends string,
->(
-  key: Key,
-  param: string,
-  prefix: string,
-  schema: v.PicklistSchema<readonly [Option, ...Option[]], undefined>,
-) => ({ key, param, prefix, schema });
+type PicklistFilter = {
+  readonly key:
+    | "itemKind"
+    | "kitState"
+    | "measured"
+    | "trackingMode"
+    | "quantity";
+  readonly param: string;
+  readonly prefix: string;
+  readonly schema: v.PicklistSchema<readonly [string, ...string[]], undefined>;
+};
 
 /** Single-choice picklist filters shared by query writing and the filter bar. */
+/* jscpd:ignore-start -- static data, not code */
 export const STOCK_PICKLIST_FILTERS = [
-  picklistFilter(
-    "itemKind",
-    "item_kind",
-    "stock.item_kind",
-    StockItemKindSchema,
-  ),
-  picklistFilter(
-    "trackingMode",
-    "tracking_mode",
-    "stock.tracking_mode",
-    TrackingModeSchema,
-  ),
-  picklistFilter(
-    "kitState",
-    "kit_state",
-    "stock.kit.state",
-    KitReadinessKindSchema,
-  ),
-  picklistFilter(
-    "measured",
-    "measured",
-    "stock.filter.measured_option",
-    StockMeasuredFilterSchema,
-  ),
-] as const;
+  {
+    key: "quantity",
+    param: "quantity",
+    prefix: "stock.metrics",
+    schema: StockQuantityFilterSchema,
+  },
+  {
+    key: "itemKind",
+    param: "item_kind",
+    prefix: "stock.item_kind",
+    schema: StockItemKindSchema,
+  },
+  {
+    key: "trackingMode",
+    param: "tracking_mode",
+    prefix: "stock.tracking_mode",
+    schema: TrackingModeSchema,
+  },
+  {
+    key: "kitState",
+    param: "kit_state",
+    prefix: "stock.kit.state",
+    schema: KitReadinessKindSchema,
+  },
+  {
+    key: "measured",
+    param: "measured",
+    prefix: "stock.filter.measured_option",
+    schema: StockMeasuredFilterSchema,
+  },
+] as const satisfies readonly PicklistFilter[];
+/* jscpd:ignore-end */
 
 const optStr = (value: number | null): string | null =>
   value === null ? null : String(value);

@@ -17,6 +17,11 @@ export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(
 
 /** Format a detailed human-readable refusal message for an allocate error. */
 export const formatAllocateError = (error: AllocateStockError): string => {
+  if (error.code === "kit_quantity_overflow") {
+    return t("stock.allocation.error.kit_quantity_overflow", {
+      id: error.itemId,
+    });
+  }
   if (error.code === "kit_blocked") {
     const skus = error.blockers.map((b) => b.sku).join(", ");
     return t("stock.allocation.error.kit_blocked_detail", { skus });

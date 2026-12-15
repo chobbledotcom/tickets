@@ -11,7 +11,7 @@ import {
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Query, Selection } from "#db/select/shape.ts";
+import type { Node, Query, Selection } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
   type TableHandle,
@@ -51,29 +51,41 @@ export const stockCatalogLinkReads = (): readonly [
 export const itemsAtLocations = () =>
   from(tables.stock_items, { location: {} });
 
+export type StockAtLocation = StockItemCoreFields & {
+  readonly locationPath: string;
+  readonly poolId: number | null;
+};
+
+/* jscpd:ignore-start -- static data, not code */
+export const DEMAND_COLUMNS = [
+  "id",
+  "poolId",
+  "status",
+  "trackingMode",
+] as const;
+
+export const STOCK_SUPPLY_COLUMNS = [
+  ...DEMAND_COLUMNS,
+  "name",
+  "quantity",
+  "sku",
+] as const;
+/* jscpd:ignore-end */
+
+export const selectItemAtLocation = (
+  item: Node<"stock_items", { location: Record<never, never> }>,
+) => ({
+  ...pick(item, STOCK_SUPPLY_COLUMNS),
+  locationPath: item.location.path,
+});
+
 export const stockItemsWithLocationsQuery = (
-  poolId?: number,
-): RowsStatement<
-  StockItemCoreFields & {
-    readonly locationPath: string;
-    readonly poolId: number | null;
-  }
-> =>
+  poolId: number,
+): RowsStatement<StockAtLocation> =>
   itemsAtLocations()
-    .where((item) => equalIf(item.poolId, poolId))
+    .where({ poolId })
     .sortedBy("id")
-    .select((item) => ({
-      ...pick(item, [
-        "id",
-        "name",
-        "poolId",
-        "quantity",
-        "sku",
-        "status",
-        "trackingMode",
-      ]),
-      locationPath: item.location.path,
-    }));
+    .select(selectItemAtLocation);
 
 /** Transactional parent-to-listing link write function (attach or update). */
 export type ListingLinkWrite<Row, Failure extends string> = (

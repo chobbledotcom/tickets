@@ -25,7 +25,7 @@ import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import { executeBatchWithResults, queryAllPrimary } from "#db/client.ts";
-import { abortUnless } from "#db/guarded-writes.ts";
+import { abortUnless, isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import {
   among,
   type Condition,
@@ -206,8 +206,8 @@ export const updateStatementFor = (
   writeDates = true,
 ): SqlStatement => {
   // A smaller quantity also lowers the admitted count, so it never exceeds it.
-  // Quantity-only updates omit start_at/end_at so a stale read cannot overwrite
-  // a concurrent duration change on a stock-protected booking.
+  // A capacity check covers only the days in the plan. Pin both ends even
+  // when the edit changes only the quantity.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
     ...(writeDates ? { endAt, startAt } : {}),
@@ -222,7 +222,7 @@ export const updateStatementFor = (
   });
   return changes.where((row) => [
     ...slot(row),
-    ...(writeDates && oldPin.endAt !== undefined
+    ...((writeDates || !skipCapacityGuard) && oldPin.endAt !== undefined
       ? [equal(row.endAt, oldPin.endAt)]
       : []),
     skipCapacityGuard ? true : capacityConditionFor(line, attendeeId),
@@ -347,6 +347,7 @@ type EditRules = {
 /** The choices of one edit. Each one has a safe default: no overbooking, a
  * refusal to delete answers, and no extra writes. */
 export type AttendeeEditOptions = Partial<EditRules> & {
+  existingLines?: readonly ExistingLine[];
   work?: AttendeeEditWork;
 };
 
@@ -381,12 +382,26 @@ const livePlanIds = mapNotNullish((booking: ListingAttendeeRow) =>
   isCancellable(booking.subscription_status) ? booking.listing_id : null,
 );
 
+const commitAttendeeEdit = async (
+  statements: SqlStatement[],
+): Promise<UpdateAttendeeAtomicResult> => {
+  // A race after preflight must abort the whole batch, including PII writes.
+  try {
+    await executeBatchWithResults(statements);
+  } catch (error) {
+    if (isBookingWriteGuardFailure(error)) return refused("booking_changed");
+    throw error;
+  }
+  return { success: true };
+};
+
 export const applyAttendeeAtomicEdit = async (
   attendeeId: number,
   pii: AttendeePii,
   desired: DesiredListingLine[],
   {
     allowOverbook = false,
+    existingLines,
     removedLineAnswers = "refuse",
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
@@ -394,8 +409,11 @@ export const applyAttendeeAtomicEdit = async (
   if (desired.length === 0) return refused("no_lines");
   if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
 
-  const existing = await loadExistingLines(attendeeId);
+  const existing = existingLines ?? (await loadExistingLines(attendeeId));
   const existingByKey = new Map(existing.map((e) => [e.key, e.booking]));
+  if (desired.some((line) => line.exists && !existingByKey.has(line.key))) {
+    return refused("booking_changed");
+  }
 
   // A removed subscription takes precedence over other refusals.
   const removed = removedLines(desired, existingByKey);
@@ -420,17 +438,12 @@ export const applyAttendeeAtomicEdit = async (
     if (unfit.length > 0) return refused("capacity_exceeded", unfit);
   }
 
-  const statements: SqlStatement[] = [
+  return commitAttendeeEdit([
     ...work.before,
     ...(await attendeePiiWriteStatements(attendeeId, pii)),
     ...editStatements(attendeeId, removed, plan, removedLineAnswers),
     ...work.after,
-  ];
-
-  // A race after preflight must abort the whole batch, including PII writes.
-  await executeBatchWithResults(statements);
-
-  return { success: true };
+  ]);
 };
 
 /** Re-export so route handlers can build the input type without importing

@@ -14,6 +14,7 @@ import {
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import {
+  ALLOC_TRANSITION_HTML,
   deliveryRoom,
   linkItemListing,
   markDone,
@@ -21,6 +22,7 @@ import {
   SHEET,
   today,
 } from "#test/blackbox/stock-allocations.ts";
+import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { assignOwnerAgents } from "#test-utils/deliveries.ts";
@@ -124,6 +126,26 @@ describeWithEnv(
       const agentLocation = redirectOf(agentPost);
       expect(agentLocation).toMatch(/^\/admin\/deliveries\?flash=/);
       expect(agentLocation).not.toContain("date=");
+
+      const take = await room.reserve(collectLine, await room.unit("A-LOG"));
+      const give = await room.reserve(dropLine, await room.unit("B-LOG"));
+      const batch = await app.submitPage(
+        await app.get(`${multiPath}/stock`),
+        ALLOC_TRANSITION_HTML,
+        {
+          allocationId: null,
+          event: "check_out",
+          revision: null,
+          target: [take, give].map((row) => `${row.id}:${row.revision}`),
+        },
+      );
+      expect(batch.status).toBe(302);
+      const history = await getAttendeeActivityLog(multiId);
+      for (const id of lineIds) {
+        expect(history.map((entry) => entry.message)).toContain(
+          `Booking ${id}: Check out (1 stock assignment)`,
+        );
+      }
 
       // P2.6: staff viewing /admin/deliveries?date=<future> keeps ?date= on mark + stock redirects.
       await assignOwnerAgents([vanId]);

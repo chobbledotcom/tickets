@@ -94,6 +94,42 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     expectRejected(update, "capacity_exceeded", [listing.id]);
   });
 
+  it("refuses a quantity increase if the booking now covers a full second day", async () => {
+    const listing = await createDailyTestListing({ maxAttendees: 2 });
+    await bookAttendee(listing, { date: "2026-06-02", quantity: 1 });
+    const date = "2026-06-01";
+    const { attendee, blob, existing } = await bookForEdit(listing, {
+      date,
+      durationDays: 1,
+      name: "One day",
+      quantity: 1,
+    });
+    const [line] = existing;
+    if (!line) throw new Error("Expected one booking");
+    const update = await withDatabaseTrigger(
+      "extend_booking",
+      sql`CREATE TRIGGER extend_booking AFTER UPDATE ON attendees
+          BEGIN
+            UPDATE listing_attendees SET end_at = '2026-06-03T00:00:00.000Z'
+            WHERE attendee_id = NEW.id;
+          END`,
+      () =>
+        applyAttendeeAtomicEdit(attendee.id, blob, [
+          keepLine(listing.id, line.key, {
+            date,
+            durationDays: 1,
+            quantity: 2,
+          }),
+        ]),
+    );
+    expectRejected(update, "booking_changed");
+    expect(
+      await queryOne(
+        sql`SELECT quantity, end_at FROM listing_attendees WHERE attendee_id = ${attendee.id}`,
+      ),
+    ).toEqual({ end_at: line.booking.end_at, quantity: 1 });
+  });
+
   it("rejects an existing-line update that affects no row", async () => {
     const { listing, attendee, blob, existing } =
       await bookOneLine("Ignored update");
@@ -109,7 +145,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
             keepLine(listing.id, existing[0]!.key, { quantity: 2 }),
           ]),
       ),
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ reason: "booking_changed", success: false });
   });
 
   it("rejects a new-line insert that affects no row", async () => {
@@ -134,7 +170,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
             addLine(listing2.id),
           ]),
       ),
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ reason: "booking_changed", success: false });
   });
 
   for (const [status, success] of [

@@ -35,6 +35,7 @@ import {
   StockLabelPresetIdSchema,
   StockLocationKindSchema,
   StockScanTokenSchema,
+  TrackingModeSchema,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -334,6 +335,15 @@ export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 export const MOVE_RESPONSE_FIELDS = {
   location_capacity: LocationCapacitySchema,
   moved_accessories: v.array(MovedAccessoryWireSchema),
+  partial_moves: v.optional(
+    v.array(
+      v.object({
+        count: PositiveWholeNumber,
+        out: PositiveWholeNumber,
+        sku: v.string(),
+      }),
+    ),
+  ),
   skipped_accessories: v.array(SkippedAccessoryWireSchema),
 };
 
@@ -382,6 +392,7 @@ const ScannerItemWireSchema = v.looseObject({
   revision: RevisionSchema,
   sku: v.string(),
   status: StockItemStatusSchema,
+  tracking_mode: TrackingModeSchema,
   weight_g: v.nullable(NonNegativeWholeNumber),
 });
 

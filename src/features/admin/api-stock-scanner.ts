@@ -149,6 +149,7 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
         item: recordWireRow(moved.value.item, STOCK_PRIVATE_KEYS.stock_item),
         locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
         movedAccessories: moved.value.movedAccessories,
+        partialMoves: moved.value.partialMoves,
         replayed: moved.value.replayed,
         skippedAccessories: moved.value.skippedAccessories,
       }),

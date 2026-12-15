@@ -18,6 +18,7 @@ import {
   hasMultiUnitAccessoryLink,
 } from "#db/stock/accessories.ts";
 import {
+  itemActiveAllocationRowsQuery,
   itemAllocationFactsOn,
   itemAllocationStatusesQuery,
   syncUnitItemStatusOn,
@@ -52,6 +53,7 @@ import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
@@ -103,17 +105,29 @@ const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
 
 export type StockItemChoices = {
+  readonly checkedOut: number;
   readonly locations: readonly LocationPathRow[];
   readonly pools: readonly LinkOptionChoice[];
 };
 
 /** Read location paths and pool names on the primary for the item form. */
-export const stockItemChoices = async (): Promise<StockItemChoices> => {
-  const [locations, pools] = await readBatchPrimary([
+export const stockItemChoices = async (
+  id?: number,
+): Promise<StockItemChoices> => {
+  const [locations, pools, active] = await readBatchPrimary([
     locationChoicesQuery(),
     stockPoolChoicesQuery(),
+    ...(id === undefined
+      ? ([] as const)
+      : ([
+          itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
+        ] as const)),
   ]);
-  return { locations: inTreeOrder(locations), pools };
+  return {
+    checkedOut: checkedOutQuantityOf(active ?? []),
+    locations: inTreeOrder(locations),
+    pools,
+  };
 };
 
 /** One item by id, or null when it is gone. */

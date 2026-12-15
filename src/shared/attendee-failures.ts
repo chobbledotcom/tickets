@@ -13,6 +13,7 @@ const AttendeeEditOnlyFailureReasonSchema = v.picklist([
   "no_lines",
   "subscription_live",
   "answers_held",
+  "booking_changed",
   "stock_allocated",
 ]);
 
@@ -54,6 +55,7 @@ const FAILURE_MESSAGE_BUILDERS: Record<
   FailureMessageBuilder
 > = {
   answers_held: fallbackMessage,
+  booking_changed: () => t("error.booking_changed"),
   capacity_exceeded: capacityMessage,
   no_lines: fallbackMessage,
   stock_allocated: () => t("error.stock_allocated"),

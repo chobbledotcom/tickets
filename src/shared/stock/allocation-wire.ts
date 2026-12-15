@@ -88,6 +88,11 @@ export const StockAllocationKitConflictSchema = v.object({
 export const StockAllocationConflictSchema = v.variant("code", [
   StockAllocationKitConflictSchema,
   v.object({
+    code: v.literal("kit_quantity_overflow"),
+    error: v.string(),
+    item_id: PositiveWholeNumber,
+  }),
+  v.object({
     code: v.literal("date_conflict"),
     conflict_day: v.optional(IsoDateSchema),
     error: v.string(),

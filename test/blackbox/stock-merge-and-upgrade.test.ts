@@ -161,6 +161,36 @@ describeWithEnv(
       );
     });
 
+    it("refuses an unsafe nested kit and leaves its links available for repair", async () => {
+      const room = await hire("Old kit");
+      const parent = await room.unit("OLD-KIT");
+      const customer = await room.book("Repair", room.listing);
+      const a = await room.bulk("OLD-A", 5);
+      const b = await room.bulk("OLD-B", 5);
+      const c = await room.bulk("OLD-C", 5);
+      const d = await room.bulk("OLD-D", 5);
+      await room.requireAccessory(parent, a);
+      await room.requireAccessory(a, b);
+      await room.requireAccessory(b, c);
+      await room.requireAccessory(c, d);
+      await runSqlStatements([
+        sql`UPDATE stock_item_accessories SET quantity_required = 9999`,
+      ]);
+      const result = await room.request(customer, parent, {
+        include_kit: true,
+      });
+      expect(result.status).toBe(409);
+      expect(result.body).toMatchObject({
+        code: "kit_quantity_overflow",
+        item_id: parent.id,
+      });
+      expect(await room.list()).toEqual([]);
+      const overview = await room.app.get(`${LIST}/${parent.id}`);
+      expect(overview.status).toBe(200);
+      expect(overview.html).toContain("OLD-A");
+      expect(overview.html).toContain("Check the quantities");
+    });
+
     it("reads legacy pre-cap link quantities over 10,000 while rejecting new writes above the cap", async () => {
       const room = await hire("Upgrade Hire");
       const { api, app, daily } = room;

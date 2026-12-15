@@ -141,6 +141,7 @@ export const applyCreate = async (
 
 const EDIT_SAVE_ERRORS = {
   answers_held: "attendee_form.error_answers_held",
+  booking_changed: "error.booking_changed",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
   stock_allocated: "error.stock_allocated",

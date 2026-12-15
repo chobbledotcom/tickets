@@ -7,11 +7,13 @@ import type {
   AttendeeStockLineView,
   BookingPickerCandidate,
 } from "#db/stock/allocation-reads.ts";
+import type { StockPicker } from "#db/stock/picker.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
+  ALLOCATION_CREATE_STATUSES,
   isAllocationActive,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
@@ -97,7 +99,11 @@ const formatCandidateLabel = (item: BookingPickerCandidate): string => {
   const kitPart = item.hasRequiredKit
     ? ` · ${t("stock.allocation.has_kit")}`
     : "";
-  return `${item.sku} — ${item.name} (${item.locationPath}${freePart}${kitPart})`;
+  const here =
+    item.onHand >= item.freeQuantity
+      ? ""
+      : ` · ${t("stock.allocation.on_hand_now", { count: item.onHand })}`;
+  return `${item.sku} — ${item.name} (${item.locationPath}${freePart}${kitPart}${here})`;
 };
 
 const LogisticsStrip = ({
@@ -152,6 +158,14 @@ const CandidateOptGroup = ({
       ))}
     </optgroup>
   );
+
+const assignmentActions = {
+  checked_out: {
+    icon: "arrow-right",
+    label: "stock.allocation.checkout_now_action",
+  },
+  reserved: { icon: "check", label: "stock.allocation.reserve_action" },
+} as const;
 
 const AllocateForm = ({
   action,
@@ -211,12 +225,17 @@ const AllocateForm = ({
         />
         {t("stock.allocation.include_kit")}
       </label>
-      <SubmitButton icon="check" name="status" value="reserved">
-        {t("stock.allocation.reserve_action")}
-      </SubmitButton>
-      <SubmitButton icon="arrow-right" name="status" value="checked_out">
-        {t("stock.allocation.checkout_now_action")}
-      </SubmitButton>
+      <div class="actions">
+        {ALLOCATION_CREATE_STATUSES.map((status) => (
+          <SubmitButton
+            icon={assignmentActions[status].icon}
+            name="status"
+            value={status}
+          >
+            {t(assignmentActions[status].label)}
+          </SubmitButton>
+        ))}
+      </div>
     </AdminPostForm>
   );
 };
@@ -241,6 +260,15 @@ const BookingStockLinePanel = ({
           logisticsHref={adminPath("attendeeLogistics", { attendeeId })}
         />
       ) : null}
+      {line.overflowItemId !== null && (
+        <p role="alert">
+          <a href={adminPath("stockItem", { id: line.overflowItemId })}>
+            {t("stock.allocation.error.kit_quantity_overflow", {
+              id: line.overflowItemId,
+            })}
+          </a>
+        </p>
+      )}
       {line.requirements.length > 0 ? (
         <ul>
           {line.requirements.map((req) => (
@@ -274,10 +302,16 @@ const BookingStockLinePanel = ({
 /** Full Attendee Stock tab panel (`/admin/attendees/:attendeeId/stock`). */
 export const AttendeeStockPanel = ({
   attendeeId,
+  filter,
+  found,
+  next,
   lines,
   logisticsEnabled,
 }: {
   attendeeId: number;
+  filter: StockPicker;
+  found: boolean;
+  next: number | undefined;
   lines: readonly AttendeeStockLineView[];
   logisticsEnabled: boolean;
 }): JSX.Element => {
@@ -287,6 +321,25 @@ export const AttendeeStockPanel = ({
   }
   return (
     <>
+      <Panel title={t("stock.allocation.find_heading")}>
+        <form action={returnTo} class="inline" method="get">
+          <label for="stock-sku">{t("stock.allocation.exact_sku")}</label>
+          <input id="stock-sku" name="sku" type="search" value={filter.sku} />
+          <button type="submit">{t("stock.filter.search")}</button>
+          {(filter.sku !== "" || filter.after > 0) && (
+            <a href={returnTo}>{t("stock.allocation.reset")}</a>
+          )}{" "}
+          {next !== undefined && (
+            <a href={`${returnTo}?after=${next}`} rel="next">
+              {t("stock.allocation.next")}
+            </a>
+          )}
+        </form>
+        {filter.sku !== "" && !found && (
+          <p role="status">{t("stock.allocation.not_found")}</p>
+        )}
+        <p class="small">{t("stock.allocation.picker_help")}</p>
+      </Panel>
       {lines.map((line) => (
         <BookingStockLinePanel
           attendeeId={attendeeId}

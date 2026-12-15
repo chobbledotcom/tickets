@@ -14,13 +14,10 @@ import {
   atLeast,
   atMost,
   type Condition,
-  type Counted,
   equal,
   inQuery,
   notEqual,
   or,
-  orZero,
-  sum,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -42,6 +39,10 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import {
+  checkedOutMapOf,
+  checkedOutQuantitiesQuery,
+} from "#db/stock/on-hand.ts";
+import {
   byId,
   compact,
   fieldById,
@@ -58,6 +59,7 @@ import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
   type LocationCapacity,
   locationCapacities,
+  projectOnHandItems,
   type StockCollectionSummary,
   type StockKitLink,
   type StockMeasureItem,
@@ -96,28 +98,6 @@ const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);
-
-export type CheckedOutQuantityRow = {
-  readonly quantity: Counted;
-  readonly stockItemId: number;
-};
-
-/** Total physically checked-out quantity per stock item (uses the active
- *  allocations partial index). */
-const checkedOutQuantitiesQuery = (): RowsStatement<CheckedOutQuantityRow> =>
-  from(tables.stock_allocations)
-    .where({ status: "checked_out" })
-    .groupBy((alloc) => [alloc.stockItemId])
-    .select((alloc) => ({
-      quantity: orZero(sum(alloc.quantity)),
-      stockItemId: alloc.stockItemId,
-    }));
-
-/** Map checked-out allocation totals by stock item id. */
-export const checkedOutMapOf = (
-  rows: readonly CheckedOutQuantityRow[],
-): ReadonlyMap<number, number> =>
-  new Map(rows.map((row) => [row.stockItemId, Number(row.quantity)] as const));
 
 /** The four reads that `locationCapacities` takes: the locations, the items
  *  on hand, the packed kit links, and physically checked-out quantities. */
@@ -296,26 +276,32 @@ const loadFilterInputs = async <Item>(
   options: {
     readonly includeKitReadiness: boolean;
     readonly needKits: boolean;
+    readonly onHand: boolean;
     readonly needListMeta: boolean;
   },
 ) => {
-  if (options.needListMeta) {
+  const base = [itemQuery, filterLocationsQuery()] as const;
+  if (options.needListMeta || options.includeKitReadiness) {
+    const choices = options.needListMeta
+      ? ([listingChoicesQuery(), itemListingLinks.withNames()] as const)
+      : ([] as const);
     const [
       sqlItems,
       locations,
-      listings,
-      listingLinks,
       kitLinks,
       kitAccessories,
+      checkedOut,
+      listings = EMPTY_FILTER_META.listings,
+      listingLinks = EMPTY_FILTER_META.listingLinks,
     ] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      listingChoicesQuery(),
-      itemListingLinks.withNames(),
+      ...base,
       allKitLinksQuery(),
       kitAccessoryMeasureItemsQuery(),
+      checkedOutQuantitiesQuery(),
+      ...choices,
     ]);
     return {
+      checkedOut,
       kitAccessories,
       kitLinks,
       listingLinks,
@@ -324,34 +310,19 @@ const loadFilterInputs = async <Item>(
       sqlItems,
     };
   }
-  if (options.includeKitReadiness) {
-    const [sqlItems, locations, kitLinks, kitAccessories] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-      kitAccessoryMeasureItemsQuery(),
-    ]);
-    return {
-      ...EMPTY_FILTER_META,
-      kitAccessories,
-      kitLinks,
-      locations,
-      sqlItems,
-    };
-  }
-  if (options.needKits) {
-    const [sqlItems, locations, kitLinks] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-    ]);
-    return { ...EMPTY_FILTER_META, kitLinks, locations, sqlItems };
-  }
-  const [sqlItems, locations] = await readBatch([
-    itemQuery,
-    filterLocationsQuery(),
-  ]);
-  return { ...EMPTY_FILTER_META, locations, sqlItems };
+  const reads = options.onHand
+    ? ([...base, checkedOutQuantitiesQuery()] as const)
+    : base;
+  const [kitLinks, sqlItems, locations, checkedOut = []] = options.needKits
+    ? await readBatch([allKitLinksQuery(), ...reads])
+    : ([EMPTY_FILTER_META.kitLinks, ...(await readBatch(reads))] as const);
+  return {
+    ...EMPTY_FILTER_META,
+    checkedOut,
+    kitLinks,
+    locations,
+    sqlItems,
+  };
 };
 
 const loadAttributeState = async (
@@ -392,6 +363,7 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   const needKits =
     options.includeKitReadiness || (options.includeSummary ?? true);
   const {
+    checkedOut,
     kitAccessories,
     kitLinks,
     listingLinks,
@@ -402,6 +374,7 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     includeKitReadiness: options.includeKitReadiness,
     needKits,
     needListMeta,
+    onHand: filters.quantity === "on_hand",
   });
 
   const locationIds = locationFilterSet(
@@ -409,18 +382,24 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     filters.locationId,
     filters.includeSublocations,
   );
+  const outByItem = checkedOutMapOf(checkedOut);
   const kitReadinessByItem = options.includeKitReadiness
     ? (() => {
         const kits = kitsOf(
           byId<StockMeasureItem>([...kitAccessories, ...sqlItems]),
           kitLinks,
           settingsRead.warehouseReservedReady,
+          outByItem,
         );
         return mapById((item: Item) => kits.readiness(item.id).kind)(sqlItems);
       })()
     : new Map<number, KitReadinessKind>();
 
-  const candidates = applyStockItemFilters(sqlItems, filters, {
+  const visible =
+    filters.quantity === "on_hand"
+      ? projectOnHandItems(sqlItems, outByItem)
+      : sqlItems;
+  const candidates = applyStockItemFilters(visible, filters, {
     kitReadinessByItem,
     listingItemIds: null,
     locationIds,

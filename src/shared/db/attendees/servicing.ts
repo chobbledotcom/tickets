@@ -42,6 +42,7 @@ import {
 } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import { sumOf } from "#fp";
+import { namedError } from "#shared/named-error.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee } from "#types";
 
@@ -264,13 +265,29 @@ const snapshotAnswerSet = (
   textAnswers: textAnswersOf(batch.textAnswers.get(id) ?? new Map()),
 });
 
+export class ServiceBookingChanged extends namedError(
+  "ServiceBookingChanged",
+) {}
+
+export const serviceBookingKey = (event: Pick<ServicingEvent, "bookings">) =>
+  JSON.stringify(
+    event.bookings.map(({ listingId, date, durationDays, quantity }) => [
+      listingId,
+      date,
+      durationDays,
+      quantity,
+    ]),
+  );
+
 export const updateServicingEvent = async (
   id: number,
   input: ServicingEventInput,
+  expectedBookings?: string,
 ): Promise<ServicingEvent> => {
   const name = assertServicingEditInput(input);
   const current = await getServicingEvent(id);
   if (!current) throw new Error("servicing event not found");
+  const expected = expectedBookings ?? serviceBookingKey(current);
   const [existingBefore, answersBeforeBatch] = await Promise.all([
     loadExistingLines(id),
     getAttendeeAnswersBatch([id], {
@@ -278,14 +295,22 @@ export const updateServicingEvent = async (
       texts: true,
     }),
   ]);
+  const bookings = existingBefore.map(({ booking }) => bookingFromRow(booking));
+  if (expected !== serviceBookingKey({ bookings }))
+    throw new ServiceBookingChanged();
   const answersBefore = snapshotAnswerSet(id, answersBeforeBatch);
   const editResult = await attendeesApi.applyAttendeeAtomicEdit(
     id,
     servicingPii(name, current.ticketToken),
     desiredLines(input, existingBefore),
-    { allowOverbook: input.allowOverbook ?? false },
+    {
+      allowOverbook: input.allowOverbook ?? false,
+      existingLines: existingBefore,
+    },
   );
   if (!editResult.success) {
+    if (editResult.reason === "booking_changed")
+      throw new ServiceBookingChanged();
     throw await servicingRefusalError(editResult);
   }
   // Compensate if answer persistence fails so edits do not land half-applied.

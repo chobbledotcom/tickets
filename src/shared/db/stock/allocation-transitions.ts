@@ -4,7 +4,7 @@
  */
 
 import { pick } from "@std/collections/pick";
-import { logActivity } from "#db/activity-log.ts";
+import { logActivities } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
@@ -25,13 +25,9 @@ import {
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
 import { sameRevisionAndStatus } from "#db/stock/revision-writes.ts";
-import {
-  byId,
-  mapNotNullish,
-  mapSequential,
-  requiredMapValue,
-  sumByKey,
-} from "#fp";
+import { userAgents } from "#db/user-agents.ts";
+import { byId, mapNotNullish, requiredMapValue, sumByKey } from "#fp";
+import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -56,10 +52,7 @@ import {
   type StockAllocationEvent,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import {
-  STOCK_ALLOCATION_ACTIVITY_NAME,
-  UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
+import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { StoredStatus } from "#shared/stock/status-machine.ts";
 import {
   type DateString,
@@ -72,7 +65,7 @@ const allocRecords = recordsOf(allocTable);
 /** Scopes delivery-driver run-sheet transitions to their assigned agents and
  *  visible calendar date. */
 export type DeliveryTransitionScope = {
-  readonly allowedAgentIds: readonly number[];
+  readonly userId: number;
   readonly date: DateString;
 };
 
@@ -100,7 +93,7 @@ export type TransitionAllocationsError = {
 
 const deliveryOwnsBookingOnDate = (
   line: StoredTransitionTarget,
-  scope: DeliveryTransitionScope,
+  scope: { date: DateString; allowedAgentIds: readonly number[] },
   event: DeliveryAllocationEvent,
 ): boolean => {
   if (event === "check_out") {
@@ -285,7 +278,7 @@ const loadTransitionTargetsOn = async (
   const query = from(allocTable, { listingAttendee: {} })
     .where((alloc) => among(alloc.id, targetIds))
     .select((alloc) => ({
-      ...pick(alloc, ALLOCATION_ROW_COLS),
+      ...pick(alloc, [...ALLOCATION_ROW_COLS, "listingAttendeeId"]),
       ...pick(alloc.listingAttendee, [
         "attendeeId",
         "endAgentId",
@@ -302,6 +295,7 @@ const planOneTarget = (
   target: AllocationTransitionTarget,
   storedById: ReadonlyMap<number, StoredTransitionTarget>,
   input: TransitionAllocationsInput,
+  allowedAgentIds: readonly number[],
 ): Result<ValidTransitionTarget, StockAllocationFailure> => {
   const stored = storedById.get(target.id);
   if (stored === undefined) {
@@ -311,7 +305,11 @@ const planOneTarget = (
   }
   if (
     input.deliveryScope !== undefined &&
-    !deliveryOwnsBookingOnDate(stored, input.deliveryScope, input.event)
+    !deliveryOwnsBookingOnDate(
+      stored,
+      { allowedAgentIds, date: input.deliveryScope.date },
+      input.event,
+    )
   ) {
     return errorResult("not_yours");
   }
@@ -354,8 +352,11 @@ export const transitionStockAllocations = (
     if (transitioningIds.size < targetIds.length)
       return errorResult({ code: "stale" });
     const storedById = byId(await loadTransitionTargetsOn(tx, targetIds));
+    const agentIds = input.deliveryScope
+      ? await userAgents.getIds(input.deliveryScope.userId, tx)
+      : [];
     const planned = input.targets.map((target) =>
-      planOneTarget(target, storedById, input),
+      planOneTarget(target, storedById, input, agentIds),
     );
     const firstFailure = planned.find((entry) => !entry.ok);
     if (firstFailure !== undefined && !firstFailure.ok) {
@@ -409,18 +410,23 @@ export const transitionStockAllocations = (
     })(itemIds);
     const warnings = await applyItemSyncsBatchOn(tx, itemSyncs, now);
 
-    const byBooking = Map.groupBy(validTargets, ({ stored }) =>
-      JSON.stringify([stored.listingId, stored.attendeeId]),
+    const byBooking = Map.groupBy(
+      validTargets,
+      ({ stored }) => stored.listingAttendeeId,
     );
-    await mapSequential(async (group: readonly ValidTransitionTarget[]) => {
-      const [first] = firstOf(group, "Empty transition activity group");
-      await logActivity(
-        `${STOCK_ALLOCATION_ACTIVITY_NAME} ${input.event} (${group.length})`,
-        first.stored.listingId,
-        first.stored.attendeeId,
-        tx,
-      );
-    })([...byBooking.values()]);
+    const activities = [...byBooking].map(([id, group]) => {
+      const [{ stored }] = firstOf(group, "Empty transition activity group");
+      return {
+        attendeeId: stored.attendeeId,
+        listing: stored.listingId,
+        message: t("stock.allocation.activity", {
+          action: t(`stock.allocation.event.${input.event}`),
+          count: group.length,
+          id,
+        }),
+      };
+    });
+    await logActivities(activities, tx);
 
     return okResult({
       allocations: updatedAllocations,

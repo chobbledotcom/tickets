@@ -10,7 +10,10 @@ import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
-import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
+import {
+  requiredKitAccessories,
+  safeKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
 import {
   type AllocationCreateStatus,
   isStockItemUsable,
@@ -40,6 +43,7 @@ export const STOCK_ALLOCATION_FAILURE_STATUS = {
   item_missing: 400,
   item_unavailable: 409,
   kit_blocked: 409,
+  kit_quantity_overflow: 409,
   not_yours: 403,
   notFound: 404,
   quantity_unit: 400,
@@ -345,7 +349,10 @@ export const planAllocationItems = (input: {
     ...accessories.map(({ itemId, quantityRequired }) => ({
       isAccessory: true,
       itemId,
-      quantity: quantityRequired * input.quantity,
+      quantity: safeKitQuantity(
+        quantityRequired * input.quantity,
+        input.rootItemId,
+      ),
     })),
   ];
 };

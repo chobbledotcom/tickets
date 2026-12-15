@@ -64,6 +64,7 @@ describe("stock allocation pure rules", () => {
       item_missing: 400,
       item_unavailable: 409,
       kit_blocked: 409,
+      kit_quantity_overflow: 409,
       not_yours: 403,
       notFound: 404,
       quantity_unit: 400,

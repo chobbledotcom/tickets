@@ -61,8 +61,10 @@ const makeCandidate = (
   id,
   locationId,
   name: `Acc ${id}`,
+  quantity: 1,
   sku: `ACC-${id}`,
   status: "available",
+  trackingMode: "unit",
   ...overrides,
 });
 

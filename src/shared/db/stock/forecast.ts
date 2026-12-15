@@ -1,9 +1,11 @@
 /** Warehouse stock and customer demand for the selected days. */
 
 import { pick } from "@std/collections/pick";
-import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
+import { decryptAttendeeNames } from "#db/attendees/queries.ts";
+import { sealedContactsOf } from "#db/attendees/reads.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
-import { readBatchPrimary } from "#db/read.ts";
+import { type TxScope, withReadSnapshot } from "#db/client.ts";
+import { readBatchOn } from "#db/read.ts";
 import {
   among,
   and,
@@ -24,7 +26,10 @@ import {
 } from "#db/stock/allocation-guards.ts";
 import { withAttendeeName } from "#db/stock/allocation-reads.ts";
 import { hasRef } from "#db/stock/anomaly-helpers.ts";
-import { stockCatalogLinkReads } from "#db/stock/listing-links.ts";
+import {
+  STOCK_SUPPLY_COLUMNS,
+  stockCatalogLinkReads,
+} from "#db/stock/listing-links.ts";
 import { unique } from "#fp";
 import { addDays, dateRange } from "#shared/dates.ts";
 import { bookingWindowOf } from "#shared/stock/allocations.ts";
@@ -83,21 +88,19 @@ const forecastBookings = (
       refunded: refundedForBooking(refundedRowOf(line)),
     }));
 
-/** Decrypt only the attendees that actually appear in visible alerts or
- *  unassigned bookings, pinned to the primary to match the forecast read. */
-const hydrateForecastNames = async (
-  forecast: StockForecast,
-  privateKey: CryptoKey,
-): Promise<StockForecast> => {
-  const ids = unique([
+const visibleAttendees = (forecast: StockForecast) =>
+  unique([
     ...forecast.undatedAlerts.map((alert) => alert.attendeeId),
     ...forecast.days.flatMap((day) => [
       ...day.alerts.map((alert) => alert.attendeeId),
       ...day.unassignedBookings.map((booking) => booking.attendeeId),
     ]),
   ]);
-  if (ids.length === 0) return forecast;
-  const names = await getAttendeeNamesByIds(ids, privateKey, { primary: true });
+
+const hydrateForecastNames = (
+  forecast: StockForecast,
+  names: ReadonlyMap<number, string>,
+): StockForecast => {
   const withName = withAttendeeName(names);
   return {
     ...forecast,
@@ -110,12 +113,10 @@ const hydrateForecastNames = async (
   };
 };
 
-export const loadStockForecastData = async (input: {
-  readonly from: DateString;
-  readonly privateKey: CryptoKey;
-  readonly to: DateString;
-  readonly today: DateString;
-}): Promise<StockForecast> => {
+const readForecast = async (
+  tx: TxScope,
+  input: { from: DateString; to: DateString },
+) => {
   const [
     items,
     poolLinks,
@@ -124,18 +125,10 @@ export const loadStockForecastData = async (input: {
     pools,
     allocations,
     standardListings,
-  ] = await readBatchPrimary([
+  ] = await readBatchOn(tx, [
     from(tables.stock_items)
       .sortedBy("id")
-      .pick(
-        "id",
-        "name",
-        "poolId",
-        "quantity",
-        "sku",
-        "status",
-        "trackingMode",
-      ),
+      .pick(...STOCK_SUPPLY_COLUMNS),
     ...stockCatalogLinkReads(),
     activeAllocationRowsQuery().pick(
       "listingAttendeeId",
@@ -159,9 +152,22 @@ export const loadStockForecastData = async (input: {
       );
     })
     .map((listing) => listing.id);
-  const [rows] = await readBatchPrimary([
+  const [rows] = await readBatchOn(tx, [
     forecastBookings(input.from, input.to, matchingStandardIds),
   ]);
+  return { allocations, itemLinks, items, kitLinks, poolLinks, pools, rows };
+};
+
+type ForecastRequest = {
+  readonly from: DateString;
+  readonly privateKey: CryptoKey;
+  readonly to: DateString;
+  readonly today: DateString;
+};
+
+const forecastOn = async (tx: TxScope, input: ForecastRequest) => {
+  const { rows, ...stock } = await readForecast(tx, input);
+  const timezone = settingsRead.timezone;
   const bookings = rows.map((row) => ({
     ...pick(row, ["attendeeId", "listingId", "listingName", "quantity"]),
     attendeeName: "",
@@ -170,15 +176,24 @@ export const loadStockForecastData = async (input: {
     window: bookingWindowOf(row, timezone),
   }));
   const forecast = computeStockForecast({
-    allocations,
+    ...stock,
     bookings,
     days: dateRange(input.from, input.to),
-    itemLinks,
-    items,
-    kitLinks,
-    poolLinks,
-    pools,
     today: input.today,
   });
-  return hydrateForecastNames(forecast, input.privateKey);
+  const ids = visibleAttendees(forecast);
+  if (ids.length === 0) return { contacts: null, forecast };
+  const [contacts] = await readBatchOn(tx, [sealedContactsOf(ids)]);
+  return { contacts, forecast };
+};
+
+export const loadStockForecastData = async (
+  input: ForecastRequest,
+): Promise<StockForecast> => {
+  const { contacts, forecast } = await withReadSnapshot((tx) =>
+    forecastOn(tx, input),
+  );
+  if (contacts === null) return forecast;
+  const names = await decryptAttendeeNames(contacts, input.privateKey);
+  return hydrateForecastNames(forecast, names);
 };

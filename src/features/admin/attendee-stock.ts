@@ -30,12 +30,19 @@ const ALLOCATE_FORM_ERRORS = {
 /** Build the Stock tab panel for one attendee (`/admin/attendees/:id/stock`). */
 export const loadAttendeeStockPanel = async (
   entity: LoadedAttendee,
-): Promise<JSX.Element> =>
-  AttendeeStockPanel({
+  { query }: { query: URLSearchParams },
+): Promise<JSX.Element> => {
+  const sku = query.get("sku")?.trim() ?? "";
+  const cursor = Number(query.get("after"));
+  const after = !sku && Number.isSafeInteger(cursor) && cursor > 0 ? cursor : 0;
+  const filter = { after, sku };
+  return AttendeeStockPanel({
+    ...(await loadAttendeeStockTabData(entity.attendee.id, filter)),
     attendeeId: entity.attendee.id,
-    lines: await loadAttendeeStockTabData(entity.attendee.id),
+    filter,
     logisticsEnabled: settingsRead.features.logistics,
   });
+};
 
 /** Allocate one stock item (and optional kit) to one of this attendee's
  *  booking lines. Verifies the booking line belongs to `:attendeeId`. */

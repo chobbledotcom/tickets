@@ -13,11 +13,8 @@ import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { commitStockItemMovementOn } from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
-import {
-  capacityReads,
-  checkedOutMapOf,
-  getLocationCapacityMap,
-} from "#db/stock/query.ts";
+import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
+import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
 import {
   firstRowOn,
   readLocationSummaryOn,
@@ -26,7 +23,7 @@ import { byId, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
-import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
+import { canMoveStock, locationTakes } from "#shared/stock/items.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import {
@@ -53,6 +50,11 @@ export type MoveStockItemSuccess = {
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly locationCapacity: LocationCapacity;
   readonly movedAccessories: readonly MovedAccessory[];
+  readonly partialMoves?: readonly {
+    count: number;
+    out: number;
+    sku: string;
+  }[];
   readonly replayed: boolean;
   readonly skippedAccessories: readonly SkippedAccessory[];
 };
@@ -157,17 +159,11 @@ const accessoryMovePlanOn = async (
   tx: TxScope,
   stored: Pick<StockItem, "id" | "locationId">,
   destination: Pick<StockLocationRow, "id" | "status">,
+  checkedOut: ReadonlyMap<number, number>,
 ): Promise<AccessoryMovePlan> => {
   const [kitLinks, allItems] = await readBatchOn(tx, [
     allKitLinksQuery(),
-    from(tables.stock_items).pick(
-      "id",
-      "locationId",
-      "name",
-      "revision",
-      "sku",
-      "status",
-    ),
+    from(tables.stock_items).pick(...SCANNER_ITEM_COLUMNS),
   ]);
   return planAccessoryMoves(
     stored.id,
@@ -175,6 +171,7 @@ const accessoryMovePlanOn = async (
     destination,
     byId(allItems),
     kitLinks,
+    checkedOut,
   );
 };
 
@@ -184,18 +181,22 @@ const applyPlannedMoveOn = async (
   destination: Pick<StockLocationRow, "id" | "path" | "status">,
   command: MoveStockItemCommand,
 ): Promise<MoveOutcome> => {
-  const accessoryPlan = command.includeAccessories
-    ? await accessoryMovePlanOn(tx, stored, destination)
-    : NO_ACCESSORY_MOVES;
   const [locations, measureItems, packedLinks, checkedOutRows] =
     await readBatchOn(tx, capacityReads());
+  const checkedOut = checkedOutMapOf(checkedOutRows);
+  if (!canMoveStock(stored, checkedOut.get(stored.id) ?? 0)) {
+    return moveFailure("not_movable");
+  }
+  const accessoryPlan = command.includeAccessories
+    ? await accessoryMovePlanOn(tx, stored, destination, checkedOut)
+    : NO_ACCESSORY_MOVES;
   const { after, overload } = findMoveOverload(
     locations,
     measureItems,
     packedLinks,
     [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)],
     destination.id,
-    checkedOutMapOf(checkedOutRows),
+    checkedOut,
   );
   if (overload !== null && !command.allowOverload) {
     return errorResult({ kind: "overloaded", overload });
@@ -225,10 +226,17 @@ const applyPlannedMoveOn = async (
     `moved to ${destination.path}`,
     tx,
   );
+  const partialMoves = [stored, ...accessoryPlan.toMove].flatMap((item) => {
+    const out = checkedOut.get(item.id) ?? 0;
+    return out === 0
+      ? []
+      : [{ count: item.quantity - out, out, sku: item.sku }];
+  });
   return okResult({
     item: await stockSnapshotOn(tx, "stock_item", updated),
     locationCapacity: requiredMapValue(after, destination.id),
     movedAccessories,
+    ...(partialMoves.length > 0 && { partialMoves }),
     replayed: false,
     skippedAccessories: accessoryPlan.skipped,
   });
@@ -249,7 +257,6 @@ const moveOutcomeOn = async (
       false,
     );
   }
-  if (!itemIsMovable(stored)) return moveFailure("not_movable");
   if (!locationTakes(destination, stored.status)) {
     return moveFailure("location_closed");
   }

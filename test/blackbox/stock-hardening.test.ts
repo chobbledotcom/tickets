@@ -294,13 +294,11 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
       target: [`${rowA.id}:${rowA.revision}`, `${rowB.id}:${rowB.revision}`],
     });
     expect(bulkDone.status).toBe(302);
-    const logA = await getAttendeeActivityLog(undA.attendeeId);
-    const logB = await getAttendeeActivityLog(undB.attendeeId);
-    expect(
-      logA.some((entry) => entry.message === "Stock allocation check_out (1)"),
-    ).toBe(true);
-    expect(
-      logB.some((entry) => entry.message === "Stock allocation check_out (1)"),
-    ).toBe(true);
+    for (const order of [undA, undB]) {
+      const log = await getAttendeeActivityLog(order.attendeeId);
+      expect(log.map((entry) => entry.message)).toContain(
+        `Booking ${order.listingAttendeeId}: Check out (1 stock assignment)`,
+      );
+    }
   });
 });

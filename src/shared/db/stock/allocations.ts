@@ -34,6 +34,10 @@ import {
   type PlannedAllocationItem,
   planAllocationItems,
 } from "#shared/stock/allocations.ts";
+import {
+  KitQuantityOverflow,
+  readKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ALLOCATION_ACTIVITY_NAME,
@@ -64,6 +68,7 @@ type AllocateStockSuccess = {
 
 export type AllocateStockError =
   | AllocationCheckFailure
+  | { readonly code: "kit_quantity_overflow"; readonly itemId: number }
   | {
       readonly blockers: readonly StockAllocationBlocker[];
       readonly code: "kit_blocked";
@@ -234,6 +239,20 @@ const validatePlannedAllocationsOn = async (
   return okResult({ itemsById, rootItem });
 };
 
+const allocationPlanOn = async (tx: TxScope, input: AllocateStockInput) => {
+  const kitLinks = input.includeKit
+    ? resultRows(await tx.execute(allKitLinksQuery()))
+    : [];
+  return readKitQuantity(() =>
+    planAllocationItems({
+      includeKit: input.includeKit === true,
+      kitLinks,
+      quantity: input.quantity,
+      rootItemId: input.stockItemId,
+    }),
+  );
+};
+
 export const allocateStockToBooking = (
   input: AllocateStockInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
@@ -248,15 +267,13 @@ export const allocateStockToBooking = (
 
     const timezone = settingsRead.timezone;
     const targetWindow = bookingWindowOf(booking, timezone);
-    const kitLinks = input.includeKit
-      ? resultRows(await tx.execute(allKitLinksQuery()))
-      : [];
-    const planned = planAllocationItems({
-      includeKit: input.includeKit === true,
-      kitLinks,
-      quantity: input.quantity,
-      rootItemId: input.stockItemId,
-    });
+    const planned = await allocationPlanOn(tx, input);
+    if (planned instanceof KitQuantityOverflow) {
+      return errorResult({
+        code: "kit_quantity_overflow",
+        itemId: planned.itemId,
+      });
+    }
     const validated = await validatePlannedAllocationsOn(
       tx,
       planned,

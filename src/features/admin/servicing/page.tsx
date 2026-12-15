@@ -1,8 +1,10 @@
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
-import type {
-  ServicingBookingSummary,
-  ServicingEvent,
-  ServicingEventSummary,
+import {
+  type ServicingBookingSummary,
+  type ServicingEvent,
+  type ServicingEventInput,
+  type ServicingEventSummary,
+  serviceBookingKey,
 } from "#db/attendees/servicing.ts";
 import {
   fieldById,
@@ -98,7 +100,7 @@ const firstBookingDuration = (event: ServicingEvent | null): number =>
 
 const listingFormQuantities = (
   listings: ListingWithCount[],
-  event: ServicingEvent | null,
+  bookings: ServicingEvent["bookings"],
   quantities: Map<number, number>,
 ): Map<number, number> =>
   new Map([
@@ -110,7 +112,7 @@ const listingFormQuantities = (
           booking.listingId,
           requireValue(booking.quantity, "Servicing booking has a quantity"),
         ] as const,
-    )(event?.bookings ?? []),
+    )(bookings),
   ]);
 
 const servicingListingsTable = defineTable<
@@ -233,6 +235,17 @@ const servicingEventsTable = defineTable<
   ),
 ]);
 
+const serviceDetails = (
+  event: ServicingEvent | null,
+  prefill: ServicingPrefill,
+  retry?: ServicingEventInput,
+) =>
+  renderFields(buildServicingFieldSchema(), {
+    dayCount: firstBookingDuration(event),
+    name: retry?.name ?? event?.name ?? "",
+    startDate: firstBookingDate(event, prefill),
+  });
+
 export const renderServicingPage = ({
   costListingNames = new Map(),
   costs = [],
@@ -240,6 +253,7 @@ export const renderServicingPage = ({
   event,
   listings,
   prefill = emptyServicingPrefill(),
+  retry,
   session,
 }: {
   costListingNames?: Map<number, string>;
@@ -248,6 +262,7 @@ export const renderServicingPage = ({
   event: ServicingEvent | null;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
+  retry?: ServicingEventInput | undefined;
   session: AuthSession;
 }): string => {
   const title = event?.name ?? t("servicing.new_title");
@@ -261,24 +276,34 @@ export const renderServicingPage = ({
       title={title}
     >
       <h1>{title}</h1>
+      {retry && (
+        <p class="warning" role="alert">
+          {t("servicing.review_dates")}
+        </p>
+      )}
       {deletedHolds.length > 0 && (
         <p class="warning">
           {t("servicing.deleted_holds_warning", { count: deletedHolds.length })}
         </p>
       )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
-        <AdminFieldset legend={t("servicing.details_heading")}>
-          <Raw
-            html={renderFields(buildServicingFieldSchema(), {
-              dayCount: firstBookingDuration(event),
-              name: event?.name ?? "",
-              startDate: firstBookingDate(event, prefill),
-            })}
+        {event && (
+          <input
+            name="originalBookings"
+            type="hidden"
+            value={serviceBookingKey(event)}
           />
+        )}
+        <AdminFieldset legend={t("servicing.details_heading")}>
+          <Raw html={serviceDetails(event, prefill, retry)} />
         </AdminFieldset>
         <AdminFieldset legend={t("servicing.column.listings")}>
           {renderTable(servicingListingsTable, listings, {
-            context: listingFormQuantities(listings, event, prefill.quantities),
+            context: listingFormQuantities(
+              listings,
+              retry?.bookings ?? event?.bookings ?? [],
+              prefill.quantities,
+            ),
           })}
         </AdminFieldset>
         <SubmitButton icon={event ? "save" : "plus"}>

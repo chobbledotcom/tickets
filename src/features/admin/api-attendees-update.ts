@@ -37,6 +37,8 @@ import {
 const REFUSALS: Record<AttendeeEditFailure, string> = {
   answers_held:
     "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
+  booking_changed:
+    "The booking changed. Read the current dates and quantities before you try again.",
   capacity_exceeded: "Two lines book the same slot",
   no_lines: "Add at least one booking line",
   stock_allocated:

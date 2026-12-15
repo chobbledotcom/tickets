@@ -47,6 +47,13 @@ describe("attendee failure schemas", () => {
 /** Each failure reason, the listing name, and the message it reads. */
 const FORMAT_CASES = [
   {
+    expected:
+      "The booking changed. Nothing was saved. Check the dates and quantities before you try again.",
+    listingName: "My Listing",
+    name: "explains how to review a stale booking",
+    reason: "booking_changed",
+  },
+  {
     expected: "My Listing is full",
     listingName: "My Listing",
     name: "names the listing for a capacity failure",

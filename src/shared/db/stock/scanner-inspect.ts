@@ -10,19 +10,17 @@ import {
 } from "#db/attributes.ts";
 import { readBatch } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { among, and, equal } from "#db/select/expression.ts";
+import { among, and, equal, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  allKitLinksQuery,
-  kitItemChoicesQuery,
-  kitMembersOf,
-} from "#db/stock/accessories.ts";
+import { itemKitReads, kitMembersOf } from "#db/stock/accessories.ts";
 import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
 import type { StockItem } from "#db/stock/items.ts";
-import { capacityReads, checkedOutMapOf } from "#db/stock/query.ts";
+import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
+import { capacityReads } from "#db/stock/query.ts";
 import { byId, requiredMapValue, sumOf } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import {
   type LocationCapacity,
@@ -99,15 +97,28 @@ const allocatedQuantityOf = sumOf((row: { quantity: number }) => row.quantity);
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, kitItems, activeAllocRows] =
-    await readBatch([
-      itemRecords.byId(id).everyColumn(),
-      from(tables.stock_locations).pick("id", "name", "path", "status"),
-      allKitLinksQuery(),
-      kitItemChoicesQuery(),
-      itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
-    ]);
-  const stored = itemRows[0];
+  const item = from(tables.stock_items).where({ id });
+  const [
+    [stored],
+    [location],
+    kitItems,
+    links,
+    kitLocations,
+    checkedOut,
+    activeAllocRows,
+  ] = await readBatch([
+    itemRecords.byId(id).everyColumn(),
+    from(tables.stock_locations)
+      .where((loc) =>
+        inQuery(
+          loc.id,
+          item.values((row) => row.locationId),
+        ),
+      )
+      .pick("id", "name", "path", "status"),
+    ...itemKitReads(id, false),
+    itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
+  ]);
   if (stored === undefined) return null;
   const selectedByItem = settingsRead.features.attributes
     ? await getSelectedAttributesForTargets("stock_item", [id])
@@ -119,7 +130,7 @@ const inspectStockItem = async (
       optionText: option.text,
     })),
   );
-  const { accessories } = kitMembersOf(links, kitItems, locations, id);
+  const { accessories } = kitMembersOf(links, kitItems, kitLocations, id);
   return {
     accessories: accessories.map((acc) =>
       pick(acc, [
@@ -149,8 +160,9 @@ const inspectStockItem = async (
       byId(kitItems),
       links,
       settingsRead.warehouseReservedReady,
+      checkedOutMapOf(checkedOut),
     ),
-    location: requiredMapValue(byId(locations), stored.locationId),
+    location: requireValue(location, "Stock item has no location"),
   };
 };
 
@@ -174,16 +186,7 @@ const inspectStockLocation = async (
           among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
         ),
       )
-      .pick(
-        "id",
-        "locationId",
-        "name",
-        "quantity",
-        "revision",
-        "sku",
-        "status",
-        "trackingMode",
-      ),
+      .pick(...SCANNER_ITEM_COLUMNS),
     from(tables.attribute_option_links)
       .where((link) =>
         and(equal(link.entityType, "stock_location"), equal(link.entityId, id)),

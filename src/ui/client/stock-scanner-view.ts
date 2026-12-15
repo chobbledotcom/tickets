@@ -8,6 +8,7 @@
 
 import type * as v from "valibot";
 import { compact } from "#fp";
+import { onHandQuantityOf } from "#shared/stock/calculators.ts";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
 import type { AuditDiff, stockScannerWording } from "#shared/stock/scanner.ts";
 import {
@@ -223,12 +224,27 @@ const kitRow = (
 ): DetailRow | null =>
   data.accessories.length === 0
     ? null
-    : [
-        wording.word("kitLabel"),
-        `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
-          .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
-          .join(", ")})`,
-      ];
+    : data.kit_summary.readiness.kind === "quantity_overflow"
+      ? [wording.word("kitLabel"), wording.word("kitOverflow")]
+      : [
+          wording.word("kitLabel"),
+          `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
+            .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
+            .join(", ")})`,
+        ];
+
+const stockAtLocation = (
+  data: InspectWireItem,
+  wording: StockWording,
+): string => {
+  const { quantity, status, tracking_mode: trackingMode } = data.item;
+  const out = data.checked_out_quantity;
+  const count = onHandQuantityOf({ quantity, status, trackingMode }, out);
+  if (count === 0) return wording.word("noneHere");
+  return out > 0
+    ? wording.format("partialMove", { count, out })
+    : String(count);
+};
 
 /** The card of a stock item, with its quick transition buttons. */
 const itemCard = (
@@ -254,11 +270,24 @@ const itemCard = (
       `${data.location.path} (${data.location.name})`,
     ],
     [wording.word("quantityLabel"), String(data.item.quantity)],
+    [wording.word("onHand"), stockAtLocation(data, wording)],
     data.item.weight_g === null
       ? null
       : [wording.word("weightLabel"), formatWeightG(data.item.weight_g)],
     attributesRow(data, wording),
     kitRow(data, wording),
+    ...data.kit_summary.readiness.blocking.map(
+      (entry): DetailRow => [
+        entry.sku,
+        entry.reason === "status"
+          ? wording.word(`itemStatus_${entry.status}`)
+          : wording.format("kitShort", {
+              available: entry.available_quantity,
+              required: entry.required_quantity,
+              short: entry.required_quantity - entry.available_quantity,
+            }),
+      ],
+    ),
   ],
   title: stockOptionLabel({ code: data.item.sku, name: data.item.name }),
 });

@@ -4,6 +4,7 @@
  *  nothing. */
 
 import * as v from "valibot";
+import { onHandQuantityOf } from "#shared/stock/calculators.ts";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
@@ -97,6 +98,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  item has the start status. */
 export type StockItemFacts = {
   readonly activeAllocationCount?: number | undefined;
+  readonly checkedOutQuantity?: number;
   readonly hasMultiUnitAccessoryLink: boolean;
   readonly hasMultiUnitListingLink: boolean;
   readonly location: (StockLocationState & { readonly id: number }) | null;
@@ -110,7 +112,15 @@ export type StockItemFacts = {
   readonly trackingMode: TrackingMode;
 };
 
-export const itemIsMovable = STOCK_ITEM_MACHINE.where((node) => node.movable);
+export const canMoveStock = (
+  item: {
+    status: StockItemStatus;
+    trackingMode: TrackingMode;
+    quantity: number;
+  },
+  checkedOut: number,
+): boolean => onHandQuantityOf(item, checkedOut) > 0;
+
 const itemIsOutOfUse = STOCK_ITEM_MACHINE.where((node) => node.outOfUse);
 const locationHoldsOutOfUse = STOCK_LOCATION_MACHINE.where(
   (node) => node.holdsOutOfUse,
@@ -135,7 +145,17 @@ const locationRefusalOrNull = (
   const { location, status, storedLocationId } = facts;
   if (location === null) return "location_missing";
   if (location.id === storedLocationId) return null;
-  if (storedLocationId !== null && !itemIsMovable({ status })) {
+  if (
+    storedLocationId !== null &&
+    !canMoveStock(
+      {
+        quantity: facts.storedQuantity ?? facts.quantity,
+        status,
+        trackingMode: facts.storedTrackingMode ?? facts.trackingMode,
+      },
+      facts.checkedOutQuantity ?? 0,
+    )
+  ) {
     return "not_movable";
   }
   return locationTakes(location, status) ? null : "location_closed";

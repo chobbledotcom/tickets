@@ -22,6 +22,7 @@ import {
   EMPTY_STOCK_FILTERS,
   type StockItemFilterState,
   StockMeasuredFilterSchema,
+  StockQuantityFilterSchema,
 } from "#shared/stock/filters.ts";
 import { KitReadinessKindSchema } from "#shared/stock/kit-rollup.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
@@ -63,6 +64,7 @@ export const STOCK_FILTER_WORDS: PageFaultWords<StockFilterErrorCode> = {
     measured: "stock.filter.measured",
     min_weight_g: "stock.filter.min_weight_g",
     q: "stock.filter.search",
+    quantity: "stock.item.quantity",
     status: "stock.item.status",
     tracking_mode: "stock.item.tracking_mode",
   },
@@ -161,6 +163,7 @@ const PARAM_SPECS = {
   measured: ["measured", optionalPicklist(StockMeasuredFilterSchema)],
   minWeightG: ["min_weight_g", WeightSpec],
   q: ["q", filterSpec(paramSpec(SingleTextParamSchema, ""), "")],
+  quantity: ["quantity", optionalPicklist(StockQuantityFilterSchema)],
   statuses: [
     "status",
     filterSpec(

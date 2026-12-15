@@ -25,7 +25,6 @@ import {
   formatWeightG,
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
-import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import {
   Panel,
   type StatItem,
@@ -84,7 +83,7 @@ export const locationStockHref = (
     ...EMPTY_STOCK_FILTERS,
     locationId,
     measured,
-    statuses: STOCK_ITEM_ON_HAND_STATUSES,
+    quantity: "on_hand",
   });
 
 /** The load of one dimension against its limit, in words. */
@@ -243,6 +242,7 @@ const blockerDescription = (blocker: KitBlocker): string =>
     : t("stock.kit.short_quantity", {
         available: blocker.availableQuantity,
         required: blocker.requiredQuantity,
+        short: blocker.requiredQuantity - blocker.availableQuantity,
       });
 
 /** The counts that a reader needs to judge readiness by a different rule:
@@ -265,6 +265,9 @@ export const KitSummaryPanel = ({
 }): JSX.Element | null => {
   const { readiness } = kitRollup;
   if (readiness.kind === "no_accessories") return null;
+  if (readiness.kind === "quantity_overflow") {
+    return <p role="alert">{t("stock.kit.overflow")}</p>;
+  }
   const detail = [
     `(${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
     ...kitCountNotes(readiness),

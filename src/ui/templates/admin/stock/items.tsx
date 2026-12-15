@@ -10,12 +10,15 @@ import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
-import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
+import {
+  onHandQuantityOf,
+  type StockCollectionSummary,
+} from "#shared/stock/calculators.ts";
 import {
   hasActiveStockFilters,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
-import type { MovementPlace } from "#shared/stock/items.ts";
+import { canMoveStock, type MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -206,16 +209,31 @@ export const StockItemEditPanel = ({
 }: {
   choices: StockItemChoices;
   item: StockItem;
-} & SubmittedValueProps): JSX.Element =>
-  revisionEditPanel("stockItemEdit")(
+} & SubmittedValueProps): JSX.Element => {
+  const movable = canMoveStock(item, choices.checkedOut);
+  const locations = movable
+    ? choices.locations
+    : choices.locations.filter((location) => location.id === item.locationId);
+  const notice = movable
+    ? choices.checkedOut > 0 &&
+      t("stock.item.partial_move", {
+        count: onHandQuantityOf(item, choices.checkedOut),
+        out: choices.checkedOut,
+      })
+    : t("stock.item.error.not_movable");
+  return revisionEditPanel("stockItemEdit")(
     item,
     error,
     values,
-    itemSections(
-      choices,
-      values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
-    ),
+    <>
+      {notice && <p class="notice">{notice}</p>}
+      {itemSections(
+        { ...choices, locations },
+        values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
+      )}
+    </>,
   );
+};
 
 const itemAllocationsTable = (returnTo: string) =>
   defineTable<ItemAllocationView>([
@@ -239,6 +257,7 @@ export const StockItemOverviewPanel = (
   overview: StockItemOverview,
 ): JSX.Element => {
   const itemHref = adminPath("stockItem", { id: item.id });
+  const onHand = onHandQuantityOf(item, overview.checkedOutQuantity);
   return (
     <StockRecordSheet
       details={{
@@ -262,7 +281,15 @@ export const StockItemOverviewPanel = (
       name={item.name}
       stats={[
         { label: t("stock.item.status"), value: itemStatusWord(item.status) },
-        { label: t("stock.item.quantity"), value: item.quantity },
+        { label: t("stock.metrics.total_stock"), value: item.quantity },
+        { label: t("stock.metrics.on_hand"), value: onHand },
+        {
+          label: t("stock.item_status.checked_out"),
+          value:
+            item.status === "checked_out"
+              ? item.quantity
+              : overview.checkedOutQuantity,
+        },
       ]}
     >
       <StatusPanel

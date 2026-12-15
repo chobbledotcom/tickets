@@ -12,14 +12,13 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
-import { abortUnless } from "#db/guarded-writes.ts";
+import { abortUnless, isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import {
   allModifiersInStockCondition,
   type ModifierUsage,
   usageInsert,
 } from "#db/modifier-usage.ts";
 import { batchFinalizeStatements } from "#db/payment-finalize.ts";
-import { notNullGuardFailureAt } from "#db/query.ts";
 import { type Expr, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlJoin, sqlList } from "#db/sql.ts";
@@ -77,10 +76,6 @@ const bookingWriteGuard = (): SqlStatement =>
     sql`listing_attendees (listing_id, attendee_id, quantity)`,
     sql`NULL, NULL, 1`,
   )(sql`changes() = ${1}`);
-
-const isBookingWriteGuardFailure = notNullGuardFailureAt(
-  "listing_attendees.listing_id",
-);
 
 const guardedBookings = (statements: SqlStatement[]): SqlStatement[] =>
   statements.flatMap((statement) => [statement, bookingWriteGuard()]);

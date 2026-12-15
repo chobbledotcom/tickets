@@ -307,6 +307,7 @@
   "error.already_refunded": "This customer has already been refunded.",
   "error.attendee_no_incomplete_payment": "Customer does not have an incomplete payment",
   "error.no_payment_to_refresh": "No payment to refresh",
+  "error.booking_changed": "The booking changed. Nothing was saved. Check the dates and quantities before you try again.",
   "error.stock_allocated": "This order still has assigned stock. Return or cancel its stock before making this change.",
   "success.attendee_deleted": "Customer deleted",
   "success.incomplete_removed": "Incomplete registration removed",
