@@ -1,13 +1,11 @@
 // effects: pure
 import type { ListingAttributesById } from "#db/attributes.ts";
 import { compact } from "#fp";
-import { t } from "#i18n";
 import {
   type AttributeFilterGroup,
   attributeFilterParams,
   type SelectedAttributeFilters,
 } from "#shared/attribute-filter.ts";
-import { renderFilterBar } from "#shared/filter-bar.ts";
 import type { ListingFilter } from "#shared/listing-filter.ts";
 
 export type ListingAttributeFilterView = {
@@ -79,25 +77,3 @@ export const groupFilterHref =
  *  filtered table. */
 export const csvExportHref = (filters: ListingLinkFilters): string =>
   hrefWithParams("/admin/listings/csv", filterParams(filters));
-
-export const renderAttributeFilterBars = (
-  filters: AttributeFilterGroup[],
-  activeFilters: SelectedAttributeFilters,
-  hrefFor: (attributeId: number, optionId: number | null) => string,
-): string =>
-  filters
-    .map((filterGroup) =>
-      renderFilterBar(filterGroup.name, [
-        {
-          active: !activeFilters.has(filterGroup.id),
-          href: hrefFor(filterGroup.id, null),
-          label: t("attributes.filter.all"),
-        },
-        ...filterGroup.options.map((option) => ({
-          active: activeFilters.get(filterGroup.id) === option.id,
-          href: hrefFor(filterGroup.id, option.id),
-          label: option.text,
-        })),
-      ]),
-    )
-    .join("");

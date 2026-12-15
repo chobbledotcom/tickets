@@ -10,7 +10,7 @@
  * lives here and is exercised by plain-object unit tests.
  */
 
-import { identity, mapById, range, requiredMapValue } from "#fp";
+import { identity, mapById, requiredMapValue } from "#fp";
 import {
   sitePageItemTargets,
   targetOfPageItem,
@@ -22,6 +22,7 @@ import type {
   TargetKey,
   TargetMap,
 } from "#shared/site-pages/types.ts";
+import { ancestorWalk, wouldCycle } from "#shared/tree.ts";
 import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
 
 const pageTarget = sitePageItemTargets.of("page");
@@ -109,17 +110,11 @@ export type ParentLinks = Pick<Forest, "parentByChild">;
  * The app guarantees an acyclic tree, so a cycle is surfaced, not absorbed.
  */
 export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
-  const chain: number[] = [];
-  let cursor = forest.parentByChild.get(pageId);
-  for (const _step of range(0, forest.parentByChild.size)) {
-    if (cursor === undefined) break;
-    chain.push(cursor);
-    cursor = forest.parentByChild.get(cursor);
-  }
-  if (cursor !== undefined) {
+  const { ancestors, cyclic } = ancestorWalk(forest.parentByChild, pageId);
+  if (cyclic) {
     throw new Error(`site_pages: cycle detected above page ${pageId}`);
   }
-  return chain.reverse();
+  return ancestors;
 };
 
 /**
@@ -133,8 +128,10 @@ export const wouldCreateCycle = (
   parentPageId: number,
   candidatePageId: number,
 ): boolean =>
-  candidatePageId === parentPageId ||
-  ancestorsOf(forest, parentPageId).includes(candidatePageId);
+  wouldCycle(forest.parentByChild, {
+    id: candidatePageId,
+    parentId: parentPageId,
+  });
 
 /**
  * Pages that can become a child of `currentPageId`. Must be unparented

@@ -3,10 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   attributeFilterHref,
   emptyAttributeFilterView,
-  renderAttributeFilterBars,
   typeFilterHref,
 } from "#templates/admin/listing-attribute-filters.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("listing attribute filter template helpers", () => {
   it("creates an empty filter view", () => {
@@ -38,33 +36,5 @@ describe("listing attribute filter template helpers", () => {
       "/admin/?type=daily&attribute_1=11&attribute_2=21",
     );
     expect(href(1, null)).toBe("/admin/?type=daily");
-  });
-
-  it("renders escaped filter bars with active options", () => {
-    const html = renderAttributeFilterBars(
-      [
-        {
-          id: 1,
-          name: "A & B",
-          options: [
-            { id: 11, sortOrder: 1, text: "Easy <Hard>" },
-            { id: 12, sortOrder: 2, text: "Hard" },
-          ],
-          sortOrder: 1,
-        },
-      ],
-      new Map([[1, 12]]),
-      (attributeId, optionId) =>
-        optionId === null
-          ? `/admin/?clear=${attributeId}`
-          : `/admin/?attribute_${attributeId}=${optionId}`,
-    );
-
-    expectIncludesAll(html, [
-      "A &amp; B:",
-      'href="/admin/?attribute_1=11">Easy &lt;Hard&gt;</a>',
-      "<strong><u>Hard</u></strong>",
-      'href="/admin/?clear=1">All</a>',
-    ]);
   });
 });

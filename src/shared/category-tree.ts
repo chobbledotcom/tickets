@@ -3,9 +3,15 @@
  *  depth-first traversal live here so the pages and the public tree share one
  *  order. */
 
-import { iterateUntil } from "#fp";
-import { parentChain, reachableFrom } from "#shared/graph.ts";
+import { groupToMap } from "#fp";
 import { compareByName } from "#shared/name-order.ts";
+import {
+  ancestorWalk,
+  depthFirst,
+  subtreeIds,
+  withoutNullKeys,
+  wouldCycle,
+} from "#shared/tree.ts";
 import type { Category } from "#types";
 
 /** The dash prefix that shows a category's depth in a list. */
@@ -38,40 +44,16 @@ export const categoriesByParent = (
 ): Map<number | null, Category[]> =>
   Map.groupBy(all, (category) => category.parentCategoryId);
 
-const orderedChildrenAtDepth = (
-  byParent: ReadonlyMap<number | null, readonly Category[]>,
-  parentId: number | null,
-  depth: number,
-): readonly { category: Category; depth: number }[] =>
-  (byParent.get(parentId) ?? [])
-    .toSorted(compareCategories)
-    .map((category) => ({ category, depth }));
-
 /** Every category in depth-first order, with its depth. */
 export const categoryTree = (
   all: readonly Category[],
 ): readonly { category: Category; depth: number }[] => {
   const byParent = categoriesByParent(all);
-  const result: { category: Category; depth: number }[] = [];
-  const stack = orderedChildrenAtDepth(byParent, null, 0).toReversed();
-  return iterateUntil<void, readonly { category: Category; depth: number }[]>(
-    undefined,
-    () => {
-      // single-assignment-ignore: pops the next tree entry in O(1)
-      const item = stack.pop();
-      if (item === undefined) return { done: true, value: result };
-      // single-assignment-ignore: appends depth-first entries in O(n)
-      result.push(item);
-      const children = orderedChildrenAtDepth(
-        byParent,
-        item.category.id,
-        item.depth + 1,
-      );
-      // single-assignment-ignore: pushes reversed children for pre-order walk
-      stack.push(...children.toReversed());
-      return { done: false, next: undefined };
-    },
-  );
+  const orderedChildren = (parentId: number | null): Category[] =>
+    (byParent.get(parentId) ?? []).toSorted(compareCategories);
+  return depthFirst(orderedChildren(null), (category) =>
+    orderedChildren(category.id),
+  ).map(({ node, depth }) => ({ category: node, depth }));
 };
 
 /** One direction of category ids from a stored category set. */
@@ -86,33 +68,24 @@ export const categoryAncestorIds: CategoryIdLookup = (all, id) => {
   const parentById = new Map(
     all.map((category) => [category.id, category.parentCategoryId]),
   );
-  return new Set(parentChain(id, (current) => parentById.get(current)));
+  // Self first, then each parent up to the root, matching the old chain order.
+  return new Set([id, ...ancestorWalk(parentById, id).ancestors.toReversed()]);
 };
 
 /** Every category id below `id`, at any depth. */
 export const categoryDescendantIds: CategoryIdLookup = (all, id) => {
-  const byParent = categoriesByParent(all);
-  return reachableFrom(id, (parentId) =>
-    (byParent.get(parentId) ?? []).map((child) => child.id),
+  const childrenByParent = new Map(
+    withoutNullKeys([
+      ...groupToMap<Category, number | null, number>(
+        (category) => category.parentCategoryId,
+        (category) => category.id,
+      )(all),
+    ]),
   );
+  return subtreeIds(childrenByParent, id);
 };
 
-/** Whether placing `id` under `parentId` can make a cycle. */
-export const wouldCycle = (
-  parentLinks: ReadonlyMap<number, number | null>,
-  move: { id: number; parentId: number },
-): boolean => {
-  const seen = new Set<number>();
-  return iterateUntil<number | null, boolean>(move.parentId, (current) => {
-    if (current === null) return { done: true, value: false };
-    if (current === move.id || seen.has(current)) {
-      return { done: true, value: true };
-    }
-    // single-assignment-ignore: records visited ancestor ids in O(1)
-    seen.add(current);
-    return { done: false, next: parentLinks.get(current) ?? null };
-  });
-};
+export { wouldCycle };
 
 /** Why `id` cannot sit under `parentId`, or null when the placement is valid. */
 export const categoryParentError = (

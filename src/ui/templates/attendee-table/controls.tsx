@@ -22,19 +22,20 @@ import {
   choiceIsActive,
   type ListChoice,
 } from "#shared/attendee-list-controls.ts";
-import { type FilterBarOption, renderFilterBar } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderSelectOptions } from "#shared/forms/rendering.tsx";
 import {
   type ListingFilter,
   listingCategory,
   listingFilterLabel,
-  renderTypeFilter,
+  typeFilterOptions,
 } from "#shared/listing-filter.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
+import { FilterBar } from "#templates/components/filter-bar.tsx";
 import {
   SelectField,
   type SelectOption,
@@ -56,17 +57,18 @@ const choiceBar = (
   view: AttendeeListView,
   label: string | null,
   choices: ListChoice[],
-): string =>
-  renderFilterBar(
-    label,
-    choices.map(
+): JSX.Element => (
+  <FilterBar
+    label={label}
+    options={choices.map(
       (choice): FilterBarOption => ({
         active: choiceIsActive(view.state, choice.change),
         href: linkOf(view)(choice.change),
         label: t(choice.labelKey),
       }),
-    ),
-  );
+    )}
+  />
+);
 
 /** The listing kinds present, for the type bar (hidden below two kinds). */
 const categoriesOf = (view: AttendeeListView): ListingFilter[] =>
@@ -186,18 +188,22 @@ const ChoiceForm = (
 /** The controls, in display order: each says when a list offers it. */
 const CONTROL_ROWS: {
   offered: (view: AttendeeListView) => boolean;
-  render: (view: AttendeeListView) => string;
+  render: (view: AttendeeListView) => JSX.Element;
 }[] = [
   {
     offered: (view) => categoriesOf(view).length > 1,
-    render: (view) =>
-      renderTypeFilter(view.state.type, categoriesOf(view), (f) =>
-        linkOf(view)({ listingId: null, type: f }),
-      ),
+    render: (view) => (
+      <FilterBar
+        label="Showing"
+        options={typeFilterOptions(view.state.type, categoriesOf(view), (f) =>
+          linkOf(view)({ listingId: null, type: f }),
+        )}
+      />
+    ),
   },
   {
     offered: (view) => view.setup.dates.length > 0,
-    render: dateSelect,
+    render: (view) => <Raw html={dateSelect(view)} />,
   },
   {
     offered: (view) => view.setup.withCheckin,
@@ -214,20 +220,20 @@ const CONTROL_ROWS: {
   },
   {
     offered: (view) => view.setup.listings.length > 1,
-    render: (view) => String(ChoiceForm(view, "listing")),
+    render: (view) => ChoiceForm(view, "listing"),
   },
   {
     offered: (view) => view.setup.groups.length > 0,
-    render: (view) => String(ChoiceForm(view, "group")),
+    render: (view) => ChoiceForm(view, "group"),
   },
 ];
 
 /** The filter/sort controls this list offers, in display order. */
 export const AttendeeListControls = (view: AttendeeListView): JSX.Element => (
   <>
-    {CONTROL_ROWS.filter((row) => row.offered(view)).map((row) => (
-      <Raw html={row.render(view)} />
-    ))}
+    {CONTROL_ROWS.filter((row) => row.offered(view)).map((row) =>
+      row.render(view),
+    )}
   </>
 );
 

@@ -9,15 +9,19 @@ import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
-import { filterByAttributes } from "#shared/attribute-filter.ts";
+import {
+  type AttributeFilterGroup,
+  filterByAttributes,
+  type SelectedAttributeFilters,
+} from "#shared/attribute-filter.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   filterListingsByType,
+  groupFilterOptions,
   type ListingFilter,
   listingCategory,
-  renderGroupFilter,
-  renderTypeFilter,
+  typeFilterOptions,
 } from "#shared/listing-filter.ts";
 import {
   emptyGroupFilterView,
@@ -35,7 +39,7 @@ import {
   emptyAttributeFilterView,
   groupFilterHref,
   type ListingAttributeFilterView,
-  renderAttributeFilterBars,
+  type ListingLinkFilters,
   typeFilterHref,
 } from "#templates/admin/listing-attribute-filters.ts";
 import {
@@ -47,11 +51,36 @@ import { upcomingServicingSection } from "#templates/admin/servicing-events.tsx"
 import { HolidayTable } from "#templates/admin/settings/holidays.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
+import {
+  AttributeFilterBars,
+  FilterBar,
+} from "#templates/components/filter-bar.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
 import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
 
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);
+
+/** The attribute bars for one page, linking through `attributeFilterHref` at
+ *  `path` with the page's fixed filters. */
+const attributeBars =
+  (
+    attributeFilters: readonly AttributeFilterGroup[],
+    activeAttributeFilters: SelectedAttributeFilters,
+  ) =>
+  (
+    path: string,
+    fixed: Omit<ListingLinkFilters, "activeAttributes">,
+  ): JSX.Element => (
+    <AttributeFilterBars
+      active={activeAttributeFilters}
+      groups={attributeFilters}
+      hrefFor={attributeFilterHref(path, {
+        activeAttributes: activeAttributeFilters,
+        ...fixed,
+      })}
+    />
+  );
 
 export const DashboardQuickActions = (): JSX.Element => (
   <p class="actions">
@@ -266,25 +295,27 @@ export const adminDashboardPage = (
     activeAttributeFilters,
     attributesByListing,
   )(filterListingsByType(activeType)(activeListings));
-  const typeFilterHtml =
-    categories.length > 1
-      ? renderTypeFilter(activeType, categories, (f) =>
-          typeFilterHref("/admin/", {
-            activeAttributes: activeAttributeFilters,
-            groupId: null,
-          })(f),
-        )
-      : "";
-  const attributeFilterHtml = renderAttributeFilterBars(
-    attributeFilters,
-    activeAttributeFilters,
-    attributeFilterHref("/admin/", {
-      activeAttributes: activeAttributeFilters,
-      groupId: null,
-      type: activeType,
-    }),
+  const filterHeader = (
+    <>
+      {categories.length > 1 && (
+        <FilterBar
+          label="Showing"
+          options={typeFilterOptions(
+            activeType,
+            categories,
+            typeFilterHref("/admin/", {
+              activeAttributes: activeAttributeFilters,
+              groupId: null,
+            }),
+          )}
+        />
+      )}
+      {attributeBars(attributeFilters, activeAttributeFilters)("/admin/", {
+        groupId: null,
+        type: activeType,
+      })}
+    </>
   );
-  const filterHtml = `${typeFilterHtml}${attributeFilterHtml}`;
 
   return renderDashboard(
     <>
@@ -295,7 +326,7 @@ export const adminDashboardPage = (
       <ListingsTableBlock
         columnKeys={columnKeys}
         filters={filters}
-        headerHtml={filterHtml}
+        header={filterHeader}
         listings={shownListings}
       />
 
@@ -356,22 +387,26 @@ export const adminListingsPage = (
     activeAttributeFilters,
     attributesByListing,
   );
-  const groupFilterHtml = renderGroupFilter(
-    activeGroupId,
-    groupFilter.groups,
-    groupFilterHref("/admin/listings", {
-      activeAttributes: activeAttributeFilters,
-      type: "all",
-    }),
-  );
-  const attributeFilterHtml = renderAttributeFilterBars(
-    attributeFilters,
-    activeAttributeFilters,
-    attributeFilterHref("/admin/listings", {
-      activeAttributes: activeAttributeFilters,
-      groupId: activeGroupId,
-      type: "all",
-    }),
+  const filterHeader = (
+    <>
+      {groupFilter.groups.length > 0 && (
+        <FilterBar
+          label={t("terms.group")}
+          options={groupFilterOptions(
+            activeGroupId,
+            groupFilter.groups,
+            groupFilterHref("/admin/listings", {
+              activeAttributes: activeAttributeFilters,
+              type: "all",
+            }),
+          )}
+        />
+      )}
+      {attributeBars(attributeFilters, activeAttributeFilters)(
+        "/admin/listings",
+        { groupId: activeGroupId, type: "all" },
+      )}
+    </>
   );
 
   return renderAdminPageSpec({
@@ -385,7 +420,7 @@ export const adminListingsPage = (
             groupId: activeGroupId,
             type: "all",
           })}
-          headerHtml={`${groupFilterHtml}${attributeFilterHtml}`}
+          header={filterHeader}
           listings={filterByAttribute(activeListings)}
         />
 

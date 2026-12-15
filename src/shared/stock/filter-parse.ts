@@ -4,7 +4,11 @@
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { mapNotNullish, unique } from "#fp";
-import type { SelectedAttributeFilters } from "#shared/attribute-filter.ts";
+import {
+  ATTRIBUTE_PREFIX,
+  attributeIdFromKey,
+  type SelectedAttributeFilters,
+} from "#shared/attribute-filter.ts";
 import {
   codedAs,
   oneOfRule,
@@ -34,7 +38,6 @@ import {
   NonNegativeIntSchema,
   PositiveIntSchema,
 } from "#shared/validation/number.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
 
 /** The kind of fault in one filter parameter. A page writes its own sentence
  *  for each kind. */
@@ -83,7 +86,6 @@ type FilterSpec<Value> = ParamSpec<Value, StockFilterErrorCode> & {
   readonly fallback: Value;
 };
 
-const ATTRIBUTE_PREFIX = "attribute_";
 export const POSITIVE_WHOLE_NUMBER_RULE = "must be a positive whole number";
 const WEIGHT_RULE = `must be a whole number from 0 to ${MAX_WEIGHT_G}`;
 
@@ -114,15 +116,6 @@ const StatusesParamSchema = v.pipe(
     const valid = new Set(parsed);
     return StockItemStatusSchema.options.filter((status) => valid.has(status));
   }),
-);
-
-/** Parse `attribute_<id>` strictly in canonical decimal form so keys like
- *  `attribute_01` cannot alias `attribute_1`. */
-const CanonicalAttributeKeySchema = v.pipe(
-  v.string(),
-  v.regex(/^attribute_[1-9]\d*$/),
-  v.transform((key) => Number(key.slice(ATTRIBUTE_PREFIX.length))),
-  v.safeInteger(),
 );
 
 const SublocationsSchema = v.picklist(["0", "1"]);
@@ -208,7 +201,7 @@ const readAttributeFilters = (
     };
   }
   const read = unique(entries.map(([key]) => key)).map((key) => {
-    const attributeId = parseOrNull(CanonicalAttributeKeySchema, key);
+    const attributeId = attributeIdFromKey(key);
     if (attributeId === null) {
       return {
         error: paramFault("choice", key, "must name an attribute by its id"),
