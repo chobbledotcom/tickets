@@ -46,6 +46,9 @@ const collectMatching =
 /** Every TypeScript file beneath `directory`, sorted. */
 export const collectSourceFiles = collectMatching(/\.[cm]?tsx?$/);
 
+/** Every test or spec file beneath `directory`, sorted. */
+export const collectTestFiles = collectMatching(/\.(?:test|spec)\.tsx?$/);
+
 /**
  * Files no code check reads: the browser bundles in `ui/static`, which esbuild
  * builds, and the schema-columns module, which a script generates. Nobody
