@@ -123,4 +123,31 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     const costs = await getServicingCosts(id);
     expect(costs[0]!.amount).toBe(6000);
   });
+
+  it("recording an other business cost for a missing servicing event rejects", async () => {
+    await expect(
+      recordServiceCost({
+        amount: 2500,
+        listingId: null,
+        memo: "Ghost cost",
+        occurredAt: SERVICE_DATE,
+        servicingId: 999_999,
+      }),
+    ).rejects.toThrow("servicing event not found");
+  });
+
+  it("editing another service event's other business cost rejects", async () => {
+    const first = await createServicingHold({ name: "First Service" });
+    const second = await createServicingHold({ name: "Second Service" });
+    const costId = await recordServiceCost({
+      amount: 2500,
+      listingId: null,
+      memo: "Van MOT",
+      occurredAt: SERVICE_DATE,
+      servicingId: first.id,
+    });
+    await expect(
+      editServiceCost(costId, { amount: 3000 }, second.id),
+    ).rejects.toThrow("service cost does not belong to this service event");
+  });
 });
