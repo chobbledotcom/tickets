@@ -39,11 +39,8 @@ import {
   sharesOwnerDataKey,
   unwrapUserKey,
 } from "#test-utils/kek.ts";
-import {
-  mockAdminLoginRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   describe("invite self-activation (handoff)", () => {

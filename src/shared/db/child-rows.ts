@@ -13,8 +13,9 @@ import {
   named,
   type ValuesStatement,
 } from "#db/select/expression.ts";
-import type { TableHandle, TableName, TableWithId } from "#db/select/tables.ts";
-import { deleteFrom, type Write } from "#db/write.ts";
+import type { TableHandle, TableWithId } from "#db/select/tables.ts";
+import type { SqlStatement } from "#db/sql.ts";
+import { deleteWhere } from "#db/write.ts";
 
 /** A table whose rows belong to a row of another table, and the column that
  *  holds the id of that row. */
@@ -33,19 +34,19 @@ const holdsOneOf = (column: string, ids: RemovedIds): Condition =>
  *  child rows of each table in `children`. */
 export const removalWithChildren =
   (table: TableHandle<TableWithId>, children: readonly ChildRows[]) =>
-  (ids: RemovedIds): Write<TableName>[] =>
+  (ids: RemovedIds): SqlStatement[] =>
     [...children, [table, "id"] as const].map(([rows, column]) =>
-      deleteFrom(rows).where(() => holdsOneOf(`${rows.name}.${column}`, ids)),
+      deleteWhere(rows, holdsOneOf(`${rows.name}.${column}`, ids)),
     );
 
 /** Run the deletes of one row and its child rows as one batch. */
 export const inOneBatch =
-  (removal: (id: number) => Write<TableName>[]) =>
+  (removal: (id: number) => SqlStatement[]) =>
   (id: number): Promise<void> =>
     executeBatch(removal(id));
 
 /** The delete of every row of `table` that hangs off one record. */
 export const targetRowsRemoval =
   <Kind extends string>(table: TableHandle, targets: RecordTargets<Kind>) =>
-  (target: RecordTarget<Kind>): Write<TableName> =>
-    deleteFrom(table).where(() => targets.where(target));
+  (target: RecordTarget<Kind>): SqlStatement =>
+    deleteWhere(table, targets.where(target));

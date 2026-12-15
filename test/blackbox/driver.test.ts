@@ -173,6 +173,40 @@ describe("driver forms", () => {
       'The page offers no form with action "/edit". Forms: none.',
     );
   });
+
+  it("posts raw form fields with cookies, same-origin header, and response cookie persistence", async () => {
+    const { requests, target } = scripted(
+      () =>
+        new Response("done", {
+          headers: { "set-cookie": "flash=saved; Path=/" },
+          status: 302,
+        }),
+    );
+    const app = createApp(target, "session=abc");
+    const empty = await app.postRaw("/empty");
+    expect([empty.status, await requests[0]!.text()]).toEqual([302, ""]);
+    expect(app.cookieHeader()).toBe("session=abc; flash=saved");
+
+    await app.postRaw("/save", {
+      csrfToken: "tok",
+      ids: ["1", "2"],
+      skip: null,
+    });
+    const sent = requests[1]!;
+    expect([
+      sent.method,
+      sent.headers.get("content-type"),
+      sent.headers.get("origin"),
+      sent.headers.get("cookie"),
+      await sent.text(),
+    ]).toEqual([
+      "POST",
+      "application/x-www-form-urlencoded",
+      "http://localhost",
+      "session=abc; flash=saved",
+      "csrfToken=tok&ids=1&ids=2",
+    ]);
+  });
 });
 
 describe("driver cookies", () => {

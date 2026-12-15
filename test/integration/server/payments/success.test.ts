@@ -9,8 +9,9 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { singleItem } from "#test-utils/factories.ts";
-import { mockRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { expectSessionFailed } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
 import {

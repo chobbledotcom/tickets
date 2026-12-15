@@ -8,10 +8,10 @@ import { readTaxAssessments } from "#shared/tax/store.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   assertJson,
   expectApiError,
-  expectFlashRedirect,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

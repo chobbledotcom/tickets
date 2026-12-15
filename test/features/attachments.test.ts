@@ -14,10 +14,10 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import {
   installUrlHandler,
-  mockRequest,
   withFetchMock,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv(
   "GET /attachment/:id",

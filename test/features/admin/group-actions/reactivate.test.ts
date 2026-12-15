@@ -6,8 +6,8 @@ import { activityMessages } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
-  expectHtml,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

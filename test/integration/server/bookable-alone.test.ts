@@ -29,13 +29,13 @@ import {
   deactivateTestListing,
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   apiGet,
   apiListingSlugs,
   makeParent,
   publicBody,
 } from "#test-utils/parents.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 

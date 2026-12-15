@@ -80,7 +80,6 @@ export const MESSAGE_GROUPS = [
   "system",
   "tickets",
   "unsubscribe",
-  "update",
   "users",
   "validation",
 ] as const;

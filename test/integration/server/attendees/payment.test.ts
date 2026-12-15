@@ -8,9 +8,9 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { settings } from "#db/settings.ts";
 import { paymentsApi } from "#shared/payments.ts";
 import { createRefundableAttendee } from "#test/features/admin/refunds-helpers.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlash,
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

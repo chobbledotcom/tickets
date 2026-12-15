@@ -3,7 +3,7 @@ import { type Stub, stub } from "@std/testing/mock";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites, updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   createTestBuiltSite,
   provisionTestBuiltSite,

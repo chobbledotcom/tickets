@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import {
   type ApiAnswer,
@@ -13,6 +12,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 
 /** What the API last answered. */

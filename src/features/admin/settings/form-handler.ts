@@ -1,17 +1,12 @@
 /**
  * The save route of a settings form, built from its definition in
- * `#shared/settings/forms.ts`. The definition names each posted field and its
- * kind. This module reads every value by that kind. It refuses a choice that
- * the definition does not offer, and gives the typed values to the saver.
+ * `#shared/settings/forms.ts`. Every field is read and checked through
+ * `#shared/forms/validation.ts`, and the typed values go to the saver.
  */
 
-import { t } from "#i18n";
 import {
-  isTicked,
-  processSecretField,
   type SaveFn,
-  type SecretFieldResult,
-  settingsHandler,
+  settingsFormRouteHandler,
   toggleMessage,
   type ValidateFn,
 } from "#routes/admin/settings/helpers.ts";
@@ -20,48 +15,56 @@ import {
   type DemoFieldMap,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
+import type { Field } from "#shared/forms/field.ts";
+import type { SecretFieldResult } from "#shared/forms/secret.ts";
+import {
+  type ValidationResult,
+  validateForm,
+} from "#shared/forms/validation.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import type {
-  FieldSpec,
+  SettingsField,
   SettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 
-/** The values that a choice field offers, fixed or built at request time. */
-type OfferedValue<Options> = Options extends () => readonly {
-  value: infer Value;
-}[]
-  ? Value
-  : Options extends readonly { value: infer Value }[]
+type StrictChoiceValue<Field> = Field extends { allowUnknown: true }
+  ? string
+  : Field extends {
+        type: "radio" | "select";
+        options: readonly { value: infer Value extends string }[];
+      }
     ? Value
-    : never;
+    : string;
 
-/** The value that one field of a multi-field form gives its saver. A choice
- *  with an `invalidKey` gives only a value that it offers. */
-type FieldValue<Field> = Field extends { kind: "checkbox" }
+/** The value that one `#shared/forms` field gives its saver. */
+type FieldValue<Field> = Field extends { type: "checkbox" }
   ? boolean
-  : Field extends { kind: "secret" | "passphrase" | "secretTextarea" }
+  : Field extends { secret: true }
     ? SecretFieldResult
-    : Field extends { invalidKey: string; options: infer Options }
-      ? OfferedValue<Options>
-      : string;
+    : Field extends { type: "number"; required: true }
+      ? number
+      : StrictChoiceValue<Field>;
 
-type FieldValues<Fields extends readonly FieldSpec[]> = {
-  [Field in Fields[number] as Field["fieldName"]]: FieldValue<Field>;
+type FieldValues<Fields extends readonly SettingsField[]> = {
+  [Field in Fields[number] as Field["name"]]: FieldValue<Field>;
 };
 
 /** What a settings form gives its saver. A multi-field form gives one value
- *  for each field. An on/off form gives a flag. A text form gives its text. */
+ *  for each field. An on/off form gives a flag. A required number form gives
+ *  a number. Every other single-field form gives its text. */
 export type SettingsFormValues<Definition> = Definition extends {
-  kind: "boolean";
+  kind: "single";
+  field: () => infer Field;
 }
-  ? boolean
-  : Definition extends { fields: infer Fields extends readonly FieldSpec[] }
+  ? FieldValue<Field>
+  : Definition extends {
+        fields: () => infer Fields extends readonly SettingsField[];
+      }
     ? FieldValues<Fields>
-    : string;
+    : never;
 
 /** What a form adds to its definition: how to store its values. The
- *  definition supplies the reads, the choice checks, and the redirect. */
+ *  definition supplies the reads, the field checks, and the redirect. */
 export type SettingsFormSaver<Values> = {
   /** Demo mode swaps these submitted fields for sample text before the read. */
   demoFields?: DemoFieldMap;
@@ -72,82 +75,30 @@ export type SettingsFormSaver<Values> = {
   log?: (values: Values) => string;
 };
 
-const readText = (form: FormParams, name: string): string =>
-  form.getString(name);
+const singleField = (field: Field) => ({
+  fields: [field],
+  singleName: field.name,
+});
 
-/** How each field kind of a multi-field form reads its posted value. */
-const FIELD_READS: Record<
-  FieldSpec["kind"],
-  (form: FormParams, name: string) => unknown
-> = {
-  checkbox: isTicked,
-  hidden: readText,
-  input: readText,
-  // The rate check reads the text exactly as typed.
-  numericText: (form, name) => form.get(name) ?? "",
-  passphrase: processSecretField,
-  radios: readText,
-  secret: processSecretField,
-  secretTextarea: processSecretField,
-  select: readText,
-};
-
-const readValues = (
-  definition: SettingsFormConfig,
+const parseDefinition = <Definition extends SettingsFormConfig>(
+  definition: Definition,
   form: FormParams,
-): unknown => {
-  if (definition.kind === "fields") {
-    return Object.fromEntries(
-      definition.fields.map((field) => [
-        field.fieldName,
-        FIELD_READS[field.kind](form, field.fieldName),
-      ]),
-    );
-  }
-  if (definition.kind === "boolean") {
-    return isTicked(form, definition.fieldName);
-  }
-  if (definition.kind === "textarea" && definition.markdownPreview) {
-    return readSubmittedMarkdown(form, definition.fieldName);
-  }
-  return form.getString(definition.fieldName);
-};
-
-/** The refusal message when a checked choice field holds a value that the
- *  field does not offer. */
-const choiceRefusal = (
-  field: FieldSpec,
-  values: Record<string, unknown>,
-): string | null => {
-  if (field.kind !== "radios" && field.kind !== "select") return null;
-  if (field.invalidKey === undefined) return null;
-  const options =
-    typeof field.options === "function" ? field.options() : field.options;
-  const offered = options.map((option) => option.value);
-  return offered.includes(String(values[field.fieldName]))
-    ? null
-    : t(field.invalidKey);
-};
-
-/** The message of the first refused choice, in field order. */
-const firstChoiceRefusal = (
-  definition: SettingsFormConfig,
-  values: unknown,
-): string | null => {
-  if (definition.kind !== "fields") return null;
-  // readValues gives a fields form one value for each field name.
-  const posted = values as Record<string, unknown>;
-  for (const field of definition.fields) {
-    const refusal = choiceRefusal(field, posted);
-    if (refusal !== null) return refusal;
-  }
-  return null;
+): ValidationResult<SettingsFormValues<Definition>> => {
+  const { fields, singleName } =
+    definition.kind === "single"
+      ? singleField(definition.field())
+      : { fields: definition.fields(), singleName: null };
+  const result = validateForm<Record<string, unknown>>(form, fields);
+  if (!result.valid) return result;
+  const values =
+    singleName === null ? result.values : result.values[singleName];
+  return { valid: true, values: values as SettingsFormValues<Definition> };
 };
 
 /** The activity log line of a form whose saver names none. */
 const kindLog = (definition: SettingsFormConfig, values: unknown): string => {
-  if (definition.kind === "boolean") {
-    return toggleMessage(definition.routeLabel, values === true);
+  if (typeof values === "boolean") {
+    return toggleMessage(definition.routeLabel, values);
   }
   if (definition.kind === "fields" || values !== "") {
     return `${definition.routeLabel} updated`;
@@ -160,20 +111,15 @@ export const definitionHandler = <Definition extends SettingsFormConfig>(
   definition: Definition,
   saver: SettingsFormSaver<SettingsFormValues<Definition>>,
 ): RequestRoute =>
-  settingsHandler<SettingsFormValues<Definition>>({
+  settingsFormRouteHandler<SettingsFormValues<Definition>>({
     endpoint: definition.name,
-    extract: (form) => {
-      if (saver.demoFields) applyDemoOverrides(form, saver.demoFields);
-      // readValues follows the same kinds that SettingsFormValues names.
-      return readValues(definition, form) as SettingsFormValues<Definition>;
-    },
     log: (values) =>
       saver.log ? saver.log(values) : kindLog(definition, values),
+    parse: (form) => {
+      if (saver.demoFields) applyDemoOverrides(form, saver.demoFields);
+      return parseDefinition(definition, form);
+    },
     save: saver.save,
     taskName: saver.taskName,
-    validate: async (values) => {
-      const refusal = firstChoiceRefusal(definition, values);
-      if (refusal !== null || !saver.validate) return refusal;
-      return await saver.validate(values);
-    },
+    validate: saver.validate,
   });

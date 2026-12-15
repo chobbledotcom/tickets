@@ -5,7 +5,7 @@ import {
   createRefundableAttendee,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
 import {

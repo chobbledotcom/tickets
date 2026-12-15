@@ -1,6 +1,6 @@
 /** Evidence-to-state transitions shared by initial work and later retries. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import {
   loadRefundAuthorityById,
   type RefundAuthorityRow,

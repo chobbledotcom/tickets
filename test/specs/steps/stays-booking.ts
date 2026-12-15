@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
@@ -29,6 +28,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
 import { reservesHint, reservesHintStart } from "#test-utils/duration-hint.ts";

@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupById, getGroupPackagePrices } from "#db/groups.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   createHiddenPackageGroup,
   type createTestGroup,

@@ -15,6 +15,7 @@
  *   deno task unit-tests-report --json     # machine-readable report
  */
 
+import { carriesPureMarker } from "./check-effects/effects.ts";
 import { scanTestTree } from "./test-tree-scan.ts";
 import {
   findMisplacedTests,
@@ -72,6 +73,7 @@ if (import.meta.main) {
     (path, text) => ({
       lines: countLines(text),
       path,
+      pure: carriesPureMarker(text),
     }),
   );
   const scan = await scanTestTree({

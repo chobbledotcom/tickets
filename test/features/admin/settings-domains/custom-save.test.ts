@@ -10,7 +10,7 @@ import {
 import {
   expectFlash,
   expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

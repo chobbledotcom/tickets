@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert } from "@std/assert";
 import { pageShowsPicture } from "#test/specs/support/attendee-images.ts";
 import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
@@ -8,6 +7,7 @@ import {
   supportMessageTab,
 } from "#test/specs/support/site-support-message.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
   "a built site carries a support message with a picture called {string} in it",

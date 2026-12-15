@@ -1,5 +1,5 @@
 // effects: pure
-import { sortBy } from "@std/collections";
+import { sortBy } from "@std/collections/sort-by";
 import { addToTotal } from "#fp";
 import { itemAt } from "#shared/required-value.ts";
 

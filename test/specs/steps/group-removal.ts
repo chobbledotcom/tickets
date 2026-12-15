@@ -2,7 +2,6 @@
  * group's listings start checked, and one save that sets the group to the
  * checked listings. */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -23,6 +22,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 
 Given(

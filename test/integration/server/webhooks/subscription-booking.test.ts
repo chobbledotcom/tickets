@@ -4,11 +4,11 @@ import { queryAll } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { followRedirect } from "#test-utils/assertions.ts";
+import { followRedirect } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   latestAttendee,
   setPublicReservation,

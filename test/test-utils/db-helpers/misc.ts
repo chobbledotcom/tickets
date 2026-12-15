@@ -2,7 +2,7 @@ import { assertExists, assertStringIncludes } from "@std/assert";
 import type { NewsPostWriteInput } from "#db/news-posts.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import type { NewsPost, SitePage } from "#types";
 
 export const createTestInvite = async (

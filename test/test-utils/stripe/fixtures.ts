@@ -253,7 +253,7 @@ export const signedHeader = async (
   payload: string,
   timestamp: number = Math.floor(Date.now() / 1000),
 ): Promise<string> => {
-  const { default: Stripe } = await import("stripe");
+  const { default: Stripe } = await import("#test-utils/stripe/sdk.ts");
   const stripe = new Stripe("sk_test_webhook_oracle", {
     apiVersion: STRIPE_API_VERSION,
   });

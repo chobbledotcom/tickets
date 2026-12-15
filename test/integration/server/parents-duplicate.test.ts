@@ -10,7 +10,7 @@ import { listingChildren, listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -21,13 +21,13 @@ import {
   duplicateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
-import { mockMultipartRequest, mockRequest } from "#test-utils/mocks.ts";
 import {
   insertModifier,
   linkModifierListing,
   patchModifier,
 } from "#test-utils/modifiers.ts";
 import { makeParent } from "#test-utils/parents.ts";
+import { mockMultipartRequest, mockRequest } from "#test-utils/request.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 

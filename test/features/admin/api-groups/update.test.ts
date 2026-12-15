@@ -14,10 +14,8 @@ import {
   putJson,
   requestAs,
 } from "#test-utils/api/admin-json.ts";
-import {
-  expectApiError,
-  expectRejectsEmptyName,
-} from "#test-utils/assertions.ts";
+import { expectRejectsEmptyName } from "#test-utils/assertions/requests.ts";
+import { expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

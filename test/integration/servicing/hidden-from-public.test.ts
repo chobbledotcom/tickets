@@ -17,9 +17,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobForToken } from "#db/attendees/pii.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 
 /** Assert both `/t/:token` and `/t/:token/svg` return the given status. */

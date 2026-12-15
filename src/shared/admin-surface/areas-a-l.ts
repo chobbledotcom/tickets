@@ -163,7 +163,6 @@ export const AREAS_A_L = {
         pattern: "/admin/built-sites/:id/support-message",
         readOnlyGet: true,
       },
-      builtSiteUpdate: "/admin/built-sites/:id/update",
     },
     name: "builtSites",
     saveToRecord: true,

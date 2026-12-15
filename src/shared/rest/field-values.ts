@@ -95,7 +95,7 @@ type TransferData<Fields extends FieldSpecs> = ByInputKey<
  *  applies its own column default. */
 export const transferSchema = <const Fields extends FieldSpecs>(
   fields: Fields,
-) =>
+): v.GenericSchema<unknown, TransferData<Fields>> =>
   v.pipe(
     v.strictObject(
       Object.fromEntries(

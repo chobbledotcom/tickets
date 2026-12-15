@@ -13,9 +13,14 @@ export const options: ReportOptions = {
 };
 
 /** A source file paired with its line count. */
-export const src = (path: string, lines: number): FileLines => ({
+export const src = (
+  path: string,
+  lines: number,
+  pure?: boolean,
+): FileLines => ({
   lines,
   path,
+  ...(pure === undefined ? {} : { pure }),
 });
 
 /** A test file paired with its line count. */

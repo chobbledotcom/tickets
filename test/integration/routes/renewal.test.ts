@@ -20,7 +20,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 const setupRenewalSite = async () => {

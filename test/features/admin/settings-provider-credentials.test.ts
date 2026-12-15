@@ -7,10 +7,10 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
   expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 type Fields = { merchant: string };

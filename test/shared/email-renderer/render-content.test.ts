@@ -2,12 +2,12 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { Liquid } from "liquidjs";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { renderEmailContent } from "#shared/email-renderer.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { expectEmailParts } from "#test-utils/email-parts.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
+import { Liquid } from "#test-utils/liquid.ts";
 import {
   buildTestData,
   describeEmailRenderer,

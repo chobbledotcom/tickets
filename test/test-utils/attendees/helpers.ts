@@ -6,12 +6,13 @@ import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectHtmlResponse,
   FLASH_TEST_ID,
   flashCookieHeader,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendee,
@@ -20,7 +21,7 @@ import {
   submitAttendeeEdit,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
 

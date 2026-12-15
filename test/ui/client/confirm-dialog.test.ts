@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import {
   createDomInstaller,
   type DomInstaller,
   fireEvent,
+  type Window,
 } from "#test-utils/happy-dom.ts";
 
 const CONFIRM_OVERLAY = `

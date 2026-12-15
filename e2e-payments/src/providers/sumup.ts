@@ -1,7 +1,7 @@
-import type { Locator, Page } from "playwright";
 import type { BrowserSession } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { log, warn } from "#e2e/log.ts";
+import type { Locator, Page } from "#scripts/playwright.ts";
 import { clickFirst, fillCard, fillFirst, fillFrameInput } from "./card.ts";
 import { type AfterPayOutcome, watchAfterPay } from "./post-pay.ts";
 import {

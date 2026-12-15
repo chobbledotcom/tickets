@@ -82,7 +82,7 @@ const getItemTargetsForReviewsWith =
       itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
         (use) => ({
           itemId: use.itemId,
-          itemType: use.itemType as Expr<ItemLinkType>,
+          itemType: use.itemType,
           reviewId: use.reviewId,
         }),
       ),

@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { addDays } from "#shared/dates.ts";
@@ -22,6 +21,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { offeredDaysOf } from "./stays-booking.ts";
 

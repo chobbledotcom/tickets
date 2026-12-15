@@ -6,10 +6,8 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { t } from "#i18n";
 import { setupAdminTest } from "#test-utils/admin-fixture.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectIncludesAll,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";

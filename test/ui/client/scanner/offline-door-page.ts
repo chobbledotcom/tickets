@@ -9,8 +9,8 @@
  */
 
 import { expect } from "@std/expect";
-import type { Page } from "playwright";
 import { t } from "#i18n";
+import type { Page } from "#scripts/playwright.ts";
 
 /** Asserts the queue after one settled check-in: the row the answer put
  * there, the emptied count above it, and the emptied store. */

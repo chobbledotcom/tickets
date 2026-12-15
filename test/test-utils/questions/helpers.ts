@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 /** Helper: create a question via the admin form */

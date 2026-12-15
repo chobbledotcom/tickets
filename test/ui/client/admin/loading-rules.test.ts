@@ -1,12 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  type FormNavInfo,
   isDownloadPath,
   isNavigatingClick,
   isNavigatingGetForm,
   isSubmitButton,
   type LinkClickInfo,
   NAV_LOADING_DELAY_MS,
+  type SubmitterCandidate,
 } from "#src/ui/client/admin/loading-rules.ts";
 
 const BASE = "https://shop.example/admin/listings?page=2";
@@ -23,6 +25,8 @@ const linkClick = (overrides: Partial<LinkClickInfo> = {}): LinkClickInfo => ({
   target: "",
   ...overrides,
 });
+
+type ClickCases = readonly (readonly [string, Partial<LinkClickInfo>])[];
 
 describe("loading rules", () => {
   it("waits 250ms before showing the page navigation bar", () => {
@@ -58,7 +62,7 @@ describe("loading rules", () => {
   });
 
   describe("isNavigatingClick", () => {
-    for (const [label, overrides] of [
+    const accepted: ClickCases = [
       ["a normal internal link", {}],
       ["a link with explicit _self target", { target: "_self" }],
       ["a link with uppercase _SELF target", { target: "_SELF" }],
@@ -76,13 +80,14 @@ describe("loading rules", () => {
         "a link to the same path with a different query and a hash",
         { href: "/admin/listings?page=3#row-1" },
       ],
-    ] as const) {
+    ];
+    for (const [label, overrides] of accepted) {
       it(`accepts ${label}`, () => {
         expect(isNavigatingClick(linkClick(overrides))).toBe(true);
       });
     }
 
-    for (const [label, overrides] of [
+    const ignored: ClickCases = [
       ["a middle click", { button: 1 }],
       ["a right click", { button: 2 }],
       ["a Ctrl-click", { ctrlKey: true }],
@@ -111,7 +116,8 @@ describe("loading rules", () => {
         "an unparseable URL",
         { href: "http://[::1", locationHref: "not-a-url" },
       ],
-    ] as const) {
+    ];
+    for (const [label, overrides] of ignored) {
       it(`ignores ${label}`, () => {
         expect(isNavigatingClick(linkClick(overrides))).toBe(false);
       });
@@ -119,7 +125,7 @@ describe("loading rules", () => {
   });
 
   describe("isNavigatingGetForm", () => {
-    for (const [label, form, expected] of [
+    const cases: readonly (readonly [string, FormNavInfo, boolean])[] = [
       ["a GET form with default target", { method: "get", target: "" }, true],
       [
         "an uppercase GET form with _self target",
@@ -132,7 +138,8 @@ describe("loading rules", () => {
         { method: "get", target: "_blank" },
         false,
       ],
-    ] as const) {
+    ];
+    for (const [label, form, expected] of cases) {
       it(`${expected ? "accepts" : "ignores"} ${label}`, () => {
         expect(isNavigatingGetForm(form)).toBe(expected);
       });
@@ -140,7 +147,7 @@ describe("loading rules", () => {
   });
 
   describe("isSubmitButton", () => {
-    for (const [label, control, expected] of [
+    const cases: readonly (readonly [string, SubmitterCandidate, boolean])[] = [
       [
         "an enabled button with type submit",
         { disabled: false, tagName: "BUTTON", type: "submit" },
@@ -171,7 +178,8 @@ describe("loading rules", () => {
         { disabled: false, tagName: "INPUT", type: "text" },
         false,
       ],
-    ] as const) {
+    ];
+    for (const [label, control, expected] of cases) {
       it(`${expected ? "accepts" : "rejects"} ${label}`, () => {
         expect(isSubmitButton(control)).toBe(expected);
       });

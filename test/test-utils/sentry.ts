@@ -1,5 +1,5 @@
-import * as Sentry from "@sentry/deno";
 import type { Stub } from "@std/testing/mock";
+import * as Sentry from "#test-utils/sentry-deno.ts";
 
 /** Read the envelope body sent to the configured Sentry endpoint. */
 export const sentryRequestBody = (calls: Stub["calls"]): string => {

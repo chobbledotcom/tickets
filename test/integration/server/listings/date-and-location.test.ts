@@ -2,10 +2,8 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import {
-  assertAdminHtml,
-  fetchListingExportCsv,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { fetchListingExportCsv } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {

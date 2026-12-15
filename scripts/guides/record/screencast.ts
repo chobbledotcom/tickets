@@ -5,11 +5,11 @@
  */
 
 import { join } from "@std/path";
-import type { CDPSession, Page } from "playwright";
 import { withCleanup } from "#scripts/cleanup.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
+import type { CDPSession, Page } from "#scripts/playwright.ts";
 
 const FIRST_FRAME_TIMEOUT_MS = 10_000;
 

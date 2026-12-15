@@ -13,6 +13,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { verifyAttachmentUrl } from "#shared/attachment-url.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -21,7 +22,6 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {

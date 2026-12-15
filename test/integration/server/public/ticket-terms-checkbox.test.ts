@@ -15,7 +15,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import {
   expectBookOneEachRejected,
   submitTicketForm,

@@ -1,6 +1,6 @@
 import { toFileUrl } from "@std/path";
-import type { Page } from "playwright";
 import * as v from "valibot";
+import type { Page } from "#scripts/playwright.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { optionalStringThat } from "#shared/validation/string.ts";
 

@@ -12,10 +12,8 @@ import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { DATABASE_KEY_PAUSE_SECONDS } from "#shared/database-key-rotation.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectErrorFlash,
-  expectFlashRedirect,
-} from "#test-utils/assertions/redirect.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";

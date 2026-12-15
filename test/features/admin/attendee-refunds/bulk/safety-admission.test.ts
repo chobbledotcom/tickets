@@ -15,11 +15,11 @@ import {
   markAsRefunded,
   seedTaggedBatchAttendees,
 } from "#test/features/admin/refunds-helpers.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   CLAIM_MIRROR,
   protectedStateOf,

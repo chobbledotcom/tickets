@@ -1,6 +1,5 @@
 /** An owner writes to the people who booked, checks it over, and sends it. */
 
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -31,6 +30,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** Book people onto a listing, with the watch on the outside world standing by
  * first. Even a story with no provider set up needs it: a send that should have

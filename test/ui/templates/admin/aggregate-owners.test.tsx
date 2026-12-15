@@ -17,9 +17,9 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testListingWithCount, testModifier } from "#test-utils/factories.ts";
 import { testAnswer, testQuestion } from "#test-utils/factories-questions.ts";
-import { setupQuestionPageTest } from "./questions/fixtures.ts";
 
 const setupModifierPageTest = setupFeaturePageTest("modifiers");
+const setupQuestionPageTest = setupFeaturePageTest("questions");
 
 /** booked_quantity mismatches (9 vs 4), tickets_count matches (5 vs 5). */
 const oneMismatch = {

@@ -12,8 +12,8 @@ import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { createStripeListing } from "#test-utils/stripe-listing.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 

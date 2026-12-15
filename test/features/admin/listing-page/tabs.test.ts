@@ -9,11 +9,11 @@ import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 

@@ -8,10 +8,9 @@ import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { createDailyListing } from "#test/integration/server/listings/_shared-setup.ts";
 import { logActivity } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,7 +18,6 @@ import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, postWriteoffAdjustment } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,

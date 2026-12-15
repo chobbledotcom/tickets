@@ -247,8 +247,7 @@ const imageUseQuery = (imageId: number) =>
 export const getImageUsesForImageOn = async (
   tx: TxScope,
   imageId: number,
-): Promise<ImageUse[]> =>
-  resultRows(await tx.execute(imageUseQuery(imageId))) as ImageUse[];
+): Promise<ImageUse[]> => resultRows(await tx.execute(imageUseQuery(imageId)));
 
 /** The links of one image. The primary version answers a write that just
  *  committed them, so a lagging replica cannot answer with the links that it
@@ -256,10 +255,7 @@ export const getImageUsesForImageOn = async (
 export const {
   onPrimary: getImageUsesForImageOnPrimary,
   onReplica: getImageUsesForImage,
-} = onReplicaAndPrimary(
-  imageUseQuery,
-  (uses): ImageUse[] => uses as ImageUse[],
-);
+} = onReplicaAndPrimary(imageUseQuery, (uses): ImageUse[] => uses);
 
 const imageUseOrder = defineOrderedCollection({
   key: "image_id",

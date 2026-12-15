@@ -29,8 +29,5 @@ export const ALLOWED_TEST_HOOKS: string[] = [
   "shared/storage.ts:runWithStorageConfig",
   // Suite-level storage config setter for describeWithEnv's `storage` option
   "shared/storage.ts:setStorageConfigForTest",
-  // Lower-level deploy primitive: exposed so unit tests can test asset-URL → deploy in isolation
-  // without going through the full fetchAndDownloadRelease path used by deployLatestReleaseToScript.
-  "shared/update.ts:deployRelease",
 ];
 /* jscpd:ignore-end */

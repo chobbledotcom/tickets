@@ -13,9 +13,9 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { clearTokenAttempts } from "#db/token-attempts.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 
 /** Ask for one path and insist it answers `status`. */
 const expectStatus = async (path: string, status: number): Promise<void> => {

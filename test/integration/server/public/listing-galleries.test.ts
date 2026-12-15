@@ -13,15 +13,15 @@ import { it } from "@std/testing/bdd";
 import { appendImageToItem, insertImageRecord } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import { nonEmptyString } from "#shared/validation/string.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertPublicHtml,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** Two pictures on one thing: the first with words describing it, the second
  * without, so a missing description cannot take the gallery down with it. */

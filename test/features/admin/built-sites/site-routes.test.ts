@@ -2,14 +2,17 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { findBuiltSiteById } from "#db/built-sites.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
+  FLASH_TEST_ID,
+  flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  FLASH_TEST_ID,
-  flashCookieHeader,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -18,7 +21,6 @@ import {
   updateTestBuiltSite,
 } from "#test-utils/db-helpers/built-sites.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,
@@ -58,6 +60,20 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       ]);
       assert(!html.includes("Secrets status is unavailable"));
       assert(!html.includes(`/admin/built-sites/${site.id}/delete`));
+      expect(html).not.toContain(`/admin/built-sites/${site.id}/update`);
+      expect(html).not.toContain('href="/admin/update"');
+    });
+
+    it("does not expose a software upgrade even to the owner", async () => {
+      const site = await createTestBuiltSite({ hostingId: "8000" });
+      const tab = `/admin/built-sites/${site.id}/update`;
+      for (const path of [tab, "/admin/update"]) {
+        expectStatus(404)(await adminGet(path));
+      }
+      for (const path of [tab, "/admin/update", "/admin/update/check"]) {
+        const { response } = await adminFormPost(path);
+        expectStatus(404)(response);
+      }
     });
 
     it("loads renewal controls only on the renewal tab", async () => {
@@ -101,22 +117,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       const site = await createTestBuiltSite({ name: "Secrets status" });
       const response = await adminGet(`/admin/built-sites/${site.id}/secrets`);
       const html = await expectHtmlResponse(response, 200, "no hosting ID");
-      assert(!html.includes("Unknown — no read-only database credentials"));
-    });
-
-    it("loads update status only on the update tab", async () => {
-      const site = await createTestBuiltSite({ name: "Update status" });
-      const response = await adminGet(`/admin/built-sites/${site.id}/update`);
-      const html = await expectHtmlResponse(
-        response,
-        200,
-        "Unknown — no read-only database credentials",
-      );
-      assert(
-        !html.includes(
-          "BUNNY_API_KEY is not configured on this host, so its secrets can't be read",
-        ),
-      );
+      assert(!html.includes('name="site_url"'));
     });
 
     it("shows flashed success and error messages", async () => {

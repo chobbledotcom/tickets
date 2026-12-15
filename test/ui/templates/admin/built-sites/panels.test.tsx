@@ -4,7 +4,6 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import {
   MaintenancePanel,
   SecretsPanel,
-  UpdatePanel,
 } from "#templates/admin/built-sites/panels.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
@@ -285,85 +284,5 @@ describe("secrets panel", () => {
       "Secrets currently on this site",
       "<code>DB_URL</code>",
     ]);
-  });
-});
-
-describe("update panel", () => {
-  const site = testBuiltSite({ id: 42, name: "Panel Site" });
-  const baseState = {
-    hasHostingId: true,
-    latestVersion: "v2099-01-01-120000",
-    latestVersionName: "2099-01-01 - Big Update",
-    providerConfigured: true,
-    siteVersionError: null as string | null,
-    siteVersionLabel: "Thu, 01 Jan 2026 00:00:00 UTC" as string | null,
-    updateAvailable: true,
-    upToDate: false,
-  };
-  const render = (overrides: Partial<typeof baseState> = {}): string =>
-    String(UpdatePanel({ site, state: { ...baseState, ...overrides } }));
-
-  it("shows the versions and update action when behind", () => {
-    const html = render();
-    expectIncludesAll(html, [
-      "Thu, 01 Jan 2026 00:00:00 UTC",
-      "2099-01-01 - Big Update (v2099-01-01-120000)",
-      "<strong>Latest known release:</strong> 2099-01-01 - Big Update",
-      "An update is available",
-      "/admin/built-sites/42/update",
-    ]);
-  });
-
-  it("shows up-to-date state", () => {
-    assertStringIncludes(
-      render({ updateAvailable: false, upToDate: true }),
-      '<output class="success">This site is on the latest known release',
-    );
-  });
-
-  it("keeps an empty stored site version label", () => {
-    const html = render({
-      siteVersionError: "must not replace the stored label",
-      siteVersionLabel: "",
-      updateAvailable: false,
-    });
-
-    assertStringIncludes(html, "<strong>Site version:</strong> </p>");
-    assert(!html.includes("must not replace the stored label"));
-  });
-
-  it("shows unknown when no database keys are stored", () => {
-    assertStringIncludes(
-      render({ siteVersionLabel: null, updateAvailable: false }),
-      "no read-only database credentials",
-    );
-  });
-
-  it("shows the site version read error", () => {
-    assertStringIncludes(
-      render({
-        siteVersionError: "connection refused",
-        siteVersionLabel: null,
-        updateAvailable: false,
-      }),
-      "connection refused",
-    );
-  });
-
-  it("shows when no release has been checked", () => {
-    assertStringIncludes(
-      render({ latestVersion: "", updateAvailable: false }),
-      "None checked yet",
-    );
-  });
-
-  it("explains when automatic update is unavailable", () => {
-    const html = render({
-      providerConfigured: false,
-      updateAvailable: false,
-      upToDate: false,
-    });
-    assertStringIncludes(html, "Automatic update needs the provider API key");
-    assert(!html.includes("Update this site"));
   });
 });

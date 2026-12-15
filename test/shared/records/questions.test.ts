@@ -1,182 +1,216 @@
+/**
+ * Non-HTTP technical invariants for `src/shared/records/questions.ts` and
+ * `src/features/admin/api-questions.ts`: primary-read write-mode batching for
+ * answer creation and selection-total hydration under a lagging replica, plus
+ * atomic SQLite transaction rollbacks when order writes, feature-enable writes,
+ * or listing-link writes fail mid-request.
+ */
+
+import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
-import type { Question, QuestionDisplayType } from "#db/question-types.ts";
-import { readRows } from "#db/read.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { questionRecord, questionRule } from "#shared/records/questions.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
-import { expectRecordDelete } from "#test-utils/record-commands.ts";
-import { describeRecord } from "#test-utils/record-labels.ts";
+import { it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { getDb } from "#db/client.ts";
+import {
+  getAllQuestionsWithAnswers,
+  getQuestionWithAnswers,
+  questionListings,
+} from "#db/questions/queries.ts";
+import { sql } from "#db/sql.ts";
+import { adminApiChildCreate } from "#shared/admin-api-client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
+import { assertJson } from "#test-utils/assertions.ts";
+import { withFailingOrderTrigger } from "#test-utils/db-helpers/failing-order.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import {
+  recordPrimaryBatches,
+  withPoisonedWrite,
+} from "#test-utils/db-poison.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
+import { addAnswer, createQuestion } from "#test-utils/questions/helpers.ts";
+import { adminFormPost, apiRequest } from "#test-utils/session.ts";
+import { withFeatureWriteFailure } from "#test-utils/settings.ts";
 
-const LIMIT = 10_240;
-
-const stored = (displayType: QuestionDisplayType): Question => ({
-  answerLevel: "booking",
-  assignAll: false,
-  displayType: displayType,
-  id: 1,
-  text: "Stored",
-});
-
-/** The display type the rule keeps when `from` is edited to `to`. */
-const keptDisplayType = (
-  from: QuestionDisplayType,
-  to: QuestionDisplayType,
-) => {
-  const ruled = questionRule({ displayType: to, text: "Q" }, stored(from));
-  return ruled.ok ? ruled.value.displayType : ruled.error;
-};
-
-describe("the question rule", () => {
-  it("refuses a text past the text area limit", async () => {
-    expect(
-      await questionRecord.create({
-        displayType: "radio",
-        text: "q".repeat(LIMIT + 1),
-      }),
-    ).toEqual({
-      kind: "refused",
-      message: `Question text must be ${LIMIT} characters or fewer`,
-    });
-  });
-
-  it("accepts a new question at the text area limit", () => {
-    const input = { displayType: "radio" as const, text: "q".repeat(LIMIT) };
-
-    expect(questionRule(input, null)).toEqual({
-      ok: true,
-      value: { ...input, answerLevel: "booking" },
-    });
-  });
-
-  const LISTING = {
-    answerLevel: "listing" as const,
-    displayType: "free_text" as const,
-    text: "Q",
-  };
-  const listingLevel = {
-    ...stored("free_text"),
-    answerLevel: "listing" as const,
-  };
-
-  const LEVEL_CASES = [
-    {
-      input: LISTING,
-      kept: LISTING,
-      name: "lets a new free-text question ask once for each listing",
-      stored: null,
-    },
-    {
-      input: { displayType: "free_text" as const, text: "Q" },
-      kept: { ...LISTING, answerLevel: "booking" },
-      name: "asks once for the booking when a new question names no level",
-      stored: null,
-    },
-    {
-      input: { displayType: "free_text" as const, text: "Q" },
-      kept: LISTING,
-      name: "keeps the stored level on an edit that names none",
-      stored: listingLevel,
-    },
-    {
-      input: LISTING,
-      kept: LISTING,
-      name: "keeps the stored level on an edit that repeats it",
-      stored: listingLevel,
-    },
-  ];
-
-  for (const { input, kept, name, stored: from } of LEVEL_CASES) {
-    it(name, () => {
-      expect(questionRule(input, from)).toEqual({ ok: true, value: kept });
-    });
-  }
-
-  it("refuses a new choice question that asks once for each listing", () => {
-    expect(
-      questionRule({ ...LISTING, displayType: "radio" as const }, null),
-    ).toEqual({
-      error:
-        "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
-      ok: false,
-    });
-  });
-
-  it("refuses an edit that changes the answer level", () => {
-    expect(questionRule(LISTING, stored("free_text"))).toEqual({
-      error:
-        "You cannot change how often a question asks. Add a new question instead.",
-      ok: false,
-    });
-  });
-
-  it("lets a choice question switch between radio and select", () => {
-    expect([
-      keptDisplayType("radio", "select"),
-      keptDisplayType("select", "radio"),
-    ]).toEqual(["select", "radio"]);
-  });
-
-  it("keeps a free-text question free-text and a choice question a choice", () => {
-    expect([
-      keptDisplayType("free_text", "radio"),
-      keptDisplayType("radio", "free_text"),
-      keptDisplayType("free_text", "free_text"),
-    ]).toEqual(["free_text", "radio", "free_text"]);
-  });
-
-  it("carries the rest of the input through an edit", () => {
-    expect(
-      questionRule(
-        { assignAll: true, displayType: "select", text: "Pick" },
-        stored("radio"),
-      ),
-    ).toEqual({
-      ok: true,
-      value: {
-        answerLevel: "booking",
-        assignAll: true,
-        displayType: "select",
-        text: "Pick",
-      },
-    });
-  });
-});
-
-describe("the question record's names", () => {
-  it("names a question by its text", () => {
-    expect([
-      questionRecord.nameOf(stored("radio")),
-      questionRecord.logName({ displayType: "radio", text: "Typed" }),
-    ]).toEqual(["Stored", "Typed"]);
-  });
-});
-
-describeRecord(questionRecord, "Question", "Question text", () => {
-  it("creates questions in order and logs each by its text", async () => {
-    await questionRecord.create({ displayType: "radio", text: "First?" });
-    await questionRecord.create({
-      displayType: "free_text",
-      text: "Second?",
+describeWithQuestions(
+  "records > questions technical invariants",
+  { db: true, triggers: true },
+  () => {
+    it("loads the question on the primary, so a lagging replica cannot 404 answer creation", async () => {
+      const questionId = await createQuestion("Shirt size?");
+      const calls = await recordPrimaryBatches(async () => {
+        const answered = await adminApiChildCreate(
+          adminApiTestTransport,
+          ADMIN_API_RESOURCES.questions,
+          "answers",
+          questionId,
+          { text: "Small" },
+        );
+        assertArrayIncludes(
+          answered.question.answers.map((answer) => answer.text),
+          ["Small"],
+        );
+      });
+      const questionReads = calls.filter((call) =>
+        call.sqls.some((sql) => sql.includes("FROM questions AS question")),
+      );
+      expect(questionReads.map((call) => call.mode)).toEqual([
+        "write",
+        "write",
+      ]);
     });
 
-    expect(
-      (await questionRecord.getAll()).map((question) => question.text),
-    ).toEqual(["First?", "Second?"]);
-    expect(await activityMessages()).toEqual([
-      "Question 'Second?' created",
-      "Question 'First?' created",
-    ]);
-  });
+    it("reads answer selection totals from the primary when a replica read misses a new answer", async () => {
+      const questionId = await createQuestion("Shirt size?");
+      const smallId = await addAnswer(questionId, "Small");
+      const largeId = await addAnswer(questionId, "Large");
+      const database = getDb();
+      const liveExecute = database.execute.bind(database);
+      using _laggingReplica = stub(
+        database,
+        "execute",
+        (statement: { sql: string }) =>
+          statement.sql.includes("answer.times_selected")
+            ? Promise.resolve(emptyResultSet())
+            : liveExecute(statement as never),
+      );
 
-  it("deletes a question with its answers and logs it", async () => {
-    const { questionId } = await createQuestionWithAnswer();
+      await assertJson(
+        apiRequest(`/api/admin/questions/${questionId}/answers`, {
+          body: { text: "Medium" },
+          method: "POST",
+        }),
+        201,
+        (body) => {
+          expect(body.question.answers).toEqual([
+            {
+              active: true,
+              id: smallId,
+              question_id: questionId,
+              sort_order: 0,
+              text: "Small",
+              times_selected: 0,
+            },
+            {
+              active: true,
+              id: largeId,
+              question_id: questionId,
+              sort_order: 1,
+              text: "Large",
+              times_selected: 0,
+            },
+            {
+              active: true,
+              id: expect.any(Number),
+              question_id: questionId,
+              sort_order: 2,
+              text: "Medium",
+              times_selected: 0,
+            },
+          ]);
+        },
+      );
+    });
 
-    await expectRecordDelete(questionRecord, questionId, [
-      "Question 'Choose one' deleted",
-    ]);
-    expect(await readRows(from(tables.answers).pick("id"))).toEqual([]);
-  });
-});
+    it("rolls back question and answer creates when the sort-order write fails", async () => {
+      await withFailingOrderTrigger("questions", async () => {
+        await expect(
+          adminFormPost("/admin/questions", {
+            displayType: "radio",
+            text: "Ghost?",
+          }),
+        ).rejects.toThrow("order write failed");
+      });
+      expect(await getAllQuestionsWithAnswers()).toEqual([]);
+
+      const questionId = await createQuestion("Sizes?");
+      await withFailingOrderTrigger("answers", async () => {
+        await expect(
+          adminFormPost(`/admin/questions/${questionId}/answers`, {
+            text: "Ghost",
+          }),
+        ).rejects.toThrow("order write failed");
+      });
+      expect((await getQuestionWithAnswers(questionId))?.answers).toEqual([]);
+    });
+
+    it("rolls back question create and edit when enabling the feature fails", async () => {
+      await expect(
+        withFeatureWriteFailure(async () => {
+          await adminFormPost("/admin/questions", {
+            displayType: "radio",
+            text: "Hidden?",
+          });
+        }),
+      ).rejects.toThrow("feature enable failed");
+      expect(await getAllQuestionsWithAnswers()).toEqual([]);
+
+      const questionId = await createQuestion("Before?");
+      await expect(
+        withFeatureWriteFailure(async () => {
+          await adminFormPost(`/admin/questions/${questionId}/edit`, {
+            displayType: "radio",
+            text: "After?",
+          });
+        }),
+      ).rejects.toThrow("feature enable failed");
+      expect((await getQuestionWithAnswers(questionId))?.text).toBe("Before?");
+    });
+
+    it("rolls back assign-all when saving listing links fails", async () => {
+      const listing = await createTestListing({ name: "Rollback listing" });
+      const questionId = await createQuestion("Rollback assignment?");
+      const failLinkInsert = withPoisonedWrite(
+        (sql) => sql.includes("INSERT INTO listing_questions"),
+        "link insert failed",
+      );
+
+      await expect(
+        failLinkInsert(async () => {
+          await adminFormPost(`/admin/questions/${questionId}/listings`, {
+            assignAll: "on",
+            listingIds: String(listing.id),
+          });
+        }),
+      ).rejects.toThrow("link insert failed");
+
+      expect((await getQuestionWithAnswers(questionId))?.assignAll).toBe(false);
+      expect(await questionListings.getIds(questionId)).toEqual([]);
+    });
+
+    it("deletes dependent answers, attendee answers, and listing links when deleting a question via HTTP", async () => {
+      const listing = await createTestListing({ name: "Cascade listing" });
+      const questionId = await createQuestion("Cascade me?");
+      const answerId = await addAnswer(questionId, "Yes");
+      await questionListings.setIds(questionId, [listing.id]);
+      await assertJson(
+        apiRequest("/api/admin/attendees", {
+          body: {
+            answers: [{ answerId, questionId }],
+            email: "cascade@example.com",
+            lines: [{ listingId: listing.id, quantity: 1 }],
+            name: "Cascade Buyer",
+          },
+          method: "POST",
+        }),
+        201,
+      );
+
+      await assertJson(
+        apiRequest(`/api/admin/questions/${questionId}`, {
+          body: { confirm_identifier: "Cascade me?" },
+          method: "DELETE",
+        }),
+        200,
+      );
+
+      const db = getDb();
+      expect((await db.execute(sql`SELECT id FROM answers`)).rows).toEqual([]);
+      expect(
+        (await db.execute(sql`SELECT attendee_id FROM attendee_answers`)).rows,
+      ).toEqual([]);
+      expect(await questionListings.getIds(questionId)).toEqual([]);
+    });
+  },
+);

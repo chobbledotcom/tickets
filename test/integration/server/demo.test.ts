@@ -35,7 +35,7 @@ import {
   resetDb,
 } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describe("demo sample pools", () => {
   // applyDemoOverrides only replaces fields that arrive non-empty, so a blank

@@ -1,11 +1,11 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { seedListingWithAttendees } from "#test/integration/server/bulk-email/helpers.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 
 describeWithEnv("server bulk email > links", { db: true }, () => {

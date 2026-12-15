@@ -9,8 +9,8 @@ import {
 } from "#db/contact-preferences.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtml,
   expectIncludesAll,
   expectStatus,

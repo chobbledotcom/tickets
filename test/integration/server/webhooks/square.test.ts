@@ -22,12 +22,12 @@ import {
 } from "#test-utils/kek.ts";
 import {
   installRecordingFetch,
-  mockWebhookRequest,
   withExpectedError,
   withMocks,
 } from "#test-utils/mocks.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { withProof } from "#test-utils/sealed-checkout.ts";
 import { daysAgoIso } from "#test-utils/servicing.ts";
 import { adminGet } from "#test-utils/session.ts";

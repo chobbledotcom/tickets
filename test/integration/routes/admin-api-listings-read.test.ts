@@ -6,8 +6,8 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { putListingChildren } from "#test-utils/listing-parents/helpers.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { bookingPageHtml } from "#test-utils/parents.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   apiRequest,
   createTestApiKeyToken,

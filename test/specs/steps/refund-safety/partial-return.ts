@@ -1,4 +1,3 @@
-import { Given, Then } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
@@ -8,6 +7,7 @@ import {
   safetyBooking,
 } from "#test/specs/support/refund-safety/state.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then } from "#test-utils/cucumber.ts";
 import {
   chargeMoney,
   gbp,

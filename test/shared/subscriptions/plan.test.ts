@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import * as fc from "fast-check";
 import {
   firstRecurringChargeAt,
   planOfStart,
@@ -9,6 +8,7 @@ import {
   type SubscriptionStart,
 } from "#shared/subscriptions/plan.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 500, seed: 20261110 } as const;
 const ADDED = { mode: "add_to_total", rateBasisPoints: 2000 } as const;

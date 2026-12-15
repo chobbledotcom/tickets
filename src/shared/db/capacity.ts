@@ -101,10 +101,11 @@ const heldThatDay =
     ...overlapping(dayRange)(line),
   ];
 
+type BookedLinesRead = Pick<Query<BookedLine, never>, "scalar" | "where">;
+
 /** The quantity that the rows hold. Zero with no row. */
-const quantityOf = <Line extends BookedLine>(
-  lines: Query<Line>,
-): Expr<Counted> => orZero(lines.scalar((line) => sum(line.quantity)));
+const quantityOf = (lines: Pick<BookedLinesRead, "scalar">): Expr<Counted> =>
+  orZero(lines.scalar((line) => sum(line.quantity)));
 
 /** The booking rows of one listing. */
 const listingLines = (listingId: Operand<number>) =>
@@ -195,7 +196,7 @@ const memberLinesWithRule = (groupId: Operand<number>, rule: CapacityRuleKey) =>
  *  count its own rows. */
 const lessOwnRows = (
   total: Expr<Counted>,
-  ownRows: ReturnType<typeof memberLines> | null,
+  ownRows: BookedLinesRead | null,
   excludeAttendeeId: Operand<number> | null,
 ): Expr<Counted> =>
   ownRows === null || excludeAttendeeId === null

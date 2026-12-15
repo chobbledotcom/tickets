@@ -1,4 +1,3 @@
-import { Given, Then } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { settings } from "#db/settings.ts";
 import { thingsGroupedTogether } from "#test/specs/support/bundles.ts";
@@ -22,6 +21,7 @@ import {
 } from "#test/specs/support/ticket-page-images.ts";
 import { openTicket } from "#test/specs/support/tickets.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then } from "#test-utils/cucumber.ts";
 import { updateTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createTestListing,

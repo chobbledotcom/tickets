@@ -9,7 +9,7 @@ import {
   getVisibleGroupMembers,
   loadBookableGroupIds,
 } from "#routes/public/group-liveness.ts";
-import { assertPublicHtml } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

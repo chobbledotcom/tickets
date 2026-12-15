@@ -20,9 +20,9 @@ import {
   theBooking,
   theListing,
 } from "#test/specs/support/world.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 
 /** A page read the way anyone not signed in reads it. */
 const publicPageHtml: ReadOnePageHtml = pageHtmlVia((path) =>

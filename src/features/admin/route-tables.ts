@@ -176,11 +176,12 @@ export const recordRoutes = <Area extends RecordAreaId>(
   ...entityTabRoutes(recordAreaPatterns(record.surface).detail, page),
 });
 
-/** The handlers one declared route serves, named by method. */
+/** The handlers one declared route serves, named by method. All methods on a
+ *  pattern share the same path params, so one handler type covers all three. */
 type MethodHandlers<Pattern extends string> = {
-  readonly delete?: TypedRouteHandler<`DELETE ${Pattern}`>;
-  readonly get?: TypedRouteHandler<`GET ${Pattern}`>;
-  readonly post?: TypedRouteHandler<`POST ${Pattern}`>;
+  readonly delete?: TypedRouteHandler<Pattern>;
+  readonly get?: TypedRouteHandler<Pattern>;
+  readonly post?: TypedRouteHandler<Pattern>;
 };
 
 /** Handlers named by the route they serve. Each route's path stays in the

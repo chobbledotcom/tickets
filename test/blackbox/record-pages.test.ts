@@ -1,9 +1,25 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { createApi } from "#test/blackbox/api.ts";
+import { labelsOfKind } from "#test/blackbox/contracts/record-labels-faces.ts";
 import { createApp } from "#test/blackbox/driver.ts";
-import { labelsOfKind } from "#test/blackbox/record-labels-faces.ts";
-import { errorOn, fieldsetsOf, listRows } from "#test/blackbox/record-pages.ts";
-import { idOf } from "#test/blackbox/redirects.ts";
+import {
+  activityLogEntries,
+  checkboxValues,
+  errorOn,
+  expectAbsentAll,
+  expectBoxes,
+  expectChildNotFound,
+  expectFlashRefusals,
+  expectRefusedApiWrites,
+  expectRefusedForm,
+  fieldsetsOf,
+  listRows,
+  selectChoices,
+  selectedValue,
+} from "#test/blackbox/record-pages.ts";
+import { idOf } from "#test/blackbox/redirects/support.ts";
+import { idFromRedirect } from "#test/blackbox/settings.ts";
 
 describe("the records a page shows", () => {
   it("reads record labels after the menu and stops at the first editor template", () => {
@@ -63,5 +79,133 @@ describe("the records a page shows", () => {
       ["Tent", "3 m3"],
       ["Pegs", "1 L"],
     ]);
+  });
+
+  it("checks refused form submissions with preserved values and optional extra text", async () => {
+    const app = createApp((request) =>
+      Promise.resolve(
+        request.method === "GET"
+          ? new Response(
+              '<form method="POST" action="/items"><input name="name"><input name="code"></form>',
+            )
+          : new Response(
+              '<div class="error">Name is required</div><p>Existing row</p><input name="name" value=""><input name="code" value="A1">',
+              { status: 400 },
+            ),
+      ),
+    );
+    await expectRefusedForm(
+      app,
+      "/items",
+      { code: "A1", name: "" },
+      "Name is required",
+    );
+    await expectRefusedForm(
+      app,
+      "/items/new",
+      { code: "A1" },
+      "Name is required",
+      { action: "/items", alsoContains: "Existing row" },
+    );
+  });
+
+  it("checks refused API writes for both POST and PUT, with and without an unchanged GET check", async () => {
+    const api = createApi(
+      (request) =>
+        Promise.resolve(
+          request.method === "GET"
+            ? new Response('{"item":{"id":1,"name":"Kept"}}', { status: 200 })
+            : new Response(`{"error":"Bad ${request.method}"}`, {
+                status: 400,
+              }),
+        ),
+      "k1",
+    );
+    await expectRefusedApiWrites(api, "POST", "/items", [
+      [{ name: "" }, "Bad POST"],
+    ]);
+    await expectRefusedApiWrites(
+      api,
+      "PUT",
+      "/items/1",
+      [[{ name: "" }, "Bad PUT"]],
+      "/items/1",
+    );
+  });
+
+  it("extracts redirect IDs, checks PRG flash refusals, DOM controls, boxes, absences, log rows, and missing children", async () => {
+    const app = createApp((request) => {
+      const { pathname } = new URL(request.url);
+      if (request.method === "POST") {
+        return Promise.resolve(
+          new Response(null, {
+            headers: { location: "/items/new?flash=1" },
+            status: 302,
+          }),
+        );
+      }
+      if (pathname === "/admin/log") {
+        return Promise.resolve(
+          new Response(
+            "<table><tr><td>2026-01-01</td><td>Item &amp; Co created</td></tr></table>",
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          '<div class="error">Name required</div><form method="POST" action="/items"><input name="a" value="1"><input name="tag" type="checkbox" value="x" checked><input name="tag" type="checkbox" value="y"><select name="kind"><option value="r">Radio</option><option selected value="s">Select</option></select><select name="blank"><option value="one">One</option></select></form>',
+        ),
+      );
+    });
+    expect(
+      idFromRedirect(
+        {
+          headers: new Headers(),
+          html: "",
+          location: "/admin/questions/42?flash=ok",
+          status: 302,
+        },
+        "/admin/questions",
+      ),
+    ).toBe(42);
+    await expectFlashRefusals(
+      app,
+      "/items/new",
+      "/items/new",
+      [[{ a: "" }, "Name required"]],
+      "/items",
+    );
+    const page = await app.get("/items/new");
+    expect(checkboxValues(page, "tag")).toEqual({
+      all: ["x", "y"],
+      checked: ["x"],
+    });
+    expect(selectedValue(page, "kind")).toBe("s");
+    expect(selectedValue(page, "blank")).toBeNull();
+    expect(selectChoices(page, "kind")).toEqual([
+      ["r", "Radio"],
+      ["s", "Select"],
+    ]);
+    expectBoxes(page.html, { a: "1" });
+    expectAbsentAll(page.html, ["Missing A", "Missing B"]);
+    expect(await activityLogEntries(app)).toEqual(["Item & Co created"]);
+
+    const childApi = createApi(
+      (request) =>
+        Promise.resolve(
+          request.method === "GET"
+            ? new Response('{"item":{"id":1}}', { status: 200 })
+            : new Response('{"error":"Child not found"}', { status: 404 }),
+        ),
+      "k1",
+    );
+    await expectChildNotFound(childApi, {
+      childSegment: "children",
+      error: "Child not found",
+      foreignChildId: 7,
+      otherParentPath: "/items/2",
+      parentPath: "/items/1",
+      putBody: { text: "Nope" },
+    });
   });
 });

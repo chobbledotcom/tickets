@@ -1,4 +1,3 @@
-import { type DataTable, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import {
@@ -14,6 +13,7 @@ import {
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { cookiesOf, sendDoorJson } from "#test/specs/support/door.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { type DataTable, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 When(

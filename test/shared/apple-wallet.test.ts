@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { unzipSync } from "fflate";
 import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { isValidAppleCertificate } from "#shared/apple-wallet/certificate.ts";
 import {
@@ -13,6 +12,7 @@ import {
   trimAuthToken,
 } from "#shared/apple-wallet.ts";
 import { WALLET_ICONS } from "#shared/wallet-icons.ts";
+import { unzipSync } from "#shared/zip.ts";
 import { generateTestCerts } from "#test-utils/crypto.ts";
 
 /** Type for eventTicket field groups in pass.json */

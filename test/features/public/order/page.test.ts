@@ -4,8 +4,8 @@ import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { enablePublicOrder } from "#test/features/public/order/helpers.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
-  assertPublicHtml,
   expectIncludesAll,
   expectRedirect,
   expectStatus,
@@ -25,7 +25,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("server (public order)", { db: true, triggers: true }, () => {

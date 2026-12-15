@@ -22,11 +22,8 @@ import {
   getListingActivityLog,
 } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

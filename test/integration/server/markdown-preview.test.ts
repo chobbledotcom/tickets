@@ -6,7 +6,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { expectAltTextPreview } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 /** POST the preview endpoint's form with a signed CSRF token and the owner

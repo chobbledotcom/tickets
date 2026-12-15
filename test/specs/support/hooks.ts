@@ -1,9 +1,13 @@
-import { After, Before, type ITestCaseHookParameter } from "@cucumber/cucumber";
 import {
   captureScenarioEvidence,
   EVIDENCE_HOOK_TIMEOUT_MS,
   SPEC_EVIDENCE_ENV,
 } from "#scripts/specs/evidence/hook.ts";
+import {
+  After,
+  Before,
+  type ITestCaseHookParameter,
+} from "#test-utils/cucumber.ts";
 import { setupTestDbEnvironment } from "#test-utils/db.ts";
 import { clearTestEncryptionKey } from "#test-utils/env.ts";
 import { reclaimLeakedFdsNow } from "#test-utils/reclaim-fds.ts";

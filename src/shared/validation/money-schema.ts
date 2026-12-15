@@ -7,6 +7,7 @@
 import * as v from "valibot";
 import { currencyFormat, minorUnitsIn } from "#shared/currency-format.ts";
 import { parseOrNull } from "./parse.ts";
+import { RequiredTextSchema } from "./string.ts";
 
 /** Gives the currency code at parse time, so a schema built once follows a
  * later change of the site currency. */
@@ -25,9 +26,7 @@ const currencyDecimalPattern = (signed: boolean, code: string): RegExp => {
 /** Core money pipeline up to the safe-integer minor-unit value (no bound). */
 export const moneySchema = (signed: boolean, currencyOf: CurrencyOf) =>
   v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty(),
+    RequiredTextSchema,
     v.check((amount: string) =>
       currencyDecimalPattern(signed, currencyOf()).test(amount),
     ),

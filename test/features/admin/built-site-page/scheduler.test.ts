@@ -29,7 +29,6 @@ describeWithEnv(
         `href="/admin/built-sites/${site.id}/maintenance">Scheduled maintenance</a>`,
         `href="/admin/built-sites/${site.id}/secrets">Secrets</a>`,
         `href="/admin/built-sites/${site.id}/support-message">Support message</a>`,
-        `href="/admin/built-sites/${site.id}/update">Software update</a>`,
       ]);
     });
 

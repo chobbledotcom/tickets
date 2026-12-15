@@ -8,8 +8,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectFormErrorPage,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

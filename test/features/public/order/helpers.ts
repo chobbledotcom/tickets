@@ -10,7 +10,7 @@ import type { DateString } from "#shared/validation/date-string.ts";
 import { expectStatus } from "#test-utils/assertions.ts";
 import { weekdayOf } from "#test-utils/booking-model-fixtures.ts";
 import { testDate } from "#test-utils/dates.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 /** Shared helpers for the public order test files. Not itself a test file. */

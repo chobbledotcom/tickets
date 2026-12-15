@@ -8,12 +8,15 @@
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
 import { STATIC_ASSET_OUTFILES } from "#scripts/static-assets/outfiles.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { initAdminModalShell } from "#src/ui/client/admin/modal.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { fireEvent, requireElement } from "#test-utils/happy-dom.ts";
+import {
+  fireEvent,
+  requireElement,
+  type Window,
+} from "#test-utils/happy-dom.ts";
 import { cleanup, enhanced, select } from "#test-utils/markdown-editor-dom.ts";
 import {
   closeControl,

@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { providerDetail, transportError } from "#payment/transport-error.ts";
+import {
+  type ProviderTransportError,
+  providerDetail,
+  transportError,
+} from "#payment/transport-error.ts";
 import type { StripeExpandedPaymentIntent } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
@@ -76,7 +80,10 @@ describeStripe("Stripe provider outcomes", () => {
       );
     });
 
-    for (const [error, expected] of [
+    const readFailures: readonly (readonly [
+      ProviderTransportError,
+      ProviderRead<StripeExpandedPaymentIntent>,
+    ])[] = [
       [stripeApiError(404), { status: "missing" }],
       [stripeApiError(408), { reason: "timeout", status: "unavailable" }],
       [stripeApiError(429), { reason: "rate_limited", status: "unavailable" }],
@@ -101,7 +108,8 @@ describeStripe("Stripe provider outcomes", () => {
         transportError.unusable(providerDetail.stripe(), 404),
         { status: "missing" },
       ],
-    ] as const) {
+    ];
+    for (const [error, expected] of readFailures) {
       it(`classifies ${error.name}: ${JSON.stringify(expected)}`, async () => {
         const client = await stripeClient();
         await withMocks(
@@ -175,11 +183,12 @@ describeStripe("Stripe provider outcomes", () => {
       });
     });
 
-    for (const [state, latestCharge] of [
+    const unsupportedCharges: readonly (readonly [string, StripeCharge])[] = [
       ["uncaptured", capturedCharge({ captured: false })],
       ["unpaid", capturedCharge({ paid: false })],
       ["pending", capturedCharge({ status: "pending" })],
-    ] as const) {
+    ];
+    for (const [state, latestCharge] of unsupportedCharges) {
       it(`refuses a ${state} latest charge`, async () => {
         using _read = stub(stripeApi, "readPaymentIntent", () =>
           Promise.resolve({

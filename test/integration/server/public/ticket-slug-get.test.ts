@@ -5,9 +5,9 @@ import { setImagesForItem } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
-  assertPublicHtml,
-  expectFlash,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
@@ -17,7 +17,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite, withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv(

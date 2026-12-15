@@ -3,7 +3,8 @@ import { stub } from "@std/testing/mock";
 import { builtSites } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { builderApi } from "#shared/builder.ts";
-import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { stubBuildSiteApis } from "#test-utils/builder-mocks.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 

@@ -14,16 +14,16 @@ import {
 } from "#test-utils/admin-fixture.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { markNotificationSendsOwed } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import type { AdminTestContext } from "#test-utils/internal.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 

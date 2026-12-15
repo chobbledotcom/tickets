@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Locator, Page } from "playwright";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
+import type { Locator, Page } from "#scripts/playwright.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import { postImageUpload } from "#test-utils/admin-images.ts";
 import {

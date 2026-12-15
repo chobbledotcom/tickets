@@ -16,7 +16,7 @@ import {
 } from "#accounting/projection-sql.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { imageFilenameSubqueries, type SealedItemImages } from "#db/images.ts";
-import { everyColumnPicked } from "#db/picked-columns.ts";
+import { pickedColumns } from "#db/picked-columns.ts";
 import { readRows } from "#db/read.ts";
 import {
   among,
@@ -35,7 +35,7 @@ import type { ListingWithCount } from "#types";
 export const LISTING_ROW = tableNode(tables.listings, "listing");
 
 /** Every stored column of the listing, which the client decodes. */
-const STORED_COLUMNS = everyColumnPicked(tables.listings, "listing");
+const STORED_COLUMNS = pickedColumns(LISTING_ROW);
 
 /** Mark a read that selects {@link listingColumns}, so the client decodes the
  *  stored columns of its rows. */

@@ -10,7 +10,7 @@ import { handleRequest } from "#routes";
 import { expectHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
 const expectCalendarFeed = async (

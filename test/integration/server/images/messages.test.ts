@@ -2,12 +2,12 @@ import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
-  expectHtmlResponse,
   FLASH_TEST_ID,
   flashCookieHeader,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupListingAndLogin, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv(

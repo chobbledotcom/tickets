@@ -7,11 +7,8 @@ import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import {
-  assertJson,
-  expectApiError,
-  expectListingActivityLogContains,
-} from "#test-utils/assertions.ts";
+import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

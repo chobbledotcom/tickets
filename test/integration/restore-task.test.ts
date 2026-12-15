@@ -1,7 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { zipSync } from "fflate";
 import { inspectBackupZip, PostResetError } from "#db/backup.ts";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import {
@@ -10,6 +9,7 @@ import {
   type RestoreCliDeps,
   runRestoreCli,
 } from "#scripts/restore-lib.ts";
+import { zipSync } from "#shared/zip.ts";
 import { TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";
 
 const encoder = new TextEncoder();

@@ -5,6 +5,7 @@
  * unused Sentry exports without evaluating the SDK during module load.
  */
 
+// @ts-types="./sentry-core-surface.d.ts"
 import {
   createStackParser,
   createTransport,
@@ -12,6 +13,7 @@ import {
   nodeStackLineParser,
   type Scope,
 } from "@sentry/core";
+// @ts-types="./sentry-deno-surface.d.ts"
 import {
   breadcrumbsIntegration,
   captureException,

@@ -6,13 +6,29 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
+  ADMIN_FEATURES_BY_KEY,
+  type AdminFeatureKey,
+} from "#shared/admin-features.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { type Api, createSessionApi } from "#test/blackbox/api.ts";
+import {
   type App,
   createApp,
   type Fields,
   inProcess,
   type Page,
 } from "#test/blackbox/driver.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import { openApi, type Shop } from "#test/blackbox/seed.ts";
+import {
+  decodeEntities,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
+
+/** Clock override that places the site in read-only mode. */
+export const READ_ONLY_ENV = {
+  READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
+} as const;
 
 /** One settings form: where it shows, and where it sends. */
 export interface SettingsForm {
@@ -62,6 +78,63 @@ export const redirectOf = (sent: Page): string => {
 export const followed = (app: App, sent: Page): Promise<Page> =>
   app.get(redirectOf(sent));
 
+/** Extract the numeric record id from a 302 redirect under `basePath/<id>`. */
+export const idFromRedirect = (sent: Page, basePath: string): number => {
+  const { pathname } = new URL(redirectOf(sent), "http://localhost");
+  const escaped = basePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return Number(
+    requireValue(
+      pathname.match(new RegExp(`^${escaped}/(\\d+)(?:/|$)`))?.[1],
+      `Expected redirect under ${basePath}/<id>, got ${pathname}`,
+    ),
+  );
+};
+
+/** Assert a 302 redirect lands on exact `expectedPath`, follow it, and assert
+ * `flash` appears inside the expected flash container (`div.success` or `div.error`). */
+export const followTo = async (
+  app: App,
+  sent: Page,
+  expectedPath: string,
+  flash: string,
+  kind: "error" | "success" = "success",
+): Promise<Page> => {
+  const location = redirectOf(sent);
+  expect(new URL(location, "http://localhost").pathname).toBe(expectedPath);
+  const page = await app.get(location);
+  const text = pageText(pageRegion(page, `div.${kind}`, `${kind} flash`));
+  expect(text.length).toBeGreaterThan(0);
+  expect(text).toContain(flash);
+  return page;
+};
+
+/** Open a cookie+CSRF session API client from a logged-in browser `app`. */
+export const openSessionApi = async (app: App): Promise<Api> =>
+  createSessionApi(app.target, app.cookieHeader(), await formToken(app));
+
+/** Toggle an admin feature through `/admin/features/:slug`. */
+export const toggleFeature = (
+  app: App,
+  csrfToken: string,
+  key: AdminFeatureKey,
+  enabled: boolean,
+): Promise<Page> =>
+  app.postRaw(`/admin/features/${ADMIN_FEATURES_BY_KEY[key].slug}`, {
+    csrfToken,
+    enabled: String(enabled),
+  });
+
+/** Open a logged-in shop with only `apiKeys` enabled, returning its API client and CSRF token. */
+export const openBareApiShop = async (): Promise<
+  Shop & { csrfToken: string }
+> => {
+  const app = createApp(inProcess);
+  await app.logIn();
+  const csrfToken = await formToken(app);
+  await toggleFeature(app, csrfToken, "apiKeys", true);
+  return { api: await openApi(app), app, csrfToken };
+};
+
 /** The form sent with a token that the page did not give. */
 export const sendWithWrongToken = (
   app: App,
@@ -74,18 +147,14 @@ export const sendWithWrongToken = (
 export const sendLoggedOut = (
   form: SettingsForm,
   value: string,
-): Promise<Response> =>
-  inProcess(
-    new Request(`http://localhost${form.action}`, {
-      body: new URLSearchParams({ [form.field]: value }).toString(),
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        host: "localhost",
-        origin: "http://localhost",
-      },
-      method: "POST",
-    }),
-  );
+): Promise<Page> =>
+  createApp(inProcess).postRaw(form.action, { [form.field]: value });
+
+/** Read a live signed CSRF token from a form on `path`. */
+export const formToken = async (
+  app: App,
+  path = "/admin/settings/payment",
+): Promise<string> => boxText((await app.get(path)).html, "csrfToken");
 
 /** The page after the owner sends the form with these fields and follows the
  * redirect. The message of the save shows on it. */

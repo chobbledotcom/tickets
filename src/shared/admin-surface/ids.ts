@@ -30,21 +30,20 @@ export type RecordAreaId = {
 /** The route ids the record of one record area reads, as literal types. */
 export type RecordAreaIds<Area extends RecordAreaId> = Areas[Area]["record"];
 
-export type AdminDestinationId = {
-  [Area in keyof Areas]:
-    | keyof ViewsOf<Areas[Area]>
-    | keyof WritesOf<Areas[Area]>;
-}[keyof Areas] &
-  string;
+type RoutesOf<Group> = {
+  [Id in keyof Group]: { id: Id; spec: Group[Id] };
+}[keyof Group];
 
-/** The one area entry that declares this id, whichever group it sits in. */
-type SpecFor<Id extends AdminDestinationId> = {
-  [Area in keyof Areas]: Id extends keyof ViewsOf<Areas[Area]>
-    ? ViewsOf<Areas[Area]>[Id]
-    : Id extends keyof WritesOf<Areas[Area]>
-      ? WritesOf<Areas[Area]>[Id]
-      : never;
+type Route = {
+  [Area in keyof Areas]:
+    | RoutesOf<ViewsOf<Areas[Area]>>
+    | RoutesOf<WritesOf<Areas[Area]>>;
 }[keyof Areas];
+
+/** Index the declarations once. A route lookup need not check every area. */
+type RoutesById = { [Each in Route as Each["id"]]: Each["spec"] };
+
+export type AdminDestinationId = keyof RoutesById;
 
 /** The path out of one route's entry, whichever of the two forms it took. */
 type PatternOfSpec<Spec> = Spec extends string
@@ -53,17 +52,10 @@ type PatternOfSpec<Spec> = Spec extends string
     ? Pattern
     : never;
 
-/**
- * The exact path a route declares, as a literal type. Route tables keyed by a
- * pattern stay typed because this keeps the string, not `string`.
- *
- * `Id extends unknown` looks like nothing, and is the whole point: it takes
- * each id of a union on its own. Without it a caller holding two ids resolves
- * to `never`, and `AdminPathParams` below then asks for no parameters at all.
- */
-export type AdminPatternFor<Id extends AdminDestinationId> = Id extends unknown
-  ? PatternOfSpec<SpecFor<Id>>
-  : never;
+/** A set of route ids gives the literal paths of all its members. */
+export type AdminPatternFor<Id extends AdminDestinationId> = PatternOfSpec<
+  RoutesById[Id]
+>;
 
 /** The parameter names one route's path carries, or `never` when it carries
  * none. Named so the two checks below read it without repeating the lookup. */

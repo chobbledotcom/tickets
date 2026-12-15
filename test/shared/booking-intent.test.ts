@@ -33,7 +33,11 @@ const acceptsLine = (item: Record<string, unknown>) =>
   v.is(BookingIntentSchema, oneLineBooking({ ...validItem, ...item }));
 
 describe("booking line validation", () => {
-  for (const [label, fields, allowed] of [
+  const cases: readonly (readonly [
+    string,
+    Record<string, unknown>,
+    boolean,
+  ])[] = [
     ["a minimal signed line", {}, true],
     ["a package edge", { k: "p", r: 1 }, true],
     ["a group edge", { k: "g", r: 2 }, true],
@@ -52,7 +56,8 @@ describe("booking line validation", () => {
     ["a non-numeric total", { p: Number.NaN }, false],
     ["a zero group id", { k: "p", r: 0 }, false],
     ["a fractional group id", { k: "p", r: 1.5 }, false],
-  ] as const) {
+  ];
+  for (const [label, fields, allowed] of cases) {
     it(`${allowed ? "accepts" : "refuses"} ${label}`, () => {
       expect(acceptsLine(fields)).toBe(allowed);
     });
@@ -106,13 +111,14 @@ describe("what a booking a payment carries may be", () => {
 
   // Answers are filed under a listing id. A key in any other shape matches no
   // listing, so those answers would be dropped without a word after paying.
-  for (const [name, key, allowed] of [
+  const cases: readonly (readonly [string, string, boolean])[] = [
     ["a listing id", "12", true],
     ["a listing id with a leading zero", "012", false],
     ["a name instead of an id", "listing-12", false],
     ["nothing at all", "", false],
     ["a listing id with spaces around it", " 12 ", false],
-  ] as const) {
+  ];
+  for (const [name, key, allowed] of cases) {
     it(`${allowed ? "accepts" : "refuses"} answers filed under ${name}`, () => {
       expect(acceptsIntent({ listingAnswerIds: { [key]: [1] } })).toBe(allowed);
     });

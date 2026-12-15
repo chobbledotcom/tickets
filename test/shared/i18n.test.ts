@@ -1,7 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { IntlMessageFormat } from "intl-messageformat";
 import {
   ensureMessageGroups,
   getRegisteredLocales,
@@ -17,6 +16,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { allEnglishMessages, withColdMessages } from "#test-utils/i18n.ts";
+import { IntlMessageFormat } from "#test-utils/intl-messageformat.ts";
 
 const en = await allEnglishMessages();
 

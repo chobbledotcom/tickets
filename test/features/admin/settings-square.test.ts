@@ -9,9 +9,11 @@ import { squareApi } from "#shared/square/api.ts";
 import type { SquareConnectionTestResult } from "#shared/square/connection.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
-  assertJson,
   expectErrorFlash,
   expectFlash,
+} from "#test-utils/assertions/redirect.ts";
+import {
+  assertJson,
   expectHtmlResponse,
   expectIncludesAll,
   redirectFormId,

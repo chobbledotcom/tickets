@@ -1,17 +1,21 @@
+/**
+ * Technical record-command invariants for `sitePageRecord`: reserved-slug rule,
+ * racing delete before update, and shared-transaction rollback when activity
+ * logging fails.
+ */
+
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { sitePageRecord, sitePageRule } from "#shared/records/site-pages.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import {
   expectNotFoundAfterRacingDelete,
-  expectRecordDelete,
-  expectRefused,
-  expectWrittenAndLogged,
   testMissingUpdate,
 } from "#test-utils/record-commands.ts";
-import { describeRecord } from "#test-utils/record-labels.ts";
 import { describeRuleCases } from "#test-utils/rule-cases.ts";
 
 const pageInput = (slug: string, name = "About us") => ({
@@ -23,59 +27,16 @@ const pageInput = (slug: string, name = "About us") => ({
   slug,
 });
 
-const RESERVED = "That slug is reserved — please choose another.";
-
 describeRuleCases("the site page rule", sitePageRule, [
-  ["refuses a slug the public site reserves", pageInput("news"), RESERVED],
+  [
+    "refuses a slug the public site reserves",
+    pageInput("news"),
+    "That slug is reserved — please choose another.",
+  ],
   ["accepts a slug the public site does not reserve", pageInput("about"), null],
 ]);
 
-describeRecord(sitePageRecord, "Page", "Page name", () => {
-  it("lists the pages in their sort order", async () => {
-    const first = await createTestSitePage("first");
-    const second = await createTestSitePage("second");
-    await execute(
-      sql`UPDATE site_pages SET sort_order = ${9} WHERE id = ${first.id}`,
-    );
-
-    expect((await sitePageRecord.getAll()).map((page) => page.slug)).toEqual([
-      second.slug,
-      first.slug,
-    ]);
-  });
-
-  it("creates a page and logs it with the page name", async () => {
-    await expectWrittenAndLogged(
-      sitePageRecord.create(pageInput("about")),
-      { id: 1, name: "About us", slug: "about" },
-      ["Page 'About us' created"],
-    );
-  });
-
-  it("refuses to create a page under a reserved slug", async () => {
-    await expectRefused(sitePageRecord.create(pageInput("admin")), RESERVED);
-  });
-
-  it("updates a page and logs it with the page name", async () => {
-    const page = await createTestSitePage("about");
-
-    await expectWrittenAndLogged(
-      sitePageRecord.update(page.id, pageInput("about", "Our story")),
-      { name: "Our story" },
-      ["Page 'Our story' updated"],
-    );
-  });
-
-  it("refuses an update to a slug another page holds", async () => {
-    await createTestSitePage("taken");
-    const page = await createTestSitePage("mine");
-
-    await expectRefused(
-      sitePageRecord.update(page.id, pageInput("taken")),
-      "That slug is already in use by a listing, group, or page.",
-    );
-  });
-
+describeWithEnv("records > site-pages", { db: true }, () => {
   testMissingUpdate(sitePageRecord, pageInput("gone"));
 
   it("answers not-found when the page is deleted before the write", async () => {
@@ -87,11 +48,18 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
     );
   });
 
-  it("deletes a page and logs it with the page name", async () => {
-    const page = await createTestSitePage("old", { name: "Old page" });
+  it("rolls back the page when activity logging fails in the shared transaction", async () => {
+    await execute(sql`
+      CREATE TRIGGER fail_site_page_activity_log
+      BEFORE INSERT ON activity_log
+      BEGIN
+        SELECT RAISE(ABORT, 'activity log write failed');
+      END
+    `);
 
-    await expectRecordDelete(sitePageRecord, page.id, [
-      "Page 'Old page' deleted",
-    ]);
+    await expect(
+      withExpectedError(() => sitePageRecord.create(pageInput("rolled-back"))),
+    ).rejects.toThrow("activity log write failed");
+    expect(await sitePageRecord.getAll()).toEqual([]);
   });
 });

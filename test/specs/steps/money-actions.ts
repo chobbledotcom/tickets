@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
@@ -33,6 +32,7 @@ import {
 } from "#test/specs/support/money-reads.ts";
 import { type TicketsWorld, theBooking } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { singleItem } from "#test-utils/factories.ts";
 

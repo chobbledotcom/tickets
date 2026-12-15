@@ -129,12 +129,13 @@ describe("reading a booking out of a paid checkout", () => {
     });
   });
 
-  for (const [name, invalid] of [
+  const invalidText: readonly (readonly [string, Record<string, unknown>])[] = [
     ["a field-name map", { "1": "Hello" }],
     ["missing booking", { lines: [] }],
     ["non-string text", { booking: [{ questionId: 1, text: 42 }], lines: [] }],
     ["extra fields", { booking: [], extra: true, lines: [] }],
-  ] as const) {
+  ];
+  for (const [name, invalid] of invalidText) {
     it(`rejects checkout text with ${name}`, async () => {
       expect(
         await extractIntent(
@@ -164,12 +165,13 @@ describe("reading a booking out of a paid checkout", () => {
   // field empty when there is no day count at all. Anything else means what
   // came back is not what we sent, so the booking is not read rather than run
   // for zero, half, or minus a day.
-  for (const [name, dayCount] of [
+  const invalidDayCounts: readonly (readonly [string, string])[] = [
     ["not a number at all", "lots"],
     ["none", "0"],
     ["below zero", "-2"],
     ["part of a day", "2.7"],
-  ] as const) {
+  ];
+  for (const [name, dayCount] of invalidDayCounts) {
     it(`reads no booking when the day count is ${name}`, async () => {
       expect(await extractIntent(session({ day_count: dayCount }))).toBe(null);
     });
@@ -183,12 +185,13 @@ describe("reading a booking out of a paid checkout", () => {
 
   // Nothing to book means there is no booking to read, and the caller is
   // expected to branch on that rather than get an empty one.
-  for (const [name, items] of [
+  const invalidItems: readonly (readonly [string, string])[] = [
     ["is not readable at all", "{oh no"],
     ["is not a list", JSON.stringify({ e: 1 })],
     ["is an empty list", "[]"],
     ["holds a line with no listing", JSON.stringify([{ e: 0, p: 1, q: 1 }])],
-  ] as const) {
+  ];
+  for (const [name, items] of invalidItems) {
     it(`reads no booking when what was bought ${name}`, async () => {
       expect(await extractIntent(session({ items }))).toBe(null);
     });
@@ -197,7 +200,7 @@ describe("reading a booking out of a paid checkout", () => {
   // Every other field the checkout sends is read back the same way: it is what
   // we wrote or the booking is not read at all. Without this, a drifted field
   // was cast straight through and fell over later, after the buyer had paid.
-  for (const [name, metadata] of [
+  const badFields: readonly (readonly [string, Partial<SessionMetadata>])[] = [
     ["the modifiers are not a list", { modifiers: "{}" }],
     ["a modifier is missing its quantity", { modifiers: '[{"i":3}]' }],
     ["the answers are not readable", { answer_ids: "{oh no" }],
@@ -210,7 +213,8 @@ describe("reading a booking out of a paid checkout", () => {
       "the tax rate is fractional",
       { tax_policy: '{"mode":"add_to_total","rateBasisPoints":0.1}' },
     ],
-  ] as const) {
+  ];
+  for (const [name, metadata] of badFields) {
     it(`reads no booking when ${name}`, async () => {
       expect(await extractIntent(session(metadata))).toBe(null);
     });

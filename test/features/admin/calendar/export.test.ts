@@ -11,10 +11,10 @@ import {
   fetchCalendarResponse,
   tomorrow,
 } from "#test/features/admin/calendar-test-helpers.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,
   expectIncludesAll,
-  expectRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";

@@ -78,9 +78,14 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     expect(await res.json()).toEqual({ error: "Not configured" });
   });
 
+  type HeaderCase = readonly [
+    string,
+    () => NonNullable<Parameters<typeof postWebhook>[1]>,
+  ];
+
   // Each case builds its headers when it runs, so the clock cannot drift a
   // boundary case across the tolerance.
-  for (const [name, opts] of [
+  const validHeaders: readonly HeaderCase[] = [
     ["a current timestamp", () => ({})],
     // The gateway signs the timestamp text as it sent it.
     [
@@ -89,7 +94,8 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
         timestamp: `00${currentTimestamp()}`,
       }),
     ],
-  ] as const) {
+  ];
+  for (const [name, opts] of validHeaders) {
     it(`a valid signature with ${name} succeeds`, async () => {
       await configure();
       const res = await postWebhook(
@@ -101,7 +107,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     });
   }
 
-  for (const [name, opts] of [
+  const invalidHeaders: readonly HeaderCase[] = [
     ["no signature headers", () => ({ sign: false })],
     ["a missing timestamp", () => ({ timestamp: "" })],
     ["a malformed timestamp", () => ({ timestamp: "not-a-unix-second" })],
@@ -131,7 +137,8 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
         signature: "0".repeat(64),
       }),
     ],
-  ] as const) {
+  ];
+  for (const [name, opts] of invalidHeaders) {
     it(`401 without an error log on ${name}`, async () => {
       await configure();
       using errorSpy = spy(console, "error");

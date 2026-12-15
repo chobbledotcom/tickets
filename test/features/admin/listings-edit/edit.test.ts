@@ -16,11 +16,8 @@ import { settings } from "#db/settings.ts";
 import { update } from "#db/write.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectIncludesAll,
-  expectRedirect,
-  parseFlashCookie,
-} from "#test-utils/assertions.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -34,7 +31,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { groupRescuedChildAddOn } from "#test-utils/listing-parents/helpers.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminMultipartPost,
   createTestEditorSession,

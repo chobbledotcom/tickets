@@ -3,7 +3,8 @@ import { it } from "@std/testing/bdd";
 import { setItemsForImage } from "#db/images.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import { assertPublicHtml, expectIncludesAll } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,

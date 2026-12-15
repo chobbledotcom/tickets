@@ -1,11 +1,16 @@
 /** Shared browser-contract page routing helper for provider hosted checkouts. */
 
-import { type Browser, chromium, type Page, type Route } from "playwright";
 import { config } from "#e2e/config.ts";
 import {
   browserLaunchOptions,
   withStrictBrowserTimeouts,
 } from "#scripts/browser-options.ts";
+import {
+  type Browser,
+  chromium,
+  type Page,
+  type Route,
+} from "#scripts/playwright.ts";
 
 /** Launch headless Chromium for one contract run and always close it after. */
 export const withContractBrowser = async <T>(

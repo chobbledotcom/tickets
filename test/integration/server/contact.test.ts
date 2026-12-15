@@ -5,22 +5,21 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectIncludesAll,
-  expectRedirect,
   FLASH_TEST_ID,
   flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import {
+  expectIncludesAll,
+  expectRedirect,
   getHeader,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  awaitTestRequest,
-  installRecordingFetch,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { installRecordingFetch } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import {
   activateContactForm,
   CONTACT_OWNER_EMAIL,

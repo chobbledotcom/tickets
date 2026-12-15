@@ -1,5 +1,5 @@
 /** Shared provider observations and stored-ledger projections for cancellation. */
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { eventGroup } from "#accounting/refs.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";

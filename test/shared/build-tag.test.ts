@@ -1,31 +1,10 @@
-/**
- * Tests for the release-tag format shared between build-edge.ts (which
- * writes .build-tag) and src/shared/update.ts (which parses tags from
- * GitHub releases to decide whether a newer version is available).
- *
- * Any drift between these two halves silently breaks self-update, so the
- * roundtrip tests here are the single source of truth for the tag format.
- */
-
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { isoToTag } from "#shared/build-tag.ts";
-import {
-  isNewerVersion,
-  parseReleaseTag,
-  setBuildTimestampForTest,
-} from "#shared/update.ts";
-
-const RELEASE_TAG_FORMAT = /^v\d{4}-\d{2}-\d{2}-\d{6}$/;
 
 describe("isoToTag", () => {
   it("produces the vYYYY-MM-DD-HHMMSS format the release workflow expects", () => {
     expect(isoToTag("2026-03-28T14:30:22.000Z")).toBe("v2026-03-28-143022");
-  });
-
-  it("matches the shape parsed by parseReleaseTag", () => {
-    const tag = isoToTag(new Date().toISOString());
-    expect(tag).toMatch(RELEASE_TAG_FORMAT);
   });
 
   it("uses UTC so local timezone does not shift the tag", () => {
@@ -41,73 +20,5 @@ describe("isoToTag", () => {
 
   it("rounds down sub-second precision (releases are second-resolution)", () => {
     expect(isoToTag("2026-03-28T14:30:22.999Z")).toBe("v2026-03-28-143022");
-  });
-});
-
-describe("isoToTag / parseReleaseTag roundtrip", () => {
-  it("parseReleaseTag recovers the original ISO timestamp (to the second)", () => {
-    const iso = "2026-03-28T14:30:22.000Z";
-    const parsed = parseReleaseTag(isoToTag(iso));
-    expect(parsed).not.toBeNull();
-    expect(parsed!.toISOString()).toBe(iso);
-  });
-
-  it("roundtrips a freshly built timestamp", () => {
-    const now = new Date();
-    now.setUTCMilliseconds(0);
-    const parsed = parseReleaseTag(isoToTag(now.toISOString()));
-    expect(parsed?.getTime()).toBe(now.getTime());
-  });
-
-  it("isNewerVersion treats a tag built from a later timestamp as newer", () => {
-    setBuildTimestampForTest("2026-01-01T00:00:00.000Z");
-    try {
-      const newerTag = isoToTag("2026-02-01T00:00:00.000Z");
-      expect(isNewerVersion(newerTag)).toBe(true);
-    } finally {
-      setBuildTimestampForTest(null);
-    }
-  });
-
-  it("isNewerVersion treats a tag built from the same timestamp as not newer", () => {
-    const iso = "2026-03-28T14:30:22.000Z";
-    setBuildTimestampForTest(iso);
-    try {
-      expect(isNewerVersion(isoToTag(iso))).toBe(false);
-    } finally {
-      setBuildTimestampForTest(null);
-    }
-  });
-
-  it("isNewerVersion treats an earlier tag as not newer", () => {
-    setBuildTimestampForTest("2026-03-01T00:00:00.000Z");
-    try {
-      const olderTag = isoToTag("2026-01-01T00:00:00.000Z");
-      expect(isNewerVersion(olderTag)).toBe(false);
-    } finally {
-      setBuildTimestampForTest(null);
-    }
-  });
-
-  it("isNewerVersion returns false (never throws) for an unparseable tag", () => {
-    // Guard must short-circuit before dereferencing the null parsed date, even
-    // when a real build timestamp is present.
-    setBuildTimestampForTest("2026-01-01T00:00:00.000Z");
-    try {
-      expect(isNewerVersion("not-a-release-tag")).toBe(false);
-    } finally {
-      setBuildTimestampForTest(null);
-    }
-  });
-
-  it("isNewerVersion returns false when the build timestamp is empty", () => {
-    // Development/source builds carry no timestamp; nothing is ever "newer".
-    setBuildTimestampForTest("");
-    try {
-      const tag = isoToTag("2026-02-01T00:00:00.000Z");
-      expect(isNewerVersion(tag)).toBe(false);
-    } finally {
-      setBuildTimestampForTest(null);
-    }
   });
 });

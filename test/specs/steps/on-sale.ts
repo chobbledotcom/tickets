@@ -7,9 +7,9 @@
  * same setup.
  */
 
-import { Given } from "@cucumber/cucumber";
 import { putsPlainThingOnSale } from "#test/specs/support/listings.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given } from "#test-utils/cucumber.ts";
 
 Given(
   "the site sells a {word}",

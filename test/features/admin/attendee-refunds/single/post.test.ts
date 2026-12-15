@@ -10,12 +10,11 @@ import {
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
 import { attendeeWithoutPayment } from "#test-utils/db-helpers/attendee-without-payment.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
 import { chargeMoney, fullyRefundedMoney } from "#test-utils/payment-state.ts";
 import {
@@ -30,6 +29,7 @@ import {
   submitRefund,
   withRefundMock,
 } from "#test-utils/refund-routes.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refunds)", { db: true }, () => {

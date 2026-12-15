@@ -2,7 +2,7 @@
 /** Wire schemas and typed snake_case serializers for stock calculators,
  *  location capacity meters, kit rollups, and warehouse settings. */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import {
   type CamelCasedDeep,

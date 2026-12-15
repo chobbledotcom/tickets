@@ -9,7 +9,7 @@ import { deleteListing } from "#db/listings/delete.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAttendeeOrThrow } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";

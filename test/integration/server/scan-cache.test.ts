@@ -20,6 +20,7 @@ import { doorCacheName, pageDoorCacheKey } from "#routes/admin/scan-door.ts";
 import { addDays } from "#shared/dates.ts";
 import { hmacHex } from "#shared/sha256.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,7 +32,6 @@ import {
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postAttendeeRefund } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   requestAsSession,
   testCookie,

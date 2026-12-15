@@ -26,14 +26,18 @@ describe("saved form data", () => {
     });
   });
 
-  it("does not restore password or file fields", async () => {
+  it("does not restore password, secret, or file fields", async () => {
     await withRequestContext(async () => {
-      setSavedFormData(new FormParams("password=secret123&photo=hack.jpg"));
+      setSavedFormData(
+        new FormParams("password=secret123&cert=private-pem&photo=hack.jpg"),
+      );
       const html = renderFields([
         field({ label: "Password", name: "password", type: "password" }),
+        { label: "Cert", name: "cert", secret: true, type: "textarea" },
         field({ label: "Photo", name: "photo", type: "file" }),
       ]);
       assert(!html.includes("secret123"));
+      assert(!html.includes("private-pem"));
       assert(!html.includes("hack.jpg"));
     });
   });

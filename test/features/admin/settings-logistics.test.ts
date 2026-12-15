@@ -9,15 +9,15 @@ import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
-  expectFlashRedirect,
   FLASH_TEST_ID,
   flashCookieHeader,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAgentAssignedToFirstUser } from "#test-utils/db-helpers/logistics-agent-users.ts";
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { racedBy } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";

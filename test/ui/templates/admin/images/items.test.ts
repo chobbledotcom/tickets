@@ -9,7 +9,7 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { withStorageDisabled, withStorageMock } from "#test-utils/mocks.ts";

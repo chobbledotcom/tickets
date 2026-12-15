@@ -5,7 +5,6 @@
  * suite starts from a fresh page.
  */
 
-import type { Window } from "happy-dom";
 import {
   initAdminModalShell,
   openAdminModal,
@@ -17,6 +16,7 @@ import {
   fireEvent,
   requireElement,
   requireElements,
+  type Window,
 } from "#test-utils/happy-dom.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

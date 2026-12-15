@@ -1,17 +1,19 @@
+/**
+ * Technical database invariants for `news_posts` that are not observable over
+ * HTTP: ciphertext at rest, pinned-timestamp guard, broken-image fallback,
+ * request-context cache invalidation, and image-link cleanup.
+ */
+
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
-import { hmacHash } from "#crypto/hashing.ts";
-import { queryAll } from "#db/client.ts";
+import { it } from "@std/testing/bdd";
+import { getDb, queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import {
   deleteNewsPostWithImages,
-  getNewsPostBySlugIndex,
   getNewsPostCards,
   getNewsPostNames,
-  getNewsPostSummaries,
   hasNewsPosts,
-  updateNewsPost,
 } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -21,303 +23,128 @@ import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("db > news-posts", { db: true }, () => {
   const errors = setupErrorSpy();
-  describe("encryption + single reads", () => {
-    it("stores every free-text column encrypted and decrypts on read", async () => {
-      const created = await createTestNewsPost("Launch day", {
-        content: "We are **live**",
-        metaDescription: "Launch description",
-        metaTitle: "Launch | Acme",
-        snippet: "We launched!",
-      });
-      const raw = await queryAll<{
-        content: string;
-        meta_description: string;
-        meta_title: string;
-        name: string;
-        snippet: string;
-        created: string;
-      }>(
-        sql`SELECT name, meta_title, meta_description, snippet, content, created FROM news_posts WHERE id = ${created.id}`,
-      );
-      // At rest, everything is ciphertext (enc:… envelope), not plaintext.
-      expectEncryptedAtRest(
-        raw[0]?.name,
-        raw[0]?.meta_title,
-        raw[0]?.meta_description,
-        raw[0]?.snippet,
-        raw[0]?.content,
-      );
-      assert(!raw[0]?.name.includes("Launch day"));
-      // `created` stays plaintext ISO so SQL can order newest-first.
-      expect(raw[0]?.created).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
-      const back = await records.news_posts.find(created.id);
-      expect(back?.name).toBe("Launch day");
-      expect(back?.metaTitle).toBe("Launch | Acme");
-      expect(back?.metaDescription).toBe("Launch description");
-      expect(back?.snippet).toBe("We launched!");
-      expect(back?.content).toBe("We are **live**");
-      expect(back?.created).toBe(created.created);
+  it("stores every free-text column and slug encrypted, with empty optionals unencrypted", async () => {
+    const created = await createTestNewsPost("Launch day", {
+      content: "We are **live**",
+      created: "2026-07-06T12:00:00.000Z",
+      metaDescription: "Launch description",
+      metaTitle: "Launch | Acme",
+      snippet: "We launched!",
     });
+    const raw = await queryAll<{
+      content: string;
+      created: string;
+      meta_description: string;
+      meta_title: string;
+      name: string;
+      slug: string;
+      slug_index: string;
+      snippet: string;
+    }>(
+      sql`SELECT name, meta_title, meta_description, snippet, content, slug, slug_index, created FROM news_posts WHERE id = ${created.id}`,
+    );
+    expectEncryptedAtRest(
+      raw[0]?.name,
+      raw[0]?.meta_title,
+      raw[0]?.meta_description,
+      raw[0]?.snippet,
+      raw[0]?.content,
+      raw[0]?.slug,
+    );
+    assert(!raw[0]?.name.includes("Launch day"));
+    expect(raw[0]?.slug_index).not.toBe("");
+    assert(!raw[0]?.slug_index.includes("2026-07-06-launch-day"));
+    expect(raw[0]?.created).toBe("2026-07-06T12:00:00.000Z");
 
-    it("records.news_posts.find returns null for a missing id", async () => {
-      expect(await records.news_posts.find(9999)).toBeNull();
-    });
-
-    it("empty optional fields stay empty strings, never ciphertext", async () => {
-      const created = await createTestNewsPost("Bare post");
-      const raw = await queryAll<{ snippet: string; content: string }>(
-        sql`SELECT snippet, content FROM news_posts WHERE id = ${created.id}`,
-      );
-      expect(raw[0]?.snippet).toBe("");
-      expect(raw[0]?.content).toBe("");
-      const back = await records.news_posts.find(created.id);
-      expect(back?.snippet).toBe("");
-      expect(back?.content).toBe("");
-    });
+    const bare = await createTestNewsPost("Bare post");
+    const bareRaw = await queryAll<{ snippet: string; content: string }>(
+      sql`SELECT snippet, content FROM news_posts WHERE id = ${bare.id}`,
+    );
+    expect(bareRaw[0]).toEqual({ content: "", snippet: "" });
   });
 
-  describe("updateNewsPost", () => {
-    it("rewrites every editable field (slug included) but never created", async () => {
-      const created = await createTestNewsPost("Before", {
-        snippet: "old snippet",
-      });
-      const updated = await updateNewsPost(created.id, {
-        content: "new content",
-        metaDescription: "new description",
-        metaTitle: "new title",
-        name: "After",
-        slug: "edited-slug",
-        snippet: "new snippet",
-      });
-      if (!updated.ok) throw new Error(`news update failed: ${updated.error}`);
-      expect(updated.value.name).toBe("After");
-      expect(updated.value.snippet).toBe("new snippet");
-      expect(updated.value.content).toBe("new content");
-      expect(updated.value.metaTitle).toBe("new title");
-      expect(updated.value.metaDescription).toBe("new description");
-      expect(updated.value.created).toBe(created.created);
-      // The edited slug (and its blind index) now resolve the post.
-      expect(updated.value.slug).toBe("edited-slug");
-      const bySlug = await getNewsPostBySlugIndex(
-        await hmacHash("edited-slug"),
-      );
-      expect(bySlug?.id).toBe(created.id);
-    });
+  it("disambiguates same-day, same-name slugs and rejects invalid pinned timestamps", async () => {
+    for (const bad of ["", "not a date", "2026-02-30T10:00:00.000Z"]) {
+      await expect(
+        createTestNewsPost("Bad date", { created: bad }),
+      ).rejects.toThrow("News post created is not a real timestamp");
+    }
+    expect(await hasNewsPosts()).toBe(false);
+
+    const created = "2026-07-06T12:00:00.000Z";
+    const first = await createTestNewsPost("Update", { created });
+    const second = await createTestNewsPost("Update", { created });
+    const third = await createTestNewsPost("Update", { created });
+    expect([first.slug, second.slug, third.slug]).toEqual([
+      "2026-07-06-update",
+      "2026-07-06-update-2",
+      "2026-07-06-update-3",
+    ]);
   });
 
-  describe("getNewsPostCards", () => {
-    it("lists newest first with slug and the first linked image decrypted", async () => {
-      await createTestNewsPost("Older", {
-        created: "2026-07-01T10:00:00.000Z",
-        snippet: "old news",
-      });
-      const newer = await createTestNewsPost("Newer", {
-        created: "2026-07-02T10:00:00.000Z",
-        snippet: "fresh news",
-      });
-      const [first, second] = await makeImageOrder(newer.id);
-
-      const cards = await getNewsPostCards();
-      expect(cards.map((card) => card.name)).toEqual(["Newer", "Older"]);
-      expect(cards[0]?.snippet).toBe("fresh news");
-      // The card carries the decrypted /news permalink.
-      expect(cards[0]?.slug).toBe("2026-07-02-newer");
-      // The FIRST linked image (by sort_order) projects into the card.
-      expect(cards[0]?.imageUrl).toBe(first.filename);
-      expect(cards[0]?.imageThumbUrl).toBe(first.filenameThumb);
-      expect(cards[0]?.imageAltText).toBe(first.altText);
-      expect(cards[0]?.imageUrl).not.toBe(second.filename);
-      // A post with no images projects the empty-string convention.
-      expect(cards[1]?.imageUrl).toBe("");
-      expect(cards[1]?.imageThumbUrl).toBe("");
-      expect(cards[1]?.imageAltText).toBe("");
+  it("projects the broken-image marker for a broken linked image", async () => {
+    const post = await createTestNewsPost("Broken picture post");
+    await appendImageToItem(await insertBrokenImage(), {
+      id: post.id,
+      kind: "news",
     });
 
-    it("projects the broken-image marker for a broken linked image", async () => {
-      const post = await createTestNewsPost("Broken picture post");
-      await appendImageToItem(await insertBrokenImage(), {
-        id: post.id,
-        kind: "news",
-      });
-
-      const cards = await getNewsPostCards();
-      expect(cards[0]?.imageUrl).toBe(BROKEN_IMAGE_FILENAME);
-      expect(cards[0]?.imageThumbUrl).toBe(BROKEN_IMAGE_FILENAME);
-      expect(
-        errors.contains(
-          `news post ${post.id} image decrypted to an empty value`,
-        ),
-      ).toBe(true);
-      expect(
-        errors.contains(
-          `news post ${post.id} thumbnail image decrypted to an empty value`,
-        ),
-      ).toBe(true);
-    });
-
-    it("same-day posts tie-break by id, newest insert first", async () => {
-      const sameCreated = "2026-07-03T09:00:00.000Z";
-      await createTestNewsPost("First insert", { created: sameCreated });
-      await createTestNewsPost("Second insert", { created: sameCreated });
-      const cards = await getNewsPostCards();
-      expect(cards.map((card) => card.name)).toEqual([
-        "Second insert",
-        "First insert",
-      ]);
-    });
+    const cards = await getNewsPostCards();
+    expect(cards[0]?.imageUrl).toBe(BROKEN_IMAGE_FILENAME);
+    expect(cards[0]?.imageThumbUrl).toBe(BROKEN_IMAGE_FILENAME);
+    expect(
+      errors.contains(`news post ${post.id} image decrypted to an empty value`),
+    ).toBe(true);
+    expect(
+      errors.contains(
+        `news post ${post.id} thumbnail image decrypted to an empty value`,
+      ),
+    ).toBe(true);
   });
 
-  describe("slug permalink", () => {
-    it("generates yyyy-MM-dd-name from the created date and name", async () => {
-      const post = await createTestNewsPost("Big Launch!", {
-        created: "2026-07-06T12:00:00.000Z",
-      });
-      expect(post.slug).toBe("2026-07-06-big-launch");
-    });
-
-    it("disambiguates a same-day, same-name collision with a suffix", async () => {
-      const created = "2026-07-06T12:00:00.000Z";
-      const first = await createTestNewsPost("Update", { created });
-      const second = await createTestNewsPost("Update", { created });
-      const third = await createTestNewsPost("Update", { created });
-      expect(first.slug).toBe("2026-07-06-update");
-      expect(second.slug).toBe("2026-07-06-update-2");
-      expect(third.slug).toBe("2026-07-06-update-3");
-    });
-
-    it("stores the slug encrypted with a plaintext blind index", async () => {
-      const post = await createTestNewsPost("Indexed", {
-        created: "2026-07-06T12:00:00.000Z",
-      });
-      const raw = await queryAll<{ slug: string; slug_index: string }>(
-        sql`SELECT slug, slug_index FROM news_posts WHERE id = ${post.id}`,
-      );
-      expectEncryptedAtRest(raw[0]?.slug);
-      // The index is the plaintext HMAC of the slug, not the slug itself.
-      expect(raw[0]?.slug_index).not.toBe("");
-      assert(!raw[0]?.slug_index.includes("2026-07-06-indexed"));
-    });
-
-    it("getNewsPostBySlugIndex round-trips the post; null for an unknown slug", async () => {
-      const post = await createTestNewsPost("Findable", {
-        created: "2026-07-06T12:00:00.000Z",
-      });
-      const found = await getNewsPostBySlugIndex(await hmacHash(post.slug));
-      expect(found?.id).toBe(post.id);
-      expect(found?.name).toBe("Findable");
-      expect(await getNewsPostBySlugIndex(await hmacHash("nope"))).toBeNull();
-    });
-
-    it("update can keep the existing slug while the name changes", async () => {
-      const post = await createTestNewsPost("Original name", {
-        created: "2026-07-06T12:00:00.000Z",
-      });
-      // The caller passes the post's own slug back to keep the permalink stable
-      // even as the name changes (the slug is no longer derived from the name).
-      await updateNewsPost(post.id, {
-        content: "",
-        metaDescription: "",
-        metaTitle: "",
-        name: "Renamed",
-        slug: post.slug,
-        snippet: "",
-      });
-      const reloaded = await records.news_posts.find(post.id);
-      expect(reloaded?.name).toBe("Renamed");
-      expect(reloaded?.slug).toBe("2026-07-06-original-name");
-    });
-  });
-
-  describe("createNewsPost", () => {
-    // The /news permalink is built from this date and is never rebuilt, so a
-    // date that isn't a real moment has to fail before the post is written.
-    it("rejects a pinned created date that is not a real timestamp", async () => {
-      for (const created of ["", "not a date", "2026-02-30T10:00:00.000Z"]) {
-        await expect(
-          createTestNewsPost("Bad date", { created }),
-        ).rejects.toThrow("News post created is not a real timestamp");
-      }
+  it("maps post names, invalidates the existence cache mid-request, and keeps images on delete", async () => {
+    await withRequestContext(async () => {
       expect(await hasNewsPosts()).toBe(false);
-    });
-  });
-
-  describe("getNewsPostSummaries", () => {
-    // The news feed and the admin news page both show these summaries in the
-    // order they come back, so newest-first is part of what this returns.
-    it("lists newest first, most recently created of a shared day first", async () => {
-      await createTestNewsPost("Oldest", {
-        created: "2026-07-01T10:00:00.000Z",
-      });
-      await createTestNewsPost("Same day, written first", {
-        created: "2026-07-03T10:00:00.000Z",
-      });
-      await createTestNewsPost("Same day, written second", {
-        created: "2026-07-03T10:00:00.000Z",
-      });
-
-      const summaries = await getNewsPostSummaries();
-
-      expect(summaries.map((summary) => summary.name)).toEqual([
-        "Same day, written second",
-        "Same day, written first",
-        "Oldest",
-      ]);
-    });
-  });
-
-  describe("getNewsPostNames", () => {
-    it("maps id to decrypted name", async () => {
-      const post = await createTestNewsPost("Named post");
-      const names = await getNewsPostNames();
-      expect(names.get(post.id)).toBe("Named post");
-    });
-  });
-
-  describe("hasNewsPosts", () => {
-    it("false when empty, true once a post exists, false after delete", async () => {
-      expect(await hasNewsPosts()).toBe(false);
-      const post = await createTestNewsPost("Existence");
-      expect(await hasNewsPosts()).toBe(true);
-      await deleteNewsPostWithImages(post.id);
-      expect(await hasNewsPosts()).toBe(false);
-    });
-
-    it("request cache is invalidated by a write inside the same request", async () =>
-      await withRequestContext(async () => {
-        expect(await hasNewsPosts()).toBe(false);
-        await createTestNewsPost("Mid-request");
-        expect(await hasNewsPosts()).toBe(true);
-      }));
-  });
-
-  describe("deleteNewsPostWithImages", () => {
-    it("removes the post and prunes its image uses, keeping the images", async () => {
       const post = await createTestNewsPost("Doomed");
+      expect(await hasNewsPosts()).toBe(true);
+      expect((await getNewsPostNames()).get(post.id)).toBe("Doomed");
+
       const image = await makeImage("Kept Image");
       await appendImageToItem(image.id, { id: post.id, kind: "news" });
-      expect(await getImagesForItem("news", post.id)).toHaveLength(1);
-
       await deleteNewsPostWithImages(post.id);
+
       expect(await records.news_posts.find(post.id)).toBeNull();
+      expect(await hasNewsPosts()).toBe(false);
       expect(await getImagesForItem("news", post.id)).toHaveLength(0);
-      const kept = await queryAll<{ id: number }>(
-        sql`SELECT id FROM images WHERE id = ${image.id}`,
-      );
-      expect(kept).toHaveLength(1);
+      expect(
+        await queryAll<{ id: number }>(
+          sql`SELECT id FROM images WHERE id = ${image.id}`,
+        ),
+      ).toHaveLength(1);
     });
   });
-});
 
-/** Link two images to a post in order; returns them [first, second]. */
-const makeImageOrder = async (postId: number) => {
-  const first = await makeImage("Card First");
-  const second = await makeImage("Card Second");
-  await appendImageToItem(first.id, { id: postId, kind: "news" });
-  await appendImageToItem(second.id, { id: postId, kind: "news" });
-  return [first, second] as const;
-};
+  it("rolls back the post when activity logging fails", async () => {
+    await getDb().execute(sql`
+      CREATE TRIGGER fail_news_activity_log
+      BEFORE INSERT ON activity_log
+      BEGIN
+        SELECT RAISE(ABORT, 'activity log write failed');
+      END
+    `);
+
+    const { response } = await withExpectedError(() =>
+      adminFormPost("/admin/site/news", { name: "Not saved" }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await getNewsPostCards()).toEqual([]);
+  });
+});

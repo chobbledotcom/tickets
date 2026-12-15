@@ -2,20 +2,18 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  assertPublicHtml,
-  expectFlashRedirect,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import {
-  awaitTestRequest,
   mockFormRequest,
   mockRequest,
   mockSetupFormRequest,
-} from "#test-utils/mocks.ts";
+} from "#test-utils/request.ts";
 import { reloginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (setup form)", { db: true }, () => {
@@ -85,13 +83,14 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       expectRedirect(response, /^\/setup\/complete$/);
     });
 
-    for (const [label, csrfToken] of [
+    const csrfCases: readonly (readonly [string, string | undefined])[] = [
       ["POST /setup/ without CSRF token rejects request", undefined],
       [
         "POST /setup/ with invalid CSRF token rejects request",
         "wrong-token-in-form",
       ],
-    ] as const) {
+    ];
+    for (const [label, csrfToken] of csrfCases) {
       it(label, async () => {
         const response = await handleRequest(
           mockFormRequest("/setup/", {
@@ -110,7 +109,8 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       });
     }
 
-    for (const [label, overrides, message] of [
+    type ValidationCase = readonly [string, Record<string, string>, string];
+    const validationCases: readonly ValidationCase[] = [
       [
         "POST /setup/ with empty password shows validation error",
         { adminPassword: "", adminPasswordConfirm: "" },
@@ -136,7 +136,8 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         { acceptAgreement: "" },
         "must accept the Data controller agreement",
       ],
-    ] as const) {
+    ];
+    for (const [label, overrides, message] of validationCases) {
       it(label, async () => {
         const response = await submitSetupFormWithDefaults(overrides);
         await expectFlashRedirect(
@@ -157,13 +158,14 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       expectRedirect(response, /^\/setup$/);
     });
 
-    for (const [title, path] of [
+    const browserPaths: readonly (readonly [string, "/setup/" | "/setup"])[] = [
       ["setup form works with full browser flow simulation", "/setup/"],
       [
         "setup form works when accessed via /setup (no trailing slash)",
         "/setup",
       ],
-    ] as const) {
+    ];
+    for (const [title, path] of browserPaths) {
       it(title, async () => {
         await expectSetupViaBrowser(`http://localhost${path}`);
       });

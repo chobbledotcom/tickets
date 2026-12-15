@@ -7,9 +7,9 @@ import { settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   assertJson,
-  expectFlash,
   expectIncludesAll,
   inputNamed,
   redirectFormId,

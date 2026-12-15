@@ -175,12 +175,6 @@ export type ShownField = FormField & {
 /** The value each kind carries into a write: a date is checked first. */
 type InputValue = Omit<StoredValue, "date"> & { date: DateString };
 
-/** The kind of the field that declares one key. */
-export type KindOf<Fields extends FieldSpecs, Key> = Extract<
-  Fields[number],
-  { key: Key }
->["kind"];
-
 type FieldValueOf<
   Each extends FieldSpec,
   Values extends Record<FieldKind, unknown>,
@@ -329,7 +323,7 @@ export type ByColumn<
   Values extends Record<FieldKind, unknown>,
   Skipped extends FieldKind = never,
 > = {
-  [Key in Fields[number]["key"] as KindOf<Fields, Key> extends Skipped
+  [Field in Fields[number] as Field["kind"] extends Skipped
     ? never
-    : SnakeWord<Key>]: Values[KindOf<Fields, Key>];
+    : SnakeWord<Field["key"]>]: Values[Field["kind"]];
 };

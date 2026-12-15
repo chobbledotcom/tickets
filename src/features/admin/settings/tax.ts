@@ -14,7 +14,7 @@ type TaxFormResult =
 /** The rate box's own `pattern`, matched against the whole text the way the
  *  browser matches it. */
 const TAX_RATE_PATTERN = new RegExp(
-  `^(?:${SETTINGS_FORMS.tax.fields[1].pattern})$`,
+  `^(?:${SETTINGS_FORMS.tax.fields()[1].pattern})$`,
 );
 
 /** Reads the posted rate into basis points: "12" or "12.5" or "12.50". The

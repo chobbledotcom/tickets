@@ -8,12 +8,19 @@ import { NonEmptyTextSchema } from "./string.ts";
 export const integerAtLeast = (
   minimum: number,
   message?: string,
-): v.GenericSchema<number, number> =>
+): v.GenericSchema<number> =>
   v.pipe(
     v.number(message),
     v.safeInteger(message),
     v.minValue(minimum, message),
   );
+
+/** A finite number of zero or more. */
+export const NonNegativeNumberSchema: v.GenericSchema<number> = v.pipe(
+  v.number(),
+  v.finite(),
+  v.minValue(0),
+);
 
 /** A number that `isValid` accepts, answering `message` for any other value. */
 export const numberWhere = (
@@ -25,8 +32,9 @@ const isPositiveInteger = (value: number): boolean =>
   Number.isInteger(value) && value > 0;
 
 /** A positive whole number, answering `message` for any other value. */
-export const positiveIntegerSchema = (message: string) =>
-  numberWhere(isPositiveInteger, message);
+export const positiveIntegerSchema = (
+  message: string,
+): v.GenericSchema<number> => numberWhere(isPositiveInteger, message);
 
 /** Clamp safe whole numbers to a range. Malformed numbers still throw. */
 export const clampInteger = (
@@ -46,14 +54,18 @@ export const clampInteger = (
  * `qty_<id>`, where a lenient `Number.parseInt` accepts `"5abc"` as `5`.
  * Validation of the digits before the coercion closes that.
  */
-export const NonNegativeIntSchema = v.pipe(
+type IntSchema = v.GenericSchema<string, number>;
+
+export const NonNegativeIntSchema: IntSchema = v.pipe(
   NonEmptyTextSchema,
   v.digits(),
   v.transform(Number),
   v.safeInteger(),
 );
-export const PositiveIntSchema = v.pipe(NonNegativeIntSchema, v.minValue(1));
-type IntSchema = v.GenericSchema<string, number>;
+export const PositiveIntSchema: IntSchema = v.pipe(
+  NonNegativeIntSchema,
+  v.minValue(1),
+);
 
 const parseIntWithSchema = (schema: IntSchema, value: string): number | null =>
   parseOrNull(schema, value.trim());

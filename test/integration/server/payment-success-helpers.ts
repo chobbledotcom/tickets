@@ -1,6 +1,6 @@
 import { handleRequest } from "#routes";
-import { followRedirect } from "#test-utils/assertions.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { followRedirect } from "#test-utils/assertions/redirect.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /**
  * Runs the payment-success flow for a checkout session: hits

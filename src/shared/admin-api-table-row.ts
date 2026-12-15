@@ -13,7 +13,20 @@ export const resourceTableRow = <
   label: Label,
   path: Path,
   row: Row,
-) => ({
+): {
+  label: Label;
+  listSchema: v.GenericSchema<
+    { [K in Path]: v.InferInput<Row>[] } & { [key: string]: unknown },
+    { [K in Path]: v.InferOutput<Row>[] } & { [key: string]: unknown }
+  >;
+  path: Path;
+  singleSchema: v.GenericSchema<
+    { [K in Lowercase<Label>]: v.InferInput<Row> } & { [key: string]: unknown },
+    { [K in Lowercase<Label>]: v.InferOutput<Row> } & {
+      [key: string]: unknown;
+    }
+  >;
+} => ({
   label,
   listSchema: v.looseObject({ [path]: v.array(row) } as {
     [K in Path]: v.ArraySchema<Row, undefined>;

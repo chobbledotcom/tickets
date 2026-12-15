@@ -1,16 +1,17 @@
 // effects: pure
 import { t } from "#i18n";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
-import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -100,11 +101,16 @@ export const adminFeaturePage = ({
           legend={t(feature.labelKey)}
           submitLabel={t("features.save")}
         >
-          <SettingsCheckbox
-            checked={enabled}
-            label={t("features.enable_label")}
-            labelClass="checkbox"
-            name="enabled"
+          <Raw
+            html={renderField(
+              {
+                label: t("features.enable_label"),
+                labelClass: "checkbox",
+                name: "enabled",
+                type: "checkbox",
+              },
+              enabled ? "true" : undefined,
+            )}
           />
         </AdminSaveForm>
       )}

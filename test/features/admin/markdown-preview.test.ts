@@ -9,7 +9,7 @@ import {
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { createTestEditorSession } from "#test-utils/session.ts";
 
 describeWithEnv("the admin markdown preview", { db: true }, () => {

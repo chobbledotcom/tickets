@@ -21,7 +21,7 @@ import { bookedAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (public balance page) > GET", { db: true }, () => {
   it("GET shows the recap and balance due for a reserved attendee", async () => {

@@ -1,5 +1,5 @@
-import type { Page } from "playwright";
 import { log } from "#e2e/log.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { squareRequestInit } from "#shared/square/transport.ts";
 import {
   configureProvider,

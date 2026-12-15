@@ -19,8 +19,9 @@ import {
   useErrorLogSpy,
 } from "#test-utils/debug-log.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { mockWebhookRequest, withExpectedError } from "#test-utils/mocks.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import {

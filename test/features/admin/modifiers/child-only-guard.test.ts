@@ -5,10 +5,8 @@ import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createGroupOfOneChild } from "#test-utils/db-helpers/groups.ts";
 import {

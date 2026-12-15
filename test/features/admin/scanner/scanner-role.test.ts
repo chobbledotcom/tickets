@@ -56,7 +56,7 @@ const scanAsScanner = async (
 
 /** The scanner page GET one session would send. */
 const getAs = async (path: string, cookie: string): Promise<Response> => {
-  const { awaitTestRequest } = await import("#test-utils/mocks.ts");
+  const { awaitTestRequest } = await import("#test-utils/app-request.ts");
   return await awaitTestRequest(path, { cookie });
 };
 

@@ -84,7 +84,7 @@ describeWithEnv("a record edit page", { db: true }, () => {
   });
 
   it("marks nothing when the given route is in no nav section", async () => {
-    const { html } = await holidayPage("Lammas", "", "update");
+    const { html } = await holidayPage("Lammas", "", "migrateRebuildPayments");
 
     expect(html).not.toContain('<a class="active" href="/admin/');
   });

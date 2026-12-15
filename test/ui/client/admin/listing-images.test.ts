@@ -7,7 +7,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
@@ -16,7 +15,11 @@ import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
 import { ListingImagesField } from "#templates/admin/listings/listing-images.tsx";
 import { withEnv } from "#test-utils/env.ts";
 import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
-import { fireEvent, requireElement } from "#test-utils/happy-dom.ts";
+import {
+  fireEvent,
+  requireElement,
+  type Window,
+} from "#test-utils/happy-dom.ts";
 import {
   ADMIN_TEMPLATES,
   cleanup,

@@ -8,9 +8,10 @@
 
 import { NAME_FIELD } from "#shared/rest/field-caps.ts";
 import {
-  defineRecord,
+  buildRecord,
   type RecordDefiner,
   type RecordShape,
+  type RecordSpecInput,
   recordFieldsOrNull,
 } from "#shared/rest/record.ts";
 
@@ -24,12 +25,8 @@ export const defineNamedRowRecord = <Shape extends NamedShape>(): RecordDefiner<
   Shape,
   "logName" | "nameField" | "nameOf"
 > =>
-  ((
-    spec: Parameters<
-      RecordDefiner<Shape, "logName" | "nameField" | "nameOf">
-    >[0],
-  ) =>
-    defineRecord<Shape>()({
+  ((spec: RecordSpecInput<Shape, "logName" | "nameField" | "nameOf">) =>
+    buildRecord<Shape>({
       ...spec,
       // A name past the limit of a text box gets the length refusal, so the
       // form can save the record again.

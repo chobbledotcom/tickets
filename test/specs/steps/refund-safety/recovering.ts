@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { formatCurrency } from "#shared/currency.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
@@ -9,6 +8,7 @@ import {
 } from "#test/specs/support/refund-safety/state.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import {
   expectOwnerWasTold,
   expectProviderSendCount,

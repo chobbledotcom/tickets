@@ -183,26 +183,11 @@ describeWithEnv("admin role matrix", { db: true }, () => {
    * logout, and the JSON scanner APIs. Asking `POST /admin/logout` as a role
    * it admits succeeds, and every later request in that walk is then signed
    * out. Logging out is proved by
-   * `test/blackbox/logout.test.ts`. */
+   * `test/blackbox/contracts/logout.test.ts`. */
   const insiderWritableRoutes = (): AdminDestinationDef[] =>
     writableRoutes().filter(
       (one) => one.id !== "logout" && !JSON_API_WRITE_IDS.has(one.id),
     );
-
-  /** The write methods the walks ask: one pair per method each writable
-   * route's path serves, GET left out. */
-  const writeMethodPairs = (): number =>
-    writableRoutes().reduce(
-      (count, one) =>
-        count + methodsOf(one).filter((method) => method !== "GET").length,
-      0,
-    );
-
-  /** The writable routes whose GET serves a page at the same path: a write's
-   * own form page, or a view page whose POST the walks ask. The declaration
-   * governs that GET like the write, so the walks below ask both. */
-  const formPageRoutes = (): AdminDestinationDef[] =>
-    insiderWritableRoutes().filter((one) => methodsOf(one).includes("GET"));
 
   /** Ask one route as every role it admits, reporting each answer that
    * forbids them. */
@@ -236,13 +221,10 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     return wrong;
   };
 
-  it("covers every route the surface declares", () => {
-    // Guards the walks below: a surface that stopped declaring its routes
-    // would otherwise make this suite pass by testing nothing.
-    // The scanner's ticket-cache and name-search reads are record routes
-    // like their scanner pages: the gate runs before the record lookup, so
-    // the matrix walks them.
-    expect(roleOnly.length).toBe(73);
+  it("keeps the backup page but not the software update page", () => {
+    const paths = roleOnly.map((one) => one.pattern);
+    expect(paths).toContain("/admin/backup");
+    expect(paths).not.toContain("/admin/update");
     expect(recordPages.length).toBe(37);
   });
 
@@ -300,17 +282,19 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(refused).toEqual([]);
   });
 
-  it("covers the write routes the surface declares", () => {
-    expect(writableRoutes().length).toBe(258);
-    expect(insiderWritableRoutes().length).toBe(255);
-    // The DELETE beside the confirmed POST deletes: each method's gate is
-    // its own, so the walks above must ask both.
-    expect(writeMethodPairs()).toBe(260);
-    // The writable routes whose GET serves a page at the same path — a
-    // write's own form page, or a view page whose POST the walks ask too.
-    // The refusal walk asks those GETs like the writes, so this pins their
-    // number too.
-    expect(formPageRoutes().length).toBe(100);
+  it("covers every served write method and its form page", () => {
+    const served = [...methods].filter(([, verbs]) =>
+      verbs.some((verb) => verb !== "GET"),
+    );
+    const asked = writableRoutes().map(
+      (one) => [one.pattern, methodsOf(one)] as const,
+    );
+    expect(new Map(asked)).toEqual(new Map(served));
+    const inside = new Set(insiderWritableRoutes().map((one) => one.pattern));
+    const excluded = writableRoutes()
+      .filter((one) => !inside.has(one.pattern))
+      .map((one) => one.id);
+    expect(excluded.toSorted()).toEqual(["groupScan", "listingScan", "logout"]);
   });
 });
 

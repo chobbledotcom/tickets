@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
@@ -13,6 +12,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The lost payment this story is about, failing loudly when no step has
  * bought it yet. */

@@ -7,12 +7,12 @@
  * against every step the Feature carries.
  */
 
-import { loadSupport } from "@cucumber/cucumber/api";
 import type { Step } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { relativeToProject } from "#scripts/path.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { loadSupport } from "#scripts/specs/cucumber-api.ts";
 import { parseGherkinSource } from "#scripts/specs/gherkin.ts";
 
 const FEATURE = "e2e-payments/specs/live-payment-providers.feature";

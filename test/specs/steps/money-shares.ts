@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -22,6 +21,7 @@ import {
 } from "#test/specs/support/money-reads.ts";
 import { soleBookingOn } from "#test/specs/support/public-booking.ts";
 import { type TicketsWorld, theBooking } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

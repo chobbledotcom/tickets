@@ -1,5 +1,4 @@
-/** Bunny edge script (compute script) client: create, publish, set and list
- *  secrets, and deploy new code. Shared by the site builder and self-update. */
+/** Bunny edge scripts and their secrets. */
 
 import * as v from "valibot";
 import { edgeScriptSchema } from "#shared/bunny-answers.ts";
@@ -11,7 +10,6 @@ import {
   bunnyInit,
   bunnySend,
 } from "#shared/bunny-api.ts";
-import { getBunnyScriptId } from "#shared/config.ts";
 
 /** POST/PUT to /compute/script/{id}/{action} with a JSON body. */
 const scriptAction = (
@@ -27,13 +25,6 @@ const scriptAction = (
     label,
     body,
   );
-
-/** Publish a Bunny edge script by ID. */
-const publishScript = (
-  scriptId: number | string,
-  label: string,
-): Promise<BunnyApiResult> =>
-  scriptAction(scriptId, "publish", "POST", "{}", label);
 
 interface CreateEdgeScriptResult {
   defaultHostname: string;
@@ -140,25 +131,5 @@ export const listEdgeScriptSecretsImpl = async (
  */
 export const publishEdgeScriptImpl = (
   scriptId: number,
-): Promise<BunnyApiResult> => publishScript(scriptId, "Publish edge script");
-
-/**
- * Upload new code to a Bunny edge script and publish it. Without `scriptId`
- * this updates the host's own script. Pass `scriptId` to deploy the same
- * release to another edge script, for example a built site.
- */
-export const deployScriptCodeImpl = async (
-  code: string,
-  scriptId: number | string = getBunnyScriptId(),
-): Promise<BunnyApiResult> => {
-  const upload = await scriptAction(
-    scriptId,
-    "code",
-    "POST",
-    JSON.stringify({ Code: code }),
-    "Upload script code",
-  );
-  if (!upload.ok) return upload;
-
-  return publishScript(scriptId, "Publish script");
-};
+): Promise<BunnyApiResult> =>
+  scriptAction(scriptId, "publish", "POST", "{}", "Publish edge script");

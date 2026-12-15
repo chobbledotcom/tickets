@@ -4,10 +4,12 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { listingReader } from "#db/listings/select.ts";
 import { sql } from "#db/sql.ts";
-import { assertAdminHtml, expectIncludesAll } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
-import { awaitTestRequest, mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > duplicate", { db: true }, () => {

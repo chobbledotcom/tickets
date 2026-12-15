@@ -4,11 +4,8 @@ import { it } from "@std/testing/bdd";
 import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { records } from "#db/record-table.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
-import {
-  expectFlashRedirect,
-  expectHtmlResponse,
-  inputNamed,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectHtmlResponse, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";

@@ -2,14 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import {
-  CATEGORIES,
-  openShop,
-  topLevel,
-} from "#test/blackbox/categories-support.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { CATEGORIES, topLevel } from "#test/blackbox/categories/support.ts";
+import { openShop } from "#test/blackbox/seed.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 const ROW_PATH = "/admin/settings/statuses/:id";

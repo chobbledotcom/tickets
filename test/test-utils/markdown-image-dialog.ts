@@ -9,9 +9,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
-import type { Window } from "happy-dom";
 import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
-import { requireElement } from "#test-utils/happy-dom.ts";
+import { requireElement, type Window } from "#test-utils/happy-dom.ts";
 import { enhanced } from "#test-utils/markdown-editor-dom.ts";
 
 /** The stub survives between the test body and the afterEach that restores

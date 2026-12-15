@@ -9,7 +9,7 @@ import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
 import { listingDeleteError } from "#shared/listings-actions.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   mergePair,
   submitTakeSourceMerge,
