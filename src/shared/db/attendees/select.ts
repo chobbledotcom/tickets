@@ -34,6 +34,7 @@ import {
   literal,
   matchesGlob,
   not,
+  or,
   orZero,
   sum,
   when,
@@ -288,7 +289,7 @@ const coreColumns = (
     owedScope === "booking" ? sql`listingAttendee.listing_id` : undefined,
   ),
   listingIntColumn(join, "listing_id"),
-  sql`SUBSTR(listingAttendee.start_at, 1, 10) as date`,
+  sql`COALESCE(SUBSTR(listingAttendee.start_at, 1, 10), attendee.service_date) as date`,
   listingIntColumn(join, "quantity"),
   listingIntColumn(join, "checked_in"),
 ];
@@ -370,23 +371,34 @@ const ORDER_SQL: Record<AttendeeOrder, SqlStatement> = {
   id_desc: sql`attendee.id DESC, listingAttendee.listing_id ASC`,
   listing_asc: sql`listingAttendee.listing_id ASC`,
   start_then_listing: sql`listingAttendee.start_at, listingAttendee.listing_id`,
-  upcoming: sql`COALESCE(listingAttendee.start_at, attendee.created), attendee.id`,
+  upcoming: sql`COALESCE(listingAttendee.start_at, attendee.service_date, attendee.created), attendee.id`,
 };
 
 /** The listing row of a daily range read. */
 const LISTING_ROW = tableNode(tables.listings, "listing");
 
-const whereConditions = (where: AttendeeWhere): Condition[] => [
+const realLinesCondition = (join: AttendeeJoin): Condition =>
+  join === "left"
+    ? or(
+        wholeCondition(sql`${BOOKING_ROW.id} IS NULL`),
+        greaterThan(BOOKING_ROW.quantity, literal(0)),
+      )
+    : greaterThan(BOOKING_ROW.quantity, literal(0));
+
+const whereConditions = (
+  where: AttendeeWhere,
+  join: AttendeeJoin,
+): Condition[] => [
   KIND_CONDITION[where.kind ?? "attendee"],
   given(where.attendeeIds, (ids) => among(ATTENDEE_ROW.id, ids)),
   given(where.attendeeIdsSubquery, (chosen) =>
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
-  where.realLinesOnly ? greaterThan(BOOKING_ROW.quantity, literal(0)) : true,
+  where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
     wholeCondition(
-      sql`(${BOOKING_ROW.startAt} IS NULL OR DATE(${BOOKING_ROW.startAt}) >= ${day})`,
+      sql`(COALESCE(DATE(${BOOKING_ROW.startAt}), ${ATTENDEE_ROW.serviceDate}) IS NULL OR COALESCE(DATE(${BOOKING_ROW.startAt}), ${ATTENDEE_ROW.serviceDate}) >= ${day})`,
     ),
   ),
   given(where.dailyRange, ({ after, before }) =>
@@ -441,7 +453,7 @@ const attendeeStatement = (
 ): SqlStatement => {
   const join = query.join ?? "inner";
   return attendeesWithBookings(join, query.where)
-    .where(() => whereConditions(query.where))
+    .where(() => whereConditions(query.where, join))
     .orderBy(() => (query.order === undefined ? [] : [ORDER_SQL[query.order]]))
     .columns(() =>
       attendeeColumns(join, query.fields, query.owedScope ?? "attendee"),

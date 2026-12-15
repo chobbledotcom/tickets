@@ -156,7 +156,11 @@ describeWithEnv(
       });
       await recordBoilerCost(other.id, other.listing.id);
 
-      const legs = await visibleTransfers(emptyRange, [listing.id], 100);
+      const legs = await visibleTransfers(
+        emptyRange,
+        { ids: [listing.id], kind: "listings" },
+        100,
+      );
       expect(legs).toHaveLength(1);
       expect(legs[0]?.kind).toBe(KIND.serviceCost);
       expect(legs[0]?.source).toEqual(account("cost", listing.id));

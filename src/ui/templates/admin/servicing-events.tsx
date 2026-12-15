@@ -33,11 +33,19 @@ const upcomingServicingRow = (event: ServicingEventSummary): JSX.Element => {
   // appears once. The compact details carry the listing count rather than every
   // name — the listing names are listed in the `/admin/servicing` table.
   const listingCount = event.bookings.length;
-  const details = [
-    servicingEventDateLabel(event.date),
-    t("admin.dashboard.service_event_listing_count", { count: listingCount }),
-    `${event.totalQuantity}`,
-  ].filter(Boolean);
+  const details =
+    listingCount === 0
+      ? [
+          servicingEventDateLabel(event.date),
+          t("servicing.other_business_cost"),
+        ].filter(Boolean)
+      : [
+          servicingEventDateLabel(event.date),
+          t("admin.dashboard.service_event_listing_count", {
+            count: listingCount,
+          }),
+          `${event.totalQuantity}`,
+        ].filter(Boolean);
   return (
     <li>
       <ServicingEventEditLink event={event} />{" "}

@@ -1,9 +1,11 @@
 import {
   ATTENDEE,
+  BUSINESS_COST,
   COST,
   EXTERNAL,
   FEE_INCOME,
   isRowAccountType,
+  isServiceCostAccountType,
   isSingletonAccountType,
   MODIFIER,
   REVENUE,
@@ -22,11 +24,17 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 
 export type AccountCell = (account: AccountRef) => JSX.Element | string;
 
-const humanAccount = (transfer: Transfer, type: string): AccountRef | null => {
-  if (transfer.source.type === type) return transfer.source;
-  if (transfer.destination.type === type) return transfer.destination;
+const humanAccountMatching = (
+  transfer: Transfer,
+  matches: (type: string) => boolean,
+): AccountRef | null => {
+  if (matches(transfer.source.type)) return transfer.source;
+  if (matches(transfer.destination.type)) return transfer.destination;
   return null;
 };
+
+const humanAccount = (transfer: Transfer, type: string): AccountRef | null =>
+  humanAccountMatching(transfer, (candidate) => candidate === type);
 
 const sentenceWithAccount = (
   key: string,
@@ -157,15 +165,19 @@ const eitherWayDescription =
       accountCell,
     );
 
-const serviceCostDescription = eitherWayDescription(
-  COST,
-  (transfer) => transfer.source.type === COST,
-  "admin.ledger.human.service_cost",
-  "admin.ledger.human.service_cost_reduction",
-);
+const serviceCostDescription: DescriptionRule = (transfer, accountCell) =>
+  sentenceWithAccount(
+    isServiceCostAccountType(transfer.source.type)
+      ? "admin.ledger.human.service_cost"
+      : "admin.ledger.human.service_cost_reduction",
+    humanAccountMatching(transfer, isServiceCostAccountType),
+    accountCell,
+  );
 
 const serviceCostAmount: AmountRule = (transfer) =>
-  transfer.source.type === COST ? -transfer.amount : transfer.amount;
+  isServiceCostAccountType(transfer.source.type)
+    ? -transfer.amount
+    : transfer.amount;
 
 const adjustmentAmount: AmountRule = (transfer) => {
   if (transfer.source.type === ATTENDEE) return transfer.amount;
@@ -394,7 +406,7 @@ export const humanAmount = (transfer: Transfer): number =>
   presentationFor(transfer).amount(transfer);
 
 const isReversedAccount = (account: AccountRef): boolean =>
-  account.type === ATTENDEE || account.type === COST;
+  account.type === ATTENDEE || isServiceCostAccountType(account.type);
 
 /** Show attendee debts and servicing costs in the direction people expect. */
 export const shownFigure = (value: number, account: AccountRef): number =>
@@ -406,6 +418,7 @@ type StatementAccountType = RowAccountType | SingletonAccountType;
 /* jscpd:ignore-start -- static balance label lookup table, not code */
 const STATEMENT_BALANCE_KEYS: Record<StatementAccountType, string> = {
   [ATTENDEE]: "admin.ledger.amount_owed",
+  [BUSINESS_COST]: "admin.ledger.total_costs",
   [COST]: "admin.ledger.total_costs",
   [EXTERNAL]: "admin.ledger.balance",
   [FEE_INCOME]: "admin.ledger.balance",

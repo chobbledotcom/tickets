@@ -16,6 +16,7 @@ import { guardFor } from "#shared/validation/guard.ts";
  *  literal. */
 /* jscpd:ignore-start -- static chart-of-accounts constants and schemas, not code */
 export const ATTENDEE = "attendee";
+export const BUSINESS_COST = "business_cost";
 export const COST = "cost";
 export const REVENUE = "revenue";
 export const MODIFIER = "modifier";
@@ -26,14 +27,15 @@ export const TAX = "tax";
 
 /**
  * The row-backed account types — each account of these types belongs to one
- * domain row (attendee/listing/modifier), with the stringified row id as the
- * account id. The picklist is the single source of truth: the TS union, the
- * runtime guard, and every exhaustive `Record` dispatcher (route parsing,
- * label/link resolution) derive from it. A new account type is then a compile
- * error in each dispatcher rather than a silently missing arm.
+ * domain row (attendee/listing/modifier/service event), with the stringified
+ * row id as the account id. The picklist is the single source of truth: the TS
+ * union, the runtime guard, and every exhaustive `Record` dispatcher (route
+ * parsing, label/link resolution) derive from it. A new account type is then a
+ * compile error in each dispatcher rather than a silently missing arm.
  */
 export const RowAccountTypeSchema = v.picklist([
   ATTENDEE,
+  BUSINESS_COST,
   COST,
   MODIFIER,
   REVENUE,
@@ -103,9 +105,16 @@ export const revenueAccount = rowAccount(REVENUE);
 /** Operator-recorded servicing costs for one listing. */
 export const costAccount = rowAccount(COST);
 
+/** Operator-recorded general business costs for one service event. */
+export const businessCostAccount = rowAccount(BUSINESS_COST);
+
 /** One discount/surcharge modifier's net effect. */
 export const modifierAccount = rowAccount(MODIFIER);
 /* jscpd:ignore-end */
+
+/** True when `type` is one of the two service-cost account types. */
+export const isServiceCostAccountType = (type: string): boolean =>
+  type === COST || type === BUSINESS_COST;
 
 /**
  * Every singleton account, keyed by its type — the one dispatch table for
@@ -131,6 +140,7 @@ export const ROW_ACCOUNT_CONSTRUCTORS: Record<
   (id: number) => AccountRef
 > = {
   [ATTENDEE]: attendeeAccount,
+  [BUSINESS_COST]: businessCostAccount,
   [COST]: costAccount,
   [MODIFIER]: modifierAccount,
   [REVENUE]: revenueAccount,

@@ -3,13 +3,29 @@
  * adjustment legs that later edits post against it.
  */
 
+import {
+  BUSINESS_COST,
+  isServiceCostAccountType,
+} from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import type { TransferEndpoints } from "#accounting/rows.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
+import {
+  costAccountForTarget,
+  type ServiceCostTarget,
+} from "#db/attendees/servicing-rules.ts";
 import { queryAll, queryOne } from "#db/client.ts";
-import { sql, sqlList, sqlLiteral } from "#db/sql.ts";
-import { requiredMapValue, sumByKey, unique } from "#fp";
+import {
+  type SqlStatement,
+  sql,
+  sqlJoin,
+  sqlList,
+  sqlLiteral,
+} from "#db/sql.ts";
+import { requiredMapValue, sumByKey, uniqueBy } from "#fp";
+import { accountKey } from "#shared/ledger/account.ts";
+import type { AccountRef } from "#shared/ledger/types.ts";
 
 /** The transfer columns that a service-cost read needs: the id, the amount
  * and the account ends, which show the side of the cost account. A read
@@ -34,20 +50,29 @@ export const loadCostRow = async (costId: number): Promise<CostRow> => {
   return row;
 };
 
-/** The listing that a `service_cost` transfer charges. A `cost:L → world`
- *  leg holds the cost account as its source. A `world → cost:L` reduction
- *  leg holds it as its destination. */
-export const costListingId = (row: CostRow): number =>
-  Number(row.source_type === "cost" ? row.source_id : row.dest_id);
+/** The target that a `service_cost` transfer charges: a listing `cost:L`
+ *  account or a service event's `business_cost:S` account. An increase leg
+ *  holds the cost account as its source; a reduction leg holds it as its
+ *  destination. */
+export const costTargetOfRow = (row: CostRow): ServiceCostTarget => {
+  const [type, id] = isServiceCostAccountType(row.source_type)
+    ? [row.source_type, row.source_id]
+    : [row.dest_type, row.dest_id];
+  const numericId = Number(id);
+  return type === BUSINESS_COST
+    ? { kind: "business", servicingId: numericId }
+    : { kind: "listing", listingId: numericId };
+};
 
 /** One service cost in the cost list of `/admin/servicing/:id`. The id is the
  *  id of the original cost leg, which the edit route takes. The amount is
- *  the original amount with each adjustment applied. The memo is opened. */
+ *  the original amount with each adjustment applied. `listingId` is null for
+ *  an other business cost. The memo is opened. */
 export type ServicingCostRecord = {
   amount: number;
   date: string;
   id: number;
-  listingId: number;
+  listingId: number | null;
   memo: string;
 };
 
@@ -67,21 +92,40 @@ type DecodedCostLeg = {
   adjustsOriginalId: number | null;
 };
 
-/** Every `service_cost` leg of these listings, read in one query. The memo
- *  of each leg tells an original cost leg from an adjustment. The edit of a
- *  cost and the cost list both use this read. */
+const accountScopeSql = (
+  type: string,
+  group: readonly AccountRef[],
+): SqlStatement => {
+  const inIds = sqlList(group.map((account) => account.id));
+  return sql`((source_type = ${type} AND source_id IN (${inIds})) OR (dest_type = ${type} AND dest_id IN (${inIds})))`;
+};
+
+const accountForCostRecord =
+  (servicingId: number) =>
+  (record: { listing_id: number | null }): AccountRef =>
+    costAccountForTarget(
+      record.listing_id === null
+        ? { kind: "business", servicingId }
+        : { kind: "listing", listingId: record.listing_id },
+    );
+
+/** Every `service_cost` leg of these cost accounts, read in one query. The
+ *  memo of each leg tells an original cost leg from an adjustment. Both the
+ *  edit flow and the cost list share this read. */
 export const loadServiceCostLegs = async (
-  listingIds: number[],
+  accounts: readonly AccountRef[],
 ): Promise<DecodedCostLeg[]> => {
-  // Each caller gives at least one listing, so there is no guard for an
-  // empty list. An empty `IN ()` is a bug in the caller.
-  const ids = listingIds.map(String);
-  const inIds = sqlList(ids);
+  // Each caller gives at least one account, so there is no guard for an
+  // empty list. An empty list is a bug in the caller.
+  const byType = Map.groupBy(accounts, (account) => account.type);
+  const clauses = [...byType.entries()].map(([type, group]) =>
+    accountScopeSql(type, group),
+  );
+  const scope = sqlJoin(clauses, sql` OR `);
   const legs = await queryAll<CostRow & { memo: EnvKeyEncrypted }>(
     sql`SELECT ${COST_ROW_SELECT}, memo FROM transfers
       WHERE kind = ${sqlLiteral(KIND.serviceCost)}
-        AND ((source_type = 'cost' AND source_id IN (${inIds}))
-          OR (dest_type = 'cost' AND dest_id IN (${inIds})))
+        AND (${scope})
       ORDER BY id`,
   );
   return Promise.all(
@@ -91,7 +135,7 @@ export const loadServiceCostLegs = async (
         adjustsOriginalId: match ? Number(match[1]) : null,
         amount: leg.amount,
         id: leg.id,
-        isIncrease: leg.source_type === "cost",
+        isIncrease: isServiceCostAccountType(leg.source_type),
       };
     }),
   );
@@ -124,16 +168,17 @@ export const getServicingCosts = async (
 ): Promise<ServicingCostRecord[]> => {
   const records = await queryAll<{
     transfer_id: number;
-    listing_id: number;
+    listing_id: number | null;
     occurred_at: string;
     memo: EnvKeyEncrypted;
   }>(
     sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs WHERE servicing_attendee_id = ${servicingId} ORDER BY occurred_at, transfer_id`,
   );
   if (records.length === 0) return [];
-  const legs = await loadServiceCostLegs(
-    unique(records.map((r) => r.listing_id)),
+  const accounts = uniqueBy(accountKey)(
+    records.map(accountForCostRecord(servicingId)),
   );
+  const legs = await loadServiceCostLegs(accounts);
   const adjustmentsByOriginal = sumAdjustmentsByOriginal(legs);
   const baseAmountById = new Map(legs.map((leg) => [leg.id, leg.amount]));
   const costAmount = (id: number): number =>

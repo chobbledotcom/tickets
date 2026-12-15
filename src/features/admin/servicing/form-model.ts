@@ -1,5 +1,6 @@
 /** Form model for admin servicing events. */
 
+import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { ServicingEventInput } from "#db/attendees/servicing.ts";
 import { t } from "#i18n";
 import {
@@ -18,6 +19,7 @@ import type { Field } from "#shared/forms/field.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
 import type { ListingWithCount } from "#types";
 
@@ -78,6 +80,19 @@ export const parseServicingForm = (
     listingsById as Map<number, ListingWithCount>,
   );
 
+/** Parsed value of the `targetListingId` field on the Money out form. */
+export type CostTargetChoice =
+  | { kind: "business" }
+  | { kind: "listing"; listingId: number };
+
+/** Parse the Money out target field. Accepts `business_cost` or a positive
+ * listing id; rejects blank and malformed values. */
+export const parseCostTarget = (raw: string): CostTargetChoice | null => {
+  if (raw === BUSINESS_COST) return { kind: "business" };
+  const listingId = parsePositiveInt(raw);
+  return listingId === null ? null : { kind: "listing", listingId };
+};
+
 export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
 ): ServicingEventInput => {
@@ -87,10 +102,14 @@ export const normalizeServicingForSave = (
   if (hasDailyBooking && !isIsoDate(parsed.startDate)) {
     throw new Error(t("servicing.error.daily_start_date"));
   }
+  if (parsed.startDate !== "" && !isIsoDate(parsed.startDate)) {
+    throw new Error(t("servicing.error.invalid_date"));
+  }
   return {
     bookings: toCreateInput(parsed).bookings.filter(
       (b) => requireValue(b.quantity, "Servicing booking has a quantity") > 0,
     ),
+    date: parsed.startDate || null,
     name: parsed.name.trim(),
   };
 };

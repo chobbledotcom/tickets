@@ -86,10 +86,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     );
   });
 
-  it("hides cost controls when no listing can receive the cost", () => {
+  it("shows Other business cost in cost controls when no listing is held", () => {
     const body = renderServicingPage({
       event: {
         bookings: [],
+        date: "2026-07-01",
         id: 1,
         name: "Finished service",
         ticketToken: "test-token",
@@ -98,8 +99,13 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       session: testSession(),
     });
 
-    assert(!body.includes('name="targetListingId"'));
-    assert(!body.includes("Record service event cost"));
+    expectIncludesAll(body, [
+      'name="targetListingId"',
+      'value="business_cost"',
+      "Other business cost",
+      "Record service event cost",
+      'value="2026-07-01"',
+    ]);
   });
 
   it("keeps only held inactive listings and reports deleted holds", () => {
@@ -126,6 +132,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           { listingId: 3, quantity: 1 },
           { listingId: 9, quantity: 1 },
         ],
+        date: null,
         id: 7,
         name: "Service",
         ticketToken: "tok",
@@ -184,6 +191,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
             quantity: 2,
           },
         ],
+        date: "2026-07-01",
         id: 7,
         name: "Annual service",
         ticketToken: "tok",
@@ -242,6 +250,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       ],
       event: {
         bookings: [{ listingId: 3, quantity: 1 }],
+        date: null,
         id: 7,
         name: "Annual service",
         ticketToken: "tok",

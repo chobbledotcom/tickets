@@ -112,8 +112,8 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       name: "Validation Room",
     });
 
-    // A zero-quantity form submission: the route catches the validation error
-    // and redirects back to the create form (not a 500).
+    // A zero-quantity form submission creates an unlinked service event and
+    // redirects to its edit page.
     const { response: noQtyResponse } = await adminFormPost(
       "/admin/servicing/new",
       {
@@ -122,9 +122,8 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       },
     );
     expect(noQtyResponse.status).toBe(302);
-    assertStringIncludes(
-      noQtyResponse.headers.get("location") ?? "",
-      "/admin/servicing/new",
+    expect(noQtyResponse.headers.get("location") ?? "").toMatch(
+      /^\/admin\/servicing\/\d+/,
     );
     noQtyResponse.body?.cancel();
 
@@ -135,12 +134,13 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       }),
     ).rejects.toThrow("capacity slot");
 
-    await expect(
-      createTestServicingEvent({
-        bookings: [],
-        name: "Empty Service",
-      }),
-    ).rejects.toThrow("capacity slot");
+    const unlinked = await createTestServicingEvent({
+      bookings: [],
+      date: "2099-07-03",
+      name: "Unlinked Service",
+    });
+    expect(unlinked.bookings).toEqual([]);
+    expect(unlinked.date).toBe("2099-07-03");
 
     const defaultQuantity = await createTestServicingEvent({
       bookings: [{ date: "2099-07-02", listingId: listing.id }],

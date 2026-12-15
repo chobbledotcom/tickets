@@ -8,6 +8,7 @@
   "admin.ledger.filter.to": "To",
   "admin.ledger.filter.scope": "Show money for",
   "admin.ledger.filter.all": "Everything",
+  "admin.ledger.filter.other_business_costs": "Other business costs",
   "admin.ledger.filter.listings": "Listings",
   "admin.ledger.filter.groups": "Groups",
   "admin.ledger.stats.income": "Total income earned",
@@ -148,6 +149,7 @@
   "admin.ledger.account.tax": "Tax",
   "admin.ledger.account.writeoff": "Corrections",
   "admin.ledger.fallback.attendee": "Customer #{id}",
+  "admin.ledger.fallback.business_cost": "Service event #{id}",
   "admin.ledger.fallback.revenue": "Listing #{id}",
   "admin.ledger.fallback.modifier": "Modifier #{id}"
 }

@@ -372,9 +372,10 @@ type EditRules = {
   removedLineAnswers: RemovedLineAnswers;
 };
 
-/** The choices of one edit. Each one has a safe default: no overbooking, a
- * refusal to delete answers, and no extra writes. */
+/** The choices of one edit. Each one has a safe default: no empty line sets,
+ * no overbooking, a refusal to delete answers, and no extra writes. */
 export type AttendeeEditOptions = Partial<EditRules> & {
+  allowEmptyLines?: boolean;
   work?: AttendeeEditWork;
 };
 
@@ -411,12 +412,13 @@ export const applyAttendeeAtomicEdit = async (
   pii: AttendeePii,
   desired: DesiredListingLine[],
   {
+    allowEmptyLines = false,
     allowOverbook = false,
     removedLineAnswers = "refuse",
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
-  if (desired.length === 0) {
+  if (!allowEmptyLines && desired.length === 0) {
     return { listingIds: [], reason: "no_lines", success: false };
   }
 

@@ -98,6 +98,11 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
       attendeeAdminPath({ id, kind: refs.attendees.kinds.get(id) }),
     names: (refs) => refs.attendees.names,
   },
+  business_cost: {
+    fallbackKey: "admin.ledger.fallback.business_cost",
+    href: (id) => adminRecordPath("servicingEdit", id),
+    names: (refs) => refs.attendees.names,
+  },
   cost: listingBackedKind,
   modifier: {
     fallbackKey: "admin.ledger.fallback.modifier",

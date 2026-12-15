@@ -2,12 +2,13 @@
  * Ledger and database persistence for service cost writes and adjustments.
  */
 
-import { costAccount, WORLD } from "#accounting/accounts.ts";
+import { WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { postTransfers, postTransfersTx } from "#accounting/store.ts";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
+import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   ADJ_MEMO_PREFIX,
   loadServiceCostLegs,
@@ -16,16 +17,62 @@ import {
 import type { RecordServiceCostInput } from "#db/attendees/servicing.ts";
 import {
   COST_REPLAY_MISMATCH,
+  costAccountForTarget,
   costReferenceParts,
+  costTargetForInput,
+  type ServiceCostTarget,
 } from "#db/attendees/servicing-rules.ts";
-import { queryOne, requireOne, withTransaction } from "#db/client.ts";
+import {
+  queryOne,
+  requireOne,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
 import { valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
+
+/** SQL probe that returns one row when `servicingId` holds `listingId`. */
+export const servicingHoldsListingSql = (
+  servicingId: number,
+  listingId: number,
+): SqlStatement =>
+  sql`SELECT 1 AS one
+       FROM attendees AS attendee
+       JOIN listing_attendees AS booking ON booking.attendee_id = attendee.id
+      WHERE attendee.id = ${servicingId}
+        AND attendee.kind = ${SERVICING_KIND}
+        AND booking.listing_id = ${listingId}
+      LIMIT 1`;
+
+const assertCostTargetTx = async (
+  tx: TxScope,
+  input: RecordServiceCostInput,
+): Promise<void> => {
+  if (input.listingId === null) {
+    const found = await tx.execute(
+      sql`SELECT 1 AS one
+            FROM attendees
+           WHERE id = ${input.servicingId}
+             AND kind = ${SERVICING_KIND}
+           LIMIT 1`,
+    );
+    if (found.rows.length === 0) {
+      throw new Error("servicing event not found");
+    }
+    return;
+  }
+  const held = await tx.execute(
+    servicingHoldsListingSql(input.servicingId, input.listingId),
+  );
+  if (held.rows.length === 0) {
+    throw new Error("service cost must target a held listing");
+  }
+};
 
 /** Build the encrypted transfer input for a service cost record. */
 export const serviceCostTransfer = async (
@@ -39,7 +86,7 @@ export const serviceCostTransfer = async (
   occurredAt: input.occurredAt,
   reference:
     input.reference ?? (await legReference([...costReferenceParts(input)])),
-  source: costAccount(input.listingId),
+  source: costAccountForTarget(costTargetForInput(input)),
 });
 
 /**
@@ -55,7 +102,7 @@ export const matchingServiceCostReplayId = async (
     transfer_id: number;
     amount: number;
     servicing_attendee_id: number;
-    listing_id: number;
+    listing_id: number | null;
     memo: EnvKeyEncrypted;
   }>(
     sql`SELECT transfer.id AS transfer_id, transfer.amount,
@@ -80,9 +127,10 @@ export const postServiceCostRecord = async (
   transfer: TransferInput,
   encryptedMemo: string,
 ): Promise<number> => {
-  // Derive transfer_id by reference lookup rather than last_insert_rowid()
-  // so concurrent idempotent writes still resolve the committed row.
+  // Verify target ownership inside the transaction and derive transfer_id by
+  // reference lookup so concurrent deletes and retries stay safe.
   await withTransaction(async (tx) => {
+    await assertCostTargetTx(tx, input);
     await postTransfersTx(tx, [transfer]);
     const posted = from(tables.transfers).where({
       reference: transfer.reference,
@@ -111,17 +159,17 @@ export const postServiceCostRecord = async (
 /** Post the delta adjustment leg needed to move a cost to `targetAmount`. */
 export const postServiceCostAdjustment = async (
   costId: number,
-  listingId: number,
+  target: ServiceCostTarget,
   originalAmount: number,
   targetAmount: number,
 ): Promise<void> => {
-  const legs = await loadServiceCostLegs([listingId]);
+  const cost = costAccountForTarget(target);
+  const legs = await loadServiceCostLegs([cost]);
   const currentAmount =
     originalAmount + (sumAdjustmentsByOriginal(legs).get(costId) ?? 0);
   const delta = targetAmount - currentAmount;
   if (delta === 0) return;
   const amount = Math.abs(delta);
-  const cost = costAccount(listingId);
   const editRefParts = [
     "service_cost_edit",
     costId,

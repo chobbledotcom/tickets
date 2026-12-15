@@ -7,19 +7,21 @@ import {
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
-import { costListingId, loadCostRow } from "#db/attendees/service-cost-legs.ts";
+import {
+  costTargetOfRow,
+  loadCostRow,
+} from "#db/attendees/service-cost-legs.ts";
 import {
   matchingServiceCostReplayId,
   postServiceCostAdjustment,
   postServiceCostRecord,
   serviceCostTransfer,
+  servicingHoldsListingSql,
 } from "#db/attendees/service-cost-store.ts";
 import {
-  assertServicingEditInput,
   assertServicingInput,
   bookingFromRow,
   buildDuplicateServicingInput,
@@ -27,6 +29,7 @@ import {
   desiredLinesFromExisting,
   formatServicingCapacityError,
   normalizedCreateInput,
+  resolvedServiceDate,
   servicingPii,
 } from "#db/attendees/servicing-rules.ts";
 import { queryOne } from "#db/client.ts";
@@ -40,7 +43,9 @@ import {
   type AttendeeAnswerSet,
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
-import { sql } from "#db/sql.ts";
+import { tables } from "#db/select/tables.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
+import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee } from "#types";
@@ -53,6 +58,7 @@ export type ServicingQuestionAnswer = {
 export type ServicingEventInput = {
   name: string;
   bookings: ListingBooking[];
+  date?: string | null;
   allowOverbook?: boolean;
   questionAnswers?: ServicingQuestionAnswer[];
 };
@@ -60,6 +66,7 @@ export type ServicingEventInput = {
 export type ServicingEvent = {
   id: number;
   name: string;
+  date: string | null;
   ticketToken: string;
   bookings: ListingBooking[];
 };
@@ -136,6 +143,7 @@ const rowsToServicingEvent = async (
           start_at: row.date ? `${row.date}T00:00:00Z` : null,
         }),
       ),
+    date: first.date,
     id: attendee.id,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
@@ -170,18 +178,11 @@ export const createServicingEvent = async (
     createResult.attendees,
     "Servicing create returned no attendee",
   );
-  const [primaryBooking] = firstOf(
-    input.bookings,
-    "Service event requires at least one booking",
-  );
+  const primaryListingId = input.bookings[0]?.listingId ?? null;
   // Compensate if post-create side effects fail so no partial event remains.
   try {
     await saveServicingAnswers(id, input.questionAnswers);
-    await logActivity(
-      `Service event '${name}' created`,
-      primaryBooking.listingId,
-      id,
-    );
+    await logActivity(`Service event '${name}' created`, primaryListingId, id);
   } catch (error) {
     await deleteAttendee(id);
     throw error;
@@ -198,10 +199,12 @@ const servicingEventRowsToSummaries = async (
     [...byAttendee.values()].map(async (group) => {
       const [first] = firstOf(group, "Servicing group had no rows");
       const attendee = await decryptAttendeeFields(first, privateKey);
-      const bookings: ServicingBookingSummary[] = group.map((row) => ({
-        listingId: row.listing_id,
-        quantity: row.quantity,
-      }));
+      const bookings: ServicingBookingSummary[] = group
+        .filter((row) => row.listing_id > 0)
+        .map((row) => ({
+          listingId: row.listing_id,
+          quantity: row.quantity,
+        }));
       return {
         bookings,
         date: first.date,
@@ -218,6 +221,7 @@ const servicingEventRowsToSummaries = async (
 const getServicingEventRows = (today?: string): Promise<AttendeeRowFor[]> =>
   getAttendees({
     fields: [],
+    join: "left",
     order: "upcoming",
     where: {
       kind: "servicing",
@@ -241,6 +245,11 @@ export const getUpcomingServicingEvents = async (
   return servicingEventRowsToSummaries(rows, privateKey);
 };
 
+const serviceDateUpdate = (
+  id: number,
+  serviceDate: string | null,
+): SqlStatement => update(tables.attendees, { serviceDate }).where({ id });
+
 const restoreServicingState = async (
   id: number,
   before: ServicingEvent,
@@ -251,7 +260,14 @@ const restoreServicingState = async (
     id,
     servicingPii(before.name, before.ticketToken),
     desiredLinesFromExisting(existingBefore),
-    { allowOverbook: true },
+    {
+      allowEmptyLines: true,
+      allowOverbook: true,
+      work: {
+        after: [serviceDateUpdate(id, resolvedServiceDate(before))],
+        before: [],
+      },
+    },
   );
   await saveAttendeeAnswers(new Map([[id, answersBefore]]));
 };
@@ -268,7 +284,7 @@ export const updateServicingEvent = async (
   id: number,
   input: ServicingEventInput,
 ): Promise<ServicingEvent> => {
-  const name = assertServicingEditInput(input);
+  const name = assertServicingInput(input);
   const current = await getServicingEvent(id);
   if (!current) throw new Error("servicing event not found");
   const [existingBefore, answersBeforeBatch] = await Promise.all([
@@ -283,7 +299,14 @@ export const updateServicingEvent = async (
     id,
     servicingPii(name, current.ticketToken),
     desiredLines(input, existingBefore),
-    { allowOverbook: input.allowOverbook ?? false },
+    {
+      allowEmptyLines: true,
+      allowOverbook: input.allowOverbook ?? false,
+      work: {
+        after: [serviceDateUpdate(id, resolvedServiceDate(input))],
+        before: [],
+      },
+    },
   );
   if (!editResult.success) {
     throw await servicingRefusalError(editResult);
@@ -315,7 +338,7 @@ export const duplicateServicingEvent = async (
 
 export type RecordServiceCostInput = {
   servicingId: number;
-  listingId: number;
+  listingId: number | null;
   amount: number;
   occurredAt: string;
   memo: string;
@@ -328,13 +351,7 @@ export const servicingHoldsListing = async (
   listingId: number,
 ): Promise<boolean> => {
   const row = await queryOne<{ one: number }>(
-    sql`SELECT 1 AS one
-       FROM attendees AS attendee
-       JOIN listing_attendees AS booking ON booking.attendee_id = attendee.id
-      WHERE attendee.id = ${servicingId}
-        AND attendee.kind = ${SERVICING_KIND}
-        AND booking.listing_id = ${listingId}
-      LIMIT 1`,
+    servicingHoldsListingSql(servicingId, listingId),
   );
   return row !== null;
 };
@@ -354,7 +371,6 @@ export const recordServiceCost = async (
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
     throw new Error("service cost amount must be a positive integer");
   }
-  await assertServicingHoldsListing(input.servicingId, input.listingId);
   const transfer = await serviceCostTransfer(input);
   const priorId = await matchingServiceCostReplayId(input, transfer.reference);
   if (priorId !== null) return priorId;
@@ -378,21 +394,25 @@ export const costBelongsToServicing = async (
 
 export const editServiceCost = async (
   costId: number,
-  update: { amount: number },
+  costUpdate: { amount: number },
   servicingId?: number,
 ): Promise<void> => {
-  if (!Number.isSafeInteger(update.amount) || update.amount <= 0) {
+  if (!Number.isSafeInteger(costUpdate.amount) || costUpdate.amount <= 0) {
     throw new Error("service cost amount must be a positive integer");
   }
   const original = await loadCostRow(costId);
-  const listingId = costListingId(original);
+  const target = costTargetOfRow(original);
   if (servicingId !== undefined) {
-    await assertServicingHoldsListing(servicingId, listingId);
+    if (target.kind === "listing") {
+      await assertServicingHoldsListing(servicingId, target.listingId);
+    } else if (target.servicingId !== servicingId) {
+      throw new Error("service cost does not belong to this service event");
+    }
   }
   await postServiceCostAdjustment(
     costId,
-    listingId,
+    target,
     original.amount,
-    update.amount,
+    costUpdate.amount,
   );
 };

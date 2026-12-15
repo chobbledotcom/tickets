@@ -52,5 +52,6 @@ export const RECENT_IDS = [
   "2026-12-16_image_delete_pending",
   "2026-12-17_stock_scan_tokens",
   "2026-12-18_stock_movement_idempotency",
+  "2026-12-19_unlinked_servicing_events",
 ] satisfies `2${number}-${number}-${number}_${string}`[];
 /* jscpd:ignore-end */

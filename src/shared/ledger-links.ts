@@ -1,4 +1,5 @@
 // effects: pure
+import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 
@@ -7,6 +8,10 @@ import { withReturnUrl } from "#shared/return-url-field.tsx";
 export const listingLedgerHref = (listingId: number): string =>
   `/admin/ledger?listing=${listingId}`;
 /* jscpd:ignore-end */
+
+/** The account statement for one service event's other business costs. */
+export const businessCostLedgerHref = (servicingId: number): string =>
+  `/admin/ledger/${BUSINESS_COST}/${servicingId}`;
 
 /** One manual transfer's edit form, returning the operator to where they came
  * from. */

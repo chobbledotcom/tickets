@@ -1,15 +1,10 @@
 /**
- * Servicing edge cases — purge edge cases.
+ * Servicing edge cases — orphan-purge exclusion.
  *
- * The orphan-purge path (§15) is exercised against the real listing-deletion
- * lifecycle, the cutoff boundary, and the dependent-row cascade.
- *
- * Behaviour under test (all shipped):
- *   - `purgeOrphanedAttendees` deletes `system_notes` rows for swept orphans
- *     (`system_notes` is a dependent row cleared by the shared attendee purge set).
- *   - A cost-bearing servicing event purged as an orphan leaves its cost legs
- *     as orphaned history — the transfers ledger is append-only, so the purge
- *     never reverses them.
+ * Servicing events (`kind = 'servicing'`) are never treated as purgeable
+ * customer orphans even when they hold no listing bookings (either created
+ * unlinked for general business costs, or left unlinked after a listing is
+ * deleted). Customer orphans (`kind = 'attendee'`) continue to be purged.
  */
 
 import { expect } from "@std/expect";
@@ -35,56 +30,47 @@ import {
   recordServiceCost,
 } from "#test-utils/servicing.ts";
 
-/** How many notes this attendee has — a dependent row the purge clears. */
+/** How many notes this attendee has. */
 const noteCount = async (attendeeId: number): Promise<number> =>
   (await getNoteRows("attendee", [attendeeId])).length;
 
 describeWithEnv("servicing edge cases — purge", { db: true }, () => {
-  it("a servicing orphan created exactly at the cutoff survives; one ms earlier is swept", async () => {
+  it("servicing events survive orphan purge regardless of age", async () => {
     const cutoff = nowIso();
-    // One orphan clearly past the cutoff (swept).
     const { id: oldId } = await createServicingHold();
     await orphanServicingEvent(oldId, 30);
-    // One orphan at the boundary (created == cutoff; NOT swept — strict <).
     const { id: edgeId } = await createServicingHold();
     await dropAttendeeBookings(edgeId);
     await getDb().execute(
       sql`UPDATE attendees SET created = ${cutoff} WHERE id = ${edgeId}`,
     );
-    expect(
-      await countPurgeableOrphanedAttendees(cutoff),
-    ).toBeGreaterThanOrEqual(1);
-    await purgeOrphanedAttendees(cutoff);
-    expect(await attendeeExists(oldId)).toBe(false);
-    // The boundary row survives — the purge predicate is `created < cutoff`.
+    expect(await countPurgeableOrphanedAttendees(cutoff)).toBe(0);
+    expect(await purgeOrphanedAttendees(cutoff)).toBe(0);
+    expect(await attendeeExists(oldId)).toBe(true);
     expect(await attendeeExists(edgeId)).toBe(true);
   });
 
-  it("a servicing orphan's attendee_answers are swept by the purge", async () => {
+  it("an unlinked servicing event keeps its attendee_answers during orphan purge", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
-    // Attach an answer so the sweep has something to delete.
-    const { getDb: db } = await import("#db/client.ts");
-    await db().execute(
+    await getDb().execute(
       sql`INSERT INTO attendee_answers (attendee_id, question_id, answer_id) VALUES (${id}, ${1}, ${1})`,
     );
     expect(await childRowCount("attendee_answers", id)).toBe(1);
     await purgeOrphanedAttendees(nowIso());
-    expect(await childRowCount("attendee_answers", id)).toBe(0);
+    expect(await childRowCount("attendee_answers", id)).toBe(1);
   });
 
-  it("a servicing orphan's system_notes are swept with the attendee", async () => {
+  it("an unlinked servicing event keeps its system_notes during orphan purge", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
-    await createSystemNote(attendeeNotes(id), "swept with the attendee");
+    await createSystemNote(attendeeNotes(id), "stays with servicing event");
     expect(await noteCount(id)).toBe(1);
     await purgeOrphanedAttendees(nowIso());
-    // A note is a dependent row, so the shared purge clears it.
-    expect(await noteCount(id)).toBe(0);
+    expect(await noteCount(id)).toBe(1);
   });
 
-  it("the purge sweeps both a servicing orphan and an attendee orphan in one batch", async () => {
-    // Mixed-kind sweep: the purge is kind-agnostic and removes both.
+  it("the purge sweeps customer orphans while preserving unlinked servicing events", async () => {
     const { id: servicingId } = await createServicingHold();
     await orphanServicingEvent(servicingId);
     const { createRealAttendee } = await import("#test-utils/servicing.ts");
@@ -93,19 +79,13 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     await getDb().execute(
       sql`UPDATE attendees SET created = ${daysAgoIso(30)} WHERE id = ${real.id}`,
     );
-    expect(
-      await countPurgeableOrphanedAttendees(nowIso()),
-    ).toBeGreaterThanOrEqual(2);
-    await purgeOrphanedAttendees(nowIso());
-    expect(await attendeeExists(servicingId)).toBe(false);
+    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(1);
+    expect(await purgeOrphanedAttendees(nowIso())).toBe(1);
+    expect(await attendeeExists(servicingId)).toBe(true);
     expect(await attendeeExists(real.id)).toBe(false);
   });
 
-  it("a cost-bearing servicing event purged as an orphan leaves its cost legs as history", async () => {
-    // The transfers ledger is append-only history — the purge never touches
-    // it. A cost-bearing servicing event's `service_cost` legs remain in the
-    // table as orphaned history, the same way sale legs for a deleted listing
-    // remain. The ledger UI shows "Deleted listing" for the unresolved account.
+  it("a cost-bearing unlinked servicing event and its cost legs survive orphan purge", async () => {
     const { id, listing } = await createServicingHold();
     await recordServiceCost({
       amount: 9000,
@@ -121,8 +101,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(legsBefore.length).toBe(1);
     await orphanServicingEvent(id);
     await purgeOrphanedAttendees(nowIso());
-    // The attendee row is gone, but the cost legs are untouched — they're
-    // orphaned history in the append-only ledger.
+    expect(await attendeeExists(id)).toBe(true);
     const legsAfter = (await allTransfers()).filter(
       (t) => t.kind === "service_cost",
     );
@@ -130,14 +109,13 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     expect(legsAfter[0]!.amount).toBe(9000);
   });
 
-  it("deactivating a listing does NOT orphan its servicing event (only deletion does)", async () => {
+  it("deactivating a listing does NOT orphan its servicing event", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "L" });
     const { id } = await createServicingHold({ listing: { name: "L" } });
     const { deactivateTestListing } = await import(
       "#test-utils/db-helpers/listings.ts"
     );
     await deactivateTestListing(listing.id);
-    // The listing still exists (just inactive); the attendee is not an orphan.
     expect(await attendeeExists(id)).toBe(true);
     expect(await childRowCount("listing_attendees", id)).toBe(1);
     expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);

@@ -47,9 +47,22 @@ describeWithEnv(
       );
     });
 
-    it("zero bookings is rejected (NO_LINES_ERROR)", async () => {
+    it("zero bookings creates an unlinked service event and rejects an invalid date", async () => {
+      const event = await createTestServicingEvent({
+        bookings: [],
+        date: "2099-07-01",
+        name: "Van MOT",
+      });
+      expect(event.bookings).toEqual([]);
+      expect(event.date).toBe("2099-07-01");
+
       await expectRejects(
-        createTestServicingEvent({ bookings: [], name: "Boiler Service" }),
+        createTestServicingEvent({
+          bookings: [],
+          date: "2099-99-99",
+          name: "Bad Date",
+        }),
+        /YYYY-MM-DD/,
       );
     });
 

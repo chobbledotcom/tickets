@@ -47,3 +47,16 @@ Feature: An organiser holds and costs a service event
       Given an organiser has created a Boiler Service hold on Room A
       When the organiser records a cost of 90.00 for Boiler Service
       Then the service event page shows the recorded cost
+
+  @rule:servicing.other-business-cost
+  Rule: A service event can record an other business cost without a listing
+    Running costs that do not belong to a single listing can be saved on a
+    service event with no held listings and appear on the Money page under
+    Other business costs.
+
+    @case:servicing.record-other-business-cost
+    Scenario: The organiser records an other business cost for Van MOT
+      When the organiser creates a Van MOT service event with no listing
+      And the organiser records an other business cost of 55.00 for Van MOT
+      Then the service event page shows the other business cost
+      And the Money page shows Van MOT under Other business costs

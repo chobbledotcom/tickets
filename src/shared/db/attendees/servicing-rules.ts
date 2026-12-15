@@ -4,6 +4,11 @@
  * events.
  */
 
+import {
+  BUSINESS_COST,
+  businessCostAccount,
+  costAccount,
+} from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import type {
   AttendeeInput,
@@ -22,11 +27,14 @@ import type {
 } from "#db/attendees/servicing.ts";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
+import type { AccountRef } from "#shared/ledger/types.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { isIsoDate } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 
 const NAME_REQUIRED = "name is required";
 const INVALID_BOOKINGS = "servicing event must hold at least one capacity slot";
+const INVALID_DATE = "service date must be YYYY-MM-DD";
 
 const hasNonPositiveQuantity = (booking: ListingBooking): boolean =>
   (booking.quantity ?? 1) <= 0;
@@ -37,31 +45,50 @@ const validatedServicingName = (name: string): string => {
   return trimmed;
 };
 
-const requireServicingBookings = (
-  bookings: ListingBooking[],
-  positiveQuantities: boolean,
-): void => {
-  if (bookings.length === 0) {
+/** Validate a service event create or edit input and return its trimmed name.
+ *  Empty bookings are allowed for unlinked service events, while every listed
+ *  booking must request a positive quantity. */
+export const assertServicingInput = (input: ServicingEventInput): string => {
+  const name = validatedServicingName(input.name);
+  if (input.bookings.some(hasNonPositiveQuantity)) {
     throw new Error(INVALID_BOOKINGS);
   }
-  if (positiveQuantities && bookings.some(hasNonPositiveQuantity)) {
-    throw new Error(INVALID_BOOKINGS);
+  if (
+    input.date !== undefined &&
+    input.date !== null &&
+    !isIsoDate(input.date)
+  ) {
+    throw new Error(INVALID_DATE);
   }
+  return name;
 };
 
-const servicingInputAsserter =
-  (positiveQuantities: boolean) =>
-  (input: ServicingEventInput): string => {
-    const name = validatedServicingName(input.name);
-    requireServicingBookings(input.bookings, positiveQuantities);
-    return name;
-  };
+/** Optional YYYY-MM-DD stored on `attendees.service_date`. Linked events keep
+ *  their date on `listing_attendees.start_at`, so only unlinked events store a
+ *  row-level service date. */
+export const resolvedServiceDate = (
+  input: Pick<ServicingEventInput, "bookings" | "date">,
+): string | null => (input.bookings.length === 0 ? (input.date ?? null) : null);
 
-/** Validate a create input for a service event and return its trimmed name. */
-export const assertServicingInput = servicingInputAsserter(true);
+/** The ledger target of a service cost: either a held listing's `cost:L`
+ *  account or the service event's own `business_cost:S` account. */
+export type ServiceCostTarget =
+  | { kind: "business"; servicingId: number }
+  | { kind: "listing"; listingId: number };
 
-/** Validate an edit input for a service event and return its trimmed name. */
-export const assertServicingEditInput = servicingInputAsserter(false);
+/** Map a service-cost write input onto its ledger target. */
+export const costTargetForInput = (
+  input: Pick<RecordServiceCostInput, "listingId" | "servicingId">,
+): ServiceCostTarget =>
+  input.listingId === null
+    ? { kind: "business", servicingId: input.servicingId }
+    : { kind: "listing", listingId: input.listingId };
+
+/** Ledger account backing a service-cost target. */
+export const costAccountForTarget = (target: ServiceCostTarget): AccountRef =>
+  target.kind === "business"
+    ? businessCostAccount(target.servicingId)
+    : costAccount(target.listingId);
 
 /** Format a capacity refusal message for a service event save. */
 export const formatServicingCapacityError = attendeeFailureFormatter({
@@ -84,6 +111,7 @@ export const normalizedCreateInput = (
   name,
   paymentId: "",
   remainingBalance: 0,
+  serviceDate: resolvedServiceDate(input),
   statusId: null,
 });
 
@@ -183,6 +211,7 @@ export const buildDuplicateServicingInput = (
   event: ServicingEvent,
 ): ServicingEventInput => ({
   bookings: event.bookings,
+  date: event.date,
   name: event.name,
 });
 
@@ -191,7 +220,7 @@ export const costReferenceParts = (input: RecordServiceCostInput) =>
   [
     KIND.serviceCost,
     input.reference ?? input.servicingId,
-    input.listingId,
+    input.listingId ?? BUSINESS_COST,
     input.occurredAt,
     input.amount,
   ] as const;

@@ -18,12 +18,13 @@ import {
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
-import { identity, map, mapById, unique } from "#fp";
+import { identity, mapById, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   buildServicingFieldSchema,
   normalizeServicingForSave,
+  parseCostTarget,
   parseServicingForm,
 } from "#routes/admin/servicing/form-model.ts";
 import {
@@ -61,7 +62,6 @@ import {
 } from "#shared/order-select.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 
 const createPrefillFromRequest = (request: Request): ServicingPrefill => {
@@ -98,7 +98,7 @@ const loadEditPage = async (
     event,
   );
   const costListingNames = await listingNamesByIds(
-    unique(map((cost: ServicingCostRecord) => cost.listingId)(costs)),
+    unique(mapNotNullish((cost: ServicingCostRecord) => cost.listingId)(costs)),
   );
   return renderServicingPage({
     costListingNames,
@@ -156,8 +156,8 @@ const handleCostPost = async (
 ): Promise<Response | null> => {
   if (!form.has("amount")) return null;
   const amount = parsePositiveMinorUnits(form.getString("amount"));
-  const listingId = parsePositiveInt(form.getString("targetListingId"));
-  if (amount === null || listingId === null) {
+  const target = parseCostTarget(form.getString("targetListingId"));
+  if (amount === null || target === null) {
     return adminRedirect(
       "servicingEdit",
       { id },
@@ -165,7 +165,8 @@ const handleCostPost = async (
       false,
     );
   }
-  if (!(await servicingHoldsListing(id, listingId))) {
+  const listingId = target.kind === "listing" ? target.listingId : null;
+  if (listingId !== null && !(await servicingHoldsListing(id, listingId))) {
     return adminRedirect(
       "servicingEdit",
       { id },
@@ -173,7 +174,7 @@ const handleCostPost = async (
       false,
     );
   }
-  const serviceDate = event.bookings[0]?.date;
+  const serviceDate = event.bookings[0]?.date ?? event.date;
   const occurredAt = serviceDate ? `${serviceDate}T00:00:00.000Z` : nowIso();
   try {
     await recordServiceCost({

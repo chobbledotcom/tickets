@@ -28,6 +28,7 @@ const ANNUAL_INSPECTION = "Annual Inspection";
 const STUDIO_LISTING = "Ceramics Studio Sessions";
 const STUDIO_HOLD = "Studio floor treatment";
 const STUDIO_HOLD_DATE = "2099-07-06";
+const VAN_MOT = "Van MOT";
 
 const createHoldViaProduction = async (
   world: TicketsWorld,
@@ -161,6 +162,48 @@ When(
   },
 );
 
+When(
+  "the organiser creates a Van MOT service event with no listing",
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = await submitRenderedAdminForm(
+      this,
+      "/admin/servicing/new",
+      "Create service event",
+      {
+        name: VAN_MOT,
+        startDate: STUDIO_HOLD_DATE,
+      },
+    );
+    const match = browser.currentUrl.match(/^\/admin\/servicing\/(\d+)$/);
+    if (!match) {
+      throw new Error(
+        "Creating the unlinked service event did not open its edit page",
+      );
+    }
+    this.servicingEventId = Number(
+      requiredWorldValue(match[1], "service event id"),
+    );
+  },
+);
+
+When(
+  "the organiser records an other business cost of 55.00 for Van MOT",
+  async function (this: TicketsWorld): Promise<void> {
+    const id = requiredWorldValue(this.servicingEventId, "service event id");
+    const browser = await submitRenderedAdminForm(
+      this,
+      `/admin/servicing/${id}`,
+      "Record service event cost",
+      {
+        amount: "55.00",
+        memo: "MOT test fee",
+        targetListingId: "business_cost",
+      },
+    );
+    expect(browser.currentUrl).toBe(`/admin/servicing/${id}`);
+  },
+);
+
 Then(
   "the admin dashboard shows the Studio floor treatment hold",
   async function (this: TicketsWorld): Promise<void> {
@@ -213,5 +256,28 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     const listingId = requiredWorldValue(this.holdListingId, "hold listing id");
     expect(await getListingRemainingForRange(listingId, "2099-07-01")).toBe(1);
+  },
+);
+
+Then(
+  "the service event page shows the other business cost",
+  async function (this: TicketsWorld): Promise<void> {
+    const id = requiredWorldValue(this.servicingEventId, "service event id");
+    const body = await renderAdminPage(`/admin/servicing/${id}`);
+    expectIncludesAll(body, ["Other business cost", ">£55<", "MOT test fee"]);
+  },
+);
+
+Then(
+  "the Money page shows Van MOT under Other business costs",
+  async function (this: TicketsWorld): Promise<void> {
+    const id = requiredWorldValue(this.servicingEventId, "service event id");
+    const body = await renderAdminPage("/admin/ledger?scope=business_cost");
+    expectIncludesAll(body, [
+      "Other business costs",
+      `href="/admin/servicing/${id}"`,
+      VAN_MOT,
+      "−£55",
+    ]);
   },
 );
