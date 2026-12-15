@@ -18,22 +18,40 @@ import {
   parseAstRuleName,
 } from "./rules.ts";
 
+type WalkCache = Map<Collector, Map<string, string[]>>;
+
 /** Collect files for `(collect, root)` once per run so rules sharing a tree
  * and collector reuse the same directory walk. */
-const makeCachedCollector = () => {
-  const cache = new Map<Collector, Map<string, string[]>>();
-  return async (collect: Collector, root: string): Promise<string[]> => {
-    const existing = cache.get(collect);
-    const byRoot = existing ?? new Map<string, string[]>();
-    // single-assignment-ignore: caches directory walks by collector across rules
-    if (existing === undefined) cache.set(collect, byRoot);
-    const cached = byRoot.get(root);
-    if (cached !== undefined) return cached;
-    const files = await collect(root);
-    // single-assignment-ignore: caches directory walks by root across rules
-    byRoot.set(root, files);
-    return files;
-  };
+const collectCached = async (
+  cache: WalkCache,
+  collect: Collector,
+  root: string,
+): Promise<string[]> => {
+  const existing = cache.get(collect);
+  const byRoot = existing ?? new Map<string, string[]>();
+  // single-assignment-ignore: caches directory walks by collector across rules
+  if (existing === undefined) cache.set(collect, byRoot);
+  const cached = byRoot.get(root);
+  if (cached !== undefined) return cached;
+  const files = await collect(root);
+  // single-assignment-ignore: caches directory walks by root across rules
+  byRoot.set(root, files);
+  return files;
+};
+
+/** Collect every file a rule scans across its configured roots. */
+const collectRoots = async (
+  cache: WalkCache,
+  collect: Collector,
+  roots: readonly string[],
+): Promise<string[]> => {
+  const gathered: string[] = [];
+  for (const root of roots) {
+    const files = await collectCached(cache, collect, root);
+    // single-assignment-ignore: appends collected paths for one rule
+    gathered.push(...files);
+  }
+  return gathered;
 };
 
 /** Gather per-rule file membership and the sorted union of every file to read. */
@@ -44,17 +62,13 @@ const collectRuleFiles = async (
   allFiles: string[];
   filesByRule: ReadonlyMap<AstRuleName, ReadonlySet<string>>;
 }> => {
-  const collectRoot = makeCachedCollector();
+  const cache: WalkCache = new Map();
   const filesByRule = new Map<AstRuleName, ReadonlySet<string>>();
   const allFiles = new Set<string>();
   for (const name of names) {
     const rule = AST_RULES[name];
-    const gathered = await Promise.all(
-      (rootsOverride ?? rule.roots).map((root) =>
-        collectRoot(rule.collect, root),
-      ),
-    );
-    const files = gathered.flat();
+    const roots = rootsOverride ?? rule.roots;
+    const files = await collectRoots(cache, rule.collect, roots);
     // single-assignment-ignore: records per-rule file membership for single pass
     filesByRule.set(name, new Set(files));
     for (const file of files) {

@@ -33,10 +33,7 @@ describe("the per-file check registry runner", () => {
     Deno.writeTextFileSync(full, content);
   };
 
-  const runCli = async (
-    arg: string | undefined,
-    rootsOverride: readonly string[] | undefined = [dir.path],
-  ) => {
+  const runCli = async (arg: string | undefined, useDefaultRoots = false) => {
     const out: string[] = [];
     const errors: string[] = [];
     const code = await runAstCheckCli(
@@ -45,7 +42,7 @@ describe("the per-file check registry runner", () => {
         log: (line: string) => out.push(line),
         logError: (line: string) => errors.push(line),
       },
-      rootsOverride,
+      useDefaultRoots ? undefined : [dir.path],
     );
     return { code, errors, out };
   };
@@ -257,8 +254,9 @@ describe("the per-file check registry runner", () => {
     });
 
     it("uses each rule's default roots when no override is passed", async () => {
-      const result = await runCli("presence-assertions", undefined);
+      const result = await runCli("presence-assertions", true);
       expect(result.code).toBe(0);
+      expect(result.errors).toEqual([]);
       assertArrayIncludes(result.out, [
         "No test file holds a presence-only assertion.",
       ]);
