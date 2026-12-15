@@ -1,20 +1,19 @@
 /**
- * The update-mode CLI the deploy workflows call around every site code
- * update:
+ * The deploy workflows call the update-mode CLI twice per site:
  *
- *   begin <script-id> <site-url>  set UPDATE_IN_PROGRESS, then check the
- *                                 site at 10, 30, and 60 seconds until it
- *                                 serves its update page
- *   end <script-id> <site-url>    wait until the new build serves, then
- *                                 remove UPDATE_IN_PROGRESS
+ *   begin <script-id> <site-url>
+ *     Check the cache policy, set UPDATE_IN_PROGRESS and check the site
+ *     at 10, 30 and 60 seconds until it serves its update page.
+ *   end <script-id> <site-url> <build-tag>
+ *     Wait for the new build, apply the cache policy and remove the flag.
  *
  * `begin` runs before the code upload, `end` after it. The checks are
  * single hits, and the gaps between them stay quiet: the gap lets the old
  * app stop serving and the flag set, where immediate repeated checking
  * kept the old app online and raced the propagation. A begin run-out
  * removes UPDATE_IN_PROGRESS again, so the site accepts writes, and the
- * error says to re-run the deploy. Any other failure leaves
- * UPDATE_IN_PROGRESS set: a site stuck read-only is safer than a
+ * error says to re-run the deploy. Any other failure after the flag is
+ * set leaves it in place: a site stuck read-only is safer than a
  * half-migrated one, and a re-run of the same update lifts the flag on
  * success. The operator can also remove the variable by hand in the Bunny
  * dashboard (script -> Env Configuration -> Environment Secrets).
@@ -64,8 +63,7 @@ type ScopedIo = UpdateModeIo &
 const secretsEndpoint = (io: ScopedIo): string =>
   `/compute/script/${encodeURIComponent(io.scriptId)}/secrets`;
 
-/** Upsert the update flag. An empty value lifts update mode only on hosts
- * with no secret delete; this CLI deletes properly in `end`. */
+/** Set the update flag. The end command deletes the secret. */
 const upsertUpdateSecret = async (
   io: ScopedIo,
   value: string,

@@ -24,8 +24,8 @@ This is the recommended way to deploy it. Fork the repo, connect it to Bunny,
 and deploy via GitHub Actions - you can pull in upstream changes and push your
 own customisations on your own schedule.
 
-**Before you deploy to an existing site**, [check its cache policy](#apply-the-policy-to-an-existing-site).
-If Bunny forces HTML into the cache, disable the cache and clear old entries first.
+The [deploy workflows](#cache-policy-on-site-upgrades) check and apply the cache policy on each upgrade.
+If Bunny forces HTML into the cache, [disable the override and clear old entries](#check-or-repair-a-site-manually) first.
 
 1. **Fork or clone** this repository
 2. **Create a Bunny Database** in the
@@ -81,14 +81,15 @@ the site stays in update mode. Fix the cause and repeat the deploy.
 Set `BUNNY_ACCESS_KEY` for the site's Bunny account in `.env` or the environment.
 Do not put the key on the command line.
 
-1. Before you deploy, run `deno task cache:site <script-id>`. This dry run makes no changes.
+1. Run `deno task cache:site <script-id>`. This dry run makes no changes.
 2. Check the reported hostname and pull zone ID against the site in Bunny.
 3. If the zone forces HTML into the cache, set **Cache expiration time** to **Override: do not cache**.
    Check for **Edge Rules** that force a lifetime for HTML, even with Smart Cache on.
    Disable those overrides. [Clear old cache entries](https://bunny.net/docs/cdn/purge-cache) and wait for the purge to finish.
    Repeat the dry run.
-4. After the dry run succeeds, deploy the build that sends public page ETags.
-5. Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
+4. If a workflow stopped, repeat the deploy. The workflow applies the policy for you.
+5. For a manual repair, first confirm that the site serves the build with public page ETags.
+   Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
 
 The command installs rules that bypass private requests before it enables HTML caching.
 It does not change the database, upload code, or purge a cache.
