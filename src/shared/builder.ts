@@ -186,11 +186,11 @@ const getBuildCode = async (
   if (input.code !== undefined) return { code: input.code, ok: true };
 
   return tryStep("Failed to fetch release", async () => {
-    const release = await fetchLatestRelease();
-    if (!release.assetUrl) {
+    const assetUrl = await fetchLatestRelease();
+    if (!assetUrl) {
       return { error: "No release asset found on GitHub", ok: false as const };
     }
-    const assetResponse = await dryRunOrFetchText(release.assetUrl, () => ({}));
+    const assetResponse = await dryRunOrFetchText(assetUrl, () => ({}));
     if (!assetResponse.ok) {
       return {
         error: `Failed to download release: ${assetResponse.status}`,

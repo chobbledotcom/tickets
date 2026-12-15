@@ -66,8 +66,10 @@ const loggedIn = async (): Promise<App> => {
 };
 
 describeWithEnv("a record that does not exist", { db: true }, () => {
-  it("covers every record route that the surface declares", () => {
-    expect(recordRoutes).toHaveLength(202);
+  it("keeps maintenance actions but not upgrades on built sites", () => {
+    const paths = recordRoutes.map((route) => route.pattern);
+    expect(paths).toContain("/admin/built-sites/:id/provision-scheduler");
+    expect(paths).not.toContain("/admin/built-sites/:id/update");
   });
 
   it("every record page answers 404", async () => {

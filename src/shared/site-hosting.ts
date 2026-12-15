@@ -9,6 +9,7 @@ import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { denoHostingProvider } from "#shared/deno-deploy-api.ts";
 import { getEnv } from "#shared/env.ts";
 import type { HostingProviderApi } from "#shared/provider-types.ts";
+import { errorResult, type Failure } from "#shared/result.ts";
 
 const HOSTING_PROVIDERS: Record<HostingProvider, HostingProviderApi> = {
   bunny: bunnyHostingProvider,
@@ -19,11 +20,6 @@ export const resolveHostingProvider = (
   provider: HostingProvider,
 ): HostingProviderApi => HOSTING_PROVIDERS[provider];
 
-/** The result of {@link siteHostingAccess}: the hosting id on success. */
-export type SiteHostingAccess =
-  | { ok: true; hostingId: string }
-  | { ok: false; error: string };
-
 /**
  * A built site can only be reached on its hosting provider when it has a
  * hosting ID and the host holds the provider's API key. `blocked` finishes
@@ -32,16 +28,15 @@ export type SiteHostingAccess =
 export const siteHostingAccess = (
   site: { hostingId: string; hostingProvider: HostingProvider },
   blocked: string,
-): SiteHostingAccess => {
+): { ok: true; hostingId: string } | Failure => {
   if (!site.hostingId) {
-    return { error: `This site has no hosting ID, so ${blocked}.`, ok: false };
+    return errorResult(`This site has no hosting ID, so ${blocked}.`);
   }
   const { configEnvVar } = resolveHostingProvider(site.hostingProvider);
   if (!getEnv(configEnvVar)) {
-    return {
-      error: `${configEnvVar} is not configured on this host, so ${blocked}.`,
-      ok: false,
-    };
+    return errorResult(
+      `${configEnvVar} is not configured on this host, so ${blocked}.`,
+    );
   }
   return { hostingId: site.hostingId, ok: true };
 };

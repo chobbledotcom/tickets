@@ -2,7 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
-import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
+import type { InputField } from "#shared/forms/field.ts";
+import type { SingleSettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -58,12 +59,10 @@ describe("settingsForm", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.businessEmail, { businessEmail: undefined }),
     );
+    const input = html.match(/<input[^>]*name="businessEmail"[^>]*>/)?.[0];
 
-    expectIncludesAll(html, [
-      'name="businessEmail"',
-      // The input itself must carry the empty value, not the empty csrf field.
-      'type="email" value=""',
-    ]);
+    assertStringIncludes(input ?? "", 'type="email"');
+    assert(!(input ?? "").includes("value="));
   });
 
   it("keeps a number written in the state as it was written", () => {
@@ -245,87 +244,50 @@ describe("settingsForm multi-field forms", () => {
       }),
     );
 
+    const secret = html.match(
+      /<input[^>]*name="addressLookupApiKey"[^>]*>/,
+    )?.[0];
     assert(!html.includes(MASK_SENTINEL));
+    assert(!(secret ?? "").includes("value="));
     assertStringIncludes(html, '<option selected value="none">');
   });
 });
 
-/** A text-form probe: businessEmail's identity with schema options layered on
- *  top, standing in for definitions that use the newer schema options. The
- *  registry locks each definition to its literal values, so probes need a
- *  cast. */
-type TextSettingsForm = Extract<SettingsFormConfig, { kind: "text" }>;
-type TextCopyOverrides = {
-  [K in keyof TextSettingsForm["copy"]]?:
-    | TextSettingsForm["copy"][K]
-    | undefined;
-};
-
+/** A single-field probe: businessEmail's identity with field or copy overrides. */
 const textProbe = (
-  extras: Partial<Omit<TextSettingsForm, "copy" | "kind" | "stateField">>,
-  copyExtras: TextCopyOverrides = {},
-): TextSettingsForm & { readonly stateField: "businessEmail" } => {
+  fieldExtras: Partial<InputField> = {},
+  copyExtras: Partial<SingleSettingsFormConfig["copy"]> = {},
+): SingleSettingsFormConfig & { readonly stateField: "businessEmail" } => {
   const base = SETTINGS_FORMS.businessEmail;
-  const copy = Object.fromEntries(
-    Object.entries({ ...base.copy, ...copyExtras }).filter(
-      ([, value]) => value !== undefined,
-    ),
-  ) as TextSettingsForm["copy"];
   return {
     ...base,
-    ...extras,
-    copy,
+    copy: { ...base.copy, ...copyExtras },
+    field: () => ({ ...base.field(), ...fieldExtras }),
   };
 };
 
 describe("settingsForm schema options", () => {
-  it("renders no placeholder when the copy declares none", () => {
+  it("builds footer text at render time", () => {
     const html = String(
       settingsForm(
-        textProbe(
-          {},
-          { placeholderKey: undefined, placeholderText: undefined },
-        ),
+        textProbe({}, { footerText: () => "Built footer note" }),
         state,
       ),
     );
 
-    assertStringIncludes(html, 'name="businessEmail"');
-    assert(!html.includes("placeholder"));
-  });
-
-  it("builds placeholder and footer text at render time", () => {
-    const html = String(
-      settingsForm(
-        textProbe(
-          {},
-          {
-            footerKey: undefined,
-            footerText: () => "Built footer note",
-            placeholderKey: undefined,
-            placeholderText: () => "Built placeholder",
-          },
-        ),
-        state,
-      ),
-    );
-
-    expectIncludesAll(html, [
-      'placeholder="Built placeholder"',
-      "<p><small>Built footer note</small></p>",
-    ]);
+    assertStringIncludes(html, "<p><small>Built footer note</small></p>");
   });
 
   it("forwards number input constraints to the field", () => {
     const html = String(
       settingsForm(
         textProbe({
-          inputType: "number",
           max: 10,
           min: 0,
           minlength: 2,
           required: true,
           step: "0.1",
+          type: "number",
         }),
         state,
       ),
@@ -359,8 +321,8 @@ describe("settingsForm schema options", () => {
     assert(!html.includes(`<p>${description}</p>`));
   });
 
-  it("shows the placeholder as the value when nothing is saved yet", () => {
-    const probe = textProbe({ valueFallback: "placeholder" });
+  it("shows the field defaultValue when nothing is saved yet", () => {
+    const probe = textProbe({ defaultValue: "contact@example.com" });
     const empty = String(settingsForm(probe, { businessEmail: "" }));
     const saved = String(settingsForm(probe, state));
 

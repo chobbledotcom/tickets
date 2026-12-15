@@ -798,9 +798,10 @@ payload cap (the server limit behind Bunny's databases). Backups run
 **out-of-band**, not inside the migration: a full dump of a ~31-table schema
 cannot fit alongside a migration within one edge request's
 [50-subrequest budget](https://docs.bunny.net/scripting/limits), so migrations
-just migrate, and a backup is taken by GitHub Actions (or `deno task backup`)
-beforehand. To enforce that, **`/admin/update` and the per-site update button
-refuse to deploy unless a backup of that database was taken in the last hour.**
+only migrate. Use GitHub Actions or `deno task backup` before an upgrade.
+
+Use the deploy workflows below to upgrade Bunny sites. For Deno Deploy, use
+your external deployment process. The admin pages do not install releases.
 
 Restores run out of band because realistic imports exceed Bunny's per-request
 subrequest limit. Put the target database's `DB_URL`, `DB_TOKEN`, and

@@ -1,10 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import {
-  SecretsPanel,
-  UpdatePanel,
-} from "#templates/admin/built-sites/panels.tsx";
+import { SecretsPanel } from "#templates/admin/built-sites/panels.tsx";
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import {
   adminBuiltSiteDeletePage,
@@ -405,67 +402,6 @@ describe("built-site templates", () => {
     it("notes when the secrets view is unavailable", () => {
       const html = String(SecretsPanel({ site }));
       assertStringIncludes(html, "Secrets status is unavailable");
-    });
-  });
-
-  describe("UpdatePanel", () => {
-    const site = testBuiltSite({ id: 42, name: "Panel Site" });
-    const baseState = {
-      hasHostingId: true,
-      latestVersion: "v2099-01-01-120000",
-      latestVersionName: "2099-01-01 - Big Update",
-      providerConfigured: true,
-      siteVersionError: null as string | null,
-      siteVersionLabel: "Thu, 01 Jan 2026 00:00:00 UTC" as string | null,
-      updateAvailable: true,
-      upToDate: false,
-    };
-    const render = (overrides: Partial<typeof baseState> = {}): string =>
-      String(UpdatePanel({ site, state: { ...baseState, ...overrides } }));
-
-    it("shows the version, latest release, and an update button when behind", () => {
-      const html = render();
-      expectIncludesAll(html, [
-        "Thu, 01 Jan 2026 00:00:00 UTC",
-        "2099-01-01 - Big Update (v2099-01-01-120000)",
-        "An update is available",
-        "/admin/built-sites/42/update",
-        "Update this site",
-      ]);
-    });
-
-    it("shows up to date when the site is on the latest release", () => {
-      const html = render({ updateAvailable: false, upToDate: true });
-      assertStringIncludes(html, "on the latest known release");
-    });
-
-    it("shows unknown when no database keys are stored", () => {
-      const html = render({ siteVersionLabel: null, updateAvailable: false });
-      assertStringIncludes(html, "no read-only database credentials");
-    });
-
-    it("shows the read error when the site database is unreachable", () => {
-      const html = render({
-        siteVersionError: "connection refused",
-        siteVersionLabel: null,
-        updateAvailable: false,
-      });
-      assertStringIncludes(html, "connection refused");
-    });
-
-    it("notes when the host has not checked for a release yet", () => {
-      const html = render({ latestVersion: "", updateAvailable: false });
-      assertStringIncludes(html, "None checked yet");
-    });
-
-    it("explains when automatic update is unavailable", () => {
-      const html = render({
-        providerConfigured: false,
-        updateAvailable: false,
-        upToDate: false,
-      });
-      assertStringIncludes(html, "Automatic update needs the provider API key");
-      assert(!html.includes("Update this site"));
     });
   });
 });

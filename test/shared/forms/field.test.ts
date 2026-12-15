@@ -4,6 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  definedProperties,
   effectiveMaxLength,
   requireCheckboxOptions,
   requireChoiceOptions,
@@ -147,5 +148,13 @@ describe("effectiveMaxLength", () => {
     expect(
       effectiveMaxLength({ label: "Qty", name: "qty", type: "number" }),
     ).toBe(undefined);
+  });
+});
+
+describe("definedProperties", () => {
+  it("omits undefined values and preserves defined ones including zero and false", () => {
+    expect(
+      definedProperties({ max: undefined, min: 0, required: false }),
+    ).toEqual({ min: 0, required: false });
   });
 });

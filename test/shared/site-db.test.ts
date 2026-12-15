@@ -3,44 +3,12 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
-import {
-  hasSiteDbCredentials,
-  readSiteSetting,
-  siteDbApi,
-  withSiteDb,
-} from "#shared/site-db.ts";
+import { siteDbApi, withSiteDb } from "#shared/site-db.ts";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
-
-/** Build an in-memory libsql client seeded with a settings table. */
-const seededClient = async (rows: [string, string][]): Promise<Client> => {
-  const client = createClient({ url: ":memory:" });
-  await client.execute(
-    sql`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`,
-  );
-  for (const [key, value] of rows) {
-    await client.execute(
-      sql`INSERT INTO settings (key, value) VALUES (${key}, ${value})`,
-    );
-  }
-  return client;
-};
-
-describe("hasSiteDbCredentials", () => {
-  it("true only when both URL and token are present", () => {
-    expect(hasSiteDbCredentials({ dbToken: "t", dbUrl: "libsql://u" })).toBe(
-      true,
-    );
-    expect(hasSiteDbCredentials({ dbToken: "", dbUrl: "libsql://u" })).toBe(
-      false,
-    );
-    expect(hasSiteDbCredentials({ dbToken: "t", dbUrl: "" })).toBe(false);
-    expect(hasSiteDbCredentials({ dbToken: "", dbUrl: "" })).toBe(false);
-  });
-});
 
 describe("withSiteDb", () => {
   it("returns an error without ever connecting when URL is empty", async () => {
@@ -66,7 +34,7 @@ describe("withSiteDb", () => {
   });
 
   it("closes the client after a successful read", async () => {
-    const client = await seededClient([]);
+    const client = createClient({ url: ":memory:" });
     let closes = 0;
     const close = client.close.bind(client);
     const closeStub = stub(client, "close", () => {
@@ -88,14 +56,12 @@ describe("withSiteDb", () => {
   });
 });
 
-describe("readSiteSetting", () => {
+describe("child site queries", () => {
   let client: Client;
   let createStub: Stub;
 
-  beforeEach(async () => {
-    client = await seededClient([
-      ["current_script_version", "2026-06-19T12:00:00Z"],
-    ]);
+  beforeEach(() => {
+    client = createClient({ url: ":memory:" });
     createStub = stub(siteDbApi, "createClient", () => client);
   });
 
@@ -104,20 +70,14 @@ describe("readSiteSetting", () => {
     client.close();
   });
 
-  it("returns the stored value for a present key", async () => {
-    const result = await readSiteSetting(
-      { dbToken: "t", dbUrl: "libsql://u" },
-      "current_script_version",
+  const read = () =>
+    withSiteDb({ dbToken: "ro-token", dbUrl: "libsql://site.example" }, (db) =>
+      db.execute(sql`SELECT 1`),
     );
-    expect(result).toEqual({ ok: true, value: "2026-06-19T12:00:00Z" });
-  });
 
   it("counts a child database read against the shared request budget", async () => {
     await runWithSubrequestBudget(async () => {
-      await readSiteSetting(
-        { dbToken: "t", dbUrl: "libsql://u" },
-        "current_script_version",
-      );
+      await read();
       expect(getSubrequestUsage()).toEqual({
         database: 1,
         external: 0,
@@ -128,12 +88,7 @@ describe("readSiteSetting", () => {
 
   it("names a child database read blocked by the request budget", async () => {
     const result = await runWithSubrequestBudget(() =>
-      withSubrequestAllowance({ database: 0, external: 0, total: 0 }, () =>
-        readSiteSetting(
-          { dbToken: "t", dbUrl: "libsql://u" },
-          "current_script_version",
-        ),
-      ),
+      withSubrequestAllowance({ database: 0, external: 0, total: 0 }, read),
     );
     expect(result).toEqual({
       error:
@@ -143,21 +98,10 @@ describe("readSiteSetting", () => {
   });
 
   it("connects with the site's read-only URL and token", async () => {
-    await readSiteSetting(
-      { dbToken: "ro-token", dbUrl: "libsql://site.example" },
-      "current_script_version",
-    );
+    await read();
     expect(createStub.calls[0]!.args).toEqual([
       "libsql://site.example",
       "ro-token",
     ]);
-  });
-
-  it("returns null for a missing key", async () => {
-    const result = await readSiteSetting(
-      { dbToken: "t", dbUrl: "libsql://u" },
-      "does_not_exist",
-    );
-    expect(result).toEqual({ ok: true, value: null });
   });
 });

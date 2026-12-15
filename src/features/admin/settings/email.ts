@@ -6,8 +6,6 @@
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
-  processSecretField,
-  type SecretFieldResult,
   saveSecret,
   settingsHandler,
   settingsPageRoute,
@@ -17,6 +15,10 @@ import {
   isEmailProvider,
   sendTestEmail,
 } from "#shared/email.ts";
+import {
+  processSecretField,
+  type SecretFieldResult,
+} from "#shared/forms/secret.ts";
 import { ok } from "#shared/response.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isValidEmail, parseEmail } from "#shared/validation/email.ts";

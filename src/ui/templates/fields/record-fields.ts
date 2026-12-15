@@ -4,11 +4,12 @@
 
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
-import type {
-  ChoiceField,
-  Field,
-  InputField,
-  TextareaField,
+import {
+  type ChoiceField,
+  definedProperties,
+  type Field,
+  type InputField,
+  type TextareaField,
 } from "#shared/forms/field.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
@@ -129,13 +130,13 @@ const selectBox = (
   );
   return {
     ...boxHint(field),
-    ...whenDefined("defaultValue", defaultText(field)),
-    ...whenDefined(
-      "invalidMessage",
-      field.invalidMessageKey === undefined
-        ? undefined
-        : t(field.invalidMessageKey),
-    ),
+    ...definedProperties({
+      defaultValue: defaultText(field),
+      invalidMessage:
+        field.invalidMessageKey === undefined
+          ? undefined
+          : t(field.invalidMessageKey),
+    }),
     label: t(field.label),
     name: field.key,
     options,
@@ -154,13 +155,6 @@ type TextBox<Key extends string> = InputField<Key> & {
   readonly type: (typeof BOX_TYPES)[TextKind];
 };
 
-/** One optional fact, or nothing when the field leaves it out. */
-const whenDefined = <Key extends string, Value>(
-  key: Key,
-  value: Value | undefined,
-): Partial<Record<Key, Value>> =>
-  (value === undefined ? {} : { [key]: value }) as Partial<Record<Key, Value>>;
-
 /** The text of a declared default, or nothing when the field declares none. */
 const defaultText = (field: FormField): string | undefined =>
   field.default === undefined ? undefined : String(field.default);
@@ -168,26 +162,24 @@ const defaultText = (field: FormField): string | undefined =>
 /** The facts every text box takes from its field: required unless the field
  *  declares a default, with the texts and rule the field declares. */
 const textFacts = (field: FormField & { kind: TextKind }) => ({
-  ...whenDefined("autocomplete", field.autocomplete),
   ...boxHint(field),
-  ...whenDefined("hintHtml", field.hintHtml),
-  ...whenDefined("defaultValue", defaultText(field)),
-  label: t(field.label),
   ...boxCap(field),
+  ...definedProperties({
+    autocomplete: field.autocomplete,
+    defaultValue: defaultText(field),
+    hintHtml: field.hintHtml,
+    parse: field.parse,
+    placeholder:
+      field.placeholder === undefined ? undefined : t(field.placeholder),
+    requiredMessage:
+      field.requiredMessageKey === undefined
+        ? undefined
+        : t(field.requiredMessageKey),
+    validate: field.validate,
+  }),
+  label: t(field.label),
   name: field.key,
-  ...whenDefined("parse", field.parse),
-  ...whenDefined(
-    "placeholder",
-    field.placeholder === undefined ? undefined : t(field.placeholder),
-  ),
   required: field.required ?? field.default === undefined,
-  ...whenDefined(
-    "requiredMessage",
-    field.requiredMessageKey === undefined
-      ? undefined
-      : t(field.requiredMessageKey),
-  ),
-  ...whenDefined("validate", field.validate),
   ...BOX_RULES[field.kind],
 });
 
@@ -205,8 +197,7 @@ const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
   ...wholeNumberFacts(field),
   min: field.min ?? 0,
   required: field.required ?? true,
-  ...whenDefined("parse", field.parse),
-  ...whenDefined("validate", field.validate),
+  ...definedProperties({ parse: field.parse, validate: field.validate }),
 });
 
 /** A whole-number box that can stay blank. The field gives the largest
@@ -251,7 +242,7 @@ const fieldBox = (field: FormField): FieldBox<string> => ({
   ...(OTHER_BOXES[field.kind] ?? textBox)(
     field as FormField & { kind: TextKind },
   ),
-  ...whenDefined("section", field.section),
+  ...definedProperties({ section: field.section }),
 });
 
 /** The boxes of every field, in declaration order. */

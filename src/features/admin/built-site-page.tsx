@@ -18,13 +18,11 @@ import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { loadSiteSecretsStatus } from "#shared/site-secrets.ts";
 import { loadSiteSupportMessage } from "#shared/site-support-message.ts";
-import { loadBuiltSiteUpdateState } from "#shared/site-update.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { DatabaseKeySection } from "#templates/admin/built-sites/database-key.tsx";
 import {
   MaintenancePanel,
   SecretsPanel,
-  UpdatePanel,
 } from "#templates/admin/built-sites/panels.tsx";
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import { SupportMessagePanel } from "#templates/admin/built-sites/support-message.tsx";
@@ -40,7 +38,7 @@ const renewalTab = panelTab<BuiltSite>(
 );
 
 /** A tab whose panel loads its own data: the read-then-render shape the
- * Secrets, Update, Maintenance, and Support message tabs share. */
+ * Secrets, Maintenance, and Support message tabs share. */
 const loadedPanelTab = <Data,>(
   slug: string,
   labelKey: string,
@@ -61,13 +59,6 @@ const secretsTab = loadedPanelTab(
       <DatabaseKeySection site={site} />
     </>
   ),
-);
-
-const updateTab = loadedPanelTab(
-  "update",
-  "built_sites.update_title",
-  loadBuiltSiteUpdateState,
-  (site, state) => <UpdatePanel site={site} state={state} />,
 );
 
 const maintenanceTab = loadedPanelTab(
@@ -166,13 +157,7 @@ export const builtSitePage: EditEntityPage<BuiltSite> = recordPanelPage(
   (site, submitted) => <BuiltSiteEditPanel site={site} {...submitted} />,
   {
     deleteLabelKey: "built_sites.delete_this_site",
-    extraTabs: [
-      renewalTab,
-      maintenanceTab,
-      secretsTab,
-      updateTab,
-      supportMessageTab,
-    ],
+    extraTabs: [renewalTab, maintenanceTab, secretsTab, supportMessageTab],
     guide: true,
     titleNav: builtSitePagerNav,
   },

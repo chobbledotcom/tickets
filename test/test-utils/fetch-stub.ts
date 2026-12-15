@@ -114,16 +114,8 @@ export const MOCK_RELEASE = {
   tag_name: "v2099-01-01-120000",
 } as const;
 
-export const stubReleaseFetch = (
-  onDownload: () => Response = () =>
-    new Response("console.log('updated')", { status: 200 }),
-) =>
-  stubFetch((url) => {
-    if (url.includes("releases/latest")) {
-      return new Response(JSON.stringify(MOCK_RELEASE), { status: 200 });
-    }
-    return onDownload();
-  });
+export const stubReleaseFetch = () =>
+  stubFetch(new Response(JSON.stringify(MOCK_RELEASE)));
 
 export const useFetchStub = () => {
   type FetchStubRef = { current: ReturnType<typeof stubFetch> | null };

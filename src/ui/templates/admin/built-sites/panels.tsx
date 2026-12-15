@@ -5,20 +5,18 @@ import {
   hostInfraSecretNames,
   type SiteSecretsView,
 } from "#shared/site-secrets.ts";
-import type { BuiltSiteUpdateState } from "#shared/site-update.ts";
 import type { UptimeKumaMonitorDetails } from "#shared/uptime-kuma/matching.ts";
 import type { UptimeKumaMonitorState } from "#shared/uptime-kuma/monitors.ts";
 import {
-  ConfirmActionButton,
   SiteActionForm,
   TranslatedSubmitButton,
 } from "#templates/admin/built-sites/action-forms.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { StackDetails } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { KeyValueList } from "#templates/components/dashboard.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Prose } from "#templates/components/prose-heading.tsx";
-import { ProsePanel } from "#templates/components/prose-panel.tsx";
 
 const CodeNameList = ({ names }: { names: string[] }): JSX.Element => (
   <ul>
@@ -204,61 +202,11 @@ export const SecretsPanel = ({
           </SubmitButton>
         </SiteActionForm>
       )}
-      {/* jscpd:ignore-start -- details panel shell coincidence */}
       {view.present.length > 0 && (
-        <details>
-          <summary>{t("built_sites.secrets_on_site")}</summary>
+        <StackDetails summary={t("built_sites.secrets_on_site")}>
           <CodeNameList names={view.present} />
-        </details>
+        </StackDetails>
       )}
     </div>
   );
 };
-
-export const UpdatePanel = ({
-  site,
-  state,
-}: {
-  site: BuiltSite;
-  state: BuiltSiteUpdateState;
-}): JSX.Element => (
-  <ProsePanel
-    label={t("built_sites.update_site_version_label")}
-    /* jscpd:ignore-end */
-    value={
-      state.siteVersionLabel ??
-      (state.siteVersionError
-        ? t("built_sites.update_version_error", {
-            error: state.siteVersionError,
-          })
-        : t("built_sites.update_unknown_version"))
-    }
-  >
-    <p>
-      <strong>{t("built_sites.update_latest_label")}</strong>{" "}
-      {state.latestVersion
-        ? `${state.latestVersionName} (${state.latestVersion})`
-        : t("built_sites.update_latest_none")}
-    </p>
-    {state.updateAvailable ? (
-      <p>
-        <strong>{t("built_sites.update_available")}</strong>
-      </p>
-    ) : state.upToDate ? (
-      <output class="success">{t("built_sites.update_up_to_date")}</output>
-    ) : null}
-    {state.providerConfigured && state.hasHostingId ? (
-      <ConfirmActionButton
-        action="update"
-        confirmKey="built_sites.update_confirm"
-        icon="rotate-ccw"
-        labelKey="built_sites.update_button"
-        siteId={site.id}
-      />
-    ) : (
-      <p>
-        <em>{t("built_sites.update_unavailable")}</em>
-      </p>
-    )}
-  </ProsePanel>
-);

@@ -107,6 +107,7 @@ const renderTextareaInput = (
     name={field.name}
     placeholder={field.placeholder}
     required={field.required}
+    rows={field.rows}
   >
     <Raw html={escapeHtml(value)} />
   </textarea>
@@ -160,7 +161,12 @@ const renderSpecialFieldInput = (
   return null;
 };
 
-const renderFieldInput = (field: Field, value: string): JSX.Element => {
+type StandardControlField = Exclude<Field, { type: "checkbox" | "radio" }>;
+
+const renderFieldInput = (
+  field: StandardControlField,
+  value: string,
+): JSX.Element => {
   if (field.type === "textarea") return renderTextareaInput(field, value);
   if (field.type === "select" || field.type === "checkbox-group") {
     return renderChoiceFieldInput(field, value);
@@ -193,6 +199,7 @@ const renderFieldInput = (field: Field, value: string): JSX.Element => {
       pattern={field.pattern}
       placeholder={field.placeholder}
       required={field.required}
+      step={field.step}
       title={field.title}
       type={field.type}
       value={value || undefined}
@@ -233,7 +240,52 @@ const publicLinkHint = (field: Field, value: string): JSX.Element | null => {
   );
 };
 
+const renderRadioOrCheckboxField = (
+  field: Extract<Field, { type: "checkbox" | "radio" }>,
+  value: string,
+  label: JSX.Element,
+  hints: JSX.Element,
+): JSX.Element => {
+  if (field.type === "radio") {
+    return (
+      <fieldset class="radios">
+        {field.label === "" ? null : <legend>{label}</legend>}
+        {field.options.map((option) => (
+          <label>
+            <input
+              checked={option.value === value}
+              name={field.name}
+              type="radio"
+              value={option.value}
+            />
+            {option.label}
+          </label>
+        ))}
+        {hints}
+      </fieldset>
+    );
+  }
+  return (
+    <>
+      <label class={field.labelClass}>
+        <input
+          checked={value === "true"}
+          name={field.name}
+          type="checkbox"
+          value="true"
+        />{" "}
+        {label}
+      </label>
+      {hints}
+    </>
+  );
+};
+
 export const renderField = (field: Field, value: string = ""): string => {
+  const prefix = field.beforeHtml ?? "";
+  if (field.type === "hidden") {
+    return prefix + String(renderFieldInput(field, value));
+  }
   const label = (
     <>
       {field.label}
@@ -253,12 +305,16 @@ export const renderField = (field: Field, value: string = ""): string => {
       {publicLinkHint(field, value)}
     </>
   );
-  // A checkbox group is one fieldset: its legend names the field, and the
-  // options sit in a .checkboxes row beneath it. Nesting it inside a <label>
-  // puts one label inside another, which HTML forbids.
+  // A radio group or checkbox group is one fieldset. Nesting options inside a
+  // wrapping <label> puts one label inside another, which HTML forbids.
+  if (field.type === "radio" || field.type === "checkbox") {
+    return (
+      prefix + String(renderRadioOrCheckboxField(field, value, label, hints))
+    );
+  }
   if (field.type === "checkbox-group") {
     return (
-      (field.beforeHtml ?? "") +
+      prefix +
       String(
         <>
           <fieldset>
@@ -272,7 +328,7 @@ export const renderField = (field: Field, value: string = ""): string => {
     );
   }
   return (
-    (field.beforeHtml ?? "") +
+    prefix +
     String(
       <>
         <label>
