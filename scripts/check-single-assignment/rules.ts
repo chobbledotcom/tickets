@@ -170,7 +170,7 @@ const DETECTORS: ReadonlyMap<string, Detector> = new Map<string, Detector>([
 
 /** Every site in one program, in source order. */
 const placedSites = (program: unknown): PlacedSite[] =>
-  [...nodesOf(program)]
+  nodesOf(program)
     .flatMap((node) => {
       const kind = DETECTORS.get(node.type as string)?.(node) ?? null;
       return kind === null ? [] : [{ kind, start: node.start as number }];

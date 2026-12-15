@@ -44,7 +44,7 @@ const declaratorsOf = (
   root: unknown,
   skip?: (node: ProgramNode) => boolean,
 ): ProgramNode[] =>
-  [...nodesOf(root, skip)].filter((node) => node.type === "VariableDeclarator");
+  nodesOf(root, skip).filter((node) => node.type === "VariableDeclarator");
 
 /** Whether `node` is a `.reduce(...)`, `.reduceRight(...)`, or `reduce(...)` call. */
 const reduceCallbackOf = (node: ProgramNode): ProgramNode | null => {
@@ -112,7 +112,7 @@ const quadraticStartsIn = (
   root: unknown,
   tracked: ReadonlySet<string>,
 ): number[] =>
-  [...nodesOf(root, isNestedFunction)]
+  nodesOf(root, isNestedFunction)
     .filter(isQuadraticCopy(tracked))
     .map((node) => node.start as number);
 
@@ -146,7 +146,7 @@ const lazyRefPairs = (
 const lazyRefCopyStarts = (program: unknown): number[] =>
   lazyRefPairs(program).flatMap(({ getter, setter }) => {
     const tracked = derivedNames(program, new Set([getter]), true);
-    return [...nodesOf(program)]
+    return nodesOf(program)
       .filter(
         (node) =>
           node.type === "CallExpression" &&
@@ -158,7 +158,7 @@ const lazyRefCopyStarts = (program: unknown): number[] =>
 
 const collectQuadraticStarts = (file: string, content: string): number[] => {
   const program = parseProgram(file, content);
-  const fromReduce = [...nodesOf(program)].flatMap((node) => {
+  const fromReduce = nodesOf(program).flatMap((node) => {
     const callback = reduceCallbackOf(node);
     return callback ? reduceCopyStarts(callback) : [];
   });

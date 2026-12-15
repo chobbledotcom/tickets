@@ -80,10 +80,8 @@ const findAssertionlessTests = (
 };
 
 /** Every `pattern` match in one file's comment-and-string-blanked code, with
- * the line and column each match sits on. One scanner behind the
- * weak-assertion audit and the presence-assertion gate, so the two cannot
- * drift apart. */
-export const findWeakPattern = (
+ * the line and column each match sits on. */
+const findWeakPattern = (
   path: string,
   content: string,
   { message, pattern }: { message: string; pattern: RegExp },

@@ -104,7 +104,7 @@ export const nodeRule = (
 ): ((file: string, content: string) => PerFileFinding[]) =>
   positionsRule(
     (file, content) =>
-      [...nodesOf(parseProgram(file, content))]
+      nodesOf(parseProgram(file, content))
         .filter(matches)
         .map((node) => node.start as number),
     copy,
