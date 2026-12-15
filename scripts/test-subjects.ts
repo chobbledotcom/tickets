@@ -25,7 +25,8 @@
  */
 
 import { posix } from "node:path";
-import { iterateUntilAsync, mapNotNullish, unique } from "#fp";
+import { mapNotNullish, unique } from "#fp";
+import { walkGraphAsync } from "#scripts/fp.ts";
 import { remembered } from "#shared/remembered.ts";
 import {
   type ImportMap,
@@ -84,92 +85,44 @@ export type TestSubjects = {
   subjects: string[];
 };
 
-export const collectTestSubjects = (
-  testFile: string,
-  readText: ReadText,
-  importMap: ImportMap,
-  testTreeFiles: ReadonlySet<string>,
-): Promise<TestSubjects> =>
-  iterateUntilAsync<WalkState, TestSubjects>(
-    {
-      loadsApp: false,
-      queue: [testFile],
-      subjects: new Set<string>(),
-      visited: new Set<string>([testFile]),
-    },
-    stepWalk({ importMap, readText, testFile, testTreeFiles }),
-  );
-
-/** Read-only inputs shared across every step of one test-subject walk. */
-type WalkContext = {
-  importMap: ImportMap;
-  readText: ReadText;
-  testFile: string;
-  testTreeFiles: ReadonlySet<string>;
-};
-
-/** Immutable state carried between steps of one test-subject walk. */
-type WalkState = {
-  /** Set when a helper the test reaches imports `#routes` or a module under
-   * `#routes/…` — the test drives real pages, so it is an integration suite. */
-  loadsApp: boolean;
-  /** Test-tree files still to read; starts at the test file itself. */
-  queue: readonly string[];
-  subjects: ReadonlySet<string>;
-  visited: ReadonlySet<string>;
-};
-
 /** Whether `file` sits under `test/test-utils/` — the shared plumbing nearly
  * every test reaches — however the walk's root spelled its path: an absolute
  * root walks absolute paths, and Windows writes `\` separators. */
 const underTestUtils = (file: string): boolean =>
   /(^|\/)test\/test-utils\//.test(file.replaceAll("\\", "/"));
 
-/** A helper worth reading: a test-tree file the walk has not read yet. */
-const followsFrom = (
-  context: WalkContext,
-  visited: ReadonlySet<string>,
-  path: string,
-): boolean => context.testTreeFiles.has(path) && !visited.has(path);
-
-/** Read the next queued file and return the updated walk state. */
-const stepWalk = (context: WalkContext) => async (state: WalkState) => {
-  const [file, ...rest] = state.queue;
-  if (file === undefined) {
-    return {
-      done: true as const,
-      value: { loadsApp: state.loadsApp, subjects: [...state.subjects] },
-    };
-  }
-  const specs = parseImportSpecifiers(await context.readText(file));
-  // The test names its own imports as subjects; so does a helper beside it.
-  // The shared helpers under test/test-utils/ are plumbing nearly every test
-  // needs, so their imports name no subject (see `TestSubjects`).
-  const namesSubjects = file === context.testFile || !underTestUtils(file);
-  // `#routes` names the app entry point; `#routes/…` are its route modules.
-  const fileLoadsApp =
-    file !== context.testFile &&
-    specs.some((spec) => /^#routes(\/|$)/.test(spec));
-  const resolved = mapNotNullish((spec: string) =>
-    resolveProjectImportOrNull(spec, context.importMap, file),
-  )(specs);
-  const addedSubjects = namesSubjects
-    ? resolved.filter((path) => path.startsWith("src/"))
-    : [];
-  const nextHelpers = unique(
-    resolved.filter(
-      (path) =>
-        !path.startsWith("src/") && followsFrom(context, state.visited, path),
-    ),
+export const collectTestSubjects = async (
+  testFile: string,
+  readText: ReadText,
+  importMap: ImportMap,
+  testTreeFiles: ReadonlySet<string>,
+): Promise<TestSubjects> => {
+  const results = await walkGraphAsync<string, TestSubjects>(
+    [testFile],
+    async (file) => {
+      const specs = parseImportSpecifiers(await readText(file));
+      // The test names its own imports as subjects; so does a helper beside it.
+      // The shared helpers under test/test-utils/ are plumbing nearly every test
+      // needs, so their imports name no subject (see `TestSubjects`).
+      const namesSubjects = file === testFile || !underTestUtils(file);
+      // `#routes` names the app entry point; `#routes/…` are its route modules.
+      const loadsApp =
+        file !== testFile && specs.some((spec) => /^#routes(\/|$)/.test(spec));
+      const resolved = mapNotNullish((spec: string) =>
+        resolveProjectImportOrNull(spec, importMap, file),
+      )(specs);
+      const subjects = namesSubjects
+        ? resolved.filter((path) => path.startsWith("src/"))
+        : [];
+      const next = resolved.filter(
+        (path) => !path.startsWith("src/") && testTreeFiles.has(path),
+      );
+      return { item: { loadsApp, subjects }, next };
+    },
   );
   return {
-    done: false as const,
-    next: {
-      loadsApp: fileLoadsApp || state.loadsApp,
-      queue: [...rest, ...nextHelpers],
-      subjects: new Set([...state.subjects, ...addedSubjects]),
-      visited: new Set([...state.visited, ...nextHelpers]),
-    },
+    loadsApp: results.some((result) => result.loadsApp),
+    subjects: unique(results.flatMap((result) => result.subjects)),
   };
 };
 

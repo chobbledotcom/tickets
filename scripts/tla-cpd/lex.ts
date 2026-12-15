@@ -1,4 +1,5 @@
-import { iterateUntil } from "#fp";
+import { compact } from "#fp";
+import { follow, unfold } from "#scripts/fp.ts";
 
 export type SourceLocation = { line: number; column: number; position: number };
 export type TlaToken = {
@@ -107,10 +108,10 @@ const advance = (cursor: Cursor, length: number): Cursor => {
 };
 
 const skipBlockComment = (cursor: Cursor): Cursor => {
-  const end = iterateUntil(
+  const { position: end } = follow(
     { depth: 1, position: cursor.position + 2 },
     ({ depth, position }) => {
-      if (depth === 0) return { done: true, value: position };
+      if (depth === 0) return;
       if (position === cursor.source.length) {
         fail(
           advance(cursor, position - cursor.position),
@@ -118,41 +119,40 @@ const skipBlockComment = (cursor: Cursor): Cursor => {
         );
       }
       if (cursor.source.startsWith("(*", position)) {
-        return {
-          done: false,
-          next: { depth: depth + 1, position: position + 2 },
-        };
+        return { depth: depth + 1, position: position + 2 };
       }
       if (cursor.source.startsWith("*)", position)) {
-        return {
-          done: false,
-          next: { depth: depth - 1, position: position + 2 },
-        };
+        return { depth: depth - 1, position: position + 2 };
       }
-      return { done: false, next: { depth, position: position + 1 } };
+      return { depth, position: position + 1 };
     },
   );
   return advance(cursor, end - cursor.position);
 };
 
+type LexItem = TlaComment | TlaToken;
+
+const isToken = (item: LexItem): item is TlaToken => "kind" in item;
+
 const commentStep = (
   cursor: Cursor,
   next: Cursor,
-): { comment: TlaComment; next: Cursor } => ({
-  comment: {
+): { next: Cursor; value: TlaComment } => ({
+  next,
+  value: {
     column: cursor.column,
     line: cursor.line,
     text: cursor.source.slice(cursor.position, next.position),
   },
-  next,
 });
 
 const skipIgnored = (
   cursor: Cursor,
   rest: string,
-): { comment?: TlaComment; next: Cursor } | null => {
+): { next: Cursor; value: TlaComment | null } | null => {
   const whitespace = /^\s+/.exec(rest)?.[0];
-  if (whitespace) return { next: advance(cursor, whitespace.length) };
+  if (whitespace)
+    return { next: advance(cursor, whitespace.length), value: null };
   if (rest.startsWith("\\*")) {
     const end = rest.search(/[\r\n]/);
     const length = end < 0 ? rest.length : end;
@@ -164,40 +164,40 @@ const skipIgnored = (
   return null;
 };
 
-const readString = (cursor: Cursor, rest: string): string =>
-  iterateUntil(1, (length) => {
-    const character = rest[length];
-    if (character === '"') {
-      return { done: true, value: rest.slice(0, length + 1) };
-    }
+const readString = (cursor: Cursor, rest: string): string => {
+  const length = follow(1, (pos) => {
+    const character = rest[pos];
+    if (character === '"') return;
     if (character === undefined || character === "\r" || character === "\n") {
       fail(cursor, "Unterminated string literal");
     }
     if (character === "\\") {
-      if (!/[tnfr"\\]/.test(rest[length + 1] ?? "")) {
+      if (!/[tnfr"\\]/.test(rest[pos + 1] ?? "")) {
         fail(cursor, "Invalid string escape");
       }
-      return { done: false, next: length + 2 };
+      return pos + 2;
     }
-    return { done: false, next: length + 1 };
+    return pos + 1;
   });
+  return rest.slice(0, length + 1);
+};
 
 const finishToken = (
   cursor: Cursor,
   kind: TlaToken["kind"],
   text: string,
-): { next: Cursor; token: TlaToken } => {
+): { next: Cursor; value: TlaToken } => {
   const next = advance(cursor, text.length);
   return {
     next,
-    token: { end: location(next), kind, start: location(cursor), text },
+    value: { end: location(next), kind, start: location(cursor), text },
   };
 };
 
 const readToken = (
   cursor: Cursor,
   rest: string,
-): { next: Cursor; token: TlaToken } => {
+): { next: Cursor; value: TlaToken } => {
   if (rest.startsWith("*)")) {
     fail(cursor, "Unexpected block comment terminator");
   }
@@ -221,30 +221,20 @@ export const lexTla = (
   source: string,
   sourceName: string,
 ): { comments: TlaComment[]; tokens: TlaToken[] } => {
-  const tokens: TlaToken[] = [];
-  const comments: TlaComment[] = [];
-  iterateUntil<Cursor, void>(
-    { column: 1, line: 1, position: 0, source, sourceName },
-    (cursor) => {
-      if (cursor.position >= source.length) {
-        return { done: true, value: undefined };
-      }
-      const rest = source.slice(cursor.position);
-      const ignored = skipIgnored(cursor, rest);
-      if (ignored !== null) {
-        if (ignored.comment !== undefined) {
-          // single-assignment-ignore: appends lexed comment in linear time
-          comments.push(ignored.comment);
-        }
-        return { done: false, next: ignored.next };
-      }
-      const { next, token } = readToken(cursor, rest);
-      // single-assignment-ignore: appends lexed token in linear time
-      tokens.push(token);
-      return { done: false, next };
-    },
+  const items = compact(
+    unfold<Cursor, LexItem | null>(
+      { column: 1, line: 1, position: 0, source, sourceName },
+      (cursor) => {
+        if (cursor.position >= source.length) return null;
+        const rest = source.slice(cursor.position);
+        return skipIgnored(cursor, rest) ?? readToken(cursor, rest);
+      },
+    ),
   );
-  return { comments, tokens };
+  return {
+    comments: items.filter((item): item is TlaComment => !isToken(item)),
+    tokens: items.filter(isToken),
+  };
 };
 
 export const tokenizeTla = (

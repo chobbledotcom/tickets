@@ -7,6 +7,7 @@ import { compact } from "#fp";
 import { projectRoot } from "#scripts/project-root.ts";
 import type { EvidenceManifest } from "#scripts/specs/evidence/schema.ts";
 import { fileExists } from "#scripts/static-assets/session.ts";
+import { directoryEntries } from "#scripts/walk-files.ts";
 import {
   type GuideFreshnessBaseline,
   parseGuideFreshnessBaseline,
@@ -33,7 +34,7 @@ const readBaseline = async (slug: string): Promise<GuideFreshnessBaseline> =>
   );
 
 const baselineSlugs = async (): Promise<string[]> => {
-  const entries = await Array.fromAsync(Deno.readDir(GUIDES));
+  const entries = await directoryEntries(GUIDES);
   const directories = entries
     .filter((entry) => entry.isDirectory)
     .map((entry) => entry.name);

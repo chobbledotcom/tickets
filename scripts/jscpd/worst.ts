@@ -6,7 +6,8 @@
  */
 
 import * as v from "valibot";
-import { groupToMap, iterateUntil, map, pipe, sort } from "#fp";
+import { groupToMap, map, pipe, sort } from "#fp";
+import { follow, unfold } from "#scripts/fp.ts";
 
 const ReportPlaceSchema = v.object({
   end: v.number(),
@@ -75,13 +76,7 @@ const placeKey = ({ end, file, start }: Place): string =>
 const familyLeader = (
   leaders: ReadonlyMap<string, string>,
   key: string,
-): string =>
-  iterateUntil(key, (current) => {
-    const next = leaders.get(current);
-    return next === undefined
-      ? { done: true, value: current }
-      : { done: false, next };
-  });
+): string => follow(key, (current) => leaders.get(current));
 
 /** Puts both places of each pair in one family. */
 const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
@@ -106,36 +101,29 @@ const extendRun = (
   startIndex: number,
   initial: Place,
 ): { merged: Place; nextIndex: number } =>
-  iterateUntil<
-    { index: number; merged: Place },
-    { merged: Place; nextIndex: number }
-  >({ index: startIndex, merged: initial }, ({ index, merged }) => {
-    const next = sorted[index];
-    if (next?.file === merged.file && next.start <= merged.end) {
-      return {
-        done: false,
-        next: {
-          index: index + 1,
+  follow(
+    { merged: initial, nextIndex: startIndex },
+    ({ merged, nextIndex }) => {
+      const next = sorted[nextIndex];
+      if (next?.file === merged.file && next.start <= merged.end) {
+        return {
           merged: { ...merged, end: Math.max(merged.end, next.end) },
-        },
-      };
-    }
-    return { done: true, value: { merged, nextIndex: index } };
-  });
+          nextIndex: nextIndex + 1,
+        };
+      }
+      return;
+    },
+  );
 
 /** Counts overlapping windows over one stretch of a file as one place. */
 const joinOverlaps = (places: Place[]): Place[] => {
   const sorted = sort(byFileThenStart)(places);
-  const joined: Place[] = [];
-  iterateUntil<number, void>(0, (index) => {
+  return unfold(0, (index) => {
     const first = sorted[index];
-    if (first === undefined) return { done: true, value: undefined };
+    if (first === undefined) return null;
     const { merged, nextIndex } = extendRun(sorted, index + 1, first);
-    // single-assignment-ignore: appends merged overlap interval in O(n)
-    joined.push(merged);
-    return { done: false, next: nextIndex };
+    return { next: nextIndex, value: merged };
   });
-  return joined;
 };
 
 const familyOf = (pairs: ClonePair[]): CloneFamily => ({

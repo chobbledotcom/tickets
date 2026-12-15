@@ -5,6 +5,7 @@
  *  equal candidates are the operator's to separate.
  */
 
+import { sumByKey } from "#fp";
 import { matchKey } from "#shared/keys.ts";
 
 export type ListingRef = { readonly id: number; readonly name: string };
@@ -78,12 +79,10 @@ const letterPairs = (text: string): string[] => {
 };
 
 /** How many times each pair appears. */
-const countsOf = (pairs: readonly string[]): Map<string, number> =>
-  pairs.reduce((counts, pair) => {
-    // single-assignment-ignore: The count records each pair once.
-    counts.set(pair, (counts.get(pair) ?? 0) + 1);
-    return counts;
-  }, new Map<string, number>());
+const countsOf = sumByKey(
+  (pair: string) => pair,
+  () => 1,
+);
 
 /** The number of pairs that appear in both lists, each occurrence once. */
 const sharedPairs = (

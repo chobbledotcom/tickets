@@ -2,6 +2,7 @@ import { isAbsolute, join } from "node:path";
 import * as v from "valibot";
 import { relativeToProject } from "#scripts/path.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { directoryEntries } from "#scripts/walk-files.ts";
 import { isFeaturePath } from "./paths.ts";
 import { validateSpecSources } from "./profile.ts";
 import {
@@ -33,7 +34,7 @@ const OwnerFileSchema = v.pick(SpecRegistrySchema, ["owners"]);
 const featurePathsUnder = async (path: string): Promise<string[]> => {
   const stat = await Deno.stat(path);
   if (stat.isFile) return isFeaturePath(path) ? [path] : [];
-  const entries = await Array.fromAsync(Deno.readDir(path));
+  const entries = await directoryEntries(path);
   const nested = await Promise.all(
     entries.map((entry) => {
       const child = join(path, entry.name);

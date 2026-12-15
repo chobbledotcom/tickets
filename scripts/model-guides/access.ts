@@ -1,4 +1,5 @@
-import { iterateUntilAsync, mapSequential, uniqueBy } from "#fp";
+import { mapSequential, uniqueBy } from "#fp";
+import { walkGraphAsync } from "#scripts/fp.ts";
 import type { GuideSources } from "#scripts/model-guides/render.ts";
 import {
   readSourceDefinition,
@@ -46,31 +47,13 @@ export const readModel = async (
 ): Promise<ModuleRun> => {
   const modelPath = `verification/${declaration.module}.tla`;
   const model = readTlaModule(modelPath, await read(modelPath));
-  const helpers = await iterateUntilAsync(
-    {
-      helpers: [] as readonly TlaModule[],
-      pending: model.extends,
-      seen: new Set<string>(),
-    },
-    async ({ helpers, pending, seen }) => {
-      const [name, ...rest] = pending;
-      if (name === undefined) return { done: true, value: helpers };
-      if (seen.has(name)) {
-        return { done: false, next: { helpers, pending: rest, seen } };
-      }
-      const nextSeen = new Set([...seen, name]);
+  const helpers = await walkGraphAsync<string, TlaModule>(
+    model.extends,
+    async (name) => {
       const helper = await readOptionalHelper(name, read);
-      return {
-        done: false,
-        next:
-          helper === null
-            ? { helpers, pending: rest, seen: nextSeen }
-            : {
-                helpers: [...helpers, helper],
-                pending: [...rest, ...helper.extends],
-                seen: nextSeen,
-              },
-      };
+      return helper === null
+        ? { next: [] }
+        : { item: helper, next: helper.extends };
     },
   );
   return { declaration, index: definitionIndex(model, helpers), module: model };

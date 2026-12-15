@@ -7,15 +7,14 @@ import {
   type SubscribedRow,
 } from "#db/subscriptions.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
   type CancellationProbe,
   type CancellationProvider,
   cancellationProbe,
-  createStateCell,
   observeCancellationRead,
   restoreCancellationProvider,
-  type StateCell,
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
@@ -130,7 +129,7 @@ export type OwnerProbeState = CancellationProbe & {
   finalInvoices: number;
 };
 
-export type OwnerProbe = StateCell<OwnerProbeState>;
+export type OwnerProbe = RecordCell<OwnerProbeState>;
 
 /** Restore every replaced boundary even when the real SQL write refuses. */
 export const withOwnerProvider: CancellationProvider<
@@ -140,7 +139,7 @@ export const withOwnerProvider: CancellationProvider<
   const refusal =
     sample.refusal ??
     ({ reason: "rejected_request", status: "invalid" } as const);
-  const probe = createStateCell<OwnerProbeState>({
+  const probe = recordCell<OwnerProbeState>({
     ...cancellationProbe(),
     finalInvoices: 0,
     invoicesRead: false,
@@ -149,7 +148,7 @@ export const withOwnerProvider: CancellationProvider<
   const restoreProvider = restoreCancellationProvider();
   const answer = (id: string): ProviderRead<StripeSubscription> => {
     const status = sample.status ?? "canceled";
-    probe.update({ observed: status });
+    probe.patch({ observed: status });
     return {
       resource: providerSubscription({
         ...OWNER_START,
@@ -170,7 +169,7 @@ export const withOwnerProvider: CancellationProvider<
     const invoices = sample.noRenewals
       ? []
       : [paidInvoice("in_final_a"), paidInvoice("in_final_b")];
-    probe.update({
+    probe.patch({
       ...(sample.invoiceRefused ? {} : { finalInvoices: invoices.length }),
       invoicesRead: !sample.invoiceRefused,
     });
@@ -183,7 +182,7 @@ export const withOwnerProvider: CancellationProvider<
   // Faults change the forwarded request before the observing provider boundary.
   Object.assign(stripeApi, {
     cancelSubscription: (id: string) => {
-      probe.update({ cancels: probe.get().cancels + 1, requestId: id });
+      probe.patch({ cancels: probe.get().cancels + 1, requestId: id });
       return subscriptionReply(sample.cancelRefused, id);
     },
     readPaidInvoices: (id: string) =>

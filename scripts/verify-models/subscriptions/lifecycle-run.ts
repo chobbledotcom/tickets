@@ -6,6 +6,7 @@ import { execute, queryOnePrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
 import { mapSequential } from "#fp";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
@@ -15,7 +16,6 @@ import {
 } from "#shared/subscriptions/plan.ts";
 import { recordObserved } from "#shared/subscriptions/record.ts";
 import { runSubscriptionCheck } from "#shared/subscriptions/status-check.ts";
-import { createStateCell, type StateCell } from "./cancellation-support.ts";
 import {
   paidInvoice,
   providerSubscription,
@@ -58,27 +58,27 @@ const foundSubscription = (id: string, world: World) => ({
 });
 
 const countCall = (
-  ref: StateCell<World>,
+  ref: RecordCell<World>,
   field: "cancels" | "invoiceReads" | "reads",
-): World => ref.update({ [field]: ref.get()[field] + 1 });
+): World => ref.patch({ [field]: ref.get()[field] + 1 });
 
 /** Stripe ends a live subscription on request. It refuses to cancel an ended
  * one, as the real service does. */
-const cancelAt = (id: string, ref: StateCell<World>) => {
+const cancelAt = (id: string, ref: RecordCell<World>) => {
   const afterCount = countCall(ref, "cancels");
   const ended = SUBSCRIPTION_NODE_OF[afterCount.provider] === "ended";
   if (afterCount.reply === "subscription-refused" || ended) return REFUSAL;
-  return foundSubscription(id, ref.update({ provider: "canceled" }));
+  return foundSubscription(id, ref.patch({ provider: "canceled" }));
 };
 
-const readAt = (id: string, ref: StateCell<World>) => {
+const readAt = (id: string, ref: RecordCell<World>) => {
   const world = countCall(ref, "reads");
   return world.reply === "subscription-refused"
     ? REFUSAL
     : foundSubscription(id, world);
 };
 
-const invoicesAt = (_id: string, ref: StateCell<World>) => {
+const invoicesAt = (_id: string, ref: RecordCell<World>) => {
   const world = countCall(ref, "invoiceReads");
   if (world.reply === "invoices-refused") return REFUSAL;
   const invoices = world.paid > 0 ? [paidInvoice(invoiceOf(world.row))] : [];
@@ -133,7 +133,7 @@ const COMMAND_RUNNERS = { cancel: runCancel, check: runCheck };
 
 /** One step of a case, on the row that the case owns. */
 type CaseStep<Result> = (
-  world: StateCell<World>,
+  world: RecordCell<World>,
   sample: LifecycleCase,
   row: number,
 ) => Promise<Result>;
@@ -157,7 +157,7 @@ const seedState: CaseStep<void> = async (world, sample, row) => {
   await execute(
     sql`UPDATE listing_attendees SET subscription_status = ${sample.stored} WHERE id = ${row}`,
   );
-  world.update({
+  world.patch({
     invoiceReads: 0,
     paid: sample.paid,
     provider: sample.provider,
@@ -198,11 +198,11 @@ const observeCase: CaseStep<Move> = async (world, sample, row) => {
 /** One request of a model subscription reaches its own Stripe state. A
  * request for another id fails. */
 const withLifecycleProvider = async (
-  worlds: ReadonlyMap<string, StateCell<World>>,
+  worlds: ReadonlyMap<string, RecordCell<World>>,
   run: () => Promise<Move[]>,
 ): Promise<Move[]> => {
   const answerWith =
-    <Answer>(reply: (id: string, world: StateCell<World>) => Answer) =>
+    <Answer>(reply: (id: string, world: RecordCell<World>) => Answer) =>
     (id: string): Promise<Answer> =>
       Promise.resolve(
         reply(
@@ -227,7 +227,7 @@ export const lifecycleMoves = (
   withSubscriptionDb(async () => {
     const entries = cases.map((sample, index) => {
       const row = index + 1;
-      const world = createStateCell<World>({
+      const world = recordCell<World>({
         cancels: 0,
         invoiceReads: 0,
         paid: sample.recorded,

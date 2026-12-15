@@ -10,6 +10,7 @@
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { type ProseBlock, proseBlocks } from "#scripts/check-ste/prose.ts";
 import { issuesInBlocks } from "#scripts/check-ste/rules.ts";
+import { mapWithState } from "#scripts/fp.ts";
 import { blankDirective, readComments, type SourceComment } from "./rules.ts";
 
 /** The longest sentence a comment may carry. The procedural 20-word bound
@@ -142,20 +143,17 @@ const proseLinesOf = (
   }));
 };
 
+const INITIAL_PROSE_STATE: ProseState = { fenceMarker: "", inExample: false };
+
 /** Step fence and example state across the prose lines of one comment run. */
-const rowsOfRun = (
-  lines: readonly { line: number; prose: string }[],
-): Row[] => {
-  // single-assignment-ignore: tracks fence and example state across lines
-  let state: ProseState = { fenceMarker: "", inExample: false };
-  return lines.map(({ line, prose }) => {
-    state = {
+const rowsOfRun = (lines: readonly { line: number; prose: string }[]): Row[] =>
+  mapWithState(lines, INITIAL_PROSE_STATE, (state, { line, prose }) => {
+    const next: ProseState = {
       fenceMarker: fenceOf(prose, state),
       inExample: exampleOf(prose, state),
     };
-    return { line, text: rowTextOf(prose, state) };
+    return [next, { line, text: rowTextOf(prose, next) }];
   });
-};
 
 /** One file's comments as one virtual Markdown document: one row per comment
  * line, so every finding the reader makes names the file's line directly. A

@@ -1,4 +1,4 @@
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
 
 type StreamState = {
@@ -17,29 +17,23 @@ export const readStream = async (
   onLine?: (line: string) => void,
 ): Promise<string> => {
   const decoder = new TextDecoder();
-  const [getState, setState] = lazyRef<StreamState>(() => ({
-    buffered: "",
-    text: "",
-  }));
+  const state = stateCell<StreamState>({ buffered: "", text: "" });
 
   const flush = (chunk: string, final: boolean): void => {
-    const state = getState();
-    const text = state.text + chunk;
-    if (!onLine) {
-      setState({ buffered: state.buffered, text });
-      return;
-    }
-    const buffered = state.buffered + chunk;
-    if (final) {
-      if (buffered) onLine(buffered);
-      setState({ buffered: "", text });
-      return;
-    }
-    const lines = buffered.split(/\r?\n/);
-    // `split` always yields at least one element, so the last entry exists.
-    const remaining = lines.at(-1)!;
-    for (const line of lines.slice(0, -1)) onLine(line);
-    setState({ buffered: remaining, text });
+    state.update((current) => {
+      const text = current.text + chunk;
+      if (!onLine) return { buffered: current.buffered, text };
+      const buffered = current.buffered + chunk;
+      if (final) {
+        if (buffered) onLine(buffered);
+        return { buffered: "", text };
+      }
+      const lines = buffered.split(/\r?\n/);
+      // `split` always yields at least one element, so the last entry exists.
+      const remaining = lines.at(-1)!;
+      for (const line of lines.slice(0, -1)) onLine(line);
+      return { buffered: remaining, text };
+    });
   };
 
   try {
@@ -50,5 +44,5 @@ export const readStream = async (
     flush(decoder.decode(), true);
   }
 
-  return getState().text;
+  return state.get().text;
 };

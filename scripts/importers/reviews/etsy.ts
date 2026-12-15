@@ -3,6 +3,7 @@
  *  the page or news post that the text names. */
 
 import * as v from "valibot";
+import { mapSequential } from "#fp";
 import { type ApifyRunOptions, apifyRun } from "#scripts/importers/apify.ts";
 import {
   etsyListingLinks,
@@ -192,18 +193,15 @@ export const etsyLegacyLinks: LegacyLinker = async ({
   transport,
 }) => {
   const candidates = legacyCandidates(reviews, links);
-  const available: LegacyCandidate[] = [];
-  for (const candidate of candidates) {
-    const reviewLinks = await targetLinkRows(
-      transport,
-      "review",
-      candidate.reviewId,
-    );
-    if (reviewLinks.length === 0) {
-      // single-assignment-ignore: Keep the candidates in review order.
-      available.push(candidate);
-    }
-  }
+  const checked = await mapSequential(async (candidate: LegacyCandidate) => ({
+    candidate,
+    unlinked:
+      (await targetLinkRows(transport, "review", candidate.reviewId)).length ===
+      0,
+  }))(candidates);
+  const available = checked
+    .filter(({ unlinked }) => unlinked)
+    .map(({ candidate }) => candidate);
   if (plan) {
     return available.map(({ externalId, reviewId }) => ({
       external_id: externalId,
@@ -213,27 +211,29 @@ export const etsyLegacyLinks: LegacyLinker = async ({
     }));
   }
   if (source === null) return [];
-  const created: ExternalClaim[] = [];
-  for (const { externalId, reviewId } of available) {
-    const { link } = await adminApiChildCreate(
-      transport,
-      ADMIN_API_RESOURCES["external-sources"],
-      "links",
-      source.id,
-      {
+  return await mapSequential(
+    async ({
+      externalId,
+      reviewId,
+    }: LegacyCandidate): Promise<ExternalClaim> => {
+      const { link } = await adminApiChildCreate(
+        transport,
+        ADMIN_API_RESOURCES["external-sources"],
+        "links",
+        source.id,
+        {
+          external_id: externalId,
+          link_id: reviewId,
+          link_type: "review",
+        },
+      );
+      return {
         external_id: externalId,
-        link_id: reviewId,
+        fresh: true,
+        id: link.id,
+        link_id: link.link_id,
         link_type: "review",
-      },
-    );
-    // single-assignment-ignore: Keep the links in review order.
-    created.push({
-      external_id: externalId,
-      fresh: true,
-      id: link.id,
-      link_id: link.link_id,
-      link_type: "review",
-    });
-  }
-  return created;
+      };
+    },
+  )(available);
 };

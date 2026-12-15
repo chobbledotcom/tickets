@@ -1,4 +1,5 @@
-import { isOneOf } from "#fp";
+import { isOneOf, mapNotNullish } from "#fp";
+import { collectItems, stateCell } from "#scripts/fp.ts";
 import { SYNTAX_WORDS } from "#scripts/syntax-words.ts";
 import {
   endsAValue,
@@ -206,22 +207,25 @@ const wordStep = (
 
 /** Read a template and the executable code in each interpolation. */
 function templateStep(content: string, start: number): Step {
-  const tokens: string[] = ["STR"];
-  const end = runEnd(content, start, (index) => {
-    if (content[index] === "`") return "close";
-    if (content[index] === "$" && content[index + 1] === "{") {
-      const group = scanCode(content, index + 2, true, ["="]);
-      // single-assignment-ignore: accumulates template interpolation tokens in O(n)
-      tokens.push(...group.tokens);
-      return group.end;
-    }
-    return null;
+  const end = stateCell(start);
+  const groups = collectItems<readonly string[]>((emit) => {
+    const moveAt = (index: number): RunMove => {
+      if (content[index] === "`") return "close";
+      if (content[index] === "$" && content[index + 1] === "{") {
+        const group = scanCode(content, index + 2, true, ["="]);
+        emit(group.tokens);
+        return group.end;
+      }
+      return null;
+    };
+    end.write(runEnd(content, start, moveAt));
   });
+  const next = end.get();
   return {
     context: ["STR"],
-    next: end,
-    span: { end, kind: "string", start },
-    tokens,
+    next,
+    span: { end: next, kind: "string", start },
+    tokens: ["STR", ...groups.flat()],
   };
 }
 
@@ -313,25 +317,22 @@ function scanCode(
   initialContext: readonly string[] = [],
 ): ScanResult {
   const context = [...initialContext];
-  const spans: LexicalSpan[] = [];
-  const tokens: string[] = [];
-  return scanSteps(
-    { depth: 0, index: start },
-    ({ depth, index }, done, next) => {
-      if (index >= content.length) {
-        return done({ end: content.length, spans, tokens });
-      }
+  const end = stateCell(content.length);
+  const steps = collectItems<Step>((emit) => {
+    const advance: ScanStep<{ depth: number; index: number }, number> = (
+      { depth, index },
+      done,
+      next,
+    ) => {
+      if (index >= content.length) return done(content.length);
       const character = content[index] as string;
       if (stopsAtBrace && character === "}" && depth === 0) {
-        return done({ end: index + 1, spans, tokens });
+        return done(index + 1);
       }
       const step = stepAt(content, index, context);
-      // single-assignment-ignore: accumulates lexer tokens in O(n)
-      tokens.push(...step.tokens);
+      emit(step);
       // single-assignment-ignore: accumulates lexer context tokens in O(n)
       context.push(...(step.context ?? step.tokens));
-      // single-assignment-ignore: accumulates lexical spans in O(n)
-      if (step.span !== undefined) spans.push(step.span);
       return next({
         depth: nextDepth(
           stopsAtBrace,
@@ -341,8 +342,14 @@ function scanCode(
         ),
         index: step.next,
       });
-    },
-  );
+    };
+    end.write(scanSteps({ depth: 0, index: start }, advance));
+  });
+  return {
+    end: end.get(),
+    spans: mapNotNullish((step: Step) => step.span)(steps),
+    tokens: steps.flatMap((step) => step.tokens),
+  };
 }
 
 /** Skip a string or template, or return `start` when no string starts there. */

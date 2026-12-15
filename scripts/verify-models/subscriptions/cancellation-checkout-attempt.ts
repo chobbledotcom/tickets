@@ -76,7 +76,7 @@ export const configureCheckoutAttempt = (
   const firstRefusal =
     attempt === 1 &&
     (sample.retry || sample.placeholder || sample.protected === "anchorless");
-  probe.update({
+  probe.patch({
     cancelRefused: firstRefusal || (sample.cancelRefused ?? false),
     observedStatus: sample.end ?? "canceled",
     readRefused: firstRefusal || (sample.readRefused ?? false),

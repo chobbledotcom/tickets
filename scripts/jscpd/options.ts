@@ -4,7 +4,8 @@
  * argument forwarded straight to jscpd.
  */
 
-import { iterateUntil } from "#fp";
+import { mapNotNullish } from "#fp";
+import { unfold } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** What one scan run does. */
@@ -78,48 +79,41 @@ const valueFlag = (
         value: checkedValue(spec, arg.slice(spec.name.length + 1)),
       };
 
-interface ScanState {
-  args: string[];
-  index: number;
-  named: [string, string][];
+interface ScanPiece {
+  forwarded: string[];
+  named?: readonly [string, string];
 }
 
 /** The options of one scan, read from `input`, and the jscpd arguments that
  * remain. A flag that names no value fails loudly, and so does a run that
  * names no config. */
 export const scanOptions = (input: readonly string[]): ScanOptions => {
-  const parsed = iterateUntil<
-    ScanState,
-    { args: string[]; named: Map<string, string> }
-  >({ args: [], index: 0, named: [] }, ({ args, index, named }) => {
-    if (index >= input.length) {
-      return { done: true, value: { args, named: new Map(named) } };
-    }
+  const pieces = unfold<number, ScanPiece>(0, (index) => {
+    if (index >= input.length) return null;
     const arg = requireValue(input[index], "A cpd argument is missing.");
     const spec = VALUE_FLAGS.find((value) => isFlag(arg, value));
     if (spec === undefined) {
-      return {
-        done: false,
-        next: { args: [...args, arg], index: index + 1, named },
-      };
+      return { next: index + 1, value: { forwarded: [arg] } };
     }
     const read = valueFlag(spec, arg, input[index + 1]);
     return {
-      done: false,
-      next: {
-        args: spec.forwards ? [...args, spec.name, read.value] : args,
-        index: index + read.consumed,
-        named: [...named, [spec.name, read.value]],
+      next: index + read.consumed,
+      value: {
+        forwarded: spec.forwards ? [spec.name, read.value] : [],
+        named: [spec.name, read.value],
       },
     };
   });
-  const config = parsed.named.get(CONFIG_NAME);
+  const named = new Map(
+    mapNotNullish((piece: ScanPiece) => piece.named)(pieces),
+  );
+  const config = named.get(CONFIG_NAME);
   if (config === undefined) {
     throw new Error("scripts/cpd.ts needs --config <file>");
   }
   return {
-    args: parsed.args,
+    args: pieces.flatMap((piece) => piece.forwarded),
     config,
-    focusTree: parsed.named.get(FOCUS_TREE_NAME),
+    focusTree: named.get(FOCUS_TREE_NAME),
   };
 };

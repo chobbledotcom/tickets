@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { applyDenoEnv, setDenoEnv } from "#scripts/environment-values.ts";
 import { withEnvironment } from "#scripts/test-environment.ts";
 
 /** Names nothing else in the suite reads or writes. `Deno.env` belongs to the
@@ -39,6 +40,25 @@ describe("temporary environment", () => {
       expect(Deno.env.get(EMPTY)).toBe("before");
     } finally {
       Deno.env.delete(EMPTY);
+    }
+  });
+
+  it("sets and deletes values with setDenoEnv and applyDenoEnv", () => {
+    try {
+      setDenoEnv(EMPTY, "one");
+      expect(Deno.env.get(EMPTY)).toBe("one");
+      setDenoEnv(EMPTY, undefined);
+      expect(Deno.env.get(EMPTY)).toBe(undefined);
+
+      applyDenoEnv({ [EMPTY]: "alpha", [MISSING]: "beta" });
+      expect(Deno.env.get(EMPTY)).toBe("alpha");
+      expect(Deno.env.get(MISSING)).toBe("beta");
+
+      applyDenoEnv({ [EMPTY]: undefined, [MISSING]: "gamma" });
+      expect(Deno.env.get(EMPTY)).toBe(undefined);
+      expect(Deno.env.get(MISSING)).toBe("gamma");
+    } finally {
+      applyDenoEnv({ [EMPTY]: undefined, [MISSING]: undefined });
     }
   });
 });

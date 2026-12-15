@@ -5,7 +5,8 @@
  * directions; this module holds the per-file rule both callers share.
  */
 
-import { iterateUntil } from "#fp";
+import { mapNotNullish } from "#fp";
+import { unfold } from "#scripts/fp.ts";
 
 /** t("key") / t('key') / t(`key`) not preceded by an identifier char. */
 export const T_CALL = /(?<![A-Za-z0-9_$])t\(\s*(["'`])([^"'`]+)\1/g;
@@ -179,41 +180,50 @@ const blankComments = (src: string): string =>
     match.startsWith("/") ? match.replace(/[^\n]/g, " ") : match,
   );
 
+type ArgScan = { depth: number; index: number; start: number } | null;
+type ArgEvent = { arg?: CallArg; closed?: true };
+
 /** Reads a call's top-level arguments, honouring strings and nesting. Returns
  * null when the call never closes, so a broken match never reports. */
-const topLevelArgs = (src: string, open: number): CallArg[] | null =>
-  iterateUntil(
-    { args: [] as CallArg[], depth: 0, index: open, start: open + 1 },
-    ({ args, depth, index, start }) => {
-      if (index >= src.length) return { done: true, value: null };
+const topLevelArgs = (src: string, open: number): CallArg[] | null => {
+  const events = unfold<ArgScan, ArgEvent>(
+    { depth: 0, index: open, start: open + 1 },
+    (state) => {
+      if (state === null || state.index >= src.length) return null;
+      const { depth, index, start } = state;
       const ch = src[index]!;
       if (QUOTES.includes(ch)) {
         return {
-          done: false,
-          next: { args, depth, index: closeQuoteAt(src, index) + 1, start },
+          next: { depth, index: closeQuoteAt(src, index) + 1, start },
+          value: {},
         };
       }
       const nextDepth = depth + depthStep(ch);
       if (nextDepth === 0) {
         return {
-          done: true,
-          value: [...args, { start, text: src.slice(start, index) }],
+          next: null,
+          value: {
+            arg: { start, text: src.slice(start, index) },
+            closed: true,
+          },
         };
       }
       const splitsArgs = ch === "," && nextDepth === 1;
       return {
-        done: false,
         next: {
-          args: splitsArgs
-            ? [...args, { start, text: src.slice(start, index) }]
-            : args,
           depth: nextDepth,
           index: index + 1,
           start: splitsArgs ? index + 1 : start,
         },
+        value: splitsArgs
+          ? { arg: { start, text: src.slice(start, index) } }
+          : {},
       };
     },
   );
+  if (!events[events.length - 1]!.closed) return null;
+  return mapNotNullish((event: ArgEvent) => event.arg)(events);
+};
 
 /** The hard-coded flash messages one route source still passes to redirect,
  * errorRedirect, or infoRedirect. The message is the second argument, so the

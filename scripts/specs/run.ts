@@ -4,6 +4,7 @@ import {
   environmentTasks,
   processEnvironment,
 } from "#scripts/environment-values.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readSpecCatalog } from "./catalog.ts";
 import {
@@ -140,15 +141,14 @@ export const runSpecs = async (
         ? NO_MATCHING_CASE_TAG
         : "",
   };
-  const messages: Envelope[] = [];
-  const result = await withProcessEnvironment(
-    runEnvironment(environment, controls),
-    async () =>
-      runCucumber(
-        await cucumberConfiguration(complete, environment),
-        { cwd: projectRoot },
-        // single-assignment-ignore: collects Cucumber message stream from runner callback
-        (message) => messages.push(message),
+  const { items: messages, result } = await collectItemsAsync(
+    (emit: (message: Envelope) => void) =>
+      withProcessEnvironment(runEnvironment(environment, controls), async () =>
+        runCucumber(
+          await cucumberConfiguration(complete, environment),
+          { cwd: projectRoot },
+          emit,
+        ),
       ),
   );
   const issues = messageIssues(messages, complete.enforceUnused);

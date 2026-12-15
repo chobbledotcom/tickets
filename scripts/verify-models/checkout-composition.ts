@@ -5,7 +5,8 @@
  *  discount facts below consume its exactness. The negative controls live in
  *  composition-corruptions.ts. */
 
-import { iterateUntil, sum } from "#fp";
+import { sum } from "#fp";
+import { mapWithState } from "#scripts/fp.ts";
 import {
   concatFactTables,
   type ModelDataSource,
@@ -323,15 +324,10 @@ const runPasses = (
   scenario: Scenario,
   applications: readonly ModifierApplication[],
 ): readonly AppliedPass[] =>
-  iterateUntil(
-    {
-      index: 0,
-      results: [] as readonly AppliedPass[],
-      work: toUnits(scenario.items) as readonly WorkUnit[],
-    },
-    ({ index, results, work }) => {
-      const spec = scenario.modifiers[index];
-      if (spec === undefined) return { done: true, value: results };
+  mapWithState<readonly WorkUnit[], [number, ModifierSpec], AppliedPass>(
+    [...scenario.modifiers.entries()],
+    toUnits(scenario.items),
+    (work, [index, spec]) => {
       // Production records one application per spec, in spec order.
       const applied = applyPass(
         work,
@@ -340,14 +336,7 @@ const runPasses = (
         scenario.sampleTag,
         index + 1,
       );
-      return {
-        done: false,
-        next: {
-          index: index + 1,
-          results: [...results, applied],
-          work: applied.work,
-        },
-      };
+      return [applied.work, applied];
     },
   );
 

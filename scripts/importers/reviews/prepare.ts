@@ -1,6 +1,7 @@
 /** The pure review preparation: compare a scraped row with the stored review,
  *  decide which rows can be written, and keep the report statuses. */
 
+import { countBy } from "#scripts/count-by.ts";
 import type {
   DatasetReview,
   ExternalClaim,
@@ -246,12 +247,8 @@ export const pendingRows = (prepared: readonly PreparedRow[]): WorkRow[] =>
   prepared.filter((row): row is WorkRow => "fields" in row);
 
 export const reportCounts = (rows: readonly RowReport[]) => {
-  const counts = new Map<Status, number>();
-  const count = (status: Status) => counts.get(status) ?? 0;
-  for (const { status } of rows) {
-    // single-assignment-ignore: Count each status without storing the rows.
-    counts.set(status, count(status) + 1);
-  }
+  const counts = countBy((row: RowReport) => row.status)(rows);
+  const count = (status: Status) => counts[status] ?? 0;
   return {
     created: count("created"),
     errors: count("error"),

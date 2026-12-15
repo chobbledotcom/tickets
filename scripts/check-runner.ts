@@ -6,13 +6,14 @@
  */
 
 import * as v from "valibot";
-import { notCoveredBy, sumByKey } from "#fp";
+import { notCoveredBy } from "#fp";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {
   type CheckOutput,
   formatFinding,
   reportCheck,
 } from "./check-report.ts";
+import { countBy } from "./count-by.ts";
 import {
   REGISTRIES,
   type RegistryName,
@@ -34,13 +35,8 @@ export type CountsCheck = (
 
 /** One count per path of the findings a whole-tree rule reports, so a file the
  * fix cleared drops its registry entry. */
-export const countsByPath = (findings: readonly { path: string }[]): Counts =>
-  Object.fromEntries(
-    sumByKey(
-      (finding: { path: string }) => finding.path,
-      () => 1,
-    )(findings),
-  );
+export const countsByPath: (findings: readonly { path: string }[]) => Counts =
+  countBy((finding) => finding.path);
 
 /** Whether any count in `fresh` rose above the number `recorded` holds for
  * the same key — a count that was never recorded starts at zero, so a new

@@ -7,6 +7,7 @@
  */
 
 import ts from "typescript";
+import { collectItems } from "#scripts/fp.ts";
 import { remembered } from "#shared/remembered.ts";
 
 /** What the compiler answered, where its own types allow nothing but this
@@ -19,14 +20,10 @@ export const answered = <T>(value: T | undefined, what: string): T => {
 };
 
 /** Direct semantic child nodes of a TypeScript syntax node. */
-export const childrenOf = (node: ts.Node): ts.Node[] => {
-  const children: ts.Node[] = [];
-  ts.forEachChild(node, (child) => {
-    // single-assignment-ignore: collects compiler callback children in one pass
-    children.push(child);
+export const childrenOf = (node: ts.Node): ts.Node[] =>
+  collectItems((emit) => {
+    ts.forEachChild(node, emit);
   });
-  return children;
-};
 
 /** The two ways a probe can find nothing: no such path, or a path whose parent
  * is a file. Every other failure means a broken checkout, or a permission the

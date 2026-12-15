@@ -6,10 +6,10 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
-import { lazyRef } from "#fp";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { readTextFileOrNull, statOrNull } from "#scripts/not-found.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
@@ -192,12 +192,16 @@ export const runBatch = async (
   targets: string[],
   workers: number,
 ): Promise<CodeResult[]> => {
-  const [getDone, setDone] = lazyRef(() => 0);
+  const done = stateCell(0);
   const rows = await mapConcurrent(workers, async (file: string) => {
     const row = await gradeCode(deps.grade, call, file);
-    const done = getDone() + 1;
-    setDone(done);
-    io.stderr(progressLine(done, targets.length, row));
+    io.stderr(
+      progressLine(
+        done.update((n) => n + 1),
+        targets.length,
+        row,
+      ),
+    );
     return row;
   })(targets);
   return rows.toSorted(worstFirst);

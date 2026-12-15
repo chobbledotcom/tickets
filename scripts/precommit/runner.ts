@@ -1,4 +1,5 @@
 import { lazyRef } from "#fp";
+import { setDenoEnv } from "#scripts/environment-values.ts";
 import { readStream } from "#scripts/stream-lines.ts";
 import { precommitDenoJobs } from "#scripts/workers.ts";
 import { bold, dim, green, red, yellow } from "./colors.ts";
@@ -128,8 +129,7 @@ export const main = async (): Promise<void> => {
   await runWithPrecommitStatus(async (status) => {
     const ci = isCi();
     if (ci && !Deno.env.get("CI")) {
-      // single-assignment-ignore: sets CI environment variable for child steps
-      Deno.env.set("CI", "1");
+      setDenoEnv("CI", "1");
     }
     // Cap test parallelism for the run. CI uses every thread; a local git hook
     // uses (threads / 2) - 1 so the editor and foreground work keep headroom.
@@ -141,8 +141,7 @@ export const main = async (): Promise<void> => {
       ci,
       Deno.env.get("DENO_JOBS"),
     );
-    // single-assignment-ignore: sets DENO_JOBS environment variable for child steps
-    Deno.env.set("DENO_JOBS", String(jobs));
+    setDenoEnv("DENO_JOBS", String(jobs));
     console.log(bold(ci ? "precommit (ci)" : "precommit"));
     await warnAboutMergeConflicts();
     await runChecksBeforePush(

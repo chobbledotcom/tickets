@@ -12,7 +12,8 @@
 
 import { fromFileUrl } from "@std/path";
 import * as v from "valibot";
-import { iterateUntil, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
+import { walkReachable } from "#scripts/fp.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
@@ -121,25 +122,15 @@ const reachableModules = (
   const bySpecifier = new Map(
     graph.modules.map((module) => [module.specifier, module]),
   );
-  const seen = new Set<string>();
-  const claim = (specifier: string): boolean => {
-    if (seen.has(specifier) || !bySpecifier.has(specifier)) return false;
-    // single-assignment-ignore: records reached module in O(1) during BFS
-    seen.add(specifier);
-    return true;
-  };
-  iterateUntil<readonly string[], void>(graph.roots, (frontier) => {
-    const claimed = frontier.filter(claim);
-    if (claimed.length === 0) return { done: true, value: undefined };
-    const next = claimed.flatMap((specifier) =>
+  const inGraph = (specifier: string): boolean => bySpecifier.has(specifier);
+  return new Set(
+    walkReachable(graph.roots.filter(inGraph), (specifier) =>
       codeSpecifiers(
         requiredMapValue(bySpecifier, specifier).dependencies,
         followDynamic,
-      ),
-    );
-    return { done: false, next };
-  });
-  return seen;
+      ).filter(inGraph),
+    ),
+  );
 };
 
 /**

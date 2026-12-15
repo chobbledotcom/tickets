@@ -5,6 +5,7 @@
  */
 
 import { lazyRef } from "#fp";
+import { collectItems } from "#scripts/fp.ts";
 
 /** One node of a parsed program, read as a record. */
 export type ProgramNode = Record<string, unknown>;
@@ -20,33 +21,31 @@ const isObject = (value: unknown): value is object =>
 
 const collectNodes = (
   node: object,
-  out: ProgramNode[],
+  emit: (record: ProgramNode) => void,
   skip?: (record: ProgramNode) => boolean,
 ): void => {
   if (Array.isArray(node)) {
     for (const child of node) {
-      if (isObject(child)) collectNodes(child, out, skip);
+      if (isObject(child)) collectNodes(child, emit, skip);
     }
     return;
   }
   const record = node as ProgramNode;
   if (skip?.(record)) return;
-  // single-assignment-ignore: builds flat node list in O(n)
-  out.push(record);
+  emit(record);
   for (const key in record) {
     const value = record[key];
-    if (isObject(value)) collectNodes(value, out, skip);
+    if (isObject(value)) collectNodes(value, emit, skip);
   }
 };
 
 const collectRoot = (
   node: object,
   skip?: (record: ProgramNode) => boolean,
-): ProgramNode[] => {
-  const out: ProgramNode[] = [];
-  collectNodes(node, out, skip);
-  return out;
-};
+): ProgramNode[] =>
+  collectItems((emit) => {
+    collectNodes(node, emit, skip);
+  });
 
 /** Every object node in `node`, depth-first, parents before children. When
  * `skip` returns true for a node, that node and its subtree are omitted.

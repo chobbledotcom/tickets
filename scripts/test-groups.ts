@@ -20,6 +20,7 @@
 
 import { isAbsolute, join, relative } from "node:path";
 import { isOneOf, iterateUntil, range } from "#fp";
+import { follow } from "#scripts/fp.ts";
 import { rethrowUnlessNotFound } from "./not-found.ts";
 import { isSourcePath, isTestPath } from "./unit-tests-report-lib.ts";
 import { collectFiles } from "./walk-files.ts";
@@ -53,12 +54,10 @@ const WRAPPER_HOOK = "useSetting";
  *  `start`, honouring escapes. The scan reads a template interpolation's
  *  body as literal text, so its braces never move the depth count. */
 const skipPastQuote = (source: string, start: number, quote: string): number =>
-  iterateUntil<number, number>(start + 1, (index) => {
-    if (index >= source.length) return { done: true, value: index };
-    if (source[index] === "\\") return { done: false, next: index + 2 };
-    if (source[index] === quote) return { done: true, value: index + 1 };
-    return { done: false, next: index + 1 };
-  });
+  follow(start + 1, (index) => {
+    if (index >= source.length || source[index] === quote) return;
+    return source[index] === "\\" ? index + 2 : index + 1;
+  }) + 1;
 
 /** Whether the name at `index` is `callee`, stands alone, and is called: no
  *  letter, digit, `_`, `$`, or dot before it, and a `(` after any spaces. */
@@ -70,10 +69,8 @@ const callsCallee = (
   if (!source.startsWith(callee, index)) return false;
   const before = index === 0 ? "" : source[index - 1]!;
   if (/[A-Za-z0-9_$.]/.test(before)) return false;
-  const after = iterateUntil<number, number>(index + callee.length, (pos) =>
-    source[pos] === " " || source[pos] === "\t"
-      ? { done: false, next: pos + 1 }
-      : { done: true, value: pos },
+  const after = follow(index + callee.length, (pos) =>
+    source[pos] === " " || source[pos] === "\t" ? pos + 1 : undefined,
   );
   return source[after] === "(";
 };
@@ -113,10 +110,8 @@ const arrowStateAfter = (
  *  character is a signature's `)` or an arrow's `>`. Any other brace is an
  *  object, block, or class literal whose body still runs at module load. */
 const opensFunctionBody = (source: string, index: number): boolean => {
-  const look = iterateUntil<number, number>(index - 1, (pos) =>
-    pos >= 0 && /\s/.test(source[pos]!)
-      ? { done: false, next: pos - 1 }
-      : { done: true, value: pos },
+  const look = follow(index - 1, (pos) =>
+    pos >= 0 && /\s/.test(source[pos]!) ? pos - 1 : undefined,
   );
   const char = source[look];
   return char === ")" || char === ">";

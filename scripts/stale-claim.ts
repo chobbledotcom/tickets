@@ -16,7 +16,7 @@
  * the file version, shared by the stripe-mock install and mutation runs.
  */
 
-import { lazyRef } from "#fp";
+import { recordCell } from "#scripts/fp.ts";
 import {
   type LockBody,
   type PathLockHolder,
@@ -184,33 +184,31 @@ const startClaimTouching = (
   owner: string,
   { touchMs }: StaleClaimSettings,
 ): StopTouching => {
-  const [getState, setState] = lazyRef<TouchState>(() => ({
+  const state = recordCell<TouchState>({
     claimLost: false,
     latestTouch: Promise.resolve(),
     stopped: false,
-    timeout: initialTimeout,
-  }));
+    timeout: setTimeout(touchClaim, touchMs),
+  });
 
   const scheduleNextTouch = (): void => {
-    const state = getState();
-    if (state.stopped || state.claimLost) return;
-    setState({ ...state, timeout: setTimeout(touchClaim, touchMs) });
+    const { claimLost, stopped } = state.get();
+    if (stopped || claimLost) return;
+    state.patch({ timeout: setTimeout(touchClaim, touchMs) });
   };
 
   const touchOutcome = (stillOurs: boolean): void => {
-    if (!stillOurs) setState({ ...getState(), claimLost: true });
+    if (!stillOurs) state.patch({ claimLost: true });
     scheduleNextTouch();
   };
 
   function touchClaim(): void {
     // A timer can fire in the very moment of the stop; a touch that went
     // ahead then could re-create the claim file after release removed it.
-    const state = getState();
-    if (state.stopped) return;
+    if (state.get().stopped) return;
     // A write that failed is left alone: the file just ages, and the
     // ownership checks here and at release notice anything that let happen.
-    setState({
-      ...state,
+    state.patch({
       latestTouch: touchIfStillOurs(path, owner).then(
         touchOutcome,
         scheduleNextTouch,
@@ -218,16 +216,13 @@ const startClaimTouching = (
     });
   }
 
-  const initialTimeout = setTimeout(touchClaim, touchMs);
-
   return async (): Promise<void> => {
-    const state = getState();
-    setState({ ...state, stopped: true });
-    clearTimeout(state.timeout);
+    const current = state.patch({ stopped: true });
+    clearTimeout(current.timeout);
     // A touch already under way finishes without booking another, because
     // both writing and scheduling check the flag above.
-    await state.latestTouch;
-    if (getState().claimLost) throw claimLostError(path);
+    await current.latestTouch;
+    if (state.get().claimLost) throw claimLostError(path);
   };
 };
 

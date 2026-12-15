@@ -2,13 +2,10 @@
  * Splitting one repeated flag and its values out of a command line.
  */
 
-import { iterateUntil } from "#fp";
+import { partition } from "#fp";
+import { unfold } from "#scripts/fp.ts";
 
-type SplitState = {
-  index: number;
-  rest: string[];
-  values: (string | undefined)[];
-};
+type SplitEntry = { isFlag: boolean; value: string | undefined };
 
 /** Split argv into the given flag's values and everything else. A flag at the
  * end with nothing after it yields undefined, for the caller to refuse with
@@ -16,24 +13,19 @@ type SplitState = {
 export const splitFlagValues = (
   args: string[],
   flag: string,
-): { rest: string[]; values: (string | undefined)[] } =>
-  iterateUntil<SplitState, { rest: string[]; values: (string | undefined)[] }>(
-    { index: 0, rest: [], values: [] },
-    ({ index, rest, values }) => {
-      if (index >= args.length) return { done: true, value: { rest, values } };
-      const current = args[index]!;
-      return current === flag
-        ? {
-            done: false,
-            next: {
-              index: index + 2,
-              rest,
-              values: [...values, args[index + 1]],
-            },
-          }
-        : {
-            done: false,
-            next: { index: index + 1, rest: [...rest, current], values },
-          };
-    },
+): { rest: string[]; values: (string | undefined)[] } => {
+  const entries = unfold<number, SplitEntry>(0, (index) => {
+    if (index >= args.length) return null;
+    const current = args[index]!;
+    return current === flag
+      ? { next: index + 2, value: { isFlag: true, value: args[index + 1] } }
+      : { next: index + 1, value: { isFlag: false, value: current } };
+  });
+  const [flagged, kept] = partition((entry: SplitEntry) => entry.isFlag)(
+    entries,
   );
+  return {
+    rest: kept.map((entry) => entry.value!),
+    values: flagged.map((entry) => entry.value),
+  };
+};

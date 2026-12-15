@@ -1,8 +1,9 @@
 /** Shared provider observations and stored-ledger projections for cancellation. */
 import { pick } from "@std/collections/pick";
 import { eventGroup } from "#accounting/refs.ts";
-import { lazyRef, sumOf } from "#fp";
+import { sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import type { RecordCell } from "#scripts/fp.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import { stripeApi } from "#shared/stripe.ts";
 
@@ -15,27 +16,6 @@ export type CancellationProbe = {
   invoiceReads: number;
   invoiceRequestId: string;
   invoiceIdentityKept: boolean;
-};
-
-/** Immutable state cell updated across provider callbacks. */
-export type StateCell<State extends object> = {
-  get: () => State;
-  update: (patch: Partial<State>) => State;
-};
-
-/** Build a state cell backed by `lazyRef` for callback-observed fixtures. */
-export const createStateCell = <State extends object>(
-  initial: State,
-): StateCell<State> => {
-  const [get, set] = lazyRef(() => initial);
-  return {
-    get,
-    update: (patch) => {
-      const next = { ...get(), ...patch };
-      set(next);
-      return next;
-    },
-  };
 };
 
 export type CancellationProvider<Sample, Probe> = <Result>(
@@ -62,14 +42,14 @@ const readFields = {
 
 /** Keep the subscription and invoice targets independent, including on replay. */
 export const observeCancellationRead = <Probe extends CancellationProbe>(
-  probe: StateCell<Probe>,
+  probe: RecordCell<Probe>,
   boundary: keyof typeof readFields,
   id: string,
   expectedId: string,
 ): void => {
   const [count, request, identity] = readFields[boundary];
   const current = probe.get();
-  probe.update({
+  probe.patch({
     [count]: current[count] + 1,
     [identity]: current[identity] && id === expectedId,
     [request]: id,

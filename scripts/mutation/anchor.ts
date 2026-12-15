@@ -12,8 +12,9 @@
  * in a name is percent-encoded.
  */
 
-import { iterateUntil, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
+import { unfold } from "#scripts/fp.ts";
 import { percentEncode } from "./percent-encode.ts";
 
 /** Characters an anchor segment may hold unencoded: the ones an identifier or
@@ -206,15 +207,10 @@ const childHolding = (record: Node, offset: number): Node | undefined =>
 
 const descendTo = (program: object, content: string, mutant: Span): Descent => {
   const width = mutant.end - mutant.start;
-  const path = iterateUntil<{ node: Node; trail: Node[] }, Node[]>(
-    { node: program as Node, trail: [] },
-    ({ node, trail }) => {
-      const nextTrail = [...trail, node];
-      const next = childHolding(node, mutant.start);
-      return next === undefined
-        ? { done: true, value: nextTrail }
-        : { done: false, next: { node: next, trail: nextTrail } };
-    },
+  const path = unfold<Node | undefined, Node>(program as Node, (node) =>
+    node === undefined
+      ? null
+      : { next: childHolding(node, mutant.start), value: node },
   );
   const names = path.flatMap((record) => {
     const kind = record.type;

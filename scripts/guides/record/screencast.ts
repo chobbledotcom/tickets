@@ -5,8 +5,8 @@
  */
 
 import { join } from "@std/path";
-import { lazyRef } from "#fp";
 import { withCleanup } from "#scripts/cleanup.ts";
+import { recordCell } from "#scripts/fp.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
@@ -39,23 +39,24 @@ export const startScreencast = async (
   await Deno.mkdir(outputDir, { recursive: true });
   const cdp: CDPSession = await page.context().newCDPSession(page);
   const frames: RecordedScreencastFrame[] = [];
-  const [getStartWallClockMs, setStartWallClockMs] = lazyRef<
-    number | undefined
-  >(() => undefined);
+  const state = recordCell<{
+    startWallClockMs: number | undefined;
+    writes: Promise<void>;
+  }>({
+    startWallClockMs: undefined,
+    writes: Promise.resolve(),
+  });
   const firstFrame = Promise.withResolvers<void>();
-  const [getWrites, setWrites] = lazyRef<Promise<void>>(() =>
-    Promise.resolve(),
-  );
 
   cdp.on("Page.screencastFrame", (event) => {
-    setWrites(
-      getWrites().then(async () => {
+    state.patch({
+      writes: state.get().writes.then(async () => {
         const wallMs =
           event.metadata.timestamp === undefined
             ? Date.now()
             : event.metadata.timestamp * 1000;
-        const startMs = getStartWallClockMs() ?? wallMs;
-        setStartWallClockMs(startMs);
+        const startMs = state.get().startWallClockMs ?? wallMs;
+        state.patch({ startWallClockMs: startMs });
         const file = frameFileName(frames.length + 1, "jpg");
         await Deno.writeFile(join(outputDir, file), decodableFrame(event.data));
         // single-assignment-ignore: appends each CDP screencast frame to shared stream list
@@ -68,7 +69,7 @@ export const startScreencast = async (
         });
         firstFrame.resolve();
       }),
-    );
+    });
   });
 
   await cdp.send("Page.startScreencast", {
@@ -104,14 +105,14 @@ export const startScreencast = async (
 
   const stop = async (): Promise<void> => {
     await cdp.send("Page.stopScreencast");
-    await getWrites();
+    await state.get().writes;
     await cdp.detach();
   };
 
   return {
     frames,
     now: () => {
-      const startMs = getStartWallClockMs();
+      const startMs = state.get().startWallClockMs;
       if (startMs === undefined) {
         throw new Error("The screencast has not started");
       }

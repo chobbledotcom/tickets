@@ -6,7 +6,8 @@
  * thin CLI shell (`scripts/mutation.ts`) does the glob expansion and running.
  */
 
-import { iterateUntil } from "#fp";
+import { groupToMap } from "#fp";
+import { unfold } from "#scripts/fp.ts";
 
 /** How long a whole run may take before it is called stuck. Generous on
  *  purpose: this is a guard against a mutant that hangs the tests, not a
@@ -55,81 +56,64 @@ const toNumber = (value: string): number =>
 /** A value flag: records the parsed number on one field of `parsed`. */
 const setNumberFlag =
   (field: FieldsOfType<ParsedArgs, number>) =>
-  (parsed: ParsedArgs, value: string): ParsedArgs => ({
+  (value: string) =>
+  (parsed: ParsedArgs): ParsedArgs => ({
     ...parsed,
     [field]: toNumber(value),
   });
 
-/** Flags that take a value; each records that value on `parsed`. */
-const VALUE_FLAGS = new Map<
-  string,
-  (parsed: ParsedArgs, value: string) => ParsedArgs
->([
-  ["--jobs", setNumberFlag("batchJobs")],
-  [
-    "--source",
-    (parsed, value) => ({ ...parsed, sources: [...parsed.sources, value] }),
-  ],
-  [
-    "--test",
-    (parsed, value) => ({ ...parsed, tests: [...parsed.tests, value] }),
-  ],
-  ["--deadline", setNumberFlag("deadline")],
+type ListStep = { kind: "positional" | "source" | "test"; value: string };
+
+type ArgStep =
+  | { apply: (parsed: ParsedArgs) => ParsedArgs; kind: "option" }
+  | ListStep;
+
+const optionStep = (apply: (parsed: ParsedArgs) => ParsedArgs): ArgStep => ({
+  apply,
+  kind: "option",
+});
+
+/** Flags that take a value; each produces one parsed argument step. */
+const VALUE_FLAGS = new Map<string, (value: string) => ArgStep>([
+  ["--jobs", (value) => optionStep(setNumberFlag("batchJobs")(value))],
+  ["--source", (value) => ({ kind: "source", value })],
+  ["--test", (value) => ({ kind: "test", value })],
+  ["--deadline", (value) => optionStep(setNumberFlag("deadline")(value))],
 ]);
 
 /** True for any recognised flag — so one option can't be read as another's value. */
 const isKnownFlag = (token: string): boolean =>
   BOOLEAN_FLAGS.has(token) || VALUE_FLAGS.has(token);
 
-interface ParseState {
-  index: number;
-  parsed: ParsedArgs;
-  positional: string[];
-}
-
 /**
- * Apply a single argument to `state` (or collect it as positional), advancing
- * past `next` as well when it consumed `next` as a value flag's argument. A
+ * Parse one argument token (and its following value when it consumes one). A
  * value flag whose next token is missing OR is itself another option (e.g.
  * `--source --test`) is a usage error, not a silent swallow — otherwise it
  * would surface later as a misleading "no files matched" glob error.
  */
-const applyArg = (
-  state: ParseState,
+const readStep = (
+  index: number,
   arg: string,
   next: string | undefined,
-): ParseState => {
+): { next: number; value: ArgStep } => {
   const setBoolean = BOOLEAN_FLAGS.get(arg);
   if (setBoolean !== undefined) {
-    return {
-      ...state,
-      index: state.index + 1,
-      parsed: setBoolean(state.parsed),
-    };
+    return { next: index + 1, value: optionStep(setBoolean) };
   }
-  const applyValue = VALUE_FLAGS.get(arg);
-  if (applyValue === undefined) {
-    return {
-      ...state,
-      index: state.index + 1,
-      positional: [...state.positional, arg],
-    };
+  const readValue = VALUE_FLAGS.get(arg);
+  if (readValue === undefined) {
+    return { next: index + 1, value: { kind: "positional", value: arg } };
   }
   if (next === undefined || isKnownFlag(next)) {
     return {
-      ...state,
-      index: state.index + 1,
-      parsed: {
-        ...state.parsed,
-        error: state.parsed.error ?? `Missing value for ${arg}.`,
-      },
+      next: index + 1,
+      value: optionStep((parsed) => ({
+        ...parsed,
+        error: parsed.error ?? `Missing value for ${arg}.`,
+      })),
     };
   }
-  return {
-    ...state,
-    index: state.index + 2,
-    parsed: applyValue(state.parsed, next),
-  };
+  return { next: index + 2, value: readValue(next) };
 };
 
 /** Fold positional arguments into `parsed`, recording an error on misuse. */
@@ -191,24 +175,28 @@ const validateNumericArgs = (parsed: ParsedArgs): ParsedArgs => {
 };
 
 export const parseArgs = (args: string[]): ParsedArgs => {
-  const initial: ParseState = {
-    index: 0,
-    parsed: {
-      deadline: DEFAULT_DEADLINE,
-      error: null,
-      exhaustive: false,
-      help: false,
-      sources: [],
-      tests: [],
-      useHarness: false,
-    },
-    positional: [],
-  };
-  const { parsed, positional } = iterateUntil(initial, (state) => {
-    const arg = args[state.index];
-    return arg === undefined
-      ? { done: true, value: state }
-      : { done: false, next: applyArg(state, arg, args[state.index + 1]) };
+  const steps = unfold(0, (index) => {
+    const arg = args[index];
+    return arg === undefined ? null : readStep(index, arg, args[index + 1]);
   });
-  return validateNumericArgs(applyPositionals(parsed, positional));
+  const lists = groupToMap(
+    (step: ListStep) => step.kind,
+    (step: ListStep) => step.value,
+  )(steps.filter((step): step is ListStep => step.kind !== "option"));
+  const initial: ParsedArgs = {
+    deadline: DEFAULT_DEADLINE,
+    error: null,
+    exhaustive: false,
+    help: false,
+    sources: lists.get("source") ?? [],
+    tests: lists.get("test") ?? [],
+    useHarness: false,
+  };
+  const parsed = steps.reduce(
+    (acc, step) => (step.kind === "option" ? step.apply(acc) : acc),
+    initial,
+  );
+  return validateNumericArgs(
+    applyPositionals(parsed, lists.get("positional") ?? []),
+  );
 };

@@ -1,6 +1,7 @@
 import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lazyRef, once } from "#fp";
+import { once } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { nullIfNotFound, rethrowUnlessNotFound } from "./not-found.ts";
 import { toDisplayPath } from "./project-root.ts";
 import { readStream } from "./stream-lines.ts";
@@ -337,27 +338,26 @@ const createReporter = (options: CompactTapReporterOptions) => {
     stderr: options.stderr ?? console.error,
     stdout: options.stdout ?? console.log,
   };
-  const [getState, setState] = lazyRef<ReporterState>(() =>
-    initialState(fileEstimate),
-  );
+  const state = stateCell<ReporterState>(initialState(fileEstimate));
 
   return {
     consumeLine: (line: string): void => {
-      setState(consumeLineState(config, getState(), line));
+      state.update((current) => consumeLineState(config, current, line));
     },
     finish: (): CompactTapSummary => {
-      const state = flushPendingFailure(config, getState());
-      setState(state);
+      const final = state.update((current) =>
+        flushPendingFailure(config, current),
+      );
       return {
-        droppedLines: [...state.dropped],
-        failed: state.failed,
-        failures: [...state.failures],
+        droppedLines: [...final.dropped],
+        failed: final.failed,
+        failures: [...final.failures],
         fileEstimate: config.fileEstimate,
-        lastResultName: state.lastResultName,
-        passed: state.passed,
-        sawTap: state.sawTap,
-        skipped: state.skipped,
-        suppressedResults: state.consumedResults - state.passed - state.failed,
+        lastResultName: final.lastResultName,
+        passed: final.passed,
+        sawTap: final.sawTap,
+        skipped: final.skipped,
+        suppressedResults: final.consumedResults - final.passed - final.failed,
       };
     },
   };

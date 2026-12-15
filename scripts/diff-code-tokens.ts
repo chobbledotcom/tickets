@@ -11,7 +11,8 @@
  */
 
 import ts from "typescript";
-import { flatMap, iterateUntil, map, range, reduce } from "#fp";
+import { flatMap, map, range, reduce } from "#fp";
+import { follow } from "#scripts/fp.ts";
 import { type Area, addToAreaField, areaOf } from "./diff-code-lines-lib.ts";
 
 /** The tokens one side of a branch adds and removes. */
@@ -119,7 +120,7 @@ export const codeTokens = (path: string, text: string): string[] => {
 };
 
 /** Where a run of equal tokens ends, starting from `before[x]` and
- *  `after[x - diagonal]`. Uses `iterateUntil`, not recursion: a run can hold
+ *  `after[x - diagonal]`. Uses `follow`, not recursion: a run can hold
  *  thousands of tokens. */
 const runEnd = (
   before: readonly string[],
@@ -127,12 +128,12 @@ const runEnd = (
   x: number,
   diagonal: number,
 ): number =>
-  iterateUntil(x, (end) =>
+  follow(x, (end) =>
     end < before.length &&
     end - diagonal < after.length &&
     before[end] === after[end - diagonal]
-      ? { done: false, next: end + 1 }
-      : { done: true, value: end },
+      ? end + 1
+      : undefined,
   );
 
 /** The furthest point reached on each diagonal after `distance` edits, as

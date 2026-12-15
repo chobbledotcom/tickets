@@ -210,7 +210,7 @@ export const settleSubscriptionCallback = (
   probe: CheckoutProbe,
   refused: boolean,
 ): Promise<string> => {
-  const updated = probe.update({
+  const updated = probe.patch({
     cancelRefused: refused,
     readRefused: refused,
   });

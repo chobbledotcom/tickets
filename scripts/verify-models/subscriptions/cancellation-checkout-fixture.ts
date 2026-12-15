@@ -15,16 +15,15 @@ import { once } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import type { CancellationFacts } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
   type CancellationProbe,
   type CancellationProvider,
   cancellationLedgerSummary,
   cancellationProbe,
-  createStateCell,
   observeCancellationRead,
   restoreCancellationProvider,
-  type StateCell,
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
@@ -135,14 +134,14 @@ export type CheckoutProbeState = CancellationProbe & {
   refundReference: string;
 };
 
-export type CheckoutProbe = StateCell<CheckoutProbeState>;
+export type CheckoutProbe = RecordCell<CheckoutProbeState>;
 
 /** Provider calls are observed here. The supplied answers are assumptions. */
 export const withCheckoutProvider: CancellationProvider<
   SubscriptionStart,
   CheckoutProbe
 > = async (start, fault, run) => {
-  const probe = createStateCell<CheckoutProbeState>({
+  const probe = recordCell<CheckoutProbeState>({
     ...cancellationProbe(),
     cancelRefused: false,
     confirmed: SUBSCRIPTION_NODE_OF[start.status] === "ended",
@@ -165,7 +164,7 @@ export const withCheckoutProvider: CancellationProvider<
     const status = current.observedStatus;
     const endedNow =
       SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;
-    probe.update(
+    probe.patch(
       endedNow
         ? {
             confirmed: true,
@@ -192,7 +191,7 @@ export const withCheckoutProvider: CancellationProvider<
       sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
     );
     const current = probe.get();
-    const updated = probe.update({
+    const updated = probe.patch({
       cancels: current.cancels + 1,
       heldAtCancel: held.held === null ? 0 : 1,
       order: current.order + 1,
@@ -212,14 +211,14 @@ export const withCheckoutProvider: CancellationProvider<
     return updated.cancelRefused ? updated.refusal : answer(id);
   };
   const readSubscription: typeof stripeApi.readSubscription = (id) => {
-    const updated = probe.update({ order: probe.get().order + 1 });
+    const updated = probe.patch({ order: probe.get().order + 1 });
     observeCancellationRead(probe, "subscription", id, start.id);
     return Promise.resolve(updated.readRefused ? updated.refusal : answer(id));
   };
   const refundCharge: typeof stripeApi.refundCharge = (request) => {
     const current = probe.get();
     const order = current.order + 1;
-    probe.update({
+    probe.patch({
       order,
       refundBeforeEnd: current.confirmed
         ? current.refundBeforeEnd

@@ -1,6 +1,7 @@
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import * as v from "valibot";
 import { withCleanup } from "#scripts/cleanup.ts";
+import { setDenoEnv } from "#scripts/environment-values.ts";
 import { chromium, type Page } from "#scripts/playwright.ts";
 import {
   PREVIEW_ATTENDEES,
@@ -382,8 +383,7 @@ const captureScenes = async (
 };
 
 const main = async (): Promise<void> => {
-  // single-assignment-ignore: Playwright env flag skips font readiness wait
-  Deno.env.set("PW_TEST_SCREENSHOT_NO_FONTS_READY", "1");
+  setDenoEnv("PW_TEST_SCREENSHOT_NO_FONTS_READY", "1");
   const options = parseScreenshotOptions(Deno.args);
   const outputDir = resolve(ROOT, options.outputDir);
   await Deno.mkdir(outputDir, { recursive: true });

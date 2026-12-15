@@ -1,6 +1,7 @@
 import { assert } from "@std/assert";
 import { Lexer, type Token, type Tokens } from "marked";
-import { iterateUntil, lazyRef } from "#fp";
+import { iterateUntil } from "#fp";
+import { mapWithState } from "#scripts/fp.ts";
 
 export interface ProseBlock {
   columns: number[];
@@ -77,27 +78,35 @@ const policyOf = (token: Token): Policy =>
 
 // Marked removes container prefixes, so a container's text is its lines
 // without the markers: locate each line of `text` in `source`, in order.
-const locateParts = (source: ProseBlock) => {
-  const [getCursor, setCursor] = lazyRef(() => 0);
-  return (text: string): ProseBlock => {
-    const spans = (text.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((part) => {
-      const index = source.text.indexOf(part, getCursor());
+const locateParts = (
+  source: ProseBlock,
+  text: string,
+  start: number,
+): readonly [number, ProseBlock] => {
+  const spans = mapWithState(
+    text.match(/[^\n]*\n|[^\n]+$/g) ?? [],
+    start,
+    (cursor, part) => {
+      const index = source.text.indexOf(part, cursor);
       assert(
         index >= 0,
         `Cannot locate Markdown source: ${JSON.stringify(part)}`,
       );
       const end = index + part.length;
-      setCursor(end);
-      return { end, index };
-    });
-    return {
+      return [end, { end, index }] as const;
+    },
+  );
+  const nextCursor = spans.at(-1)?.end ?? start;
+  return [
+    nextCursor,
+    {
       columns: spans.flatMap(({ index, end }) =>
         source.columns.slice(index, end),
       ),
       lines: spans.flatMap(({ index, end }) => source.lines.slice(index, end)),
       text,
-    };
-  };
+    },
+  ];
 };
 
 /** Every token the policies walk into carries its children and its own
@@ -178,41 +187,44 @@ const escapedText = (source: ProseBlock): ProseBlock => {
 const readTokens = <T>(
   tokens: Token[],
   source: ProseBlock,
-  read: (token: MarkdownToken, locate: (text: string) => ProseBlock) => T,
-): T[] => {
-  const locate = locateParts(source);
-  return tokens.map((token) => read(token as MarkdownToken, locate));
-};
+  readerFor: (
+    policy: Policy,
+  ) => ((token: MarkdownToken, raw: ProseBlock) => T) | null,
+  empty: T,
+): T[] =>
+  mapWithState(tokens, 0, (cursor, rawToken) => {
+    const token = rawToken as MarkdownToken;
+    const reader = readerFor(policyOf(token));
+    if (reader === null) return [cursor, empty];
+    const [nextCursor, located] = locateParts(source, token.raw, cursor);
+    return [nextCursor, reader(token, located)];
+  });
 
-/** A token's own raw, located by the shared cursor: readers that use the raw
- * call this, and readers that skip the token (a checkbox, a code block)
- * leave the cursor for the next one. */
+/** Read a token's children against its own located text. */
 const readChildren = <T>(
   read: (tokens: Token[], source: ProseBlock) => T,
   token: MarkdownToken,
-  locate: (text: string) => ProseBlock,
-): T => read(childrenOf(token), locateParts(locate(token.raw))(textOf(token)));
+  raw: ProseBlock,
+): T => read(childrenOf(token), locateParts(raw, textOf(token), 0)[1]);
 
 /** The ways one inline Markdown token turns into prose parts. */
 const INLINE_READERS: Record<
   "inline" | "text" | "span",
-  (token: MarkdownToken, locate: (text: string) => ProseBlock) => ProseBlock
+  (token: MarkdownToken, raw: ProseBlock) => ProseBlock
 > = {
-  inline: (token, locate) =>
+  inline: (token, raw) =>
     token.type === "link" && !token.raw.startsWith("[")
-      ? replacement(locate(token.raw), "%")
-      : readChildren(inlineText, token, locate),
-  span: (_token, locate) => replacement(locate(_token.raw), "%"),
-  text: (token, locate) => {
+      ? replacement(raw, "%")
+      : readChildren(inlineText, token, raw),
+  span: (_token, raw) => replacement(raw, "%"),
+  text: (token, raw) => {
     if (token.type === "escape" && textOf(token) === '"') {
       // An escaped double quote opens and closes no quoted span, so it
       // reads as the machine placeholder.
-      return replacement(locate(token.raw), "%");
+      return replacement(raw, "%");
     }
     return escapedText(
-      token.type === "escape"
-        ? locateParts(locate(token.raw))(textOf(token))
-        : locate(token.raw),
+      token.type === "escape" ? locateParts(raw, textOf(token), 0)[1] : raw,
     );
   },
 };
@@ -220,40 +232,43 @@ const INLINE_READERS: Record<
 /** The prose of one run of inline Markdown. */
 const inlineText = (tokens: Token[], source: ProseBlock): ProseBlock =>
   joinText(
-    readTokens(tokens, source, (token, locate) =>
-      INLINE_READERS[policyOf(token) as "inline" | "text" | "span"](
-        token,
-        locate,
-      ),
+    readTokens(
+      tokens,
+      source,
+      (policy) => INLINE_READERS[policy as "inline" | "text" | "span"],
+      { columns: [], lines: [], text: "" },
     ),
   );
 
 /** One shared reader for paragraph prose and a list item's text: the same
  * inline children, read and normalised. */
-const readAsProse = (
-  token: MarkdownToken,
-  locate: (text: string) => ProseBlock,
-): ProseBlock[] => [normalizeInBlock(readChildren(inlineText, token, locate))];
+const readAsProse = (token: MarkdownToken, raw: ProseBlock): ProseBlock[] => [
+  normalizeInBlock(readChildren(inlineText, token, raw)),
+];
 
-/** The ways one block Markdown token turns into prose blocks. */
+/** The ways one block Markdown token turns into prose blocks. Null skips the
+ * token without advancing the cursor (e.g. a checkbox or code block). */
 const BLOCK_READERS: Record<
   "list" | "container" | "prose" | "text" | "span" | "omit",
-  (token: MarkdownToken, locate: (text: string) => ProseBlock) => ProseBlock[]
+  ((token: MarkdownToken, raw: ProseBlock) => ProseBlock[]) | null
 > = {
-  container: (token, locate) => readChildren(blocksFrom, token, locate),
-  list: (token, locate) => {
+  container: (token, raw) => readChildren(blocksFrom, token, raw),
+  list: (token, raw) => {
     assert(token.type === "list", "Not a list token");
-    return blocksFrom(token.items, locate(token.raw));
+    return blocksFrom(token.items, raw);
   },
-  omit: () => [],
+  omit: null,
   prose: readAsProse,
-  span: () => [],
+  span: null,
   text: readAsProse,
 };
 
 const blocksFrom = (tokens: Token[], source: ProseBlock): ProseBlock[] =>
-  readTokens(tokens, source, (token, locate) =>
-    BLOCK_READERS[policyOf(token) as keyof typeof BLOCK_READERS](token, locate),
+  readTokens(
+    tokens,
+    source,
+    (policy) => BLOCK_READERS[policy as keyof typeof BLOCK_READERS],
+    [],
   ).flat();
 
 /** Whether a still-open error constructor call holds the end of `before`:

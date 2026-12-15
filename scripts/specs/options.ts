@@ -1,5 +1,5 @@
-import { iterateUntil } from "#fp";
 import { splitFlagValues } from "#scripts/flag-values.ts";
+import { unfold } from "#scripts/fp.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
 
@@ -70,60 +70,45 @@ export const parseSpecArgs = (args: string[]): SpecCliOptions => {
   return { paths: rest, ...(tags === undefined ? {} : { tags }) };
 };
 
-interface TargetScanState {
-  index: number;
-  specPaths: string[];
-  tags: string | undefined;
-  testArgs: string[];
-}
+type TargetPiece =
+  | { kind: "spec"; values: string[] }
+  | { kind: "tags"; values: string[] }
+  | { kind: "test"; values: string[] };
 
-const nextTargetState = (
+const readTargetPiece = (
   args: string[],
-  state: TargetScanState,
-): TargetScanState => {
-  const { index, specPaths, testArgs } = state;
+  index: number,
+): { next: number; value: TargetPiece } => {
   const arg = args[index]!;
   if (arg === "--tags") {
     return {
-      ...state,
-      index: index + 2,
-      tags: tagExpression(args[index + 1]),
+      next: index + 2,
+      value: { kind: "tags", values: [tagExpression(args[index + 1])] },
     };
   }
   const directCount = directArgumentCount(args, index);
   if (directCount > 0) {
     return {
-      ...state,
-      index: index + directCount,
-      testArgs: [...testArgs, ...args.slice(index, index + directCount)],
+      next: index + directCount,
+      value: { kind: "test", values: args.slice(index, index + directCount) },
     };
   }
   if (isFeaturePath(arg) || isSpecPath(arg)) {
-    return {
-      ...state,
-      index: index + 1,
-      specPaths: [...specPaths, arg],
-    };
+    return { next: index + 1, value: { kind: "spec", values: [arg] } };
   }
-  return {
-    ...state,
-    index: index + 1,
-    testArgs: [...testArgs, arg],
-  };
+  return { next: index + 1, value: { kind: "test", values: [arg] } };
 };
 
-export const focusedTargets = (args: string[]): FocusedTargets =>
-  iterateUntil<TargetScanState, FocusedTargets>(
-    { index: 0, specPaths: [], tags: undefined, testArgs: [] },
-    (state) =>
-      state.index >= args.length
-        ? {
-            done: true,
-            value: {
-              specPaths: state.specPaths,
-              testArgs: state.testArgs,
-              ...(state.tags === undefined ? {} : { tags: state.tags }),
-            },
-          }
-        : { done: false, next: nextTargetState(args, state) },
+export const focusedTargets = (args: string[]): FocusedTargets => {
+  const pieces = unfold(0, (index) =>
+    index >= args.length ? null : readTargetPiece(args, index),
   );
+  const valuesOf = (kind: TargetPiece["kind"]): string[] =>
+    pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
+  const tags = valuesOf("tags").at(-1);
+  return {
+    specPaths: valuesOf("spec"),
+    testArgs: valuesOf("test"),
+    ...(tags === undefined ? {} : { tags }),
+  };
+};

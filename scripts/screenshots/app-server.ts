@@ -1,4 +1,5 @@
 import { dirname, fromFileUrl, join } from "@std/path";
+import { applyDenoEnv } from "#scripts/environment-values.ts";
 import {
   denoCommand,
   removeTree,
@@ -85,13 +86,7 @@ const startAppServer = async (
     baseUrl,
     enableStripe: async () => {
       await enableStripeMock();
-      for (const [key, value] of [
-        ["DB_ENCRYPTION_KEY", DB_KEY],
-        ["DB_URL", dbUrl],
-      ] as const) {
-        // single-assignment-ignore: configures temporary database env for settings module
-        Deno.env.set(key, value);
-      }
+      applyDenoEnv({ DB_ENCRYPTION_KEY: DB_KEY, DB_URL: dbUrl });
       const { settings } = await import("#db/settings.ts");
       await settings.update.stripe.configure({
         secretKey: STRIPE_KEY,

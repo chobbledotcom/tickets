@@ -50,6 +50,12 @@ export const applyEnvironment = (
   }
 };
 
+export const setDenoEnv = (key: string, value: string | undefined): void =>
+  setEnvironmentValue(denoEnvironment, key, value);
+
+export const applyDenoEnv = (values: EnvironmentValues): void =>
+  applyEnvironment(denoEnvironment, values);
+
 export const environmentTasks =
   (environment: WritableEnvironment): RunWithEnvironment =>
   (values, task) => {

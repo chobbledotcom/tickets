@@ -1,3 +1,6 @@
+import { fromFileUrl } from "@std/path";
+import { directoryEntries } from "./walk-files.ts";
+
 /**
  * Re-throw `error` unless it is a Deno `NotFound` — the common "treat a missing
  * file/dir as absent, surface everything else" guard for filesystem catches.
@@ -31,7 +34,9 @@ export const namesInDirectory = async (
   keep: (entry: Deno.DirEntry) => boolean,
 ): Promise<string[]> => {
   try {
-    const entries = await Array.fromAsync(Deno.readDir(dir));
+    const entries = await directoryEntries(
+      typeof dir === "string" ? dir : fromFileUrl(dir),
+    );
     return entries.filter(keep).map((entry) => entry.name);
   } catch (error) {
     rethrowUnlessNotFound(error);

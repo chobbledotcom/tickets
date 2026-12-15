@@ -8,8 +8,10 @@
  */
 
 import ts from "typescript";
-import { iterateUntil, joinStrings, map, sumByKey } from "#fp";
+import { compact, joinStrings, map } from "#fp";
 import type { Counts } from "#scripts/check-runner.ts";
+import { countBy } from "#scripts/count-by.ts";
+import { unfold } from "#scripts/fp.ts";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
 import { childrenOf } from "#scripts/unread-fields/host.ts";
@@ -61,23 +63,16 @@ const closesInRow = (node: ts.Node, row: Row): boolean =>
 /** The named calls round one call, outermost first, so a curried application
  * keeps the methods it applies. */
 const chainRound = (call: ts.CallExpression, row: Row): string[] =>
-  iterateUntil<{ names: string[]; node: ts.Node | undefined }, string[]>(
-    { names: [], node: call },
-    ({ names, node }) => {
-      if (node === undefined) return { done: true, value: names };
+  compact(
+    unfold<ts.Node | undefined, string | null>(call, (node) => {
+      if (node === undefined) return null;
       const name =
         ts.isCallExpression(node) && closesInRow(node, row)
           ? calleeName(node)
           : null;
-      return {
-        done: false,
-        next: {
-          names: name === null ? names : [name, ...names],
-          node: node.parent,
-        },
-      };
-    },
-  );
+      return { next: node.parent, value: name };
+    }),
+  ).toReversed();
 
 /** The chains one row closes, with a shorter chain that a longer chain in the
  * same row already holds left out, so one row counts once. */
@@ -153,12 +148,11 @@ const occurrencesOf = (
  * more. A chain fewer sites hold is no duplication, so it counts nothing. */
 export const countBySignature = (sites: readonly ChainSite[]): Counts =>
   Object.fromEntries(
-    [
-      ...sumByKey(
-        ({ signature }: { signature: string }) => signature,
-        () => 1,
-      )(occurrencesOf(sites)),
-    ].filter(([, count]) => count >= REPEAT_LIMIT),
+    Object.entries(
+      countBy(({ signature }: { signature: string }) => signature)(
+        occurrencesOf(sites),
+      ),
+    ).filter(([, count]) => count >= REPEAT_LIMIT),
   );
 
 /** One finding, at the site a reader meets it. */

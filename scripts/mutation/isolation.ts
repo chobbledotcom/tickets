@@ -6,7 +6,7 @@
  */
 
 import { relative } from "@std/path";
-import { lazyRef } from "#fp";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import {
   INHERIT_STDIO,
   stopProcess,
@@ -187,11 +187,9 @@ const finishChild = async (
 };
 
 interface SnapshotRunState {
-  getChild(): Deno.ChildProcess | null;
-  getRecord(): MutationRunRecord;
-  isInterrupted(): boolean;
-  setChild(child: Deno.ChildProcess): void;
-  setRecord(record: MutationRunRecord): void;
+  child: Deno.ChildProcess | null;
+  interrupted: boolean;
+  record: MutationRunRecord;
 }
 
 const runSnapshotProcess = async (
@@ -199,14 +197,14 @@ const runSnapshotProcess = async (
   root: string,
   initialRecord: MutationRunRecord,
   copyBack: CopyBackFile[],
-  state: SnapshotRunState,
+  state: RecordCell<SnapshotRunState>,
 ): Promise<number> => {
   console.log(`Creating isolated mutation run ${initialRecord.id}`);
   console.log(`Snapshot: ${relative(root, initialRecord.workRoot)}`);
   await copyMutationSnapshot(root, initialRecord.workRoot);
-  if (state.isInterrupted()) {
+  if (state.get().interrupted) {
     const interruptedRecord = markInterrupted(initialRecord);
-    state.setRecord(interruptedRecord);
+    state.patch({ record: interruptedRecord });
     await writeRunRecord(interruptedRecord);
     return 130;
   }
@@ -216,43 +214,39 @@ const runSnapshotProcess = async (
     env: childEnv(initialRecord.id, initialRecord.root, initialRecord.workRoot),
     ...INHERIT_STDIO,
   }).spawn();
-  state.setChild(spawned);
   const runningRecord = markRunning(initialRecord, {
     pid: spawned.pid,
     supervisorPid: Deno.pid,
   });
-  state.setRecord(runningRecord);
+  state.patch({ child: spawned, record: runningRecord });
   await writeRunRecord(runningRecord);
   console.log(`Mutation child pid ${spawned.pid}`);
 
   const status = await spawned.status;
   const endedRecord = markChildEnded(runningRecord);
-  state.setRecord(endedRecord);
+  state.patch({ record: endedRecord });
   await writeRunRecord(endedRecord);
   const finished = await finishChild(
     endedRecord,
-    state.isInterrupted,
+    () => state.get().interrupted,
     status.code,
     root,
     copyBack,
   );
-  state.setRecord(finished.record);
+  state.patch({ record: finished.record });
   return finished.exitCode;
 };
 
 const recoverSnapshotFailure = async (
   error: unknown,
-  state: SnapshotRunState,
+  state: RecordCell<SnapshotRunState>,
 ): Promise<number> => {
-  const runningChild = state.getChild();
-  if (runningChild !== null) await stopProcess(runningChild, 250);
-  const exitCode = state.isInterrupted() ? 130 : 1;
-  const settled = settleRecord(
-    state.getRecord(),
-    state.isInterrupted(),
-    exitCode,
-  );
-  state.setRecord(settled);
+  const { child } = state.get();
+  if (child !== null) await stopProcess(child, 250);
+  const { interrupted, record } = state.get();
+  const exitCode = interrupted ? 130 : 1;
+  const settled = settleRecord(record, interrupted, exitCode);
+  state.patch({ record: settled });
   try {
     await writeRunRecord(settled);
   } catch {
@@ -276,26 +270,22 @@ export const runInSnapshot = async (
   return await withRunClaim(initialRecord, async () => {
     await writeRunRecord(initialRecord);
 
-    const [getRecord, setRecord] = lazyRef(() => initialRecord);
-    const [getChild, setChild] = lazyRef<Deno.ChildProcess | null>(() => null);
-    const [isInterrupted, setInterrupted] = lazyRef(() => false);
+    const state = recordCell<SnapshotRunState>({
+      child: null,
+      interrupted: false,
+      record: initialRecord,
+    });
     const stopChild = (): void => {
-      if (isInterrupted()) {
-        forceStopChild(getChild(), getRecord());
+      const { child, interrupted, record } = state.get();
+      if (interrupted) {
+        forceStopChild(child, record);
         return;
       }
-      setInterrupted(true);
-      killChildQuietly(getChild());
+      state.patch({ interrupted: true });
+      killChildQuietly(child);
     };
     onTerminationSignals(stopChild);
 
-    const state: SnapshotRunState = {
-      getChild,
-      getRecord,
-      isInterrupted,
-      setChild,
-      setRecord,
-    };
     const exitCode = await runSnapshotProcess(
       run,
       root,
@@ -304,7 +294,7 @@ export const runInSnapshot = async (
       state,
     ).catch((error) => recoverSnapshotFailure(error, state));
     offTerminationSignals(stopChild);
-    await removeWorkSnapshot(getRecord());
+    await removeWorkSnapshot(state.get().record);
     return exitCode;
   });
 };

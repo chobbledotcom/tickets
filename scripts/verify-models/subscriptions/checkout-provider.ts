@@ -2,7 +2,7 @@
 
 import { assert } from "@std/assert";
 import { stub } from "@std/testing/mock";
-import { lazyRef } from "#fp";
+import { recordCell } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   StripeCheckoutSessionCreateParams,
@@ -130,13 +130,11 @@ export const observeCheckout = async (
   const firstInvoice = `in_first_${index}`;
   const reference = `pi_first_${index}`;
   const sessionId = `cs_model_${index}`;
-  const [observedCalls, setObservedCalls] = lazyRef<{
+  const observedCalls = recordCell<{
     invoiceRead: string;
     params: StripeCheckoutSessionCreateParams | undefined;
     subscriptionRead: string;
-  }>(() => ({ invoiceRead: "", params: undefined, subscriptionRead: "" }));
-  const recordCall = (patch: Partial<ReturnType<typeof observedCalls>>) =>
-    setObservedCalls({ ...observedCalls(), ...patch });
+  }>({ invoiceRead: "", params: undefined, subscriptionRead: "" });
   const session: StripeCheckoutSession = {
     amount_total: 1000 * quantity + 137,
     created: Date.parse(now) / 1000,
@@ -163,7 +161,7 @@ export const observeCheckout = async (
       sessions: {
         ...baseClient.checkout.sessions,
         create: async (sent) => {
-          recordCall({ params: boundary.request?.(sent) ?? sent });
+          observedCalls.patch({ params: boundary.request?.(sent) ?? sent });
           return session;
         },
         retrieve: async () => boundary.session?.(session) ?? session,
@@ -172,7 +170,7 @@ export const observeCheckout = async (
     invoices: {
       ...baseClient.invoices,
       retrieveWithPayments: async (id) => {
-        recordCall({ invoiceRead: id });
+        observedCalls.patch({ invoiceRead: id });
         const invoice: StripeInvoicePayments = {
           id,
           payments: {
@@ -204,7 +202,7 @@ export const observeCheckout = async (
     subscriptions: {
       ...baseClient.subscriptions,
       retrieve: async (id) => {
-        recordCall({ subscriptionRead: id });
+        observedCalls.patch({ subscriptionRead: id });
         boundary.subscriptionRead?.(id);
         const resource = providerSubscription(start);
         return boundary.subscription?.(resource) ?? resource;
@@ -240,7 +238,7 @@ export const observeCheckout = async (
   };
   // This executes the production request composer, not a copy of its params.
   await stripeApi.createCheckoutSession(intent, "https://example.invalid");
-  const { params } = observedCalls();
+  const { params } = observedCalls.get();
   assert(params !== undefined, "Stripe checkout issued no request");
   const observed = await stripePaymentProvider.retrieveSession(sessionId);
   assert(
@@ -267,7 +265,7 @@ export const observeCheckout = async (
     "Checkout supplied no recurring request",
   );
   const rate = policy.mode === "none" ? 0 : policy.rateBasisPoints;
-  const { invoiceRead, subscriptionRead } = observedCalls();
+  const { invoiceRead, subscriptionRead } = observedCalls.get();
   return {
     request: {
       attempt: 1,

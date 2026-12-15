@@ -48,9 +48,9 @@ scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:0dgok8m # the 
 scripts/tap-diagnostics.ts::stripCommonIndent.indent~0fo5ov5  0 → 1 audited:1kpi8zu # this arm runs only when every line is blank, and slicing 0 or 1 characters off blank lines leaves the same text once the join is trimmed
 scripts/tap-diagnostics.ts::isStepFailureDiagnostic~11y2w9l   → "mutated" audited:1kpi8zu # neither the empty string nor "mutated" matches the step-failure pattern, so the outcome is the same
 scripts/tap-estimate.ts::countInPath.text~00yrpxr   → "mutated" audited:0zcvof8 # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
-scripts/compact-test-reporter.ts::createReporter.config.stdout~11exve5  ?? → || audited:1xqpcsy # the stdout option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::createReporter.config.stderr~0il4lt8  ?? → || audited:1xqpcsy # the stderr option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::recordFailure.location~0ropmfu  ?? → || audited:1xqpcsy # locationFromStack returns a location object or undefined, and objects are always truthy
+scripts/compact-test-reporter.ts::createReporter.config.stdout~11exve5  ?? → || audited:0p5uk4x # the stdout option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::createReporter.config.stderr~0il4lt8  ?? → || audited:0p5uk4x # the stderr option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::recordFailure.location~0ropmfu  ?? → || audited:0p5uk4x # locationFromStack returns a location object or undefined, and objects are always truthy
 
 # Mutation summary: grouped results are arrays or absent, never falsy-but-set.
 

@@ -10,7 +10,8 @@
  */
 
 import ts from "typescript";
-import { groupToMap, isNotNullish, iterateUntil, unique } from "#fp";
+import { groupToMap, isNotNullish, unique } from "#fp";
+import { walkReachable } from "#scripts/fp.ts";
 import { remembered } from "#shared/remembered.ts";
 import {
   type FieldName,
@@ -212,27 +213,7 @@ const heritageSymbolsThrough = (
       sameNamedSymbolsInSuperTypes(checker, holder, symbol),
     );
   return remembered((root: ts.Symbol): readonly ts.Symbol[] =>
-    iterateUntil(
-      {
-        found: [] as readonly ts.Symbol[],
-        frontier: [root] as readonly ts.Symbol[],
-        seen: new Set<ts.Symbol>([root]),
-      },
-      ({ found, frontier, seen }) => {
-        const next = unique(
-          frontier.flatMap(directBases).filter((base) => !seen.has(base)),
-        );
-        if (next.length === 0) return { done: true, value: found };
-        return {
-          done: false,
-          next: {
-            found: [...found, ...next],
-            frontier: next,
-            seen: new Set([...seen, ...next]),
-          },
-        };
-      },
-    ),
+    walkReachable([root], directBases).slice(1),
   );
 };
 
