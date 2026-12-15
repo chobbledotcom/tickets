@@ -2,10 +2,6 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { runAstCheckCli } from "#scripts/ast-check/run.ts";
-import { runAliasCheck } from "#scripts/check-aliases/run.ts";
-import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
-import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
-import { runFileLengthCheck } from "#scripts/check-file-lengths/run.ts";
 import { countsByPath, countsRose } from "#scripts/check-runner.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
@@ -20,7 +16,7 @@ describe("the counts a check ratchets on", () => {
   });
 });
 
-describe("the per-file check runners", () => {
+describe("the per-file check registry runner", () => {
   let dir: TempPath;
 
   beforeEach(() => {
@@ -31,201 +27,241 @@ describe("the per-file check runners", () => {
     dir.dispose();
   });
 
-  /** A check that takes the trees and reports its findings: the shape every
-   * per-file runner has, whatever else it also reads. */
-  type Check = (
-    roots: readonly string[],
-    output: { log: (l: string) => void; logError: (l: string) => void },
-  ) => Promise<number>;
+  const writeFile = (relPath: string, content: string) => {
+    const full = `${dir.path}/${relPath}`;
+    Deno.mkdirSync(full.slice(0, full.lastIndexOf("/")), { recursive: true });
+    Deno.writeTextFileSync(full, content);
+  };
 
-  /** Write one TypeScript file, run a check over the temp folder, and hand
-   * back the exit code plus the lines sent to each logger. */
-  const check = async (run: Check, name: string, content: string) => {
-    Deno.mkdirSync(`${dir.path}/src`);
-    Deno.writeTextFileSync(`${dir.path}/src/${name}`, content);
+  const runCli = async (
+    arg: string | undefined,
+    rootsOverride: readonly string[] | undefined = [dir.path],
+  ) => {
     const out: string[] = [];
     const errors: string[] = [];
-    const code = await run([dir.path], {
-      log: (line: string) => out.push(line),
-      logError: (line: string) => errors.push(line),
-    });
+    const code = await runAstCheckCli(
+      arg,
+      {
+        log: (line: string) => out.push(line),
+        logError: (line: string) => errors.push(line),
+      },
+      rootsOverride,
+    );
     return { code, errors, out };
   };
 
-  describe("aliases", () => {
-    it("fails naming the export that renames an import", async () => {
-      const { code, errors, out } = await check(
-        runAliasCheck,
-        "alias.ts",
+  const checkOne = async (
+    rule: string | undefined,
+    relPath: string,
+    content: string,
+  ) => {
+    writeFile(relPath, content);
+    return await runCli(rule);
+  };
+
+  it("rejects an unknown or missing rule name with exit code 2", async () => {
+    const unknown = await checkOne(
+      "unknown-rule",
+      "src/ok.ts",
+      "export const x = 1;\n",
+    );
+    expect(unknown.code).toBe(2);
+    assertStringIncludes(unknown.errors[0] ?? "", "Unknown AST check");
+
+    const missing = await runCli(undefined);
+    expect(missing.code).toBe(2);
+    assertStringIncludes(missing.errors[0] ?? "", "(none)");
+  });
+
+  describe("aliases, empty-catch, double-casts, and nul-composite-keys", () => {
+    const expr = (name: string) => `\${${name}}`;
+
+    it("fails and passes aliases", async () => {
+      const fail = await checkOne(
+        "aliases",
+        "src/alias.ts",
         'import { byParent } from "#shared/parents.ts";\n' +
           "export const getChildIds = byParent.getIds;\n",
       );
-      expect(code).toBe(1);
-      expect(out).toEqual([]);
-      expect(errors[0]).toBe(
+      expect(fail.code).toBe(1);
+      expect(fail.out).toEqual([]);
+      expect(fail.errors[0]).toBe(
         `${dir.path}/src/alias.ts:2 [alias-export]: "getChildIds" renames ` +
           "the imported byParent.getIds — export byParent.getIds itself, and " +
           "let callers use it",
       );
+
+      writeFile("src/alias.ts", "export const total = 3;\n");
+      const pass = await runCli("aliases");
+      expect(pass.code).toBe(0);
+      expect(pass.errors).toEqual([]);
+      assertArrayIncludes(pass.out, ["Every name says what it names."]);
     });
 
-    it("passes a tree with no alias", async () => {
-      const { code, errors, out } = await check(
-        runAliasCheck,
-        "plain.ts",
-        "export const total = 3;\n",
-      );
-      expect(code).toBe(0);
-      expect(errors).toEqual([]);
-      assertArrayIncludes(out, ["Every name says what it names."]);
-    });
-  });
-
-  describe("empty catch", () => {
-    it("fails naming the catch that says nothing", async () => {
-      const { code, errors } = await check(
-        runEmptyCatchCheck,
-        "empty.ts",
+    it("fails and passes empty-catch", async () => {
+      const fail = await checkOne(
+        "empty-catch",
+        "src/empty.ts",
         "try {\n  save();\n} catch (e) {}\n",
       );
-      expect(code).toBe(1);
+      expect(fail.code).toBe(1);
       assertStringIncludes(
-        errors[0] ?? "",
+        fail.errors[0] ?? "",
         `${dir.path}/src/empty.ts:3 [empty-catch]`,
       );
-      assertStringIncludes(errors[0] ?? "", "no statement and no comment");
-    });
+      assertStringIncludes(fail.errors[0] ?? "", "no statement and no comment");
 
-    it("passes a tree whose catches explain themselves", async () => {
-      const { code, out } = await check(
-        runEmptyCatchCheck,
-        "caught.ts",
-        "try {\n  save();\n} catch (e) {\n  recover(e);\n}\n",
+      writeFile(
+        "src/empty.ts",
+        "try {\n  save();\n} catch (e) {\n  log(e);\n}\n",
       );
-      expect(code).toBe(0);
-      assertArrayIncludes(out, [
+      const pass = await runCli("empty-catch");
+      expect(pass.code).toBe(0);
+      assertArrayIncludes(pass.out, [
         "Every catch block says what it does with the error.",
       ]);
     });
-  });
 
-  describe("double casts", () => {
-    it("fails naming the cast through unknown", async () => {
-      const { code, errors } = await check(
-        runDoubleCastsCheck,
-        "cast.ts",
+    it("fails and passes double-casts", async () => {
+      const fail = await checkOne(
+        "double-casts",
+        "src/cast.ts",
         "export const x = 1 as unknown as string;\n",
       );
-      expect(code).toBe(1);
+      expect(fail.code).toBe(1);
       assertStringIncludes(
-        errors[0] ?? "",
+        fail.errors[0] ?? "",
         `${dir.path}/src/cast.ts:1 [double-cast]`,
       );
+
+      writeFile("src/cast.ts", "export const x = 1;\n");
+      const pass = await runCli("double-casts");
+      expect(pass.code).toBe(0);
+      assertArrayIncludes(pass.out, ["No file casts through `unknown`."]);
     });
 
-    it("passes a tree with no cast through unknown", async () => {
-      const { code, out } = await check(
-        runDoubleCastsCheck,
-        "clean.ts",
-        "export const x = 1;\n",
+    it("fails and passes nul-composite-keys", async () => {
+      const fail = await checkOne(
+        "nul-composite-keys",
+        "src/bad.ts",
+        `export const k = (a: string, b: string) => \`${expr("a")}\\0${expr("b")}\`;\n`,
       );
-      expect(code).toBe(0);
-      assertArrayIncludes(out, ["No file casts through `unknown`."]);
-    });
-  });
+      expect(fail.code).toBe(1);
+      assertStringIncludes(fail.errors[0] ?? "", "[nul-composite-key]");
 
-  describe("file lengths", () => {
-    it("fails a file over the limit", async () => {
-      const { code, errors } = await check(
-        runFileLengthCheck,
-        "big.ts",
-        "\n".repeat(501),
-      );
-      expect(code).toBe(1);
-      assertStringIncludes(errors[0] ?? "", "[over-limit]: holds 501 lines");
-    });
-
-    it("passes a file between the 400-line aim and the limit", async () => {
-      const { code, errors, out } = await check(
-        runFileLengthCheck,
-        "aim.ts",
-        "\n".repeat(450),
-      );
-      expect(code).toBe(0);
-      expect(errors).toEqual([]);
-      assertArrayIncludes(out, [
-        "Every source file sits at or under the 500-line limit.",
-      ]);
-    });
-
-    it("reads authored shell and stylesheet files, not the frozen ones", async () => {
-      Deno.mkdirSync(`${dir.path}/ui/static`, { recursive: true });
-      const write = (name: string, lines: number) =>
-        Deno.writeTextFileSync(`${dir.path}/${name}`, "\n".repeat(lines));
-      write("authored.css", 501);
-      write("ui/static/style.css", 501);
-      write("ui/static/logistics-map.css", 501);
-      write("run.sh", 501);
-      const errors: string[] = [];
-      const code = await runFileLengthCheck([dir.path], {
-        log: () => {},
-        logError: (line: string) => errors.push(line),
-      });
-      expect(code).toBe(1);
-      expect(errors.slice(0, 2).map((line) => line.split(":")[0])).toEqual([
-        `${dir.path}/authored.css`,
-        `${dir.path}/run.sh`,
-      ]);
-    });
-  });
-
-  describe("ast-check registry", () => {
-    const runNul = (
-      roots: readonly string[],
-      out: Parameters<typeof runAstCheckCli>[2],
-    ) => runAstCheckCli("nul-composite-keys", roots, out);
-    const expr = (name: string) => `\${${name}}`;
-
-    it("rejects an unknown rule name with exit code 2", async () => {
-      const unknown = await check(
-        (roots, out) => runAstCheckCli("unknown-rule", roots, out),
-        "ok.ts",
-        "export const x = 1;\n",
-      );
-      expect(unknown.code).toBe(2);
-      assertStringIncludes(unknown.errors[0] ?? "", "Unknown AST check");
-    });
-
-    it("rejects a missing rule name with exit code 2", async () => {
-      const missing = await check(
-        (roots, out) => runAstCheckCli(undefined, roots, out),
-        "ok.ts",
-        "export const x = 1;\n",
-      );
-      expect(missing.code).toBe(2);
-      assertStringIncludes(missing.errors[0] ?? "", "(none)");
-    });
-
-    it("passes a clean tree for a registered AST rule", async () => {
-      const pass = await check(
-        runNul,
-        "ok.ts",
+      writeFile(
+        "src/bad.ts",
         `export const x = \`${expr("1")}:${expr("2")}\`;\n`,
       );
+      const pass = await runCli("nul-composite-keys");
       expect(pass.code).toBe(0);
       assertArrayIncludes(pass.out, [
         "No template literal joins values with a NUL delimiter.",
       ]);
     });
+  });
 
-    it("fails a dirty tree for a registered AST rule", async () => {
-      const fail = await check(
-        runNul,
-        "bad.ts",
-        `export const k = (a: string, b: string) => \`${expr("a")}\\0${expr("b")}\`;\n`,
-      );
+  describe("file-lengths, comment-ste, and presence-assertions", () => {
+    it("checks authored scripts, css, and shell files against the 500-line limit", async () => {
+      writeFile("src/aim.ts", "\n".repeat(450));
+      const pass = await runCli("file-lengths");
+      expect(pass.code).toBe(0);
+      assertArrayIncludes(pass.out, [
+        "Every source file sits at or under the 500-line limit.",
+      ]);
+
+      writeFile("authored.css", "\n".repeat(501));
+      writeFile("ui/static/style.css", "\n".repeat(501));
+      writeFile("ui/static/logistics-map.css", "\n".repeat(501));
+      writeFile("run.sh", "\n".repeat(501));
+      const fail = await runCli("file-lengths");
       expect(fail.code).toBe(1);
-      assertStringIncludes(fail.errors[0] ?? "", "[nul-composite-key]");
+      expect(fail.errors.slice(0, 2).map((line) => line.split(":")[0])).toEqual(
+        [`${dir.path}/authored.css`, `${dir.path}/run.sh`],
+      );
+    });
+
+    it("checks comment-ste on source files and skips shipped migrations and js", async () => {
+      writeFile("src/a.ts", "// don't ship this.\n");
+      writeFile("src/doc.ts", "// simply wait.\n");
+      writeFile("src/docs/notes.ts", "// Ship it; now.\n");
+      const fail = await runCli("comment-ste");
+      expect(fail.code).toBe(1);
+      expect(
+        fail.errors.some((line) =>
+          line.includes(`${dir.path}/src/a.ts:1 [contraction]: "don't"`),
+        ),
+      ).toBe(true);
+      expect(
+        fail.errors.some((line) =>
+          line.includes(`${dir.path}/src/doc.ts:1 [wordy]: "simply"`),
+        ),
+      ).toBe(true);
+      expect(
+        fail.errors.some((line) =>
+          line.includes(`${dir.path}/src/docs/notes.ts:1 [semicolon]`),
+        ),
+      ).toBe(true);
+
+      writeFile("src/a.ts", "// Clean prose.\n");
+      writeFile("src/doc.ts", "// Clean prose.\n");
+      writeFile("src/docs/notes.ts", "// Clean prose.\n");
+      writeFile(
+        "src/db/migrations/2062-01-01_note.ts",
+        "// don't ship this.\n",
+      );
+      writeFile("src/ui/static/bundle.js", "// simply wait.\n");
+      const pass = await runCli("comment-ste");
+      expect(pass.code).toBe(0);
+      assertArrayIncludes(pass.out, [
+        "Every comment in src passes the comment-language checks.",
+      ]);
+    });
+
+    it("checks presence-assertions only on test files", async () => {
+      writeFile("helper.ts", "expect(x).toBeDefined();\n");
+      const clean = await runCli("presence-assertions");
+      expect(clean.code).toBe(0);
+      assertArrayIncludes(clean.out, [
+        "No test file holds a presence-only assertion.",
+      ]);
+
+      writeFile("sample.test.ts", "expect(x).toBeDefined();\n");
+      const dirty = await runCli("presence-assertions");
+      expect(dirty.code).toBe(1);
+      assertStringIncludes(dirty.errors[0] ?? "", "[presence-only]");
+    });
+  });
+
+  describe("--all shared single-pass mode and default roots", () => {
+    it("runs every registered rule in one pass and reports clean and failing trees", async () => {
+      writeFile("src/clean.ts", "// Clean prose.\nexport const ok = 1;\n");
+      writeFile("style.css", "body { color: red; }\n");
+      const pass = await runCli("--all");
+      expect(pass.code).toBe(0);
+      expect(pass.errors).toEqual([]);
+      expect(pass.out).toHaveLength(12);
+
+      writeFile(
+        "src/bad.ts",
+        "export const x = 1 as unknown as string;\ntry { f(); } catch (e) {}\n",
+      );
+      const fail = await runCli("--all");
+      expect(fail.code).toBe(1);
+      expect(fail.errors.some((line) => line.includes("[double-cast]"))).toBe(
+        true,
+      );
+      expect(fail.errors.some((line) => line.includes("[empty-catch]"))).toBe(
+        true,
+      );
+    });
+
+    it("uses each rule's default roots when no override is passed", async () => {
+      const result = await runCli("presence-assertions", undefined);
+      expect(result.code).toBe(0);
+      assertArrayIncludes(result.out, [
+        "No test file holds a presence-only assertion.",
+      ]);
     });
   });
 });
