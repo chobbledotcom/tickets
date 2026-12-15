@@ -121,7 +121,12 @@ const CHECKS: Check[] = [
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001",
       ],
-      expectedZoneSettings,
+      {
+        CacheControlMaxAgeOverride: -1,
+        CacheKeyHeaders: expectedZoneSettings.CacheKeyHeaders,
+        DisableCookies: false,
+        EnableSmartCache: false,
+      },
     ],
     options: {
       cache: { CacheControlMaxAgeOverride: 3600, EnableSmartCache: true },

@@ -117,14 +117,14 @@ export const ensurePreview = async (
     siteUrl: siteBaseUrl(defaultHostname),
   };
 
-  const configured = await api.configureZone(pullZoneId);
-  if (!configured.ok) return configured;
   const present = await api.listSecretNames(id);
   if (!present.ok) return present;
   const missing = secretSources(api, input, id).filter(
     ([name]) => !present.value.includes(name),
   );
   if (missing.length === 0) return okResult({ ...result, published: false });
+  const configured = await api.configureZone(pullZoneId);
+  if (!configured.ok) return configured;
 
   const written = await writeSecrets(api, id, missing);
   if (!written.ok) return written;

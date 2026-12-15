@@ -27,6 +27,10 @@
  * build-edge.ts bakes into the bundle.
  */
 
+import {
+  configureSiteCache,
+  readCacheTarget,
+} from "#scripts/bunny-site-cache.ts";
 import { bunnyRequest, formatBunnyError } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
@@ -126,6 +130,22 @@ const fetchReadOnlyPage = async (site: {
   return await fetchUpdatePageBody(site.fetchText, url);
 };
 
+/** Keep site names, rule descriptions and provider errors out of public logs. */
+const checkSiteCache = async (io: ScopedIo, apply: boolean): Promise<void> => {
+  const target = await readCacheTarget(io, Number(io.scriptId));
+  if (!target.ok) {
+    throw new Error(
+      "Cannot identify the linked Bunny pull zone. Check the script in Bunny.",
+    );
+  }
+  const result = await configureSiteCache(io, target.value.zoneId, apply);
+  if (!result.ok) {
+    throw new Error(
+      "Cannot confirm the Bunny cache policy. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy.",
+    );
+  }
+};
+
 export const runUpdateMode = async (
   args: string[],
   io: UpdateModeIo,
@@ -133,7 +153,9 @@ export const runUpdateMode = async (
   const [command, scriptId, siteUrl, buildTag] = args;
   if (
     (command !== "begin" && command !== "end") ||
-    scriptId === undefined ||
+    !scriptId ||
+    !/^[1-9]\d*$/.test(scriptId) ||
+    !Number.isSafeInteger(Number(scriptId)) ||
     siteUrl === undefined ||
     (command === "end" && buildTag === undefined)
   ) {
@@ -158,6 +180,7 @@ export const runUpdateMode = async (
   };
 
   if (command === "begin") {
+    await checkSiteCache(scopedIo, false);
     io.log(`Setting ${UPDATE_IN_PROGRESS_VAR}..`);
     await upsertUpdateSecret(scopedIo, UPDATE_FLAG_VALUE);
     // The schedule checks at 10, 30, and 60 seconds and stays quiet
@@ -172,6 +195,7 @@ export const runUpdateMode = async (
   // Only the build this deploy published may answer: an active page the old
   // build still serves must not lift the flag before the new build serves.
   await waitForUpdatePage(waitOptionsFrom(scopedIo, false, buildTag));
+  await checkSiteCache(scopedIo, true);
   io.log(`Removing ${UPDATE_IN_PROGRESS_VAR}..`);
   await liftUpdateFlag(scopedIo);
   return 0;

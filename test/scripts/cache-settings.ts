@@ -1,3 +1,5 @@
+import { siteCachePolicy } from "#scripts/bunny-cache-policy.ts";
+
 /* jscpd:ignore-start -- static data, not code */
 export const expectedZoneSettings = {
   AddHostHeader: true,
@@ -19,3 +21,12 @@ export const expectedZoneSettings = {
   UseStaleWhileUpdating: false,
 };
 /* jscpd:ignore-end */
+
+export const installedZone = {
+  ...expectedZoneSettings,
+  EdgeRules: siteCachePolicy([]).rules.map((rule, index) => ({
+    ...rule,
+    Guid: `rule-${index}`,
+    ReadOnly: false,
+  })),
+};

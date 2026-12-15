@@ -5,7 +5,7 @@ import {
   configureSiteCache,
   readCacheTarget,
 } from "#scripts/bunny-site-cache.ts";
-import { expectedZoneSettings } from "./cache-settings.ts";
+import { expectedZoneSettings, installedZone } from "./cache-settings.ts";
 import { answer } from "./preview/fake-bunny.ts";
 
 const zonePath = "/pullzone/66";
@@ -37,6 +37,8 @@ const scriptRule = {
   Guid: "link",
   OrderIndex: 0,
   ReadOnly: true,
+  TriggerMatchingType: 0,
+  Triggers: null,
 };
 const bypass = "Tickets: bypass private requests";
 const existing = {
@@ -48,7 +50,7 @@ const existing = {
   ReadOnly: false,
 };
 const zoneWith = (...EdgeRules: object[]) => ({
-  CacheControlMaxAgeOverride: -1,
+  ...expectedZoneSettings,
   CacheControlPublicMaxAgeOverride: 600,
   CacheKeyHeaders: "X-Theme, ACCEPT-LANGUAGE, x-theme",
   EdgeRules,
@@ -221,6 +223,80 @@ describe("existing Bunny site cache", () => {
     });
   }
 
+  it("ignores provider metadata, trigger order and equivalent header lists", async () => {
+    const bunny = provider({
+      ...installedZone,
+      CacheKeyHeaders:
+        "  COOKIE,Proxy-Authorization,Authorization,accept-language,Cookie",
+      EdgeRules: installedZone.EdgeRules.map((rule) => ({
+        ...rule,
+        ActionParameter3: null,
+        ExtraActions: rule.ExtraActions.length ? rule.ExtraActions : null,
+        Triggers: rule.Triggers.toReversed(),
+        ...(rule.ActionParameter1 === "Vary"
+          ? {
+              ActionParameter2:
+                "cookie, Accept-Encoding,Proxy-Authorization,Authorization,Accept-Language",
+            }
+          : {}),
+      })),
+      QueryStringVaryParameters: null,
+    });
+    expect(await configureSiteCache(bunny.io, 66, true)).toEqual(ok);
+    expect(bunny.calls()).toEqual([getZone]);
+  });
+
+  it("clears only the query allowlist and the stale response override", async () => {
+    const bunny = provider({
+      ...installedZone,
+      QueryStringVaryParameters: ["date"],
+      UseStaleWhileOffline: true,
+      ZoneSecurityKey: "sensitive",
+    });
+    expect(await configureSiteCache(bunny.io, 66, true)).toEqual(ok);
+    expect(bunny.calls()).toEqual([
+      getZone,
+      [
+        "POST",
+        zonePath,
+        { QueryStringVaryParameters: [], UseStaleWhileOffline: false },
+      ],
+    ]);
+  });
+
+  for (const change of [
+    { ActionParameter1: "60" },
+    { ActionType: 5 },
+    { Enabled: false },
+    { ExtraActions: [] },
+    { OrderIndex: 1 },
+    { TriggerMatchingType: 1 },
+    { Triggers: privateRequests.slice(1) },
+  ]) {
+    it(`repairs just the private request rule for ${JSON.stringify(change)}`, async () => {
+      const [first, ...rest] = installedZone.EdgeRules;
+      const bunny = provider({
+        ...installedZone,
+        EdgeRules: [{ ...first, ...change }, ...rest],
+      });
+      expect(await configureSiteCache(bunny.io, 66, true)).toEqual(ok);
+      expect(bunny.calls()).toEqual([
+        getZone,
+        [
+          "POST",
+          `${zonePath}/edgerules/addOrUpdate`,
+          expect.objectContaining({
+            Description: bypass,
+            Enabled: true,
+            Guid: "rule-0",
+            OrderIndex: -30,
+            Triggers: privateRequests,
+          }),
+        ],
+      ]);
+    });
+  }
+
   it("repairs the existing rule and creates missing guards before it changes the cache key", async () => {
     const disabled = {
       ...scriptRule,
@@ -292,7 +368,7 @@ describe("existing Bunny site cache", () => {
         "POST",
         zonePath,
         {
-          ...expectedZoneSettings,
+          CacheControlPublicMaxAgeOverride: -1,
           CacheKeyHeaders:
             "X-Theme,ACCEPT-LANGUAGE,Cookie,Authorization,Proxy-Authorization",
         },

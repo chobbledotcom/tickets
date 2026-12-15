@@ -253,7 +253,7 @@ describe("ensurePreview", () => {
     expect(await run(bunny)).toEqual(siteOf(1, true));
   });
 
-  it("updates the same cache rules without writing secrets or reading the database", async () => {
+  it("leaves a complete preview to the guarded deploy without extra zone calls", async () => {
     const bunny = fakeBunny();
     await run(bunny);
     bunny.calls.length = 0;
@@ -261,19 +261,11 @@ describe("ensurePreview", () => {
     const result = await run(bunny);
 
     expect(result).toEqual(siteOf(1, false));
-    expect(bunny.writes().map(({ path, body }) => [path, body])).toEqual([
-      ...[
-        "Tickets: bypass private requests",
-        "Tickets: mark private requests private downstream",
-        "Tickets: store only explicit public responses",
-        "Tickets: mark non-public responses private downstream",
-        "Tickets: preserve public page variants downstream",
-        "Tickets: keep immutable assets in the browser",
-      ].map((Description) => [
-        "/pullzone/1001/edgerules/addOrUpdate",
-        expect.objectContaining({ Description, Guid: expect.any(String) }),
-      ]),
-      ["/pullzone/1001", expect.objectContaining({ EnableSmartCache: false })],
+    expect(bunny.writes()).toEqual([]);
+    expect(bunny.calls.map((call) => call.path)).toEqual([
+      "/compute/script",
+      "/compute/script/1",
+      "/compute/script/1/secrets",
     ]);
     expect(databaseCalls(bunny)).toBe(0);
   });

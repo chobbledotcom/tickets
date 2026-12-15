@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import type { FetchText, FetchTextResult } from "#scripts/fetch-text.ts";
 import { type PreviewApi, previewApi } from "#scripts/preview/bunny-api.ts";
 import type { Result } from "#shared/result.ts";
+import { expectedZoneSettings } from "#test/scripts/cache-settings.ts";
 
 export type Call = { body: unknown; method: string; path: string };
 
@@ -65,6 +66,7 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
   const calls: Call[] = [];
   const scripts = new Map<number, FakeScript>();
   const pullZones = new Set<number>();
+  const settings = new Map<number, NonNullable<Body>>();
   const rules = new Map<number, Map<string, NonNullable<Body>>>();
   const databases = new Map<string, FakeDatabase>();
   const pageSize = options.pageSize ?? 100;
@@ -119,12 +121,15 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       return answer(204, "");
     });
 
-  const toggleCookies = (request: Request): FetchTextResult => {
+  const updateZone = (request: Request): FetchTextResult => {
     const id = Number(request.captures[0]);
     if (!pullZones.has(id)) return NOT_FOUND("pull zone");
+    const current = { ...settings.get(id), ...request.body };
+    // single-assignment-ignore: A partial update preserves the other zone fields.
+    settings.set(id, current);
     for (const script of scripts.values()) {
       if (script.pullZoneId === id) {
-        script.cookiesAllowed = request.body?.DisableCookies === false;
+        script.cookiesAllowed = current.DisableCookies === false;
       }
     }
     return answer(204, "");
@@ -208,11 +213,14 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
         const id = Number(captures[0]);
         return pullZones.has(id)
           ? answer(200, {
+              ...expectedZoneSettings,
               CacheControlMaxAgeOverride: 0,
               CacheKeyHeaders: null,
+              DisableCookies: true,
               EdgeRules: Array.from(rules.get(id)?.values() ?? []),
               EnableSmartCache: false,
               ...options.cache,
+              ...settings.get(id),
             })
           : NOT_FOUND("pull zone");
       },
@@ -236,7 +244,7 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
         return answer(201, "");
       },
     ],
-    ["POST", /^\/pullzone\/(\d+)$/, toggleCookies],
+    ["POST", /^\/pullzone\/(\d+)$/, updateZone],
     [
       "DELETE",
       /^\/pullzone\/(\d+)$/,

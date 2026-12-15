@@ -25,8 +25,8 @@ The pull request shows a "View deployment" link for the `preview`
 environment. The job summary shows the same address. The address ends in
 `.b-cdn.net`, the stable name of the site.
 
-Each deploy sets the cache policy on the script's own pull zone, including an
-existing preview. The zone bypasses the cache for requests with credentials.
+Each deploy checks the cache policy on the script's own pull zone. It updates
+only rules and settings that differ. The zone bypasses the cache for requests with credentials.
 It uses the origin lifetime only for public responses without a cookie to set.
 The cache key includes the hostname, full query string, and request language.
 

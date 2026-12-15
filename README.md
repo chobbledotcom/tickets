@@ -65,7 +65,18 @@ On a cache hit, Bunny can answer without the script. After expiry, Bunny can
 send the stored ETag to the script. On a cold miss, Bunny does not forward the
 visitor's `If-None-Match` header. That request needs a render.
 
-#### Apply the policy to an existing site
+#### Cache policy on site upgrades
+
+The staging, production and client workflows check the linked pull zone before
+they put the site in update mode. After the new build answers, they check the
+zone again. They apply the policy from that build before they lift update mode.
+They save only missing or changed rules and send only changed zone settings.
+If the policy already matches, they send no cache writes.
+
+Run one deploy per site at a time. If the cache step fails after publication,
+the site stays in update mode. Fix the cause and repeat the deploy.
+
+#### Check or repair a site manually
 
 Set `BUNNY_ACCESS_KEY` for the site's Bunny account in `.env` or the environment.
 Do not put the key on the command line.
