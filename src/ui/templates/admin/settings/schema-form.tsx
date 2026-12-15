@@ -4,15 +4,12 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
-import { requireValue } from "#shared/required-value.ts";
-import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type {
-  FieldSpec,
   FieldsSettingsFormConfig,
   FormCopyBase,
   HostOverride,
-  PassphraseFieldSpec,
-  SelectFieldSpec,
+  SettingsField,
+  SettingsFieldExtras,
   SettingsFormConfig,
   SingleFormCopy,
   SingleSettingsFormConfig,
@@ -22,11 +19,11 @@ import { SelectField } from "#templates/components/select-field.tsx";
 import { settingsSectionWith } from "#templates/components/settings-section.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 
-type StateFieldOf<Value> = Value extends {
-  stateField: infer Field extends string;
+type FieldStateName<Entry> = Entry extends {
+  configuredStateField: infer Field extends string;
 }
   ? Field
-  : Value extends { configuredStateField: infer Field extends string }
+  : Entry extends { name: infer Field extends string }
     ? Field
     : never;
 
@@ -40,10 +37,12 @@ type HostOverrideStateField<Definition> = Definition extends {
 
 type FormStateField<Definition> =
   | (Definition extends {
-      fields: readonly (infer Field)[];
+      fields: () => readonly (infer Entry)[];
     }
-      ? StateFieldOf<Field>
-      : StateFieldOf<Definition>)
+      ? FieldStateName<Entry>
+      : Definition extends { stateField: infer Field extends string }
+        ? Field
+        : never)
   | HostOverrideStateField<Definition>;
 
 type FitsState<Definition, State> =
@@ -107,13 +106,18 @@ const rendered = (field: Field, value?: string): JSX.Element => (
   <Raw html={renderField(field, value)} />
 );
 
-const singleFormValue = (
-  field: Field,
+const fieldStateValue = (
+  field: SettingsField,
   state: object,
-  stateField: string,
+  stateField = field.name,
 ): string | undefined => {
   if (field.type === "checkbox") {
     return booleanState(state, stateField) ? "true" : undefined;
+  }
+  if (field.configuredStateField !== undefined) {
+    return booleanState(state, field.configuredStateField)
+      ? MASK_SENTINEL
+      : undefined;
   }
   const saved = stringState(state, stateField);
   if (field.type === "textarea") return textareaBody(saved);
@@ -137,25 +141,24 @@ const singleForm = (
         }
       : rawField;
   return formSection(definition, [
-    rendered(field, singleFormValue(rawField, state, definition.stateField)),
+    rendered(field, fieldStateValue(rawField, state, definition.stateField)),
     footer(definition.copy),
   ]);
 };
 
 const selectField = (
-  spec: SelectFieldSpec,
-  field: ChoiceField<"select">,
+  field: ChoiceField<"select"> & SettingsFieldExtras,
   state: object,
 ): Child => {
   const select = (
     <SelectField
-      id={spec.labelFor ? field.name : undefined}
+      id={field.labelFor ? field.name : undefined}
       name={field.name}
       options={field.options}
-      value={stringState(state, spec.stateField)}
+      value={stringState(state, field.name)}
     />
   );
-  return spec.labelFor ? (
+  return field.labelFor ? (
     [<label for={field.name}>{field.label}</label>, select]
   ) : (
     <label>
@@ -166,51 +169,34 @@ const selectField = (
 };
 
 const passphraseField = (
-  spec: PassphraseFieldSpec,
-  state: object,
+  field: SettingsField,
+  helpHtml: string,
+  value: string | undefined,
 ): JSX.Element => {
-  const limits = { maxlength: spec.maxlength, name: spec.fieldName };
+  const limits = { maxlength: field.maxlength, name: field.name };
   return (
     <label>
-      {t(spec.labelKey)}
+      {field.label}
       <input
-        autocomplete="off"
-        minlength={spec.minlength}
+        autocomplete={field.autocomplete}
+        minlength={field.minlength}
         {...limits}
-        placeholder={t(spec.placeholderKey)}
+        placeholder={field.placeholder}
         type="password"
-        value={
-          booleanState(state, spec.configuredStateField)
-            ? MASK_SENTINEL
-            : undefined
-        }
+        value={value}
       />
-      <Raw html={t(spec.helpHtmlKey)} />
+      <Raw html={helpHtml} />
     </label>
   );
 };
 
-const fieldStateValue = (
-  spec: FieldSpec,
-  state: object,
-): string | undefined => {
-  if (spec.kind === "checkbox") {
-    return booleanState(state, spec.stateField) ? "true" : undefined;
+const renderSettingsField = (field: SettingsField, state: object): Child => {
+  if (field.type === "select") return selectField(field, state);
+  const value = fieldStateValue(field, state);
+  if (field.helpHtml !== undefined) {
+    return passphraseField(field, field.helpHtml, value);
   }
-  if ("configuredStateField" in spec) {
-    return booleanState(state, spec.configuredStateField)
-      ? MASK_SENTINEL
-      : undefined;
-  }
-  return stringState(state, spec.stateField);
-};
-
-const renderSpec = (spec: FieldSpec, field: Field, state: object): Child => {
-  if (spec.kind === "passphrase") return passphraseField(spec, state);
-  if (spec.kind === "select") {
-    return selectField(spec, field as ChoiceField<"select">, state);
-  }
-  return rendered(field, fieldStateValue(spec, state));
+  return rendered(field, value);
 };
 
 /** The sentence on the host's credentials: the site falls back to them until
@@ -232,14 +218,9 @@ const fieldList = (
   definition: FieldsSettingsFormConfig,
   state: object,
 ): Child => {
-  const fields = settingsDefinitionFields(definition);
-  const controls = definition.fields.map((spec, index) =>
-    renderSpec(
-      spec,
-      requireValue(fields[index], `Missing field for ${spec.fieldName}`),
-      state,
-    ),
-  );
+  const controls = definition
+    .fields()
+    .map((field) => renderSettingsField(field, state));
   return definition.fieldsClass === undefined ? (
     controls
   ) : (
