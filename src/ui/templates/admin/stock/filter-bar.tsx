@@ -9,7 +9,7 @@ import type {
 } from "#db/stock/link-writes.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { Child } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
   type AttributeFilterGroup,
@@ -30,8 +30,8 @@ import {
 } from "#shared/stock/filters.ts";
 import { formatWeightG } from "#shared/stock/format.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
-import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
+import { AttributeFilterBars } from "#templates/components/filter-bar.tsx";
 import {
   idOptions,
   SelectField,
@@ -305,15 +305,11 @@ export const StockFilterBar = ({
               error={errorOf("status")}
               statuses={filters.statuses}
             />
-            {attributeFilters.length > 0 ? (
-              <Raw
-                html={renderAttributeFilterBars(
-                  attributeFilters,
-                  filters.attributes,
-                  attributeHref,
-                )}
-              />
-            ) : null}
+            <AttributeFilterBars
+              active={filters.attributes}
+              groups={attributeFilters}
+              hrefFor={attributeHref}
+            />
           </details>
           <div class="table-action-btns">
             <button type="submit">{t("stock.filter.apply")}</button>
