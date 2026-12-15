@@ -5,12 +5,8 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  resolveCopy,
-  settingsDefinitionFields,
-} from "#shared/settings/definition-fields.ts";
+import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type {
-  FieldFormCopy,
   FieldSpec,
   FieldsSettingsFormConfig,
   FormCopyBase,
@@ -18,6 +14,8 @@ import type {
   PassphraseFieldSpec,
   SelectFieldSpec,
   SettingsFormConfig,
+  SingleFormCopy,
+  SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { SelectField } from "#templates/components/select-field.tsx";
@@ -78,7 +76,7 @@ const description = (copy: FormCopyBase, note: Child): Child => {
 };
 
 const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
-  "submitLabelKey" in copy ? t(copy.submitLabelKey) : t("common.save");
+  copy.submitLabelKey !== undefined ? t(copy.submitLabelKey) : t("common.save");
 
 const formSection = (
   definition: Pick<SettingsFormConfig, "copy" | "name">,
@@ -95,8 +93,9 @@ const formSection = (
     children,
   );
 
-const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
-  const note = resolveCopy(copy.footerKey, copy.footerText);
+const footer = (copy: SingleFormCopy): JSX.Element | undefined => {
+  const note =
+    copy.footerKey !== undefined ? t(copy.footerKey) : copy.footerText?.();
   return note === undefined ? undefined : (
     <p>
       <small>{note}</small>
@@ -104,15 +103,44 @@ const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
   );
 };
 
-const singleField = (definition: SettingsFormConfig): Field =>
-  requireValue(
-    settingsDefinitionFields(definition)[0],
-    `Missing field for ${definition.name}`,
-  );
-
 const rendered = (field: Field, value?: string): JSX.Element => (
   <Raw html={renderField(field, value)} />
 );
+
+const singleFormValue = (
+  field: Field,
+  state: object,
+  stateField: string,
+): string | undefined => {
+  if (field.type === "checkbox") {
+    return booleanState(state, stateField) ? "true" : undefined;
+  }
+  const saved = stringState(state, stateField);
+  if (field.type === "textarea") return textareaBody(saved);
+  return saved || field.defaultValue || undefined;
+};
+
+const singleForm = (
+  definition: SingleSettingsFormConfig,
+  state: object,
+): JSX.Element => {
+  const rawField = definition.field();
+  const field =
+    definition.copy.labelHint === "formatting"
+      ? {
+          ...rawField,
+          labelSuffixHtml: String(
+            <p>
+              <SmallFormattingHint />
+            </p>,
+          ),
+        }
+      : rawField;
+  return formSection(definition, [
+    rendered(field, singleFormValue(rawField, state, definition.stateField)),
+    footer(definition.copy),
+  ]);
+};
 
 const selectField = (
   spec: SelectFieldSpec,
@@ -243,49 +271,10 @@ export const settingsForm = <
 >(
   definition: Definition & FitsState<Definition, State>,
   state: State,
-): JSX.Element => {
-  switch (definition.kind) {
-    case "boolean":
-      return formSection(
-        definition,
-        rendered(
-          singleField(definition),
-          booleanState(state, definition.stateField) ? "true" : undefined,
-        ),
-      );
-    case "fields":
-      return fieldsForm(definition, state);
-    case "text": {
-      const field = singleField(definition);
-      const saved = stringState(state, definition.stateField);
-      return formSection(definition, [
-        rendered(field, saved || field.defaultValue || ""),
-        footer(definition.copy),
-      ]);
-    }
-    case "textarea": {
-      const field = singleField(definition);
-      const withHint =
-        definition.copy.labelHint === "formatting"
-          ? {
-              ...field,
-              labelSuffixHtml: String(
-                <p>
-                  <SmallFormattingHint />
-                </p>,
-              ),
-            }
-          : field;
-      return formSection(
-        definition,
-        rendered(
-          withHint,
-          textareaBody(stringState(state, definition.stateField)),
-        ),
-      );
-    }
-  }
-};
+): JSX.Element =>
+  definition.kind === "single"
+    ? singleForm(definition, state)
+    : fieldsForm(definition, state);
 
 /** Several settings forms in one block. */
 export const settingsForms = <

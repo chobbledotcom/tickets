@@ -6,6 +6,7 @@
  */
 
 import type { ChoiceOption } from "#shared/choice.ts";
+import type { Field } from "#shared/forms/field.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 
@@ -19,14 +20,9 @@ export type FormCopyBase = {
   descriptionHtml?: true | "block";
 };
 
-export type FieldFormCopy = FormCopyBase & {
-  labelKey: string;
+export type SingleFormCopy = FormCopyBase & {
   labelHint?: "formatting";
-  /** Placeholder: a catalog key, or text built at render time (for example a
-   * default template). Set at most one. Omit both for no placeholder. */
-  placeholderKey?: string;
-  placeholderText?: () => string;
-  submitLabelKey: string;
+  submitLabelKey?: string;
   /** Small note under the field: a catalog key, or text built at render time. */
   footerKey?: string;
   footerText?: () => string;
@@ -40,38 +36,11 @@ type SettingsFormIdentity<Copy extends FormCopyBase> = {
   copy: Copy;
 };
 
-/** A form that edits exactly one setting through one form field. */
-type SettingsFormBase<Copy extends FormCopyBase> =
-  SettingsFormIdentity<Copy> & {
-    fieldName: string;
-    stateField: string;
-  };
-
-export type TextSettingsFormConfig = SettingsFormBase<FieldFormCopy> & {
-  kind: "text";
-  inputType: "email" | "text" | "number" | "url";
-  /** Input constraints, forwarded to the rendered field as-is. The POST
-   *  guard also reads min and max as the server-side bounds. */
-  min?: number;
-  max?: number;
-  step?: string;
-  minlength?: number;
-  required?: true;
-  /** Custom refusal when a required box is posted blank. */
-  requiredMessageKey?: string;
-  /** Show the placeholder as the value when nothing is saved yet. */
-  valueFallback?: "placeholder";
-};
-
-export type TextareaSettingsFormConfig = SettingsFormBase<FieldFormCopy> & {
-  kind: "textarea";
-  markdownPreview?: true;
-};
-
-export type BooleanSettingsFormConfig = SettingsFormBase<
-  FormCopyBase & { labelKey?: string }
-> & {
-  kind: "boolean";
+/** A form that edits one setting through a single `#shared/forms` field. */
+export type SingleSettingsFormConfig = SettingsFormIdentity<SingleFormCopy> & {
+  kind: "single";
+  stateField: string;
+  field: () => Field;
 };
 
 /** One field inside a multi-field form. */
@@ -205,7 +174,5 @@ export type FieldsSettingsFormConfig = SettingsFormIdentity<
 };
 
 export type SettingsFormConfig =
-  | BooleanSettingsFormConfig
   | FieldsSettingsFormConfig
-  | TextSettingsFormConfig
-  | TextareaSettingsFormConfig;
+  | SingleSettingsFormConfig;
