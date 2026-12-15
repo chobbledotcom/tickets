@@ -22,6 +22,7 @@ import {
   renderAdminPage,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 const testSession = (adminLevel: "owner" | "editor" = "owner") => ({
   adminLevel,
@@ -179,6 +180,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           id: 44,
           listingId: 3,
           memo: "Boiler part",
+          revision: 44,
         },
       ],
       deletedHolds: [12],
@@ -235,10 +237,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       costs: [
         {
           amount: 9000,
-          date: "2026-07-01T00:00:00.000Z",
+          date: "2026-06-30T23:00:00.000Z",
           id: 44,
           listingId: 3,
           memo: "Boiler part",
+          revision: 44,
         },
         {
           amount: 250,
@@ -246,6 +249,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           id: 45,
           listingId: 99,
           memo: "Spare keys",
+          revision: 45,
         },
       ],
       event: {
@@ -259,8 +263,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       session: testSession(adminLevel),
     });
 
-  it("renders the costs table with its date, note, and money links", () => {
-    const ownerBody = renderCostsPage("owner");
+  it("renders the costs table with its date, note, and money links", async () => {
+    const ownerBody = await withSetting(
+      { timezone: "Europe/London" },
+      async () => renderCostsPage("owner"),
+    );
 
     expectIncludesAll(ownerBody, [
       'href="/admin/ledger?listing=3">Main hall</a>',

@@ -5,6 +5,7 @@ import type {
   ServicingEvent,
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   fieldById,
   filter,
@@ -26,6 +27,7 @@ import {
 } from "#shared/ledger-links.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   AdminPage,
   renderAdminPageSpec,
@@ -71,11 +73,7 @@ export const activeServicingListings = (
   filter((listing: ListingWithCount) => listing.active)(listings);
 
 const heldListingIds = (event: ServicingEvent): Set<number> =>
-  new Set(
-    map((booking: ServicingEvent["bookings"][number]) => booking.listingId)(
-      event.bookings,
-    ),
-  );
+  new Set(event.bookings.map((booking) => booking.listingId));
 
 /** Keep inactive listings while an event still holds them, and report holds
  * whose listing row is deleted. */
@@ -218,7 +216,9 @@ const servicingCostsTable = defineTable<
       <a href={listing.ledgerHref}>{listing.name}</a>
     );
   }),
-  dateLabelColumn("servicing.column.date", (cost) => cost.date),
+  dateLabelColumn("servicing.column.date", (cost) =>
+    utcToLocalInput(cost.date, settingsRead.timezone),
+  ),
   translatedTableColumn(
     "servicing.column.amount",
     (cost) => formatCurrency(cost.amount),
@@ -233,6 +233,11 @@ const servicingCostsTable = defineTable<
           action={`/admin/servicing/${context.eventId}/cost/${cost.id}`}
           layout="inline"
         >
+          <input
+            name="costRevision"
+            type="hidden"
+            value={String(cost.revision)}
+          />
           <PriceInput name="amount" value={toMajorUnits(cost.amount)} />
           <SubmitButton icon="save">{t("servicing.action.edit")}</SubmitButton>
         </AdminPostForm>

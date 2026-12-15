@@ -1,0 +1,70 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { formatDateLabel } from "#shared/date-labels.ts";
+import type { Page } from "#test/blackbox/driver.ts";
+import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
+import { followed } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withSetting } from "#test-utils/settings.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import {
+  costEditAction,
+  createServiceEvent,
+  LEDGER_PATH,
+  recordCost,
+} from "./cost-forms.ts";
+
+const insurance = async () => {
+  const app = await loggedInWithFeatures();
+  const { id } = await createServiceEvent(app, {
+    name: "Fleet insurance",
+    startDate: "2026-07-01",
+  });
+  const page = await recordCost(app, id, {
+    amount: "25.00",
+    targetListingId: "business_cost",
+  });
+  return { app, id, page };
+};
+
+describeWithEnv("service cost corrections", { db: true }, () => {
+  it("keeps the first save and accepts a repeat transition from a fresh form", async () => {
+    const { app, id, page } = await insurance();
+    const action = costEditAction(page, id);
+    const edit = async (form: Page, amount: string) =>
+      followed(app, await app.submitPage(form, action, { amount }));
+    const saved = await edit(page, "40");
+    expectIncludesAll(saved.html, ["Service event cost updated.", "£40"]);
+    const repeat = await edit(page, "40");
+    expect(repeat.html).toContain("Service event cost updated.");
+    const stale = await edit(page, "50");
+    expect(stale.html).toContain(
+      "The cost is now £40. Review it before you save again.",
+    );
+    const restored = await edit(stale, "25");
+    expect(restored.html).toContain("£25");
+    const oldForm = await edit(page, "40");
+    expect(oldForm.html).toContain(
+      "The cost is now £25. Review it before you save again.",
+    );
+    const latest = await edit(oldForm, "40");
+    expect(latest.html).toContain("Service event cost updated.");
+    const statement = await app.get(`${LEDGER_PATH}/business_cost/${id}`);
+    expect(statement.html).toContain("Total service event costs: £40");
+    expect(pageRoot(statement).querySelectorAll("tbody tr")).toHaveLength(4);
+  });
+
+  it("puts a New York cost in July, not June", () =>
+    withSetting({ timezone: "America/New_York" }, async () => {
+      const { app, page } = await insurance();
+      expect(page.html).toContain(formatDateLabel("2026-07-01"));
+      const ledger = `${LEDGER_PATH}?scope=business_cost`;
+      const july = await app.get(`${ledger}&from=2026-07-01&to=2026-07-01`);
+      expectIncludesAll(july.html, ["Fleet insurance", "−£25"]);
+      const june = await app.get(`${ledger}&to=2026-06-30`);
+      expect(june.status).toBe(200);
+      expect(june.html).not.toContain("Fleet insurance");
+      expect(june.html).not.toContain("−£25");
+    }));
+});

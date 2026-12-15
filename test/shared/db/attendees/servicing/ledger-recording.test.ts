@@ -28,6 +28,7 @@ import {
   transfersOfKind,
 } from "#test-utils/servicing-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv(
   "servicing §22 - cost recording and listing profit",
@@ -136,14 +137,17 @@ describeWithEnv(
 
     it("the cost route dates the cost leg to the service event date, not the submit time", async () => {
       const { id, listing } = await createDatedServicingScenario();
-      await adminFormPost(`/admin/servicing/${id}`, {
-        amount: "90.00",
-        memo: "Boiler part",
-        targetListingId: String(listing.id),
-      });
+      await withSetting({ timezone: "Europe/London" }, () =>
+        adminFormPost(`/admin/servicing/${id}`, {
+          amount: "90.00",
+          memo: "Boiler part",
+          targetListingId: String(listing.id),
+        }),
+      );
       const legs = await transfersOfKind(KIND.serviceCost);
       expect(legs.length).toBe(1);
-      expect(legs[0]!.occurredAt).toBe(SERVICE_DATE);
+      // Midnight in London falls on the previous UTC day in July.
+      expect(legs[0]?.occurredAt).toBe("2026-06-30T23:00:00.000Z");
     });
 
     it("service_cost legs appear in the listing-filtered visible ledger", async () => {

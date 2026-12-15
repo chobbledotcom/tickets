@@ -112,6 +112,7 @@ describeWithEnv(
         `/admin/servicing/${id}/cost/999999`,
         {
           amount: "60.00",
+          costRevision: "999999",
         },
       );
       expect(response.status).toBe(404);
@@ -153,7 +154,7 @@ describeWithEnv(
       // silently editing a cost from a different event.
       const { response } = await adminFormPost(
         `/admin/servicing/${other.id}/cost/${costId}`,
-        { amount: "60.00" },
+        { amount: "60.00", costRevision: String(costId) },
       );
       expect(response.status).toBe(404);
       response.body?.cancel();
@@ -187,7 +188,7 @@ describeWithEnv(
       // Attempting to edit event A's cost through event B's route must 404.
       const { response } = await adminFormPost(
         `/admin/servicing/${eventB.id}/cost/${costId}`,
-        { amount: "60.00" },
+        { amount: "60.00", costRevision: String(costId) },
       );
       expect(response.status).toBe(404);
       response.body?.cancel();

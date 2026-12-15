@@ -5,14 +5,13 @@
 import { WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
-import { postTransfers, postTransfersTx } from "#accounting/store.ts";
+import { postTransfersTx } from "#accounting/store.ts";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   ADJ_MEMO_PREFIX,
-  loadServiceCostLegs,
-  sumAdjustmentsByOriginal,
+  loadCostAmounts,
 } from "#db/attendees/service-cost-legs.ts";
 import type { RecordServiceCostInput } from "#db/attendees/servicing.ts";
 import {
@@ -20,11 +19,11 @@ import {
   costAccountForTarget,
   costReferenceParts,
   costTargetForInput,
-  type ServiceCostTarget,
 } from "#db/attendees/servicing-rules.ts";
 import {
   queryOne,
   requireOne,
+  resultRows,
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
@@ -156,36 +155,49 @@ export const postServiceCostRecord = async (
   return row.id;
 };
 
-/** Post the delta adjustment leg needed to move a cost to `targetAmount`. */
-export const postServiceCostAdjustment = async (
+export type CostEditResult =
+  | { kind: "not_found" }
+  | { kind: "stale"; amount: number }
+  | { kind: "saved" };
+
+/** A correction belongs to the original cost, even after the hold ends. */
+export const postServiceCostAdjustment = (
+  servicingId: number,
   costId: number,
-  target: ServiceCostTarget,
-  originalAmount: number,
   targetAmount: number,
-): Promise<void> => {
-  const cost = costAccountForTarget(target);
-  const legs = await loadServiceCostLegs([cost]);
-  const currentAmount =
-    originalAmount + (sumAdjustmentsByOriginal(legs).get(costId) ?? 0);
-  const delta = targetAmount - currentAmount;
-  if (delta === 0) return;
-  const amount = Math.abs(delta);
-  const editRefParts = [
-    "service_cost_edit",
-    costId,
-    currentAmount,
-    targetAmount,
-  ] as const;
-  await postTransfers([
-    {
-      amount,
-      destination: delta > 0 ? WORLD : cost,
-      eventGroup: await eventGroup([...editRefParts]),
-      kind: KIND.serviceCost,
-      memo: await encrypt(`${ADJ_MEMO_PREFIX}${costId}`),
-      occurredAt: nowIso(),
-      reference: await legReference([...editRefParts]),
-      source: delta > 0 ? cost : WORLD,
-    },
-  ]);
-};
+  revision: number | null,
+): Promise<CostEditResult> =>
+  withTransaction<CostEditResult>(async (tx) => {
+    const result = await tx.execute(
+      sql`SELECT listing_id FROM service_costs
+          WHERE servicing_attendee_id = ${servicingId} AND transfer_id = ${costId}`,
+    );
+    const [record] = resultRows<{ listing_id: number | null }>(result);
+    if (!record) return { kind: "not_found" };
+    const target = costTargetForInput({
+      listingId: record.listing_id,
+      servicingId,
+    });
+    const cost = costAccountForTarget(target);
+    const amountFor = await loadCostAmounts([cost], tx);
+    const current = amountFor(costId);
+    const delta = targetAmount - current.amount;
+    if (delta === 0) return { kind: "saved" };
+    if (revision !== current.revision) {
+      return { amount: current.amount, kind: "stale" };
+    }
+    const parts = ["service_cost_revision", costId, revision, targetAmount];
+    await postTransfersTx(tx, [
+      {
+        amount: Math.abs(delta),
+        destination: delta > 0 ? WORLD : cost,
+        eventGroup: await eventGroup(parts),
+        kind: KIND.serviceCost,
+        memo: await encrypt(`${ADJ_MEMO_PREFIX}${costId}`),
+        occurredAt: nowIso(),
+        reference: await legReference(parts),
+        source: delta > 0 ? cost : WORLD,
+      },
+    ]);
+    return { kind: "saved" };
+  });

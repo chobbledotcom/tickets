@@ -5,7 +5,6 @@ import {
   type ServicingCostRecord,
 } from "#db/attendees/service-cost-legs.ts";
 import {
-  costBelongsToServicing,
   createServicingEvent,
   deleteServicingEvent,
   duplicateServicingEvent,
@@ -49,6 +48,8 @@ import {
   pageGuardAt,
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
+import { formatCurrency } from "#shared/currency.ts";
+import { normalizeDatetime } from "#shared/dates.ts";
 import {
   applyDemoOverrides,
   SERVICING_DEMO_FIELDS,
@@ -62,6 +63,7 @@ import {
 } from "#shared/order-select.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 
 const createPrefillFromRequest = (request: Request): ServicingPrefill => {
@@ -174,8 +176,9 @@ const handleCostPost = async (
       false,
     );
   }
-  const serviceDate = event.bookings[0]?.date ?? event.date;
-  const occurredAt = serviceDate ? `${serviceDate}T00:00:00.000Z` : nowIso();
+  const occurredAt = event.date
+    ? normalizeDatetime(event.date, "service date")
+    : nowIso();
   try {
     await recordServiceCost({
       amount,
@@ -283,10 +286,18 @@ const handleServicingCostPost: TypedRouteHandler<"POST /admin/servicing/:id/cost
           false,
         );
       }
-      if (!(await costBelongsToServicing(costId, id))) {
-        return notFoundResponse();
+      const revision = parsePositiveInt(form.getString("costRevision"));
+      const result = await editServiceCost(costId, { amount, revision }, id);
+      if (result.kind === "not_found") return notFoundResponse();
+      if (result.kind === "stale") {
+        const current = formatCurrency(result.amount);
+        return adminRedirect(
+          "servicingEdit",
+          { id },
+          t("servicing.error.cost_changed", { current }),
+          false,
+        );
       }
-      await editServiceCost(costId, { amount }, id);
       return adminRedirect(
         "servicingEdit",
         { id },

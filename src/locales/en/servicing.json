@@ -37,6 +37,7 @@
   "servicing.error.invalid_date": "Enter a valid start date.",
   "servicing.error.invalid_cost": "Enter a valid positive cost amount. Choose a listing or Other business cost.",
   "servicing.error.invalid_cost_amount": "Enter a valid positive cost amount.",
+  "servicing.error.cost_changed": "The cost is now {current}. Review it before you save again.",
   "servicing.error.listing_not_held": "This service event does not hold that listing.",
   "servicing.success.cost_recorded": "Service event cost of {amount} recorded.",
   "servicing.success.created": "Created {name}.",

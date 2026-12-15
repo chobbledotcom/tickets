@@ -6,7 +6,6 @@
  */
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { KIND } from "#accounting/kinds.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import {
   getListingWithCount,
@@ -16,11 +15,7 @@ import type { Transfer } from "#shared/ledger/types.ts";
 import { expectFlashError } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import {
-  createServicingHold,
-  editServiceCost,
-  recordServiceCost,
-} from "#test-utils/servicing.ts";
+import { recordServiceCost } from "#test-utils/servicing.ts";
 
 /** The default service date every cost-recording fixture stamps its leg with. */
 export const SERVICE_DATE = "2026-07-01T00:00:00.000Z";
@@ -48,17 +43,6 @@ export const recordBoilerCost = (
     occurredAt: SERVICE_DATE,
     servicingId,
   });
-
-export const editBoilerCostTo = async (...amounts: number[]) => {
-  const fixture = await createServicingHold();
-  const costId = await recordBoilerCost(fixture.id, fixture.listing.id);
-  const beforeRows = (await transfersOfKind(KIND.serviceCost)).length;
-  for (const amount of amounts) {
-    await editServiceCost(costId, { amount });
-  }
-  const afterRows = (await transfersOfKind(KIND.serviceCost)).length;
-  return { ...fixture, afterRows, beforeRows, costId };
-};
 
 /** Post a £200 customer sale against `listingId` (the income side of a profit
  *  assertion, so cost/profit can be checked against real revenue). */

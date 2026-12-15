@@ -168,7 +168,11 @@ export const accountCellFor =
   (names: LedgerNames) =>
   (account: AccountRef): JSX.Element | string => {
     const { text, href } = resolveAccountLabel(account, names);
-    return href === undefined ? text : <a href={href}>{text}</a>;
+    if (href === undefined) return text;
+    if (isReadOnly() && href === adminRecordPath("servicingEdit", account.id)) {
+      return text;
+    }
+    return <a href={href}>{text}</a>;
   };
 
 export const canAddLedgerEntry = (

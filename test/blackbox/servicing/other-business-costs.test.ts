@@ -9,13 +9,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import {
-  type App,
-  createApp,
-  type Fields,
-  inProcess,
-  type Page,
-} from "#test/blackbox/driver.ts";
+import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import {
   addBooking,
@@ -23,70 +17,25 @@ import {
   loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
-import { followed, redirectOf } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  idFromRedirect,
+  READ_ONLY_ENV,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { selectForm } from "#test-utils/test-browser/pressing.ts";
-
-const SERVICING_PATH = "/admin/servicing";
-const SERVICING_NEW_PATH = "/admin/servicing/new";
-const LEDGER_PATH = "/admin/ledger";
-
-const eventIdFromLocation = (location: string): number => {
-  const match = location.match(/^\/admin\/servicing\/(\d+)/);
-  if (match?.[1] === undefined) {
-    throw new Error(`Expected redirect to a service event, got ${location}`);
-  }
-  return Number(match[1]);
-};
-
-const submitFormByButton = (
-  app: App,
-  page: Page,
-  buttonText: string,
-  fields: Fields = {},
-): Promise<Page> => {
-  const selected = selectForm(page, buttonText);
-  return app.submitPage(
-    { ...page, html: selected.form.outerHTML },
-    selected.action,
-    fields,
-  );
-};
-
-const createServiceEvent = async (
-  app: App,
-  fields: Fields,
-): Promise<{ id: number; page: Page }> => {
-  const sent = await app.submit(SERVICING_NEW_PATH, fields);
-  const location = redirectOf(sent);
-  return { id: eventIdFromLocation(location), page: await app.get(location) };
-};
-
-const recordCost = async (
-  app: App,
-  eventId: number,
-  fields: Fields,
-): Promise<Page> => {
-  const page = await app.get(`${SERVICING_PATH}/${eventId}`);
-  return followed(
-    app,
-    await submitFormByButton(app, page, "Record service event cost", fields),
-  );
-};
-
-const costEditAction = (page: Page, eventId: number): string => {
-  const form = pageRoot(page).querySelector(
-    `form[action^="${SERVICING_PATH}/${eventId}/cost/"]`,
-  );
-  const action = form?.getAttribute("action");
-  if (!action) {
-    throw new Error(`No cost edit form found on service event ${eventId}`);
-  }
-  return action;
-};
+import {
+  costEditAction,
+  createServiceEvent,
+  LEDGER_PATH,
+  recordCost,
+  SERVICING_NEW_PATH,
+  SERVICING_PATH,
+  submitFormByButton,
+} from "./cost-forms.ts";
 
 describeWithEnv(
   "unlinked service events and other business costs",
@@ -214,6 +163,11 @@ describeWithEnv(
         ]);
         const updatedStatement = (await app.get(statementHref)).html;
         expect(updatedStatement).toContain("Total service event costs: £15");
+
+        using _env = withEnv(READ_ONLY_ENV);
+        const locked = (await app.get(LEDGER_PATH)).html;
+        expect(locked).toContain("Van repair");
+        expect(locked).not.toContain(`href="${SERVICING_PATH}/${id}"`);
       });
 
       it("keeps listing costs and other business costs separate on mixed events and allows linked transitions", async () => {
@@ -278,11 +232,25 @@ describeWithEnv(
           "0",
         ]);
 
+        const corrected = await followed(
+          app,
+          await app.submitPage(unlinked, costEditAction(unlinked, id), {
+            amount: "17",
+          }),
+        );
+        expect(corrected.html).toContain("Service event cost updated.");
+        expect(
+          (await app.get(`${LEDGER_PATH}?listing=${listing.id}`)).html,
+        ).toContain("−£17");
+        expect(
+          (await app.get(`${LEDGER_PATH}?scope=business_cost`)).html,
+        ).toContain("−£10");
+
         await addBooking(api, listing, { name: "Alex", quantity: 2 });
 
         const relinked = await followed(
           app,
-          await submitFormByButton(app, unlinked, "Save service event", {
+          await submitFormByButton(app, corrected, "Save service event", {
             name: "Site prep",
             [`quantity${listing.id}`]: "1",
             startDate: "2099-08-01",
@@ -316,7 +284,7 @@ describeWithEnv(
           {},
           `${SERVICING_PATH}/${id}/duplicate`,
         );
-        const copyId = eventIdFromLocation(redirectOf(duplicated));
+        const copyId = idFromRedirect(duplicated, SERVICING_PATH);
         expect(copyId).not.toBe(id);
         expect((await app.get(`${SERVICING_PATH}/${copyId}`)).html).toContain(
           'value="2099-09-01"',

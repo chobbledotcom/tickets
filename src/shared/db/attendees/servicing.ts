@@ -11,10 +11,7 @@ import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
 import {
-  costTargetOfRow,
-  loadCostRow,
-} from "#db/attendees/service-cost-legs.ts";
-import {
+  type CostEditResult,
   matchingServiceCostReplayId,
   postServiceCostAdjustment,
   postServiceCostRecord,
@@ -44,7 +41,7 @@ import {
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -358,15 +355,6 @@ export const servicingHoldsListing = async (
   return row !== null;
 };
 
-const assertServicingHoldsListing = async (
-  servicingId: number,
-  listingId: number,
-): Promise<void> => {
-  if (!(await servicingHoldsListing(servicingId, listingId))) {
-    throw new Error("service cost must target a held listing");
-  }
-};
-
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
 ): Promise<number> => {
@@ -383,38 +371,18 @@ export const recordServiceCost = async (
   );
 };
 
-/** True when `costId` belongs to `servicingId` in `service_costs`. */
-export const costBelongsToServicing = async (
-  costId: number,
-  servicingId: number,
-): Promise<boolean> => {
-  const row = await queryOne<{ n: number }>(
-    sql`SELECT 1 AS n FROM service_costs WHERE transfer_id = ${costId} AND servicing_attendee_id = ${servicingId}`,
-  );
-  return row !== null;
-};
-
 export const editServiceCost = async (
   costId: number,
-  costUpdate: { amount: number },
-  servicingId?: number,
-): Promise<void> => {
+  costUpdate: { amount: number; revision: number | null },
+  servicingId: number,
+): Promise<CostEditResult> => {
   if (!Number.isSafeInteger(costUpdate.amount) || costUpdate.amount <= 0) {
     throw new Error("service cost amount must be a positive integer");
   }
-  const original = await loadCostRow(costId);
-  const target = costTargetOfRow(original);
-  if (servicingId !== undefined) {
-    if (target.kind === "listing") {
-      await assertServicingHoldsListing(servicingId, target.listingId);
-    } else if (target.servicingId !== servicingId) {
-      throw new Error("service cost does not belong to this service event");
-    }
-  }
-  await postServiceCostAdjustment(
+  return postServiceCostAdjustment(
+    servicingId,
     costId,
-    target,
-    original.amount,
     costUpdate.amount,
+    costUpdate.revision,
   );
 };

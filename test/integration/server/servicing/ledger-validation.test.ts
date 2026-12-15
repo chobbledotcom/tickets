@@ -61,7 +61,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     for (const amount of ["", "-5", "abc", "0"]) {
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/cost/${costId}`,
-        { amount },
+        { amount, costRevision: String(costId) },
       );
       await expectCostFormError(response, id, before);
     }
@@ -93,10 +93,13 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
       name: "Other",
     });
     const costId = await recordBoilerCost(id, listing.id);
-    await expectRejects(
-      editServiceCost(costId, { amount: 6000 }, other.id),
-      /held listing/,
-    );
+    expect(
+      await editServiceCost(
+        costId,
+        { amount: 6000, revision: costId },
+        other.id,
+      ),
+    ).toEqual({ kind: "not_found" });
   });
 
   it("recording a cost rejects non-positive and non-integer amounts", async () => {
@@ -116,10 +119,10 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
   });
 
   it("editing a missing service cost reports not found", async () => {
-    await expectRejects(
-      editServiceCost(999_999, { amount: 1000 }),
-      /not found/,
-    );
+    const { id } = await createServicingHold();
+    expect(
+      await editServiceCost(999_999, { amount: 1000, revision: 1 }, id),
+    ).toEqual({ kind: "not_found" });
   });
 
   it("editServiceCost rejects non-positive and non-integer target amounts (defence-in-depth)", async () => {
@@ -127,7 +130,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     const costId = await recordBoilerCost(id, listing.id);
     for (const amount of [0, -1, 1.5]) {
       await expectRejects(
-        editServiceCost(costId, { amount }),
+        editServiceCost(costId, { amount, revision: costId }, id),
         /positive integer/,
       );
     }

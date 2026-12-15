@@ -261,8 +261,7 @@ export type LedgerTotals = {
   refunded: number;
   /** Net booking-fee income (`fee` credits − `refund_fee` debits). */
   fees: number;
-  /** Net service-event costs (Σ cost-account debits − credits for
-   * `service_cost` legs). Profit reads as `income − servicingCosts`. */
+  /** Net costs of service events across listings and other business costs. */
   servicingCosts: number;
 };
 
