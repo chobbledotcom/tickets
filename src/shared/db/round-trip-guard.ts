@@ -25,8 +25,10 @@ import {
   wrapTransactionOperations,
 } from "#db/libsql-call.ts";
 import { countDatabaseRoundTrip } from "#db/query-log.ts";
+import { batchWithRevision, executeWithRevision } from "#db/revision-writes.ts";
 import { isReadSql, sqlOf, writeSqlOf } from "#db/sql-text.ts";
 import { extractUpdateColumns } from "#db/update-columns.ts";
+import { once } from "#fp";
 import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
 import { getEnv } from "#shared/env.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
@@ -105,24 +107,26 @@ const databaseRoundTrip = <T>(
   return run();
 };
 
-type AroundExecute = Parameters<typeof wrapExecute>[1];
+const newRevisionToken = (): string => crypto.randomUUID();
 
-const executeWithRoundTrip =
-  (around: AroundExecute) =>
-  (target: Pick<Client, "execute">, operation: string) =>
-    wrapExecute(target, async (statement, execute) =>
-      decodeResult(
-        statement,
-        await around(statement, () => databaseRoundTrip(operation, execute)),
+const executeWithTransientRetry = (client: Client) =>
+  wrapExecute(client, async (statement, execute) =>
+    decodeResult(
+      statement,
+      await retryOnTransientDatabaseError(
+        () =>
+          databaseRoundTrip("statement", () =>
+            executeWithRevision(
+              statement,
+              execute,
+              (statements) => client.batch(statements, "write"),
+              newRevisionToken,
+            ),
+          ),
+        { isRead: isReadSql(sqlOf(statement)) },
       ),
-    );
-
-/** Count and retry a bare client statement. */
-const executeWithTransientRetry = executeWithRoundTrip((statement, execute) =>
-  retryOnTransientDatabaseError(execute, {
-    isRead: isReadSql(sqlOf(statement)),
-  }),
-);
+    ),
+  );
 
 const TRANSACTION_OPERATION: Record<TransactionOperation, string> = {
   batch: "transaction batch",
@@ -132,13 +136,23 @@ const TRANSACTION_OPERATION: Record<TransactionOperation, string> = {
   rollback: "transaction rollback",
 };
 
-const decodingTransaction = (transaction: Transaction): Transaction =>
-  proxyMembers(transaction, {
+const decodingTransaction = (transaction: Transaction): Transaction => {
+  const token = once(newRevisionToken);
+  const batch = transaction.batch.bind(transaction);
+  return proxyMembers(transaction, {
     batch: async (statements: InStatement[]) =>
-      decodeResults(statements, await transaction.batch(statements)),
-    execute: async (statement: InStatement) =>
-      decodeResult(statement, await transaction.execute(statement)),
+      decodeResults(
+        statements,
+        await batchWithRevision(statements, batch, token),
+      ),
+    execute: wrapExecute(transaction, async (statement, execute) =>
+      decodeResult(
+        statement,
+        await executeWithRevision(statement, execute, batch, token),
+      ),
+    ),
   });
+};
 
 const transactionWithRoundTripGuard = (transaction: Transaction): Transaction =>
   wrapTransactionOperations(
@@ -164,9 +178,15 @@ export const withRoundTripGuard = (client: Client): Client => {
     batch: async (statements: InStatement[], mode?: TransactionMode) =>
       decodeResults(
         statements,
-        await databaseRoundTrip("batch", () => client.batch(statements, mode)),
+        await databaseRoundTrip("batch", () =>
+          batchWithRevision(
+            statements,
+            (batch) => client.batch(batch, mode),
+            newRevisionToken,
+          ),
+        ),
       ),
-    execute: executeWithTransientRetry(client, "statement"),
+    execute: executeWithTransientRetry(client),
     executeMultiple: (statement: string): Promise<void> =>
       databaseRoundTrip("script", () => client.executeMultiple(statement)),
     migrate: (statements: InStatement[]): Promise<ResultSet[]> =>

@@ -43,11 +43,16 @@ export type MaintenanceTaskContext = {
 };
 
 export interface MaintenanceTaskCheck {
-  enabled: () => boolean | Promise<boolean>;
+  /** Omitted when the task is always enabled and owns a permanent task row. */
+  enabled?: () => boolean | Promise<boolean>;
   maxDatabaseCalls: number;
   maxExternalCalls: number;
   settingsKeys: readonly string[];
 }
+
+export const isMaintenanceCheckEnabled = (
+  check: MaintenanceTaskCheck,
+): boolean | Promise<boolean> => (check.enabled ? check.enabled() : true);
 
 export interface MaintenanceTaskDeclaration {
   check: MaintenanceTaskCheck;
@@ -60,6 +65,30 @@ export interface MaintenanceTaskDeclaration {
   run: (context: MaintenanceTaskContext) => void | Promise<void>;
   wakePolicy: MaintenanceWakePolicy;
 }
+
+export const ORGANIC_WAKE = {
+  externalAllowance: 0,
+  wakePolicy: "organic_safe",
+} as const;
+
+export const tasksForWake = (
+  tasks: readonly MaintenanceTaskDeclaration[],
+  {
+    externalAllowance,
+    wakePolicy,
+  }: {
+    externalAllowance: number;
+    wakePolicy: MaintenanceWakePolicy;
+  },
+): readonly MaintenanceTaskDeclaration[] =>
+  wakePolicy === "scheduled_only"
+    ? tasks
+    : tasks.filter(
+        (task) =>
+          task.wakePolicy === wakePolicy &&
+          task.check.maxExternalCalls + task.maxExternalCalls <=
+            externalAllowance,
+      );
 
 export const maintenanceStartupCalls = (
   tasks: readonly MaintenanceTaskDeclaration[],

@@ -5,8 +5,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 
-const PREVIOUS_RELEASE =
-  "Link stock items to multiple listings with quantities.";
+const PREVIOUS_RELEASE = "Give public pages a database revision.";
 const MIGRATION_ID = "2026-12-19_unlinked_servicing_events";
 
 describeWithEnv(

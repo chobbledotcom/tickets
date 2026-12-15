@@ -1,0 +1,107 @@
+// effects: pure
+import { hmacHashSync } from "#crypto/hashing.ts";
+import { constantTimeEqual } from "#crypto/utils.ts";
+import { once, partition } from "#fp";
+import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
+import { hasCredentials } from "#shared/cache-headers.ts";
+import { isBotpoisonEnabled } from "#shared/config.ts";
+import { isDemoMode } from "#shared/demo/mode.ts";
+import { getEnv } from "#shared/env.ts";
+import { normalizePath } from "#shared/path.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { isUpdateInProgress } from "#shared/read-only-mode.ts";
+import { routePathPatternToRegex } from "#shared/route-pattern.ts";
+import { isIsoDate } from "#shared/validation/date-string.ts";
+
+type PublicPage = (typeof PUBLIC_PAGES)[keyof typeof PUBLIC_PAGES];
+
+const [fixed, patterns] = partition(
+  (page: PublicPage) => !page.path.includes(":"),
+)(Object.values(PUBLIC_PAGES));
+const exactPages = Object.fromEntries<PublicPage>(
+  fixed.map((page) => [page.path, page]),
+);
+const patternPages = patterns.map(({ path, dateField }) => ({
+  dateField,
+  regex: routePathPatternToRegex(path),
+}));
+
+const dateFieldForPage = (path: string): string | null | undefined =>
+  (exactPages[path] ?? patternPages.find(({ regex }) => regex.test(path)))
+    ?.dateField;
+
+/** Null keeps private requests and unknown query fields on the normal route. */
+export const publicPageVariantOrNull = (
+  request: Request,
+  url: URL,
+): string | null => {
+  if (request.method !== "GET" || hasCredentials(request)) return null;
+  const field = dateFieldForPage(normalizePath(url.pathname));
+  if (field === undefined) return null;
+  const page = `${url.origin}${url.pathname}`;
+  if (!url.search) return page;
+  if (field === null || url.searchParams.size !== 1) return null;
+  const date = url.searchParams.get(field);
+  return date !== null && isIsoDate(date) ? `${page}?${field}=${date}` : null;
+};
+
+const release = once(() => [
+  BUILD_COMMIT,
+  BUILD_TIMESTAMP || crypto.randomUUID(),
+]);
+
+/** The revision covers database facts. The release covers bundled assets. */
+export const publicPageTagContext = (
+  variant: string,
+  locale: string,
+  revision: string,
+): string =>
+  JSON.stringify([
+    release(),
+    variant,
+    locale,
+    revision,
+    isDemoMode(),
+    isBotpoisonEnabled(),
+    getEnv("GUIDE_VIDEOS"),
+    getEnv("I18N_REPLACEMENTS"),
+    getEnv("READ_ONLY_FROM"),
+    isUpdateInProgress(),
+  ]);
+
+/** Sign only a successful shared representation. Its tag then proves existence. */
+export const publicPageTag = (context: string, deadline: number): string => {
+  const until =
+    deadline === Number.POSITIVE_INFINITY ? "open" : String(deadline);
+  const proof = hmacHashSync(`public-page:v1:${until}:${context}`);
+  return `W/"p1.${until}.${proof}"`;
+};
+
+// RFC 9110 permits commas inside opaque tags and empty members in a list.
+const ENTITY_TAG = /(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"/g;
+const TAG_LIST = new RegExp(
+  `^(?:[ \\t,]|${ENTITY_TAG.source}(?=[ \\t]*(?:,|$)))*$`,
+);
+const PUBLIC_TAG = /^(?:W\/)?"p1\.(open|\d{1,16})\.[A-Za-z0-9+/]{43}="$/;
+
+const weakTag = (tag: string): string =>
+  tag.startsWith("W/") ? tag : `W/${tag}`;
+
+/** A wildcard cannot prove existence. The normal route must check it. */
+export const matchingPublicPageTagOrNull = (
+  ifNoneMatch: string | null,
+  context: string,
+  now: number,
+): { deadline: number; tag: string } | null => {
+  if (!ifNoneMatch || !TAG_LIST.test(ifNoneMatch)) return null;
+  for (const [candidate] of ifNoneMatch.matchAll(ENTITY_TAG)) {
+    const until = PUBLIC_TAG.exec(candidate)?.[1];
+    if (until === undefined) continue;
+    const deadline =
+      until === "open" ? Number.POSITIVE_INFINITY : Number(until);
+    if (deadline <= now) continue;
+    const tag = publicPageTag(context, deadline);
+    if (constantTimeEqual(weakTag(candidate), tag)) return { deadline, tag };
+  }
+  return null;
+};

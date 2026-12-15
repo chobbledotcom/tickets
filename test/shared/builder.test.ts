@@ -200,9 +200,6 @@ describeWithEnv(
 
           expect(updatePzStub.calls.length).toBe(1);
           expect(updatePzStub.calls[0]!.args[0]).toBe(99);
-          expect(updatePzStub.calls[0]!.args[1]).toEqual({
-            DisableCookies: false,
-          });
 
           const secretsSet = secretsFrom(secretStub);
           const secretNames = secretsSet.map(([name]) => name);

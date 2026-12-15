@@ -92,14 +92,14 @@ export const registerCacheReset = registrar(resetHooks);
  * cache module that never ran is absent from the registry, which is correct:
  * it has no cache to clear.
  */
-export const resetAllCaches = (): void => {
+export const resetAllCaches = (cause: CacheInvalidation = "write"): void => {
   const registrations = [...invalidatorsByTable.values()].flatMap((set) => [
     ...set,
   ]);
   for (const registration of unique(registrations)) {
-    registration.invalidate("write");
+    registration.invalidate(cause);
   }
-  for (const reset of resetHooks) reset("write");
+  for (const reset of resetHooks) reset(cause);
 };
 
 const setsIntersect = (

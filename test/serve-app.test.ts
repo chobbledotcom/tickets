@@ -18,6 +18,7 @@ import { queryAll } from "#db/client.ts";
 import { N_PLUS_ONE_THRESHOLD, trackSql } from "#db/query-log.ts";
 import { sql } from "#db/sql.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { buildFlashCookie } from "#shared/cookies.ts";
 import { MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
@@ -27,6 +28,7 @@ import {
 } from "#src/serve-app.ts";
 import { expectDeferredError } from "#test-utils/captured-console.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { serveFromBunny } from "#test-utils/entry.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -37,11 +39,12 @@ import {
   scheduledAuthorization,
   TEST_SCHEDULED_KEY,
 } from "#test-utils/scheduled.ts";
+import { enablePublicSite, settingValue } from "#test-utils/settings.ts";
 import { expectTemporaryError } from "#test-utils/temporary-error.ts";
 
-const request = (path: string): Request =>
+const request = (path: string, headers: HeadersInit = {}): Request =>
   new Request(`http://localhost${path}`, {
-    headers: { host: "localhost" },
+    headers: { host: "localhost", ...headers },
   });
 
 describeWithEnv("serve-app", { db: true }, () => {
@@ -58,6 +61,7 @@ describeWithEnv("serve-app", { db: true }, () => {
         new Request("http://localhost/scheduled", { method: "POST" }),
       );
 
+      expect(response.headers.get("x-tickets-origin-cache")).toBe("no-store");
       await expectScheduledResponse(response, 404);
       expect(fetchStub.calls.length).toBe(0);
     });
@@ -174,6 +178,76 @@ describeWithEnv("serve-app", { db: true }, () => {
         logSpy.restore();
         setSuppressDebugLogs(true);
       }
+    });
+
+    it("marks a redirect without a cache policy as private at Bunny", async () => {
+      const response = await serveFromBunny(
+        request("/listings?utm_source=test"),
+      );
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe("/listings");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("x-tickets-origin-cache")).toBe(
+        "private, no-store",
+      );
+    });
+
+    it("keeps the origin policy distinct from Bunny's browser cache header", async () => {
+      await enablePublicSite();
+      const publicPage = await serveFromBunny(request("/listings"));
+      const privatePage = await serveFromBunny(request("/listings?probe=1"));
+      const asset = await serveFromBunny(request("/style.css?ts=1"));
+      expect(publicPage.status).toBe(200);
+      expect(publicPage.headers.get("x-tickets-origin-cache")).toBe(
+        "public, max-age=0, s-maxage=60, must-revalidate",
+      );
+      expect(privatePage.status).toBe(200);
+      expect(privatePage.headers.get("cache-control")).toBe(
+        "private, no-store",
+      );
+      expect(asset.status).toBe(200);
+      expect(privatePage.headers.get("x-tickets-origin-cache")).toBe(
+        "private, no-store",
+      );
+      expect(asset.headers.get("x-tickets-origin-cache")).toBe(
+        "public, max-age=31536000, immutable",
+      );
+    });
+
+    it("permits browser reuse only for immutable assets on private requests without set-cookie", async () => {
+      await enablePublicSite();
+      const version = await settingValue("settings_version");
+      const { token } = await createTestAttendeeWithToken(
+        "Eve",
+        "eve@test.com",
+      );
+      const servePrivate = async (path: string, cookie = "session=test") => {
+        const response = await serveFromBunny(request(path, { cookie }));
+        expect(response.status).toBe(200);
+        return response;
+      };
+      const policy = async (path: string, cookie?: string) =>
+        (await servePrivate(path, cookie)).headers.get(
+          "x-tickets-origin-cache",
+        );
+
+      expect(await policy(`/custom.css?v=${version}`)).toBe(
+        "private, max-age=31536000, immutable",
+      );
+      expect(await policy(`/t/${token}/svg`)).toBe(
+        "private, max-age=31536000, immutable",
+      );
+      const withFlash = await servePrivate(
+        `/t/${token}/svg?flash=abc`,
+        buildFlashCookie("abc", "Saved", true).split(";")[0]!,
+      );
+      expect(withFlash.headers.get("set-cookie")).toContain("flash_abc=;");
+      expect(withFlash.headers.get("x-tickets-origin-cache")).toBe(
+        "public, max-age=31536000, immutable",
+      );
+      expect(await policy("/custom.css?v=invalid")).toBe("no-store");
+      expect(await policy("/listings")).toBe("private, no-store");
+      expect(await policy("/admin/scanner-sw.js")).toBe("no-cache");
     });
 
     it("boot puts the N+1 guard into notify-only mode", async () => {

@@ -1,12 +1,20 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { parseProgram } from "#scripts/parse-program.ts";
+import { parseModule, parseProgram } from "#scripts/parse-program.ts";
 
 describe("parseProgram", () => {
   it("returns a complete module tree", () => {
     expect(
       parseProgram("sample.ts", "export const value = 1;").body,
     ).toHaveLength(1);
+  });
+
+  it("reuses the parsed module for consecutive identical inputs", () => {
+    const source = "export const cached = 1;";
+    const first = parseModule("cache.ts", source);
+    expect(parseModule("cache.ts", source)).toBe(first);
+    expect(parseModule("other.ts", source)).not.toBe(first);
+    expect(parseModule("other.ts", "export const cached = 2;")).not.toBe(first);
   });
 
   it("rejects a recovered tree", () => {

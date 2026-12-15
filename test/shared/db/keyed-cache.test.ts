@@ -6,6 +6,7 @@ import {
   type KeyedCacheConfig,
 } from "#db/keyed-cache.ts";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
+import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
 type Row = { id: number; key: string };
@@ -197,6 +198,27 @@ describe("db > keyed-cache", () => {
     cache.invalidate();
     await cache.getAll();
     expect(calls.all).toBe(2);
+  });
+
+  it("drops both the public render and shared isolate caches after invalidation", async () => {
+    const { base, calls, store } = makeFetchers([row(1)]);
+    const cache = createKeyedCache({ ...base, now, ttlMs: 1000 });
+    expect(await cache.getAll()).toEqual([row(1)]);
+    await runWithPublicPageReads(async () => {
+      const [first, second] = await Promise.all([
+        cache.getAll(),
+        cache.getAll(),
+      ]);
+      expect(first).toEqual([row(1)]);
+      expect(second).toEqual([row(1)]);
+      expect(calls.all).toBe(2);
+      // single-assignment-ignore: Model deletion in the backing store.
+      store.clear();
+      cache.invalidate("write");
+      expect(await cache.getAll()).toEqual([]);
+    });
+    expect(await cache.getAll()).toEqual([]);
+    expect(calls.all).toBe(4);
   });
 
   it("invalidate clears single-record entries so the next getById re-fetches", async () => {

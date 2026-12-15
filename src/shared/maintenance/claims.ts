@@ -13,6 +13,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
+import type { MaintenanceTaskDeclaration } from "./definition.ts";
 
 const DATABASE_NOW_MS = valued<number>(
   sql`CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`,
@@ -63,6 +64,28 @@ const nextDueTaskName = (allowedNames: readonly string[]) =>
     .sortedBy("nextRunAt", "name")
     .limit(1)
     .values((candidate) => candidate.name);
+
+const presentTaskCount = (names: readonly string[]) =>
+  from(tables.maintenance_tasks)
+    .as("present")
+    .where((present) => among(present.name, names))
+    .count();
+
+/** An always-enabled task with no row needs its first run. Conditional tasks
+ * can be disabled and have their rows removed, so only due rows wake them. */
+export const maintenanceDue = (
+  tasks: readonly Pick<MaintenanceTaskDeclaration, "check" | "name">[],
+) => {
+  if (tasks.length === 0) return sql`0`;
+  const names = tasks.map((task) => task.name);
+  const required = tasks
+    .filter((task) => task.check.enabled === undefined)
+    .map((task) => task.name);
+  const due = sql`EXISTS (${nextDueTaskName(names)})`;
+  return required.length === 0
+    ? due
+    : sql`${due} OR (${presentTaskCount(required)}) < ${required.length}`;
+};
 
 export const claimNextMaintenanceTask = async (
   allowedNames: readonly string[],

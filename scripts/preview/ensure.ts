@@ -123,9 +123,9 @@ export const ensurePreview = async (
     ([name]) => !present.value.includes(name),
   );
   if (missing.length === 0) return okResult({ ...result, published: false });
+  const configured = await api.configureZone(pullZoneId);
+  if (!configured.ok) return configured;
 
-  const cookies = await api.allowCookies(pullZoneId);
-  if (!cookies.ok) return cookies;
   const written = await writeSecrets(api, id, missing);
   if (!written.ok) return written;
   const deployed = await api.deployCode(id, input.code);

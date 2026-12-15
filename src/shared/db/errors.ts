@@ -11,6 +11,7 @@
  */
 
 import { LibsqlError } from "@libsql/client";
+import { DatabaseBusyError } from "#db/busy-error.ts";
 
 /**
  * The kind of a failed database round trip:
@@ -91,7 +92,9 @@ export const classifyDatabaseError = (error: unknown): DatabaseErrorKind => {
  *  fetch transport failure. An application error is never a database error,
  *  so the request layer logs it under its own code. */
 export const isDatabaseError = (error: unknown): boolean =>
-  error instanceof LibsqlError || classifyDatabaseError(error) !== "other";
+  error instanceof LibsqlError ||
+  error instanceof DatabaseBusyError ||
+  classifyDatabaseError(error) !== "other";
 
 /** The retry count for one kind and mode. The value "ladder" walks the
  *  database's whole transient backoff ladder. A number is a fixed retry

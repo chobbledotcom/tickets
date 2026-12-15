@@ -24,6 +24,9 @@ This is the recommended way to deploy it. Fork the repo, connect it to Bunny,
 and deploy via GitHub Actions - you can pull in upstream changes and push your
 own customisations on your own schedule.
 
+The [deploy workflows](#cache-policy-on-site-upgrades) check and apply the cache policy on each upgrade.
+If Bunny forces HTML into the cache, [disable the override and clear old entries](#check-or-repair-a-site-manually) first.
+
 1. **Fork or clone** this repository
 2. **Create a Bunny Database** in the
    [Bunny dashboard](https://dash.bunny.net) - note the database URL and token
@@ -49,6 +52,76 @@ secrets. Configure an external monitor using the
 [scheduled maintenance guide](docs/scheduled-maintenance.md). See the
 [CONFIG_KEYS reference](https://chobbledotcom.github.io/tickets/doc.ts/~/CONFIG_KEYS.html)
 for all optional variables.
+
+### Cache public pages on Bunny
+
+Anonymous public pages and feeds send an `ETag`. After expiry, a matching tag
+costs one primary database read instead of a full render. Maintenance can add
+work when due. A write, a change to `I18N_REPLACEMENTS`, or a registration deadline can expire the tag.
+The browser must revalidate public pages. For requests with cookies, Bunny skips the shared cache.
+The browser can still reuse immutable files such as the versioned stylesheet.
+The CDN can reuse a fresh response for up to one minute.
+On a cache hit, Bunny can answer without the script. After expiry, Bunny can
+send the stored ETag to the script. On a cold miss, Bunny does not forward the
+visitor's `If-None-Match` header. That request needs a render.
+
+#### Cache policy on site upgrades
+
+The staging, production and client workflows check the linked pull zone before
+they put the site in update mode. They install the privacy rules and cache-key
+settings before code upload, while they keep HTML caching off. After the new
+build answers, they check the zone again and enable HTML caching before they
+lift update mode. They save only missing or changed rules and send only changed
+zone settings. If the policy already matches, they send no cache writes.
+
+Each deploy workflow runs one deploy at a time per target. If the cache step
+fails after publication, the site stays in update mode. Fix the cause and repeat
+the deploy.
+
+#### Check or repair a site manually
+
+Set `BUNNY_ACCESS_KEY` for the site's Bunny account in `.env` or the environment.
+Do not put the key on the command line.
+
+1. Run `deno task cache:site <script-id>`. This dry run makes no changes.
+2. Check the reported hostname and pull zone ID against the site in Bunny.
+3. If the zone forces HTML into the cache, set **Cache expiration time** to **Override: do not cache**.
+   Check for **Edge Rules** that force a lifetime for HTML, even with Smart Cache on.
+   Disable those overrides. [Clear old cache entries](https://bunny.net/docs/cdn/purge-cache) and wait for the purge to finish.
+   Repeat the dry run.
+4. If a workflow stopped, repeat the deploy. The workflow applies the policy for you.
+5. For a manual repair, first confirm that the site serves the build with public page ETags.
+   Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
+
+The command installs rules that bypass private requests before it enables HTML caching.
+It does not change the database, upload code, or purge a cache.
+The command cannot check that you cleared old entries.
+If it reports a rule conflict, review that rule before you change the zone.
+Preview deploys and new built sites apply the same policy automatically.
+
+To pause HTML caching between deploys, set **Cache expiration time** to **Override: do not cache**.
+Keep the privacy rules in place. The next deploy workflow run sets the pull zone back to **Respect origin Cache-Control**.
+
+#### Manual configuration
+
+Use manual setup only on a pull zone that the deploy workflows and `deno task cache:site` do not manage.
+Active unmanaged Edge Rules stop later deploy workflows until you disable them.
+
+Before you enable shared HTML caching on an unmanaged pull zone:
+
+1. Leave **Run script before cache** off.
+2. Set **Cache expiration time** and **Browser cache expiration time** to **Respect origin Cache-Control**. Do not force a lifetime for HTML.
+3. Turn **Disable Cookies** and **Cache Error Responses** off.
+4. Enable **Requested Hostname**, **Forward Host Header**, and **URL Query String**.
+5. Vary the cache by `Accept-Language`, `Cookie`, `Authorization`, and `Proxy-Authorization`. Bypass requests with `Cookie`, `Authorization`, or `Proxy-Authorization`.
+6. Keep stale delivery off. Cache only responses that the origin marks `public`. Never override `private` or `no-store`.
+
+[Smart Cache](https://bunny.net/docs/cdn/smart-cache) excludes HTML and XML.
+Leave it on until you configure the [cache variants](https://bunny.net/docs/cdn/vary-cache) above.
+If your zone cannot enforce these rules, leave Smart Cache on.
+Otherwise, disable Smart Cache and test the rules on a preview site.
+Request the same anonymous page twice. Check for `CDN-Cache: HIT` on the second
+request. Repeat with a cookie. The request with a cookie must bypass the cached page.
 
 ---
 
@@ -271,7 +344,7 @@ code.
   `X-Robots-Tag: noindex, nofollow`.
 - Visible children of a hidden page appear at the top menu level.
 - Fixed pages do not have this checkbox.
-- Cached sitemap documents can show the previous state for up to five minutes.
+- A fresh CDN copy of the sitemap can show the previous state for up to one minute.
 
 ### Public JSON API
 
@@ -651,6 +724,7 @@ deno task build:desktop  # Build the desktop app (pass --release for packaged ou
 deno task start:desktop  # Build and open the desktop app locally
 nix build .#default      # Build the desktop package from source via flake.nix
 deno task deploy:edge <script-id> # Build, upload, and publish to Bunny Edge using BUNNY_ACCESS_KEY from .env
+deno task cache:site <script-id> # Check the Bunny cache policy. Add --apply <reported-hostname> to install it.
 deno task backup         # Dump the database out-of-band (uploads to storage; --out <path> for a local .zip)
 deno task restore <backup.zip> # Restore the database at DB_URL from a local backup using DB_TOKEN from .env
 deno task snapshot --out <path.sqlite> # Copy the complete remote database to a local SQLite file

@@ -11,6 +11,7 @@ import { exportTable, snapshotReader } from "#db/backup-snapshot.ts";
 import { getDb, queryAll, queryOne, withReadSnapshot } from "#db/client.ts";
 import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { initDb } from "#db/migrations.ts";
+import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { zipSync } from "#shared/zip.ts";
@@ -24,6 +25,7 @@ import {
   createTestListing,
   storedListingNames,
 } from "#test-utils/db-helpers/listings.ts";
+import { settingsValueOrNull } from "#test-utils/migrations.ts";
 
 /**
  * Regression tests for restoring a backup taken before a column-dropping
@@ -66,9 +68,14 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
   it("preserves stored listing totals while replaying booking rows", async () => {
     const listing = await createTestListing({ name: "Stored totals" });
     await bookTestAttendee([listing.id]);
+    const archived = await settingsValueOrNull(CONTENT_REVISION_KEY);
+    expect(archived).toMatch(/\S/);
     const zip = await createBackupZip();
 
     await restoreFromZip(zip);
+    const restored = await settingsValueOrNull(CONTENT_REVISION_KEY);
+    expect(restored).toMatch(/\S/);
+    expect(restored).not.toBe(archived);
 
     await expectOneBookedTicket(listing.id);
   });
@@ -353,6 +360,9 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
 
     it("restores pre-idempotency stock_movements rows with NULL idempotency_key and applies migration cleanly", async () => {
       await getDb().execute(
+        sql`DELETE FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
+      );
+      await getDb().execute(
         sql`DELETE FROM schema_migrations WHERE id = '2026-12-18_stock_movement_idempotency'`,
       );
       await getDb().execute(
@@ -370,6 +380,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       ].join("\n");
 
       await restoreFromSql(legacyDump);
+      expect(await settingsValueOrNull(CONTENT_REVISION_KEY)).toMatch(/\S/);
       await initDb();
       expect(
         await queryAll<{ id: number; idempotency_key: string | null }>(

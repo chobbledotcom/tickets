@@ -7,6 +7,7 @@ import { sql } from "#db/sql.ts";
 import {
   claimNextMaintenanceTask,
   finishMaintenanceTask,
+  maintenanceDue,
   syncMaintenanceTaskRows,
 } from "#shared/maintenance/claims.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -180,5 +181,43 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     );
 
     expect(await claimNextMaintenanceTask([TASK], 60_000)).toBeNull();
+  });
+
+  it("reports due maintenance safely for empty, conditional, and always-enabled task lists", async () => {
+    const dueFlag = async (
+      tasks: Parameters<typeof maintenanceDue>[0],
+    ): Promise<number> => {
+      const row = await queryOne<{ due: number }>(
+        sql`SELECT (${maintenanceDue(tasks)}) AS due`,
+      );
+      return Number(row?.due);
+    };
+    const always = {
+      check: { maxDatabaseCalls: 0, maxExternalCalls: 0, settingsKeys: [] },
+      name: TASK,
+    };
+    const conditional = {
+      check: {
+        enabled: () => false,
+        maxDatabaseCalls: 0,
+        maxExternalCalls: 0,
+        settingsKeys: [],
+      },
+      name: OTHER_TASK,
+    };
+
+    expect(await dueFlag([])).toBe(0);
+    expect(await dueFlag([conditional])).toBe(0);
+    expect(await dueFlag([always, conditional])).toBe(1);
+
+    await syncMaintenanceTaskRows([TASK], [OTHER_TASK]);
+    await execute(
+      sql`UPDATE maintenance_tasks SET next_run_at = 9999999999999 WHERE name = ${TASK}`,
+    );
+    expect(await dueFlag([always, conditional])).toBe(0);
+
+    await syncMaintenanceTaskRows([OTHER_TASK], []);
+    expect(await dueFlag([conditional])).toBe(1);
+    expect(await dueFlag([always, conditional])).toBe(1);
   });
 });

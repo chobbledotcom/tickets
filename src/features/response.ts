@@ -9,6 +9,7 @@ import type {
   AdminPathParams,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
 import { columnName } from "#shared/column-names.ts";
 import { buildFlashCookie, type FlashLevel } from "#shared/cookies.ts";
 import { stashForm } from "#shared/form-stash.ts";
@@ -20,6 +21,7 @@ import {
   MIGRATION_IN_PROGRESS_REFRESH_SECONDS,
   migrationInProgressPage,
   notFoundPage,
+  siteNotActivatedPage,
   TEMPORARY_ERROR_REFRESH_SECONDS,
   temporaryErrorPage,
 } from "#templates/public/errors.tsx";
@@ -79,11 +81,19 @@ export const publicPageResponse = async (
   return htmlResponse(renderPage(), status);
 };
 
-/**
- * Create 404 not found response.
- */
-export const notFoundResponse = (): Promise<Response> =>
-  publicPageResponse(notFoundPage, 404);
+const staticPublicPage =
+  (renderPage: () => string, status: number): (() => Promise<Response>) =>
+  () =>
+    publicPageResponse(renderPage, status);
+
+/** Create 404 not found response. */
+export const notFoundResponse = staticPublicPage(notFoundPage, 404);
+
+/** Create 503 response while site setup is incomplete. */
+export const siteNotActivatedResponse = staticPublicPage(
+  siteNotActivatedPage,
+  503,
+);
 
 type RequestErrorResponse = (method: string) => Promise<Response>;
 
@@ -99,7 +109,10 @@ const requestErrorResponse =
         () => page(method === "GET" || method === "HEAD"),
         503,
       ),
-      { "retry-after": `${retryAfterSeconds}` },
+      {
+        "cache-control": PRIVATE_NO_STORE,
+        "retry-after": `${retryAfterSeconds}`,
+      },
     );
 
 export const temporaryErrorResponse: RequestErrorResponse =
@@ -118,6 +131,7 @@ export const databaseBusyResponse: RequestErrorResponse = requestErrorResponse(
  */
 export const migrationInProgressResponse = async (): Promise<Response> =>
   withHeaders(await publicPageResponse(migrationInProgressPage, 503), {
+    "cache-control": PRIVATE_NO_STORE,
     "retry-after": `${MIGRATION_IN_PROGRESS_REFRESH_SECONDS}`,
   });
 

@@ -2,6 +2,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { DatabaseBusyError } from "#db/busy-error.ts";
+import { getDb } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -11,6 +13,7 @@ import { expectIncludesAll, getHeader } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withMigrationLock } from "#test-utils/db-helpers/migration-lock.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -23,7 +26,6 @@ import { expectTemporaryError } from "#test-utils/temporary-error.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 const deleteSetting = async (key: string): Promise<void> => {
-  const { getDb } = await import("#db/client.ts");
   await getDb().execute(sql`DELETE FROM settings WHERE key = ${key}`);
   settings.invalidateCache();
 };
@@ -56,7 +58,9 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=0, s-maxage=60, must-revalidate",
+    );
   });
 
   it("keeps ticket pages embeddable inside the request scopes", async () => {
@@ -115,10 +119,26 @@ describeWithEnv("request pipeline", { db: true }, () => {
   });
 
   it("serves the migration page while another request owns the lock", async () => {
-    await withMigrationLock(async () => {
-      const response = await handleRequest(mockRequest("/"));
+    await enablePublicSite();
+    // Let due maintenance commit before this test records the revision.
+    await handleRequest(mockRequest("/", { headers: { cookie: "visit=1" } }));
+    const before = await handleRequest(mockRequest("/"));
+    const headers = { "if-none-match": getHeader(before, "etag") };
+    expect((await handleRequest(mockRequest("/", { headers }))).status).toBe(
+      304,
+    );
+    const expectMigrationNotice = async () => {
+      const response = await handleRequest(mockRequest("/", { headers }));
       expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
       assertStringIncludes(await response.text(), "Update In Progress");
+    };
+    await withMigrationLock(expectMigrationNotice);
+    await withMigrationLock(async () => {
+      using _busy = stub(settings, "loadKeys", () =>
+        Promise.reject(new DatabaseBusyError()),
+      );
+      await expectMigrationNotice();
     });
   });
 
@@ -179,7 +199,6 @@ describeWithEnv("request pipeline", { db: true }, () => {
 
   for (const method of ["GET", "HEAD"]) {
     it(`refreshes a generic ${method} failure`, async () => {
-      const { getDb } = await import("#db/client.ts");
       using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
       using _fault = stub(getDb(), "execute", () => {
         throw new Error("Database read failed");
@@ -193,7 +212,6 @@ describeWithEnv("request pipeline", { db: true }, () => {
   }
 
   it("an exhausted transport failure keeps the auto-refresh page and groups its report", async () => {
-    const { getDb } = await import("#db/client.ts");
     using _env = withEnv({
       SENTRY_URL: "https://abc123@bugs.example.test/2",
       TEST_EXPECT_ERROR: "1",
@@ -226,7 +244,6 @@ describeWithEnv("request pipeline", { db: true }, () => {
   });
 
   it("rethrows unexpected errors in test mode", async () => {
-    const { getDb } = await import("#db/client.ts");
     const { invalidateListingsCache } = await import("#db/listings/records.ts");
     invalidateListingsCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
@@ -240,23 +257,45 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(errors.contains("E_CDN_REQUEST")).toBe(true);
   });
 
-  it("turns a busy database error into the retry page", async () => {
-    const { DatabaseBusyError } = await import("#db/busy-error.ts");
-    const { getDb } = await import("#db/client.ts");
-    using _executeStub = stub(getDb(), "execute", () => {
-      throw new DatabaseBusyError();
-    });
-    const response = await handleRequest(
-      mockRequest("/ticket/anything", { method: "HEAD" }),
-    );
-    expect(response.status).toBe(503);
-    const html = await response.text();
-    expectIncludesAll(html, [
-      "The database is too busy.",
-      'http-equiv="refresh"',
+  it("keeps the public page theme when a later listing read fails", async () => {
+    await enablePublicSite();
+    await getDb().batch([
+      sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('theme', 'dark')`,
+      sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('settings_version', '4321')`,
     ]);
-    expect(errors.contains("E_DB_BUSY")).toBe(true);
+    using _busy = aroundDbRead(
+      (statement) => /\bFROM\s+"?listings\b/i.test(statement),
+      () => Promise.reject(new DatabaseBusyError()),
+    );
+    const response = await handleRequest(mockRequest("/listings"));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expectIncludesAll(await response.text(), [
+      "The database is too busy.",
+      'data-theme="dark"',
+      "/custom.css?v=4321",
+    ]);
   });
+
+  for (const [path, method, operation] of [
+    ["/ticket/anything", "HEAD", "execute"],
+    ["/", "GET", "batch"],
+  ] as const) {
+    it(`turns a busy database error on ${method} ${path} into the retry page`, async () => {
+      using _read = stub(getDb(), operation, () => {
+        throw new DatabaseBusyError();
+      });
+      const response = await handleRequest(mockRequest(path, { method }));
+      expect(response.status).toBe(503);
+      const html = await response.text();
+      expectIncludesAll(html, [
+        "The database is too busy.",
+        'http-equiv="refresh"',
+      ]);
+      expect(errors.contains("E_DB_BUSY")).toBe(true);
+    });
+  }
 
   it("clears an unusable session and sends the user to login", async () => {
     await deleteSetting(CONFIG_KEYS.WRAPPED_PRIVATE_KEY);

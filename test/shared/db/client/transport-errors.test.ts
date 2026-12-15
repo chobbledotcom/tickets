@@ -7,6 +7,7 @@ import {
   emptyResultSet,
   stubClient,
   stubResultSet,
+  stubStatementClient,
 } from "#test-utils/db-helpers/result-set.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
@@ -57,13 +58,11 @@ describe("db > client transport retry", () => {
   it("a write that cannot connect once retries a single time and completes", async () => {
     let attempts = 0;
     setDb(
-      stubClient({
-        execute: () => {
-          attempts++;
-          return attempts === 1
-            ? Promise.reject(connectDnsError())
-            : Promise.resolve(emptyResultSet());
-        },
+      stubStatementClient(() => {
+        attempts++;
+        return attempts === 1
+          ? Promise.reject(connectDnsError())
+          : Promise.resolve(emptyResultSet());
       }),
     );
     const result = await withVirtualBackoff(() =>
@@ -79,11 +78,9 @@ describe("db > client transport retry", () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
-      stubClient({
-        execute: () => {
-          attempts++;
-          return Promise.reject(connectDnsError());
-        },
+      stubStatementClient(() => {
+        attempts++;
+        return Promise.reject(connectDnsError());
       }),
     );
     const read = execute(sql`SELECT 1 AS ok`);
@@ -131,11 +128,9 @@ describe("db > client transport retry", () => {
     it(title, async () => {
       let attempts = 0;
       setDb(
-        stubClient({
-          execute: () => {
-            attempts++;
-            return Promise.reject(error());
-          },
+        stubStatementClient(() => {
+          attempts++;
+          return Promise.reject(error());
         }),
       );
       await expect(

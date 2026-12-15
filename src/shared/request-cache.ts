@@ -10,6 +10,7 @@
  */
 
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import { publicPageCache } from "#db/public-page-reads.ts";
 import { type CollectionCache, requiredMapValue, unique } from "#fp";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { currentRequestStore } from "#shared/request-context.ts";
@@ -17,7 +18,8 @@ import { currentRequestStore } from "#shared/request-context.ts";
 /** The per-request store: maps each cache's unique key to its cached data. */
 type CacheMap = Map<symbol, unknown>;
 
-const cacheMap = (): CacheMap | undefined => currentRequestStore()?.cache;
+const cacheMap = (): CacheMap | undefined =>
+  publicPageCache() ?? currentRequestStore()?.cache;
 
 interface RequestCollectionCache<T> extends CollectionCache<T> {
   invalidate: (cause?: CacheInvalidation) => void;

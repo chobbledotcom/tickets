@@ -135,14 +135,24 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
-    expected: { afterEverySecret: true, last: "publish", secretWrites: 11 },
-    name: "publishes only after every secret is written",
+    expected: {
+      afterEverySecret: true,
+      cacheBeforeSecrets: true,
+      last: "publish",
+      ruleWrites: 6,
+      secretWrites: 11,
+    },
+    name: "configures the cache policy before secrets and publishes last",
     observe: (bunny) => {
       const order = bunny.writes().map((call) => call.path.split("/").pop());
       return {
         afterEverySecret:
           order.indexOf("publish") > order.lastIndexOf("secrets"),
+        cacheBeforeSecrets:
+          order.lastIndexOf("addOrUpdate") < order.indexOf("secrets") &&
+          order.indexOf("1001") < order.indexOf("secrets"),
         last: order.at(-1),
+        ruleWrites: order.filter((step) => step === "addOrUpdate").length,
         secretWrites: order.filter((step) => step === "secrets").length,
       };
     },
@@ -194,9 +204,12 @@ const SCENARIOS: Scenario[] = [
     seed: scriptWithout("DB_ENCRYPTION_KEY"),
   },
   {
-    expected: true,
-    name: "allows cookies again before it writes",
-    observe: (bunny) => bunny.scripts.get(1)?.cookiesAllowed,
+    expected: { cookies: true, ruleCount: 6 },
+    name: "configures the pull zone cache policy before it writes missing secrets",
+    observe: (bunny) => ({
+      cookies: bunny.scripts.get(1)?.cookiesAllowed,
+      ruleCount: bunny.rules.get(1001)?.size,
+    }),
     seed: (bunny) => {
       bunny.addScript(NAMES.scriptName, ["DB_URL"]);
       withDatabase(bunny);
@@ -220,7 +233,9 @@ const FAILURES: FailureCase[] = [
   ["the script list", { "GET /compute/script": 500 }],
   ["the script create", { "POST /compute/script": 500 }],
   ["the secret list", { "GET /compute/script/1/secrets": 500 }],
-  ["the cookie setting", { "POST /pullzone/1001": 500 }],
+  ["the cache rule lookup", { "GET /pullzone/1001": 500 }],
+  ["the privacy rule", { "POST /pullzone/1001/edgerules/addOrUpdate": 500 }],
+  ["the pull zone settings", { "POST /pullzone/1001": 500 }],
   ["the database list", { "GET /database/v2/databases": 500 }],
   ["the database create", { "POST /database/v2/databases": 500 }],
   ["the database read", { "GET /database/v2/databases/db-2": 500 }],
@@ -251,7 +266,7 @@ describe("ensurePreview", () => {
     expect(await run(bunny)).toEqual(siteOf(1, true));
   });
 
-  it("changes nothing and reads no database for a complete preview", async () => {
+  it("leaves a complete preview to the guarded deploy without extra zone calls", async () => {
     const bunny = fakeBunny();
     await run(bunny);
     bunny.calls.length = 0;
@@ -260,6 +275,11 @@ describe("ensurePreview", () => {
 
     expect(result).toEqual(siteOf(1, false));
     expect(bunny.writes()).toEqual([]);
+    expect(bunny.calls.map((call) => call.path)).toEqual([
+      "/compute/script",
+      "/compute/script/1",
+      "/compute/script/1/secrets",
+    ]);
     expect(databaseCalls(bunny)).toBe(0);
   });
 
