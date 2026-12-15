@@ -24,7 +24,8 @@ export const holidays = requestCachedTable(tables.holidays, "startDate");
  * "today" is computed in the configured timezone.
  */
 export const getActiveHolidays = async (): Promise<Holiday[]> => {
-  const today = todayInTz(settingsRead.timezone);
   const all = await holidays.getAll();
+  if (all.length === 0) return all;
+  const today = todayInTz(settingsRead.timezone);
   return filter((h: Holiday) => h.endDate >= today)(all);
 };

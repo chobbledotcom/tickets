@@ -1,9 +1,10 @@
-import { type Client, createClient, type Transaction } from "@libsql/client";
+import type { Client, Transaction } from "@libsql/client";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
+import { assertSpyCalls, spy } from "@std/testing/mock";
 import { DatabaseBusyError } from "#db/busy-error.ts";
-import { queryOne, setDb, withTransaction } from "#db/client.ts";
+import { execute, queryOne, setDb, withTransaction } from "#db/client.ts";
 import {
   enableQueryLog,
   setN1GuardNotifyOnly,
@@ -12,32 +13,19 @@ import {
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { setupTransactionalTestDb } from "#test-utils/db.ts";
 import { stubClient } from "#test-utils/db-helpers/result-set.ts";
 import { transactionStub } from "#test-utils/db-helpers/stub-transaction.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import {
-  cleanupTestDbPath,
-  createTrackedTestDbFile,
-} from "#test-utils/temp-db-files.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
-/**
- * withTransaction needs an interactive transaction that shares state with the
- * main connection, which a `:memory:` URL does not provide (each connection is a
- * separate DB). A temp file gives a real, isolated DB per test, so this sets one
- * up directly rather than using the shared in-memory harness.
- */
 const withFileDb = async (run: () => Promise<void>): Promise<void> => {
-  const path = await createTrackedTestDbFile(".db");
-  const client = createClient({ url: `file:${path}` });
-  setDb(client);
+  const cleanup = await setupTransactionalTestDb();
   try {
-    await client.execute(sql`CREATE TABLE t (x INTEGER)`);
+    await execute(sql`CREATE TABLE t (x INTEGER)`);
     await run();
   } finally {
-    setDb(null);
-    client.close();
-    cleanupTestDbPath(path);
+    await cleanup();
   }
 };
 
@@ -167,6 +155,21 @@ describe("withTransaction", () => {
       expect(await count()).toBe(0);
     });
   });
+
+  it("rolls back the write and reports the failed revision statement", async () => {
+    await withFileDb(async () => {
+      await execute(sql`CREATE TRIGGER refuse_revision BEFORE UPDATE ON settings
+        BEGIN SELECT RAISE(ABORT, 'revision refused'); END`);
+      await expect(
+        withTransaction((tx) => tx.execute(sql`INSERT INTO t VALUES (1)`)),
+      ).rejects.toMatchObject({
+        cause: { message: "revision refused" },
+        code: "SQLITE_CONSTRAINT",
+        statementIndex: 1,
+      });
+      expect(await count()).toBe(0);
+    });
+  });
 });
 
 /**
@@ -177,10 +180,14 @@ describe("withTransaction", () => {
  */
 describe("withTransaction lock contention", () => {
   const busy = (): Error => new Error("SQLITE_BUSY: database is locked");
-  const fakeTx = (): Transaction =>
+  const fakeTx = (overrides: Partial<Transaction> = {}): Transaction =>
     transactionStub({
+      batch: () => {
+        throw new Error("Lock tests must not send SQL statements");
+      },
       commit: () => Promise.resolve(),
       rollback: () => Promise.resolve(),
+      ...overrides,
     });
   const clientWith = (transaction: () => Promise<Transaction>): Client =>
     stubClient({ transaction });
@@ -244,19 +251,16 @@ describe("withTransaction lock contention", () => {
     // A failed commit leaves the transaction in a state where rollback can itself
     // throw; that failure is swallowed so the real cause (here the commit error)
     // is what propagates — and what the retry/give-up logic keys off.
-    const tx = transactionStub({
-      commit: () => Promise.reject(new Error("commit boom")),
-      rollback: () => Promise.reject(new Error("rollback boom")),
+    const commitError = new Error("commit boom");
+    const rollback = spy(() => Promise.reject(new Error("rollback boom")));
+    const tx = fakeTx({
+      commit: () => Promise.reject(commitError),
+      rollback,
     });
     setDb(clientWith(() => Promise.resolve(tx)));
     try {
-      let message = "";
-      try {
-        await withTransaction(async () => "x");
-      } catch (error) {
-        message = (error as Error).message;
-      }
-      expect(message).toBe("commit boom");
+      await expect(withTransaction(async () => "x")).rejects.toBe(commitError);
+      assertSpyCalls(rollback, 1);
     } finally {
       setDb(null);
     }

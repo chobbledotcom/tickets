@@ -15,6 +15,7 @@ import { compact } from "#fp";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#routes/router.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
 import { decidePublicGroups } from "./group-liveness.ts";
@@ -36,10 +37,9 @@ export const loadPublicCategoryContents = async (categoryId: number) => {
   };
 };
 
-export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
-  request,
-  { slug },
-) =>
+export const handlePublicCategory: TypedRouteHandler<
+  typeof PUBLIC_PAGES.category.get
+> = (request, { slug }) =>
   requirePublicSite(async () => {
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
@@ -66,5 +66,5 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
   });
 
 export const categoryRoutes = defineRoutes({
-  "GET /category/:slug": handlePublicCategory,
+  [PUBLIC_PAGES.category.get]: handlePublicCategory,
 });

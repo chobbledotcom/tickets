@@ -9,6 +9,7 @@
 import { decryptBytes } from "#crypto/encryption.ts";
 import { notFoundResponse } from "#routes/response.ts";
 import type { createRouter } from "#routes/router.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {
   BROKEN_IMAGE_FILENAME,
@@ -22,9 +23,6 @@ import {
 } from "#shared/storage.ts";
 
 type RouterFn = ReturnType<typeof createRouter>;
-
-/** One year cache (images are immutable, filenames are random UUIDs) */
-const IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 /** The red-pixel fallback for a broken image. Never cached, so a repaired
  * image serves for real on the very next request. */
@@ -51,7 +49,7 @@ const handleImageRequest = async (filename: string): Promise<Response> => {
     const data = await decryptBytes(encrypted);
     return new Response(data.buffer as BodyInit, {
       headers: {
-        "cache-control": IMAGE_CACHE_CONTROL,
+        "cache-control": PUBLIC_IMMUTABLE,
         "content-type": mimeType,
       },
     });

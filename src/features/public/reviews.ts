@@ -9,6 +9,7 @@ import { getAllReviews } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { reviewsPage } from "#templates/public/reviews.tsx";
@@ -32,6 +33,6 @@ const handleReviews = async (): Promise<Response> => {
 /** Route `/reviews` requests (public-site gate first, then the page switch). */
 export const routeReviews = createRouter(
   defineRoutes({
-    "GET /reviews": () => requirePublicSite(handleReviews),
+    [PUBLIC_PAGES.reviews.get]: () => requirePublicSite(handleReviews),
   }),
 );

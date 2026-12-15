@@ -1546,7 +1546,7 @@
   "test/test-utils/db-helpers/stub-transaction.ts": 1,
   "test/test-utils/db-helpers/subscriptions.ts": 3,
   "test/test-utils/db-poison.ts": 1,
-  "test/test-utils/db.ts": 10,
+  "test/test-utils/db.ts": 4,
   "test/test-utils/db/aggregate-trigger-cases.ts": 1,
   "test/test-utils/db/legacy-aggregate-migration.ts": 3,
   "test/test-utils/db/migration-column-drop.ts": 1,

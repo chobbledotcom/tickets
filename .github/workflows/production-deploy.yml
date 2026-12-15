@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: deploy-production-${{ inputs.script_id || 'default' }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubicloud-standard-4

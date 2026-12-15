@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   defineMaintenanceTasks,
+  isMaintenanceCheckEnabled,
   MAINTENANCE_RELEASE_HEADROOM_MS,
   MAINTENANCE_REQUEST_CALL_LIMIT,
   MAINTENANCE_REQUEST_DATABASE_CALL_LIMIT,
@@ -45,6 +46,20 @@ describe("maintenance task declarations", () => {
         }),
       ]),
     ).toEqual({ database: 8, external: 9, total: 17 });
+  });
+
+  it("treats an omitted enabled check as always enabled and delegates otherwise", async () => {
+    const base = { maxDatabaseCalls: 0, maxExternalCalls: 0, settingsKeys: [] };
+    expect(isMaintenanceCheckEnabled(base)).toBe(true);
+    expect(isMaintenanceCheckEnabled({ ...base, enabled: () => false })).toBe(
+      false,
+    );
+    expect(
+      await isMaintenanceCheckEnabled({
+        ...base,
+        enabled: () => Promise.resolve(true),
+      }),
+    ).toBe(true);
   });
 
   it("keeps scheduler work below Bunny's request limits", () => {

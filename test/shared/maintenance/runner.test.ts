@@ -60,13 +60,10 @@ const expectRan = async (
   expectedCount: number,
   declOpts?: Parameters<typeof declaration>[2],
   runOpts?: Parameters<typeof maintenance.run>[1],
-  organic = false,
 ): Promise<void> => {
   const fn = spy(() => {});
   const tasks = defineMaintenanceTasks([declaration(name, fn, declOpts)]);
-  await runWithSubrequestBudget(() =>
-    organic ? maintenance.runOrganic(tasks) : maintenance.run(tasks, runOpts),
-  );
+  await runBudgeted(tasks, runOpts);
   expect(fn.calls.length).toBe(expectedCount);
 };
 
@@ -196,14 +193,20 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     ).toEqual({ completed_at: null });
   });
 
-  it("scheduled-only work is excluded from organic runs", async () => {
-    await expectRan(
-      "scheduled_only",
-      0,
-      { wakePolicy: "scheduled_only" },
-      undefined,
-      true,
-    );
+  it("organic wakes run database work even when another check needs an external call", async () => {
+    const ran = spy(() => {});
+    const tasks = defineMaintenanceTasks([
+      declaration("database", ran),
+      declaration("scheduled", ran, { wakePolicy: "scheduled_only" }),
+      declaration("external", ran, { maxExternalCalls: 1 }),
+      declaration("external_check", ran, { check: { maxExternalCalls: 1 } }),
+      declaration("off", ran, { check: { enabled: () => false } }),
+    ]);
+    await runWithSubrequestBudget(() => maintenance.runOrganic(tasks));
+    expect(ran.calls.length).toBe(1);
+    for (const name of ["scheduled", "external", "external_check", "off"]) {
+      expect(await taskTiming(name)).toBeNull();
+    }
   });
 
   it("a disabled task is removed without running", async () => {
@@ -379,15 +382,11 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     });
   }
 
-  it("zero external allowance leaves external tasks due", async () => {
-    await expectRan("external", 0, { maxExternalCalls: 1 }, undefined, true);
-  });
-
   it("organic and authenticated wakes race through one durable claim", async () => {
     const fn = spy(() => {});
     const tasks = defineMaintenanceTasks([declaration("wake_race", fn)]);
     await Promise.all([
-      runBudgeted(tasks, { wakePolicy: "organic_safe" }),
+      runWithSubrequestBudget(() => maintenance.runOrganic(tasks)),
       runBudgeted(tasks),
     ]);
     expect(fn.calls.length).toBe(1);

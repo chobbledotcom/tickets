@@ -18,9 +18,9 @@ import {
   PLAINTEXT_KEY_SET,
 } from "#db/settings/accessors.ts";
 import {
-  data,
   type SettingsData,
   setSnapshotField,
+  snapshot,
 } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
@@ -45,9 +45,9 @@ export { TEMPLATE_KEYS } from "#db/settings/read.ts";
 
 type CountryInfo = ReturnType<typeof getCountry>;
 const applyCountryDerived = (info: CountryInfo): void => {
-  data.currency = info.currency;
-  data.timezone = info.timezone;
-  data.phone_prefix = info.phonePrefix;
+  setSnapshotField("currency", info.currency);
+  setSnapshotField("timezone", info.timezone);
+  setSnapshotField("phone_prefix", info.phonePrefix);
 };
 
 type Applier = (raw: string | undefined) => void;
@@ -75,12 +75,12 @@ const applyValue = (
   definition: ValueSettingDefinition,
   raw: string | undefined,
 ): void => {
-  const snapshot = data as Record<ValueSettingDefinition["key"], unknown>;
+  const fields = snapshot() as Record<ValueSettingDefinition["key"], unknown>;
   if (definition.kind === "bool") {
-    snapshot[definition.key] = storedSwitch(definition.default, raw);
+    fields[definition.key] = storedSwitch(definition.default, raw);
     return;
   }
-  snapshot[definition.key] = storedChoice(
+  fields[definition.key] = storedChoice(
     definition.options,
     definition.default,
     raw,
@@ -101,22 +101,29 @@ const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);
 const CUSTOM_APPLIERS = {
   [CONFIG_KEYS.COUNTRY]: (raw) => {
     const country = raw || DEFAULT_COUNTRY;
-    data.country = country;
+    setSnapshotField("country", country);
     applyCountryDerived(getCountry(country));
   },
   // Coerce an absent/garbled value back to the default age, so a bad row can
   // never widen the purge window.
   [CONFIG_KEYS.ORPHAN_PURGE_RETENTION]: (raw) => {
-    data.orphan_purge_retention =
-      raw && isOrphanRetentionValue(raw) ? raw : DEFAULT_ORPHAN_RETENTION;
+    setSnapshotField(
+      "orphan_purge_retention",
+      raw && isOrphanRetentionValue(raw) ? raw : DEFAULT_ORPHAN_RETENTION,
+    );
   },
   [CONFIG_KEYS.PAYMENT_PROVIDER]: (raw) => {
-    data.payment_provider = raw && isPaymentProvider(raw) ? raw : null;
-    data.payment_provider_setting =
-      raw && isPaymentProviderSetting(raw) ? raw : null;
+    setSnapshotField(
+      "payment_provider",
+      raw && isPaymentProvider(raw) ? raw : null,
+    );
+    setSnapshotField(
+      "payment_provider_setting",
+      raw && isPaymentProviderSetting(raw) ? raw : null,
+    );
   },
   [CONFIG_KEYS.BOOKING_FEE]: (raw) => {
-    data.booking_fee = raw ?? "0";
+    setSnapshotField("booking_fee", raw ?? "0");
   },
 } satisfies Record<
   Extract<CatalogueEntry, { kind: "snapshot" }>["key"],

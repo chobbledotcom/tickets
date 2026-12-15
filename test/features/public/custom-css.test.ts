@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
@@ -14,6 +14,13 @@ import { enablePublicSite } from "#test-utils/settings.ts";
 
 const customCss = (): Promise<Response> =>
   handleRequest(mockRequest("/custom.css"));
+
+const expectUncachedCss = async (res: Response, body: string) => {
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toBe("text/css; charset=utf-8");
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  expect(await res.text()).toBe(body);
+};
 
 describe("custom.css asset helpers", () => {
   it("isCssResponse is true for a text/css response", () => {
@@ -37,30 +44,19 @@ describe("custom.css asset helpers", () => {
   });
 
   it("emptyCustomCssResponse is an empty, uncached stylesheet", async () => {
-    const res = emptyCustomCssResponse();
-    assertStringIncludes(res.headers.get("content-type") ?? "", "text/css");
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.text()).toBe("");
+    await expectUncachedCss(emptyCustomCssResponse(), "");
   });
 });
 
 describeWithEnv("custom.css handler", { db: true, triggers: true }, () => {
   it("serves an empty text/css body by default", async () => {
-    const res = await customCss();
-    expect(res.status).toBe(200);
-    assertStringIncludes(res.headers.get("content-type") ?? "", "text/css");
-    expect(res.headers.get("cache-control")).toBe(
-      "public, max-age=31536000, immutable",
-    );
-    expect(await res.text()).toBe("");
+    await expectUncachedCss(await customCss(), "");
   });
 
   it("serves the saved custom CSS verbatim", async () => {
     const css = "body { background: rebeccapurple; }";
     await settings.update.customCss(css);
-    const res = await customCss();
-    assertStringIncludes(res.headers.get("content-type") ?? "", "text/css");
-    expect(await res.text()).toBe(css);
+    await expectUncachedCss(await customCss(), css);
   });
 
   it("a non-/custom.css path under the prefix is not handled (404)", async () => {

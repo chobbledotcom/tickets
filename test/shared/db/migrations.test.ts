@@ -1,10 +1,4 @@
-import {
-  type Client,
-  createClient,
-  type Replicated,
-  type ResultSet,
-  type TransactionMode,
-} from "@libsql/client";
+import { type Client, createClient, type ResultSet } from "@libsql/client";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
@@ -23,6 +17,7 @@ import {
   SCHEMA_HASH,
 } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
+import { sqlOf } from "#db/sql-text.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { markMigrationsForRerun } from "#test-utils/db/migration-test-helpers.ts";
@@ -49,30 +44,21 @@ import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 const MIGRATIONS = await loadMigrations();
 describeWithEnv("db > migrations", { db: true }, () => {
   describe("initDb version check", () => {
-    const mockClient = (execute: Client["execute"]): Client =>
-      stubClient({
-        batch: (_statements: never[], _mode?: TransactionMode) =>
-          Promise.reject(new Error("unexpected batch")),
-        close: () => undefined,
-        execute,
-        executeMultiple: () =>
-          Promise.reject(new Error("unexpected executeMultiple")),
-        migrate: () => Promise.reject(new Error("unexpected migrate")),
-        protocol: "file",
-        sync: () => Promise.resolve({} as Replicated),
-        transaction: () => Promise.reject(new Error("unexpected transaction")),
-      });
-
     const mockMigrationClient = (
       route: (sql: string) => Promise<ResultSet> | undefined,
-    ): Client =>
-      mockClient((statement) => {
-        const sql = typeof statement === "string" ? statement : statement.sql;
+    ): Client => {
+      const run = (statement: Parameters<Client["batch"]>[0][number]) => {
+        const text = sqlOf(statement);
         return (
-          route(sql) ??
-          Promise.reject(new Error(`unexpected migration query: ${sql}`))
+          route(text) ??
+          Promise.reject(new Error(`unexpected migration query: ${text}`))
         );
+      };
+      return stubClient({
+        batch: (statements) => Promise.all(statements.map(run)),
+        execute: run,
       });
+    };
 
     const rejectSettingsRead =
       (message: string): ((sql: string) => Promise<ResultSet> | undefined) =>

@@ -305,6 +305,9 @@ describe("cache-registry", () => {
       resetAllCaches();
       expect(tableCalls).toBe(1);
       expect(hookCauses).toEqual(["write"]);
+      resetAllCaches("manual");
+      expect(tableCalls).toBe(2);
+      expect(hookCauses).toEqual(["write", "manual"]);
     });
 
     it("fires an invalidator registered against several tables only once", () => {

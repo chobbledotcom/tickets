@@ -21,7 +21,7 @@ import {
   syncStoredSetting,
   writeRawBatch,
 } from "#db/settings/raw-writes.ts";
-import { data } from "#db/settings/snapshot.ts";
+import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import {
   PAYMENT_PROVIDER_IDS,
@@ -37,8 +37,8 @@ import {
 
 /** Store the new-sales choice and the provider for existing payments together. */
 const setPaymentProviderSnapshot = (active: PaymentProviderSetting): void => {
-  data.payment_provider = active === "none" ? null : active;
-  data.payment_provider_setting = active;
+  setSnapshotField("payment_provider", active === "none" ? null : active);
+  setSnapshotField("payment_provider_setting", active);
 };
 
 const syncReturnedPaymentProvider = (active: PaymentProviderSetting): void => {
@@ -52,7 +52,7 @@ const syncLastActivePaymentProvider = (provider: string): void => {
   syncStoredSetting(CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER, (values) =>
     values.set(CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER, provider),
   );
-  data.last_active_payment_provider = provider;
+  setSnapshotField("last_active_payment_provider", provider);
 };
 
 /** The credential key of every provider. */
@@ -209,8 +209,8 @@ const changeTo =
 export const paymentProviderUpdaters = {
   clearPaymentProvider: async (): Promise<void> => {
     await deleteRaw(CONFIG_KEYS.PAYMENT_PROVIDER);
-    data.payment_provider = null;
-    data.payment_provider_setting = null;
+    setSnapshotField("payment_provider", null);
+    setSnapshotField("payment_provider_setting", null);
   },
   paymentProvider: changeTo("activate"),
   paymentProviderAfterCredentialSave: async (
@@ -250,9 +250,9 @@ export const paymentProviderUpdaters = {
         ],
         [CONFIG_KEYS.STRIPE_WEBHOOK_ENDPOINT_ID, config.webhookEndpointId],
       ]);
-      data.stripe_secret_key = config.secretKey;
-      data.stripe_webhook_secret = config.webhookSecret;
-      data.stripe_webhook_endpoint_id = config.webhookEndpointId;
+      setSnapshotField("stripe_secret_key", config.secretKey);
+      setSnapshotField("stripe_webhook_secret", config.webhookSecret);
+      setSnapshotField("stripe_webhook_endpoint_id", config.webhookEndpointId);
     },
     secretKey: encryptedUpdate(CONFIG_KEYS.STRIPE_SECRET_KEY),
   },

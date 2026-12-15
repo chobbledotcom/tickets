@@ -3,12 +3,16 @@
  */
 
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import { publicPageCache, publicPageRef } from "#db/public-page-reads.ts";
 import { readRows } from "#db/read.ts";
 import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { getCurrentSettingsVersion } from "#db/settings.ts";
-import { lazyRef, mapById } from "#fp";
+import {
+  currentVersion,
+  getCurrentSettingsVersion,
+} from "#db/settings/cache.ts";
+import { mapById } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {
@@ -48,7 +52,7 @@ const referencedImageIds = (texts: ImageUrlTexts): number[] => [
  * staleness signal the cache needs. */
 const cacheBound = 200;
 
-const [getCache, setCache] = lazyRef<{
+const [getCache, setCache, clearCache] = publicPageRef<{
   urls: Map<number, string>;
   version: number;
 } | null>(() => null);
@@ -57,8 +61,11 @@ const imageUrlsRefill = createPrimaryCacheRefill();
 
 registerTableInvalidation(["images"], (cause) => {
   imageUrlsRefill.afterInvalidation(cause === "write");
-  setCache(null);
+  clearCache();
 });
+
+const imageCacheVersion = () =>
+  publicPageCache() ? currentVersion() : getCurrentSettingsVersion();
 
 /** The read is bounded by the ids the texts actually reference. Answers come
  * from the cache while its version matches. The misses share one batched
@@ -70,7 +77,7 @@ export const imageUrlsFor = async (
 ): Promise<ImageUrls> => {
   const ids = referencedImageIds(texts);
   if (ids.length === 0) return new Map();
-  const version = await getCurrentSettingsVersion();
+  const version = await imageCacheVersion();
   const cache = getCache();
   const cached = cache?.version === version ? cache.urls : undefined;
   const table = new Map<number, string>();

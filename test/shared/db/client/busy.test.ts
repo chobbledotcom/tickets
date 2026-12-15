@@ -1,4 +1,3 @@
-import type { Client, ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
@@ -8,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import { expectFullBackoffWalk } from "#test-utils/backoff-walk.ts";
 import {
   emptyResultSet,
-  stubClient,
+  stubStatementClient,
 } from "#test-utils/db-helpers/result-set.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -26,8 +25,6 @@ import { withEnv } from "#test-utils/env.ts";
  */
 describe("db > client write-lock retry", () => {
   const busyError = (): Error => new Error("SQLITE_BUSY: database is locked");
-  const clientWith = (run: () => Promise<ResultSet>): Client =>
-    stubClient({ execute: run });
 
   afterEach(() => setDb(null));
 
@@ -43,7 +40,7 @@ describe("db > client write-lock retry", () => {
     using time = new FakeTime();
     let attempts = 0;
     setDb(
-      clientWith(() => {
+      stubStatementClient(() => {
         attempts++;
         return attempts === 1
           ? Promise.reject(busyError())
@@ -99,7 +96,7 @@ describe("db > client write-lock retry", () => {
     // DatabaseBusyError, which is how a CPU-starved parallel test run turned
     // one slow transaction elsewhere in the process into a busy answer.
     setDb(
-      clientWith(() => {
+      stubStatementClient(() => {
         attempts++;
         return attempts <= 4
           ? Promise.reject(busyError())

@@ -38,6 +38,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-clients
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubicloud-standard-4

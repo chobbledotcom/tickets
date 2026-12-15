@@ -160,4 +160,18 @@ describe("Bunny deploy workflow", () => {
       `echo "  ✓ Site ${shellVariable("site_id")} updated"`,
     ]);
   });
+
+  it("serializes concurrent runs on every Bunny deploy workflow without cancelling", async () => {
+    const workflows = await Promise.all(
+      MAIN_INSTANCE_KEY_WORKFLOW_PATHS.map(readText),
+    );
+    const checks = map((workflow: string) => ({
+      hasConcurrency:
+        /^concurrency:\n\s+group:\s+\S.*\n\s+cancel-in-progress:\s+false$/m.test(
+          workflow,
+        ),
+    }))(workflows);
+
+    expect(checks).toEqual(workflows.map(() => ({ hasConcurrency: true })));
+  });
 });
