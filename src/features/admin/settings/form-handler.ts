@@ -15,46 +15,39 @@ import {
   type DemoFieldMap,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { Field } from "#shared/forms/field.ts";
 import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import {
   type ValidationResult,
   validateForm,
 } from "#shared/forms/validation.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type {
-  FieldSpec,
+  SettingsField,
   SettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 
-/** The values that a choice field offers, fixed or built at request time. */
-type OfferedValue<Options> = Options extends () => readonly {
-  value: infer Value;
-}[]
-  ? Value
-  : Options extends readonly { value: infer Value }[]
+type StrictChoiceValue<Field> = Field extends { allowUnknown: true }
+  ? string
+  : Field extends {
+        type: "radio" | "select";
+        options: readonly { value: infer Value extends string }[];
+      }
     ? Value
-    : never;
-
-/** The value that one field of a multi-field form gives its saver. A choice
- *  with an `invalidKey` gives only a value that it offers. */
-type FieldValue<Field> = Field extends { kind: "checkbox" }
-  ? boolean
-  : Field extends { kind: "secret" | "passphrase" | "secretTextarea" }
-    ? SecretFieldResult
-    : Field extends { invalidKey: string; options: infer Options }
-      ? OfferedValue<Options>
-      : string;
-
-type FieldValues<Fields extends readonly FieldSpec[]> = {
-  [Field in Fields[number] as Field["fieldName"]]: FieldValue<Field>;
-};
-
-type SingleFieldValue<Field> = Field extends { type: "checkbox" }
-  ? boolean
-  : Field extends { type: "number"; required: true }
-    ? number
     : string;
+
+/** The value that one `#shared/forms` field gives its saver. */
+type FieldValue<Field> = Field extends { type: "checkbox" }
+  ? boolean
+  : Field extends { secret: true }
+    ? SecretFieldResult
+    : Field extends { type: "number"; required: true }
+      ? number
+      : StrictChoiceValue<Field>;
+
+type FieldValues<Fields extends readonly SettingsField[]> = {
+  [Field in Fields[number] as Field["name"]]: FieldValue<Field>;
+};
 
 /** What a settings form gives its saver. A multi-field form gives one value
  *  for each field. An on/off form gives a flag. A required number form gives
@@ -63,8 +56,10 @@ export type SettingsFormValues<Definition> = Definition extends {
   kind: "single";
   field: () => infer Field;
 }
-  ? SingleFieldValue<Field>
-  : Definition extends { fields: infer Fields extends readonly FieldSpec[] }
+  ? FieldValue<Field>
+  : Definition extends {
+        fields: () => infer Fields extends readonly SettingsField[];
+      }
     ? FieldValues<Fields>
     : never;
 
@@ -80,17 +75,23 @@ export type SettingsFormSaver<Values> = {
   log?: (values: Values) => string;
 };
 
+const singleField = (field: Field) => ({
+  fields: [field],
+  singleName: field.name,
+});
+
 const parseDefinition = <Definition extends SettingsFormConfig>(
   definition: Definition,
   form: FormParams,
 ): ValidationResult<SettingsFormValues<Definition>> => {
-  const single = definition.kind === "single" ? definition.field() : null;
-  const result = validateForm<Record<string, unknown>>(
-    form,
-    single ? [single] : settingsDefinitionFields(definition),
-  );
+  const { fields, singleName } =
+    definition.kind === "single"
+      ? singleField(definition.field())
+      : { fields: definition.fields(), singleName: null };
+  const result = validateForm<Record<string, unknown>>(form, fields);
   if (!result.valid) return result;
-  const values = single ? result.values[single.name] : result.values;
+  const values =
+    singleName === null ? result.values : result.values[singleName];
   return { valid: true, values: values as SettingsFormValues<Definition> };
 };
 

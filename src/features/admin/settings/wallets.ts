@@ -17,8 +17,9 @@ import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
 /** A field that one of the two wallet form definitions declares. */
-type WalletFieldName =
-  (typeof SETTINGS_FORMS)[WalletFormName]["fields"][number]["fieldName"];
+type WalletFieldName = ReturnType<
+  (typeof SETTINGS_FORMS)[WalletFormName]["fields"]
+>[number]["name"];
 
 type WalletFormName = "appleWallet" | "googleWallet";
 
