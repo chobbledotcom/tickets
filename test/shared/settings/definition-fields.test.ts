@@ -3,14 +3,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import {
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
 } from "#shared/settings/forms.ts";
-import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([
@@ -75,7 +73,7 @@ describe("settingsDefinitionFields", () => {
     expect(sms.some((field) => field.minlength !== undefined)).toBe(false);
   });
 
-  it("builds select, radio, checkbox, numericText, hidden, textarea, and text fields", () => {
+  it("builds multi-field specs and returns single-field definitions directly", () => {
     expect(
       settingsDefinitionFields(SETTINGS_FORMS.addressLookup),
     ).toMatchObject([
@@ -130,73 +128,9 @@ describe("settingsDefinitionFields", () => {
         type: "select",
       },
     ]);
-    expect(settingsDefinitionFields(SETTINGS_FORMS.showPublicApi)).toEqual([
-      {
-        label: en["common.enabled"],
-        labelClass: "checkbox",
-        name: "showPublicApi",
-        type: "checkbox",
-      },
-    ]);
-    expect(
-      settingsDefinitionFields({
-        ...SETTINGS_FORMS.showPublicApi,
-        copy: {
-          ...SETTINGS_FORMS.showPublicApi.copy,
-          labelKey: "settings.underline_links",
-        },
-      }),
-    ).toEqual([
-      {
-        label: en["settings.underline_links"],
-        labelClass: "checkbox",
-        name: "showPublicApi",
-        type: "checkbox",
-      },
-    ]);
-    expect(settingsDefinitionFields(SETTINGS_FORMS.terms)).toEqual([
-      {
-        label: en["settings.terms"],
-        markdown: true,
-        name: "termsAndConditions",
-        placeholder: en["settings.terms_placeholder"],
-        type: "textarea",
-      },
-    ]);
-    expect(settingsDefinitionFields(SETTINGS_FORMS.customCss)).toEqual([
-      {
-        label: en["settings.advanced.custom_css_label"],
-        name: "customCss",
-        placeholder: t("settings.advanced.custom_css_placeholder"),
-        type: "textarea",
-      },
-    ]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.bookingFee)).toEqual([
-      {
-        autocomplete: "off",
-        label: en["settings.booking_fee_label"],
-        max: 10,
-        min: 0,
-        name: "bookingFee",
-        required: true,
-        requiredMessage: en["error.booking_fee_range"],
-        step: "0.1",
-        type: "number",
-      },
+      SETTINGS_FORMS.bookingFee.field(),
     ]);
-    const defaultCol = configurableTableLayouts.listing.defaultTemplate;
-    expect(settingsDefinitionFields(SETTINGS_FORMS.listingColumnOrder)).toEqual(
-      [
-        {
-          autocomplete: "off",
-          defaultValue: defaultCol,
-          label: en["settings.column_order.label"],
-          name: "columnOrder",
-          placeholder: defaultCol,
-          type: "text",
-        },
-      ],
-    );
   });
 
   it("throws when a choice spec declares no options", () => {

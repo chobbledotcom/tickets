@@ -50,18 +50,23 @@ type FieldValues<Fields extends readonly FieldSpec[]> = {
   [Field in Fields[number] as Field["fieldName"]]: FieldValue<Field>;
 };
 
+type SingleFieldValue<Field> = Field extends { type: "checkbox" }
+  ? boolean
+  : Field extends { type: "number"; required: true }
+    ? number
+    : string;
+
 /** What a settings form gives its saver. A multi-field form gives one value
  *  for each field. An on/off form gives a flag. A required number form gives
  *  a number. Every other single-field form gives its text. */
 export type SettingsFormValues<Definition> = Definition extends {
-  kind: "boolean";
+  kind: "single";
+  field: () => infer Field;
 }
-  ? boolean
+  ? SingleFieldValue<Field>
   : Definition extends { fields: infer Fields extends readonly FieldSpec[] }
     ? FieldValues<Fields>
-    : Definition extends { kind: "text"; inputType: "number"; required: true }
-      ? number
-      : string;
+    : never;
 
 /** What a form adds to its definition: how to store its values. The
  *  definition supplies the reads, the field checks, and the redirect. */
@@ -79,22 +84,20 @@ const parseDefinition = <Definition extends SettingsFormConfig>(
   definition: Definition,
   form: FormParams,
 ): ValidationResult<SettingsFormValues<Definition>> => {
+  const single = definition.kind === "single" ? definition.field() : null;
   const result = validateForm<Record<string, unknown>>(
     form,
-    settingsDefinitionFields(definition),
+    single ? [single] : settingsDefinitionFields(definition),
   );
   if (!result.valid) return result;
-  const values =
-    definition.kind === "fields"
-      ? result.values
-      : result.values[definition.fieldName];
+  const values = single ? result.values[single.name] : result.values;
   return { valid: true, values: values as SettingsFormValues<Definition> };
 };
 
 /** The activity log line of a form whose saver names none. */
 const kindLog = (definition: SettingsFormConfig, values: unknown): string => {
-  if (definition.kind === "boolean") {
-    return toggleMessage(definition.routeLabel, values === true);
+  if (typeof values === "boolean") {
+    return toggleMessage(definition.routeLabel, values);
   }
   if (definition.kind === "fields" || values !== "") {
     return `${definition.routeLabel} updated`;

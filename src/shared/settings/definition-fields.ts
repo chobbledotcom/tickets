@@ -1,8 +1,8 @@
 // effects: pure
 /**
- * The `#shared/forms` field list for a settings form definition. It names
- * every box, choice, flag, secret, and hidden field the form posts, with its
- * caps, bounds, render attributes, and refusal copy.
+ * The `#shared/forms` field list for a settings form definition. Single-field
+ * forms declare their field directly. Multi-field forms translate each
+ * declared field spec here.
  */
 
 import { t } from "#i18n";
@@ -19,15 +19,6 @@ import type {
   SelectFieldSpec,
   SettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
-
-const tOptional = (key: string | undefined): string | undefined =>
-  key === undefined ? undefined : t(key);
-
-/** Copy that is either a catalog key or text built at render time. */
-export const resolveCopy = (
-  key: string | undefined,
-  build: (() => string) | undefined,
-): string | undefined => (key !== undefined ? t(key) : build?.());
 
 const strictChoice = (invalidKey: string) => {
   const message = t(invalidKey);
@@ -114,7 +105,7 @@ const specField = (spec: FieldSpec): Field => {
       return {
         ...labeledSpec(spec),
         ...definedProperties({
-          hint: tOptional(spec.hintKey),
+          hint: spec.hintKey === undefined ? undefined : t(spec.hintKey),
           labelClass: spec.labelClass,
         }),
         type: "checkbox",
@@ -136,59 +127,7 @@ const specField = (spec: FieldSpec): Field => {
 
 export const settingsDefinitionFields = (
   definition: SettingsFormConfig,
-): readonly Field[] => {
-  if (definition.kind === "boolean") {
-    return [
-      {
-        label: t(
-          definition.copy.labelKey === undefined
-            ? "common.enabled"
-            : definition.copy.labelKey,
-        ),
-        labelClass: "checkbox",
-        name: definition.fieldName,
-        type: "checkbox",
-      },
-    ];
-  }
-  if (definition.kind === "fields") {
-    return definition.fields.map(specField);
-  }
-  const placeholder = resolveCopy(
-    definition.copy.placeholderKey,
-    definition.copy.placeholderText,
-  );
-  const base = {
-    label: t(definition.copy.labelKey),
-    name: definition.fieldName,
-    ...definedProperties({ placeholder }),
-  };
-  if (definition.kind === "textarea") {
-    return [
-      {
-        ...base,
-        ...(definition.markdownPreview && { markdown: true }),
-        type: "textarea",
-      },
-    ];
-  }
-  return [
-    {
-      ...base,
-      autocomplete: "off",
-      type: definition.inputType,
-      // The declared bounds and constraints travel with the field so both the
-      // POST guard and the rendered input read one declaration.
-      ...definedProperties({
-        defaultValue:
-          definition.valueFallback === "placeholder" ? placeholder : undefined,
-        max: definition.max,
-        min: definition.min,
-        minlength: definition.minlength,
-        required: definition.required,
-        requiredMessage: tOptional(definition.requiredMessageKey),
-        step: definition.step,
-      }),
-    },
-  ];
-};
+): readonly Field[] =>
+  definition.kind === "single"
+    ? [definition.field()]
+    : definition.fields.map(specField);
