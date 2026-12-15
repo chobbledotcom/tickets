@@ -1,5 +1,6 @@
 {
   "admin.calendar.title": "Calendar",
+  "admin.calendar.by_agent": "Agent",
   "admin.calendar.export_csv": "Export CSV",
   "admin.calendar.no_attendees": "No customers for this date",
   "admin.calendar.select_date_prompt": "Select a date above to view customers",

@@ -3,7 +3,7 @@
  *  `WH1/A/R03`. The path of a location starts with the path of the location
  *  that it sits inside. This module holds the rules of the tree and no IO. */
 
-import { groupToMap, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
@@ -14,7 +14,7 @@ import {
   type StockLocationKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
-import { subtreeIds, withoutNullKeys } from "#shared/tree.ts";
+import { childrenByIds, subtreeIds } from "#shared/tree.ts";
 
 /** The facts of one stored location that the tree rules read. */
 export type TreeLocation = {
@@ -190,17 +190,10 @@ export const placeLocation = (
 export const locationSubtreeIds = (
   locations: readonly Pick<TreeLocation, "id" | "parentId">[],
 ): ((rootId: number) => ReadonlySet<number>) => {
-  const childrenByParent = new Map(
-    withoutNullKeys([
-      ...groupToMap<
-        Pick<TreeLocation, "id" | "parentId">,
-        number | null,
-        number
-      >(
-        (location) => location.parentId,
-        (location) => location.id,
-      )(locations),
-    ]),
+  const childrenByParent = childrenByIds(
+    locations,
+    (location) => location.parentId,
+    (location) => location.id,
   );
   const known = new Set(locations.map((location) => location.id));
   return (rootId) =>

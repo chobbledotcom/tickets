@@ -135,6 +135,15 @@ describe("listing attribute filters", () => {
     expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
   });
 
+  it("ignores a non-canonical attribute key on the listings reader", () => {
+    const filters = attributeFilterGroupsFor([101], listingAttributes());
+    const request = new Request("http://localhost/admin?attribute_01=11");
+
+    // The listings reader keys by known group id, so a malformed key never
+    // matches. The stock parser refuses the same key; see filter-parse tests.
+    expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
+  });
+
   it("keeps listings matching every selected attribute option", () => {
     const a = testListingWithCount({ id: 101, name: "A" });
     const b = testListingWithCount({ id: 102, name: "B" });

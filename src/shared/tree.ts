@@ -3,7 +3,7 @@
  *  locations. They cover an ancestor walk that stops at a cycle, a cycle
  *  check for a planned move, a depth-first order, and a subtree reader. */
 
-import { iterateUntil } from "#fp";
+import { groupToMap, iterateUntil } from "#fp";
 import { reachableFrom } from "#shared/graph.ts";
 
 /** The stored parent of each node. `null` or `undefined` gives a root or a
@@ -45,6 +45,18 @@ export const wouldCycle = <Node>(
   return cyclic || move.id === move.parentId || ancestors.includes(move.id);
 };
 
+/** A children-by-parent map of ids from rows, dropping the null parent key. */
+export const childrenByIds = <Item>(
+  items: readonly Item[],
+  parentOf: (item: Item) => number | null,
+  idOf: (item: Item) => number,
+): Map<number, number[]> =>
+  new Map(
+    withoutNullKeys([
+      ...groupToMap<Item, number | null, number>(parentOf, idOf)(items),
+    ]),
+  );
+
 /** Drop the null-keyed entries of a parent map. Keep only real parents. */
 export const withoutNullKeys = <K extends number, V>(
   entries: readonly (readonly [K | null, V])[],
@@ -53,8 +65,8 @@ export const withoutNullKeys = <K extends number, V>(
     key === null ? [] : [[key, value]],
   );
 
-/** Every node at or below `rootId`, at any depth. A cycle-safe breadth-first
- *  walk over `childrenByParent`. */
+/** Every node below `rootId`, at any depth, excluding `rootId` itself. A
+ *  cycle-safe breadth-first walk over `childrenByParent`. */
 export const subtreeIds = <Node>(
   childrenByParent: ReadonlyMap<Node, readonly Node[]>,
   rootId: Node,

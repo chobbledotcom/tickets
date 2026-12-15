@@ -3,13 +3,12 @@
  *  depth-first traversal live here so the pages and the public tree share one
  *  order. */
 
-import { groupToMap } from "#fp";
 import { compareByName } from "#shared/name-order.ts";
 import {
   ancestorWalk,
+  childrenByIds,
   depthFirst,
   subtreeIds,
-  withoutNullKeys,
   wouldCycle,
 } from "#shared/tree.ts";
 import type { Category } from "#types";
@@ -68,24 +67,20 @@ export const categoryAncestorIds: CategoryIdLookup = (all, id) => {
   const parentById = new Map(
     all.map((category) => [category.id, category.parentCategoryId]),
   );
-  // Self first, then each parent up to the root, matching the old chain order.
+  // The set includes `id` itself, as callers expect.
   return new Set([id, ...ancestorWalk(parentById, id).ancestors.toReversed()]);
 };
 
 /** Every category id below `id`, at any depth. */
-export const categoryDescendantIds: CategoryIdLookup = (all, id) => {
-  const childrenByParent = new Map(
-    withoutNullKeys([
-      ...groupToMap<Category, number | null, number>(
-        (category) => category.parentCategoryId,
-        (category) => category.id,
-      )(all),
-    ]),
+export const categoryDescendantIds: CategoryIdLookup = (all, id) =>
+  subtreeIds(
+    childrenByIds(
+      all,
+      (category) => category.parentCategoryId,
+      (c) => c.id,
+    ),
+    id,
   );
-  return subtreeIds(childrenByParent, id);
-};
-
-export { wouldCycle };
 
 /** Why `id` cannot sit under `parentId`, or null when the placement is valid. */
 export const categoryParentError = (

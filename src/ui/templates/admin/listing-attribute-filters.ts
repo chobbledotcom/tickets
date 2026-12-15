@@ -5,6 +5,7 @@ import {
   type AttributeFilterGroup,
   attributeFilterParams,
   type SelectedAttributeFilters,
+  toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
 import type { ListingFilter } from "#shared/listing-filter.ts";
 
@@ -55,15 +56,18 @@ export const typeFilterHref =
 
 export const attributeFilterHref =
   (path: string, filters: ListingLinkFilters) =>
-  (attributeId: number, optionId: number | null): string => {
-    const activeAttributes: SelectedAttributeFilters =
-      optionId === null
-        ? new Map(
-            [...filters.activeAttributes].filter(([id]) => id !== attributeId),
-          )
-        : new Map([...filters.activeAttributes, [attributeId, optionId]]);
-    return hrefWithParams(path, filterParams({ ...filters, activeAttributes }));
-  };
+  (attributeId: number, optionId: number | null): string =>
+    hrefWithParams(
+      path,
+      filterParams({
+        ...filters,
+        activeAttributes: toggleAttributeFilter(
+          filters.activeAttributes,
+          attributeId,
+          optionId,
+        ),
+      }),
+    );
 
 /** Link targets for the group filter bar: each keeps the current type and
  *  attribute filters and changes only the group. */

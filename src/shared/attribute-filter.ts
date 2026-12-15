@@ -25,13 +25,12 @@ export type SelectedAttributeFilters = Map<number, number>;
  *  One map holds records of one kind. */
 type AttributesByRecord = ReadonlyMap<number, AttributeWithOptions[]>;
 
-/* jscpd:ignore-start -- one-line template string coincidences across unrelated keys */
-export const attributeFilterParam = (attributeId: number): string =>
-  `attribute_${attributeId}`;
-/* jscpd:ignore-end */
-
 /** The prefix of every attribute filter query parameter. */
 export const ATTRIBUTE_PREFIX = "attribute_";
+
+/** The query-param name for one attribute id. */
+export const attributeFilterParam = (attributeId: number): string =>
+  `${ATTRIBUTE_PREFIX}${attributeId}`;
 
 /** Parse `attribute_<id>` strictly in canonical decimal form so keys like
  *  `attribute_01` cannot alias `attribute_1`. */

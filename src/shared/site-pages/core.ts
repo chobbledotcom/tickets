@@ -105,9 +105,8 @@ export type ParentLinks = Pick<Forest, "parentByChild">;
 
 /**
  * The ancestor page ids of `pageId`, root-first, excluding the node itself.
- * A chain can use each stored parent link at most once. A walk still running
- * after that many steps proves a corrupt cyclic edge set and throws loudly.
- * The app guarantees an acyclic tree, so a cycle is surfaced, not absorbed.
+ * The walk stops at the first repeated node and throws when it does, so a
+ * corrupt cyclic edge set is surfaced, not absorbed.
  */
 export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
   const { ancestors, cyclic } = ancestorWalk(forest.parentByChild, pageId);
@@ -119,9 +118,10 @@ export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
 
 /**
  * Check whether placing `candidatePageId` under `parentPageId` creates a cycle.
- * It does iff the candidate is the parent or an ancestor of the parent. Adding
- * that edge closes a loop. A descendant is *not* a cycle risk here. It is
- * blocked by the single-parent rule instead.
+ * It does when the candidate is the parent, an ancestor of the parent, or the
+ * parent chain above the parent is cyclic. Adding that edge closes a loop. A
+ * descendant is *not* a cycle risk here. It is blocked by the single-parent
+ * rule instead.
  */
 export const wouldCreateCycle = (
   forest: ParentLinks,
