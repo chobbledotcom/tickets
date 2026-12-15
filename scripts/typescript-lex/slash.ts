@@ -1,3 +1,5 @@
+import { type IterateStep, iterateUntil } from "#fp";
+
 /** Whether a character can begin a word. The `#` is for private names. */
 export const WORD_START = /[#$_\p{ID_Start}]/u;
 
@@ -15,19 +17,51 @@ const BLOCK_BRACE_AFTER = new Set([
   ...") ; { } => ID catch do else finally try".split(" "),
 ]);
 
+export type ScanStep<State, Value> = (
+  state: State,
+  done: (value: Value) => IterateStep<State, Value>,
+  next: (state: State) => IterateStep<State, Value>,
+) => IterateStep<State, Value>;
+
+export const scanSteps = <State, Value>(
+  initial: State,
+  step: ScanStep<State, Value>,
+): Value =>
+  iterateUntil(initial, (state) =>
+    step(
+      state,
+      (value) => ({ done: true, value }),
+      (next) => ({ done: false, next }),
+    ),
+  );
+
+const walkBack = <State extends { index: number }, Value>(
+  initial: State,
+  onStart: (state: State) => Value,
+  step: ScanStep<State, Value>,
+): Value =>
+  scanSteps(initial, (state, done, next) =>
+    state.index < 0 ? done(onStart(state)) : step(state, done, next),
+  );
+
 const matchingOpener =
   (closes: string, opens: string) =>
-  (tokens: readonly string[]): number => {
-    let depth = 0;
-    for (let index = tokens.length - 1; index >= 0; index--) {
-      const token = tokens[index];
-      if (token === closes) depth++;
-      if (token !== opens) continue;
-      depth--;
-      if (depth === 0) return index;
-    }
-    return -1;
-  };
+  (tokens: readonly string[]): number =>
+    walkBack(
+      { depth: 0, index: tokens.length - 1 },
+      () => -1,
+      ({ depth, index }, done, next) => {
+        const token = tokens[index];
+        const withClose = token === closes ? depth + 1 : depth;
+        if (token !== opens) {
+          return next({ depth: withClose, index: index - 1 });
+        }
+        const nextDepth = withClose - 1;
+        return nextDepth === 0
+          ? done(index)
+          : next({ depth: nextDepth, index: index - 1 });
+      },
+    );
 
 const parenOpensAt = matchingOpener(")", "(");
 const bracketOpensAt = matchingOpener("]", "[");
@@ -67,14 +101,19 @@ const stepBackOverLabel = (
 const braceOpensABlock = (tokens: readonly string[], at: number): boolean => {
   const before = tokens[at - 1] ?? "";
   if (before !== ":") return BLOCK_BRACE_AFTER.has(before);
-  let index = at - 2;
-  let clause = false;
-  while (index >= 0) {
-    const stepped = stepBackOverLabel(tokens, index);
-    if (stepped === index) break;
-    clause = clause || tokens[index] === "case" || tokens[index] === "default";
-    index = stepped;
-  }
+  const { clause, index } = walkBack(
+    { clause: false, index: at - 2 },
+    (state) => state,
+    ({ clause, index }, done, next) => {
+      const stepped = stepBackOverLabel(tokens, index);
+      if (stepped === index) return done({ clause, index });
+      return next({
+        clause:
+          clause || tokens[index] === "case" || tokens[index] === "default",
+        index: stepped,
+      });
+    },
+  );
   if (clause) return true;
   const beforeLabel = tokens[index] ?? "";
   if (beforeLabel === "?" || beforeLabel === ",") return false;

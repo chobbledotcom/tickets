@@ -1,5 +1,6 @@
 import { sum } from "#fp";
 import {
+  concatFactTables,
   corruptOneFact,
   type ModelDataSource,
   type TlaFact,
@@ -202,29 +203,30 @@ export type SplitFacts = {
 
 /** The checker facts: one per case and one per part of every case. Every
  *  number comes from the raw weights through the oracles above. */
-export const splitFacts = (): SplitFacts => {
-  const caseFacts: SplitCaseFact[] = [];
-  const partFacts: SplitPartFact[] = [];
-  for (const sample of modelCases()) {
-    const floors = floorShares(sample.amount, sample.weights);
-    const eligible = eligibleFor(sample, floors);
-    caseFacts.push({
-      capped: sample.caps !== undefined,
-      caseTag: sample.sampleTag,
-      leftover: owedUnits(sample.amount, sample.weights, floors),
-    });
-    for (const [index, floor] of floors.entries()) {
-      partFacts.push({
-        cap: capOf(sample, index),
-        caseTag: sample.sampleTag,
-        eligible: eligible[index]!,
-        floor,
-        partIndex: index + 1,
-      });
-    }
-  }
-  return { caseFacts, partFacts };
-};
+export const splitFacts = (): SplitFacts =>
+  concatFactTables(
+    ["caseFacts", "partFacts"],
+    modelCases().map((sample) => {
+      const floors = floorShares(sample.amount, sample.weights);
+      const eligible = eligibleFor(sample, floors);
+      return {
+        caseFacts: [
+          {
+            capped: sample.caps !== undefined,
+            caseTag: sample.sampleTag,
+            leftover: owedUnits(sample.amount, sample.weights, floors),
+          },
+        ],
+        partFacts: floors.map((floor, index) => ({
+          cap: capOf(sample, index),
+          caseTag: sample.sampleTag,
+          eligible: eligible[index]!,
+          floor,
+          partIndex: index + 1,
+        })),
+      };
+    }),
+  );
 
 export const largestRemainderSplitData = tlaRecordModuleFor(
   "LargestRemainderSplitData",

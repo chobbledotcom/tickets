@@ -24,6 +24,8 @@
  * enough to unit-test from an in-memory map.
  */
 
+import { posix } from "node:path";
+import { iterateUntilAsync, mapNotNullish, unique } from "#fp";
 import { remembered } from "#shared/remembered.ts";
 import {
   type ImportMap,
@@ -37,15 +39,8 @@ export type { ImportMap };
 export type ReadText = (path: string) => Promise<string>;
 
 /** Resolve a relative specifier against the file that wrote it. */
-const resolveRelative = (fromFile: string, spec: string): string => {
-  const parts = fromFile.split("/").slice(0, -1);
-  for (const segment of spec.split("/")) {
-    if (segment === ".") continue;
-    if (segment === "..") parts.pop();
-    else parts.push(segment);
-  }
-  return parts.join("/");
-};
+const resolveRelative = (fromFile: string, spec: string): string =>
+  posix.join(posix.dirname(fromFile), spec);
 
 /**
  * Resolve one import specifier written in `fromFile` to the project file it
@@ -89,39 +84,39 @@ export type TestSubjects = {
   subjects: string[];
 };
 
-export const collectTestSubjects = async (
+export const collectTestSubjects = (
   testFile: string,
   readText: ReadText,
   importMap: ImportMap,
   testTreeFiles: ReadonlySet<string>,
-): Promise<TestSubjects> => {
-  const walk: Walk = {
-    importMap,
-    loadsApp: false,
-    queue: [testFile],
-    subjects: new Set<string>(),
-    testFile,
-    testTreeFiles,
-    visited: new Set<string>([testFile]),
-  };
-  while (walk.queue.length > 0) {
-    await readFileIntoWalk(walk, walk.queue.shift()!, readText);
-  }
-  return { loadsApp: walk.loadsApp, subjects: [...walk.subjects] };
+): Promise<TestSubjects> =>
+  iterateUntilAsync<WalkState, TestSubjects>(
+    {
+      loadsApp: false,
+      queue: [testFile],
+      subjects: new Set<string>(),
+      visited: new Set<string>([testFile]),
+    },
+    stepWalk({ importMap, readText, testFile, testTreeFiles }),
+  );
+
+/** Read-only inputs shared across every step of one test-subject walk. */
+type WalkContext = {
+  importMap: ImportMap;
+  readText: ReadText;
+  testFile: string;
+  testTreeFiles: ReadonlySet<string>;
 };
 
-/** Everything the walk learns about one test, in the state it gathers it. */
-type Walk = {
-  importMap: ImportMap;
+/** Immutable state carried between steps of one test-subject walk. */
+type WalkState = {
   /** Set when a helper the test reaches imports `#routes` or a module under
    * `#routes/…` — the test drives real pages, so it is an integration suite. */
   loadsApp: boolean;
   /** Test-tree files still to read; starts at the test file itself. */
-  queue: string[];
-  subjects: Set<string>;
-  testFile: string;
-  testTreeFiles: ReadonlySet<string>;
-  visited: Set<string>;
+  queue: readonly string[];
+  subjects: ReadonlySet<string>;
+  visited: ReadonlySet<string>;
 };
 
 /** Whether `file` sits under `test/test-utils/` — the shared plumbing nearly
@@ -130,46 +125,53 @@ type Walk = {
 const underTestUtils = (file: string): boolean =>
   /(^|\/)test\/test-utils\//.test(file.replaceAll("\\", "/"));
 
-/** Read one file and fold each of its specifiers into `walk`. */
-const readFileIntoWalk = async (
-  walk: Walk,
-  file: string,
-  readText: ReadText,
-): Promise<void> => {
+/** A helper worth reading: a test-tree file the walk has not read yet. */
+const followsFrom = (
+  context: WalkContext,
+  visited: ReadonlySet<string>,
+  path: string,
+): boolean => context.testTreeFiles.has(path) && !visited.has(path);
+
+/** Read the next queued file and return the updated walk state. */
+const stepWalk = (context: WalkContext) => async (state: WalkState) => {
+  const [file, ...rest] = state.queue;
+  if (file === undefined) {
+    return {
+      done: true as const,
+      value: { loadsApp: state.loadsApp, subjects: [...state.subjects] },
+    };
+  }
+  const specs = parseImportSpecifiers(await context.readText(file));
   // The test names its own imports as subjects; so does a helper beside it.
   // The shared helpers under test/test-utils/ are plumbing nearly every test
   // needs, so their imports name no subject (see `TestSubjects`).
-  const namesSubjects = file === walk.testFile || !underTestUtils(file);
-  for (const spec of parseImportSpecifiers(await readText(file))) {
-    foldIntoWalk(walk, file, namesSubjects, spec);
-  }
-};
-
-/** Fold one specifier into the walk: app reach from a helper, a subject a
- * naming file imports, and a still-unread helper queued for reading. */
-const foldIntoWalk = (
-  walk: Walk,
-  file: string,
-  namesSubjects: boolean,
-  spec: string,
-): void => {
+  const namesSubjects = file === context.testFile || !underTestUtils(file);
   // `#routes` names the app entry point; `#routes/…` are its route modules.
-  if (file !== walk.testFile && /^#routes(\/|$)/.test(spec)) {
-    walk.loadsApp = true;
-  }
-  const resolved = resolveProjectImportOrNull(spec, walk.importMap, file);
-  if (resolved === null) return;
-  if (resolved.startsWith("src/")) {
-    if (namesSubjects) walk.subjects.add(resolved);
-  } else if (followsFrom(walk, resolved)) {
-    walk.visited.add(resolved);
-    walk.queue.push(resolved);
-  }
+  const fileLoadsApp =
+    file !== context.testFile &&
+    specs.some((spec) => /^#routes(\/|$)/.test(spec));
+  const resolved = mapNotNullish((spec: string) =>
+    resolveProjectImportOrNull(spec, context.importMap, file),
+  )(specs);
+  const addedSubjects = namesSubjects
+    ? resolved.filter((path) => path.startsWith("src/"))
+    : [];
+  const nextHelpers = unique(
+    resolved.filter(
+      (path) =>
+        !path.startsWith("src/") && followsFrom(context, state.visited, path),
+    ),
+  );
+  return {
+    done: false as const,
+    next: {
+      loadsApp: fileLoadsApp || state.loadsApp,
+      queue: [...rest, ...nextHelpers],
+      subjects: new Set([...state.subjects, ...addedSubjects]),
+      visited: new Set([...state.visited, ...nextHelpers]),
+    },
+  };
 };
-
-/** A helper worth reading: a test-tree file the walk has not read yet. */
-const followsFrom = (walk: Walk, path: string): boolean =>
-  walk.testTreeFiles.has(path) && !walk.visited.has(path);
 
 /** A `readText` that reads from disk once per path and caches the text, so a
  * helper shared by fifty tests is read one time for the whole walk. */

@@ -27,6 +27,7 @@
  */
 
 import { fromFileUrl, join } from "@std/path";
+import { compact, mapSequential } from "#fp";
 import { namesInDirectory, readTextFileOrNull } from "#scripts/not-found.ts";
 import { rel } from "#scripts/project-root.ts";
 import { entryLines } from "#scripts/registry-lines.ts";
@@ -54,10 +55,11 @@ export const listRegistryFiles = async (
     dir,
     (item) => item.isFile && item.name.endsWith(".txt"),
   );
-  names.sort();
-  return names.map((name) =>
-    typeof dir === "string" ? join(dir, name) : new URL(name, dir),
-  );
+  return names
+    .toSorted()
+    .map((name) =>
+      typeof dir === "string" ? join(dir, name) : new URL(name, dir),
+    );
 };
 
 /**
@@ -176,20 +178,18 @@ export const loadIgnoreList = async (
   ignoreFiles?: (string | URL)[],
 ): Promise<IgnoreList> => {
   const files = ignoreFiles ?? (await listRegistryFiles());
-  const entries: IgnoreList["entries"] = [];
-  for (const file of files) {
+  const perFile = await mapSequential(async (file: string | URL) => {
     // Absence is the documented empty case; a file that exists but cannot be
     // read is a real failure the run must surface, not an empty registry.
     const text = await readTextFileOrNull(file);
-    if (text === null) continue;
-    entries.push(
-      ...parseRegistryText(text, file).map(({ key, sourcePath, stamp }) => ({
-        key,
-        sourcePath,
-        stamp,
-      })),
-    );
-  }
+    if (text === null) return [];
+    return parseRegistryText(text, file).map(({ key, sourcePath, stamp }) => ({
+      key,
+      sourcePath,
+      stamp,
+    }));
+  })(files);
+  const entries = perFile.flat();
   return { entries, keys: new Set(entries.map((entry) => entry.key)) };
 };
 
@@ -259,19 +259,16 @@ export const splitSuppressedMutants = (
 export const parseRegistryText = (
   text: string,
   file: string | URL,
-): ParsedIgnoreLine[] => {
-  const parsed: ParsedIgnoreLine[] = [];
-  for (const line of entryLines(text)) {
+): ParsedIgnoreLine[] =>
+  entryLines(text).map((line) => {
     const entry = parseIgnoreLine(line);
     if (!entry) {
       throw new Error(
         `Malformed equivalent-mutant entry in ${registryFilePath(file)}: ${line}`,
       );
     }
-    parsed.push(entry);
-  }
-  return parsed;
-};
+    return entry;
+  });
 
 /**
  * Validate the ignore entries that target the just-mutated files against the
@@ -356,18 +353,18 @@ export const ignoreListProblems = (
   const suppressed = keysOfStatus("ignored");
   const killed = keysOfStatus("killed");
 
-  const problems: string[] = [];
   const isRepeat = seenBefore();
-  for (const { key, sourcePath } of ignore.entries) {
-    if (!relFiles.has(sourcePath)) continue;
-    const problem = entryProblem(key, {
-      duplicate: isRepeat(key),
-      killed: killed.has(key),
-      redundant: generated.has(key) && !suppressed.has(key),
-      stale: !known.has(key),
-      unconfirmed: unconfirmed?.has(key) ?? false,
-    });
-    if (problem !== null) problems.push(problem);
-  }
-  return problems;
+  return compact(
+    ignore.entries
+      .filter(({ sourcePath }) => relFiles.has(sourcePath))
+      .map(({ key }) =>
+        entryProblem(key, {
+          duplicate: isRepeat(key),
+          killed: killed.has(key),
+          redundant: generated.has(key) && !suppressed.has(key),
+          stale: !known.has(key),
+          unconfirmed: unconfirmed?.has(key) ?? false,
+        }),
+      ),
+  );
 };

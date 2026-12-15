@@ -52,7 +52,7 @@ export const requiredContexts = (rules: unknown): string[] =>
         .flatMap((rule) => rule.parameters?.required_status_checks ?? [])
         .map((check) => check.context),
     ),
-  ].sort();
+  ].toSorted();
 
 /**
  * The check names that differ between manifest and ruleset, as report lines.
@@ -62,8 +62,8 @@ export const driftFindings = (input: {
   expected: string[];
   required: string[];
 }): string[] => {
-  const wanted = [...new Set(input.expected)].sort();
-  const live = [...new Set(input.required)].sort();
+  const wanted = [...new Set(input.expected)].toSorted();
+  const live = [...new Set(input.required)].toSorted();
   const missing = wanted
     .filter((name) => !live.includes(name))
     .map(

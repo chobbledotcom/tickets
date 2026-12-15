@@ -15,6 +15,7 @@ import {
 } from "@libsql/client";
 import { setDb } from "#db/client.ts";
 import { beginTransaction, wrapExecute } from "#db/libsql-call.ts";
+import { lazyRef } from "#fp";
 import { timedRunner } from "#scripts/timed-run.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { setSuppressRequestLogs } from "#shared/logger.ts";
@@ -49,17 +50,28 @@ type QueryEvent = {
   startOffsetMs: number;
 };
 
+type RequestRecorder = {
+  events: QueryEvent[];
+  startMs: number;
+};
+
+const createRecorder = (): RequestRecorder => ({
+  events: [],
+  startMs: performance.now(),
+});
+
 const latencyMs = Number(Deno.args[0] ?? 0);
 const path = Deno.args[1] ?? "/listings";
-const timeline: QueryEvent[] = [];
 // Query offsets are measured from the start of the request being timed.
-let requestStart = 0;
+const [getRecorder, setRecorder] = lazyRef(createRecorder);
 
 const pushEvent = (sql: string, start: number): void => {
-  timeline.push({
+  const recorder = getRecorder();
+  // single-assignment-ignore: records query event across database callbacks
+  recorder.events.push({
     ms: performance.now() - start,
     sql: sql.replace(/\s+/g, " ").slice(0, 80),
-    startOffsetMs: start - requestStart,
+    startOffsetMs: start - recorder.startMs,
   });
 };
 
@@ -109,34 +121,37 @@ const wrapClient = (client: Client): Client =>
 
 setDb(wrapClient(createClient({ url: requiredEnv("DB_URL") })));
 
-const timedRequest = async (): Promise<{ ms: number; status: number }> => {
-  requestStart = performance.now();
+const timedRequest = async (): Promise<{
+  ms: number;
+  status: number;
+  timeline: QueryEvent[];
+}> => {
+  const recorder = createRecorder();
+  setRecorder(recorder);
   const response = await serveAndDrain(bunnyServeHandler, path);
-  const ms = performance.now() - requestStart;
+  const ms = performance.now() - recorder.startMs;
   // A booking page carries the nav for its own target instead of the whole
   // catalogue, so its completeness markers differ from the listings page's.
   const markers = path.startsWith("/ticket/")
     ? benchmarkBookingMarkers()
     : benchmarkCatalogueMarkers();
   requireMarkers(response, `GET ${path}`, markers);
-  return { ms, status: response.status };
+  return { ms, status: response.status, timeline: recorder.events };
 };
 
 const first = await timedRequest();
-const firstTimeline = [...timeline];
-timeline.length = 0;
 const second = await timedRequest();
 
 console.log(
   JSON.stringify({
     firstMs: first.ms,
-    firstRoundTrips: firstTimeline.length,
+    firstRoundTrips: first.timeline.length,
     firstStatus: first.status,
-    firstTimeline,
+    firstTimeline: first.timeline,
     latencyMs,
     secondMs: second.ms,
-    secondRoundTrips: timeline.length,
+    secondRoundTrips: second.timeline.length,
     secondStatus: second.status,
-    secondTimeline: timeline,
+    secondTimeline: second.timeline,
   }),
 );

@@ -35,7 +35,9 @@ const isLink = (token: Token): token is LinkToken =>
   token.type === "link" && "href" in token && typeof token.href === "string";
 
 const rewriteLink = (token: Token): void => {
-  if (isLink(token)) token.href = siteHref(token.href);
+  if (!isLink(token)) return;
+  // single-assignment-ignore: marked walkTokens rewrites token href in place
+  token.href = siteHref(token.href);
 };
 
 const markdown = new Marked();

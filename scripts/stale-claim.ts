@@ -16,6 +16,7 @@
  * the file version, shared by the stripe-mock install and mutation runs.
  */
 
+import { lazyRef } from "#fp";
 import {
   type LockBody,
   type PathLockHolder,
@@ -171,45 +172,62 @@ export const ageClaimToStale = async (
 /** Stops touching a claim, and throws if the claim was seen lost meanwhile. */
 export type StopTouching = () => Promise<void>;
 
+type TouchState = {
+  readonly claimLost: boolean;
+  readonly latestTouch: Promise<void>;
+  readonly stopped: boolean;
+  readonly timeout: number;
+};
+
 const startClaimTouching = (
   path: string,
   owner: string,
   { touchMs }: StaleClaimSettings,
 ): StopTouching => {
-  let stopped = false;
-  let claimLost = false;
-  let timeout = setTimeout(touchClaim, touchMs);
-  let latestTouch: Promise<void> = Promise.resolve();
+  const [getState, setState] = lazyRef<TouchState>(() => ({
+    claimLost: false,
+    latestTouch: Promise.resolve(),
+    stopped: false,
+    timeout: initialTimeout,
+  }));
 
-  const scheduleNextTouch = () => {
-    if (stopped || claimLost) return;
-    timeout = setTimeout(touchClaim, touchMs);
+  const scheduleNextTouch = (): void => {
+    const state = getState();
+    if (state.stopped || state.claimLost) return;
+    setState({ ...state, timeout: setTimeout(touchClaim, touchMs) });
   };
 
-  const touchOutcome = (stillOurs: boolean) => {
-    if (!stillOurs) claimLost = true;
+  const touchOutcome = (stillOurs: boolean): void => {
+    if (!stillOurs) setState({ ...getState(), claimLost: true });
     scheduleNextTouch();
   };
 
-  function touchClaim() {
+  function touchClaim(): void {
     // A timer can fire in the very moment of the stop; a touch that went
     // ahead then could re-create the claim file after release removed it.
-    if (stopped) return;
+    const state = getState();
+    if (state.stopped) return;
     // A write that failed is left alone: the file just ages, and the
     // ownership checks here and at release notice anything that let happen.
-    latestTouch = touchIfStillOurs(path, owner).then(
-      touchOutcome,
-      scheduleNextTouch,
-    );
+    setState({
+      ...state,
+      latestTouch: touchIfStillOurs(path, owner).then(
+        touchOutcome,
+        scheduleNextTouch,
+      ),
+    });
   }
 
+  const initialTimeout = setTimeout(touchClaim, touchMs);
+
   return async (): Promise<void> => {
-    stopped = true;
-    clearTimeout(timeout);
+    const state = getState();
+    setState({ ...state, stopped: true });
+    clearTimeout(state.timeout);
     // A touch already under way finishes without booking another, because
     // both writing and scheduling check the flag above.
-    await latestTouch;
-    if (claimLost) throw claimLostError(path);
+    await state.latestTouch;
+    if (getState().claimLost) throw claimLostError(path);
   };
 };
 
@@ -309,6 +327,25 @@ const takeClaim = async (
   }
 };
 
+const runBodyOrRelease = async <Result>(
+  claim: HeldClaim,
+  body: LockBody<Result>,
+): Promise<Result> => {
+  try {
+    return await body();
+  } catch (failure) {
+    try {
+      await claim.release();
+    } catch (releaseFailure) {
+      throw new Error(
+        `${errorMessage(failure)}; and letting the claim go then found more wrong: ${errorMessage(releaseFailure)}`,
+        { cause: failure },
+      );
+    }
+    throw failure;
+  }
+};
+
 /**
  * Take the claim, do the work, and let the claim go — even on failure. A
  * release that finds the claim lost fails the work; when the work had
@@ -321,20 +358,7 @@ export const withClaim = async <Result>(
   body: LockBody<Result>,
 ): Promise<Result> => {
   const claim = await takeClaim(path, settings);
-  let result: Result;
-  try {
-    result = await body();
-  } catch (failure) {
-    try {
-      await claim.release();
-    } catch (releaseFailure) {
-      throw new Error(
-        `${errorMessage(failure)}; and letting the claim go then found more wrong: ${errorMessage(releaseFailure)}`,
-        { cause: failure },
-      );
-    }
-    throw failure;
-  }
+  const result = await runBodyOrRelease(claim, body);
   await claim.release();
   return result;
 };

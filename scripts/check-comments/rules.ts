@@ -9,6 +9,7 @@
  * that no longer exists.
  */
 
+import { lineColumnAt } from "#scripts/line-column.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
 
 /** How much comment a file is allowed to carry in one place. */
@@ -32,17 +33,12 @@ export interface CommentIssue {
 const DIRECTIVE =
   /jscpd:ignore|<reference|biome-ignore|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-self-types|deno-fmt-ignore|test-groups:|sourceMappingURL/;
 
-/** How many newlines `content` holds between `from` and `to`. */
-const newlinesBetween = (content: string, from: number, to: number): number => {
-  let count = 0;
-  for (let index = from; index < to; index += 1) {
-    if (content.charAt(index) === "\n") count += 1;
-  }
-  return count;
-};
+/** How many newlines `text` holds before `offset`. */
+const newlinesBefore = (text: string, offset: number): number =>
+  text.slice(0, offset).split("\n").length - 1;
 
 /** One comment as written, with where on the page it opens and closes. */
-interface SourceComment {
+export interface SourceComment {
   /** How many characters precede it on its own line. */
   column: number;
   /** The offset just past the comment's last character. */
@@ -52,13 +48,6 @@ interface SourceComment {
   start: number;
   text: string;
 }
-
-/** How far `offset` sits from the start of its line. */
-const columnOf = (content: string, offset: number): number => {
-  let index = offset;
-  while (index > 0 && content.charAt(index - 1) !== "\n") index -= 1;
-  return offset - index;
-};
 
 /**
  * The same directive tokens, anchored where the text a language check reads
@@ -73,33 +62,26 @@ interface CommentOptions {
   keepDirectives?: boolean;
 }
 
-/**
- * Every comment in a file, directives dropped, in source order. Spans arrive in
- * order, so the line number advances by counting newlines since the last one
- * rather than re-scanning from the top for each.
- */
+/** Every comment in a file, in source order, with directives dropped unless
+ * requested. */
 export const readComments = (
   content: string,
   { keepDirectives = false }: CommentOptions = {},
-): SourceComment[] => {
-  const comments: SourceComment[] = [];
-  let scanned = 0;
-  let line = 1;
-  for (const span of commentSpans(content)) {
-    line += newlinesBetween(content, scanned, span.start);
-    scanned = span.start;
+): SourceComment[] =>
+  [...commentSpans(content)].flatMap((span) => {
     const text = content.slice(span.start, span.end);
-    if (!keepDirectives && DIRECTIVE.test(text)) continue;
-    comments.push({
-      column: columnOf(content, span.start),
-      end: span.end,
-      line,
-      start: span.start,
-      text,
-    });
-  }
-  return comments;
-};
+    if (!keepDirectives && DIRECTIVE.test(text)) return [];
+    const { column, line } = lineColumnAt(content, span.start);
+    return [
+      {
+        column: column - 1,
+        end: span.end,
+        line,
+        start: span.start,
+        text,
+      },
+    ];
+  });
 
 /** The directives whose reason follows the token without punctuation: a
  * TypeScript suppression states its human reason in the same words. */
@@ -136,18 +118,14 @@ const tooLong = (
  * The widest line of a comment, with its offset from the comment's own start,
  * so a wide line deep inside a block reports its own line rather than line one.
  */
-const widestLine = (text: string): { offset: number; width: number } => {
-  const lines = text.split("\n");
-  let offset = 0;
-  let width = 0;
-  lines.forEach((line, index) => {
-    if (line.length > width) {
-      width = line.length;
-      offset = index;
-    }
-  });
-  return { offset, width };
-};
+const widestLine = (text: string): { offset: number; width: number } =>
+  text
+    .split("\n")
+    .reduce(
+      (best, line, offset) =>
+        line.length > best.width ? { offset, width: line.length } : best,
+      { offset: 0, width: 0 },
+    );
 
 const tooWide = (
   comment: SourceComment,
@@ -209,7 +187,7 @@ export const findDeadLinks: CommentCheck<ReadonlySet<string>> = eachComment(
       .map((match) => ({
         fix: "Point it at the name the code uses now, or drop the link.",
         // A link deep in a block reports its own line, as a wide line does.
-        line: comment.line + newlinesBetween(comment.text, 0, match.index),
+        line: comment.line + newlinesBefore(comment.text, match.index),
         problem: `{@link ${match[1]}} names nothing in the tree`,
         rule: "comment-dead-link",
       })),

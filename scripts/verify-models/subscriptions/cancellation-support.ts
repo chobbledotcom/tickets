@@ -1,6 +1,7 @@
 /** Shared provider observations and stored-ledger projections for cancellation. */
 import { pick } from "@std/collections/pick";
 import { eventGroup } from "#accounting/refs.ts";
+import { lazyRef, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -14,6 +15,27 @@ export type CancellationProbe = {
   invoiceReads: number;
   invoiceRequestId: string;
   invoiceIdentityKept: boolean;
+};
+
+/** Immutable state cell updated across provider callbacks. */
+export type StateCell<State extends object> = {
+  get: () => State;
+  update: (patch: Partial<State>) => State;
+};
+
+/** Build a state cell backed by `lazyRef` for callback-observed fixtures. */
+export const createStateCell = <State extends object>(
+  initial: State,
+): StateCell<State> => {
+  const [get, set] = lazyRef(() => initial);
+  return {
+    get,
+    update: (patch) => {
+      const next = { ...get(), ...patch };
+      set(next);
+      return next;
+    },
+  };
 };
 
 export type CancellationProvider<Sample, Probe> = <Result>(
@@ -39,16 +61,19 @@ const readFields = {
 } as const;
 
 /** Keep the subscription and invoice targets independent, including on replay. */
-export const observeCancellationRead = (
-  probe: CancellationProbe,
+export const observeCancellationRead = <Probe extends CancellationProbe>(
+  probe: StateCell<Probe>,
   boundary: keyof typeof readFields,
   id: string,
   expectedId: string,
 ): void => {
   const [count, request, identity] = readFields[boundary];
-  probe[count]++;
-  probe[request] = id;
-  probe[identity] &&= id === expectedId;
+  const current = probe.get();
+  probe.update({
+    [count]: current[count] + 1,
+    [identity]: current[identity] && id === expectedId,
+    [request]: id,
+  } as Partial<Probe>);
 };
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -126,17 +151,16 @@ export const cancellationLedgerSummary = (
   kind: string,
   group?: string,
 ) => {
-  let cash = 0;
-  let matching = 0;
-  let legs = 0;
-  for (const row of rows) {
-    if (group !== undefined && row.event_group !== group) continue;
-    legs++;
-    if (row.kind !== kind) continue;
-    matching++;
-    cash += row.amount;
-  }
-  return { cash, legs, matching };
+  const inGroup =
+    group === undefined
+      ? rows
+      : rows.filter((row) => row.event_group === group);
+  const matched = inGroup.filter((row) => row.kind === kind);
+  return {
+    cash: sumOf((row: CancellationLeg) => row.amount)(matched),
+    legs: inGroup.length,
+    matching: matched.length,
+  };
 };
 
 export const cancellationInvoiceEvidence = async (

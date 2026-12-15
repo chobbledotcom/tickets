@@ -19,6 +19,7 @@ const themesDirectory = (args: readonly string[]): string | undefined => {
 
 if (import.meta.main) {
   const directory = themesDirectory(Deno.args);
+  // single-assignment-ignore: passes evidence themes directory via process env
   if (directory) Deno.env.set(EVIDENCE_THEMES_ENV, directory);
   const result = await withTestHarness(runEvidenceSpecs);
   Deno.exit(result.success ? 0 : 1);

@@ -47,11 +47,8 @@ const isAssignedProperty = throughTheField((access) => isAssignedTo(access));
  * are the only wrapper a delete allows: `delete row.total!` and
  * `delete (row.total as unknown)` are both refused, because the operand of a
  * delete has to be a property reference. */
-const aboveTheParens = (node: ts.Node): ts.Node | undefined => {
-  let at = node.parent;
-  while (at && ts.isParenthesizedExpression(at)) at = at.parent;
-  return at;
-};
+const aboveTheParens = (node: ts.Node): ts.Node | undefined =>
+  ts.findAncestor(node.parent, (at) => !ts.isParenthesizedExpression(at));
 
 /** `delete row.total` takes the field away, and so does `delete (row.total)`.
  * Neither looks at the value, so neither is a reader. */

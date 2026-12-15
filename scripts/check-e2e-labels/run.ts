@@ -6,7 +6,11 @@
 import * as v from "valibot";
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
 import { readJsonOrNull } from "#scripts/read-json.ts";
-import { collectFiles, collectSourceFiles } from "#scripts/walk-files.ts";
+import {
+  collectFiles,
+  collectFromFiles,
+  collectSourceFiles,
+} from "#scripts/walk-files.ts";
 import { type CatalogCopy, findLabelIssues } from "./rules.ts";
 
 /** Where the app's words live — the only source the e2e may quote. */
@@ -21,36 +25,47 @@ const CatalogFileSchema = v.record(
   v.string(),
 );
 
-/**
- * The catalog as the check needs it, or null when it cannot be read. A
- * caller with no catalog has nothing to check against. The runner reports
- * that, so silence cannot pass as a clean run.
- */
-export const readCatalog = async (dir: string): Promise<CatalogCopy | null> => {
-  let files: string[];
+const catalogFilesOrNull = async (dir: string): Promise<string[] | null> => {
   try {
-    files = await collectFiles(dir, (path) => path.endsWith(".json"));
+    return await collectFiles(dir, (path) => path.endsWith(".json"));
   } catch (err) {
     // A catalog directory that is not there has nothing to check against;
     // anything else (permissions, a broken symlink) is a real fault.
     if (!(err instanceof Deno.errors.NotFound)) throw err;
     return null;
   }
-  if (files.length === 0) return null;
-  const keys = new Set<string>();
-  const values: string[] = [];
-  const groupOf = new Map<string, string>();
-  for (const path of files) {
-    const messages = await readJsonOrNull(path, CatalogFileSchema);
-    if (messages === null) return null;
-    const group = path.slice(dir.length + 1).replace(/\.json$/, "");
-    for (const [key, message] of Object.entries(messages)) {
-      keys.add(key);
-      values.push(message);
-      groupOf.set(key, group);
-    }
-  }
-  return { groupOf, keys, values };
+};
+
+const allLoaded = <T>(items: readonly (T | null)[]): items is T[] =>
+  items.every((item) => item !== null);
+
+/**
+ * The catalog as the check needs it, or null when it cannot be read. A
+ * caller with no catalog has nothing to check against. The runner reports
+ * that, so silence cannot pass as a clean run.
+ */
+export const readCatalog = async (dir: string): Promise<CatalogCopy | null> => {
+  const files = await catalogFilesOrNull(dir);
+  if (files === null || files.length === 0) return null;
+  const loaded = await Promise.all(
+    files.map(async (path) => {
+      const messages = await readJsonOrNull(path, CatalogFileSchema);
+      if (messages === null) return null;
+      const group = path.slice(dir.length + 1).replace(/\.json$/, "");
+      return Object.entries(messages).map(([key, message]) => ({
+        group,
+        key,
+        message,
+      }));
+    }),
+  );
+  if (!allLoaded(loaded)) return null;
+  const entries = loaded.flat();
+  return {
+    groupOf: new Map(entries.map(({ group, key }) => [key, group])),
+    keys: new Set(entries.map(({ key }) => key)),
+    values: entries.map(({ message }) => message),
+  };
 };
 
 /**
@@ -67,16 +82,14 @@ export const runLabelCheck = async (
     output.logError(`Cannot read the message catalog in ${catalogDir}.`);
     return 1;
   }
-  const files = await collectSourceFiles(scanRoot);
-  const found = (
-    await Promise.all(
-      files.map(async (file) =>
-        findLabelIssues(await Deno.readTextFile(file), catalog).map(
-          (issue) => `${file}:${issue.line} ${issue.message}`,
-        ),
+  const found = await collectFromFiles(
+    [scanRoot],
+    collectSourceFiles,
+    (file, content) =>
+      findLabelIssues(content, catalog).map(
+        (issue) => `${file}:${issue.line} ${issue.message}`,
       ),
-    )
-  ).flat();
+  );
   return reportCheck({
     ...output,
     found,

@@ -42,7 +42,7 @@ export const checkKey = async (
     entries
       .filter((entry) => entry.isFile && entry.name.endsWith(".tla"))
       .map((entry) => entry.name)
-      .sort()
+      .toSorted()
       .map(async (name) => [
         name,
         await Deno.readTextFile(join(check.directory, name)),

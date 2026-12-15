@@ -1,6 +1,7 @@
 /** The TAP diagnostic block one failing test emits: pretty JSON or YAML,
  *  parsed into the message and location the compact summary shows. */
-import { identity } from "#fp";
+import { takeWhile } from "@std/collections/take-while";
+import { mapNotNullish } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
 
@@ -19,7 +20,7 @@ const STEP_FAILURE_RE = /^\d+\s+test\s+steps?\s+failed\.$/;
 const leadingWhitespaceLength = (line: string): number =>
   line.length - line.trimStart().length;
 
-const stripCommonIndent = (lines: string[]): string => {
+const stripCommonIndent = (lines: readonly string[]): string => {
   const indents = lines
     .filter((line) => line.trim().length > 0)
     .map(leadingWhitespaceLength);
@@ -43,23 +44,34 @@ const parseYamlScalar = (value: string): string => {
   return trimmed;
 };
 
-const readYamlBlockScalar = (
-  lines: string[],
+/** Lines beneath a YAML header that stay inside its block, until a non-blank
+ * line at or below `baseIndent` satisfies `endsBlock`. */
+const indentedBlockAfter = (
+  lines: readonly string[],
   startIndex: number,
   baseIndent: number,
-): string => {
-  const block: string[] = [];
-  for (const line of lines.slice(startIndex + 1)) {
-    const indent = leadingWhitespaceLength(line);
-    if (line.trim() && indent <= baseIndent && /^\w[\w-]*:/.test(line.trim())) {
-      break;
-    }
-    block.push(line);
-  }
-  return stripCommonIndent(block).trimEnd();
-};
+  endsBlock: (trimmed: string) => boolean,
+): string[] =>
+  takeWhile(
+    lines.slice(startIndex + 1),
+    (line) =>
+      !line.trim() ||
+      leadingWhitespaceLength(line) > baseIndent ||
+      !endsBlock(line.trim()),
+  );
 
-const parseYamlMessage = (lines: string[]): string | undefined => {
+const readYamlBlockScalar = (
+  lines: readonly string[],
+  startIndex: number,
+  baseIndent: number,
+): string =>
+  stripCommonIndent(
+    indentedBlockAfter(lines, startIndex, baseIndent, (trimmed) =>
+      /^\w[\w-]*:/.test(trimmed),
+    ),
+  ).trimEnd();
+
+const parseYamlMessage = (lines: readonly string[]): string | undefined => {
   for (const [index, line] of lines.entries()) {
     const match = line.match(/^(\s*)message:\s*(.*)$/);
     if (!match) continue;
@@ -72,70 +84,51 @@ const parseYamlMessage = (lines: string[]): string | undefined => {
   return;
 };
 
-type AtFieldAssign = (
-  at: NonNullable<TapDiagnostic["at"]>,
-  value: string,
-) => void;
-
-/** One `at:` field's setter: read its YAML text through `parse` into the field. */
-const atField =
-  <K extends keyof NonNullable<TapDiagnostic["at"]>>(
-    key: K,
-    parse: (raw: string) => NonNullable<TapDiagnostic["at"]>[K],
-  ): AtFieldAssign =>
-  (at, value) => {
-    at[key] = parse(value);
-  };
-
-const AT_FIELD_ASSIGNERS: Record<string, AtFieldAssign | undefined> = {
-  column: atField("column", Number),
-  file: atField("file", identity),
-  line: atField("line", Number),
+const parseAtEntry = (line: string): [string, string] | undefined => {
+  const match = line.match(/^\s*(file|line|column):\s*(.*)$/);
+  if (!match) return;
+  return [
+    requireValue(match[1], "YAML at key"),
+    parseYamlScalar(requireValue(match[2], "YAML at value")),
+  ];
 };
 
-const assignAtField = (
-  at: NonNullable<TapDiagnostic["at"]>,
-  key: string,
-  value: string,
-): void => {
-  AT_FIELD_ASSIGNERS[key]?.(at, value);
-};
-
-const parseYamlAt = (lines: string[]): TapDiagnostic["at"] | undefined => {
+const parseYamlAt = (
+  lines: readonly string[],
+): TapDiagnostic["at"] | undefined => {
   const atIndex = lines.findIndex((line) => /^(\s*)at:\s*$/.test(line));
   if (atIndex === -1) return;
 
   const atIndent = leadingWhitespaceLength(
     requireValue(lines[atIndex], "YAML at header"),
   );
-  const at: NonNullable<TapDiagnostic["at"]> = {};
-  for (const line of lines.slice(atIndex + 1)) {
-    if (line.trim() && leadingWhitespaceLength(line) <= atIndent) break;
-    const match = line.match(/^\s*(file|line|column):\s*(.*)$/);
-    if (!match) continue;
-    assignAtField(
-      at,
-      requireValue(match[1], "YAML at key"),
-      parseYamlScalar(requireValue(match[2], "YAML at value")),
-    );
-  }
-  return at;
+  const block = indentedBlockAfter(lines, atIndex, atIndent, () => true);
+  const fields = new Map(mapNotNullish(parseAtEntry)(block));
+  const column = fields.get("column");
+  const file = fields.get("file");
+  const line = fields.get("line");
+  return {
+    ...(column !== undefined ? { column: Number(column) } : {}),
+    ...(file !== undefined ? { file } : {}),
+    ...(line !== undefined ? { line: Number(line) } : {}),
+  };
 };
 
 const parseYamlTapDiagnostic = (text: string): TapDiagnostic | undefined => {
   const lines = text.split(/\r?\n/);
-  const diagnostic: TapDiagnostic = {};
-
   const message = parseYamlMessage(lines);
-  if (message !== undefined) diagnostic.message = message;
-
   const at = parseYamlAt(lines);
-  if (at !== undefined) diagnostic.at = at;
+  const diagnostic: TapDiagnostic = {
+    ...(message !== undefined ? { message } : {}),
+    ...(at !== undefined ? { at } : {}),
+  };
 
   return diagnostic.message || diagnostic.at ? diagnostic : undefined;
 };
 
-export const parseTapDiagnosticBlock = (lines: string[]): TapDiagnostic => {
+export const parseTapDiagnosticBlock = (
+  lines: readonly string[],
+): TapDiagnostic => {
   const text = stripCommonIndent(lines).trimEnd();
   const trimmed = text.trim();
   if (!trimmed) {

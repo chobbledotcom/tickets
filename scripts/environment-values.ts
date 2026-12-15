@@ -17,10 +17,12 @@ export const denoEnvironment: WritableEnvironment = Deno.env;
 
 export const processEnvironment: WritableEnvironment = {
   delete: (key) => {
+    // single-assignment-ignore: removes key from process environment
     delete process.env[key];
   },
   get: (key) => process.env[key],
   set: (key, value) => {
+    // single-assignment-ignore: writes key to process environment
     process.env[key] = value;
   },
 };
@@ -30,8 +32,13 @@ export const setEnvironmentValue = (
   key: string,
   value: string | undefined,
 ): void => {
-  if (value === undefined) environment.delete(key);
-  else environment.set(key, value);
+  if (value === undefined) {
+    // single-assignment-ignore: removes key from platform environment
+    environment.delete(key);
+  } else {
+    // single-assignment-ignore: writes key to platform environment
+    environment.set(key, value);
+  }
 };
 
 export const applyEnvironment = (

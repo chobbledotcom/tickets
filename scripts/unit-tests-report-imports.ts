@@ -112,15 +112,17 @@ export const resolveImportToSourceOrNull = (
   importMap: ImportMap,
   srcRoot: string,
 ): string | null => {
-  let best: { alias: string; target: string } | null = null;
-  for (const [alias, rawTarget] of Object.entries(importMap)) {
-    const target = rawTarget.replace(/^\.\//, "");
-    if (!target.startsWith(`${srcRoot}/`)) continue;
-    if (!aliasOwns(alias, spec)) continue;
-    if (best === null || alias.length > best.alias.length)
-      best = { alias, target };
-  }
-  if (best === null) return null;
+  const best = Object.entries(importMap)
+    .map(([alias, rawTarget]) => ({
+      alias,
+      target: rawTarget.replace(/^\.\//, ""),
+    }))
+    .filter(
+      ({ alias, target }) =>
+        target.startsWith(`${srcRoot}/`) && aliasOwns(alias, spec),
+    )
+    .toSorted((left, right) => right.alias.length - left.alias.length)[0];
+  if (best === undefined) return null;
   // Works for both alias kinds: an exact alias owns only `spec === alias`, so
   // its tail (`spec.slice(alias.length)`) is empty and this is just the target.
   return `${best.target}${spec.slice(best.alias.length)}`;
@@ -178,31 +180,30 @@ export const findMisplacedTests = (
     testable.map((path) => [path, mirrorPrefix(path, options)]),
   );
 
-  // A for-of with guard `continue`s (a form AGENTS.md sanctions alongside
-  // filter/map): the eligibility chain threads computed values —
-  // subjects → source → prefix — that a filter/map split would either recompute
-  // or funnel through a nullish-dropping map, which makes the guards'
-  // `null`-returns equivalent mutants. The loop keeps every guard individually
+  // A flatMap with guard early-returns threads computed values —
+  // subjects → source → prefix — without recomputing them or funnelling
+  // through a nullish-dropping map, keeping every guard individually
   // mutation-killable.
-  const misplaced: MisplacedTest[] = [];
-  for (const test of tests) {
-    if (hasExemptPrefix(test.path, options.exemptTestPrefixes)) continue;
+  const misplaced = tests.flatMap((test): MisplacedTest[] => {
+    if (hasExemptPrefix(test.path, options.exemptTestPrefixes)) return [];
     // Importing the app makes it an integration test, never a single-source
     // unit — directly, or through a helper that drives real pages.
-    if (test.imports.includes(appEntry) || test.loadsApp) continue;
+    if (test.imports.includes(appEntry) || test.loadsApp) return [];
     const subjects = test.imports.filter((path) => sourceSet.has(path));
-    if (subjects.length !== 1) continue;
+    if (subjects.length !== 1) return [];
     const source = subjects[0]!;
     const prefix = prefixOf.get(source)!;
     // Already sitting at (or inside) its source's mirror — nothing to move.
-    if (owningSourcePrefix(test.path, [prefix]) === prefix) continue;
-    misplaced.push({
-      basenameMatch: stem(test.path) === stem(source),
-      source,
-      suggestedPrefix: prefix,
-      test: test.path,
-    });
-  }
+    if (owningSourcePrefix(test.path, [prefix]) === prefix) return [];
+    return [
+      {
+        basenameMatch: stem(test.path) === stem(source),
+        source,
+        suggestedPrefix: prefix,
+        test: test.path,
+      },
+    ];
+  });
   return sort(byConfidence)(misplaced);
 };
 

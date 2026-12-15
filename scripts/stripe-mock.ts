@@ -8,12 +8,13 @@
  */
 
 import { join } from "node:path";
+import { iterateUntilAsync, lazyRef, once } from "#fp";
 import { errorMessage } from "#shared/error-message.ts";
 import { delay } from "#shared/now.ts";
-import { streamChunks } from "#shared/stream-chunks.ts";
 import { stripeMock } from "#shared/stripe/mock.ts";
 import { withFileLock } from "./lock-file.ts";
-import { stopProcess, stopProcessNow } from "./process.ts";
+import { raceWithDelay, stopProcess, stopProcessNow } from "./process.ts";
+import { readStream } from "./stream-lines.ts";
 import {
   binDirGuard,
   defaultStripeMockPaths,
@@ -73,13 +74,11 @@ export interface PortReservation {
 export const reserveAvailablePort = (): PortReservation => {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   const { port } = listener.addr as Deno.NetAddr;
-  let held = true;
   return {
     port,
-    release: () => {
-      if (held) listener.close();
-      held = false;
-    },
+    release: once(() => {
+      listener.close();
+    }),
   };
 };
 
@@ -108,22 +107,6 @@ const isStripeMockRunning = async (
   }
 };
 
-const raceWithDelay = async <T>(
-  first: Promise<T>,
-  delayMs: number,
-  delayedValue: () => T,
-): Promise<T> => {
-  let timeout: number | undefined;
-  const delayed = new Promise<T>((resolve) => {
-    timeout = setTimeout(() => resolve(delayedValue()), delayMs);
-  });
-  try {
-    return await Promise.race([first, delayed]);
-  } finally {
-    clearTimeout(timeout);
-  }
-};
-
 const confirmProcessStillRunning = (
   processExited: Promise<void>,
   delayMs: number,
@@ -142,21 +125,21 @@ const waitForOwnedStripeMock = async (
   delayMs: number,
   confirmDelayMs: number,
 ): Promise<boolean> => {
-  let exited = false;
+  const [hasExited, setExited] = lazyRef(() => false);
   const processExited = process.status.then(() => {
-    exited = true;
+    setExited(true);
   });
 
   // Counted on the clock that only goes forwards, so a system clock correction
   // mid-start cannot cut the wait short or stretch it.
   const giveUpAt = performance.now() + budgetMs;
   while (performance.now() < giveUpAt) {
-    if (exited) return false;
+    if (hasExited()) return false;
     if (await isStripeMockRunning(port)) {
       return await confirmProcessStillRunning(
         processExited,
         confirmDelayMs,
-        () => exited,
+        hasExited,
       );
     }
     await delay(delayMs);
@@ -237,14 +220,7 @@ const captureStreamText = (
   stream: ReadableStream<Uint8Array>,
 ): CapturedStreamText => ({
   close: () => stream.cancel(),
-  read: async () => {
-    const decoder = new TextDecoder();
-    let text = "";
-    for await (const chunk of streamChunks(stream)) {
-      text += decoder.decode(chunk, { stream: true });
-    }
-    return (text + decoder.decode()).trim();
-  },
+  read: async () => (await readStream(stream)).trim(),
 });
 
 /** Read a stopped mock's stderr with a bound. A process the kill never
@@ -254,13 +230,11 @@ const stoppedMockStderr = async (
   spawned: SpawnedStripeMock,
   timeoutMs: number,
 ): Promise<string> => {
-  const read = spawned.stderr();
-  let timer = 0;
-  const giveUp = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
-  });
-  const text = await Promise.race([read, giveUp]);
-  clearTimeout(timer);
+  const text = await raceWithDelay<string | null>(
+    spawned.stderr(),
+    timeoutMs,
+    () => null,
+  );
   if (text !== null) return text;
   // The pipe closes when the process holding it dies; forcing it closed is
   // not possible while the given-up read still holds the stream.
@@ -317,6 +291,19 @@ type StripeMockStartContext = {
   configuredPort: boolean;
 };
 
+const trySpawnStripeMock = (
+  paths: StripeMockPaths,
+  port: number,
+):
+  | { readonly ok: true; readonly spawned: SpawnedStripeMock }
+  | { readonly error: string; readonly ok: false } => {
+  try {
+    return { ok: true, spawned: spawnStripeMock(paths, port) };
+  } catch (error) {
+    return { error: errorMessage(error), ok: false };
+  }
+};
+
 const attemptStartStripeMock = async (
   ctx: StripeMockStartContext,
 ): Promise<StripeMockStartAttempt> => {
@@ -334,12 +321,9 @@ const attemptStartStripeMock = async (
   // A spawn the machine refuses counts as a failed try like any other, so it
   // retries and the thrown error names the refusal (a raw "Text file busy"
   // under load used to escape unwrapped).
-  let spawned: SpawnedStripeMock;
-  try {
-    spawned = spawnStripeMock(paths, port);
-  } catch (error) {
-    return { error: errorMessage(error), kind: "retry" };
-  }
+  const spawnResult = trySpawnStripeMock(paths, port);
+  if (!spawnResult.ok) return { error: spawnResult.error, kind: "retry" };
+  const { spawned } = spawnResult;
 
   const { stopTimeoutMs = STOP_TIMEOUT_MS } = options;
 
@@ -362,26 +346,36 @@ const attemptStartStripeMock = async (
   };
 };
 
-const startStripeMockProcess = async (
+const startStripeMockProcess = (
   ctx: StripeMockStartContext,
   startAttempts: number,
-): Promise<RunningStripeMock> => {
-  let lastStartupError = "";
-
-  for (let attempt = 0; attempt < startAttempts; attempt++) {
-    const result = await attemptStartStripeMock(ctx);
-    if (result.kind === "running") return result.mock;
-    // Keep the first meaningful stderr: a later retry can return an empty error
-    // that would otherwise clobber the useful failure context.
-    if (result.error) lastStartupError = result.error;
-  }
-
-  throw new Error(
-    lastStartupError
-      ? `${STRIPE_MOCK_FAILED_TO_START}: ${lastStartupError}`
-      : STRIPE_MOCK_FAILED_TO_START,
+): Promise<RunningStripeMock> =>
+  iterateUntilAsync<
+    { attempt: number; lastStartupError: string },
+    RunningStripeMock
+  >(
+    { attempt: 0, lastStartupError: "" },
+    async ({ attempt, lastStartupError }) => {
+      if (attempt >= startAttempts) {
+        throw new Error(
+          lastStartupError
+            ? `${STRIPE_MOCK_FAILED_TO_START}: ${lastStartupError}`
+            : STRIPE_MOCK_FAILED_TO_START,
+        );
+      }
+      const result = await attemptStartStripeMock(ctx);
+      if (result.kind === "running") return { done: true, value: result.mock };
+      // Keep the last meaningful stderr: a later retry can return an empty error
+      // that would otherwise clobber the useful failure context.
+      return {
+        done: false,
+        next: {
+          attempt: attempt + 1,
+          lastStartupError: result.error || lastStartupError,
+        },
+      };
+    },
   );
-};
 
 export const startStripeMock = async (
   options: StartStripeMockOptions = {},

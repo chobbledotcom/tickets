@@ -1,4 +1,5 @@
 import type { Node } from "npm:oxc-parser@0.132.0";
+import { mapNotNullish } from "#fp";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 
@@ -23,13 +24,9 @@ const MAX_SIGNATURE_LINES = 24;
 
 const declarationNames = (node: Node): string[] => {
   if (node.type === "VariableDeclaration") {
-    const names: string[] = [];
-    for (const declaration of node.declarations) {
-      if (declaration.id.type === "Identifier") {
-        names.push(declaration.id.name);
-      }
-    }
-    return names;
+    return mapNotNullish((declaration: (typeof node.declarations)[number]) =>
+      declaration.id.type === "Identifier" ? declaration.id.name : null,
+    )(node.declarations);
   }
   if (
     node.type === "FunctionDeclaration" ||
@@ -44,26 +41,18 @@ const declarationNames = (node: Node): string[] => {
   return [];
 };
 
-const addDeclaration = (
-  declarations: Map<string, Declaration>,
+const declarationEntries = (
   node: Node,
   start: number,
   end: number,
-): void => {
-  for (const name of declarationNames(node)) {
-    if (declarations.has(name)) {
-      throw new Error(`The source declares ${name} more than once.`);
-    }
-    declarations.set(name, { end, node, start });
-  }
-};
+): (readonly [string, Declaration])[] =>
+  declarationNames(node).map((name) => [name, { end, node, start }]);
 
 /** The start of a block comment that sits directly above a declaration. */
 const docStart = (content: string, start: number): number => {
-  let cursor = start;
-  while (cursor > 0 && /\s/.test(content[cursor - 1]!)) cursor--;
-  if (!content.slice(0, cursor).endsWith("*/")) return start;
-  return content.lastIndexOf("/*", cursor - 2);
+  const before = content.slice(0, start).trimEnd();
+  if (!before.endsWith("*/")) return start;
+  return before.lastIndexOf("/*");
 };
 
 const arrowCut = (
@@ -77,33 +66,44 @@ const arrowCut = (
   };
 };
 
-/** The visible part of a declaration. A long body is clipped, but its
- *  fingerprint still covers every character. */
-const signatureOf = (content: string, declaration: Declaration): string => {
+const signatureClip = (
+  declaration: Declaration,
+): { readonly cut: number; readonly suffix: string } => {
   const { node } = declaration;
-  let cut = declaration.end;
-  let suffix = "";
   const body =
     node.type === "FunctionDeclaration" && node.body !== null
       ? node.body
       : node.type === "ClassDeclaration"
         ? node.body
         : null;
-  if (body !== null) {
-    cut = body.start;
-    suffix = " { ... }";
-  } else if (node.type === "VariableDeclaration") {
+  if (body !== null) return { cut: body.start, suffix: " { ... }" };
+  if (node.type === "VariableDeclaration") {
     const arrow = arrowCut(node);
-    if (arrow !== null) {
-      cut = arrow.cut;
-      suffix = arrow.suffix;
-    }
+    if (arrow !== null) return arrow;
   }
+  return { cut: declaration.end, suffix: "" };
+};
+
+/** The visible part of a declaration. A long body is clipped, but its
+ *  fingerprint still covers every character. */
+const signatureOf = (content: string, declaration: Declaration): string => {
+  const { cut, suffix } = signatureClip(declaration);
   const visible = content.slice(declaration.start, cut).trimEnd();
   const text = `${visible}${suffix}`;
   const lines = text.split("\n");
   if (lines.length <= MAX_SIGNATURE_LINES) return text;
   return `${lines.slice(0, MAX_SIGNATURE_LINES).join("\n")}\n// ...`;
+};
+
+const buildDeclarationMap = (
+  entries: readonly (readonly [string, Declaration])[],
+): ReadonlyMap<string, Declaration> => {
+  const grouped = Map.groupBy(entries, ([name]) => name);
+  const duplicate = [...grouped].find(([, items]) => items.length > 1);
+  if (duplicate !== undefined) {
+    throw new Error(`The source declares ${duplicate[0]} more than once.`);
+  }
+  return new Map(entries);
 };
 
 /** Read one top-level declaration, with the doc comment directly above it.
@@ -115,12 +115,11 @@ export const readSourceDefinition = (
   detail: "signature" | "declaration" = "signature",
 ): SourceDefinition => {
   const program = parseProgram(path, content);
-  const declarations = new Map<string, Declaration>();
-  const aliases = new Map<string, string>();
-  const context = { aliases, declarations };
-  for (const statement of program.body) {
-    readStatement(context, statement);
-  }
+  const parts = program.body.map(statementParts);
+  const declarations = buildDeclarationMap(
+    parts.flatMap((part) => part.declarations),
+  );
+  const aliases = new Map(parts.flatMap((part) => part.aliases));
   const alias = aliases.get(symbol);
   const found = declarations.get(alias ?? symbol);
   if (found === undefined) {
@@ -143,67 +142,62 @@ const exportedName = (node: {
   readonly value?: string;
 }): string => (node.type === "Identifier" ? node.name! : String(node.value));
 
-type ReadContext = {
-  readonly declarations: Map<string, Declaration>;
-  readonly aliases: Map<string, string>;
+type StatementParts = {
+  readonly aliases: readonly (readonly [string, string])[];
+  readonly declarations: readonly (readonly [string, Declaration])[];
 };
 
-const addExportedDeclaration = (
-  declarations: Map<string, Declaration>,
-  statement: ParsedStatement,
-  declaration: Node,
-): void => {
-  addDeclaration(declarations, declaration, statement.start, statement.end);
-};
+const namedExportParts = (statement: NamedExport): StatementParts => ({
+  aliases:
+    statement.source === null
+      ? statement.specifiers.map(
+          (specifier) =>
+            [
+              exportedName(specifier.exported),
+              exportedName(specifier.local),
+            ] as const,
+        )
+      : [],
+  declarations:
+    statement.declaration === null
+      ? []
+      : declarationEntries(
+          statement.declaration,
+          statement.start,
+          statement.end,
+        ),
+});
 
-const readNamedExport = (
-  context: ReadContext,
-  statement: NamedExport,
-): void => {
-  if (statement.declaration !== null) {
-    addExportedDeclaration(
-      context.declarations,
-      statement,
-      statement.declaration,
-    );
-  }
-  for (const specifier of statement.specifiers) {
-    if (statement.source !== null) continue;
-    context.aliases.set(
-      exportedName(specifier.exported),
-      exportedName(specifier.local),
-    );
-  }
-};
-
-const readDefaultExport = (
-  declarations: Map<string, Declaration>,
+const defaultExportParts = (
   statement: Extract<ParsedStatement, { type: "ExportDefaultDeclaration" }>,
-): void => {
-  addExportedDeclaration(declarations, statement, statement.declaration);
-  declarations.set("default", {
-    end: statement.end,
-    node: statement.declaration,
-    start: statement.start,
-  });
-};
+): StatementParts => ({
+  aliases: [],
+  declarations: [
+    ...declarationEntries(
+      statement.declaration,
+      statement.start,
+      statement.end,
+    ),
+    [
+      "default",
+      {
+        end: statement.end,
+        node: statement.declaration,
+        start: statement.start,
+      },
+    ],
+  ],
+});
 
-const readStatement = (
-  context: ReadContext,
-  statement: ParsedStatement,
-): void => {
+const statementParts = (statement: ParsedStatement): StatementParts => {
   if (statement.type === "ExportNamedDeclaration") {
-    readNamedExport(context, statement);
-    return;
+    return namedExportParts(statement);
   }
   if (statement.type === "ExportDefaultDeclaration") {
-    readDefaultExport(context.declarations, statement);
-    return;
+    return defaultExportParts(statement);
   }
-  addDeclaration(
-    context.declarations,
-    statement,
-    statement.start,
-    statement.end,
-  );
+  return {
+    aliases: [],
+    declarations: declarationEntries(statement, statement.start, statement.end),
+  };
 };

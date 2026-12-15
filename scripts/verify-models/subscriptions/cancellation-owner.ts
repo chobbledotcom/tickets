@@ -2,7 +2,7 @@
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull, statusWrite } from "#db/subscriptions.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import type {
   CancellationFacts,
   CancellationFault,
@@ -53,9 +53,10 @@ const ownerCase = (
 const ownerReadback = async (
   sample: OwnerCase,
   snapshot: OwnerSnapshot,
-  probe: OwnerProbe,
+  probeCell: OwnerProbe,
   result: OwnerAttemptResult,
 ): Promise<CancellationFacts["owners"][number]> => {
+  const probe = probeCell.get();
   const { row, before, storedId } = snapshot;
   const { observed, invoicesRead } = probe;
   const { answer, threw } = result;
@@ -154,11 +155,12 @@ const OWNER_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 };
 /* jscpd:ignore-end */
 
-const cleanOwnerFacts = once(async (): Promise<CancellationFacts["owners"]> => {
-  const facts: CancellationFacts["owners"] = [];
-  for (const sample of OWNER_CASES) facts.push(await ownerCase(sample, "none"));
-  return facts;
-});
+const cleanOwnerFacts = once(
+  (): Promise<CancellationFacts["owners"]> =>
+    mapSequential((sample: OwnerCase) => ownerCase(sample, "none"))(
+      OWNER_CASES,
+    ),
+);
 
 /* jscpd:ignore-start -- per-owner fault-injection lookup matching cancellation-checkout */
 export const ownerFacts = async (
@@ -240,22 +242,22 @@ const guardedWrite = async ({
   };
 };
 
+const GUARD_CASES = lives
+  .flatMap((snapshot) =>
+    statuses.flatMap((before) =>
+      statuses.map((target) => ({ before, snapshot, target })),
+    ),
+  )
+  .map((entry, index) => ({ ...entry, id: index + 1 }));
+
 const runGuardedWriteFacts = (
   fault: CancellationFault,
 ): Promise<CancellationFacts["writes"]> =>
-  withSubscriptionDb(async () => {
-    const facts: CancellationFacts["writes"] = [];
-    let id = 0;
-    for (const snapshot of lives)
-      for (const before of statuses)
-        for (const target of statuses) {
-          id++;
-          facts.push(
-            await guardedWrite({ before, fault, id, snapshot, target }),
-          );
-        }
-    return facts;
-  });
+  withSubscriptionDb(() =>
+    mapSequential((entry: (typeof GUARD_CASES)[number]) =>
+      guardedWrite({ ...entry, fault }),
+    )(GUARD_CASES),
+  );
 
 const cleanWriteFacts = once(() => runGuardedWriteFacts("none"));
 

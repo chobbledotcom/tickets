@@ -52,13 +52,13 @@ const unescapeXml = (value: string): string =>
     .replaceAll("&amp;", "&");
 /* jscpd:ignore-end */
 
-const parseAttrs = (attrs: string): Record<string, string> => {
-  const map: Record<string, string> = {};
-  for (const match of attrs.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) {
-    map[match[1]!] = unescapeXml(match[2]!);
-  }
-  return map;
-};
+const parseAttrs = (attrs: string): Record<string, string> =>
+  Object.fromEntries(
+    Array.from(attrs.matchAll(/(\w+)\s*=\s*"([^"]*)"/g), (match) => [
+      match[1]!,
+      unescapeXml(match[2]!),
+    ]),
+  );
 
 const toDurationMs = (time: string | undefined): number | undefined => {
   if (time === undefined) return;

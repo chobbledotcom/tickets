@@ -199,34 +199,36 @@ export const observePlans = async (
     example,
     observed,
   );
-  const facts: CheckoutFacts["plans"] = [];
-  const universe: string[] = [];
-  for (const stage of ["stored", "edited"] as const) {
-    if (stage === "edited") {
-      await executeBatch([
-        update(tables.listings, {
-          recurringInterval: "week",
-          recurringPrice: 9999,
-        }).where({ id: example.start.listingId }),
-      ]);
-      await settings.update.tax({
-        mode: "add_to_total",
-        rateBasisPoints: 5000,
-      });
-      await boundary.stored?.();
-    }
-    universe.push(
-      ...expected.map((row) => `${example.scenario}-${stage}-${row.booking}`),
-    );
-    facts.push(
-      ...(await readPlanBookings(
-        expected,
-        attendee,
-        other,
-        example.scenario,
-        stage,
-      )),
-    );
-  }
-  return { facts, universe };
+  const stages = ["stored", "edited"] as const;
+  const stored = await readPlanBookings(
+    expected,
+    attendee,
+    other,
+    example.scenario,
+    "stored",
+  );
+  await executeBatch([
+    update(tables.listings, {
+      recurringInterval: "week",
+      recurringPrice: 9999,
+    }).where({ id: example.start.listingId }),
+  ]);
+  await settings.update.tax({
+    mode: "add_to_total",
+    rateBasisPoints: 5000,
+  });
+  await boundary.stored?.();
+  const edited = await readPlanBookings(
+    expected,
+    attendee,
+    other,
+    example.scenario,
+    "edited",
+  );
+  return {
+    facts: [...stored, ...edited],
+    universe: stages.flatMap((stage) =>
+      expected.map((row) => `${example.scenario}-${stage}-${row.booking}`),
+    ),
+  };
 };

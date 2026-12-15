@@ -109,15 +109,12 @@ const topLevelArgs = (code: string, blank: string, open: number): string[] => {
     start: open + 1,
     stopWhenClosed: true,
   });
-  let start = open + 1;
-  const args = commas.map((comma) => {
-    const piece = code.slice(start, comma).trim();
-    start = comma + 1;
-    return piece;
-  });
-  const last = code.slice(start, end).trim();
-  if (last !== "") args.push(last);
-  return args;
+  const starts = [open + 1, ...commas.map((comma) => comma + 1)];
+  const args = commas.map((comma, index) =>
+    code.slice(starts[index], comma).trim(),
+  );
+  const last = code.slice(starts[commas.length], end).trim();
+  return last === "" ? args : [...args, last];
 };
 
 /** Replacement text for each named escape. Identity escapes (`\'`, `\"`,
@@ -316,21 +313,20 @@ export const findLabelIssues = (
   const blank = blankSpans(source, true);
   const lineOf: LineOf = (index) => source.slice(0, index).split("\n").length;
 
-  const issues: LabelIssue[] = [];
-  for (const [method, how] of Object.entries(LABEL_CALLS)) {
+  const callIssues = Object.entries(LABEL_CALLS).flatMap(([method, how]) => {
     const call = new RegExp(
       how.form === "free"
         ? `(?<![.\\w$])${method}\\s*\\(`
         : `\\.${method}\\s*\\(`,
       "g",
     );
-    for (const match of code.matchAll(call)) {
-      issues.push(
-        ...callSiteIssues(code, blank, method, how, match, catalog, lineOf),
-      );
-    }
-  }
-  issues.push(...keyIssues(code, [...lexicalSpans(source)], catalog, lineOf));
+    return [...code.matchAll(call)].flatMap((match) =>
+      callSiteIssues(code, blank, method, how, match, catalog, lineOf),
+    );
+  });
 
-  return issues.sort(byLine);
+  return [
+    ...callIssues,
+    ...keyIssues(code, [...lexicalSpans(source)], catalog, lineOf),
+  ].toSorted(byLine);
 };

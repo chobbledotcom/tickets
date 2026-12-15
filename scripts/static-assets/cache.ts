@@ -194,7 +194,7 @@ export const writeStaticAssetManifest = async (
   build: CompletedStaticAssetBuild,
   path = STATIC_ASSET_MANIFEST_PATH,
 ): Promise<void> => {
-  const paths = unique([...build.inputs, ...build.outputs].sort());
+  const paths = unique([...build.inputs, ...build.outputs].toSorted());
   const tracked = await Promise.all(paths.map(trackFile));
   const files = tracked.filter((file): file is TrackedFile => file !== null);
   const missing = notCoveredBy(

@@ -28,6 +28,7 @@ export const startWithFailureCleanup = async <T>(
 ): Promise<T> => {
   const cleanups: CleanupTask[] = [];
   const cleanup: StartupCleanup = {
+    // single-assignment-ignore: prepends cleanup task for LIFO shutdown
     add: (task) => cleanups.unshift(task),
     run: () => runCleanups(cleanups),
   };
@@ -38,22 +39,26 @@ export const startWithFailureCleanup = async <T>(
   }
 };
 
+const checkHealthy = async (
+  request: () => Promise<Response>,
+): Promise<boolean> => {
+  try {
+    const response = await request();
+    const healthy = response.ok;
+    await response.body?.cancel();
+    return healthy;
+  } catch {
+    return false;
+  }
+};
+
 export const waitForHealthy = async (
   request: () => Promise<Response>,
   wait: () => Promise<void>,
   beforeDeadline: () => boolean,
 ): Promise<boolean> => {
   while (beforeDeadline()) {
-    let response: Response;
-    try {
-      response = await request();
-    } catch {
-      await wait();
-      continue;
-    }
-    const healthy = response.ok;
-    await response.body?.cancel();
-    if (healthy) return true;
+    if (await checkHealthy(request)) return true;
     await wait();
   }
   return false;

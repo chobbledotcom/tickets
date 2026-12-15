@@ -1,6 +1,6 @@
 /** Shared state helpers for fresh-process cold-start benchmarks. */
 
-import { requiredMapValue } from "#fp";
+import { mapSequential, range, requiredMapValue } from "#fp";
 import type { SitePage } from "#types";
 
 export const BENCHMARK_REGULAR_GROUPS = 12;
@@ -131,12 +131,10 @@ export type BenchmarkCatalogueIds = {
 export const seedBenchmarkCatalogue =
   async (): Promise<BenchmarkCatalogueIds> => {
     const { addGroupWithListing } = await import("./catalogue.ts");
-    const groupIds = new Map<number, number>();
-    const listingIds = new Map<number, number>();
     const addNumbered = async (
       number: number,
       isPackage: boolean,
-    ): Promise<void> => {
+    ): Promise<{ groupId: number; listingId: number; number: number }> => {
       const kind = isPackage ? "package" : "group";
       const added = await addGroupWithListing({
         groupName: benchmarkGroupName(number, isPackage),
@@ -145,17 +143,25 @@ export const seedBenchmarkCatalogue =
         listingName: benchmarkListingName(number),
         listingSlug: `benchmark-listing-${number}`,
       });
-      groupIds.set(number, added.groupId);
-      listingIds.set(number, added.listingId);
+      return { ...added, number };
     };
 
-    for (let number = 1; number <= BENCHMARK_REGULAR_GROUPS; number++) {
-      await addNumbered(number, false);
-    }
-    for (let number = 1; number <= BENCHMARK_PACKAGE_GROUPS; number++) {
-      await addNumbered(BENCHMARK_REGULAR_GROUPS + number, true);
-    }
-    return { groupIds, listingIds };
+    const specs: ReadonlyArray<readonly [number, boolean]> = [
+      ...range(1, BENCHMARK_REGULAR_GROUPS + 1).map(
+        (number) => [number, false] as const,
+      ),
+      ...range(1, BENCHMARK_PACKAGE_GROUPS + 1).map(
+        (number) => [BENCHMARK_REGULAR_GROUPS + number, true] as const,
+      ),
+    ];
+    const added = await mapSequential(
+      ([number, isPackage]: readonly [number, boolean]) =>
+        addNumbered(number, isPackage),
+    )(specs);
+    return {
+      groupIds: new Map(added.map((item) => [item.number, item.groupId])),
+      listingIds: new Map(added.map((item) => [item.number, item.listingId])),
+    };
   };
 
 /** Seed the site-page tree the booking-nav scenario reads: a root page

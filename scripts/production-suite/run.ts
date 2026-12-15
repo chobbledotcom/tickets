@@ -29,6 +29,7 @@
  * release-blocking place.
  */
 
+import { mapSequential } from "#fp";
 import { captureOutput } from "#scripts/process.ts";
 import { runBundleSmoke } from "#scripts/production-suite/bundle-smoke.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -102,21 +103,22 @@ const legs: Leg[] = [
   { name: "security scan (deno audit)", run: auditLeg },
 ];
 
-const main = async (): Promise<void> => {
-  const failures: string[] = [];
+const runLeg = async (leg: Leg): Promise<string[]> => {
+  console.log(`\n=== production suite: ${leg.name} ===`);
+  try {
+    await leg.run();
+    console.log(`--- ${leg.name}: PASS`);
+    return [];
+  } catch (error) {
+    console.error(`--- ${leg.name}: FAIL`, error);
+    return [leg.name];
+  }
+};
 
-  await withTestHarness(async () => {
-    for (const leg of legs) {
-      console.log(`\n=== production suite: ${leg.name} ===`);
-      try {
-        await leg.run();
-        console.log(`--- ${leg.name}: PASS`);
-      } catch (error) {
-        failures.push(leg.name);
-        console.error(`--- ${leg.name}: FAIL`, error);
-      }
-    }
-  });
+const main = async (): Promise<void> => {
+  const failures = await withTestHarness(async () =>
+    (await mapSequential(runLeg)(legs)).flat(),
+  );
 
   if (failures.length > 0) {
     console.error(`\nproduction suite FAILED: ${failures.join(", ")}`);

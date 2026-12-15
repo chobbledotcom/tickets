@@ -65,26 +65,33 @@ export const captureStdoutOrThrow = async (
 export const removeTree = (path: string): Promise<void> =>
   Deno.remove(path, { recursive: true });
 
-const beforeTimeout = async (
-  status: Promise<unknown>,
-  timeoutMs: number,
-): Promise<boolean> => {
-  let timeout = 0;
-  const delayed = new Promise<boolean>((resolve) => {
-    timeout = setTimeout(() => resolve(false), timeoutMs);
-  });
+/** Resolve with `first` if it settles within `delayMs`, else `delayedValue()`. */
+export const raceWithDelay = async <T>(
+  first: Promise<T>,
+  delayMs: number,
+  delayedValue: () => T,
+): Promise<T> => {
+  const delayed = Promise.withResolvers<T>();
+  const timeout = setTimeout(() => delayed.resolve(delayedValue()), delayMs);
   try {
-    return await Promise.race([
-      status.then(
-        () => true,
-        () => true,
-      ),
-      delayed,
-    ]);
+    return await Promise.race([first, delayed.promise]);
   } finally {
     clearTimeout(timeout);
   }
 };
+
+const beforeTimeout = (
+  status: Promise<unknown>,
+  timeoutMs: number,
+): Promise<boolean> =>
+  raceWithDelay(
+    status.then(
+      () => true,
+      () => true,
+    ),
+    timeoutMs,
+    () => false,
+  );
 
 export const stopProcessNow = (process: Deno.ChildProcess): void => {
   try {

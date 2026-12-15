@@ -52,6 +52,7 @@
  * `scripts/precommit-mutation.ts` wires in the real implementations.
  */
 
+import { compact, mapSequential, range } from "#fp";
 import { selectMutationTests } from "#scripts/mutation/test-map.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
 import { nonBlankLines } from "#shared/split.ts";
@@ -107,14 +108,13 @@ export const partitionChanged = (paths: string[]): ChangedFiles => ({
  * would leave a different width behind and read as a code change.
  */
 export const codeShape = (content: string): string => {
-  const kept: string[] = [];
-  let at = 0;
-  for (const span of commentSpans(content)) {
-    kept.push(content.slice(at, span.start));
-    at = span.end;
-  }
-  kept.push(content.slice(at));
-  return kept
+  const cuts = [
+    0,
+    ...[...commentSpans(content)].flatMap((span) => [span.start, span.end]),
+    content.length,
+  ];
+  return range(0, cuts.length / 2)
+    .map((index) => content.slice(cuts[index * 2], cuts[index * 2 + 1]))
     .join("")
     .split("\n")
     .map((line) => line.trimEnd())
@@ -130,20 +130,19 @@ const withCodeChanges = async (
   run: RunCommand,
   base: string,
   sources: string[],
-): Promise<string[]> => {
-  const changed: string[] = [];
-  for (const path of sources) {
-    const before = await run(["git", "show", `${base}:${path}`]);
-    const after = await run(["git", "show", `HEAD:${path}`]);
-    // A file either revision cannot show (added, or renamed into place) has no
-    // pair to compare, so it counts as changed.
-    const comparable = before.success && after.success;
-    if (!comparable || codeShape(before.stdout) !== codeShape(after.stdout)) {
-      changed.push(path);
-    }
-  }
-  return changed;
-};
+): Promise<string[]> =>
+  (
+    await mapSequential(async (path: string): Promise<string[]> => {
+      const before = await run(["git", "show", `${base}:${path}`]);
+      const after = await run(["git", "show", `HEAD:${path}`]);
+      // A file either revision cannot show (added, or renamed into place) has no
+      // pair to compare, so it counts as changed.
+      const comparable = before.success && after.success;
+      return !comparable || codeShape(before.stdout) !== codeShape(after.stdout)
+        ? [path]
+        : [];
+    })(sources)
+  ).flat();
 
 /** The base ref to diff against: the integration branch — `origin/main`, then a
  *  local `main`. The first that resolves to a commit wins; null when neither
@@ -204,12 +203,11 @@ const sourcesOfDeletedTests = async (
       `git diff --diff-filter=D ${base}...HEAD failed: ${result.stderr.trim()}`,
     );
   }
-  const found: string[] = [];
-  for (const test of partitionChanged(nonBlankLines(result.stdout)).tests) {
-    const source = await mirroredSourceOrNull(run, test);
-    if (source !== null) found.push(source);
-  }
-  return found;
+  return compact(
+    await mapSequential((test: string) => mirroredSourceOrNull(run, test))(
+      partitionChanged(nonBlankLines(result.stdout)).tests,
+    ),
+  );
 };
 
 /**

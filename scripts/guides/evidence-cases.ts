@@ -14,22 +14,23 @@ export const guideEvidenceDeclarations = (
   const byId = new Map(
     declarations.map((declaration) => [declaration.id, declaration]),
   );
-  const caseIds = new Set<string>();
-  for (const storyboard of storyboards) {
-    for (const { captureId, caseId } of storyboardEvidence(storyboard)) {
-      const declaration = byId.get(captureId);
-      if (declaration === undefined) {
-        throw new Error(
-          `Guide ${storyboard.slug} names the evidence capture ${captureId}, which does not exist.`,
-        );
-      }
-      if (declaration.caseId !== caseId) {
-        throw new Error(
-          `Guide ${storyboard.slug} names the evidence capture ${captureId} for ${caseId}, but it belongs to ${declaration.caseId}.`,
-        );
-      }
-      caseIds.add(declaration.caseId);
-    }
-  }
+  const caseIds = new Set(
+    storyboards.flatMap((storyboard) =>
+      storyboardEvidence(storyboard).map(({ captureId, caseId }) => {
+        const declaration = byId.get(captureId);
+        if (declaration === undefined) {
+          throw new Error(
+            `Guide ${storyboard.slug} names the evidence capture ${captureId}, which does not exist.`,
+          );
+        }
+        if (declaration.caseId !== caseId) {
+          throw new Error(
+            `Guide ${storyboard.slug} names the evidence capture ${captureId} for ${caseId}, but it belongs to ${declaration.caseId}.`,
+          );
+        }
+        return declaration.caseId;
+      }),
+    ),
+  );
   return declarations.filter((declaration) => caseIds.has(declaration.caseId));
 };

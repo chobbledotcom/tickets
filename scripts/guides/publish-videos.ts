@@ -10,6 +10,7 @@
  * recorder, and the tests supply a fake.
  */
 
+import { mapSequential } from "#fp";
 import {
   type CdnObject,
   publicUrlFor,
@@ -101,74 +102,80 @@ const currentPointerObject = (
   path: guideCurrentPointerPath(slug),
 });
 
+const publishOneVideo = async (
+  config: StaticCdnConfig,
+  options: PublishVideosOptions,
+  slug: string,
+): Promise<[string, { video: string }]> => {
+  const { anchors, fetcher, render } = options;
+  const slugAnchors = anchors[slug];
+  if (slugAnchors === undefined) {
+    throw new Error(
+      `No screenshot anchors for ${slug}. Run "deno task specs:evidence" first.`,
+    );
+  }
+  const storyboard = JSON.stringify(
+    parseGuideStoryboard(guideStoryboard(slug)),
+  );
+  const storyboardHash = await guideStoryboardHash({
+    slug,
+    storyboard,
+  });
+  const inputsHash = await guideVideoInputsHash({
+    anchors: slugAnchors,
+    slug,
+    storyboard,
+  });
+  const existing = await existingVideoPath(config, fetcher, slug, inputsHash);
+  if (existing !== null) {
+    console.log(`${slug}: footage unchanged, reusing ${existing}`);
+    const current = await currentVideoFor(config, fetcher, {
+      slug,
+      storyboard,
+    });
+    if (current === null) {
+      await publishCdnObjects(
+        config,
+        [currentPointerObject(slug, storyboardHash, existing)],
+        fetcher,
+      );
+    }
+    return [slug, { video: publicUrlFor(config, existing) }];
+  }
+  const bytes = await render(slug);
+  const objectPath = guideVideoObjectPath(slug, await sha256Hex(bytes));
+  const pointerPath = guideVideoPointerPath(slug, inputsHash);
+  const objects: CdnObject[] = [
+    { bytes, contentType: MP4, path: objectPath },
+    {
+      bytes: new TextEncoder().encode(
+        `${JSON.stringify(
+          {
+            inputs: inputsHash,
+            schemaVersion: POINTER_SCHEMA_VERSION,
+            video: objectPath,
+          },
+          null,
+          2,
+        )}\n`,
+      ),
+      contentType: JSON_CONTENT_TYPE,
+      path: pointerPath,
+    },
+    currentPointerObject(slug, storyboardHash, objectPath),
+  ];
+  await publishCdnObjects(config, objects, fetcher);
+  console.log(`${slug}: uploaded ${objectPath}`);
+  return [slug, { video: publicUrlFor(config, objectPath) }];
+};
+
 export const publishVideos = async (
   config: StaticCdnConfig,
   options: PublishVideosOptions,
 ): Promise<PublishedGuideVideos> => {
   const slugs = options.slug === undefined ? GUIDE_SLUGS : [options.slug];
-  const { anchors, fetcher, render } = options;
-  const videos: Record<string, { video: string }> = {};
-  for (const slug of slugs) {
-    const slugAnchors = anchors[slug];
-    if (slugAnchors === undefined) {
-      throw new Error(
-        `No screenshot anchors for ${slug}. Run "deno task specs:evidence" first.`,
-      );
-    }
-    const storyboard = JSON.stringify(
-      parseGuideStoryboard(guideStoryboard(slug)),
-    );
-    const storyboardHash = await guideStoryboardHash({
-      slug,
-      storyboard,
-    });
-    const inputsHash = await guideVideoInputsHash({
-      anchors: slugAnchors,
-      slug,
-      storyboard,
-    });
-    const existing = await existingVideoPath(config, fetcher, slug, inputsHash);
-    if (existing !== null) {
-      console.log(`${slug}: footage unchanged, reusing ${existing}`);
-      const current = await currentVideoFor(config, fetcher, {
-        slug,
-        storyboard,
-      });
-      if (current === null) {
-        await publishCdnObjects(
-          config,
-          [currentPointerObject(slug, storyboardHash, existing)],
-          fetcher,
-        );
-      }
-      videos[slug] = { video: publicUrlFor(config, existing) };
-      continue;
-    }
-    const bytes = await render(slug);
-    const objectPath = guideVideoObjectPath(slug, await sha256Hex(bytes));
-    const pointerPath = guideVideoPointerPath(slug, inputsHash);
-    const objects: CdnObject[] = [
-      { bytes, contentType: MP4, path: objectPath },
-      {
-        bytes: new TextEncoder().encode(
-          `${JSON.stringify(
-            {
-              inputs: inputsHash,
-              schemaVersion: POINTER_SCHEMA_VERSION,
-              video: objectPath,
-            },
-            null,
-            2,
-          )}\n`,
-        ),
-        contentType: JSON_CONTENT_TYPE,
-        path: pointerPath,
-      },
-      currentPointerObject(slug, storyboardHash, objectPath),
-    ];
-    await publishCdnObjects(config, objects, fetcher);
-    console.log(`${slug}: uploaded ${objectPath}`);
-    videos[slug] = { video: publicUrlFor(config, objectPath) };
-  }
-  return { slugs, videos };
+  const entries = await mapSequential((slug: string) =>
+    publishOneVideo(config, options, slug),
+  )(slugs);
+  return { slugs, videos: Object.fromEntries(entries) };
 };

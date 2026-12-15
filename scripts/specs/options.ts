@@ -1,3 +1,4 @@
+import { iterateUntil } from "#fp";
 import { splitFlagValues } from "#scripts/flag-values.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
@@ -69,27 +70,60 @@ export const parseSpecArgs = (args: string[]): SpecCliOptions => {
   return { paths: rest, ...(tags === undefined ? {} : { tags }) };
 };
 
-export const focusedTargets = (args: string[]): FocusedTargets => {
-  const specPaths: string[] = [];
-  const testArgs: string[] = [];
-  let tags: string | undefined;
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index]!;
-    if (arg === "--tags") {
-      tags = tagExpression(args[++index]);
-      continue;
-    }
-    const directCount = directArgumentCount(args, index);
-    if (directCount > 0) {
-      testArgs.push(...args.slice(index, index + directCount));
-      index += directCount - 1;
-      continue;
-    }
-    if (isFeaturePath(arg) || isSpecPath(arg)) {
-      specPaths.push(arg);
-      continue;
-    }
-    testArgs.push(arg);
+interface TargetScanState {
+  index: number;
+  specPaths: string[];
+  tags: string | undefined;
+  testArgs: string[];
+}
+
+const nextTargetState = (
+  args: string[],
+  state: TargetScanState,
+): TargetScanState => {
+  const { index, specPaths, testArgs } = state;
+  const arg = args[index]!;
+  if (arg === "--tags") {
+    return {
+      ...state,
+      index: index + 2,
+      tags: tagExpression(args[index + 1]),
+    };
   }
-  return { specPaths, testArgs, ...(tags === undefined ? {} : { tags }) };
+  const directCount = directArgumentCount(args, index);
+  if (directCount > 0) {
+    return {
+      ...state,
+      index: index + directCount,
+      testArgs: [...testArgs, ...args.slice(index, index + directCount)],
+    };
+  }
+  if (isFeaturePath(arg) || isSpecPath(arg)) {
+    return {
+      ...state,
+      index: index + 1,
+      specPaths: [...specPaths, arg],
+    };
+  }
+  return {
+    ...state,
+    index: index + 1,
+    testArgs: [...testArgs, arg],
+  };
 };
+
+export const focusedTargets = (args: string[]): FocusedTargets =>
+  iterateUntil<TargetScanState, FocusedTargets>(
+    { index: 0, specPaths: [], tags: undefined, testArgs: [] },
+    (state) =>
+      state.index >= args.length
+        ? {
+            done: true,
+            value: {
+              specPaths: state.specPaths,
+              testArgs: state.testArgs,
+              ...(state.tags === undefined ? {} : { tags: state.tags }),
+            },
+          }
+        : { done: false, next: nextTargetState(args, state) },
+  );

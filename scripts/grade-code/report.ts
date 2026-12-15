@@ -69,6 +69,11 @@ const letterFor = (score: number): string =>
           ? "D"
           : "F";
 
+const countStatus = (
+  rows: readonly ReportRow[],
+  status: Exclude<CheckStatus, "SKIP">,
+): number => rows.filter((row) => row.status === status).length;
+
 /** The weighted score over every check that ran, and its letter. */
 export const summarise = (
   checks: Record<string, ReportRow>,
@@ -88,12 +93,11 @@ export const summarise = (
   );
   const score =
     totalWeight === 0 ? 0 : Math.round((100 * earned) / totalWeight);
-  const counts: Record<Exclude<CheckStatus, "SKIP">, number> = {
-    FAIL: 0,
-    PASS: 0,
-    WARN: 0,
+  const counts: CheckCounts = {
+    FAIL: countStatus(counted, "FAIL"),
+    PASS: countStatus(counted, "PASS"),
+    WARN: countStatus(counted, "WARN"),
   };
-  for (const row of counted) counts[row.status]++;
   return { counts, letter: letterFor(score), score };
 };
 
@@ -106,38 +110,35 @@ const MARKS: Record<CheckStatus, string> = {
 
 /** The full per-check report one file prints. */
 export const singleReportLines = (result: CodeResult): string[] => {
-  const lines = [
-    `Code grader - ${result.file} (${result.kind}, ${result.lines} lines, ` +
-      `${Object.keys(result.checks).length} checks)`,
-    "",
-  ];
-  for (const row of Object.values(result.checks)) {
-    const critical = row.critical && row.status === "FAIL" ? " [CRITICAL]" : "";
-    lines.push(
-      `  [${MARKS[row.status]}] ${row.status.padEnd(4)} ` +
-        `${row.label.padEnd(46)} (${row.engine.padEnd(4)} w${row.weight}) ` +
-        `${row.note}${critical}`,
-    );
-  }
-  lines.push("");
+  const rows = Object.values(result.checks);
   const counted = result.counts;
-  lines.push(
+  return [
+    `Code grader - ${result.file} (${result.kind}, ${result.lines} lines, ` +
+      `${rows.length} checks)`,
+    "",
+    ...rows.map((row) => {
+      const critical =
+        row.critical && row.status === "FAIL" ? " [CRITICAL]" : "";
+      return (
+        `  [${MARKS[row.status]}] ${row.status.padEnd(4)} ` +
+        `${row.label.padEnd(46)} (${row.engine.padEnd(4)} w${row.weight}) ` +
+        `${row.note}${critical}`
+      );
+    }),
+    "",
     `Score: ${result.score}/100 (${result.letter}) - ` +
       `${counted.PASS} pass, ${counted.WARN} warn, ${counted.FAIL} fail`,
-  );
-  if (result.jev !== null) {
-    lines.push(
-      `Jev: model=${result.jev.model}${
-        result.jev.tokens === undefined ? "" : `, ${result.jev.tokens}`
-      }, ${result.jev.seconds.toFixed(2)}s`,
-    );
-  }
-  for (const row of Object.values(result.checks)) {
-    if (row.critical && row.status === "FAIL") {
-      lines.push(`CRITICAL: ${row.label}: ${row.note}`);
-    }
-  }
-  return lines;
+    ...(result.jev === null
+      ? []
+      : [
+          `Jev: model=${result.jev.model}${
+            result.jev.tokens === undefined ? "" : `, ${result.jev.tokens}`
+          }, ${result.jev.seconds.toFixed(2)}s`,
+        ]),
+    ...rows
+      .filter((row) => row.critical && row.status === "FAIL")
+      .map((row) => `CRITICAL: ${row.label}: ${row.note}`),
+  ];
 };
 
 export const failedCheckIds = (result: CodeResult): string =>
@@ -204,19 +205,17 @@ export const batchReportLines = (
     ),
   ];
   const modelLabel = models.length === 0 ? meta.model : models.join(", ");
-  const lines = [
+  return [
     `Code grader - batch of ${results.length} (model=${modelLabel})`,
     `${"Score".padStart(5)} ${"L".padEnd(2)} ${"Kind".padEnd(9)} ${"p/w/x".padEnd(
       9,
     )} Failed checks`,
     "-".repeat(100),
+    ...results.map(tableRow),
+    ...(graded.length === 0
+      ? []
+      : aggregateLines(graded, errored, meta.seconds)),
   ];
-  for (const result of results) {
-    lines.push(tableRow(result));
-  }
-  if (graded.length === 0) return lines;
-  lines.push(...aggregateLines(graded, errored, meta.seconds));
-  return lines;
 };
 
 /** The check rows across a sweep that finished at `status`. */
@@ -226,13 +225,11 @@ const rowsAt = (graded: GradedCode[], status: "FAIL" | "WARN"): ReportRow[] =>
     .filter((row) => row.status === status);
 
 /** The counts a sweep prints under a heading, most frequent first. */
-const topCounts = (counts: Record<string, number>): string[] => {
-  const entries = Object.entries(counts);
-  entries.sort(([, left], [, right]) => right - left);
-  return entries
+const topCounts = (counts: Record<string, number>): string[] =>
+  Object.entries(counts)
+    .toSorted(([, left], [, right]) => right - left)
     .slice(0, 10)
     .map(([label, count]) => `  x${String(count).padEnd(4)} ${label}`);
-};
 
 /** The middle score, or the mean of the two middle scores when the count is
  * even. */
@@ -253,7 +250,7 @@ const scoreSummary = (complete: GradedCode[]): string[] => {
   return [
     `median ${medianOf(complete.map((result) => result.score))}`,
     Object.keys(letters)
-      .sort()
+      .toSorted()
       .map((letter) => `${letter}:${letters[letter]}`)
       .join(" "),
   ];
@@ -274,7 +271,7 @@ const aggregateLines = (
   const warnCounts = countBy((row: ReportRow) => row.label)(
     rowsAt(graded, "WARN"),
   );
-  const lines = [
+  return [
     "-".repeat(100),
     [
       `${complete.length} graded, ${errored} errored, ` +
@@ -282,22 +279,17 @@ const aggregateLines = (
       ...scoreSummary(complete),
       `${seconds.toFixed(0)}s total`,
     ].join(" | "),
+    ...(Object.keys(failCounts).length > 0
+      ? ["", "Most-failed checks across the batch:", ...topCounts(failCounts)]
+      : []),
+    ...(Object.keys(warnCounts).length > 0
+      ? [
+          "",
+          "Most-warned checks across the batch:",
+          ...topCounts(warnCounts).slice(0, 5),
+        ]
+      : []),
   ];
-  if (Object.keys(failCounts).length > 0) {
-    lines.push(
-      "",
-      "Most-failed checks across the batch:",
-      ...topCounts(failCounts),
-    );
-  }
-  if (Object.keys(warnCounts).length > 0) {
-    lines.push(
-      "",
-      "Most-warned checks across the batch:",
-      ...topCounts(warnCounts).slice(0, 5),
-    );
-  }
-  return lines;
 };
 
 const csvCell = (value: string | number): string => {

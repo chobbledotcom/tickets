@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import { groupToMap, map, pipe, reduce, sort } from "#fp";
+import { groupToMap, iterateUntil, map, pipe, sort } from "#fp";
 
 const ReportPlaceSchema = v.object({
   end: v.number(),
@@ -72,17 +72,16 @@ const placeKey = ({ end, file, start }: Place): string =>
   `${file}:${start}-${end}`;
 /** Follows the links from a place to the place that leads its family. A place
  * with no link leads its own family. */
-const familyLeader = (leaders: Map<string, string>, key: string): string => {
-  let current = key;
-  for (
-    let next = leaders.get(current);
-    next !== undefined;
-    next = leaders.get(current)
-  ) {
-    current = next;
-  }
-  return current;
-};
+const familyLeader = (
+  leaders: ReadonlyMap<string, string>,
+  key: string,
+): string =>
+  iterateUntil(key, (current) => {
+    const next = leaders.get(current);
+    return next === undefined
+      ? { done: true, value: current }
+      : { done: false, next };
+  });
 
 /** Puts both places of each pair in one family. */
 const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
@@ -90,7 +89,10 @@ const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
   for (const { first, second } of pairs) {
     const firstLeader = familyLeader(leaders, placeKey(first));
     const secondLeader = familyLeader(leaders, placeKey(second));
-    if (firstLeader !== secondLeader) leaders.set(firstLeader, secondLeader);
+    if (firstLeader !== secondLeader) {
+      // single-assignment-ignore: links union-find roots in O(1)
+      leaders.set(firstLeader, secondLeader);
+    }
   }
   return leaders;
 };
@@ -98,20 +100,43 @@ const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
 const byFileThenStart = (a: Place, b: Place): number =>
   a.file.localeCompare(b.file) || a.start - b.start;
 
+/** Merge one run of overlapping windows starting at `initial`. */
+const extendRun = (
+  sorted: readonly Place[],
+  startIndex: number,
+  initial: Place,
+): { merged: Place; nextIndex: number } =>
+  iterateUntil<
+    { index: number; merged: Place },
+    { merged: Place; nextIndex: number }
+  >({ index: startIndex, merged: initial }, ({ index, merged }) => {
+    const next = sorted[index];
+    if (next?.file === merged.file && next.start <= merged.end) {
+      return {
+        done: false,
+        next: {
+          index: index + 1,
+          merged: { ...merged, end: Math.max(merged.end, next.end) },
+        },
+      };
+    }
+    return { done: true, value: { merged, nextIndex: index } };
+  });
+
 /** Counts overlapping windows over one stretch of a file as one place. */
-const joinOverlaps = (places: Place[]): Place[] =>
-  pipe(
-    sort(byFileThenStart),
-    reduce((joined: Place[], place: Place) => {
-      const last = joined.at(-1);
-      if (last?.file === place.file && place.start <= last.end) {
-        last.end = Math.max(last.end, place.end);
-      } else {
-        joined.push({ ...place });
-      }
-      return joined;
-    }, []),
-  )(places);
+const joinOverlaps = (places: Place[]): Place[] => {
+  const sorted = sort(byFileThenStart)(places);
+  const joined: Place[] = [];
+  iterateUntil<number, void>(0, (index) => {
+    const first = sorted[index];
+    if (first === undefined) return { done: true, value: undefined };
+    const { merged, nextIndex } = extendRun(sorted, index + 1, first);
+    // single-assignment-ignore: appends merged overlap interval in O(n)
+    joined.push(merged);
+    return { done: false, next: nextIndex };
+  });
+  return joined;
+};
 
 const familyOf = (pairs: ClonePair[]): CloneFamily => ({
   places: joinOverlaps(pairs.flatMap(({ first, second }) => [first, second])),

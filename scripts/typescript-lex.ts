@@ -2,9 +2,20 @@ import { isOneOf } from "#fp";
 import { SYNTAX_WORDS } from "#scripts/syntax-words.ts";
 import {
   endsAValue,
+  type ScanStep,
+  scanSteps,
   WORD_PART,
   WORD_START,
 } from "#scripts/typescript-lex/slash.ts";
+
+const scanForward = (
+  content: string,
+  start: number,
+  step: ScanStep<number, number>,
+): number =>
+  scanSteps(start, (index, done, next) =>
+    index < content.length ? step(index, done, next) : done(content.length),
+  );
 
 /** The character at `index` as one whole letter, so a wider one is one item
  * to the scanner rather than two surrogate halves. */
@@ -23,8 +34,11 @@ const isQuoteAt = (content: string, index: number): boolean => {
   const quote = content[index];
   if (quote === '"' || quote === "`") return true;
   if (quote !== "'") return false;
-  let start = index;
-  while (start > 0 && isWordUnit(content[start - 1]!)) start--;
+  const start = scanSteps<number, number>(index, (cursor, done, next) =>
+    cursor > 0 && isWordUnit(content[cursor - 1]!)
+      ? next(cursor - 1)
+      : done(cursor),
+  );
   const word = content.slice(start, index);
   return word === "" || SYNTAX_WORDS.has(word);
 };
@@ -37,12 +51,13 @@ const STEP_CHANGE = isOneOf(["+", "-"]);
 /** Skip a comment at `start`, or return `start` when none starts there. */
 export const skipComment = (content: string, start: number): number => {
   if (content.startsWith("//", start)) {
-    for (let index = start + 2; index < content.length; index++) {
+    return scanForward(content, start + 2, (index, done, next) => {
       const character = content[index] as string;
-      if (character === "\r" && content[index + 1] === "\n") return index + 1;
-      if (isLineTerminator(character)) return index;
-    }
-    return content.length;
+      if (character === "\r" && content[index + 1] === "\n") {
+        return done(index + 1);
+      }
+      return isLineTerminator(character) ? done(index) : next(index + 1);
+    });
   }
   if (content.startsWith("/*", start)) {
     const close = content.indexOf("*/", start + 2);
@@ -58,19 +73,12 @@ const runEnd = (
   content: string,
   start: number,
   moveAt: (index: number) => RunMove,
-): number => {
-  let index = start + 1;
-  while (index < content.length) {
-    if (content[index] === "\\") {
-      index += 2;
-    } else {
-      const move = moveAt(index);
-      if (move === "close") return index + 1;
-      index = move ?? index + 1;
-    }
-  }
-  return content.length;
-};
+): number =>
+  scanForward(content, start + 1, (index, done, next) => {
+    if (content[index] === "\\") return next(index + 2);
+    const move = moveAt(index);
+    return move === "close" ? done(index + 1) : next(move ?? index + 1);
+  });
 
 const quotedEnd = (content: string, start: number, quote: string): number =>
   runEnd(content, start, (index) =>
@@ -94,35 +102,33 @@ const classAfter = (
   inClass: boolean,
 ): boolean => (character === "[" ? true : character === "]" ? false : inClass);
 
-/** Just past a regex body's closing slash. The for-of drives the walk, so
- * no mutant can freeze an index into an endless loop; the offset it follows
- * is bookkeeping for the return values alone. */
-const regexBodyEnd = (content: string, start: number): number => {
-  let inClass = false;
-  let escaped = false;
-  let offset = start + 1;
-  for (const character of content.slice(start + 1)) {
-    const wasEscaped: boolean = escaped;
-    const step: RegexBodyStep = wasEscaped
-      ? "stay"
-      : regexBodyStep(character, inClass);
-    escaped = step === "escape";
-    if (step === "reject") return start + 1;
-    if (step === "close") return offset + 1;
-    if (!wasEscaped) inClass = classAfter(character, inClass);
-    offset += character.length;
-  }
-  return content.length;
-};
+/** Just past a regex body's closing slash. */
+const regexBodyEnd = (content: string, start: number): number =>
+  scanSteps(
+    { escaped: false, inClass: false, offset: start + 1 },
+    ({ escaped, inClass, offset }, done, next) => {
+      if (offset >= content.length) return done(content.length);
+      const character = charAt(content, offset);
+      const step: RegexBodyStep = escaped
+        ? "stay"
+        : regexBodyStep(character, inClass);
+      if (step === "reject") return done(start + 1);
+      if (step === "close") return done(offset + 1);
+      return next({
+        escaped: step === "escape",
+        inClass: escaped ? inClass : classAfter(character, inClass),
+        offset: offset + character.length,
+      });
+    },
+  );
 
-const LOWERCASE_FLAGS = /[a-z]*/y;
+const LOWERCASE_FLAGS = /^[a-z]*/;
 
 /** Just past a regex and its flags, or null when the slash divides. */
 const regexEnd = (content: string, start: number): number | null => {
   const bodyEnd = regexBodyEnd(content, start);
   if (bodyEnd === start + 1) return null;
-  LOWERCASE_FLAGS.lastIndex = bodyEnd;
-  const flags = LOWERCASE_FLAGS.exec(content);
+  const flags = LOWERCASE_FLAGS.exec(content.slice(bodyEnd));
   return bodyEnd + flags![0].length;
 };
 
@@ -152,33 +158,32 @@ interface ScanResult {
   tokens: string[];
 }
 
-const NUMBER_PART = /[eE][+-]|[0-9a-fA-FoOxXbBnE._]/y;
+const NUMBER_PART = /^(?:[eE][+-]|[0-9a-fA-FoOxXbBnE._])/;
 
 const startsNumber = (content: string, index: number): boolean =>
   /[0-9]/.test(content[index] as string) ||
   (content[index] === "." && /[0-9]/.test(content[index + 1] ?? ""));
 
-const numberStep = (content: string, start: number): Step => {
-  let index = start;
-  let dots = 0;
-  while (index < content.length) {
+const numberStep = (content: string, start: number): Step => ({
+  next: scanSteps({ dots: 0, index: start }, ({ dots, index }, done, next) => {
+    if (index >= content.length) return done(index);
     const read = content.slice(start, index);
     const takesDecimal =
       dots === 0 &&
       !/[eE]/.test(read) &&
       !read.endsWith("n") &&
       !/^0[xXoObB]/.test(read);
-    if (content[index] === ".") {
-      if (!takesDecimal) break;
-      dots++;
-    }
-    NUMBER_PART.lastIndex = index;
-    const part = NUMBER_PART.exec(content);
-    if (part === null) break;
-    index += part[0].length;
-  }
-  return { next: index, tokens: ["NUM"] };
-};
+    const isDot = content[index] === ".";
+    if (isDot && !takesDecimal) return done(index);
+    const part = NUMBER_PART.exec(content.slice(index));
+    if (part === null) return done(index);
+    return next({
+      dots: isDot ? dots + 1 : dots,
+      index: index + part[0].length,
+    });
+  }),
+  tokens: ["NUM"],
+});
 
 /** Read one source word as a keyword or a chosen name. */
 const wordStep = (
@@ -186,15 +191,15 @@ const wordStep = (
   start: number,
   context: readonly string[],
 ): Step => {
-  let index = start;
-  while (index < content.length) {
+  const end = scanForward(content, start, (index, done, next) => {
     const character = charAt(content, index);
-    if (index > start && !WORD_PART.test(character)) break;
-    index += character.length;
-  }
-  const word = content.slice(start, index);
+    return index > start && !WORD_PART.test(character)
+      ? done(index)
+      : next(index + character.length);
+  });
+  const word = content.slice(start, end);
   return {
-    next: index,
+    next: end,
     tokens: [SYNTAX_WORDS.has(word) && context.at(-1) !== "." ? word : "ID"],
   };
 };
@@ -206,6 +211,7 @@ function templateStep(content: string, start: number): Step {
     if (content[index] === "`") return "close";
     if (content[index] === "$" && content[index + 1] === "{") {
       const group = scanCode(content, index + 2, true, ["="]);
+      // single-assignment-ignore: accumulates template interpolation tokens in O(n)
       tokens.push(...group.tokens);
       return group.end;
     }
@@ -309,21 +315,34 @@ function scanCode(
   const context = [...initialContext];
   const spans: LexicalSpan[] = [];
   const tokens: string[] = [];
-  let depth = 0;
-  let index = start;
-  while (index < content.length) {
-    const character = content[index] as string;
-    if (stopsAtBrace && character === "}" && depth === 0) {
-      return { end: index + 1, spans, tokens };
-    }
-    const step = stepAt(content, index, context);
-    tokens.push(...step.tokens);
-    context.push(...(step.context ?? step.tokens));
-    if (step.span !== undefined) spans.push(step.span);
-    depth = nextDepth(stopsAtBrace, depth, character, step.next === index + 1);
-    index = step.next;
-  }
-  return { end: content.length, spans, tokens };
+  return scanSteps(
+    { depth: 0, index: start },
+    ({ depth, index }, done, next) => {
+      if (index >= content.length) {
+        return done({ end: content.length, spans, tokens });
+      }
+      const character = content[index] as string;
+      if (stopsAtBrace && character === "}" && depth === 0) {
+        return done({ end: index + 1, spans, tokens });
+      }
+      const step = stepAt(content, index, context);
+      // single-assignment-ignore: accumulates lexer tokens in O(n)
+      tokens.push(...step.tokens);
+      // single-assignment-ignore: accumulates lexer context tokens in O(n)
+      context.push(...(step.context ?? step.tokens));
+      // single-assignment-ignore: accumulates lexical spans in O(n)
+      if (step.span !== undefined) spans.push(step.span);
+      return next({
+        depth: nextDepth(
+          stopsAtBrace,
+          depth,
+          character,
+          step.next === index + 1,
+        ),
+        index: step.next,
+      });
+    },
+  );
 }
 
 /** Skip a string or template, or return `start` when no string starts there. */
@@ -369,15 +388,25 @@ export const stringSpanTexts = (content: string): string[] =>
 
 /** Replace lexical spans with spaces while every line offset stays fixed. */
 export const blankSpans = (content: string, blankStrings: boolean): string => {
-  const characters = content.split("");
-  for (const span of lexicalSpans(content)) {
-    if (span.kind === "string" && !blankStrings) continue;
-    for (let index = span.start; index < span.end; index++) {
-      const character = content[index] as string;
-      characters[index] = isLineTerminator(character) ? character : " ";
-    }
-  }
-  return characters.join("");
+  const spans = [...lexicalSpans(content)].filter(
+    (span) => blankStrings || span.kind !== "string",
+  );
+  const starts = [0, ...spans.map((span) => span.end)];
+  const ends = [...spans.map((span) => span.start), content.length];
+  return starts
+    .flatMap((start, index) => {
+      const span = spans[index];
+      const code = content.slice(start, ends[index]);
+      return span === undefined
+        ? [code]
+        : [
+            code,
+            content
+              .slice(span.start, span.end)
+              .replace(/[^\n\r\u2028\u2029]/g, " "),
+          ];
+    })
+    .join("");
 };
 
 /** One body with every chosen word and literal reduced to its shape token. */

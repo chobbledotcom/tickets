@@ -28,7 +28,9 @@ export const leaveEvidencePage = (
 ): void => {
   const address = v.parse(EvidencePathSchema, path);
   for (const captureId of captureIds) {
+    // single-assignment-ignore: records evidence page path on Cucumber world map
     world.evidencePages.set(captureId, address);
+    // single-assignment-ignore: records evidence session cookie on Cucumber world map
     if (cookie !== undefined) world.evidenceCookies.set(captureId, cookie);
   }
 };

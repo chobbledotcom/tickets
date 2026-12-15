@@ -1,6 +1,7 @@
 #!/usr/bin/env -S deno run --allow-all
 
 import { relative, resolve } from "@std/path";
+import { once } from "#fp";
 import { splitFlagValues } from "#scripts/flag-values.ts";
 import {
   auditEquivalentMutants,
@@ -167,7 +168,7 @@ const reproveWithTests = async (
   context: ReproveContext,
 ): Promise<ReproveOutcome> =>
   withTestHarness(async ({ staticAssets }) => {
-    let stateBuilderFiles: Set<string> | null = null;
+    const stateBuilderFiles = once(() => collectStateBuilderFiles());
     const allTestFiles = await collectTestFiles(projectRoot);
     const directTestFiles = directTestMapFor(
       entries.map((entry) => entry.file),
@@ -177,18 +178,16 @@ const reproveWithTests = async (
       entries,
       {
         batchJobs: defaultBatchJobs(),
-        createPlan: async (file, testFiles) => {
+        createPlan: async (file, testFiles) =>
           // The harness exports the prebuilt state's directory only once it is
           // up, so the state-feeding files are named on the first plan.
-          stateBuilderFiles ??= await collectStateBuilderFiles();
-          return await createFilePlan(
+          await createFilePlan(
             staticAssets,
-            stateBuilderFiles,
+            await stateBuilderFiles(),
             true,
             file,
             testFiles,
-          );
-        },
+          ),
         directTestFiles: (files) =>
           Promise.resolve(
             new Map(

@@ -321,17 +321,22 @@ export const activeChecks = (facts: CodeFacts): CheckEntry[] =>
 export const runMechanical = (
   facts: CodeFacts,
   ctx: GradeContext,
-): Record<string, MechanicalCheckResult> => {
-  const results: Record<string, MechanicalCheckResult> = {};
-  for (const check of activeChecks(facts)) {
-    if (check.engine !== "code" || check.fn === undefined) continue;
-    results[check.id] = {
-      ...check.fn(facts, ctx),
-      critical: check.critical === true,
-      engine: "code",
-      label: check.label,
-      weight: check.weight,
-    };
-  }
-  return results;
-};
+): Record<string, MechanicalCheckResult> =>
+  Object.fromEntries(
+    activeChecks(facts).flatMap((check) =>
+      check.engine === "code" && check.fn !== undefined
+        ? [
+            [
+              check.id,
+              {
+                ...check.fn(facts, ctx),
+                critical: check.critical === true,
+                engine: "code",
+                label: check.label,
+                weight: check.weight,
+              } satisfies MechanicalCheckResult,
+            ],
+          ]
+        : [],
+    ),
+  );

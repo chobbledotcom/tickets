@@ -8,10 +8,11 @@
  */
 
 import ts from "typescript";
-import { joinStrings, map } from "#fp";
+import { iterateUntil, joinStrings, map, sumByKey } from "#fp";
 import type { Counts } from "#scripts/check-runner.ts";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
+import { childrenOf } from "#scripts/unread-fields/host.ts";
 
 /** The fewest methods one chain must name to count. */
 const CHAIN_LENGTH = 3;
@@ -59,19 +60,24 @@ const closesInRow = (node: ts.Node, row: Row): boolean =>
 
 /** The named calls round one call, outermost first, so a curried application
  * keeps the methods it applies. */
-const chainRound = (call: ts.CallExpression, row: Row): string[] => {
-  const names: string[] = [];
-  for (
-    let node: ts.Node | undefined = call;
-    node !== undefined;
-    node = node.parent
-  ) {
-    if (!ts.isCallExpression(node) || !closesInRow(node, row)) continue;
-    const name = calleeName(node);
-    if (name !== null) names.unshift(name);
-  }
-  return names;
-};
+const chainRound = (call: ts.CallExpression, row: Row): string[] =>
+  iterateUntil<{ names: string[]; node: ts.Node | undefined }, string[]>(
+    { names: [], node: call },
+    ({ names, node }) => {
+      if (node === undefined) return { done: true, value: names };
+      const name =
+        ts.isCallExpression(node) && closesInRow(node, row)
+          ? calleeName(node)
+          : null;
+      return {
+        done: false,
+        next: {
+          names: name === null ? names : [name, ...names],
+          node: node.parent,
+        },
+      };
+    },
+  );
 
 /** The chains one row closes, with a shorter chain that a longer chain in the
  * same row already holds left out, so one row counts once. */
@@ -96,6 +102,12 @@ const rowChains = (
   );
 };
 
+/** Every call expression inside one TypeScript AST subtree. */
+const callsIn = (node: ts.Node): ts.CallExpression[] => [
+  ...(ts.isCallExpression(node) ? [node] : []),
+  ...childrenOf(node).flatMap(callsIn),
+];
+
 /** Every chain of three or more named calls in one file, one site per chain
  * per row. */
 export const chainSitesOf = (file: string, content: string): ChainSite[] => {
@@ -107,23 +119,14 @@ export const chainSitesOf = (file: string, content: string): ChainSite[] => {
     ts.ScriptTarget.Latest,
     true,
   );
-  const calls: ts.CallExpression[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) calls.push(node);
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  const sites: ChainSite[] = [];
-  for (const row of rows) {
-    for (const names of rowChains(calls, row)) {
-      sites.push({
-        file,
-        line: lineColumnAt(content, row.start).line,
-        names,
-      });
-    }
-  }
-  return sites;
+  const calls = callsIn(source);
+  return rows.flatMap((row) =>
+    rowChains(calls, row).map((names) => ({
+      file,
+      line: lineColumnAt(content, row.start).line,
+      names,
+    })),
+  );
 };
 
 /** The chain one run of names names, written `a(b(c(`. */
@@ -148,15 +151,15 @@ const occurrencesOf = (
 
 /** How many sites hold each chain that repeats at `REPEAT_LIMIT` sites or
  * more. A chain fewer sites hold is no duplication, so it counts nothing. */
-export const countBySignature = (sites: readonly ChainSite[]): Counts => {
-  const counts: Counts = {};
-  for (const { signature } of occurrencesOf(sites)) {
-    counts[signature] = (counts[signature] ?? 0) + 1;
-  }
-  return Object.fromEntries(
-    Object.entries(counts).filter(([, count]) => count >= REPEAT_LIMIT),
+export const countBySignature = (sites: readonly ChainSite[]): Counts =>
+  Object.fromEntries(
+    [
+      ...sumByKey(
+        ({ signature }: { signature: string }) => signature,
+        () => 1,
+      )(occurrencesOf(sites)),
+    ].filter(([, count]) => count >= REPEAT_LIMIT),
   );
-};
 
 /** One finding, at the site a reader meets it. */
 interface ChainFinding {

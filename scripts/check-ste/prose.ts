@@ -1,5 +1,6 @@
 import { assert } from "@std/assert";
 import { Lexer, type Token, type Tokens } from "marked";
+import { iterateUntil, lazyRef } from "#fp";
 
 export interface ProseBlock {
   columns: number[];
@@ -77,21 +78,25 @@ const policyOf = (token: Token): Policy =>
 // Marked removes container prefixes, so a container's text is its lines
 // without the markers: locate each line of `text` in `source`, in order.
 const locateParts = (source: ProseBlock) => {
-  let cursor = 0;
+  const [getCursor, setCursor] = lazyRef(() => 0);
   return (text: string): ProseBlock => {
-    const lines: number[] = [];
-    const columns: number[] = [];
-    for (const part of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
-      const index = source.text.indexOf(part, cursor);
+    const spans = (text.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((part) => {
+      const index = source.text.indexOf(part, getCursor());
       assert(
         index >= 0,
         `Cannot locate Markdown source: ${JSON.stringify(part)}`,
       );
-      lines.push(...source.lines.slice(index, index + part.length));
-      columns.push(...source.columns.slice(index, index + part.length));
-      cursor = index + part.length;
-    }
-    return { columns, lines, text };
+      const end = index + part.length;
+      setCursor(end);
+      return { end, index };
+    });
+    return {
+      columns: spans.flatMap(({ index, end }) =>
+        source.columns.slice(index, end),
+      ),
+      lines: spans.flatMap(({ index, end }) => source.lines.slice(index, end)),
+      text,
+    };
   };
 };
 
@@ -258,18 +263,17 @@ const insideErrorCall = (before: string): boolean => {
   const calls = [...before.matchAll(/\bnew\s+[A-Za-z]*Error\s*\(/gi)];
   if (calls.length === 0) return false;
   const call = calls[calls.length - 1]!;
-  let depth = 0;
-  for (
-    let index = call.index + call[0].length;
-    index < before.length;
-    index += 1
-  ) {
-    const character = before[index];
-    if (character === "(") depth += 1;
-    if (character === ")") depth -= 1;
-    if (depth < 0) return false;
-  }
-  return true;
+  return iterateUntil(
+    { depth: 0, index: call.index + call[0].length },
+    ({ depth, index }) => {
+      if (index >= before.length) return { done: true, value: true };
+      const character = before[index];
+      const nextDepth =
+        depth + (character === "(" ? 1 : character === ")" ? -1 : 0);
+      if (nextDepth < 0) return { done: true, value: false };
+      return { done: false, next: { depth: nextDepth, index: index + 1 } };
+    },
+  );
 };
 
 /** The one linking token that may sit between the noun and the quotation:
@@ -312,50 +316,49 @@ const partOf = (
   };
 };
 
+/** Whether a token is a complete double-quoted span rather than a lone quote. */
+const isQuotedSpan = (text: string): boolean =>
+  text.startsWith('"') && text.length > 1;
+
 /** The parts one quoted span adds. A machine-owned span becomes one
- * placeholder at the opening quote — and when the noun links it through
- * "e.g.", the linking token is blanked too, or the wordy rule would judge
- * the token that made the span exempt. A prose span keeps its words, each
+ * placeholder at the opening quote. A prose span keeps its words, each
  * whitespace run as one space, each part at its own source position. */
 const quotedPartsOf = (
   source: ProseBlock,
   text: string,
   at: number,
-  parts: ProseBlock[],
-  eGPart: number,
-): ProseBlock[] => {
-  if (!errorOrCodeQuote(source.text.slice(0, at))) {
-    return [...text.matchAll(/\s+|[^\s]+/g)].map((inner) =>
-      partOf(source, inner[0], at + inner.index!),
-    );
-  }
-  if (eGPart >= 0 && NOUN_THROUGH_EG.test(source.text.slice(0, at))) {
-    parts[eGPart] = replacement(parts[eGPart]!, "%");
-  }
-  return [partOf(source, text, at, "%")];
-};
+): ProseBlock[] =>
+  errorOrCodeQuote(source.text.slice(0, at))
+    ? [partOf(source, text, at, "%")]
+    : [...text.matchAll(/\s+|[^\s]+/g)].map((inner) =>
+        partOf(source, inner[0], at + inner.index!),
+      );
 
 /** Collapse whitespace, so the block's identity is stable under rewrapping
  * and exempt-span length changes. */
 const normalizeInBlock = (source: ProseBlock): ProseBlock => {
-  const parts: ProseBlock[] = [];
-  // The parts index of the last "e.g." token: the linking exemption swaps
-  // it for the placeholder. No quote can reuse an older token's index,
-  // because the exemption's tail test only holds while whitespace
-  // separates the token from the quote.
-  let eGPart = -1;
-  for (const match of source.text.matchAll(
-    /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|(?:(?!\b[eE]\.[gG]\.)[^"\s])+|"/g,
-  )) {
+  const matches = [
+    ...source.text.matchAll(
+      /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|(?:(?!\b[eE]\.[gG]\.)[^"\s])+|"/g,
+    ),
+  ];
+  // When the noun links an exempt quote through "e.g.", blank the linking
+  // token too, or the wordy rule judges the token that made the span exempt.
+  const blankedEgStarts = new Set(
+    matches.flatMap((match) => {
+      if (!isQuotedSpan(match[0])) return [];
+      const before = source.text.slice(0, match.index);
+      return NOUN_THROUGH_EG.test(before) ? [before.trimEnd().length - 4] : [];
+    }),
+  );
+  const parts = matches.flatMap((match) => {
     const text = match[0];
     const at = match.index;
-    if (text.startsWith('"') && text.length > 1) {
-      parts.push(...quotedPartsOf(source, text, at, parts, eGPart));
-      continue;
-    }
-    if (/^[eE]\.[gG]\.$/.test(text)) eGPart = parts.length;
-    parts.push(partOf(source, text, at));
-  }
+    if (isQuotedSpan(text)) return quotedPartsOf(source, text, at);
+    return [
+      partOf(source, text, at, blankedEgStarts.has(at) ? "%" : undefined),
+    ];
+  });
   const joined = joinText(parts);
   const start = joined.text.length - joined.text.trimStart().length;
   const end = joined.text.trimEnd().length;

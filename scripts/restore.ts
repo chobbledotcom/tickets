@@ -7,6 +7,7 @@ import { runRestoreTask } from "#src/restore.ts";
 await runRestoreTask(
   await load(),
   (key, value) =>
+    // single-assignment-ignore: updates process environment from loaded env file
     value === undefined ? Deno.env.delete(key) : Deno.env.set(key, value),
   runDenoScript,
 );

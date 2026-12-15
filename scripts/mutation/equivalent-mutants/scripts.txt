@@ -6,8 +6,8 @@
 # operand exists to coerce.
 # The generated WASM modules terminate every statement with punctuation, so
 # joining their source lines with "" or ";" parses and behaves identically.
-scripts/inline-jsquash-wasm.ts::buildModule~0igalf0  ; → "" audited:1qok102 # inline module remains semicolon/brace delimited
-scripts/inline-jsquash-wasm.ts::buildRemoteModule~0dmdxd1  ; → "" audited:1qok102 # remote module remains semicolon/brace delimited
+scripts/inline-jsquash-wasm.ts::buildModule~1toxvgr  ; → "" audited:1mmotm9 # inline module remains semicolon/brace delimited
+scripts/inline-jsquash-wasm.ts::buildRemoteModule~0dmdxd1  ; → "" audited:1mmotm9 # remote module remains semicolon/brace delimited
 
 # bundle-composition/model.ts — SourceMapSegment is either the one-value
 # unmapped tuple or a mapped tuple carrying both source index and original line,
@@ -47,25 +47,15 @@ scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:0dgok8m # the 
 # comparisons an earlier line has already ruled out.
 scripts/tap-diagnostics.ts::stripCommonIndent.indent~0fo5ov5  0 → 1 audited:1kpi8zu # this arm runs only when every line is blank, and slicing 0 or 1 characters off blank lines leaves the same text once the join is trimmed
 scripts/tap-diagnostics.ts::isStepFailureDiagnostic~11y2w9l   → "mutated" audited:1kpi8zu # neither the empty string nor "mutated" matches the step-failure pattern, so the outcome is the same
-scripts/tap-estimate.ts::estimateTapEventCount.text~00yrpxr   → "mutated" audited:0ij1wjj # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
-scripts/compact-test-reporter.ts::CompactTapReporter.constructor.this%2e%23estimatedTotal~1n8f285  0 → 1 audited:19qdpws # the total is immediately grown to the number of finished tests, which is 1 or more whenever it is read
-scripts/compact-test-reporter.ts::CompactTapReporter.constructor.this%2e%23stdout~11exve5  ?? → || audited:19qdpws # the stdout option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::CompactTapReporter.constructor.this%2e%23stderr~0il4lt8  ?? → || audited:19qdpws # the stderr option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::CompactTapReporter.%23readDiagnosticBlockStart~188ajaz  --- → "" audited:19qdpws # the swallow comparison: a --- line still returns true through the second comparison and the block-open check, so every marker lands where it did; the block-open --- occurrence is distinguishable and unrecorded — the JSON-diagnostic test kills it
-scripts/compact-test-reporter.ts::CompactTapReporter.%23recordFailure.location~13av20m  ?? → || audited:19qdpws # locationFromStack returns a location object or undefined, and objects are always truthy
+scripts/tap-estimate.ts::countInPath.text~00yrpxr   → "mutated" audited:0zcvof8 # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
+scripts/compact-test-reporter.ts::createReporter.config.stdout~11exve5  ?? → || audited:1xqpcsy # the stdout option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::createReporter.config.stderr~0il4lt8  ?? → || audited:1xqpcsy # the stderr option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::recordFailure.location~0ropmfu  ?? → || audited:1xqpcsy # locationFromStack returns a location object or undefined, and objects are always truthy
 
 # Mutation summary: grouped results are arrays or absent, never falsy-but-set.
 
 # Lock file: the handle exists only to carry the advisory lock.
 scripts/lock-file.ts::openLockFile.read~1kby7vv  true → false audited:1gefd7e # nothing ever reads or writes through this handle, so opening it write-only still takes and releases the same lock
-
-# Process helpers: the timer handle before the timer exists.
-scripts/process.ts::beforeTimeout.timeout~031tixz  0 → 1 audited:1xmejsw # the promise body runs straight away and overwrites this handle, so its starting value is never the one cleared
-scripts/process.ts::beforeTimeout.delayed.timeout~0g1xgyk  = → += audited:1xmejsw # the handle starts at 0, so adding to it and replacing it store the same timer id
-
-# Isolated mutation runs: the exit code before any path has set one.
-scripts/mutation/isolation.ts::runInSnapshot.exitCode~1tg3w08  1 → 0 audited:1p18r8x # every path overwrites this before it is returned: the claim always runs its callback, which either sets 130 on an interrupt or hands back a child whose status sets the code, and any throw is caught and sets it there
-scripts/stale-claim.ts::startClaimTouching.scheduleNextTouch.timeout~1tjxi69  = → += audited:06gdmdw # the uncancelled timer's one late touch bails on the stopped flag before any read or write
 
 # Cucumber runs: telling Cucumber to be strict, when we already reject the
 # statuses strictness is about.
@@ -74,10 +64,10 @@ src/shared/crypto/encryption.ts::importKey~1usmfin  false → true audited:1q60m
 
 # Comment checks: initial values that the first pass always overwrites, and a
 # scan starting on a character no comment can begin with.
-scripts/check-comments/rules.ts::widestLine.offset~0a4sfpt  0 → 1 audited:1s2yy8c # a comment's first line is always at least "//" (2 chars), so it exceeds the starting width and assigns offset on the first pass — the initial value is never the one returned
-scripts/check-comments/rules.ts::widestLine.width~1myoetc  0 → 1 audited:1s2yy8c # same first pass: no comment's widest line can be 1 column, so a start of 0 and a start of 1 are both replaced by the real width before it is read
-scripts/check-comments/rules.ts::findDeadLinks.line~1my9h0w  0 → 1 audited:1s2yy8c # the count runs from the comment's own start, and a comment always begins with "/", so skipping character 0 can never miss a newline
-scripts/check-comments/rules.ts::namesMentioned~1ugmzzy  %20 → "" audited:1s2yy8c # the link pattern captures identifier characters greedily, so the character after every match is always a non-identifier that already separates the tokens — replacing a link with a space and with nothing give the same names for every input
+scripts/check-comments/rules.ts::widestLine.offset~1pb4n8g  0 → 1 audited:1iv8nh2 # a comment's first line is always at least "//" (2 chars), so it exceeds the starting width and assigns offset on the first pass — the initial value is never the one returned
+scripts/check-comments/rules.ts::widestLine.width~1oxs0g7  0 → 1 audited:1iv8nh2 # same first pass: no comment's widest line can be 1 column, so a start of 0 and a start of 1 are both replaced by the real width before it is read
+scripts/check-comments/rules.ts::newlinesBefore~02dublk  0 → 1 audited:1iv8nh2 # the count runs from the comment's own start, and a comment always begins with "/", so skipping character 0 can never miss a newline
+scripts/check-comments/rules.ts::namesMentioned~1ugmzzy  %20 → "" audited:1iv8nh2 # the link pattern captures identifier characters greedily, so the character after every match is always a non-identifier that already separates the tokens — replacing a link with a space and with nothing give the same names for every input
 
 # Unread-fields scan: the tree walk's fallback, where the only falsy result is
 # the one the coalesce already handles.

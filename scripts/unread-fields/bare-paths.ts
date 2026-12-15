@@ -7,6 +7,7 @@
  * packages and repository files. A remote jsr or https module cannot be
  * mapped usefully, and `cachedPathOf` says why.
  */
+import { uniqueBy } from "#fp";
 import { captureStdoutOrThrow } from "#scripts/process.ts";
 
 import { answered, pathIs } from "./host.ts";
@@ -216,7 +217,7 @@ const exportsTargetOf = (
   if (exact !== undefined) {
     return conditionTargetOf(exact[1], { folder, key });
   }
-  const patterns = coveredPatterns(entries, key).sort(byDeepestStar);
+  const patterns = coveredPatterns(entries, key).toSorted(byDeepestStar);
   if (patterns[0] === undefined) {
     throw new Error(`The package at ${folder} exports no ${key}`);
   }
@@ -324,21 +325,22 @@ export const pathsFromInfo = (
     info.modules?.map((module) => [module.specifier, module]) ?? [],
   );
   const redirects = info.redirects ?? {};
-  const paths: Record<string, string[]> = {};
-  for (const module of info.modules ?? []) {
-    for (const dependency of module.dependencies ?? []) {
+  const answers = (info.modules ?? [])
+    .flatMap((module) => module.dependencies ?? [])
+    .flatMap((dependency) => {
       const answer = resolveDependency(
         dependency,
         moduleBySpecifier,
         redirects,
         sources,
       );
-      if (answer === undefined) continue;
-      const [written, target] = answer;
-      paths[written] ??= [target];
-    }
-  }
-  return paths;
+      return answer === undefined ? [] : [answer];
+    });
+  return Object.fromEntries(
+    uniqueBy(([written]: readonly [string, string]) => written)(answers).map(
+      ([written, target]) => [written, [target]],
+    ),
+  );
 };
 
 /** Ask `deno info` with the runtime that runs the scan. `Deno.execPath()`

@@ -210,10 +210,10 @@ export const settleSubscriptionCallback = (
   probe: CheckoutProbe,
   refused: boolean,
 ): Promise<string> => {
-  // single-assignment-ignore: the fake provider reads its refusal switches
-  probe.cancelRefused = refused;
-  // single-assignment-ignore: the fake provider reads its refusal switches
-  probe.readRefused = refused;
+  const updated = probe.update({
+    cancelRefused: refused,
+    readRefused: refused,
+  });
   return outcomeOf(
     async (): Promise<string> => (await settlePaymentCallback(session)).kind,
     [
@@ -221,7 +221,7 @@ export const settleSubscriptionCallback = (
         (error) =>
           error instanceof Error &&
           error.message ===
-            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(probe.refusal)}`,
+            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(updated.refusal)}`,
         "retry",
       ],
     ],
@@ -348,7 +348,7 @@ const replayRefund = (publicKey: string): Promise<ReplayFact[]> =>
         return await observeReplay(session, start, {
           answer,
           pass,
-          providerRefunds: probe.refunds,
+          providerRefunds: probe.get().refunds,
           scenario: "refund",
         });
       };

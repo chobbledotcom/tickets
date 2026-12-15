@@ -19,7 +19,7 @@
  */
 
 import { isAbsolute, join, relative } from "node:path";
-import { isOneOf } from "#fp";
+import { isOneOf, iterateUntil, range } from "#fp";
 import { rethrowUnlessNotFound } from "./not-found.ts";
 import { isSourcePath, isTestPath } from "./unit-tests-report-lib.ts";
 import { collectFiles } from "./walk-files.ts";
@@ -52,22 +52,13 @@ const WRAPPER_HOOK = "useSetting";
 /** The index past the quoted string or template literal that opens at
  *  `start`, honouring escapes. The scan reads a template interpolation's
  *  body as literal text, so its braces never move the depth count. */
-const skipPastQuote = (
-  source: string,
-  start: number,
-  quote: string,
-): number => {
-  let index = start + 1;
-  while (index < source.length) {
-    if (source[index] === "\\") {
-      index += 2;
-      continue;
-    }
-    if (source[index] === quote) return index + 1;
-    index += 1;
-  }
-  return index;
-};
+const skipPastQuote = (source: string, start: number, quote: string): number =>
+  iterateUntil<number, number>(start + 1, (index) => {
+    if (index >= source.length) return { done: true, value: index };
+    if (source[index] === "\\") return { done: false, next: index + 2 };
+    if (source[index] === quote) return { done: true, value: index + 1 };
+    return { done: false, next: index + 1 };
+  });
 
 /** Whether the name at `index` is `callee`, stands alone, and is called: no
  *  letter, digit, `_`, `$`, or dot before it, and a `(` after any spaces. */
@@ -79,8 +70,11 @@ const callsCallee = (
   if (!source.startsWith(callee, index)) return false;
   const before = index === 0 ? "" : source[index - 1]!;
   if (/[A-Za-z0-9_$.]/.test(before)) return false;
-  let after = index + callee.length;
-  while (source[after] === " " || source[after] === "\t") after += 1;
+  const after = iterateUntil<number, number>(index + callee.length, (pos) =>
+    source[pos] === " " || source[pos] === "\t"
+      ? { done: false, next: pos + 1 }
+      : { done: true, value: pos },
+  );
   return source[after] === "(";
 };
 
@@ -119,8 +113,11 @@ const arrowStateAfter = (
  *  character is a signature's `)` or an arrow's `>`. Any other brace is an
  *  object, block, or class literal whose body still runs at module load. */
 const opensFunctionBody = (source: string, index: number): boolean => {
-  let look = index - 1;
-  while (look >= 0 && /\s/.test(source[look]!)) look -= 1;
+  const look = iterateUntil<number, number>(index - 1, (pos) =>
+    pos >= 0 && /\s/.test(source[pos]!)
+      ? { done: false, next: pos - 1 }
+      : { done: true, value: pos },
+  );
   const char = source[look];
   return char === ")" || char === ">";
 };
@@ -176,27 +173,27 @@ const scanStateAfter = (
  *  suppresses, and a `{` opens one when it follows `)` or `=>`. A braceless
  *  arrow's body is one statement: the scan suppresses calls from the
  *  arrow's `=>` to the statement's `;`. */
-const hasModuleScopeCall = (source: string, callee: string): boolean => {
-  let state: ScanState = { bodies: [], functionDepth: 0, inArrowBody: false };
-  let index = 0;
-  while (index < source.length) {
-    const past = skipCommentOrString(source, index);
-    if (past !== null) {
-      index = past;
-      continue;
-    }
-    state = scanStateAfter(source, index, state);
-    if (
-      state.functionDepth === 0 &&
-      !state.inArrowBody &&
-      callsCallee(source, index, callee)
-    ) {
-      return true;
-    }
-    index += 1;
-  }
-  return false;
-};
+const hasModuleScopeCall = (source: string, callee: string): boolean =>
+  iterateUntil<{ index: number; state: ScanState }, boolean>(
+    {
+      index: 0,
+      state: { bodies: [], functionDepth: 0, inArrowBody: false },
+    },
+    ({ index, state }) => {
+      if (index >= source.length) return { done: true, value: false };
+      const past = skipCommentOrString(source, index);
+      if (past !== null) return { done: false, next: { index: past, state } };
+      const nextState = scanStateAfter(source, index, state);
+      if (
+        nextState.functionDepth === 0 &&
+        !nextState.inArrowBody &&
+        callsCallee(source, index, callee)
+      ) {
+        return { done: true, value: true };
+      }
+      return { done: false, next: { index: index + 1, state: nextState } };
+    },
+  );
 
 const registersGlobalHooks = (source: string): boolean =>
   GLOBAL_HOOK_SOURCES.some((pattern) => pattern.test(source)) ||
@@ -210,11 +207,9 @@ export const mustRunAlone = (source: string): boolean =>
  * spread across piles, so no pile ends up with one directory's heavy files). */
 export const shardRoundRobin = <T>(items: T[], groupCount: number): T[][] => {
   const count = Math.max(1, Math.min(groupCount, items.length));
-  const piles: T[][] = Array.from({ length: count }, () => []);
-  items.forEach((item, index) => {
-    piles[index % count]!.push(item);
-  });
-  return piles;
+  return range(1, count + 1).map((index) =>
+    selectShard(items, { index, total: count }),
+  );
 };
 
 /** The source of one generated group entry: an import per member file. */
@@ -333,15 +328,18 @@ export const writeGroupEntries = async (
 ): Promise<{ cleanup: () => Promise<void>; paths: string[] }> => {
   const entriesDir = join(root, GROUPS_DIR);
   await Deno.mkdir(entriesDir, { recursive: true });
-  const paths: string[] = [];
-  for (const [index, members] of shards.entries()) {
-    const entry = join(entriesDir, nameFor(index));
-    await Deno.writeTextFile(
-      entry,
-      renderGroupEntry(members.map((member) => groupEntryImport(root, member))),
-    );
-    paths.push(entry);
-  }
+  const paths = await Promise.all(
+    shards.map(async (members, index) => {
+      const entry = join(entriesDir, nameFor(index));
+      await Deno.writeTextFile(
+        entry,
+        renderGroupEntry(
+          members.map((member) => groupEntryImport(root, member)),
+        ),
+      );
+      return entry;
+    }),
+  );
   return {
     // Only an already-removed entry is expected; anything else must surface
     // rather than leave generated files behind silently.

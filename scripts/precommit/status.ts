@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import * as v from "valibot";
+import { lazyRef } from "#fp";
 import { removeIfPresent } from "#scripts/cleanup.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import {
@@ -24,7 +25,7 @@ export const runWithPrecommitStatus = async (
   );
   const path = join(directory, filename);
   const createdAt = new Date().toISOString();
-  let current: PrecommitStatus = {
+  const [getCurrent, setCurrent] = lazyRef<PrecommitStatus>(() => ({
     createdAt,
     exitCode: null,
     pid: Deno.pid,
@@ -32,7 +33,7 @@ export const runWithPrecommitStatus = async (
     step: null,
     stepCompletedAt: null,
     updatedAt: createdAt,
-  };
+  }));
   const save = async (next: unknown): Promise<void> => {
     const record = v.parse(PrecommitStatusSchema, next);
     const temporary = await Deno.makeTempFile({
@@ -42,26 +43,26 @@ export const runWithPrecommitStatus = async (
     try {
       await Deno.writeTextFile(temporary, JSON.stringify(record));
       await Deno.rename(temporary, path);
-      current = record;
+      setCurrent(record);
     } finally {
       await removeIfPresent(temporary);
     }
   };
   const finish = (exitCode: number): Promise<void> =>
     save({
-      ...current,
+      ...getCurrent(),
       exitCode,
       state: exitCode === 0 ? "passed" : "failed",
       updatedAt: new Date().toISOString(),
     });
 
   await Deno.mkdir(directory, { recursive: true });
-  await save(current);
+  await save(getCurrent());
   try {
     const exitCode = await run({
       runStep: async (step, action): Promise<boolean> => {
         await save({
-          ...current,
+          ...getCurrent(),
           state: "running",
           step,
           stepCompletedAt: null,
@@ -70,7 +71,7 @@ export const runWithPrecommitStatus = async (
         const passed = await action();
         const completedAt = new Date().toISOString();
         await save({
-          ...current,
+          ...getCurrent(),
           stepCompletedAt: completedAt,
           updatedAt: completedAt,
         });

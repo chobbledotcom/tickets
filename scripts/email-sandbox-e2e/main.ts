@@ -15,10 +15,12 @@
 
 import { failRun, runHarness, sandboxAlerts } from "#e2e/entry.ts";
 import { log, step, warn } from "#e2e/log.ts";
+import { mapSequential } from "#fp";
 import {
   appendStepSummary,
   publishExecutedResult,
 } from "#scripts/github-actions.ts";
+import type { EmailProvider } from "#shared/email.ts";
 import { parseEmailTarget } from "./legs.ts";
 import {
   emailSummaryMarkdown,
@@ -36,13 +38,14 @@ const run = async (): Promise<void> => {
   const providers = parseEmailTarget(requestedTarget());
   step(`Email sandbox e2e — target: ${requestedTarget()}`);
 
-  const outcomes: EmailLegOutcome[] = [];
-  for (const provider of providers) {
-    step(`Leg: ${provider}`);
-    const outcome = await runEmailLeg(provider);
-    log(outcomeLine(outcome));
-    outcomes.push(outcome);
-  }
+  const outcomes = await mapSequential(
+    async (provider: EmailProvider): Promise<EmailLegOutcome> => {
+      step(`Leg: ${provider}`);
+      const outcome = await runEmailLeg(provider);
+      log(outcomeLine(outcome));
+      return outcome;
+    },
+  )(providers);
 
   appendStepSummary(emailSummaryMarkdown(outcomes));
   if (everyLegSkipped(outcomes)) {

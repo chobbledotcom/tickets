@@ -1,10 +1,13 @@
 /** Checker-resolved values that syntax-only utility types hide. */
 
 import ts from "typescript";
+import { groupToMap, identity } from "#fp";
 import {
   answered,
+  childrenOf,
   declaredByTheLanguage,
 } from "#scripts/unread-fields/host.ts";
+import { remembered } from "#shared/remembered.ts";
 import { fieldPath, shapeAround, writtenNames } from "./declarations.ts";
 import type { FieldName } from "./names.ts";
 import { standsFor } from "./shapes.ts";
@@ -76,42 +79,35 @@ const parameterPath = (
   },
 ];
 
+const descendantsOf = (node: ts.Node): ts.Node[] => [
+  node,
+  ...childrenOf(node).flatMap(descendantsOf),
+];
+
 export const createTypeVisitor = (
   context: VisitContext,
   visitNode: VisitNode,
 ): VisitType => {
   const { checker, isExportedTarget, remember, root } = context;
   const underElement = throughWay("[]");
-  const typeNodesByTarget = new Map<
-    ts.Symbol,
-    ReadonlyMap<ts.Type, readonly ts.TypeNode[]>
-  >();
 
-  const typeNodesOf = (
-    target: ts.Symbol,
-  ): ReadonlyMap<ts.Type, readonly ts.TypeNode[]> => {
-    const cached = typeNodesByTarget.get(target);
-    if (cached) return cached;
-    // The target a type walk starts from is the shape the walk was opened
-    // for, so it always kept the declaration that named it.
-    const declarations = answered(
-      target.declarations,
-      "the shape a type walk started from",
-    );
-    const nodes = new Map<ts.Type, ts.TypeNode[]>();
-    const index = (node: ts.Node): void => {
-      if (ts.isTypeNode(node)) {
-        const type = checker.getTypeAtLocation(node);
-        const saved = nodes.get(type) ?? [];
-        saved.push(node);
-        nodes.set(type, saved);
-      }
-      ts.forEachChild(node, index);
-    };
-    for (const declaration of declarations) index(declaration);
-    typeNodesByTarget.set(target, nodes);
-    return nodes;
-  };
+  const typeNodesOf = remembered(
+    (target: ts.Symbol): ReadonlyMap<ts.Type, readonly ts.TypeNode[]> => {
+      // The target a type walk starts from is the shape the walk was opened
+      // for, so it always kept the declaration that named it.
+      const declarations = answered(
+        target.declarations,
+        "the shape a type walk started from",
+      );
+      const typeNodes = declarations
+        .flatMap(descendantsOf)
+        .filter(ts.isTypeNode);
+      return groupToMap(
+        (node: ts.TypeNode) => checker.getTypeAtLocation(node),
+        identity,
+      )(typeNodes);
+    },
+  );
 
   const visitWrittenType: TryVisitType = (path, type, state) => {
     const nodes = typeNodesOf(state.rootTarget).get(type) ?? [];
@@ -252,7 +248,7 @@ export const createTypeVisitor = (
     }
     const next = {
       ...state,
-      activeTypes: new Set(state.activeTypes).add(type),
+      activeTypes: new Set([...state.activeTypes, type]),
     };
     if (type.isUnion()) {
       for (const part of type.types) visitType(path, part, next);

@@ -28,7 +28,7 @@
  * crafted inputs.
  */
 
-import { filter, map, pipe, sort, sumOf } from "#fp";
+import { filter, groupToMap, map, pipe, sort, sumOf } from "#fp";
 import { endsWithAny } from "#fp-strings";
 import { nonBlankLines } from "./lines.ts";
 
@@ -162,14 +162,11 @@ export const owningSourcePrefix = (
   sourcePrefixes: Iterable<string>,
 ): string | null => {
   const base = testPath.replace(/\.test\.(?:ts|tsx)$/, "");
-  let best: string | null = null;
-  for (const prefix of sourcePrefixes) {
-    const owns = base === prefix || base.startsWith(`${prefix}/`);
-    if (owns && (best === null || prefix.length > best.length)) {
-      best = prefix;
-    }
-  }
-  return best;
+  return (
+    Array.from(sourcePrefixes)
+      .filter((prefix) => base === prefix || base.startsWith(`${prefix}/`))
+      .toSorted((left, right) => right.length - left.length)[0] ?? null
+  );
 };
 
 /** Build the per-source view from the tests already assigned to it. */
@@ -215,25 +212,25 @@ export const buildReport = (
   const sources = filter((s: FileLines) => isTestableSource(s.path, options))(
     allSources,
   );
-  // Pre-seed a bucket per source (keyed by its mirror prefix) so every owned
-  // test lands in an existing list and every source has one to describe from.
   const prefixes = sources.map((s) => mirrorPrefix(s.path, options));
-  const ownedTests = new Map<string, FileLines[]>(prefixes.map((p) => [p, []]));
 
   // Assign each non-exempt test to its owning source; the rest are orphans.
   // Exempt trees (e2e, integration, …) sit outside the mirror system entirely.
-  const orphans: string[] = [];
-  for (const test of allTests) {
-    if (hasExemptPrefix(test.path, options.exemptTestPrefixes)) continue;
-    const owner = owningSourcePrefix(test.path, prefixes);
-    if (owner === null) orphans.push(test.path);
-    else ownedTests.get(owner)!.push(test);
-  }
+  const assigned = allTests
+    .filter((test) => !hasExemptPrefix(test.path, options.exemptTestPrefixes))
+    .map((test) => ({ owner: owningSourcePrefix(test.path, prefixes), test }));
+  const ownedTests = groupToMap(
+    (entry: { owner: string | null; test: FileLines }) => entry.owner,
+    (entry) => entry.test,
+  )(assigned);
+  const orphans = (ownedTests.get(null) ?? []).map((test) => test.path);
 
   // Non-pure sources stay in the ownership map so legacy mirror tests are not
   // misreported as orphans, while only pure sources ask for mirror tests.
   const described = sources.flatMap((s, i) =>
-    s.pure === false ? [] : [describeSource(s, ownedTests.get(prefixes[i]!)!)],
+    s.pure === false
+      ? []
+      : [describeSource(s, ownedTests.get(prefixes[i]!) ?? [])],
   );
 
   return {

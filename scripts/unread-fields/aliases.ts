@@ -12,12 +12,11 @@
  * no aliases to translate rather than a fault to report. */
 export const aliasPaths = (
   imports: Record<string, string> = {},
-): Record<string, string[]> => {
-  const paths: Record<string, string[]> = {};
-  for (const [alias, target] of Object.entries(imports)) {
-    if (!alias.startsWith("#")) continue;
-    if (alias.endsWith("/")) paths[`${alias}*`] = [`${target}*`];
-    else paths[alias] = [target];
-  }
-  return paths;
-};
+): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(imports)
+      .filter(([alias]) => alias.startsWith("#"))
+      .map(([alias, target]) =>
+        alias.endsWith("/") ? [`${alias}*`, [`${target}*`]] : [alias, [target]],
+      ),
+  );

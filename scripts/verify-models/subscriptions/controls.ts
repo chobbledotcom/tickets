@@ -72,6 +72,25 @@ export const missingFault = (
   victim: Victim,
 ): MissingFault => [name, "initial", table, victim];
 
+/** Return `facts` with one copied and patched row appended to `table`. */
+export const appendPatchedRow = <
+  Table extends string,
+  Row extends object,
+  Facts extends Readonly<Record<Table, readonly Row[]>>,
+>(
+  facts: Facts,
+  table: Table,
+  source: Row | undefined,
+  missingMessage: string,
+  patch: Partial<Row>,
+): Facts => ({
+  ...facts,
+  [table]: [
+    ...facts[table],
+    { ...requireValue(source, missingMessage), ...patch },
+  ],
+});
+
 const isVictimOf =
   (victim: Victim) =>
   (fact: TlaRecord): boolean =>
@@ -124,42 +143,44 @@ const joinsTarget =
 
 /** Keeps the targets of a fault and the rows that their law reads. */
 const keepReadRows = (
-  tables: Readonly<Record<string, TlaRecord[]>>,
+  tables: Readonly<Record<string, readonly TlaRecord[]>>,
   table: string,
   targets: readonly TlaRecord[],
   joins: ReadJoins,
-): void => {
-  for (const [other, rows] of Object.entries(tables)) {
-    const fields = joins[other];
-    const isRead =
-      fields === undefined
-        ? (row: TlaRecord) => other === table && targets.includes(row)
-        : joinsTarget(fields, targets);
-    rows.splice(0, rows.length, ...rows.filter(isRead));
-  }
-};
+): Record<string, TlaRecord[]> =>
+  Object.fromEntries(
+    Object.entries(tables).map(([other, rows]) => {
+      const fields = joins[other];
+      const isRead =
+        fields === undefined
+          ? (row: TlaRecord) => other === table && targets.includes(row)
+          : joinsTarget(fields, targets);
+      return [other, rows.filter(isRead)];
+    }),
+  );
 
 /** Fresh facts with one change, as the data of a control. */
-type ChangedData<Facts> = (change: (facts: Facts) => void) => ModelDataSource;
+type ChangedData<Facts> = (change: (facts: Facts) => Facts) => ModelDataSource;
 
 /** Binds one producer's fresh facts to its clean data and its controls. Each
  * control collects new facts, so no control reads cached clean output.
  * `tablesOf` gives the fact tables that the fault tables can name. `others`
- * adds the controls that no fault table can express. `initialOnly` gives the
- * lists that only the initial state reads. */
-export const producerFor = <Facts>(
+ * adds the controls that no fault table can express. `clearInitialOnly` clears
+ * the fields that only the initial state reads. */
+export const producerFor = <
+  Facts extends Readonly<Record<string, readonly unknown[]>>,
+>(
   load: () => Promise<Facts>,
   render: (facts: Facts) => string,
-  tablesOf: (facts: Facts) => Readonly<Record<string, TlaRecord[]>>,
+  tablesOf: (facts: Facts) => Readonly<Record<string, readonly TlaRecord[]>>,
   faults: Faults,
   others: (changedData: ChangedData<Facts>) => readonly ModelControl[],
-  initialOnly: (facts: Facts) => readonly unknown[][] = () => [],
+  clearInitialOnly: (facts: Facts) => Facts = (facts) => facts,
 ): { controls: readonly ModelControl[]; modelData: ModelDataSource } => {
   const changedData: ChangedData<Facts> = (change) => async () => {
     const facts = await load();
     const before = render(facts);
-    change(facts);
-    const after = render(facts);
+    const after = render(change(facts));
     assert(before !== after, "The control changed no model fact.");
     return after;
   };
@@ -167,29 +188,29 @@ export const producerFor = <Facts>(
     name: string,
     phase: CheckPhase,
     table: string,
-    change: (rows: TlaRecord[]) => void,
+    change: (rows: readonly TlaRecord[]) => readonly TlaRecord[],
   ): ModelControl => ({
-    data: changedData((facts) =>
-      change(
-        requireValue(
-          tablesOf(facts)[table],
-          `The ${name} control names no fact table.`,
-        ),
-      ),
-    ),
+    data: changedData((facts) => {
+      const rows = requireValue(
+        tablesOf(facts)[table],
+        `The ${name} control names no fact table.`,
+      );
+      return { ...facts, [table]: change(rows) } as Facts;
+    }),
     name,
     phase,
   });
-  const corruptTargets = (fault: FieldFault) => (rows: TlaRecord[]) => {
-    const [name, , , , victim] = fault;
-    const changed = corruptOneFact(
-      rows,
-      isVictimOf(victim),
-      `The ${name} control has no target.`,
-      withWrongField(fault),
-    );
-    Object.assign(rows, changed);
-  };
+  const corruptTargets =
+    (fault: FieldFault) =>
+    (rows: readonly TlaRecord[]): readonly TlaRecord[] => {
+      const [name, , , , victim] = fault;
+      return corruptOneFact(
+        rows,
+        isVictimOf(victim),
+        `The ${name} control has no target.`,
+        withWrongField(fault),
+      );
+    };
   const fieldControl = (fault: FieldFault): ModelControl =>
     tableControl(fault[0], "step", fault[1], corruptTargets(fault));
   /** A step law reads few facts. This control keeps those facts, and the
@@ -204,11 +225,25 @@ export const producerFor = <Facts>(
         `The ${name} control names no fact table.`,
       );
       const targets = rows.filter(isVictimOf(victim));
-      keepReadRows(tables, table, targets, faults.reads[table] ?? {});
-      for (const list of initialOnly(facts)) list.length = 0;
-      const scope = render(facts);
-      corruptTargets(fault)(rows);
-      return { changed: render(facts), scope };
+      const keptTables = keepReadRows(
+        tables,
+        table,
+        targets,
+        faults.reads[table] ?? {},
+      );
+      const scoped = {
+        ...clearInitialOnly(facts),
+        ...keptTables,
+      } as Facts;
+      const keptRows = requireValue(
+        keptTables[table],
+        `The ${name} control names no fact table.`,
+      );
+      const changed = {
+        ...scoped,
+        [table]: corruptTargets(fault)(keptRows),
+      } as Facts;
+      return { changed: render(changed), scope: render(scoped) };
     });
     return {
       data: async () => (await pair()).changed,
@@ -225,7 +260,7 @@ export const producerFor = <Facts>(
   ]: MissingFault): ModelControl =>
     tableControl(name, phase, table, (rows) => {
       const isVictim = isVictimOf(victim);
-      rows.splice(0, rows.length, ...rows.filter((fact) => !isVictim(fact)));
+      return rows.filter((fact) => !isVictim(fact));
     });
   return {
     controls: [

@@ -33,13 +33,15 @@ const OwnerFileSchema = v.pick(SpecRegistrySchema, ["owners"]);
 const featurePathsUnder = async (path: string): Promise<string[]> => {
   const stat = await Deno.stat(path);
   if (stat.isFile) return isFeaturePath(path) ? [path] : [];
-  const paths: string[] = [];
-  for await (const entry of Deno.readDir(path)) {
-    const child = join(path, entry.name);
-    if (entry.isDirectory) paths.push(...(await featurePathsUnder(child)));
-    else if (entry.isFile && isFeaturePath(child)) paths.push(child);
-  }
-  return paths;
+  const entries = await Array.fromAsync(Deno.readDir(path));
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const child = join(path, entry.name);
+      if (entry.isDirectory) return featurePathsUnder(child);
+      return entry.isFile && isFeaturePath(child) ? [child] : [];
+    }),
+  );
+  return nested.flat();
 };
 
 export const collectFeaturePaths = async (
@@ -52,7 +54,7 @@ export const collectFeaturePaths = async (
       ),
     )
   ).flat();
-  return [...new Set(collected)].sort();
+  return [...new Set(collected)].toSorted();
 };
 
 export const parseSpecOwners = (input: unknown): string[] =>

@@ -1,3 +1,4 @@
+import { lazyRef } from "#fp";
 import { removeIfPresent } from "#scripts/cleanup.ts";
 import {
   captureOutput,
@@ -142,34 +143,41 @@ const failedResult = (error: unknown): CommandResult => ({
   success: false,
 });
 
+/** Remove the trial worktree and return its failure line, if any. */
+const removeWorktreeFailure = async (
+  deps: MergeTreeDeps,
+  tempDir: string,
+): Promise<string[]> => {
+  const removed = await deps
+    .command("git", worktreeRemoveArgs(tempDir))
+    .catch(failedResult);
+  if (removed.success) return [];
+  const detail = removed.stderr.trim();
+  return [
+    `could not remove the worktree at ${tempDir}${detail.length > 0 ? `: ${detail}` : ""}. Run: git worktree prune`,
+  ];
+};
+
 /** Remove the worktree and its throwaway directory. Both attempts run
  *  independently and every failure is collected, so one attempt cannot hide
  *  another. Returns false when any attempt left state behind. */
 const cleanup = async (
   deps: MergeTreeDeps,
-  tempDir: string | undefined,
+  tempDir: string,
   added: boolean,
 ): Promise<boolean> => {
-  if (tempDir === undefined) return true;
-  const failures: string[] = [];
-  if (added) {
-    const removed = await deps
-      .command("git", worktreeRemoveArgs(tempDir))
-      .catch(failedResult);
-    if (!removed.success) {
-      const detail = removed.stderr.trim();
-      failures.push(
-        `could not remove the worktree at ${tempDir}${detail.length > 0 ? `: ${detail}` : ""}. Run: git worktree prune`,
-      );
-    }
-  }
+  const worktreeFailures = added
+    ? await removeWorktreeFailure(deps, tempDir)
+    : [];
   // worktree remove already deleted the directory, so a NotFound here is
   // the expected leftover of a successful removal.
-  await removeIfPresent(tempDir, deps.removeTree).catch((error: unknown) =>
-    failures.push(
+  const dirFailures = await removeIfPresent(tempDir, deps.removeTree).then(
+    () => [] as string[],
+    (error: unknown) => [
       `could not remove the throwaway directory at ${tempDir}: ${errorMessage(error)}`,
-    ),
+    ],
   );
+  const failures = [...worktreeFailures, ...dirFailures];
   for (const failure of failures) deps.log(`warning: ${failure}`);
   return failures.length === 0;
 };
@@ -205,6 +213,45 @@ const resolveShas = async (
   return { baseSha, headSha };
 };
 
+type RunGit = (
+  args: string[],
+  failedLine: (head: string, base: string) => string,
+) => Promise<boolean>;
+
+/** Create the trial worktree inside `tempDir`, run the merge and tree tasks,
+ *  and always clean up on both normal return and thrown errors. */
+const runInsideTempDir = async (
+  deps: MergeTreeDeps,
+  label: string,
+  base: string,
+  headSha: string,
+  baseSha: string,
+  tempDir: string,
+  runGit: RunGit,
+): Promise<number> => {
+  const [isAdded, setAdded] = lazyRef(() => false);
+  const verdict = await (async (): Promise<number> => {
+    if (!(await runGit(worktreeArgs(tempDir, baseSha), worktreeFailedLine))) {
+      return 3;
+    }
+    setAdded(true);
+    await deps.copyStripeMock(tempDir);
+    const mergeResult = await trialMerge(deps, label, base, headSha, tempDir);
+    if (mergeResult !== undefined) return mergeResult;
+    return (await runTreeTasks(deps, label, base, tempDir)) ?? 0;
+  })().catch(async (error: unknown) => {
+    await cleanup(deps, tempDir, isAdded());
+    throw error;
+  });
+  const cleaned = await cleanup(deps, tempDir, isAdded());
+  if (!cleaned) {
+    deps.log(cleanupFailedLine());
+    return 2;
+  }
+  if (verdict === 0) deps.log(successLine(label, base));
+  return verdict;
+};
+
 /** Run the check: fetch, trial-merge the head into a throwaway worktree at
  *  the base, run the tree tasks there, and clean the worktree up. Returns the
  *  process exit code: 0 pass, 1 the head does not merge cleanly, 2 a merged-
@@ -215,61 +262,26 @@ export const runMergedTreeCheck = async (
   deps: MergeTreeDeps,
 ): Promise<number> => {
   const label = labelFor(parsed.head);
-  let tempDir: string | undefined;
-  let added = false;
-  /** Clean up, then hold back a pass while the cleanup left state behind. */
-  const finish = async (verdict: number): Promise<number> => {
-    const cleaned = await cleanup(deps, tempDir, added);
-    tempDir = undefined;
-    if (!cleaned) {
-      deps.log(cleanupFailedLine());
-      return 2;
-    }
-    if (verdict === 0) deps.log(successLine(label, parsed.base));
-    return verdict;
-  };
-  const runGit = async (
-    args: string[],
-    failedLine: (head: string, base: string) => string,
-  ): Promise<boolean> => {
+  const runGit: RunGit = async (args, failedLine) => {
     const result = await deps.command("git", args);
     if (result.success) return true;
     deps.log(failedLine(label, parsed.base));
     deps.log(result.stderr.trim());
     return false;
   };
-  try {
-    if (!(await runGit(fetchArgs(parsed.head, parsed.base), fetchFailedLine))) {
-      // Awaited so the finally below sees the post-cleanup state.
-      return await finish(3);
-    }
-    const resolved = await resolveShas(deps, label, parsed.base);
-    if (resolved === undefined) return await finish(3);
-    tempDir = await deps.makeTempDir();
-    if (
-      !(await runGit(
-        worktreeArgs(tempDir, resolved.baseSha),
-        worktreeFailedLine,
-      ))
-    ) {
-      return await finish(3);
-    }
-    added = true;
-    await deps.copyStripeMock(tempDir);
-    const mergeResult = await trialMerge(
-      deps,
-      label,
-      parsed.base,
-      resolved.headSha,
-      tempDir,
-    );
-    if (mergeResult !== undefined) return await finish(mergeResult);
-    const taskResult = await runTreeTasks(deps, label, parsed.base, tempDir);
-    if (taskResult !== undefined) return await finish(taskResult);
-    return await finish(0);
-  } finally {
-    // The verdict paths clean up through finish; this catches a thrown
-    // error, and cleanup no longer throws, so it cannot mask the original.
-    if (tempDir !== undefined) await cleanup(deps, tempDir, added);
+  if (!(await runGit(fetchArgs(parsed.head, parsed.base), fetchFailedLine))) {
+    return 3;
   }
+  const resolved = await resolveShas(deps, label, parsed.base);
+  if (resolved === undefined) return 3;
+  const tempDir = await deps.makeTempDir();
+  return await runInsideTempDir(
+    deps,
+    label,
+    parsed.base,
+    resolved.headSha,
+    resolved.baseSha,
+    tempDir,
+    runGit,
+  );
 };

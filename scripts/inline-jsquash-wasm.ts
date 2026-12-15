@@ -43,14 +43,14 @@ export const buildModule = <Entry extends ExportAsset>(
     "  return out;",
     "};",
   ];
-  for (const asset of assets) {
+  const assetLines = assets.flatMap((asset) => {
     const b64 = encodeBase64(readBytes(asset));
-    lines.push(
+    return [
       `const ${asset.exportName}Bytes = b64ToBytes(${JSON.stringify(b64)});`,
       `export const ${asset.exportName} = () => ${asset.exportName}Bytes;`,
-    );
-  }
-  return lines.join(";");
+    ];
+  });
+  return [...lines, ...assetLines].join(";");
 };
 
 export const buildPackageModule = (): string =>

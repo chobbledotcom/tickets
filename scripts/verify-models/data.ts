@@ -34,6 +34,17 @@ export const integerFields = <const Names extends readonly string[]>(
     "Int"
   >;
 
+/** Concatenate each named fact list across groups into one record of lists. */
+export const concatFactTables = <
+  Tables extends Readonly<Record<string, readonly unknown[]>>,
+>(
+  keys: readonly (keyof Tables)[],
+  groups: readonly Tables[],
+): Tables =>
+  Object.fromEntries<readonly unknown[]>(
+    keys.map((key) => [key, groups.flatMap((group) => group[key])]),
+  ) as Tables;
+
 /** A data source that builds one fixed data module. Every model generator
  *  uses it, so no generator re-declares the curried factory. */
 export const modelDataFor =
@@ -79,7 +90,7 @@ export const tlaSet = (values: readonly string[]): string =>
 
 const record = (value: TlaRecord, name: string): string =>
   `[${Object.entries(value)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .toSorted(([left], [right]) => left.localeCompare(right))
     .map(([field, value]) => `${field} |-> ${atom(value, `${name}.${field}`)}`)
     .join(", ")}]`;
 

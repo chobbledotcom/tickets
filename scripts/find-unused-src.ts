@@ -13,7 +13,7 @@
  */
 
 import { dirname, relative, resolve } from "@std/path";
-import { flatMap } from "#fp";
+import { flatMap, groupToMap, sumOf } from "#fp";
 import { collectSourceFiles } from "./walk-files.ts";
 
 const ROOT = resolve(import.meta.dirname!, "..");
@@ -24,15 +24,15 @@ const denoConfig = JSON.parse(
 );
 const importMapRaw: Record<string, string> = denoConfig.imports ?? {};
 
-// Build alias-to-path mapping for local aliases
-const aliasMap: { alias: string; path: string }[] = [];
-for (const [alias, target] of Object.entries(importMapRaw)) {
-  if (typeof target === "string" && target.startsWith("./")) {
-    aliasMap.push({ alias, path: target.replace(/^\.\//, "") });
-  }
-}
-// Sort by longest alias first so more specific aliases match first
-aliasMap.sort((a, b) => b.alias.length - a.alias.length);
+// Build alias-to-path mapping for local aliases, longest alias first so more
+// specific aliases match first
+const aliasMap = Object.entries(importMapRaw)
+  .flatMap(([alias, target]) =>
+    typeof target === "string" && target.startsWith("./")
+      ? [{ alias, path: target.replace(/^\.\//, "") }]
+      : [],
+  )
+  .toSorted((a, b) => b.alias.length - a.alias.length);
 
 /** Resolve an import specifier to a relative file path (from project root) */
 /** Try to resolve a specifier via the alias map */
@@ -148,17 +148,15 @@ const extractBraceExports = (content: string): string[] =>
 /** Extract exported names from a file */
 async function extractExports(filePath: string): Promise<string[]> {
   const content = await readSource(filePath);
-  const exports: string[] = [];
-
-  for (const pattern of EXPORT_PATTERNS) {
-    for (const m of content.matchAll(pattern)) {
-      exports.push(m[1]!);
-    }
-  }
-  exports.push(...extractBraceExports(content));
-  if (/export\s+default\s/.test(content)) exports.push("default");
-
-  return [...new Set(exports)];
+  return [
+    ...new Set([
+      ...EXPORT_PATTERNS.flatMap((pattern) =>
+        [...content.matchAll(pattern)].map((m) => m[1]!),
+      ),
+      ...extractBraceExports(content),
+      ...(/export\s+default\s/.test(content) ? ["default"] : []),
+    ]),
+  ];
 }
 
 // ---- Main analysis ----
@@ -174,7 +172,7 @@ const testFiles = await collectTreeFiles("test");
 const scriptFiles = await collectTreeFiles("scripts");
 const allFiles = [...srcFiles, ...testFiles, ...scriptFiles];
 
-// Known entry points that are used outside the import graph
+// Known entry points and docs files used outside the import graph
 const entryPoints = new Set([
   "src/index.ts", // deno task start
   "src/desktop.ts", // deno task build:desktop
@@ -182,15 +180,47 @@ const entryPoints = new Set([
   "src/fp.ts", // import map root alias
   "src/doc.ts", // deno doc generation
   "src/shared/jsx/jsx-dev-runtime.ts", // jsxImportSource compiler config
+  ...srcFiles.filter((f) => f.startsWith("src/docs/")),
 ]);
 
-// Docs files are used by deno doc via src/doc.ts - mark as known
-const docsFiles = srcFiles.filter((f) => f.startsWith("src/docs/"));
-for (const f of docsFiles) entryPoints.add(f);
-
 type ImportInfo = { file: string; names: string[] };
-const importedBySrc = new Map<string, ImportInfo[]>();
-const importedByTest = new Map<string, ImportInfo[]>();
+
+const srcFileSet = new Set(srcFiles);
+
+const resolveSrcTarget = (resolved: string): string =>
+  [resolved, `${resolved}.ts`, `${resolved}.tsx`, `${resolved}/index.ts`].find(
+    (candidate) => srcFileSet.has(candidate),
+  ) ?? resolved;
+
+const importRecords = (
+  await Promise.all(
+    allFiles.map(async (file) =>
+      (
+        await extractImports(file)
+      ).flatMap(({ specifier, names }) => {
+        const resolved = resolveImport(specifier, file);
+        if (!resolved?.startsWith("src/")) return [];
+        const target = resolveSrcTarget(resolved);
+        const info: ImportInfo = { file, names };
+        const bucket = file.startsWith("test/")
+          ? "test"
+          : file.startsWith("src/") || file.startsWith("scripts/")
+            ? "src"
+            : null;
+        return bucket === null ? [] : [{ bucket, info, target }];
+      }),
+    ),
+  )
+).flat();
+
+const importersByBucket = (bucket: "src" | "test"): Map<string, ImportInfo[]> =>
+  groupToMap(
+    (record: { info: ImportInfo; target: string }) => record.target,
+    (record: { info: ImportInfo; target: string }) => record.info,
+  )(importRecords.filter((record) => record.bucket === bucket));
+
+const importedBySrc = importersByBucket("src");
+const importedByTest = importersByBucket("test");
 
 /** The src/ and test/ importers recorded for one source file. */
 const importersOf = (
@@ -213,35 +243,6 @@ const isNeverImported = (srcFile: string): boolean => {
   return src.length === 0 && test.length === 0;
 };
 
-for (const file of allFiles) {
-  const imports = await extractImports(file);
-  for (const { specifier, names } of imports) {
-    const resolved = resolveImport(specifier, file);
-    if (!resolved?.startsWith("src/")) continue;
-
-    let target = resolved;
-    const allSrcFiles = srcFiles;
-    if (!allSrcFiles.includes(target)) {
-      if (allSrcFiles.includes(`${target}.ts`)) target = `${target}.ts`;
-      else if (allSrcFiles.includes(`${target}.tsx`)) target = `${target}.tsx`;
-      else if (allSrcFiles.includes(`${target}/index.ts`)) {
-        target = `${target}/index.ts`;
-      }
-    }
-
-    const info: ImportInfo = { file, names };
-    const bucket = file.startsWith("test/")
-      ? importedByTest
-      : file.startsWith("src/") || file.startsWith("scripts/")
-        ? importedBySrc
-        : null;
-    if (bucket !== null) {
-      if (!bucket.has(target)) bucket.set(target, []);
-      bucket.get(target)!.push(info);
-    }
-  }
-}
-
 /** Print one check's banner heading. */
 const printHeading = (title: string): void => {
   const bar = "═".repeat(63);
@@ -258,72 +259,84 @@ const printTotal = (count: number, unit: string, prefix = ""): void => {
   );
 };
 
+const withImporters = (files: readonly string[]) =>
+  files.map((srcFile) => ({ srcFile, ...importersOf(srcFile) }));
+
 // ---- Check 1: Files only imported from tests ----
 printHeading("FILES imported by test/ but NEVER by other src/ files");
 
-let fileCount = 0;
-for (const srcFile of candidateSrcFiles) {
-  const { src: srcImporters, test: testImporters } = importersOf(srcFile);
-  const testOnly = srcImporters.length === 0 && testImporters.length > 0;
-  if (testOnly) {
-    fileCount++;
-    const testFileList = [...new Set(testImporters.map((i) => i.file))];
-    console.log(`  ${srcFile}`);
-    for (const tf of testFileList) {
-      console.log(`    <- ${tf}`);
-    }
-    console.log();
+const testOnlyFiles = withImporters(candidateSrcFiles).filter(
+  ({ src, test }) => src.length === 0 && test.length > 0,
+);
+
+for (const { srcFile, test: testImporters } of testOnlyFiles) {
+  const testFileList = [...new Set(testImporters.map((i) => i.file))];
+  console.log(`  ${srcFile}`);
+  for (const tf of testFileList) {
+    console.log(`    <- ${tf}`);
   }
+  console.log();
 }
 
-printTotal(fileCount, "file");
+printTotal(testOnlyFiles.length, "file");
 
 // ---- Check 2: Individual exports only used in tests ----
 printHeading("EXPORTS used in test/ but NEVER in other src/ files");
 
-let exportCount = 0;
-for (const srcFile of srcFiles) {
-  const { src: srcImporters, test: testImporters } = importersOf(srcFile);
+const sharedSrcFiles = withImporters(srcFiles).filter(
+  ({ src, test }) => src.length > 0 && test.length > 0,
+);
 
-  if (srcImporters.length === 0) continue;
-  if (testImporters.length === 0) continue;
+const testOnlyExportReports = (
+  await Promise.all(
+    sharedSrcFiles.map(
+      async ({ src: srcImporters, srcFile, test: testImporters }) => {
+        const fileExports = await extractExports(srcFile);
+        if (fileExports.length === 0) return null;
+        const namesUsedBySrc = new Set(srcImporters.flatMap((i) => i.names));
+        const namesUsedByTest = new Set(testImporters.flatMap((i) => i.names));
+        const testOnlyExports = fileExports.filter(
+          (name) => !namesUsedBySrc.has(name) && namesUsedByTest.has(name),
+        );
+        return testOnlyExports.length === 0
+          ? null
+          : { srcFile, testImporters, testOnlyExports };
+      },
+    ),
+  )
+).filter((report) => report !== null);
 
-  const fileExports = await extractExports(srcFile);
-  if (fileExports.length === 0) continue;
-
-  const namesUsedBySrc = new Set(srcImporters.flatMap((i) => i.names));
-  const namesUsedByTest = new Set(testImporters.flatMap((i) => i.names));
-
-  const testOnlyExports = fileExports.filter(
-    (name) => !namesUsedBySrc.has(name) && namesUsedByTest.has(name),
-  );
-
-  if (testOnlyExports.length > 0) {
-    exportCount += testOnlyExports.length;
-    console.log(`  ${srcFile}:`);
-    for (const name of testOnlyExports) {
-      const usedIn = testImporters
-        .filter((i) => i.names.includes(name))
-        .map((i) => i.file);
-      console.log(`    ${name}`);
-      for (const tf of usedIn) {
-        console.log(`      <- ${tf}`);
-      }
+for (const {
+  srcFile,
+  testImporters,
+  testOnlyExports,
+} of testOnlyExportReports) {
+  console.log(`  ${srcFile}:`);
+  for (const name of testOnlyExports) {
+    const usedIn = testImporters
+      .filter((i) => i.names.includes(name))
+      .map((i) => i.file);
+    console.log(`    ${name}`);
+    for (const tf of usedIn) {
+      console.log(`      <- ${tf}`);
     }
-    console.log();
   }
+  console.log();
 }
 
-printTotal(exportCount, "export");
+printTotal(
+  sumOf(
+    (report: { testOnlyExports: string[] }) => report.testOnlyExports.length,
+  )(testOnlyExportReports),
+  "export",
+);
 
 // ---- Check 3: Files not imported by anything (dead code) ----
 printHeading("FILES not imported by anything (potential dead code)");
 
-let deadCount = 0;
-for (const srcFile of candidateSrcFiles) {
-  if (!isNeverImported(srcFile)) continue;
-  deadCount++;
+const deadFiles = candidateSrcFiles.filter(isNeverImported);
+for (const srcFile of deadFiles) {
   console.log(`  ${srcFile}`);
 }
 
-printTotal(deadCount, "file", "\n");
+printTotal(deadFiles.length, "file", "\n");

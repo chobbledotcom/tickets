@@ -207,16 +207,22 @@ interface DeployBuiltBundleDeps extends Pick<ScriptIo, "stderr" | "stdout"> {
   scriptId: string;
 }
 
+const readBundleCode = async (
+  deps: Pick<DeployBuiltBundleDeps, "bundlePath" | "readTextFile" | "stderr">,
+): Promise<string | null> => {
+  try {
+    return await deps.readTextFile(deps.bundlePath);
+  } catch (error) {
+    deps.stderr(`Failed to read ${deps.bundlePath}: ${String(error)}`);
+    return null;
+  }
+};
+
 const deployBuiltBundle = async (
   deps: DeployBuiltBundleDeps,
 ): Promise<number> => {
-  let code: string;
-  try {
-    code = await deps.readTextFile(deps.bundlePath);
-  } catch (error) {
-    deps.stderr(`Failed to read ${deps.bundlePath}: ${String(error)}`);
-    return 1;
-  }
+  const code = await readBundleCode(deps);
+  if (code === null) return 1;
 
   deps.stdout(
     `Uploading ${deps.labelPath} to Bunny script ${deps.scriptId}...`,

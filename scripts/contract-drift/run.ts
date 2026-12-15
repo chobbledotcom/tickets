@@ -50,8 +50,7 @@ export const withoutCheckoutContext = (
  * must carry this map, because a child otherwise merges the variable back
  * from this process. */
 const dumpChildEnv = (): Record<string, string> => {
-  const env = { ...Deno.env.toObject() };
-  delete env.DENO_COVERAGE_DIR;
+  const { DENO_COVERAGE_DIR: _, ...env } = Deno.env.toObject();
   return env;
 };
 
@@ -114,6 +113,21 @@ export const defaultDriftDeps = (
   return deps;
 };
 
+const unshallowMergeBase = async (
+  deps: DriftDeps,
+  mergeBase: readonly string[],
+): Promise<CapturedOutput | undefined> => {
+  const shallow = await deps.git(["rev-parse", "--is-shallow-repository"]);
+  if (shallow.stdout.trim() !== "true") return;
+  await deps.git([
+    "fetch",
+    "--unshallow",
+    "origin",
+    "+refs/heads/*:refs/remotes/origin/*",
+  ]);
+  return await deps.git(mergeBase);
+};
+
 /** The commit this branch and origin/main share. A one-commit checkout, the
  * CI test job's default, holds no origin/main. This fetches main into the
  * remote-tracking ref, because a fetch without a destination ref leaves no
@@ -133,18 +147,8 @@ const mergeBaseWithMain = async (deps: DriftDeps): Promise<string> => {
   ]);
   const second = await deps.git(mergeBase);
   if (second.success) return second.stdout.trim();
-  const shallow = await deps.git(["rev-parse", "--is-shallow-repository"]);
-  let third: CapturedOutput | undefined;
-  if (shallow.stdout.trim() === "true") {
-    await deps.git([
-      "fetch",
-      "--unshallow",
-      "origin",
-      "+refs/heads/*:refs/remotes/origin/*",
-    ]);
-    third = await deps.git(mergeBase);
-    if (third.success) return third.stdout.trim();
-  }
+  const third = await unshallowMergeBase(deps, mergeBase);
+  if (third?.success) return third.stdout.trim();
   // Every failed git step's stderr travels with the error, so an auth or
   // network failure names its cause instead of only the missing base.
   throw new Error(

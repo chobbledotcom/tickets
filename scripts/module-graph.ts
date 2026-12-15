@@ -12,7 +12,7 @@
 
 import { fromFileUrl } from "@std/path";
 import * as v from "valibot";
-import { requiredMapValue } from "#fp";
+import { iterateUntil, requiredMapValue } from "#fp";
 import { runCommand } from "#scripts/precommit/git.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
@@ -122,20 +122,23 @@ const reachableModules = (
     graph.modules.map((module) => [module.specifier, module]),
   );
   const seen = new Set<string>();
-  const queue = [...graph.roots];
-
-  while (queue.length > 0) {
-    const specifier = queue.shift();
-    if (!specifier || seen.has(specifier) || !bySpecifier.has(specifier)) {
-      continue;
-    }
+  const claim = (specifier: string): boolean => {
+    if (seen.has(specifier) || !bySpecifier.has(specifier)) return false;
+    // single-assignment-ignore: records reached module in O(1) during BFS
     seen.add(specifier);
-    const module = requiredMapValue(bySpecifier, specifier);
-    const runtimeImports = codeSpecifiers(module.dependencies, followDynamic);
-    for (const resolved of runtimeImports) {
-      if (!seen.has(resolved)) queue.push(resolved);
-    }
-  }
+    return true;
+  };
+  iterateUntil<readonly string[], void>(graph.roots, (frontier) => {
+    const claimed = frontier.filter(claim);
+    if (claimed.length === 0) return { done: true, value: undefined };
+    const next = claimed.flatMap((specifier) =>
+      codeSpecifiers(
+        requiredMapValue(bySpecifier, specifier).dependencies,
+        followDynamic,
+      ),
+    );
+    return { done: false, next };
+  });
   return seen;
 };
 
@@ -147,14 +150,13 @@ const reachableModules = (
  */
 export const staticImportsBySpecifier = (
   graph: ModuleGraph,
-): Map<string, readonly string[]> => {
-  const bySpecifier = new Map<string, readonly string[]>();
-  for (const module of graph.modules) {
-    const staticImports = staticCodeSpecifiers(module.dependencies);
-    bySpecifier.set(module.specifier, staticImports);
-  }
-  return bySpecifier;
-};
+): Map<string, readonly string[]> =>
+  new Map(
+    graph.modules.map((module) => [
+      module.specifier,
+      staticCodeSpecifiers(module.dependencies),
+    ]),
+  );
 
 /** The entry's reachable modules: with or without dynamic imports. */
 const reachableSpecifiers =

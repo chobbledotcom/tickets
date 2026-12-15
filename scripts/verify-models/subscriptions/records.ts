@@ -4,22 +4,30 @@
  * the producer also executes one writer-time overlap and one late rollback.
  */
 import { generateKeyPair } from "#crypto/hybrid.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import { tlaModule } from "#scripts/verify-models/data.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { type Faults, producerFor, recordSetsFor } from "./controls.ts";
+import {
+  appendPatchedRow,
+  type Faults,
+  producerFor,
+  recordSetsFor,
+} from "./controls.ts";
 import { withSubscriptionDb } from "./environment.ts";
 import { RECORD_TABLES, type RecordFacts } from "./records-facts.ts";
-import { recordScenarios, runRecordScenario } from "./records-operations.ts";
+import {
+  type RecordScenario,
+  recordScenarios,
+  runRecordScenario,
+} from "./records-operations.ts";
 import { projectionFacts } from "./records-projection.ts";
 
 const runRecordFacts = async (): Promise<RecordFacts> => {
   const keys = await generateKeyPair();
-  const operations: RecordFacts["operations"] = [];
   // The global application database is replaced only within each fixture scope.
   // Parallel calls would observe a different fixture, so run these in sequence.
-  for (const scenario of recordScenarios())
-    operations.push(await runRecordScenario(scenario, undefined, keys));
+  const operations = await mapSequential((scenario: RecordScenario) =>
+    runRecordScenario(scenario, undefined, keys),
+  )(recordScenarios());
   return { operations, ...(await withSubscriptionDb(() => projectionFacts())) };
 };
 
@@ -129,13 +137,15 @@ export const { controls, modelData } = producerFor(
   FAULTS,
   (changedData) => [
     {
-      data: changedData((facts) => {
-        const row = requireValue(
+      data: changedData((facts) =>
+        appendPatchedRow(
+          facts,
+          "observed",
           facts.observed.find((row) => row.booking === 1),
           "Missing duplicate booking control",
-        );
-        facts.observed.push({ ...row, slot: 999 });
-      }),
+          { slot: 999 },
+        ),
+      ),
       name: "duplicate-projected-booking",
       phase: "step",
     },

@@ -1,3 +1,4 @@
+import { iterateUntilAsync } from "#fp";
 import { numberedLines, readMenuChoice } from "#scripts/site-migration/menu.ts";
 import type {
   MainInstance,
@@ -186,11 +187,10 @@ export const runSiteMigrationTui = (deps: SiteMigrationDeps): Promise<number> =>
       configuredOrAsked(deps, "TURSO_API_TOKEN", "Turso API key:"),
       deps.signal,
     );
-    let exitCode = 0;
-    for (let running = true; running; ) {
+    return iterateUntilAsync<number, number>(0, async (exitCode) => {
       const round = await migrateOneRound(deps, api, instance, bunnyApiKey);
-      if (round === "quit") running = false;
-      else exitCode = round;
-    }
-    return exitCode;
+      return round === "quit"
+        ? { done: true, value: exitCode }
+        : { done: false, next: round };
+    });
   });

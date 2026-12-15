@@ -12,8 +12,10 @@ import {
   type CancellationProbe,
   type CancellationProvider,
   cancellationProbe,
+  createStateCell,
   observeCancellationRead,
   restoreCancellationProvider,
+  type StateCell,
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
@@ -122,11 +124,13 @@ export const prepareOwnerSnapshot = async (
   return { before, row, storedId };
 };
 
-export type OwnerProbe = CancellationProbe & {
+export type OwnerProbeState = CancellationProbe & {
   observed: string;
   invoicesRead: boolean;
   finalInvoices: number;
 };
+
+export type OwnerProbe = StateCell<OwnerProbeState>;
 
 /** Restore every replaced boundary even when the real SQL write refuses. */
 export const withOwnerProvider: CancellationProvider<
@@ -136,42 +140,40 @@ export const withOwnerProvider: CancellationProvider<
   const refusal =
     sample.refusal ??
     ({ reason: "rejected_request", status: "invalid" } as const);
-  const probe: OwnerProbe = {
+  const probe = createStateCell<OwnerProbeState>({
     ...cancellationProbe(),
     finalInvoices: 0,
     invoicesRead: false,
     observed: "unread",
-  };
+  });
   const restoreProvider = restoreCancellationProvider();
   const answer = (id: string): ProviderRead<StripeSubscription> => {
-    probe.observed = sample.status ?? "canceled";
+    const status = sample.status ?? "canceled";
+    probe.update({ observed: status });
     return {
       resource: providerSubscription({
         ...OWNER_START,
         id,
-        status: sample.status ?? "canceled",
+        status,
       }),
       status: "found",
     };
   };
   const subscriptionReply = (refused: boolean | undefined, id: string) =>
     Promise.resolve(refused ? refusal : answer(id));
-  stripeApi.cancelSubscription = (id) => {
-    probe.cancels++;
-    probe.requestId = id;
-    return subscriptionReply(sample.cancelRefused, id);
-  };
   const readSubscription: typeof stripeApi.readSubscription = (id) => {
     observeCancellationRead(probe, "subscription", id, OWNER_START.id);
     return subscriptionReply(sample.readRefused, id);
   };
   const readPaidInvoices: typeof stripeApi.readPaidInvoices = (id) => {
     observeCancellationRead(probe, "invoice", id, OWNER_START.id);
-    probe.invoicesRead = !sample.invoiceRefused;
     const invoices = sample.noRenewals
       ? []
       : [paidInvoice("in_final_a"), paidInvoice("in_final_b")];
-    if (!sample.invoiceRefused) probe.finalInvoices = invoices.length;
+    probe.update({
+      ...(sample.invoiceRefused ? {} : { finalInvoices: invoices.length }),
+      invoicesRead: !sample.invoiceRefused,
+    });
     return Promise.resolve(
       sample.invoiceRefused
         ? refusal
@@ -179,19 +181,26 @@ export const withOwnerProvider: CancellationProvider<
     );
   };
   // Faults change the forwarded request before the observing provider boundary.
-  stripeApi.readSubscription = (id) =>
-    readSubscription(
-      fault === "wrong-owner-subscription-read" &&
-        sample.scenario === "owner-read-ended"
-        ? "sub_wrong"
-        : id,
-    );
-  stripeApi.readPaidInvoices = (id) =>
-    readPaidInvoices(
-      fault === "wrong-owner-invoice-read" && sample.scenario === "owner-final"
-        ? "sub_wrong"
-        : id,
-    );
+  Object.assign(stripeApi, {
+    cancelSubscription: (id: string) => {
+      probe.update({ cancels: probe.get().cancels + 1, requestId: id });
+      return subscriptionReply(sample.cancelRefused, id);
+    },
+    readPaidInvoices: (id: string) =>
+      readPaidInvoices(
+        fault === "wrong-owner-invoice-read" &&
+          sample.scenario === "owner-final"
+          ? "sub_wrong"
+          : id,
+      ),
+    readSubscription: (id: string) =>
+      readSubscription(
+        fault === "wrong-owner-subscription-read" &&
+          sample.scenario === "owner-read-ended"
+          ? "sub_wrong"
+          : id,
+      ),
+  });
   return withRestoredProvider(restoreProvider, probe, run);
 };
 

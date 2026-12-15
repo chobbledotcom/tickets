@@ -15,6 +15,7 @@
  */
 
 import { dirname, join, relative, resolve, SEPARATOR } from "@std/path";
+import { collectPages } from "#fp";
 import { throwCollectedErrors, withCleanup } from "#scripts/cleanup.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -26,6 +27,7 @@ import {
   type MutationPhase,
   measurePhase,
   type PhaseTiming,
+  runSteps,
 } from "./phases.ts";
 
 const MAX_STATIC_JOBS = 4;
@@ -85,48 +87,59 @@ const evaluateOne = async (
   workspace: string,
 ): Promise<StaticEvaluation> => {
   const { config, deps, gates, plan } = context;
-  const timings: PhaseTiming[] = [];
   // No clock of its own: a gate runs to completion, so a mutant is only ever
   // decided by what a gate actually said. The one abort left is cancellation.
   const signal = config.abortSignal;
   const file = mappedFile(config.root, workspace, plan.file);
-  try {
-    await deps.write(file, applyMutant(plan.original, mutant));
-    for (const gate of gates) {
-      const measured = await measurePhase(
-        gate.phase,
-        () => gate.exit(file, workspace, signal),
-        deps.now,
-      );
-      timings.push(measured.timing);
-      if (measured.value !== 0) {
-        return staticEvaluation(mutant, "killed", gate.phase, timings);
+  await deps.write(file, applyMutant(plan.original, mutant));
+  return runSteps<StaticGate, PhaseTiming[], StaticEvaluation>(
+    gates,
+    [],
+    async (gate, timings) => {
+      try {
+        const measured = await measurePhase(
+          gate.phase,
+          () => gate.exit(file, workspace, signal),
+          deps.now,
+        );
+        const nextTimings = [...timings, measured.timing];
+        return measured.value !== 0
+          ? {
+              done: true,
+              value: staticEvaluation(
+                mutant,
+                "killed",
+                gate.phase,
+                nextTimings,
+              ),
+            }
+          : { done: false, next: nextTimings };
+      } catch (error) {
+        if (signal.aborted) {
+          return {
+            done: true,
+            value: staticEvaluation(mutant, "cancelled", null, timings),
+          };
+        }
+        throw error;
       }
-    }
-    return staticEvaluation(mutant, "survived", null, timings);
-  } catch (error) {
-    if (signal.aborted) {
-      return staticEvaluation(mutant, "cancelled", null, timings);
-    }
-    throw error;
-  }
+    },
+    (timings) => staticEvaluation(mutant, "survived", null, timings),
+  );
 };
 
-const serialStatic = async (
-  context: StaticContext,
-): Promise<StaticEvaluation[]> => {
+const serialStatic = (context: StaticContext): Promise<StaticEvaluation[]> => {
   const { config, deps, plan } = context;
-  const cursor = createCursor(plan.mutants.length);
-  return withCleanup(async () => {
-    await runAvailable(context, cursor, config.root);
-    return completedResults(cursor);
-  }, [() => deps.write(plan.file, plan.original)]);
+  const restoreOriginal = (): Promise<void> =>
+    deps.write(plan.file, plan.original);
+  return withCleanup(
+    () =>
+      runAvailable(context, plan.mutants.entries(), config.root).then(
+        (entries) => entries.map(([, evaluation]) => evaluation),
+      ),
+    [restoreOriginal],
+  );
 };
-
-interface StaticCursor {
-  next: number;
-  results: Array<StaticEvaluation | undefined>;
-}
 
 interface StaticContext {
   config: StaticRunConfig;
@@ -135,42 +148,19 @@ interface StaticContext {
   plan: FileMutationPlan;
 }
 
-const createCursor = (length: number): StaticCursor => ({
-  next: 0,
-  results: Array.from({ length }),
-});
-
-const completedResults = (cursor: StaticCursor): StaticEvaluation[] =>
-  cursor.results.filter(
-    (result): result is StaticEvaluation => result !== undefined,
-  );
-
-const runAvailable = async (
+const runAvailable = (
   context: StaticContext,
-  cursor: StaticCursor,
+  queue: IterableIterator<[number, Mutant]>,
   workspace: string,
-): Promise<void> => {
-  while (!context.config.abortSignal.aborted) {
-    const index = cursor.next++;
-    const mutant = context.plan.mutants[index];
-    if (!mutant) return;
-    cursor.results[index] = await evaluateOne(context, mutant, workspace);
-  }
-};
-
-const runWorker = async (
-  context: StaticContext,
-  cursor: StaticCursor,
-  workspace: string,
-  stop: AbortController,
-): Promise<void> => {
-  try {
-    await runAvailable(context, cursor, workspace);
-  } catch (error) {
-    stop.abort(error);
-    throw error;
-  }
-};
+): Promise<[number, StaticEvaluation][]> =>
+  collectPages(queue, async (items) => {
+    if (context.config.abortSignal.aborted) return { items: [], next: null };
+    const next = items.next();
+    if (next.done) return { items: [], next: null };
+    const [index, mutant] = next.value;
+    const evaluation = await evaluateOne(context, mutant, workspace);
+    return { items: [[index, evaluation]], next: items };
+  });
 
 const removeWorkspaces = async (
   workspaces: string[],
@@ -183,13 +173,14 @@ const removeWorkspaces = async (
   );
 };
 
-const waitForAll = async (work: Promise<void>[]): Promise<void> => {
+const waitForAll = async <T>(work: Promise<T>[]): Promise<T[]> => {
   const settled = await Promise.allSettled(work);
   throwCollectedErrors(
     settled.flatMap((result) =>
       result.status === "rejected" ? [result.reason] : [],
     ),
   );
+  return settled.map((result) => (result as PromiseFulfilledResult<T>).value);
 };
 
 export const evaluateStaticMutants = async (
@@ -217,13 +208,19 @@ export const evaluateStaticMutants = async (
       abortSignal: AbortSignal.any([config.abortSignal, stop.signal]),
     };
     const workerContext = { ...context, config: workerConfig };
-    const cursor = createCursor(plan.mutants.length);
-    await waitForAll(
+    const queue = plan.mutants.entries();
+    const perWorker = await waitForAll(
       workspaces.map((workspace) =>
-        runWorker(workerContext, cursor, workspace, stop),
+        runAvailable(workerContext, queue, workspace).catch((error) => {
+          stop.abort(error);
+          throw error;
+        }),
       ),
     );
-    return completedResults(cursor);
+    return perWorker
+      .flat()
+      .toSorted(([left], [right]) => left - right)
+      .map(([, evaluation]) => evaluation);
   }, [() => removeWorkspaces(workspaces, deps)]);
 };
 

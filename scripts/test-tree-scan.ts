@@ -12,6 +12,7 @@
  * `scripts/mutation/test-map.ts`).
  */
 
+import { mapSequential } from "#fp";
 import {
   cachingReader,
   collectTestSubjects,
@@ -50,16 +51,15 @@ export const scanTestTree = async ({
     await Deno.readTextFile(configPath),
   ).imports;
   const readText = cachingReader((path: string) => Deno.readTextFile(path));
-  const testTreeFiles = new Set<string>();
-  for await (const path of walkFiles(testRoot)) testTreeFiles.add(path);
-  const walked = new Map<string, TestSubjects>();
-  for (const path of testTreeFiles) {
-    if (!isTest(path)) continue;
-    walked.set(
-      path,
-      await collectTestSubjects(path, readText, importMap, testTreeFiles),
-    );
-  }
+  const testTreeFiles = new Set(await Array.fromAsync(walkFiles(testRoot)));
+  const walked = new Map<string, TestSubjects>(
+    await mapSequential(
+      async (path: string): Promise<[string, TestSubjects]> => [
+        path,
+        await collectTestSubjects(path, readText, importMap, testTreeFiles),
+      ],
+    )([...testTreeFiles].filter(isTest)),
+  );
   return {
     loadsAppOf: (testFile) => walked.get(testFile)?.loadsApp ?? false,
     readText,

@@ -5,6 +5,7 @@
  */
 
 import { join } from "@std/path";
+import { lazyRef } from "#fp";
 import { withCleanup } from "#scripts/cleanup.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
@@ -38,28 +39,36 @@ export const startScreencast = async (
   await Deno.mkdir(outputDir, { recursive: true });
   const cdp: CDPSession = await page.context().newCDPSession(page);
   const frames: RecordedScreencastFrame[] = [];
-  let startWallClockMs: number | undefined;
+  const [getStartWallClockMs, setStartWallClockMs] = lazyRef<
+    number | undefined
+  >(() => undefined);
   const firstFrame = Promise.withResolvers<void>();
-  let writes: Promise<void> = Promise.resolve();
+  const [getWrites, setWrites] = lazyRef<Promise<void>>(() =>
+    Promise.resolve(),
+  );
 
   cdp.on("Page.screencastFrame", (event) => {
-    writes = writes.then(async () => {
-      const wallMs =
-        event.metadata.timestamp === undefined
-          ? Date.now()
-          : event.metadata.timestamp * 1000;
-      startWallClockMs ??= wallMs;
-      const file = frameFileName(frames.length + 1, "jpg");
-      await Deno.writeFile(join(outputDir, file), decodableFrame(event.data));
-      frames.push({
-        atMs: frameTimeMs(wallMs, startWallClockMs, frames.at(-1)?.atMs ?? 0),
-        file,
-      });
-      await cdp.send("Page.screencastFrameAck", {
-        sessionId: event.sessionId,
-      });
-      firstFrame.resolve();
-    });
+    setWrites(
+      getWrites().then(async () => {
+        const wallMs =
+          event.metadata.timestamp === undefined
+            ? Date.now()
+            : event.metadata.timestamp * 1000;
+        const startMs = getStartWallClockMs() ?? wallMs;
+        setStartWallClockMs(startMs);
+        const file = frameFileName(frames.length + 1, "jpg");
+        await Deno.writeFile(join(outputDir, file), decodableFrame(event.data));
+        // single-assignment-ignore: appends each CDP screencast frame to shared stream list
+        frames.push({
+          atMs: frameTimeMs(wallMs, startMs, frames.at(-1)?.atMs ?? 0),
+          file,
+        });
+        await cdp.send("Page.screencastFrameAck", {
+          sessionId: event.sessionId,
+        });
+        firstFrame.resolve();
+      }),
+    );
   });
 
   await cdp.send("Page.startScreencast", {
@@ -95,17 +104,18 @@ export const startScreencast = async (
 
   const stop = async (): Promise<void> => {
     await cdp.send("Page.stopScreencast");
-    await writes;
+    await getWrites();
     await cdp.detach();
   };
 
   return {
     frames,
     now: () => {
-      if (startWallClockMs === undefined) {
+      const startMs = getStartWallClockMs();
+      if (startMs === undefined) {
         throw new Error("The screencast has not started");
       }
-      return Math.max(0, Math.round(Date.now() - startWallClockMs));
+      return Math.max(0, Math.round(Date.now() - startMs));
     },
     stop,
   };

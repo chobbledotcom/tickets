@@ -6,6 +6,7 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
+import { lazyRef } from "#fp";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
@@ -14,6 +15,7 @@ import type { ScriptIo } from "#scripts/script-runner.ts";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
 import { verificationModuleFor } from "#scripts/verify-models/registry.ts";
 import { collectGateScriptFiles } from "#scripts/walk-files.ts";
+import { mapConcurrent } from "#shared/concurrency.ts";
 import { CHECKS, type GradeContext } from "./checks.ts";
 import {
   type GradeCall,
@@ -190,21 +192,15 @@ export const runBatch = async (
   targets: string[],
   workers: number,
 ): Promise<CodeResult[]> => {
-  const rows: CodeResult[] = [];
-  const queue = targets.values();
-  let done = 0;
-  const runner = async (): Promise<void> => {
-    for (const file of queue) {
-      const row = await gradeCode(deps.grade, call, file);
-      rows.push(row);
-      done++;
-      io.stderr(progressLine(done, targets.length, row));
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(workers, targets.length) }, () => runner()),
-  );
-  return rows.sort(worstFirst);
+  const [getDone, setDone] = lazyRef(() => 0);
+  const rows = await mapConcurrent(workers, async (file: string) => {
+    const row = await gradeCode(deps.grade, call, file);
+    const done = getDone() + 1;
+    setDone(done);
+    io.stderr(progressLine(done, targets.length, row));
+    return row;
+  })(targets);
+  return rows.toSorted(worstFirst);
 };
 
 /** The flags that print their own output and finish the run, or null. */
@@ -225,18 +221,27 @@ const exitForInfoFlags = (io: ScriptIo, args: GradeArgs): number | null => {
   return 0;
 };
 
+const parseArgsOrError = (
+  args: string[],
+): { ok: true; value: GradeArgs } | { error: string; ok: false } => {
+  try {
+    return { ok: true, value: parseGradeArgs(args) };
+  } catch (error) {
+    return { error: errorText(error), ok: false };
+  }
+};
+
 export const runGradeCodeCli = async (
   io: ScriptIo,
   deps: CliDeps = denoCliDeps(),
 ): Promise<number> => {
-  let args: GradeArgs;
-  try {
-    args = parseGradeArgs(io.args);
-  } catch (error) {
-    io.stderr(errorText(error));
+  const parsed = parseArgsOrError(io.args);
+  if (!parsed.ok) {
+    io.stderr(parsed.error);
     io.stderr(USAGE);
     return 2;
   }
+  const args = parsed.value;
   const infoExit = exitForInfoFlags(io, args);
   if (infoExit !== null) return infoExit;
   const { targets, error } = await resolveTargets(args.targets, deps);

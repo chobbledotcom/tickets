@@ -3,9 +3,10 @@
  * whether to refresh it now or leave it for another branch. */
 
 import { join } from "@std/path";
-import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
+import { compact } from "#fp";
 import { projectRoot } from "#scripts/project-root.ts";
 import type { EvidenceManifest } from "#scripts/specs/evidence/schema.ts";
+import { fileExists } from "#scripts/static-assets/session.ts";
 import {
   type GuideFreshnessBaseline,
   parseGuideFreshnessBaseline,
@@ -32,17 +33,16 @@ const readBaseline = async (slug: string): Promise<GuideFreshnessBaseline> =>
   );
 
 const baselineSlugs = async (): Promise<string[]> => {
-  const slugs: string[] = [];
-  for await (const entry of Deno.readDir(GUIDES)) {
-    if (!entry.isDirectory) continue;
-    try {
-      await Deno.stat(join(GUIDES, entry.name, "freshness.json"));
-      slugs.push(entry.name);
-    } catch (error) {
-      rethrowUnlessNotFound(error);
-    }
-  }
-  return slugs.sort();
+  const entries = await Array.fromAsync(Deno.readDir(GUIDES));
+  const directories = entries
+    .filter((entry) => entry.isDirectory)
+    .map((entry) => entry.name);
+  const found = await Promise.all(
+    directories.map(async (slug) =>
+      (await fileExists(join(GUIDES, slug, "freshness.json"))) ? slug : null,
+    ),
+  );
+  return compact(found).toSorted();
 };
 
 /** The slugs to check: the one asked for, or every guide with a baseline. */

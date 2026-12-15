@@ -1,4 +1,5 @@
 import { join, relative, resolve } from "node:path";
+import { sumOf } from "#fp";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import { collectTlaSources } from "#scripts/tla/files.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
@@ -15,18 +16,21 @@ export const checkTla = async (inputs: readonly string[]): Promise<number> => {
     const preparedDirectory = resolve(work, "tokens");
     const outputDirectory = resolve(work, "report");
     await Deno.mkdir(preparedDirectory);
-    const sources = new Map<string, PreparedSource>();
-    let tokenCount = 0;
-    for (const [index, file] of files.entries()) {
-      const prepared = prepareSource(
-        relative(Deno.cwd(), file),
-        await Deno.readTextFile(file),
-      );
-      tokenCount += prepared.tokens.length;
-      const path = join(preparedDirectory, `${index}.txt`);
-      await Deno.writeTextFile(path, prepared.encoded);
-      sources.set(path, prepared);
-    }
+    const preparedEntries = await Promise.all(
+      files.map(async (file, index): Promise<[string, PreparedSource]> => {
+        const prepared = prepareSource(
+          relative(Deno.cwd(), file),
+          await Deno.readTextFile(file),
+        );
+        const path = join(preparedDirectory, `${index}.txt`);
+        await Deno.writeTextFile(path, prepared.encoded);
+        return [path, prepared];
+      }),
+    );
+    const sources = new Map(preparedEntries);
+    const tokenCount = sumOf(
+      (prepared: PreparedSource) => prepared.tokens.length,
+    )(sources.values());
     if (tokenCount === 0)
       throw new Error("No TLA tokens found in prepared inputs");
     const config = resolve(work, "jscpd.json");

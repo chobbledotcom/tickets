@@ -30,15 +30,13 @@ export const namesInDirectory = async (
   dir: string | URL,
   keep: (entry: Deno.DirEntry) => boolean,
 ): Promise<string[]> => {
-  const names: string[] = [];
   try {
-    for await (const entry of Deno.readDir(dir)) {
-      if (keep(entry)) names.push(entry.name);
-    }
+    const entries = await Array.fromAsync(Deno.readDir(dir));
+    return entries.filter(keep).map((entry) => entry.name);
   } catch (error) {
     rethrowUnlessNotFound(error);
+    return [];
   }
-  return names;
 };
 
 /** What one of Deno's look-at-a-path calls says, or `null` when nothing is there. */

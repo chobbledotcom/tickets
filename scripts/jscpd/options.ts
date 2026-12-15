@@ -4,6 +4,7 @@
  * argument forwarded straight to jscpd.
  */
 
+import { iterateUntil } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 /** What one scan run does. */
@@ -77,33 +78,48 @@ const valueFlag = (
         value: checkedValue(spec, arg.slice(spec.name.length + 1)),
       };
 
+interface ScanState {
+  args: string[];
+  index: number;
+  named: [string, string][];
+}
+
 /** The options of one scan, read from `input`, and the jscpd arguments that
  * remain. A flag that names no value fails loudly, and so does a run that
  * names no config. */
 export const scanOptions = (input: readonly string[]): ScanOptions => {
-  const args: string[] = [];
-  const named = new Map<string, string>();
-  let index = 0;
-  while (index < input.length) {
+  const parsed = iterateUntil<
+    ScanState,
+    { args: string[]; named: Map<string, string> }
+  >({ args: [], index: 0, named: [] }, ({ args, index, named }) => {
+    if (index >= input.length) {
+      return { done: true, value: { args, named: new Map(named) } };
+    }
     const arg = requireValue(input[index], "A cpd argument is missing.");
     const spec = VALUE_FLAGS.find((value) => isFlag(arg, value));
     if (spec === undefined) {
-      args.push(arg);
-      index += 1;
-      continue;
+      return {
+        done: false,
+        next: { args: [...args, arg], index: index + 1, named },
+      };
     }
     const read = valueFlag(spec, arg, input[index + 1]);
-    named.set(spec.name, read.value);
-    if (spec.forwards) args.push(spec.name, read.value);
-    index += read.consumed;
-  }
-  const config = named.get(CONFIG_NAME);
+    return {
+      done: false,
+      next: {
+        args: spec.forwards ? [...args, spec.name, read.value] : args,
+        index: index + read.consumed,
+        named: [...named, [spec.name, read.value]],
+      },
+    };
+  });
+  const config = parsed.named.get(CONFIG_NAME);
   if (config === undefined) {
     throw new Error("scripts/cpd.ts needs --config <file>");
   }
   return {
-    args,
+    args: parsed.args,
     config,
-    focusTree: named.get(FOCUS_TREE_NAME),
+    focusTree: parsed.named.get(FOCUS_TREE_NAME),
   };
 };

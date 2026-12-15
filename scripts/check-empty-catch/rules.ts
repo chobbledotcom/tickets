@@ -21,7 +21,7 @@ import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
-import { type ProgramNode, walkNodes } from "#scripts/walk-nodes.ts";
+import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
 /** An empty catch the source says nothing about. */
 export interface EmptyCatchIssue extends PerFileFinding {
@@ -137,11 +137,7 @@ const catchesInNode = (
 };
 
 /** Every empty catch whose body holds no statement and no comment. */
-export const findIssues = (file: string, source: string): EmptyCatchIssue[] => {
-  const program = parseProgram(file, source);
-  const issues: EmptyCatchIssue[] = [];
-  walkNodes(program, (node) => {
-    issues.push(...catchesInNode(source, node));
-  });
-  return issues.sort(byLine);
-};
+export const findIssues = (file: string, source: string): EmptyCatchIssue[] =>
+  nodesOf(parseProgram(file, source))
+    .flatMap((node) => catchesInNode(source, node))
+    .toSorted(byLine);

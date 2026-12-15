@@ -20,6 +20,7 @@
  * `scripts/precommit/mutation-step.ts`).
  */
 
+import { lazyRef, mapSequential } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
 import { dim, red, yellow } from "#scripts/precommit/colors.ts";
 import { write } from "#scripts/precommit/write.ts";
@@ -316,23 +317,24 @@ const runMutants = async (opts: RunMutantsOptions): Promise<number> => {
   // mutant in a file that state was built from must not let its tests seed
   // from the stale snapshot, so those files run without the state env var.
   const stateBuilderFiles = await collectStateBuilderFiles();
-  const plans: FileMutationPlan[] = [];
-  for (const target of opts.testMap.targets) {
-    const plan = await createFilePlan(
-      rebuilder,
-      stateBuilderFiles,
-      exhaustive,
-      target.sourceFile,
-      target.directTestFiles,
-    );
-    requireDirectMutationTests(
-      plan.file,
-      plan.mutants.length,
-      plan.directTestFiles,
-      blackboxTestsOf(opts.testMap),
-    );
-    plans.push(plan);
-  }
+  const plans = await mapSequential(
+    async (target: MutationTestMap["targets"][number]) => {
+      const plan = await createFilePlan(
+        rebuilder,
+        stateBuilderFiles,
+        exhaustive,
+        target.sourceFile,
+        target.directTestFiles,
+      );
+      requireDirectMutationTests(
+        plan.file,
+        plan.mutants.length,
+        plan.directTestFiles,
+        blackboxTestsOf(opts.testMap),
+      );
+      return plan;
+    },
+  )(opts.testMap.targets);
 
   const baseline = await establishBaseline(opts, plans);
   if (baseline.status === "stopped") return baseline.code;
@@ -413,14 +415,12 @@ const mutate = async (
   // a signal during the earlier withTestHarness *setup* still takes Deno's
   // default exit (see runMutationTesting).
   const abortController = new AbortController();
-  let aborted = false;
-  let hitDeadline = false;
+  const [hitDeadline, setHitDeadline] = lazyRef(() => false);
   const onSignal = (): void => {
-    if (aborted) {
+    if (abortController.signal.aborted) {
       restoreAll();
       Deno.exit(130);
     }
-    aborted = true;
     abortController.abort();
   };
   onTerminationSignals(onSignal);
@@ -428,8 +428,7 @@ const mutate = async (
   // that somehow outlives its per-batch limits cannot wedge forever. When it
   // fires the run fails with no score and no summary, printing how far it got.
   const deadlineTimer = setTimeout(() => {
-    hitDeadline = true;
-    aborted = true;
+    setHitDeadline(true);
     abortController.abort();
   }, deadline);
 
@@ -439,10 +438,10 @@ const mutate = async (
       batchJobs,
       deadline,
       exhaustive,
-      hitDeadline: () => hitDeadline,
+      hitDeadline,
       ignoreList,
       integrationTestFiles: testMap.integrationTestFiles,
-      isAborted: () => aborted,
+      isAborted: () => abortController.signal.aborted,
       originals,
       restoreAll,
       results,

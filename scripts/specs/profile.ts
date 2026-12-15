@@ -10,13 +10,14 @@ import { allUnique } from "#shared/all-unique.ts";
 import { invalidSpec } from "./errors.ts";
 import { parseGherkinSource } from "./gherkin.ts";
 import {
-  addCaseId,
   ensureAllowed,
+  firstDuplicateBy,
   idFor,
   type ParsedTag,
   requiredTagValues,
   tagsFor,
   type ValidationState,
+  validateId,
   valuesFor,
 } from "./metadata.ts";
 import type {
@@ -82,7 +83,6 @@ const outlineCases = (
   scenarioTags: ParsedTag[],
   state: ValidationState,
 ): SpecItem[] => {
-  const cases: SpecItem[] = [];
   const placeholders = placeholdersIn(scenario);
   if (placeholders.size === 0) {
     invalidSpec(
@@ -91,17 +91,15 @@ const outlineCases = (
       "Scenario Outline needs a placeholder",
     );
   }
-  for (const examples of scenario.examples) {
-    cases.push(
-      ...casesFromExamples(
-        examples,
-        placeholders,
-        scenario.name,
-        valuesFor(scenarioTags, "surface"),
-        state,
-      ),
-    );
-  }
+  const cases = scenario.examples.flatMap((examples) =>
+    casesFromExamples(
+      examples,
+      placeholders,
+      scenario.name,
+      valuesFor(scenarioTags, "surface"),
+      state,
+    ),
+  );
   if (cases.length === 0) {
     invalidSpec(
       state.uri,
@@ -173,7 +171,7 @@ const casesFromExamples = (
     if (!id) {
       invalidSpec(state.uri, row.location.line, "Examples case_id is required");
     }
-    addCaseId(state, id, row.location.line);
+    validateId(state, "case", id, row.location.line);
     return { id, line: row.location.line, name: scenarioName, surfaces };
   });
 };
@@ -322,18 +320,35 @@ export const validateSpecSources = (
   sources: SpecSource[],
   registry: SpecRegistry,
 ): SpecCatalog => {
-  const sorted = [...sources].sort((a, b) => a.uri.localeCompare(b.uri));
+  const sorted = sources.toSorted((a, b) => a.uri.localeCompare(b.uri));
   const newId = IdGenerator.incrementing();
-  const state = { ids: new Set<string>(), registry, uri: "" };
-  const stories: SpecStory[] = [];
-
-  for (const source of sorted) {
-    state.uri = source.uri;
+  const stories = sorted.map((source) => {
     const document = parseGherkinSource(source, newId);
     const feature = document.feature;
     if (!feature) return invalidSpec(source.uri, 1, "Feature is required");
-    stories.push(storyFromFeature(feature, state));
+    return storyFromFeature(feature, { registry, uri: source.uri });
+  });
+  const declaredIds = stories.flatMap((story) => [
+    { id: story.id, kind: "story" as const, line: story.line, uri: story.uri },
+    ...story.rules.flatMap((rule) => [
+      { id: rule.id, kind: "rule" as const, line: rule.line, uri: story.uri },
+      ...rule.cases.map((specCase) => ({
+        id: specCase.id,
+        kind: "case" as const,
+        line: specCase.line,
+        uri: story.uri,
+      })),
+    ]),
+  ]);
+  const duplicate = firstDuplicateBy(
+    (entry: (typeof declaredIds)[number]) => entry.id,
+  )(declaredIds);
+  if (duplicate) {
+    invalidSpec(
+      duplicate.uri,
+      duplicate.line,
+      `Duplicate @${duplicate.kind}:${duplicate.id}`,
+    );
   }
-
   return { stories };
 };

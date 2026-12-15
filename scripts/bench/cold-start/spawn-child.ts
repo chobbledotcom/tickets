@@ -6,14 +6,15 @@
 
 const INHERITED_KEYS = ["HOME", "PATH", "DENO_DIR", "DENO_TLS_CA_STORE"];
 
-const childEnv = (extra: Record<string, string>): Record<string, string> => {
-  const inherited: Record<string, string> = {};
-  for (const key of INHERITED_KEYS) {
-    const value = Deno.env.get(key);
-    if (value !== undefined) inherited[key] = value;
-  }
-  return { ...inherited, ...extra };
-};
+const childEnv = (extra: Record<string, string>): Record<string, string> => ({
+  ...Object.fromEntries(
+    INHERITED_KEYS.flatMap((key) => {
+      const value = Deno.env.get(key);
+      return value === undefined ? [] : [[key, value] as const];
+    }),
+  ),
+  ...extra,
+});
 
 export const spawnChildJson = async <T>(
   args: string[],

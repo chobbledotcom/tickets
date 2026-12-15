@@ -1,5 +1,6 @@
 // @ts-types="./three-surface.d.ts"
 import * as THREE from "three";
+import { lazyRef } from "#fp";
 import {
   cameraStateAt,
   cursorStateAt,
@@ -7,6 +8,14 @@ import {
   pageToScreen,
 } from "#scripts/guides/camera.ts";
 import { frameAt, type GuideTimeline } from "#scripts/guides/timeline.ts";
+
+/** Assign fields on a Three.js or DOM object whose API mutates in place. */
+const updateObject = <T extends object>(target: T, patch: Partial<T>): void => {
+  for (const [key, value] of Object.entries(patch)) {
+    // single-assignment-ignore: Three.js and DOM APIs require in-place property updates
+    Reflect.set(target, key, value);
+  }
+};
 
 interface RenderResult {
   camera: { vignette: number; x: number; y: number; zoom: number };
@@ -54,9 +63,8 @@ const camera = new THREE.OrthographicCamera(
   -1000,
   1000,
 );
-camera.position.z = 100;
+updateObject(camera.position, { z: 100 });
 camera.updateProjectionMatrix();
-scene.add(camera);
 
 const viewportPlane = (surface: THREE.Material): THREE.Mesh =>
   new THREE.Mesh(
@@ -66,7 +74,8 @@ const viewportPlane = (surface: THREE.Material): THREE.Mesh =>
 
 const material = new THREE.MeshBasicMaterial({ toneMapped: false });
 const frameMesh = viewportPlane(material);
-scene.add(frameMesh);
+// single-assignment-ignore: Three.js scene graph registers child objects
+scene.add(camera, frameMesh);
 
 const vignette = new THREE.ShaderMaterial({
   depthTest: false,
@@ -117,7 +126,8 @@ const vignette = new THREE.ShaderMaterial({
   `,
 });
 const vignetteMesh = viewportPlane(vignette);
-vignetteMesh.position.z = -1;
+updateObject(vignetteMesh.position, { z: -1 });
+// single-assignment-ignore: Three.js camera attaches child vignette mesh
 camera.add(vignetteMesh);
 
 const loader = new THREE.TextureLoader();
@@ -128,8 +138,7 @@ const loadTexture = (url: string): Promise<THREE.Texture> => {
 };
 
 const sampleCanvas = document.createElement("canvas");
-sampleCanvas.width = 1;
-sampleCanvas.height = 1;
+updateObject(sampleCanvas, { height: 1, width: 1 });
 const sampleContext = sampleCanvas.getContext("2d");
 if (!sampleContext) throw new Error("The guide renderer has no 2D context");
 
@@ -159,50 +168,54 @@ const matchBackground = (texture: THREE.Texture): void => {
   );
 };
 
-let showing = "";
+const [getShowing, setShowing] = lazyRef(() => "");
 const setFrame = async (file: string): Promise<void> => {
-  if (file === showing) return;
+  if (file === getShowing()) return;
   const texture = await loadTexture(
     new URL(`frames/${file}`, location.href).href,
   );
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
+  updateObject(texture, {
+    colorSpace: THREE.SRGBColorSpace,
+    magFilter: THREE.LinearFilter,
+    minFilter: THREE.LinearFilter,
+  });
   material.map?.dispose();
-  material.map = texture;
-  material.needsUpdate = true;
-  showing = file;
+  updateObject(material, { map: texture, needsUpdate: true });
+  setShowing(file);
   matchBackground(texture);
 };
 
 const placeCursor = (atMs: number, cameraState: RenderResult["camera"]) => {
   const state = cursorStateAt(timeline.events, atMs);
   if (!state.visible) {
-    cursorElement.style.opacity = "0";
+    cursorElement.style.setProperty("opacity", "0");
     return;
   }
   const point = pageToScreen(state, cameraState, viewport);
   const scale =
     canvas.clientWidth === 0 ? 1 : canvas.clientWidth / viewport.width;
-  cursorElement.style.opacity = "1";
-  cursorElement.style.transform = `translate(${point.x * scale}px, ${point.y * scale}px)`;
+  cursorElement.style.setProperty("opacity", "1");
+  cursorElement.style.setProperty(
+    "transform",
+    `translate(${point.x * scale}px, ${point.y * scale}px)`,
+  );
   const ring = cursorElement.firstElementChild;
   if (ring instanceof HTMLElement) {
-    ring.style.transform = `scale(${1 + state.pulse * 0.8})`;
+    ring.style.setProperty("transform", `scale(${1 + state.pulse * 0.8})`);
   }
 };
 
-window.renderAt = async (atMs: number): Promise<RenderResult> => {
+const renderAt = async (atMs: number): Promise<RenderResult> => {
   const frame = frameAt(timeline.frames, atMs);
   await setFrame(frame.file);
   const state = cameraStateAt(timeline.events, viewport, atMs);
-  camera.position.x = state.x;
-  camera.position.y = state.y;
-  camera.zoom = state.zoom;
+  updateObject(camera.position, { x: state.x, y: state.y });
+  updateObject(camera, { zoom: state.zoom });
   camera.updateProjectionMatrix();
 
   const frameRect = vignette.uniforms.uFrameRect?.value;
   if (frameRect instanceof THREE.Vector4) {
+    // single-assignment-ignore: Three.js shader uniform updates Vector4 in place
     frameRect.set(
       0.5 - (0.5 + state.x / viewport.width) * state.zoom,
       0.5 - (0.5 + state.y / viewport.height) * state.zoom,
@@ -214,13 +227,16 @@ window.renderAt = async (atMs: number): Promise<RenderResult> => {
   const focus = focusRectAt(timeline.events, atMs);
   const size = vignette.uniforms.uFocusSize?.value;
   if (size instanceof THREE.Vector2 && focus) {
+    // single-assignment-ignore: Three.js shader uniform updates Vector2 in place
     size.set(
       Math.min(1, (focus.width * state.zoom) / viewport.width),
       Math.min(1, (focus.height * state.zoom) / viewport.height),
     );
   }
   const strength = vignette.uniforms.uStrength;
-  if (strength) strength.value = focus ? state.vignette : 0;
+  if (strength) {
+    updateObject(strength, { value: focus ? state.vignette : 0 });
+  }
 
   placeCursor(atMs, state);
   renderer.render(scene, camera);
@@ -237,4 +253,4 @@ window.renderAt = async (atMs: number): Promise<RenderResult> => {
   };
 };
 
-window.rendererReady = true;
+updateObject(window, { renderAt, rendererReady: true });

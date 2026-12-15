@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import { notCoveredBy } from "#fp";
+import { notCoveredBy, sumByKey } from "#fp";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {
   type CheckOutput,
@@ -34,13 +34,13 @@ export type CountsCheck = (
 
 /** One count per path of the findings a whole-tree rule reports, so a file the
  * fix cleared drops its registry entry. */
-export const countsByPath = (findings: readonly { path: string }[]): Counts => {
-  const counts: Counts = {};
-  for (const finding of findings) {
-    counts[finding.path] = (counts[finding.path] ?? 0) + 1;
-  }
-  return counts;
-};
+export const countsByPath = (findings: readonly { path: string }[]): Counts =>
+  Object.fromEntries(
+    sumByKey(
+      (finding: { path: string }) => finding.path,
+      () => 1,
+    )(findings),
+  );
 
 /** Whether any count in `fresh` rose above the number `recorded` holds for
  * the same key — a count that was never recorded starts at zero, so a new
@@ -141,7 +141,7 @@ export const staleEntryLines = (
     (path: string) => path,
     read,
   )(keys)
-    .sort()
+    .toSorted()
     .map((path) =>
       formatFinding(path, {
         fix,
@@ -186,16 +186,19 @@ export const registryCheck =
     name: RegistryName,
   ): CountsCheck =>
   async (roots, accepted, output) => {
-    const paths: string[] = [];
-    const found = await collectFromFiles(roots, collect, (file, content) => {
-      paths.push(file);
-      return fileFindingLines(file, rule(file, content, accepted));
-    });
+    const perFile = await collectFromFiles(roots, collect, (file, content) => [
+      { file, lines: fileFindingLines(file, rule(file, content, accepted)) },
+    ]);
+    const found = perFile.flatMap(({ lines }) => lines);
     const stale = staleEntryLines(
-      paths,
+      perFile.map(({ file }) => file),
       Object.keys(accepted),
       REGISTRIES[name].file,
       "delete the entry",
     );
-    return reportFound(output, [...found, ...stale].sort(), REGISTRIES[name]);
+    return reportFound(
+      output,
+      [...found, ...stale].toSorted(),
+      REGISTRIES[name],
+    );
   };

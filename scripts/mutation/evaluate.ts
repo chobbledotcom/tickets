@@ -14,6 +14,7 @@ import {
   type MutationPhase,
   measurePhase,
   type PhaseTiming,
+  runSteps,
   runTestStages,
   type TestStageResult,
 } from "./phases.ts";
@@ -118,7 +119,7 @@ const confirmAssetMutation = async (
   return "killed";
 };
 
-const runTestFiles = async (
+const runTestFiles = (
   { deps, run, signal }: MutantRunContext,
   phase: "direct-tests" | "integration-tests",
   testFiles: string[],
@@ -128,34 +129,32 @@ const runTestFiles = async (
     run.plan === undefined
       ? [{ files: testFiles, ms: 0 }]
       : run.plan(testFiles);
-  const timings: PhaseTiming[] = [];
-  for (const plannedRun of planned) {
-    const result = await deps.runTests(
-      {
-        ...run,
-        env,
-        limitMs: run.plan === undefined ? run.limitMs : timeLimit(plannedRun),
-        testFiles: [...plannedRun.files],
-      },
-      signal,
-    );
-    timings.push({ durationMs: result.durationMs, phase });
-    if (result.frozen !== undefined) {
-      return {
-        detectedBy: null,
-        frozen: result.frozen,
-        status: "cancelled",
-        timings,
-      };
-    }
-    if (result.outcome === "cancelled") {
-      return { detectedBy: null, status: "cancelled", timings };
-    }
-    if (result.outcome === "failed") {
-      return { detectedBy: phase, status: "killed", timings };
-    }
-  }
-  return { detectedBy: null, status: "survived", timings };
+  return runSteps<PlannedRun, PhaseTiming[], TestStageResult>(
+    planned,
+    [],
+    async (plannedRun, timings) => {
+      const result = await deps.runTests(
+        {
+          ...run,
+          env,
+          limitMs: run.plan === undefined ? run.limitMs : timeLimit(plannedRun),
+          testFiles: [...plannedRun.files],
+        },
+        signal,
+      );
+      const nextTimings = [
+        ...timings,
+        { durationMs: result.durationMs, phase },
+      ];
+      return result.outcome === "passed"
+        ? { done: false, next: nextTimings }
+        : {
+            done: true,
+            value: { ...testStatus(phase, result), timings: nextTimings },
+          };
+    },
+    (timings) => ({ detectedBy: null, status: "survived", timings }),
+  );
 };
 
 const runIntegrationTestStage = async (
@@ -163,37 +162,38 @@ const runIntegrationTestStage = async (
   testFiles: string[],
 ): Promise<TestStageResult> => {
   const { deps, plan, run, signal } = context;
-  let state: MutantTestStateResult | null = null;
-  let env = mutantTestEnv(run.env, plan.rebuildTestState);
-  const timings: PhaseTiming[] = [];
-  if (plan.rebuildTestState) {
-    const measured = await measurePhase("test-state", () =>
-      deps.createState(run.env, signal),
+  if (!plan.rebuildTestState) {
+    return runTestFiles(
+      context,
+      "integration-tests",
+      testFiles,
+      mutantTestEnv(run.env, false),
     );
-    timings.push(measured.timing);
-    state = measured.value;
-    if (state.status !== "ready") {
-      const status = await confirmStateMutation(context, state);
-      return {
-        detectedBy: detectedByKill("test-state", status),
-        status,
-        timings,
-      };
-    }
-    env = state.state.env;
+  }
+  const measured = await measurePhase("test-state", () =>
+    deps.createState(run.env, signal),
+  );
+  const state = measured.value;
+  if (state.status !== "ready") {
+    const status = await confirmStateMutation(context, state);
+    return {
+      detectedBy: detectedByKill("test-state", status),
+      status,
+      timings: [measured.timing],
+    };
   }
   try {
     const tested = await runTestFiles(
       context,
       "integration-tests",
       testFiles,
-      env,
+      state.state.env,
     );
     // Carry the batch's whole result: the timings are the only field this
     // stage adds. A field copied by hand can go missing.
-    return { ...tested, timings: [...timings, ...tested.timings] };
+    return { ...tested, timings: [measured.timing, ...tested.timings] };
   } finally {
-    if (state?.status === "ready") await state.state.cleanup();
+    await state.state.cleanup();
   }
 };
 
@@ -236,6 +236,31 @@ export const evaluateOriginalTests = async (
     ),
   );
 
+const runAfterAssets = async (
+  context: MutantRunContext,
+  integrationTestFiles: string[],
+  prefixTimings: readonly PhaseTiming[],
+): Promise<MutantEvaluation> => {
+  const { plan, signal } = context;
+  try {
+    const stages = await runTestStages(
+      plan.directTestFiles,
+      integrationTestFiles,
+      runTestStage(context),
+    );
+    return { ...stages, timings: [...prefixTimings, ...stages.timings] };
+  } catch (error) {
+    if (signal.aborted) {
+      return {
+        detectedBy: null,
+        status: "cancelled",
+        timings: [...prefixTimings],
+      };
+    }
+    throw error;
+  }
+};
+
 export const evaluateMutantTests = async (
   plan: FileMutationPlan,
   mutant: Mutant,
@@ -247,34 +272,21 @@ export const evaluateMutantTests = async (
 ): Promise<MutantEvaluation> => {
   await deps.write(plan.file, applyMutant(plan.original, mutant));
   const context = { deps, plan, run, signal };
-  const timings: PhaseTiming[] = [...staticTimings];
   return withCleanup(async () => {
-    try {
-      if (plan.assets) {
-        const measured = await measurePhase("asset-build", plan.assets.rebuild);
-        timings.push(measured.timing);
-        if (!measured.value) {
-          const status = await confirmAssetMutation(context, plan.assets);
-          return {
-            detectedBy: detectedByKill("asset-build", status),
-            status,
-            timings,
-          };
-        }
+    if (plan.assets) {
+      const measured = await measurePhase("asset-build", plan.assets.rebuild);
+      const afterAssets = [...staticTimings, measured.timing];
+      if (!measured.value) {
+        const status = await confirmAssetMutation(context, plan.assets);
+        return {
+          detectedBy: detectedByKill("asset-build", status),
+          status,
+          timings: afterAssets,
+        };
       }
-      const stages = await runTestStages(
-        plan.directTestFiles,
-        integrationTestFiles,
-        runTestStage(context),
-      );
-      timings.push(...stages.timings);
-      return { ...stages, timings };
-    } catch (error) {
-      if (signal.aborted) {
-        return { detectedBy: null, status: "cancelled", timings };
-      }
-      throw error;
+      return runAfterAssets(context, integrationTestFiles, afterAssets);
     }
+    return runAfterAssets(context, integrationTestFiles, staticTimings);
   }, [
     () => deps.write(plan.file, plan.original),
     ...(plan.assets ? [plan.assets.restore] : []),

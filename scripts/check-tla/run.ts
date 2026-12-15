@@ -38,24 +38,26 @@ export const checkVerification = async (
   access: SourceFiles = sourceFiles,
 ): Promise<number> => {
   const files = await access.collect(["verification"]);
-  const found = fileFindingLines(
+  const registryFound = fileFindingLines(
     "scripts/verify-models/registry.ts",
     findRegistryIssues(VERIFICATION_MODULES, files),
   );
-  if (found.length > 0) return report(output, found);
-  for (const file of files) {
-    const name = relative(Deno.cwd(), file);
-    found.push(
-      ...fileFindingLines(
-        name,
-        findModuleIssues(
+  if (registryFound.length > 0) return report(output, registryFound);
+  const found = (
+    await Promise.all(
+      files.map(async (file) => {
+        const name = relative(Deno.cwd(), file);
+        return fileFindingLines(
           name,
-          await Deno.readTextFile(file),
-          verificationModuleFor(name),
-        ),
-      ),
-    );
-  }
+          findModuleIssues(
+            name,
+            await Deno.readTextFile(file),
+            verificationModuleFor(name),
+          ),
+        );
+      }),
+    )
+  ).flat();
   const context = new Set(
     VERIFICATION_MODULES.flatMap((entry) => entry.context),
   );

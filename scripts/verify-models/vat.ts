@@ -202,30 +202,34 @@ const laws = (
   };
 };
 
+const runVatEvent = (
+  input: TaxMachineState,
+  event: TaxMachineEvent,
+): { readonly accepted: boolean; readonly after: TaxMachineState } => {
+  try {
+    return { accepted: true, after: event.run(input) };
+  } catch {
+    return { accepted: false, after: input };
+  }
+};
+
 /** Retain every result, including unknown/unsafe targets and throwing mutations.
  * Never use the safety laws to decide which edges reach the checker. */
 export const vatModel = () => {
-  const attempts: VatAttempt[] = [];
-  const initial: { state: string; safe: boolean; sampleTag: string }[] = [];
-  for (const node of TAX_NODES)
-    for (const rep of node.reps) {
-      initial.push({
-        safe: validVatAssessment(rep.state.booking.assessment),
-        sampleTag: rep.tag,
-        state: node.id,
-      });
-      for (const event of TAX_EVENTS) {
+  const initial = TAX_NODES.flatMap((node) =>
+    node.reps.map((rep) => ({
+      safe: validVatAssessment(rep.state.booking.assessment),
+      sampleTag: rep.tag,
+      state: node.id,
+    })),
+  );
+  const attempts: VatAttempt[] = TAX_NODES.flatMap((node) =>
+    node.reps.flatMap((rep) =>
+      TAX_EVENTS.map((event) => {
         const before = structuredClone(rep.state);
-        const input = structuredClone(before);
-        let after = input;
-        let accepted = true;
-        try {
-          after = event.run(input);
-        } catch {
-          accepted = false;
-        }
+        const { accepted, after } = runVatEvent(structuredClone(before), event);
         const checks = laws(before, after, event, accepted);
-        attempts.push({
+        return {
           ...checks,
           accepted,
           eventId: event.id,
@@ -233,9 +237,10 @@ export const vatModel = () => {
           sampleTag: rep.tag,
           sourceState: taxNodeOf(before),
           targetState: taxNodeOf(after),
-        });
-      }
-    }
+        };
+      }),
+    ),
+  );
   return { attempts, initial };
 };
 

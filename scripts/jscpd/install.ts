@@ -46,11 +46,9 @@ const fetchTarball = async (url: string): Promise<Uint8Array> => {
     throw new Error(`Failed to download jscpd: HTTP ${response.status}`);
   }
   const gunzip = new DecompressionStream("gzip");
-  const parts: Uint8Array[] = [];
-  for await (const part of streamChunks(response.body.pipeThrough(gunzip))) {
-    parts.push(part);
-  }
-  return concatBytes(parts);
+  return concatBytes(
+    await Array.fromAsync(streamChunks(response.body.pipeThrough(gunzip))),
+  );
 };
 
 /** The `package/bin/jscpd` entry's bytes, or a loud failure. */

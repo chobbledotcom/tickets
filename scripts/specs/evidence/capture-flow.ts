@@ -70,6 +70,7 @@ const blockOutboundRequests = async (
       await route.continue();
       return;
     }
+    // single-assignment-ignore: records blocked URL from Playwright route callback
     blocked.add(url.href);
     await route.abort("blockedbyclient");
   });
@@ -78,7 +79,7 @@ const blockOutboundRequests = async (
 const assertNoBlockedRequests = (blocked: ReadonlySet<string>): void => {
   if (blocked.size === 0) return;
   throw new Error(
-    `Evidence page requested blocked URLs: ${[...blocked].sort().join(", ")}`,
+    `Evidence page requested blocked URLs: ${[...blocked].toSorted().join(", ")}`,
   );
 };
 
@@ -150,20 +151,21 @@ export const defineEvidenceCapture =
       );
     }
     const server = dependencies.startServer();
-    let browser: Browser | undefined;
     await withCleanup(async () => {
-      browser = await dependencies.launchBrowser();
-      for (const declaration of selected) {
-        for (const profile of declaration.profiles) {
-          await captureProfile(
-            browser,
-            server.baseUrl,
-            world,
-            declaration,
-            profile,
-            dependencies,
-          );
+      const browser = await dependencies.launchBrowser();
+      await withCleanup(async () => {
+        for (const declaration of selected) {
+          for (const profile of declaration.profiles) {
+            await captureProfile(
+              browser,
+              server.baseUrl,
+              world,
+              declaration,
+              profile,
+              dependencies,
+            );
+          }
         }
-      }
-    }, [async () => await browser?.close(), () => server.close()]);
+      }, [() => browser.close()]);
+    }, [() => server.close()]);
   };

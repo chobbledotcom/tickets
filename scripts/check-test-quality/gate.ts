@@ -1,3 +1,4 @@
+import { partition } from "#fp";
 import { escapeAnnotationValue } from "#scripts/check-report.ts";
 import type { TestQualityFinding } from "#scripts/test-quality-audit-model.ts";
 
@@ -31,12 +32,9 @@ export const partitionFindings = (
   base: readonly TestQualityFinding[],
 ): { added: TestQualityFinding[]; existing: TestQualityFinding[] } => {
   const baseKeys = findingKeySet(base);
-  const added: TestQualityFinding[] = [];
-  const existing: TestQualityFinding[] = [];
-  for (const finding of head) {
-    if (baseKeys.has(findingKey(finding))) existing.push(finding);
-    else added.push(finding);
-  }
+  const [existing, added] = partition((finding: TestQualityFinding) =>
+    baseKeys.has(findingKey(finding)),
+  )(head);
   return { added, existing };
 };
 
@@ -60,10 +58,10 @@ export const annotationLines = (
       (finding) =>
         `::error file=${escapeAnnotationValue(finding.path)},line=${finding.line}::${escapeAnnotationValue(finding.message)}`,
     );
-  if (entries.length > MAX_GITHUB_ANNOTATIONS) {
-    lines.push(
-      `::warning::${entries.length - MAX_GITHUB_ANNOTATIONS} additional weak-assertion annotations omitted; see the test quality gate report below`,
-    );
-  }
-  return lines;
+  return entries.length > MAX_GITHUB_ANNOTATIONS
+    ? [
+        ...lines,
+        `::warning::${entries.length - MAX_GITHUB_ANNOTATIONS} additional weak-assertion annotations omitted; see the test quality gate report below`,
+      ]
+    : lines;
 };

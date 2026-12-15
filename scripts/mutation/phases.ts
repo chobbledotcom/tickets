@@ -1,3 +1,4 @@
+import { type IterateStep, iterateUntilAsync } from "#fp";
 import type { EvaluationStatus, FrozenTestRun } from "./summary.ts";
 
 export type MutationPhase =
@@ -46,6 +47,28 @@ type RunStage = (
   testFiles: string[],
 ) => Promise<TestStageResult>;
 
+/** Step through `items` sequentially with accumulator `initial`, stopping as
+ * soon as `step` decides a final result, or finishing with `onComplete`. */
+export const runSteps = <Item, Acc, Result>(
+  items: readonly Item[],
+  initial: Acc,
+  step: (item: Item, acc: Acc) => Promise<IterateStep<Acc, Result>>,
+  onComplete: (acc: Acc) => Result | Promise<Result>,
+): Promise<Result> =>
+  iterateUntilAsync<{ acc: Acc; index: number }, Result>(
+    { acc: initial, index: 0 },
+    async ({ acc, index }) => {
+      const item = items[index];
+      if (item === undefined) {
+        return { done: true, value: await onComplete(acc) };
+      }
+      const outcome = await step(item, acc);
+      return outcome.done
+        ? outcome
+        : { done: false, next: { acc: outcome.next, index: index + 1 } };
+    },
+  );
+
 /** Run the narrow direct tests first and spend time on integration tests only
  * when the direct tests did not detect the mutant. */
 export const runTestStages = async (
@@ -53,18 +76,20 @@ export const runTestStages = async (
   integrationTestFiles: string[],
   run: RunStage,
 ): Promise<TestStageResult> => {
-  const timings: PhaseTiming[] = [];
-  if (directTestFiles.length > 0) {
-    const direct = await run("direct-tests", directTestFiles);
-    timings.push(...direct.timings);
-    if (direct.status !== "survived") {
-      return { ...direct, timings };
-    }
+  const direct =
+    directTestFiles.length > 0
+      ? await run("direct-tests", directTestFiles)
+      : null;
+  if (direct !== null && direct.status !== "survived") {
+    return direct;
   }
+  const directTimings = direct === null ? [] : direct.timings;
   if (integrationTestFiles.length > 0) {
     const integration = await run("integration-tests", integrationTestFiles);
-    timings.push(...integration.timings);
-    return { ...integration, timings };
+    return {
+      ...integration,
+      timings: [...directTimings, ...integration.timings],
+    };
   }
-  return { detectedBy: null, status: "survived", timings };
+  return { detectedBy: null, status: "survived", timings: directTimings };
 };

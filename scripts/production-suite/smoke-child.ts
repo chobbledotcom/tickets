@@ -48,6 +48,7 @@ const db = await prepareBootDatabase(
 const DB_HOST = new URL(dbUrl).host;
 const bridge = hranaTestFetch((sql, args) => db.execute({ args, sql }));
 const realFetch = globalThis.fetch;
+// single-assignment-ignore: intercepts global fetch for edge bundle database bridge
 globalThis.fetch = (input, init) => {
   const request = input instanceof Request ? input : new Request(input, init);
   if (new URL(request.url).host === DB_HOST) return bridge.fetch(request);

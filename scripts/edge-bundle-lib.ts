@@ -18,6 +18,7 @@
 import { dirname } from "@std/path";
 import type { Plugin } from "esbuild";
 import * as esbuild from "esbuild";
+import { mapSequential } from "#fp";
 import { denoLoaderPlugins } from "#scripts/static-assets/deno-loader.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { ASSETS } from "#shared/images/wasm-assets.ts";
@@ -149,26 +150,26 @@ const inlineAssetsPlugin = (
 export const readStaticAssets = async (
   minifiedCss: string,
 ): Promise<Record<string, string>> => {
-  const staticAssets: Record<string, string> = {
-    "favicon.svg": await Deno.readTextFile("./src/ui/static/favicon.svg"),
-    "style.css": minifiedCss,
-  };
-
-  for (const [filename] of ASSET_DEFS) {
-    if (filename === "favicon.svg" || filename === "style.css") continue;
-    staticAssets[filename] = await Deno.readTextFile(
-      `./src/ui/static/${filename}`,
-    );
-  }
-
+  const faviconSvg = await Deno.readTextFile("./src/ui/static/favicon.svg");
+  const extraEntries = await mapSequential(
+    async ([filename]: (typeof ASSET_DEFS)[number]): Promise<
+      [string, string]
+    > => [filename, await Deno.readTextFile(`./src/ui/static/${filename}`)],
+  )(
+    ASSET_DEFS.filter(
+      ([filename]) => filename !== "favicon.svg" && filename !== "style.css",
+    ),
+  );
   // The external-order widget is served by a dynamic route (not an ASSET_DEFS
   // handler), but its body must still be inlined for the bundled runtime, which
   // has no filesystem. Read it here so buildAssetsModule() can bake it in.
-  staticAssets["order.js"] = await Deno.readTextFile(
-    "./src/ui/static/order.js",
-  );
-
-  return staticAssets;
+  const orderJs = await Deno.readTextFile("./src/ui/static/order.js");
+  return {
+    "favicon.svg": faviconSvg,
+    "style.css": minifiedCss,
+    ...Object.fromEntries(extraEntries),
+    "order.js": orderJs,
+  };
 };
 
 /**

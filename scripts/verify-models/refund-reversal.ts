@@ -10,8 +10,9 @@ import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
 import { execute, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
-import { once, requiredMapValue, unique } from "#fp";
+import { mapSequential, once, requiredMapValue, unique } from "#fp";
 import {
+  concatFactTables,
   type ModelDataSource,
   tlaModule,
   tlaRecords,
@@ -108,16 +109,6 @@ const planFacts = (
   };
 };
 
-/* jscpd:ignore-start -- field-by-field immutable array concatenation */
-const mergeFacts = (target: Facts, source: Facts): Facts => ({
-  expected: [...target.expected, ...source.expected],
-  legs: [...target.legs, ...source.legs],
-  originals: [...target.originals, ...source.originals],
-  references: [...target.references, ...source.references],
-  reversals: [...target.reversals, ...source.reversals],
-});
-/* jscpd:ignore-end */
-
 const postFixture = async (fixture: Fixture): Promise<void> => {
   const groups = [
     ...Map.groupBy(fixture.legs, (leg) => leg.eventGroup).values(),
@@ -180,50 +171,48 @@ const postThenPlan = async (
   return planFor(fixture);
 };
 
+const fixtureFacts = async (fixture: Fixture): Promise<Facts> => {
+  await postFixture(fixture);
+  const first = await planFor(fixture);
+  const firstLegs = await ledgerLegs(fixture.attendeeId);
+  const firstState = [first, firstLegs, "first"] as const;
+  const states: readonly (readonly [ComputedRefund, Transfer[], RoundName])[] =
+    fixture.replay
+      ? [
+          firstState,
+          [
+            await postThenPlan(fixture, first),
+            await ledgerLegs(fixture.attendeeId),
+            "replay",
+          ],
+        ]
+      : [firstState];
+  /* The partition universe is every reference of every round the fixture
+   * feeds the checker. The original legs are the fixture ledger's legs the
+   * first plan reads: every posted refund leg must pair its inverse
+   * verdict with one of these. */
+  const expected: readonly ExpectedReference[] = fixture.references.flatMap(
+    (reference) =>
+      states.map(([, , round]) => ({ reference: reference.index, round })),
+  );
+  const rounds = states.map(([computed, legs, round]) =>
+    planFacts(fixture, legs, computed, round),
+  );
+  return {
+    ...concatFactTables(["legs", "references", "reversals"], rounds),
+    expected,
+    originals: firstLegs.map((leg) => leg.reference),
+  };
+};
+
 const deriveFacts = once(async (): Promise<Facts> => {
   const teardown = await bootLedger();
-  let facts: Facts = {
-    expected: [],
-    legs: [],
-    originals: [],
-    references: [],
-    reversals: [],
-  };
-  for (const fixture of await fixtures()) {
-    await postFixture(fixture);
-    const first = await planFor(fixture);
-    const firstLegs = await ledgerLegs(fixture.attendeeId);
-    const states: (readonly [ComputedRefund, Transfer[], RoundName])[] = [
-      [first, firstLegs, "first"],
-    ];
-    if (fixture.replay) {
-      states.push([
-        await postThenPlan(fixture, first),
-        await ledgerLegs(fixture.attendeeId),
-        "replay",
-      ]);
-    }
-    /* The partition universe is every reference of every round the fixture
-     * feeds the checker. The original legs are the fixture ledger's legs the
-     * first plan reads: every posted refund leg must pair its inverse
-     * verdict with one of these. */
-    const expected: readonly ExpectedReference[] = fixture.references.flatMap(
-      (reference) =>
-        states.map(([, , round]) => ({ reference: reference.index, round })),
-    );
-    const rounds = states.map(([computed, legs, round]) =>
-      planFacts(fixture, legs, computed, round),
-    );
-    facts = mergeFacts(facts, {
-      expected,
-      legs: rounds.flatMap((round) => round.legs),
-      originals: firstLegs.map((leg) => leg.reference),
-      references: rounds.flatMap((round) => round.references),
-      reversals: rounds.flatMap((round) => round.reversals),
-    });
-  }
+  const perFixture = await mapSequential(fixtureFacts)(await fixtures());
   await teardown();
-  return facts;
+  return concatFactTables(
+    ["expected", "legs", "originals", "references", "reversals"],
+    perFixture,
+  );
 });
 
 const moduleFor = (facts: Facts): string =>

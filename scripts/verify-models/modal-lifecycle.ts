@@ -1,3 +1,4 @@
+import { iterateUntil } from "#fp";
 import {
   corruptOneFact,
   integerFields,
@@ -135,6 +136,40 @@ const eventInputs = (event: ModalEvent): Omit<ModalInput, "event" | "kind"> => {
 
 export type ModalTransition = typeof transitionModals;
 
+type Discovery = {
+  readonly edges: readonly ModalEdge[];
+  readonly pending: readonly (readonly ModalState[])[];
+  readonly snapshots: ReadonlyMap<string, ModalNode>;
+};
+
+const stepEvent = (
+  state: Discovery,
+  transition: ModalTransition,
+  source: number,
+  before: readonly ModalState[],
+  event: number,
+): Discovery => {
+  const after = transition(before, modalEvents[event]!);
+  const observed = modalSnapshot(after);
+  const identity = JSON.stringify(observed);
+  const existing = state.snapshots.get(identity);
+  if (existing !== undefined) {
+    return {
+      ...state,
+      edges: [...state.edges, { event, source, target: existing.id }],
+    };
+  }
+  if (state.pending.length >= 200) {
+    throw new Error("Modal domain is not finite as declared");
+  }
+  const created: ModalNode = { ...observed, id: state.pending.length };
+  return {
+    edges: [...state.edges, { event, source, target: created.id }],
+    pending: [...state.pending, after],
+    snapshots: new Map([...state.snapshots, [identity, created]]),
+  };
+};
+
 /** Breadth-first closure, not hand-picked safe edges. Every event runs at every
  * discovered state, including missing keys and duplicate lifecycle actions.
  * An injected production fault must survive projection into the observed facts. */
@@ -142,28 +177,52 @@ export const modalLifecycleFacts = (
   transition: ModalTransition = transitionModals,
 ) => {
   const empty = modalSnapshot([]);
-  const pending: (readonly ModalState[])[] = [[]];
-  const snapshots = new Map<string, ModalNode>([
+  const initialSnapshots: ReadonlyMap<string, ModalNode> = new Map([
     [JSON.stringify(empty), { ...empty, id: 0 }],
   ]);
-  const edges: ModalEdge[] = [];
-  for (let source = 0; source < pending.length; source++) {
-    const before = pending[source]!;
-    for (const [event, input] of modalEvents.entries()) {
-      const after = transition(before, input);
-      const observed = modalSnapshot(after);
-      const identity = JSON.stringify(observed);
-      let target = snapshots.get(identity);
-      if (target === undefined) {
-        if (pending.length >= 200)
-          throw new Error("Modal domain is not finite as declared");
-        target = { ...observed, id: pending.length };
-        snapshots.set(identity, target);
-        pending.push(after);
+  const closed = iterateUntil(
+    {
+      edges: [] as readonly ModalEdge[],
+      pending: [[]] as readonly (readonly ModalState[])[],
+      snapshots: initialSnapshots,
+      source: 0,
+    },
+    ({ edges, pending, snapshots, source }) => {
+      const before = pending[source];
+      if (before === undefined) {
+        return { done: true, value: { edges, snapshots } };
       }
-      edges.push({ event, source, target: target.id });
-    }
-  }
+      const expanded = iterateUntil(
+        {
+          edges: [] as readonly ModalEdge[],
+          event: 0,
+          pending,
+          snapshots,
+        },
+        ({ event, ...discovery }) => {
+          if (event === modalEvents.length) {
+            return { done: true, value: discovery };
+          }
+          return {
+            done: false,
+            next: {
+              ...stepEvent(discovery, transition, source, before, event),
+              event: event + 1,
+            },
+          };
+        },
+      );
+      return {
+        done: false,
+        next: {
+          edges: [...edges, ...expanded.edges],
+          pending: expanded.pending,
+          snapshots: expanded.snapshots,
+          source: source + 1,
+        },
+      };
+    },
+  );
   const events = modalEvents.map(
     (input, event): ModalInput => ({
       ...eventInputs(input),
@@ -171,7 +230,11 @@ export const modalLifecycleFacts = (
       kind: input.type,
     }),
   );
-  return { edges, events, snapshots: [...snapshots.values()] };
+  return {
+    edges: [...closed.edges],
+    events,
+    snapshots: [...closed.snapshots.values()],
+  };
 };
 
 const moduleFor = (facts: ModalFacts): string =>

@@ -80,14 +80,12 @@ type MachineEvents = readonly {
  * names that module reads as no table — a missing import one level deeper
  * stops the dump, because it is a break, not an absent table (issue
  * #2740). Any other failure stops the dump. */
-export const declaredTableOrNone = async (
-  machineId: string,
+const loadTable = async (
   load: () => unknown,
   tableModuleSpecifier?: string,
-): Promise<DumpedDeclaredMoves | undefined> => {
-  let table: unknown;
+): Promise<{ found: false } | { found: true; table: unknown }> => {
   try {
-    table = await load();
+    return { found: true, table: await load() };
   } catch (error) {
     // The error quotes the module bare ("#test/…") or resolved
     // ("file:///…/test/…"); both carry the path without the "#".
@@ -99,11 +97,20 @@ export const declaredTableOrNone = async (
     if (!missingTableModule) {
       throw error;
     }
-    return;
+    return { found: false };
   }
+};
+
+export const declaredTableOrNone = async (
+  machineId: string,
+  load: () => unknown,
+  tableModuleSpecifier?: string,
+): Promise<DumpedDeclaredMoves | undefined> => {
+  const loaded = await loadTable(load, tableModuleSpecifier);
+  if (!loaded.found) return;
   return parseOrThrow(
     DumpedDeclaredMovesSchema,
-    table,
+    loaded.table,
     () =>
       new Error(
         `Machine ${machineId}'s declared table is not the dumped shape`,
@@ -245,7 +252,7 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
 
 /** Sorted copy, so one dump of one tree is always the same JSON. */
 export const sortedStrings = (values: readonly string[]): string[] =>
-  [...values].sort();
+  values.toSorted();
 
 /** The entries of one record in the key order sortedStrings gives, so one
  * tree always dumps the same JSON. It sorts with the `#fp` `sort` because
@@ -277,50 +284,49 @@ export const dumpMachine = (
   if (start === undefined || startStates.length !== 1) {
     throw new Error(`Machine ${machine.id} must declare exactly one start`);
   }
-  const edges: Record<string, DumpedEdge[]> = {};
-  for (const state of machine.states) {
-    edges[state.id] = state.edges.map((edge) => ({
-      actor: edge.actor,
-      event: eventIdFor(events, edge.labelKey),
-      to: edge.to,
-    }));
-  }
-  const dumped: DumpedMachine = {
+  const edges: Record<string, DumpedEdge[]> = Object.fromEntries(
+    machine.states.map((state) => [
+      state.id,
+      state.edges.map((edge) => ({
+        actor: edge.actor,
+        event: eventIdFor(events, edge.labelKey),
+        to: edge.to,
+      })),
+    ]),
+  );
+  return {
     edges,
     moneyEvents: sortedStrings(
       events.filter((event) => event.movesMoney).map((event) => event.id),
     ),
     start: start.id,
     states: sortedStrings(machine.states.map((state) => state.id)),
+    ...(declaredMoves !== undefined
+      ? { declaredMoves: sortedDeclaredMoves(declaredMoves) }
+      : {}),
   };
-  if (declaredMoves !== undefined) {
-    dumped.declaredMoves = sortedDeclaredMoves(declaredMoves);
-  }
-  return dumped;
 };
 
 /** The declared table with its nodes, events, and split shapes in sorted
  * key order, so one tree always dumps the same JSON. */
-const sortedDeclaredMoves = (
-  table: DumpedDeclaredMoves,
-): DumpedDeclaredMoves => {
-  const moves: DumpedDeclaredMoves = {};
-  for (const [node, cells] of sortedEntries(Object.entries(table))) {
-    const sorted: Record<string, DumpedMoveCell> = {};
-    for (const [event, cell] of sortedEntries(Object.entries(cells))) {
-      sorted[event] =
-        typeof cell === "string"
-          ? cell
-          : {
-              perRep: Object.fromEntries(
-                sortedEntries(Object.entries(cell.perRep)),
-              ),
-            };
-    }
-    moves[node] = sorted;
-  }
-  return moves;
-};
+const sortedDeclaredMoves = (table: DumpedDeclaredMoves): DumpedDeclaredMoves =>
+  Object.fromEntries(
+    sortedEntries(Object.entries(table)).map(([node, cells]) => [
+      node,
+      Object.fromEntries(
+        sortedEntries(Object.entries(cells)).map(([event, cell]) => [
+          event,
+          typeof cell === "string"
+            ? cell
+            : {
+                perRep: Object.fromEntries(
+                  sortedEntries(Object.entries(cell.perRep)),
+                ),
+              },
+        ]),
+      ),
+    ]),
+  );
 
 /** The events and declared table of one machine this tree's atlas lists.
  * A machine without a loader stops the dump: its contract is unknown. */
@@ -338,13 +344,14 @@ const loadMachine = (machineId: string): Promise<MachineContract> => {
 export const contractsFromAtlas = async (
   machines: readonly AtlasMachine[],
 ): Promise<Contracts> => {
-  const dumped: Record<string, DumpedMachine> = {};
-  for (const machine of machines) {
-    const { declaredMoves, events } = await loadMachine(machine.id);
-    dumped[machine.id] = dumpMachine(machine, events, declaredMoves);
-  }
+  const entries = await Promise.all(
+    machines.map(async (machine) => {
+      const { declaredMoves, events } = await loadMachine(machine.id);
+      return [machine.id, dumpMachine(machine, events, declaredMoves)] as const;
+    }),
+  );
   return {
-    machines: dumped,
+    machines: Object.fromEntries(entries),
   };
 };
 

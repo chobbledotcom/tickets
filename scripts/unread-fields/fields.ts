@@ -3,6 +3,7 @@
 import ts from "typescript";
 import { answered } from "#scripts/unread-fields/host.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { remembered } from "#shared/remembered.ts";
 import { type BorrowedField, borrowedFields } from "./fields/borrowed.ts";
 import { fieldPath, onTheClass, shapeAround } from "./fields/declarations.ts";
 import {
@@ -15,7 +16,7 @@ import {
   type ExportedShape,
   exportedShapes,
   inheritedTypesOf,
-  isShape,
+  type NamedShape,
   type Shape,
   shapeBody,
   standsFor,
@@ -50,7 +51,7 @@ interface FieldStore {
   values: () => OwnedField[];
 }
 
-type ShapeTarget = (shape: Shape) => ts.Symbol;
+type ShapeTarget = (shape: NamedShape) => ts.Symbol;
 
 interface ExportWalk {
   checker: ts.TypeChecker;
@@ -75,14 +76,18 @@ const symbolOfNegativeName = (
   );
 };
 
-const addFieldDetails = (
+const withFieldDetails = (
   field: OwnedField,
   name: FieldName,
   symbol: ts.Symbol | undefined,
-): void => {
-  if (!field.names.includes(name)) field.names.push(name);
-  if (symbol && !field.symbols.includes(symbol)) field.symbols.push(symbol);
-};
+): OwnedField => ({
+  ...field,
+  names: field.names.includes(name) ? field.names : [...field.names, name],
+  symbols:
+    symbol && !field.symbols.includes(symbol)
+      ? [...field.symbols, symbol]
+      : field.symbols,
+});
 
 const createFieldStore = (checker: ts.TypeChecker): FieldStore => {
   const found = new Map<string, OwnedField>();
@@ -92,15 +97,15 @@ const createFieldStore = (checker: ts.TypeChecker): FieldStore => {
     const fieldSymbol = symbol ?? symbolOfNegativeName(checker, name);
     const key = fieldKey(path, name);
     const saved = found.get(key);
-    if (!saved) {
-      found.set(key, {
-        names: [name],
-        owner: [...path],
-        symbols: fieldSymbol ? [fieldSymbol] : [],
-      });
-    } else {
-      addFieldDetails(saved, name, fieldSymbol);
-    }
+    const next: OwnedField = saved
+      ? withFieldDetails(saved, name, fieldSymbol)
+      : {
+          names: [name],
+          owner: [...path],
+          symbols: fieldSymbol ? [fieldSymbol] : [],
+        };
+    // single-assignment-ignore: records discovered fields during recursive visitor walk
+    found.set(key, next);
     return fieldPath(path, name);
   };
   return { has, remember, values: () => [...found.values()] };
@@ -108,23 +113,19 @@ const createFieldStore = (checker: ts.TypeChecker): FieldStore => {
 
 const createExportedTargetLookup = (
   checker: ts.TypeChecker,
-  targetOfShape: ShapeTarget,
 ): ((target: ts.Symbol) => boolean) => {
-  const targetsByFile = new Map<ts.SourceFile, ReadonlySet<ts.Symbol>>();
-  const targetsOf = (file: ts.SourceFile): ReadonlySet<ts.Symbol> => {
-    const cached = targetsByFile.get(file);
-    if (cached) return cached;
-    const container = checker.getSymbolAtLocation(file);
-    const targets = new Set(
-      container
-        ? exportedShapes(checker, container, file.fileName).map((exported) =>
-            targetOfShape(exported.shape),
-          )
-        : [],
-    );
-    targetsByFile.set(file, targets);
-    return targets;
-  };
+  const targetsOf = remembered(
+    (file: ts.SourceFile): ReadonlySet<ts.Symbol> => {
+      const container = checker.getSymbolAtLocation(file);
+      return new Set(
+        container
+          ? exportedShapes(checker, container, file.fileName).map(
+              (exported) => exported.symbol,
+            )
+          : [],
+      );
+    },
+  );
   // A target the walk asks about always kept a declaration: it stands for a
   // name the compiler resolved, or for a shape the walk itself started from.
   return (target) =>
@@ -135,15 +136,10 @@ const createExportedTargetLookup = (
 
 // Deno's coverage merge mis-attributes a curried ternary body here, so the
 // logic stays a flat block and `bindFirst` supplies the currying.
-const shapeTarget = (checker: ts.TypeChecker, shape: Shape): ts.Symbol => {
-  // A named shape resolves its symbol through its name; an unnamed class has
-  // no name, and the export list handed its symbol over.
-  if (isShape(shape)) {
-    const located = checker.getSymbolAtLocation(shape.name);
-    const named = answered(located, `shape ${shape.name.text}`);
-    return standsFor(checker, named);
-  }
-  return shape.symbol;
+const shapeTarget = (checker: ts.TypeChecker, shape: NamedShape): ts.Symbol => {
+  const located = checker.getSymbolAtLocation(shape.name);
+  const named = answered(located, `shape ${shape.name.text}`);
+  return standsFor(checker, named);
 };
 
 const belongsToAnotherExport = (
@@ -168,14 +164,14 @@ const usesShapeParameter = (walk: ExportWalk, name: FieldName): boolean => {
       ),
     ),
   );
-  let found = false;
-  const visit = (node: ts.Node): void => {
+  const usesParameter = (node: ts.Node): boolean => {
     const symbol = walk.checker.getSymbolAtLocation(node);
-    if (symbol && parameters.has(symbol)) found = true;
-    if (!found) ts.forEachChild(node, visit);
+    return (
+      (symbol !== undefined && parameters.has(symbol)) ||
+      ts.forEachChild(node, usesParameter) === true
+    );
   };
-  visit(name.parent);
-  return found;
+  return usesParameter(name.parent);
 };
 
 interface BorrowedVisit extends BorrowedField {
@@ -248,9 +244,8 @@ const visitShape = (
   walk: ExportWalk,
   exported: ExportedShape,
 ): ExportedShapeTarget => {
-  const { shape } = exported;
+  const { shape, symbol: target } = exported;
   const owner = shapeOwner(exported);
-  const target = walk.targetOfShape(shape);
   const state: WalkState = {
     activeReferences: new Set(),
     activeTargets: new Set([target]),
@@ -283,7 +278,7 @@ export const exportedFields = (
   root: string,
 ): ((source: ts.SourceFile) => FileExportedFields) => {
   const targetOfShape = bindFirst(shapeTarget)(checker);
-  const isExportedTarget = createExportedTargetLookup(checker, targetOfShape);
+  const isExportedTarget = createExportedTargetLookup(checker);
   return (source) => {
     const container = checker.getSymbolAtLocation(source);
     if (!container) return { fields: [], shapes: [] };

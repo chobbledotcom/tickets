@@ -11,8 +11,8 @@
  */
 
 import ts from "typescript";
-import { flatMap, map, range, reduce } from "#fp";
-import { type Area, areaOf } from "./diff-code-lines-lib.ts";
+import { flatMap, iterateUntil, map, range, reduce } from "#fp";
+import { type Area, addToAreaField, areaOf } from "./diff-code-lines-lib.ts";
 
 /** The tokens one side of a branch adds and removes. */
 export type TokenTally = { readonly added: number; readonly removed: number };
@@ -119,24 +119,21 @@ export const codeTokens = (path: string, text: string): string[] => {
 };
 
 /** Where a run of equal tokens ends, starting from `before[x]` and
- *  `after[x - diagonal]`. A loop, not recursion: a run can hold thousands of
- *  tokens. */
+ *  `after[x - diagonal]`. Uses `iterateUntil`, not recursion: a run can hold
+ *  thousands of tokens. */
 const runEnd = (
   before: readonly string[],
   after: readonly string[],
   x: number,
   diagonal: number,
-): number => {
-  let end = x;
-  while (
+): number =>
+  iterateUntil(x, (end) =>
     end < before.length &&
     end - diagonal < after.length &&
     before[end] === after[end - diagonal]
-  ) {
-    end++;
-  }
-  return end;
-};
+      ? { done: false, next: end + 1 }
+      : { done: true, value: end },
+  );
 
 /** The furthest point reached on each diagonal after `distance` edits, as
  *  Myers' greedy diff finds them. Entry `i` is diagonal `2i - distance`. */
@@ -278,14 +275,10 @@ const addTo = (
   path: string | undefined,
   side: keyof TokenTally,
   count: number,
-): AreaTallies => {
-  if (path === undefined) return tallies;
-  const area = areaOf(path);
-  return {
-    ...tallies,
-    [area]: { ...tallies[area], [side]: tallies[area][side] + count },
-  };
-};
+): AreaTallies =>
+  path === undefined
+    ? tallies
+    : addToAreaField(tallies, areaOf(path), side, count);
 
 /** Fold one changed file into the tallies. The added tokens count against
  *  the new path's area and the removed tokens against the old path's area. */

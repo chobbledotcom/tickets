@@ -76,10 +76,12 @@ export const configureCheckoutAttempt = (
   const firstRefusal =
     attempt === 1 &&
     (sample.retry || sample.placeholder || sample.protected === "anchorless");
-  probe.cancelRefused = firstRefusal || (sample.cancelRefused ?? false);
-  probe.readRefused = firstRefusal || (sample.readRefused ?? false);
-  probe.observedStatus = sample.end ?? "canceled";
-  if (sample.refusal !== undefined) probe.refusal = sample.refusal;
+  probe.update({
+    cancelRefused: firstRefusal || (sample.cancelRefused ?? false),
+    observedStatus: sample.end ?? "canceled",
+    readRefused: firstRefusal || (sample.readRefused ?? false),
+    ...(sample.refusal !== undefined ? { refusal: sample.refusal } : {}),
+  });
 };
 
 /** Only exact production refusals become facts. Unexpected errors escape. */
@@ -101,17 +103,20 @@ const expectedCheckoutFailure = (
   };
   const errors = new Set([
     `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(refused)}`,
+    ...(sample.end !== undefined
+      ? [
+          `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(observed)}`,
+        ]
+      : []),
+    ...(sample.interruption
+      ? [`Money for session ${CHECKOUT_SESSION} could not be recorded`]
+      : []),
+    ...(sample.protected === "anchorless"
+      ? [
+          `Failed subscription checkout ${CHECKOUT_SESSION} names a paid charge that has no refund claim`,
+        ]
+      : []),
   ]);
-  if (sample.end !== undefined)
-    errors.add(
-      `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(observed)}`,
-    );
-  if (sample.interruption)
-    errors.add(`Money for session ${CHECKOUT_SESSION} could not be recorded`);
-  if (sample.protected === "anchorless")
-    errors.add(
-      `Failed subscription checkout ${CHECKOUT_SESSION} names a paid charge that has no refund claim`,
-    );
   return error instanceof Error && errors.has(error.message);
 };
 

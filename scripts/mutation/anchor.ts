@@ -12,6 +12,7 @@
  * in a name is percent-encoded.
  */
 
+import { iterateUntil, requiredMapValue } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
 import { percentEncode } from "./percent-encode.ts";
 
@@ -195,29 +196,32 @@ interface Descent {
  * statement already fills its statement, so it is fingerprinted as itself —
  * never as the block it shares with the statements around it.
  */
+const childHolding = (record: Node, offset: number): Node | undefined =>
+  Object.values(record)
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .find(
+      (value): value is Node & Span =>
+        isSpan(value) && value.start <= offset && offset < value.end,
+    );
+
 const descendTo = (program: object, content: string, mutant: Span): Descent => {
   const width = mutant.end - mutant.start;
-  const names: string[] = [];
-  const path: Node[] = [];
-  let node: object = program;
-  for (;;) {
-    const record = node as Node;
+  const path = iterateUntil<{ node: Node; trail: Node[] }, Node[]>(
+    { node: program as Node, trail: [] },
+    ({ node, trail }) => {
+      const nextTrail = [...trail, node];
+      const next = childHolding(node, mutant.start);
+      return next === undefined
+        ? { done: true, value: nextTrail }
+        : { done: false, next: { node: next, trail: nextTrail } };
+    },
+  );
+  const names = path.flatMap((record) => {
     const kind = record.type;
-    if (typeof kind === "string" && NAMING_TYPES.has(kind)) {
-      names.push(...namesOf(record as NamedNode, kind, content));
-    }
-    path.push(record);
-    const next = Object.values(record)
-      .flatMap((value) => (Array.isArray(value) ? value : [value]))
-      .find(
-        (value) =>
-          isSpan(value) &&
-          value.start <= mutant.start &&
-          mutant.start < value.end,
-      );
-    if (!next) break;
-    node = next as object;
-  }
+    return typeof kind === "string" && NAMING_TYPES.has(kind)
+      ? namesOf(record as NamedNode, kind, content)
+      : [];
+  });
   // Descending follows the mutant's first character, so the deepest nodes can
   // end before the mutant does. Only nodes holding all of it can name it.
   const holding = path.filter(
@@ -260,27 +264,33 @@ export const anchorMutants = <M extends HasLocation>(
   content: string,
   mutants: readonly M[],
 ): (M & AnchoredMutant)[] => {
-  const described = mutants.map((mutant) => {
+  const described = mutants.map((mutant, index) => {
     const { context, names } = descendTo(program, content, mutant);
     const name = (names.length === 0 ? ["<file>"] : names)
       .map(encodeName)
       .join(".");
     const text = content.slice(context.start, context.end);
-    return { base: `${name}~${shortHash(text)}`, mutant };
-  });
-  const totals = new Map<string, number>();
-  for (const { base, mutant } of described) {
-    const key = `${base} ${mutant.operator}→${mutant.newOperator}`;
-    totals.set(key, (totals.get(key) ?? 0) + 1);
-  }
-  const seen = new Map<string, number>();
-  return described.map(({ base, mutant }) => {
-    const key = `${base} ${mutant.operator}→${mutant.newOperator}`;
-    const nth = (seen.get(key) ?? 0) + 1;
-    seen.set(key, nth);
+    const base = `${name}~${shortHash(text)}`;
     return {
-      ...mutant,
-      anchor: totals.get(key)! > 1 ? `${base}@${nth}` : base,
+      base,
+      index,
+      key: `${base} ${mutant.operator}→${mutant.newOperator}`,
+      mutant,
     };
   });
+  const grouped = Map.groupBy(described, (entry) => entry.key);
+  const anchoredByIndex = new Map(
+    [...grouped.values()].flatMap((group) =>
+      group.map(
+        ({ base, index, mutant }, position): [number, M & AnchoredMutant] => [
+          index,
+          {
+            ...mutant,
+            anchor: group.length > 1 ? `${base}@${position + 1}` : base,
+          },
+        ],
+      ),
+    ),
+  );
+  return described.map(({ index }) => requiredMapValue(anchoredByIndex, index));
 };

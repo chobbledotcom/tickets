@@ -5,6 +5,7 @@
  *  reject the derived facts. The model does not prove the database write
  *  or the walk's booking order. */
 
+import { sumOf } from "#fp";
 import { decideScan } from "#routes/admin/scan-decision.ts";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import {
@@ -121,13 +122,10 @@ const factsOf = (
   });
   /** The places this booking already holds on one listing, across all the
    *  rows the scan names on it. */
-  const heldBefore = (listingId: number): number => {
-    let held = 0;
-    for (const entry of entries) {
-      if (entry.listing.id === listingId) held += entry.attendee.checked_in;
-    }
-    return held;
-  };
+  const heldBefore = (listingId: number): number =>
+    sumOf((entry: TokenEntry) => entry.attendee.checked_in)(
+      entries.filter((entry) => entry.listing.id === listingId),
+    );
   /** The facts for the rows a non-admit decision names: each keeps its
    *  count. */
   const keptFacts = (named: readonly TokenEntry[]): AdmitFact[] =>

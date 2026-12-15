@@ -5,8 +5,9 @@
  *  discount facts below consume its exactness. The negative controls live in
  *  composition-corruptions.ts. */
 
-import { sum } from "#fp";
+import { iterateUntil, sum } from "#fp";
 import {
+  concatFactTables,
   type ModelDataSource,
   type TlaFact,
   tlaRecordModuleFor,
@@ -207,7 +208,7 @@ export const SCENARIOS: readonly Scenario[] = [
 type WorkUnit = {
   readonly listingId: number;
   readonly orig: number;
-  price: number;
+  readonly price: number;
 };
 
 /** Explode an order's items into one work unit per ticket. */
@@ -267,17 +268,16 @@ const applyPass = (
       requested,
     );
     const removed = currentSubtotal - sum(reduced);
-    const units: UnitFact[] = [];
-    for (const [unitIndex, unit] of scoped.entries()) {
-      units.push({
-        orderTag,
-        passIndex,
-        price: unit.price,
-        reduced: reduced[unitIndex]!,
-        unitIndex: unitIndex + 1,
-      });
-    }
-    let next = 0;
+    const units: UnitFact[] = scoped.map((unit, unitIndex) => ({
+      orderTag,
+      passIndex,
+      price: unit.price,
+      reduced: reduced[unitIndex]!,
+      unitIndex: unitIndex + 1,
+    }));
+    const reducedByUnit = new Map(
+      scoped.map((unit, index) => [unit, reduced[index]!]),
+    );
     return {
       addExtra: 0,
       passFact: {
@@ -292,11 +292,10 @@ const applyPass = (
         scopedSubtotal: application.scopedSubtotal,
       },
       units,
-      work: work.map((unit) =>
-        modifierCoversListing(spec.listingIds, unit.listingId)
-          ? { ...unit, price: reduced[next++]! }
-          : unit,
-      ),
+      work: work.map((unit) => {
+        const nextPrice = reducedByUnit.get(unit);
+        return nextPrice === undefined ? unit : { ...unit, price: nextPrice };
+      }),
     };
   }
   const addExtra = kind === "add" ? delta * spec.quantity : 0;
@@ -318,31 +317,50 @@ const applyPass = (
   };
 };
 
+type AppliedPass = ReturnType<typeof applyPass>;
+
+const runPasses = (
+  scenario: Scenario,
+  applications: readonly ModifierApplication[],
+): readonly AppliedPass[] =>
+  iterateUntil(
+    {
+      index: 0,
+      results: [] as readonly AppliedPass[],
+      work: toUnits(scenario.items) as readonly WorkUnit[],
+    },
+    ({ index, results, work }) => {
+      const spec = scenario.modifiers[index];
+      if (spec === undefined) return { done: true, value: results };
+      // Production records one application per spec, in spec order.
+      const applied = applyPass(
+        work,
+        spec,
+        applications[index]!,
+        scenario.sampleTag,
+        index + 1,
+      );
+      return {
+        done: false,
+        next: {
+          index: index + 1,
+          results: [...results, applied],
+          work: applied.work,
+        },
+      };
+    },
+  );
+
 /** One scenario's derived facts: its passes, the units each reduce pass
  *  touches, and its final order totals. */
 const factsFor = (scenario: Scenario): CompositionFacts => {
   const intent = intentFor(scenario, scenario.modifiers);
   const order = priceCheckout(intent);
-  const passes: PassFact[] = [];
-  const units: UnitFact[] = [];
-  let work: readonly WorkUnit[] = toUnits(scenario.items);
-  let addExtraTotal = 0;
-  let removedTotal = 0;
-  for (const [index, spec] of scenario.modifiers.entries()) {
-    // Production records one application per spec, in spec order.
-    const applied = applyPass(
-      work,
-      spec,
-      order.modifierApplications[index]!,
-      scenario.sampleTag,
-      index + 1,
-    );
-    passes.push(applied.passFact);
-    units.push(...applied.units);
-    work = applied.work;
-    addExtraTotal += applied.addExtra;
-    removedTotal += applied.passFact.removed;
-  }
+  const appliedPasses = runPasses(scenario, order.modifierApplications);
+  const addExtraTotal = sum(appliedPasses.map((applied) => applied.addExtra));
+  const removedTotal = sum(
+    appliedPasses.map((applied) => applied.passFact.removed),
+  );
   const fees = order.extras.filter((extra) => extra.key === "fee");
   const subtotal = feeSubtotalFor(intent) + addExtraTotal - removedTotal;
   // The fee basis production itself recorded: the configured fee subtotal
@@ -371,24 +389,17 @@ const factsFor = (scenario: Scenario): CompositionFacts => {
         total: order.total,
       },
     ],
-    passFacts: passes,
-    unitFacts: units,
+    passFacts: appliedPasses.map((applied) => applied.passFact),
+    unitFacts: appliedPasses.flatMap((applied) => applied.units),
   };
 };
 
 /** Every scenario's facts, in scenario order. */
-export const compositionFacts = (): CompositionFacts => {
-  const orderFacts: OrderFact[] = [];
-  const passFacts: PassFact[] = [];
-  const unitFacts: UnitFact[] = [];
-  for (const scenario of SCENARIOS) {
-    const facts = factsFor(scenario);
-    orderFacts.push(...facts.orderFacts);
-    passFacts.push(...facts.passFacts);
-    unitFacts.push(...facts.unitFacts);
-  }
-  return { orderFacts, passFacts, unitFacts };
-};
+export const compositionFacts = (): CompositionFacts =>
+  concatFactTables(
+    ["orderFacts", "passFacts", "unitFacts"],
+    SCENARIOS.map(factsFor),
+  );
 
 export const checkoutCompositionData = tlaRecordModuleFor(
   "CheckoutCompositionData",

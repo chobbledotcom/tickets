@@ -24,10 +24,19 @@ export interface ParsedTag {
 }
 
 export interface ValidationState {
-  ids: Set<string>;
   registry: SpecRegistry;
   uri: string;
 }
+
+/** First later item sharing a key with an earlier item, or undefined. */
+export const firstDuplicateBy =
+  <T, K>(keyOf: (item: T) => K) =>
+  (items: readonly T[]): T | undefined => {
+    const firstIndex = new Map(
+      items.map((item, index) => [keyOf(item), index] as const).toReversed(),
+    );
+    return items.find((item, index) => firstIndex.get(keyOf(item)) !== index);
+  };
 
 const unknownTag = (
   tag: Pick<ParsedTag, "line" | "name">,
@@ -52,12 +61,9 @@ const parseTags = (tags: readonly Tag[], uri: string): ParsedTag[] =>
   tags.map((tag) => parseTag(tag, uri));
 
 const rejectDuplicateTags = (tags: ParsedTag[], uri: string): void => {
-  const seen = new Set<string>();
-  for (const tag of tags) {
-    if (seen.has(tag.name)) {
-      invalidSpec(uri, tag.line, `Duplicate ${tag.name}`);
-    }
-    seen.add(tag.name);
+  const duplicate = firstDuplicateBy((tag: ParsedTag) => tag.name)(tags);
+  if (duplicate) {
+    invalidSpec(uri, duplicate.line, `Duplicate ${duplicate.name}`);
   }
 };
 
@@ -99,7 +105,7 @@ export const ensureAllowed = (
   rejectUnknownTags(tags, uri, (tag) => allowed.includes(tag[field]));
 };
 
-const addId = (
+export const validateId = (
   state: ValidationState,
   kind: "case" | "rule" | "story",
   id: string,
@@ -108,9 +114,6 @@ const addId = (
   if (!ID_PATTERN.test(id)) {
     invalidSpec(state.uri, line, `Invalid ${kind} id ${id}`);
   }
-  const tagged = `@${kind}:${id}`;
-  if (state.ids.has(id)) invalidSpec(state.uri, line, `Duplicate ${tagged}`);
-  state.ids.add(id);
 };
 
 export const tagsFor = (
@@ -137,12 +140,6 @@ export const idFor = (
   line: number,
 ): string => {
   const id = requiredTagValues(tags, kind, state.uri, line, "one").join("");
-  addId(state, kind, id, line);
+  validateId(state, kind, id, line);
   return id;
 };
-
-export const addCaseId = (
-  state: ValidationState,
-  id: string,
-  line: number,
-): void => addId(state, "case", id, line);

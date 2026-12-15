@@ -1,8 +1,13 @@
 /** Execute the real Stripe callers with a local client. Replies are assumptions. */
 
 import { assert } from "@std/assert";
+import { stub } from "@std/testing/mock";
+import { lazyRef } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
+import type {
+  StripeCheckoutSessionCreateParams,
+  StripeClient,
+} from "#shared/stripe/client.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
 import type {
   StripeCheckoutSession,
@@ -65,19 +70,26 @@ const policies: readonly TaxPolicy[] = [
   { mode: "add_to_total", rateBasisPoints: 0 },
   { mode: "calculate_from_total", rateBasisPoints: 10000 },
 ];
-export const checkoutCases = (): CheckoutCase[] => {
-  const cases: CheckoutCase[] = [];
-  for (const [now, interval, next] of dates)
-    for (const status of SubscriptionStatusSchema.options) {
+export const checkoutCases = (): CheckoutCase[] =>
+  dates
+    .flatMap(([now, interval, next]) =>
+      SubscriptionStatusSchema.options.map((status) => ({
+        interval,
+        next,
+        now,
+        status,
+      })),
+    )
+    .map(({ interval, next, now, status }, offset) => {
       const policy = requireValue(
-        policies[cases.length % policies.length],
+        policies[offset % policies.length],
         "Checkout has no tax domain",
       );
-      const index = cases.length + 1;
+      const index = offset + 1;
       const quantity = (index % 2) + 1;
       const price = index % 3 === 0 ? 3 : 501;
       const rate = policy.mode === "none" ? 0 : policy.rateBasisPoints;
-      cases.push({
+      return {
         index,
         interval,
         next,
@@ -93,10 +105,8 @@ export const checkoutCases = (): CheckoutCase[] => {
           listingId: index * 10 + 1,
           status,
         },
-      });
-    }
-  return cases;
-};
+      };
+    });
 
 export const observeCheckout = async (
   example: CheckoutCase,
@@ -120,9 +130,13 @@ export const observeCheckout = async (
   const firstInvoice = `in_first_${index}`;
   const reference = `pi_first_${index}`;
   const sessionId = `cs_model_${index}`;
-  let params: StripeCheckoutSessionCreateParams | undefined;
-  let invoiceRead = "";
-  let subscriptionRead = "";
+  const [observedCalls, setObservedCalls] = lazyRef<{
+    invoiceRead: string;
+    params: StripeCheckoutSessionCreateParams | undefined;
+    subscriptionRead: string;
+  }>(() => ({ invoiceRead: "", params: undefined, subscriptionRead: "" }));
+  const recordCall = (patch: Partial<ReturnType<typeof observedCalls>>) =>
+    setObservedCalls({ ...observedCalls(), ...patch });
   const session: StripeCheckoutSession = {
     amount_total: 1000 * quantity + 137,
     created: Date.parse(now) / 1000,
@@ -141,147 +155,159 @@ export const observeCheckout = async (
     subscription: start.id,
     url: "https://example.invalid/checkout",
   };
-  const client = stripeClientRuntime.create("sk_test_subscription_models");
-  client.checkout.sessions.create = async (sent) => {
-    params = boundary.request?.(sent) ?? sent;
-    return session;
-  };
-  client.subscriptions.retrieve = async (id) => {
-    subscriptionRead = id;
-    boundary.subscriptionRead?.(id);
-    const resource = providerSubscription(start);
-    return boundary.subscription?.(resource) ?? resource;
-  };
-  client.invoices.retrieveWithPayments = async (id) => {
-    invoiceRead = id;
-    const invoice: StripeInvoicePayments = {
-      id,
-      payments: {
-        data: [
-          {
-            payment: { payment_intent: "pi_unpaid", type: "payment_intent" },
-            status: "open",
-          },
-          { payment: { payment_intent: null, type: "charge" }, status: "paid" },
-          {
-            payment: {
-              payment_intent: reference,
-              type: "payment_intent",
-            },
-            status: "paid",
-          },
-        ],
-      },
-    };
-    return boundary.invoice?.(invoice) ?? invoice;
-  };
-  client.checkout.sessions.retrieve = async () =>
-    boundary.session?.(session) ?? session;
-  const originalGet = stripeClientRuntime.get;
-  const originalRun = stripeClientRuntime.runCheckout;
-  const originalNow = Date.now;
-  stripeClientRuntime.get = async () => client;
-  stripeClientRuntime.runCheckout = async (run) => await run(client);
-  Date.now = () => Date.parse(now);
-  try {
-    const intent = {
-      ...intentOf([
-        {
-          ...item,
-          listingId: start.listingId,
-          quantity,
-          recurring: { interval, price },
+  const baseClient = stripeClientRuntime.create("sk_test_subscription_models");
+  const client: StripeClient = {
+    ...baseClient,
+    checkout: {
+      ...baseClient.checkout,
+      sessions: {
+        ...baseClient.checkout.sessions,
+        create: async (sent) => {
+          recordCall({ params: boundary.request?.(sent) ?? sent });
+          return session;
         },
-        {
-          ...item,
-          listingId: start.listingId + 1,
-          name: "Model ordinary ticket",
-          quantity: 1,
-          recurring: undefined,
-          slug: "model-ordinary",
-          unitPrice: 137,
-        },
-      ]),
-      taxPolicy: policy,
-    };
-    // This executes the production request composer, not a copy of its params.
-    await stripeApi.createCheckoutSession(intent, "https://example.invalid");
-    assert(params !== undefined, "Stripe checkout issued no request");
-    const observed = await stripePaymentProvider.retrieveSession(sessionId);
-    assert(
-      observed !== null &&
-        "id" in observed &&
-        observed.subscription !== undefined,
-      "Checkout supplied no observed subscription",
-    );
-    const recurring = params.line_items.filter(
-      (line) => line.price_data.recurring !== undefined,
-    );
-    const once = params.line_items.filter(
-      (line) => line.price_data.recurring === undefined,
-    );
-    const [initial, ordinary] = once;
-    assert(
-      initial !== undefined && ordinary !== undefined,
-      "Checkout supplied incomplete one-time lines",
-    );
-    const [line] = recurring;
-    assert(
-      line?.price_data.recurring !== undefined &&
-        params.subscription_data !== undefined,
-      "Checkout supplied no recurring request",
-    );
-    const rate = policy.mode === "none" ? 0 : policy.rateBasisPoints;
-    return {
-      request: {
-        attempt: 1,
-        expectedAmount: start.amount,
-        expectedInitial: expectedCharge(
-          1000 * quantity + 137,
-          policy.mode,
-          rate,
-        ),
-        expectedInterval: interval,
-        expectedOneTimeLines:
-          policy.mode === "add_to_total" && rate > 0 ? 3 : 2,
-        expectedOrdinaryInitial: 137,
-        expectedQuantity: quantity,
-        expectedReference: reference,
-        expectedSubscribedInitial: 1000 * quantity,
-        expectedTrialEnd: Date.parse(next) / 1000,
-        firstInvoice,
-        initialQuantity: initial.quantity,
-        interval: line.price_data.recurring.interval,
-        invoiceRead,
-        listing: start.listingId,
-        metadataListing: Number(params.subscription_data.metadata.listing_id),
-        mode: params.mode,
-        oneTimeAmount: once.reduce(
-          (sum, entry) => sum + entry.quantity * entry.price_data.unit_amount,
-          0,
-        ),
-        oneTimeLines: once.length,
-        ordinaryInitial: ordinary.quantity * ordinary.price_data.unit_amount,
-        paymentReference: observed.paymentReference,
-        rate,
-        recurringAmount: line.price_data.unit_amount,
-        recurringLines: recurring.length,
-        recurringQuantity: line.quantity,
-        request: requestId,
-        scenario,
-        session: observed.id,
-        status: observed.subscription.status,
-        subscribedInitial: initial.quantity * initial.price_data.unit_amount,
-        subscription: start.id,
-        subscriptionRead,
-        taxMode: policy.mode,
-        trialEnd: params.subscription_data.trial_end,
+        retrieve: async () => boundary.session?.(session) ?? session,
       },
-      start: observed.subscription,
-    };
-  } finally {
-    Date.now = originalNow;
-    stripeClientRuntime.get = originalGet;
-    stripeClientRuntime.runCheckout = originalRun;
-  }
+    },
+    invoices: {
+      ...baseClient.invoices,
+      retrieveWithPayments: async (id) => {
+        recordCall({ invoiceRead: id });
+        const invoice: StripeInvoicePayments = {
+          id,
+          payments: {
+            data: [
+              {
+                payment: {
+                  payment_intent: "pi_unpaid",
+                  type: "payment_intent",
+                },
+                status: "open",
+              },
+              {
+                payment: { payment_intent: null, type: "charge" },
+                status: "paid",
+              },
+              {
+                payment: {
+                  payment_intent: reference,
+                  type: "payment_intent",
+                },
+                status: "paid",
+              },
+            ],
+          },
+        };
+        return boundary.invoice?.(invoice) ?? invoice;
+      },
+    },
+    subscriptions: {
+      ...baseClient.subscriptions,
+      retrieve: async (id) => {
+        recordCall({ subscriptionRead: id });
+        boundary.subscriptionRead?.(id);
+        const resource = providerSubscription(start);
+        return boundary.subscription?.(resource) ?? resource;
+      },
+    },
+  };
+  using _now = stub(Date, "now", () => Date.parse(now));
+  using _get = stub(stripeClientRuntime, "get", async () => client);
+  using _run = stub(
+    stripeClientRuntime,
+    "runCheckout",
+    async (run) => await run(client),
+  );
+  const intent = {
+    ...intentOf([
+      {
+        ...item,
+        listingId: start.listingId,
+        quantity,
+        recurring: { interval, price },
+      },
+      {
+        ...item,
+        listingId: start.listingId + 1,
+        name: "Model ordinary ticket",
+        quantity: 1,
+        recurring: undefined,
+        slug: "model-ordinary",
+        unitPrice: 137,
+      },
+    ]),
+    taxPolicy: policy,
+  };
+  // This executes the production request composer, not a copy of its params.
+  await stripeApi.createCheckoutSession(intent, "https://example.invalid");
+  const { params } = observedCalls();
+  assert(params !== undefined, "Stripe checkout issued no request");
+  const observed = await stripePaymentProvider.retrieveSession(sessionId);
+  assert(
+    observed !== null &&
+      "id" in observed &&
+      observed.subscription !== undefined,
+    "Checkout supplied no observed subscription",
+  );
+  const recurring = params.line_items.filter(
+    (line) => line.price_data.recurring !== undefined,
+  );
+  const once = params.line_items.filter(
+    (line) => line.price_data.recurring === undefined,
+  );
+  const [initial, ordinary] = once;
+  assert(
+    initial !== undefined && ordinary !== undefined,
+    "Checkout supplied incomplete one-time lines",
+  );
+  const [line] = recurring;
+  assert(
+    line?.price_data.recurring !== undefined &&
+      params.subscription_data !== undefined,
+    "Checkout supplied no recurring request",
+  );
+  const rate = policy.mode === "none" ? 0 : policy.rateBasisPoints;
+  const { invoiceRead, subscriptionRead } = observedCalls();
+  return {
+    request: {
+      attempt: 1,
+      expectedAmount: start.amount,
+      expectedInitial: expectedCharge(1000 * quantity + 137, policy.mode, rate),
+      expectedInterval: interval,
+      expectedOneTimeLines: policy.mode === "add_to_total" && rate > 0 ? 3 : 2,
+      expectedOrdinaryInitial: 137,
+      expectedQuantity: quantity,
+      expectedReference: reference,
+      expectedSubscribedInitial: 1000 * quantity,
+      expectedTrialEnd: Date.parse(next) / 1000,
+      firstInvoice,
+      initialQuantity: initial.quantity,
+      interval: line.price_data.recurring.interval,
+      invoiceRead,
+      listing: start.listingId,
+      metadataListing: Number(params.subscription_data.metadata.listing_id),
+      mode: params.mode,
+      oneTimeAmount: once.reduce(
+        (sum, entry) => sum + entry.quantity * entry.price_data.unit_amount,
+        0,
+      ),
+      oneTimeLines: once.length,
+      ordinaryInitial: ordinary.quantity * ordinary.price_data.unit_amount,
+      paymentReference: observed.paymentReference,
+      rate,
+      recurringAmount: line.price_data.unit_amount,
+      recurringLines: recurring.length,
+      recurringQuantity: line.quantity,
+      request: requestId,
+      scenario,
+      session: observed.id,
+      status: observed.subscription.status,
+      subscribedInitial: initial.quantity * initial.price_data.unit_amount,
+      subscription: start.id,
+      subscriptionRead,
+      taxMode: policy.mode,
+      trialEnd: params.subscription_data.trial_end,
+    },
+    start: observed.subscription,
+  };
 };

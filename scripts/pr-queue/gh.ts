@@ -7,6 +7,7 @@
  * entry script to print, rather than ending the process from in here.
  */
 
+import { iterateUntilAsync } from "#fp";
 import { captureOutput } from "#scripts/process.ts";
 import { delay } from "#shared/now.ts";
 import { stripControlChars } from "./sanitize.ts";
@@ -24,12 +25,13 @@ export type GhRunner = (args: string[]) => Promise<{
 
 /** A failure the entry script should print and exit with. */
 export class GhFailure extends Error {
-  readonly exitCode: number;
+  override readonly name = "GhFailure";
 
-  constructor(message: string, exitCode: number) {
+  constructor(
+    message: string,
+    readonly exitCode: number,
+  ) {
     super(message);
-    this.name = "GhFailure";
-    this.exitCode = exitCode;
   }
 }
 
@@ -141,46 +143,50 @@ const REPOLL_ATTEMPTS = 3;
 const REPOLL_WAIT_MS = 1500;
 const FIRST_REPOLL_WAIT_MS = 500;
 
-const refetchUnknownMergeability = async (
+const refetchUnknownMergeability = (
   run: GhRunner,
   owner: string,
   name: string,
-  prs: GraphQlPr[],
+  initialPrs: readonly GraphQlPr[],
   wait: (ms: number) => Promise<void> = delay,
-): Promise<void> => {
-  let pending = prs.filter((pr) => pr.mergeable === "UNKNOWN");
-  for (
-    let attempt = 0;
-    attempt < REPOLL_ATTEMPTS && pending.length > 0;
-    attempt++
-  ) {
-    await wait(attempt === 0 ? FIRST_REPOLL_WAIT_MS : REPOLL_WAIT_MS);
-    const aliases = pending
-      .map(
-        (pr) =>
-          `pr${pr.number}: pullRequest(number: ${pr.number}) { mergeable mergeStateStatus }`,
-      )
-      .join("\n");
-    // owner/name are variables; the numeric PR aliases are our own ints, safe to splice.
-    const data = (await askGraphQL(
-      run,
-      `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases} } }`,
-      { name, owner },
-    )) as {
-      repository: Record<
-        string,
-        Pick<GraphQlPr, "mergeable" | "mergeStateStatus">
-      >;
-    };
-    pending = pending.flatMap((pr) => {
-      const fresh = data.repository[`pr${pr.number}`];
-      if (!fresh || fresh.mergeable === "UNKNOWN") return [pr];
-      pr.mergeable = fresh.mergeable;
-      pr.mergeStateStatus = fresh.mergeStateStatus;
-      return [];
-    });
-  }
-};
+): Promise<GraphQlPr[]> =>
+  iterateUntilAsync<{ attempt: number; prs: GraphQlPr[] }, GraphQlPr[]>(
+    { attempt: 0, prs: [...initialPrs] },
+    async ({ attempt, prs }) => {
+      const pending = prs.filter((pr) => pr.mergeable === "UNKNOWN");
+      if (attempt >= REPOLL_ATTEMPTS || pending.length === 0) {
+        return { done: true, value: prs };
+      }
+      await wait(attempt === 0 ? FIRST_REPOLL_WAIT_MS : REPOLL_WAIT_MS);
+      const aliases = pending
+        .map(
+          (pr) =>
+            `pr${pr.number}: pullRequest(number: ${pr.number}) { mergeable mergeStateStatus }`,
+        )
+        .join("\n");
+      // owner/name are variables; the numeric PR aliases are our own ints, safe to splice.
+      const data = (await askGraphQL(
+        run,
+        `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases} } }`,
+        { name, owner },
+      )) as {
+        repository: Record<
+          string,
+          Pick<GraphQlPr, "mergeable" | "mergeStateStatus">
+        >;
+      };
+      const nextPrs = prs.map((pr) => {
+        const fresh = data.repository[`pr${pr.number}`];
+        if (!fresh || fresh.mergeable === "UNKNOWN") return pr;
+        return {
+          ...pr,
+          mergeable: fresh.mergeable,
+          mergeStateStatus: fresh.mergeStateStatus,
+        };
+      });
+      return { done: false, next: { attempt: attempt + 1, prs: nextPrs } };
+    },
+  );
 
 /** Fetch every open PR plus its review threads and CI checks. */
 export const fetchQueue = async (
@@ -205,7 +211,12 @@ export const fetchQueue = async (
       };
     }
   ).repository;
-  const prs = pullRequests.nodes;
-  await refetchUnknownMergeability(run, owner, name, prs, wait);
+  const prs = await refetchUnknownMergeability(
+    run,
+    owner,
+    name,
+    pullRequests.nodes,
+    wait,
+  );
   return { morePrs: pullRequests.pageInfo.hasNextPage, prs };
 };

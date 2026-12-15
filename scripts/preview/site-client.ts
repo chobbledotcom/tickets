@@ -5,6 +5,7 @@
  * redirect: the caller reads the address that the site names.
  */
 
+import { lazyRef } from "#fp";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 
 export type Send = (request: Request) => Promise<Response>;
@@ -122,28 +123,38 @@ const withFields = (
 };
 
 /** Keep each cookie that a response sets, and drop each that it expires. */
-const rememberCookies = (
-  jar: Map<string, string>,
+const updatedCookies = (
+  jar: ReadonlyMap<string, string>,
   response: Response,
-): void => {
-  for (const line of response.headers.getSetCookie()) {
-    const [pair = "", ...attributes] = line.split(";");
-    const at = pair.indexOf("=");
-    if (attributes.some((part) => /^\s*max-age=0\s*$/i.test(part))) {
-      jar.delete(pair.slice(0, at));
-    } else {
-      jar.set(pair.slice(0, at), pair.slice(at + 1));
-    }
-  }
+): Map<string, string> => {
+  const changes = new Map<string, string | null>(
+    response.headers.getSetCookie().map((line) => {
+      const [pair = "", ...attributes] = line.split(";");
+      const at = pair.indexOf("=");
+      const name = pair.slice(0, at);
+      const expired = attributes.some((part) =>
+        /^\s*max-age=0\s*$/i.test(part),
+      );
+      return [name, expired ? null : pair.slice(at + 1)];
+    }),
+  );
+  return new Map(
+    [...new Map<string, string | null>([...jar, ...changes])].flatMap(
+      ([name, value]) => (value === null ? [] : [[name, value] as const]),
+    ),
+  );
 };
 
 export const createSiteClient = (origin: string, send: Send): SiteClient => {
-  const jar = new Map<string, string>();
+  const [getJar, setJar] = lazyRef<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
 
   const perform = async (
     path: string,
     init: RequestInit,
   ): Promise<Response> => {
+    const jar = getJar();
     const headers = new Headers(init.headers);
     if (jar.size > 0) {
       headers.set(
@@ -154,7 +165,7 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     const response = await send(
       new Request(`${origin}${path}`, { ...init, headers }),
     );
-    rememberCookies(jar, response);
+    setJar(updatedCookies(jar, response));
     return response;
   };
 

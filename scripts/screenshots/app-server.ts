@@ -85,8 +85,13 @@ const startAppServer = async (
     baseUrl,
     enableStripe: async () => {
       await enableStripeMock();
-      Deno.env.set("DB_ENCRYPTION_KEY", DB_KEY);
-      Deno.env.set("DB_URL", dbUrl);
+      for (const [key, value] of [
+        ["DB_ENCRYPTION_KEY", DB_KEY],
+        ["DB_URL", dbUrl],
+      ] as const) {
+        // single-assignment-ignore: configures temporary database env for settings module
+        Deno.env.set(key, value);
+      }
       const { settings } = await import("#db/settings.ts");
       await settings.update.stripe.configure({
         secretKey: STRIPE_KEY,

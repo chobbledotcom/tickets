@@ -1,4 +1,5 @@
 /** TLA evidence is lexical/source evidence, never a fabricated TS fact set. */
+import { mapSequential } from "#fp";
 import { countLines } from "#scripts/check-file-lengths/rules.ts";
 import { findModuleIssues } from "#scripts/check-tla/rules.ts";
 import { readTlaSource, type TlaSource } from "#scripts/tla/source.ts";
@@ -41,11 +42,10 @@ export const extractTla = async (
 ): Promise<TlaFacts> => {
   const source = readTlaSource(file, content);
   const declaration = deps.verificationModule(file);
-  const sources = [sourceEvidence(file, content)];
-  for (const path of declaration.context) {
+  const contextSources = await mapSequential(async (path: string) => {
     try {
       approvedContextPath(path);
-      sources.push(sourceEvidence(path, await deps.readContext(path)));
+      return sourceEvidence(path, await deps.readContext(path));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
@@ -53,7 +53,7 @@ export const extractTla = async (
         { cause: error },
       );
     }
-  }
+  })(declaration.context);
   return {
     content,
     declaration,
@@ -62,7 +62,7 @@ export const extractTla = async (
     language: "tla",
     lines: countLines(content),
     source,
-    sources,
+    sources: [sourceEvidence(file, content), ...contextSources],
   };
 };
 

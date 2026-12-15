@@ -7,8 +7,9 @@ import { notNullGuardFailure } from "#db/query.ts";
 import { settings } from "#db/settings.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { getSubscribedRowOrNull, type LiveRow } from "#db/subscriptions.ts";
-
+import { mapSequential } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import { makeCounter } from "#shared/counter.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
@@ -31,9 +32,10 @@ export const captureRead = <Answer>(
   owner: string,
   answer: () => Promise<Answer>,
 ): ((target: string) => Promise<Answer>) => {
-  let ordinal = 0;
+  const ordinal = makeCounter();
   return (target) => {
-    reads.push({ kind, ordinal: ordinal++, owner, target });
+    // single-assignment-ignore: appends provider read argument to caller list
+    reads.push({ kind, ordinal: ordinal.next(), owner, target });
     return answer();
   };
 };
@@ -178,22 +180,6 @@ const changeIdentity = async (
   );
 };
 
-const recordOutcome = (write: () => Promise<void>): Promise<string> =>
-  outcomeOf(async () => {
-    await write();
-    return "returned";
-  }, [
-    [(error) => error instanceof LedgerConflictError, "ledger_conflict"],
-    [
-      (error) => notNullGuardFailure(error, "listing_attendees.listing_id"),
-      "booking_fence",
-    ],
-    [
-      (error) => error instanceof Error && error.message.includes(WRITE_FAULT),
-      "write_fault",
-    ],
-  ]);
-
 const setWriteFault = (): Promise<unknown> =>
   execute(
     sql`CREATE TRIGGER model_renewal_fault BEFORE INSERT ON transfers
@@ -201,23 +187,69 @@ const setWriteFault = (): Promise<unknown> =>
    BEGIN SELECT RAISE(ABORT, ${sqlLiteral(WRITE_FAULT)}); END`,
   );
 
+const runPassWrite = async <T>(
+  fault: boolean,
+  write: () => Promise<T>,
+): Promise<{ outcome: string; value: T | undefined }> => {
+  if (fault) await setWriteFault();
+  try {
+    return await outcomeOf<{ outcome: string; value: T | undefined }>(
+      async () => ({ outcome: "returned", value: await write() }),
+      [
+        [
+          (error) => error instanceof LedgerConflictError,
+          { outcome: "ledger_conflict", value: undefined },
+        ],
+        [
+          (error) => notNullGuardFailure(error, "listing_attendees.listing_id"),
+          { outcome: "booking_fence", value: undefined },
+        ],
+        [
+          (error) =>
+            error instanceof Error && error.message.includes(WRITE_FAULT),
+          { outcome: "write_fault", value: undefined },
+        ],
+      ],
+    );
+  } finally {
+    if (fault) await execute(sql`DROP TRIGGER model_renewal_fault`);
+  }
+};
+
+export type PassFacts = Pick<
+  RenewalFacts,
+  "expectedInvoices" | "invoices" | "operations" | "reads" | "snapshots"
+>;
+
+const PASS_FACT_KEYS = [
+  "expectedInvoices",
+  "invoices",
+  "operations",
+  "reads",
+  "snapshots",
+] as const;
+
+export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts =>
+  Object.fromEntries(
+    PASS_FACT_KEYS.map((key) => [
+      key,
+      parts.flatMap<unknown>((part) => part[key]),
+    ]),
+  ) as PassFacts;
+
 /** The snapshots surround the actual recordObserved call and its one atomic batch. */
-export const observePass = async (
-  facts: RenewalFacts,
+export const observePass = async <T = undefined>(
   scenario: RenewalCase,
   row: LiveRow,
   pass: RenewalPass,
   index: number,
-  write: () => Promise<void> = async () => {
-    await recordObserved(row, pass.observed);
-  },
-): Promise<void> => {
+  write?: () => Promise<T>,
+): Promise<PassFacts & { value: T | undefined }> => {
   const attempt = `${scenario.name}:${index}`;
   const expectedInvoices = pass.invoices.map((invoice) => ({
     attempt,
     invoice: `in_${scenario.name}_${invoice.id}`,
   }));
-  facts.expectedInvoices.push(...expectedInvoices);
   const invoices = pass.invoices.map((input) => {
     const supplied = paidInvoice(
       `in_${scenario.name}_${input.id}`,
@@ -243,20 +275,20 @@ export const observePass = async (
     );
   const before = await currentRowOrNull(row.id);
   const beforeLegs = await readLegs();
-  if (pass.fault) await setWriteFault();
-  let outcome: string;
+  const reads: RenewalFacts["reads"] = [];
   using _invoices = stub(
     stripeApi,
     "readPaidInvoices",
-    captureRead(facts.reads, "renewal", attempt, () =>
+    captureRead(reads, "renewal", attempt, () =>
       Promise.resolve(readAnswer(pass.read, invoices)),
     ),
   );
-  try {
-    outcome = await recordOutcome(write);
-  } finally {
-    if (pass.fault) await execute(sql`DROP TRIGGER model_renewal_fault`);
-  }
+  const runWrite = async (): Promise<T | undefined> => {
+    if (write !== undefined) return await write();
+    await recordObserved(row, pass.observed);
+    return;
+  };
+  const { outcome, value } = await runPassWrite(pass.fault, runWrite);
   const after = await currentRowOrNull(row.id);
   const afterLegs = await readLegs();
   const operation: RenewalFacts["operations"][number] = {
@@ -279,21 +311,23 @@ export const observePass = async (
     storedListing: before?.listing_id ?? 0,
     storedSubscription: before?.subscription_id ?? "",
   };
-  facts.operations.push(operation);
-  facts.invoices.push(...inputs);
-  for (const invoice of inputs) {
-    facts.snapshots.push(
+  return {
+    expectedInvoices,
+    invoices: inputs,
+    operations: [operation],
+    reads,
+    snapshots: inputs.flatMap((invoice) => [
       snapshotOf(scenario.name, attempt, "before", invoice, beforeLegs),
       snapshotOf(scenario.name, attempt, "after", invoice, afterLegs),
-    );
-  }
+    ]),
+    value,
+  };
 };
 
 export const observeCase = async (
-  facts: RenewalFacts,
   scenario: RenewalCase,
   position: number,
-): Promise<void> => {
+): Promise<PassFacts & Pick<RenewalFacts, "scenarios">> => {
   const id = position * 2 + 1;
   await seedBooking({
     attendeeId: id,
@@ -320,18 +354,25 @@ export const observeCase = async (
   );
   if (scenario.change) await changeIdentity(scenario.change, first);
   const initial = await currentRowOrNull(id);
-  facts.scenarios.push({
-    initialStatus: initial?.subscription_status ?? "",
-    scenario: scenario.name,
-    steps: scenario.passes.length,
-  });
-  for (const [index, pass] of scenario.passes.entries()) {
-    const row = scenario.change
-      ? first
-      : requireValue(
-          await getSubscribedRowOrNull(id),
-          "Subscription disappeared before retry",
-        );
-    await observePass(facts, scenario, row, pass, index);
-  }
+  const passes = await mapSequential(
+    async ([index, pass]: [number, RenewalPass]) => {
+      const row = scenario.change
+        ? first
+        : requireValue(
+            await getSubscribedRowOrNull(id),
+            "Subscription disappeared before retry",
+          );
+      return await observePass(scenario, row, pass, index);
+    },
+  )([...scenario.passes.entries()]);
+  return {
+    ...combinePassFacts(passes),
+    scenarios: [
+      {
+        initialStatus: initial?.subscription_status ?? "",
+        scenario: scenario.name,
+        steps: scenario.passes.length,
+      },
+    ],
+  };
 };

@@ -14,11 +14,13 @@
  * - a module on the seam list in `./seam.ts`.
  */
 
+import { mapNotNullish, uniqueBy } from "#fp";
 import {
   dynamicImports,
   resolveSpecifierToFile,
 } from "#scripts/check-effects/graph.ts";
 import { type Alias, topLevelImports } from "#scripts/check-imports/rules.ts";
+import { byLine } from "#scripts/check-report.ts";
 import {
   type Counts,
   findingsPastRecord,
@@ -68,16 +70,24 @@ export const internalImports = (
     ...topLevelImports(file, content).filter((line) => !line.typeOnly),
     ...dynamicImports(file, content),
   ];
-  const seen = new Set<string>();
-  const found: InternalImport[] = [];
-  for (const { line, specifier } of loads) {
-    const target = resolveSpecifierToFile(specifier, file, context.aliases);
-    if (target === null || !target.startsWith(context.sourceRoot)) continue;
-    if (isFree(target, context) || seen.has(target)) continue;
-    seen.add(target);
-    found.push({ line, target });
-  }
-  return found.sort((a, b) => a.line - b.line);
+  const counted = mapNotNullish(
+    ({
+      line,
+      specifier,
+    }: {
+      line: number;
+      specifier: string;
+    }): InternalImport | null => {
+      const target = resolveSpecifierToFile(specifier, file, context.aliases);
+      if (target === null || !target.startsWith(context.sourceRoot)) {
+        return null;
+      }
+      return isFree(target, context) ? null : { line, target };
+    },
+  )(loads);
+  return uniqueBy((entry: InternalImport) => entry.target)(counted).toSorted(
+    byLine,
+  );
 };
 
 const FIX =

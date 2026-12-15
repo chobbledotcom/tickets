@@ -21,8 +21,10 @@ import {
   type CancellationProvider,
   cancellationLedgerSummary,
   cancellationProbe,
+  createStateCell,
   observeCancellationRead,
   restoreCancellationProvider,
+  type StateCell,
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
@@ -75,9 +77,13 @@ export const checkoutMetadata = (
     name: "Synthetic subscriber",
     tax_policy: JSON.stringify({ mode: "none" }),
   });
-  metadata.price_proof = `600.${signPrice(metadata, 600)}`;
-  if (shape === "foreign") metadata.price_proof = `600.${"A".repeat(44)}`;
-  return metadata;
+  return {
+    ...metadata,
+    price_proof:
+      shape === "foreign"
+        ? `600.${"A".repeat(44)}`
+        : `600.${signPrice(metadata, 600)}`,
+  };
 };
 
 /** Record the sale for the synthetic checkout used by the replay models. */
@@ -112,7 +118,7 @@ export const seedHonouredCheckout = async (
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 
-export type CheckoutProbe = CancellationProbe & {
+export type CheckoutProbeState = CancellationProbe & {
   observedStatus: SubscriptionStart["status"];
   providerStatus: SubscriptionStart["status"];
   cancelRefused: boolean;
@@ -129,12 +135,14 @@ export type CheckoutProbe = CancellationProbe & {
   refundReference: string;
 };
 
+export type CheckoutProbe = StateCell<CheckoutProbeState>;
+
 /** Provider calls are observed here. The supplied answers are assumptions. */
 export const withCheckoutProvider: CancellationProvider<
   SubscriptionStart,
   CheckoutProbe
 > = async (start, fault, run) => {
-  const probe: CheckoutProbe = {
+  const probe = createStateCell<CheckoutProbeState>({
     ...cancellationProbe(),
     cancelRefused: false,
     confirmed: SUBSCRIPTION_NODE_OF[start.status] === "ended",
@@ -150,15 +158,23 @@ export const withCheckoutProvider: CancellationProvider<
     refundReference: "",
     refunds: 0,
     refusal: { reason: "rejected_request", status: "invalid" },
-  };
+  });
   const restoreProvider = restoreCancellationProvider();
   const answer = (id: string) => {
-    const status = probe.observedStatus;
-    probe.providerStatus = status;
-    if (SUBSCRIPTION_NODE_OF[status] === "ended" && !probe.confirmed) {
-      probe.confirmed = true;
-      probe.endOrder = ++probe.order;
-    }
+    const current = probe.get();
+    const status = current.observedStatus;
+    const endedNow =
+      SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;
+    probe.update(
+      endedNow
+        ? {
+            confirmed: true,
+            endOrder: current.order + 1,
+            order: current.order + 1,
+            providerStatus: status,
+          }
+        : { providerStatus: status },
+    );
     return {
       resource: providerSubscription({
         ...start,
@@ -168,17 +184,21 @@ export const withCheckoutProvider: CancellationProvider<
       status: "found" as const,
     };
   };
-  stripeApi.cancelSubscription = async (id) => {
-    probe.order++;
-    probe.cancels++;
-    probe.requestId = id;
+  const cancelSubscription: typeof stripeApi.cancelSubscription = async (
+    id,
+  ) => {
     const held = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
-    probe.heldAtCancel = held.held === null ? 0 : 1;
-    probe.planAtCancel = (
-      await queryAll(
-        sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
-      )
-    ).length;
+    const planRows = await queryAll(
+      sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
+    );
+    const current = probe.get();
+    const updated = probe.update({
+      cancels: current.cancels + 1,
+      heldAtCancel: held.held === null ? 0 : 1,
+      order: current.order + 1,
+      planAtCancel: planRows.length,
+      requestId: id,
+    });
     if (fault === "refund-before-confirmed-end") {
       // Inject the missing ordering guard at the provider boundary. This sends
       // through the real durable refund authority before cancellation answers.
@@ -189,42 +209,53 @@ export const withCheckoutProvider: CancellationProvider<
         reference: checkoutReference,
       });
     }
-    return probe.cancelRefused ? probe.refusal : answer(id);
+    return updated.cancelRefused ? updated.refusal : answer(id);
   };
   const readSubscription: typeof stripeApi.readSubscription = (id) => {
-    probe.order++;
+    const updated = probe.update({ order: probe.get().order + 1 });
     observeCancellationRead(probe, "subscription", id, start.id);
-    return Promise.resolve(probe.readRefused ? probe.refusal : answer(id));
+    return Promise.resolve(updated.readRefused ? updated.refusal : answer(id));
   };
-  stripeApi.readSubscription = (id) =>
-    readSubscription(
-      fault === "wrong-checkout-subscription-read" ? "sub_wrong" : id,
-    );
-  stripeApi.readPaymentIntent = (id) =>
-    Promise.resolve({
-      resource: {
-        id,
-        latest_charge: {
-          amount_captured: 600,
-          amount_refunded: 600 * Math.min(probe.refunds, 1),
-          captured: true,
-          currency: "gbp",
-          paid: true,
-          status: "succeeded" as const,
-        },
-      },
-      status: "found" as const,
+  const refundCharge: typeof stripeApi.refundCharge = (request) => {
+    const current = probe.get();
+    const order = current.order + 1;
+    probe.update({
+      order,
+      refundBeforeEnd: current.confirmed
+        ? current.refundBeforeEnd
+        : current.refundBeforeEnd + 1,
+      refundOrder: order,
+      refundReference: request.paymentReference,
+      refunds: current.refunds + 1,
     });
-  stripeApi.refundCharge = (request) => {
-    probe.refunds++;
-    probe.refundReference = request.paymentReference;
-    probe.refundOrder = ++probe.order;
-    if (!probe.confirmed) probe.refundBeforeEnd++;
     return Promise.resolve({
       amount: request.charge.captured,
       kind: "completed" as const,
     });
   };
+  Object.assign(stripeApi, {
+    cancelSubscription,
+    readPaymentIntent: (id: string) =>
+      Promise.resolve({
+        resource: {
+          id,
+          latest_charge: {
+            amount_captured: 600,
+            amount_refunded: 600 * Math.min(probe.get().refunds, 1),
+            captured: true,
+            currency: "gbp",
+            paid: true,
+            status: "succeeded" as const,
+          },
+        },
+        status: "found" as const,
+      }),
+    readSubscription: (id: string) =>
+      readSubscription(
+        fault === "wrong-checkout-subscription-read" ? "sub_wrong" : id,
+      ),
+    refundCharge,
+  });
   return withRestoredProvider(restoreProvider, probe, run);
 };
 

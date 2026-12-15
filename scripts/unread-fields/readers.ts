@@ -10,6 +10,8 @@
  */
 
 import ts from "typescript";
+import { groupToMap, isNotNullish, iterateUntil, unique } from "#fp";
+import { remembered } from "#shared/remembered.ts";
 import {
   type FieldName,
   fieldNameText,
@@ -170,16 +172,13 @@ const symbolsAtMention = (
  * has. Members of other kinds answer nothing to climb through. */
 const ownersOfSymbol = (
   symbol: ts.Symbol,
-): readonly (ts.ClassLikeDeclaration | ts.InterfaceDeclaration)[] => {
-  const holders: (ts.ClassLikeDeclaration | ts.InterfaceDeclaration)[] = [];
-  for (const declaration of symbol.declarations ?? []) {
-    const holder = declaration.parent;
-    if (ts.isClassLike(holder) || ts.isInterfaceDeclaration(holder)) {
-      holders.push(holder);
-    }
-  }
-  return holders;
-};
+): readonly (ts.ClassLikeDeclaration | ts.InterfaceDeclaration)[] =>
+  (symbol.declarations ?? [])
+    .map((declaration) => declaration.parent)
+    .filter(
+      (holder): holder is ts.ClassLikeDeclaration | ts.InterfaceDeclaration =>
+        ts.isClassLike(holder) || ts.isInterfaceDeclaration(holder),
+    );
 
 /** The same-named members every super type of the holder declares, through
  * the heritage clauses the holder writes down. */
@@ -187,20 +186,16 @@ const sameNamedSymbolsInSuperTypes = (
   checker: ts.TypeChecker,
   holder: ts.ClassLikeDeclaration | ts.InterfaceDeclaration,
   symbol: ts.Symbol,
-): readonly ts.Symbol[] => {
-  const found: ts.Symbol[] = [];
-  for (const clause of holder.heritageClauses ?? []) {
-    for (const type of clause.types) {
+): readonly ts.Symbol[] =>
+  (holder.heritageClauses ?? [])
+    .flatMap((clause) => clause.types)
+    .flatMap((type) => {
       const property = checker.getPropertyOfType(
         checker.getTypeAtLocation(type),
         symbol.name,
       );
-      if (!property) continue;
-      found.push(...checker.getRootSymbols(property));
-    }
-  }
-  return found;
-};
+      return property ? checker.getRootSymbols(property) : [];
+    });
 
 /** The same-named symbols one member ties to through the heritage of the
  * class or interface that owns it: the member a class implements of an
@@ -211,35 +206,34 @@ const sameNamedSymbolsInSuperTypes = (
 const heritageSymbolsThrough = (
   checker: ts.TypeChecker,
   classesOnly: boolean,
-) => {
-  const closureByRoot = new Map<ts.Symbol, readonly ts.Symbol[]>();
-  const climb = (
-    symbol: ts.Symbol,
-    seen: Set<ts.Symbol>,
-    found: ts.Symbol[],
-  ): void => {
-    for (const holder of climbingHolders(symbol, classesOnly)) {
-      for (const base of sameNamedSymbolsInSuperTypes(
-        checker,
-        holder,
-        symbol,
-      )) {
-        if (base === symbol || seen.has(base)) continue;
-        seen.add(base);
-        found.push(base);
-        climb(base, seen, found);
-      }
-    }
-  };
-  return (root: ts.Symbol): readonly ts.Symbol[] => {
-    const cached = closureByRoot.get(root);
-    if (cached) return cached;
-    const seen = new Set<ts.Symbol>([root]);
-    const found: ts.Symbol[] = [];
-    climb(root, seen, found);
-    closureByRoot.set(root, found);
-    return found;
-  };
+): ((root: ts.Symbol) => readonly ts.Symbol[]) => {
+  const directBases = (symbol: ts.Symbol): readonly ts.Symbol[] =>
+    climbingHolders(symbol, classesOnly).flatMap((holder) =>
+      sameNamedSymbolsInSuperTypes(checker, holder, symbol),
+    );
+  return remembered((root: ts.Symbol): readonly ts.Symbol[] =>
+    iterateUntil(
+      {
+        found: [] as readonly ts.Symbol[],
+        frontier: [root] as readonly ts.Symbol[],
+        seen: new Set<ts.Symbol>([root]),
+      },
+      ({ found, frontier, seen }) => {
+        const next = unique(
+          frontier.flatMap(directBases).filter((base) => !seen.has(base)),
+        );
+        if (next.length === 0) return { done: true, value: found };
+        return {
+          done: false,
+          next: {
+            found: [...found, ...next],
+            frontier: next,
+            seen: new Set([...seen, ...next]),
+          },
+        };
+      },
+    ),
+  );
 };
 
 /** The holders one member's heritage climbs through: every class or
@@ -296,18 +290,15 @@ const symbolsDeclaredFor = (
   checker: ts.TypeChecker,
   field: OwnedField,
 ): readonly ts.Symbol[] => {
-  const symbols = new Set<ts.Symbol>();
-  const add = (symbol: ts.Symbol | undefined): void => {
-    if (!symbol) return;
-    for (const root of checker.getRootSymbols(symbol)) symbols.add(root);
-  };
-  for (const name of field.names) {
-    add(checker.getSymbolAtLocation(name));
-    for (const symbol of parameterPropertySymbols(checker, name)) add(symbol);
-    for (const symbol of unionArmSymbols(checker, name)) add(symbol);
-  }
-  for (const symbol of field.symbols) add(symbol);
-  return [...symbols];
+  const direct = [
+    ...field.names.flatMap((name) => [
+      checker.getSymbolAtLocation(name),
+      ...parameterPropertySymbols(checker, name),
+      ...unionArmSymbols(checker, name),
+    ]),
+    ...field.symbols,
+  ].filter(isNotNullish);
+  return unique(direct.flatMap((symbol) => checker.getRootSymbols(symbol)));
 };
 
 /** Where every field answers: by the symbol its declaration stands for,
@@ -355,15 +346,10 @@ const fieldsOfSymbol = (
 const fieldsOfReadMention = (
   ledger: ReaderLedger,
   node: ts.Node,
-): readonly OwnedField[] => {
-  const fields: OwnedField[] = [];
-  for (const symbol of symbolsAtMention(ledger.checker, node)) {
-    for (const rootSymbol of [symbol, ...ledger.heritageOf(symbol)]) {
-      fields.push(...fieldsOfSymbol(rootSymbol, ledger));
-    }
-  }
-  return fields;
-};
+): readonly OwnedField[] =>
+  symbolsAtMention(ledger.checker, node)
+    .flatMap((symbol) => [symbol, ...ledger.heritageOf(symbol)])
+    .flatMap((rootSymbol) => fieldsOfSymbol(rootSymbol, ledger));
 
 /** One reader's file, as the report names it: the repository path cut down
  * by the root the scan ran on. */
@@ -380,6 +366,7 @@ const collectReadersIn =
     const read = (node: ts.Node): void => {
       if (namesAMember(node) && readsTheValue(node)) {
         for (const field of fieldsOfReadMention(ledger, node)) {
+          // single-assignment-ignore: records reader file during whole-program AST walk
           readersOfField.get(field)?.add(file);
         }
       }
@@ -388,18 +375,13 @@ const collectReadersIn =
     read(source);
   };
 
-const addOwner = <K>(
-  owners: Map<K, OwnedField[]>,
-  key: K,
-  field: OwnedField,
-): void => {
-  const known = owners.get(key);
-  if (known) {
-    known.push(field);
-  } else {
-    owners.set(key, [field]);
-  }
-};
+const indexOwners = <Key>(
+  entries: readonly (readonly [Key, OwnedField])[],
+): ReadonlyMap<Key, readonly OwnedField[]> =>
+  groupToMap(
+    ([key]: readonly [Key, OwnedField]) => key,
+    ([, field]) => field,
+  )(entries);
 
 /** The ledger the walk carries: the checker, the heritage walks, the three
  * indexes the fields answer through, and the root the reader paths cut to. */
@@ -410,26 +392,27 @@ const ledgerOf = (
 ): ReaderLedger => {
   const classHeritageOf = heritageSymbolsThrough(checker, true);
   const heritageOf = heritageSymbolsThrough(checker, false);
-  const heritageOwners = new Map<ts.Symbol, OwnedField[]>();
-  const ownersBySymbol = new Map<ts.Symbol, OwnedField[]>();
-  const ownersByDeclaration = new Map<ts.Declaration, OwnedField[]>();
-  for (const field of fields) {
-    for (const symbol of symbolsDeclaredFor(checker, field)) {
-      addOwner(ownersBySymbol, symbol, field);
-      for (const member of classHeritageOf(symbol)) {
-        addOwner(heritageOwners, member, field);
-      }
-      for (const declaration of symbol.declarations ?? []) {
-        addOwner(ownersByDeclaration, declaration, field);
-      }
-    }
-  }
+  const fieldSymbols = fields.flatMap((field) =>
+    symbolsDeclaredFor(checker, field).map(
+      (symbol) => [symbol, field] as const,
+    ),
+  );
   return {
     checker,
     heritageOf,
-    heritageOwners,
-    ownersByDeclaration,
-    ownersBySymbol,
+    heritageOwners: indexOwners(
+      fieldSymbols.flatMap(([symbol, field]) =>
+        classHeritageOf(symbol).map((member) => [member, field] as const),
+      ),
+    ),
+    ownersByDeclaration: indexOwners(
+      fieldSymbols.flatMap(([symbol, field]) =>
+        (symbol.declarations ?? []).map(
+          (declaration) => [declaration, field] as const,
+        ),
+      ),
+    ),
+    ownersBySymbol: indexOwners(fieldSymbols),
     root,
   };
 };
@@ -445,8 +428,9 @@ export const readersOfFields =
   }) =>
   (fields: readonly OwnedField[]): Map<OwnedField, readonly string[]> => {
     const ledger = ledgerOf(start.checker, start.root, fields);
-    const readersOfField = new Map<OwnedField, Set<string>>();
-    for (const field of fields) readersOfField.set(field, new Set());
+    const readersOfField = new Map(
+      fields.map((field) => [field, new Set<string>()] as const),
+    );
     for (const source of start.program.getSourceFiles()) {
       if (source.isDeclarationFile) continue;
       collectReadersIn(ledger)(source, readersOfField);

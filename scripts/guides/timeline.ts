@@ -116,11 +116,8 @@ export const parseGuideTimeline: (input: unknown) => GuideTimeline =
 export const frameAt = (
   frames: readonly GuideFrame[],
   atMs: number,
-): GuideFrame => {
-  let showing = frames[0]!;
-  for (const frame of frames) {
-    if (frame.atMs > atMs) break;
-    showing = frame;
-  }
-  return showing;
-};
+): GuideFrame =>
+  frames.reduce(
+    (showing, frame) => (frame.atMs <= atMs ? frame : showing),
+    frames[0]!,
+  );

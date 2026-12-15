@@ -1,3 +1,4 @@
+import { lazyRef } from "#fp";
 import type { runSpecs, SpecRunSummary } from "#scripts/specs/run.ts";
 import { SPEC_EVIDENCE_ENV } from "./hook.ts";
 import type { EvidenceBundleInput } from "./manifest.ts";
@@ -25,7 +26,9 @@ export const defineEvidenceRun =
   async () => {
     const commit = await dependencies.commit();
     await dependencies.clearOutput(dependencies.outputDir);
-    let declarations: EvidenceCaptureDeclaration[] | undefined;
+    const [getDeclarations, setDeclarations] = lazyRef<
+      EvidenceCaptureDeclaration[] | undefined
+    >(() => undefined);
     return dependencies.run(
       {
         reports: false,
@@ -34,9 +37,8 @@ export const defineEvidenceRun =
       undefined,
       {
         beforeRun: (catalog) => {
-          declarations = parseEvidenceDeclarations(
-            dependencies.declarations,
-            catalog,
+          setDeclarations(
+            parseEvidenceDeclarations(dependencies.declarations, catalog),
           );
         },
         // The captures run in their own process, so the directory the themes
@@ -46,6 +48,7 @@ export const defineEvidenceRun =
           ...dependencies.themes(),
         },
         onSuccess: async (messages, catalog) => {
+          const declarations = getDeclarations();
           if (!declarations) {
             throw new Error("Evidence declarations were not validated");
           }

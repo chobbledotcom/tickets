@@ -170,7 +170,7 @@ const observeReadableDelivery =
         ledgerAfter:
           (await countRows("transfers")) > 0 ? "recorded" : "unrecorded",
         ledgerBefore: spec.ledgerBefore,
-        refunds: probe.refunds > 0,
+        refunds: probe.get().refunds > 0,
         rowAfter: await observedRowState(session.id),
         rowBefore: spec.rowBefore,
       };

@@ -1,3 +1,4 @@
+import { range } from "#fp";
 import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
 export type PreparedSource = {
@@ -14,13 +15,10 @@ export type CloneFile = {
   endLoc: SourceLocation;
 };
 
-const encodeToken = (token: TlaToken): string => {
-  let encoded = `t${token.kind}x`;
-  for (let index = 0; index < token.text.length; index++) {
-    encoded += token.text.charCodeAt(index).toString(16).padStart(4, "0");
-  }
-  return encoded;
-};
+const encodeToken = (token: TlaToken): string =>
+  `t${token.kind}x${range(0, token.text.length)
+    .map((index) => token.text.charCodeAt(index).toString(16).padStart(4, "0"))
+    .join("")}`;
 
 export const prepareSource = (name: string, source: string): PreparedSource => {
   const tokens = tokenizeTla(source, name);

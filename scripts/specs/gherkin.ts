@@ -22,8 +22,7 @@ export const parseGherkinSource = (
       new GherkinClassicTokenMatcher(),
     );
     const document = parser.parse(source.data);
-    document.uri = source.uri;
-    return document;
+    return { ...document, uri: source.uri };
   } catch (error) {
     const message = String(error);
     return invalidSpec(source.uri, parseErrorLine(message), message);

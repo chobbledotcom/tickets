@@ -18,6 +18,7 @@ await runDenoScript(async (io) =>
     fetchSites: (instance) => fetchSites(instance, fetch, signal),
     setSiteSecrets: async (bunnyApiKey, scriptId, secrets) => {
       // The Bunny client reads its key from the environment, like a site does.
+      // single-assignment-ignore: sets Bunny API key in process environment
       Deno.env.set("BUNNY_API_KEY", bunnyApiKey);
       requireSuccess(await bunnyHostingProvider.setSecrets(scriptId, secrets));
     },

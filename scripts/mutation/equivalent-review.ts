@@ -1,4 +1,6 @@
+import { compact, mapSequential } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
+import { remembered } from "#shared/remembered.ts";
 import {
   type RegistryScope,
   type ResolvedEntry,
@@ -31,20 +33,13 @@ const excerptFor = ({ original, mutant }: ResolvedEntry): string => {
 };
 
 export const proofReviews = () => {
-  const stamps = new Map<string, string>();
-  const revisions = new Map<string, Promise<string>>();
+  const stampFor = remembered(
+    (original: string) => `audited:${shortHash(original)}`,
+  );
+  const revisionFor = remembered(sha256);
   return async (entry: ResolvedEntry): Promise<ProofReview | null> => {
-    let stamp = stamps.get(entry.file);
-    if (stamp === undefined) {
-      stamp = `audited:${shortHash(entry.original)}`;
-      stamps.set(entry.file, stamp);
-    }
+    const stamp = stampFor(entry.original);
     if (entry.stamp === stamp) return null;
-    let revision = revisions.get(entry.file);
-    if (revision === undefined) {
-      revision = sha256(entry.original);
-      revisions.set(entry.file, revision);
-    }
     const { column, line } = entry.mutant;
     return {
       excerpt: excerptFor(entry),
@@ -52,7 +47,9 @@ export const proofReviews = () => {
       location: `${entry.sourcePath}:${line}:${column}`,
       reason: entry.reason,
       stamp,
-      token: await sha256(JSON.stringify([await revision, entry.chunk])),
+      token: await sha256(
+        JSON.stringify([await revisionFor(entry.original), entry.chunk]),
+      ),
     };
   };
 };
@@ -77,25 +74,32 @@ export const renewEquivalentMutants = async (
 ): Promise<number> =>
   await withCopyBackLock(scope.root, async () => {
     const { registries, resolved } = await readEquivalentRegistry(scope);
-    const pending = new Set(tokens);
-    const replacements = new Map<string, string>();
-    const originals = new Map<string, string>();
+    const wanted = new Set(tokens);
     const reviewEntry = proofReviews();
-    for (const entry of resolved) {
-      if (pending.size === 0) break;
-      const review = await reviewEntry(entry);
-      if (review === null || !pending.delete(review.token)) continue;
-      replacements.set(
+    const matched = compact(
+      await mapSequential(async (entry: ResolvedEntry) => {
+        const review = await reviewEntry(entry);
+        return review !== null && wanted.has(review.token)
+          ? { entry, review }
+          : null;
+      })(resolved),
+    );
+    const matchedTokens = new Set(matched.map(({ review }) => review.token));
+    const missing = [...wanted].filter((token) => !matchedTokens.has(token));
+    if (missing.length > 0) {
+      throw new Error(
+        `Renewal tokens do not match the current source and registry: ${missing.join(", ")}. Run the audit again.`,
+      );
+    }
+    const replacements = new Map(
+      matched.map(({ entry, review }) => [
         registryEntryId(entry),
         renewedChunk(entry, review.stamp),
-      );
-      originals.set(entry.file, entry.original);
-    }
-    if (pending.size > 0) {
-      throw new Error(
-        `Renewal tokens do not match the current source and registry: ${[...pending].join(", ")}. Run the audit again.`,
-      );
-    }
+      ]),
+    );
+    const originals = new Map(
+      matched.map(({ entry }) => [entry.file, entry.original]),
+    );
     const changes = registryRewrites(registries, replacements);
     const verifySources = async () => {
       for (const [file, original] of originals) {

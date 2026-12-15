@@ -1,6 +1,6 @@
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import * as v from "valibot";
-import { reduce } from "#fp";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { chromium, type Page } from "#scripts/playwright.ts";
 import {
   PREVIEW_ATTENDEES,
@@ -34,7 +34,12 @@ import {
   loadScreenshotScenario,
   type ScreenshotScenario,
 } from "./screenshots/scenario.ts";
-import { setUpScreenshotAdmin, submitServedForm } from "./screenshots/setup.ts";
+import {
+  fillLocator,
+  fillNamedFields,
+  setUpScreenshotAdmin,
+  submitServedForm,
+} from "./screenshots/setup.ts";
 import {
   applySocialTarget,
   type SocialTargetName,
@@ -78,15 +83,6 @@ const SCREENSHOT_LISTING = {
   unitPriceMinor: 1850,
 } as const;
 
-/** Fill one named field. The force skips the page's overlay checks. */
-const fillField = async (
-  page: Page,
-  name: string,
-  value: string,
-): Promise<void> => {
-  await page.locator(`[name="${name}"]`).fill(value, { force: true });
-};
-
 const SCREENSHOT_LISTING_FIELDS = {
   dateDate: SCREENSHOT_LISTING.date,
   dateTime: SCREENSHOT_LISTING.time,
@@ -100,16 +96,11 @@ const SCREENSHOT_LISTING_FIELDS = {
 /** Fill the example listing form. The guide and the screenshot setup use the
  * same values, so a recorded guide and its stills show one listing. */
 const fillListingForm = async (page: Page): Promise<void> => {
-  await reduce(
-    async (previous: Promise<void>, [name, value]: [string, string]) => {
-      await previous;
-      await fillField(page, name, value);
-    },
-    Promise.resolve(),
-  )(Object.entries(SCREENSHOT_LISTING_FIELDS));
-  await page
-    .locator(".md-editor .ProseMirror")
-    .fill(SCREENSHOT_LISTING.description);
+  await fillNamedFields(page, SCREENSHOT_LISTING_FIELDS, { force: true });
+  await fillLocator(
+    page.locator(".md-editor .ProseMirror"),
+    SCREENSHOT_LISTING.description,
+  );
 };
 
 const SCENES: Record<ScreenshotName, Scene> = {
@@ -222,9 +213,11 @@ const applyTheme = async (
 ): Promise<void> => {
   await page.goto(`${baseUrl}/admin/settings/appearance`);
   const form = page.locator('form[action="/admin/settings/custom-css"]');
-  await form
-    .locator('[name="customCss"]')
-    .fill(`${await cssFor(theme)}\n${extraCss}`, { force: true });
+  await fillLocator(
+    form.locator('[name="customCss"]'),
+    `${await cssFor(theme)}\n${extraCss}`,
+    { force: true },
+  );
   await submitServedForm(page, 'form[action="/admin/settings/custom-css"]');
 };
 
@@ -347,7 +340,49 @@ const installLayerClock = (page: Page, layers: boolean): Promise<void> =>
 const elementCaptureCss = (selector: string | undefined): string =>
   selector ? isolateElementCss(selector) : "";
 
+const captureScenes = async (
+  page: Page,
+  server: ScreenshotAppServer,
+  outputDir: string,
+  options: ReturnType<typeof parseScreenshotOptions>,
+): Promise<void> => {
+  const sceneContext = await setupApp(page, server);
+  for (const theme of options.themes) {
+    const themeDir = join(outputDir, theme);
+    await Deno.mkdir(themeDir, { recursive: true });
+    for (const name of options.names) {
+      const elementSelector =
+        options.elementSelector ?? SCENES[name].element?.(sceneContext);
+      await applyTheme(
+        page,
+        server.baseUrl,
+        theme,
+        elementCaptureCss(elementSelector),
+      );
+      const outputPath = join(themeDir, `${name}.png`);
+      const background = await capture(
+        page,
+        server.baseUrl,
+        sceneContext,
+        name,
+        outputPath,
+        elementSelector,
+      );
+      console.log(`${theme}/${name}.png`);
+      await writeSocialVariants(
+        outputPath,
+        themeDir,
+        name,
+        `${theme}/`,
+        background,
+        options.social ?? [],
+      );
+    }
+  }
+};
+
 const main = async (): Promise<void> => {
+  // single-assignment-ignore: Playwright env flag skips font readiness wait
   Deno.env.set("PW_TEST_SCREENSHOT_NO_FONTS_READY", "1");
   const options = parseScreenshotOptions(Deno.args);
   const outputDir = resolve(ROOT, options.outputDir);
@@ -356,64 +391,30 @@ const main = async (): Promise<void> => {
     ? await loadScreenshotScenario(resolve(ROOT, options.scenarioPath))
     : undefined;
   const server = await startScreenshotAppServer();
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
-  try {
-    browser = await launchScreenshotBrowser();
-    const context = await browser.newContext({
-      baseURL: server.baseUrl,
-      ...screenshotContextOptions(MOBILE_SCREENSHOT_PROFILE),
-    });
-    const page = await context.newPage();
-    await installLayerClock(page, options.layers ?? false);
-    page.setDefaultTimeout(TIMEOUT_MS);
-    if (scenario) {
-      await captureScenario(
-        scenario,
-        page,
-        server,
-        outputDir,
-        options.social ?? [],
-        options.layers ?? false,
-      );
-      return;
-    }
-    const sceneContext = await setupApp(page, server);
-    for (const theme of options.themes) {
-      const themeDir = join(outputDir, theme);
-      await Deno.mkdir(themeDir, { recursive: true });
-      for (const name of options.names) {
-        const elementSelector =
-          options.elementSelector ?? SCENES[name].element?.(sceneContext);
-        await applyTheme(
+  await withCleanup(async () => {
+    const browser = await launchScreenshotBrowser();
+    await withCleanup(async () => {
+      const context = await browser.newContext({
+        baseURL: server.baseUrl,
+        ...screenshotContextOptions(MOBILE_SCREENSHOT_PROFILE),
+      });
+      const page = await context.newPage();
+      await installLayerClock(page, options.layers ?? false);
+      page.setDefaultTimeout(TIMEOUT_MS);
+      if (scenario) {
+        await captureScenario(
+          scenario,
           page,
-          server.baseUrl,
-          theme,
-          elementCaptureCss(elementSelector),
-        );
-        const outputPath = join(themeDir, `${name}.png`);
-        const background = await capture(
-          page,
-          server.baseUrl,
-          sceneContext,
-          name,
-          outputPath,
-          elementSelector,
-        );
-        console.log(`${theme}/${name}.png`);
-        await writeSocialVariants(
-          outputPath,
-          themeDir,
-          name,
-          `${theme}/`,
-          background,
+          server,
+          outputDir,
           options.social ?? [],
+          options.layers ?? false,
         );
+        return;
       }
-    }
-  } finally {
-    await browser?.close();
-    await server.stop();
-  }
+      await captureScenes(page, server, outputDir, options);
+    }, [() => browser.close()]);
+  }, [server.stop]);
 };
 
 if (import.meta.main) await main();

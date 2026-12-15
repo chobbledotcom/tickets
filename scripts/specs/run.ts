@@ -147,6 +147,7 @@ export const runSpecs = async (
       runCucumber(
         await cucumberConfiguration(complete, environment),
         { cwd: projectRoot },
+        // single-assignment-ignore: collects Cucumber message stream from runner callback
         (message) => messages.push(message),
       ),
   );

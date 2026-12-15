@@ -1,5 +1,6 @@
 /** Select authored source without expanding the default src-only sweep. */
 import { relative, resolve } from "@std/path";
+import { mapSequential } from "#fp";
 
 export interface TargetDeps {
   listFiles: (root: string) => Promise<string[]>;
@@ -74,14 +75,13 @@ export const resolveTargets = async (
   deps: TargetDeps,
 ): Promise<ResolvedTargets> => {
   try {
-    const targets = new Set<string>();
-    for (const arg of args.length === 0 ? ["src"] : args) {
+    const resolved = await mapSequential(async (arg: string) => {
       const target = await selectTarget(arg, deps);
-      for (const file of target.files) {
-        targets.add(await selectedSource(file, target, deps));
-      }
-    }
-    return { error: null, targets: [...targets] };
+      return mapSequential((file: string) =>
+        selectedSource(file, target, deps),
+      )(target.files);
+    })(args.length === 0 ? ["src"] : args);
+    return { error: null, targets: [...new Set(resolved.flat())] };
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : String(error),

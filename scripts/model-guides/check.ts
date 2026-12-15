@@ -1,3 +1,4 @@
+import { compact, mapSequential } from "#fp";
 import { consoleOutput, reportCheck } from "#scripts/check-report.ts";
 import {
   denoGuideAccess,
@@ -61,34 +62,38 @@ const prepareGuide = async (
 };
 
 const registryIssues = (context: GuideContext): string[] => {
-  const findings: string[] = [];
   const modules = new Set(context.modules.map((entry) => entry.module));
-  const seen = new Set<string>();
-  for (const guide of context.guides) {
-    if (seen.has(guide.module)) {
-      findings.push(
-        issue(
-          `guide ${guide.module}`,
-          "guide-duplicate",
-          "The guide is declared more than once.",
-          "Keep one walkthrough for each model.",
-        ),
-      );
-    }
-    seen.add(guide.module);
-    if (modules.has(guide.module)) continue;
-    findings.push(
-      issue(
-        `guide ${guide.module}`,
-        "guide-extra",
-        "The guide has no registered model.",
-        "Register the model or remove the guide.",
-      ),
-    );
-  }
-  for (const entry of context.modules) {
-    if (seen.has(entry.module)) continue;
-    findings.push(
+  const guideModules = new Set(context.guides.map((guide) => guide.module));
+  const guideIssues = context.guides.flatMap((guide, index) => {
+    const repeated =
+      context.guides.findIndex((other) => other.module === guide.module) <
+      index;
+    return [
+      ...(repeated
+        ? [
+            issue(
+              `guide ${guide.module}`,
+              "guide-duplicate",
+              "The guide is declared more than once.",
+              "Keep one walkthrough for each model.",
+            ),
+          ]
+        : []),
+      ...(modules.has(guide.module)
+        ? []
+        : [
+            issue(
+              `guide ${guide.module}`,
+              "guide-extra",
+              "The guide has no registered model.",
+              "Register the model or remove the guide.",
+            ),
+          ]),
+    ];
+  });
+  const missingIssues = context.modules
+    .filter((entry) => !guideModules.has(entry.module))
+    .map((entry) =>
       issue(
         `guide ${entry.module}`,
         "guide-missing",
@@ -96,8 +101,7 @@ const registryIssues = (context: GuideContext): string[] => {
         "Add a guide under scripts/model-guides/guides/.",
       ),
     );
-  }
-  return findings;
+  return [...guideIssues, ...missingIssues];
 };
 
 type PreparedSet =
@@ -114,35 +118,39 @@ const prepareSet = async (
   const declarations = new Map(
     context.modules.map((entry) => [entry.module, entry]),
   );
-  const findings = registryIssues(context);
-  const prepared = new Map<string, PreparedGuide>();
-  for (const guide of context.guides) {
-    const declaration = declarations.get(guide.module);
-    if (declaration === undefined) continue;
-    const result = await prepareGuide(guide, declaration, access);
-    prepared.set(guide.module, result);
-    findings.push(...result.findings);
-  }
+  const preparedEntries = await mapSequential(
+    async (
+      guide: ModelGuide,
+    ): Promise<readonly [string, PreparedGuide] | null> => {
+      const declaration = declarations.get(guide.module);
+      if (declaration === undefined) return null;
+      return [guide.module, await prepareGuide(guide, declaration, access)];
+    },
+  )(context.guides);
+  const entries = compact(preparedEntries);
+  const findings = [
+    ...registryIssues(context),
+    ...entries.flatMap(([, result]) => result.findings),
+  ];
   return findings.length === 0
-    ? { kind: "ok", prepared }
+    ? { kind: "ok", prepared: new Map(entries) }
     : { findings, kind: "issues" };
 };
 
 const renderPrepared = (
   context: GuideContext,
   prepared: ReadonlyMap<string, PreparedGuide>,
-): Map<string, string> => {
-  const pages = new Map<string, string>();
-  for (const guide of context.guides) {
-    const result = prepared.get(guide.module)!;
-    pages.set(
-      `${guide.module}.md`,
-      renderPage(guide, sourcesFor(result.run, result.definitions)),
-    );
-  }
-  pages.set("README.md", renderIndex(context.guides));
-  return pages;
-};
+): Map<string, string> =>
+  new Map([
+    ...context.guides.map((guide): readonly [string, string] => {
+      const result = prepared.get(guide.module)!;
+      return [
+        `${guide.module}.md`,
+        renderPage(guide, sourcesFor(result.run, result.definitions)),
+      ];
+    }),
+    ["README.md", renderIndex(context.guides)],
+  ]);
 
 /** Render every page. A missing rule or declaration stops the run. */
 export const generateModelGuidePages = async (

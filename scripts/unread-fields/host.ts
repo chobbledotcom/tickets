@@ -7,6 +7,7 @@
  */
 
 import ts from "typescript";
+import { remembered } from "#shared/remembered.ts";
 
 /** What the compiler answered, where its own types allow nothing but this
  * scan's construction rules nothing out. A full language service over a file
@@ -15,6 +16,16 @@ import ts from "typescript";
 export const answered = <T>(value: T | undefined, what: string): T => {
   if (value === undefined) throw new Error(`The compiler had no ${what}`);
   return value;
+};
+
+/** Direct semantic child nodes of a TypeScript syntax node. */
+export const childrenOf = (node: ts.Node): ts.Node[] => {
+  const children: ts.Node[] = [];
+  ts.forEachChild(node, (child) => {
+    // single-assignment-ignore: collects compiler callback children in one pass
+    children.push(child);
+  });
+  return children;
 };
 
 /** The two ways a probe can find nothing: no such path, or a path whose parent
@@ -115,11 +126,7 @@ export const serviceHost = (
   files: string[],
   options: ts.CompilerOptions,
 ): ts.LanguageServiceHost => {
-  const texts = new Map<string, string | undefined>();
-  const read = (file: string): string | undefined => {
-    if (!texts.has(file)) texts.set(file, textOrNothing(file));
-    return texts.get(file);
-  };
+  const read = remembered(textOrNothing);
   return {
     directoryExists: pathIs("isDirectory"),
     fileExists: pathIs("isFile"),

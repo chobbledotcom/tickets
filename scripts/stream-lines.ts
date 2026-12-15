@@ -1,4 +1,10 @@
+import { lazyRef } from "#fp";
 import { streamChunks } from "#shared/stream-chunks.ts";
+
+type StreamState = {
+  readonly buffered: string;
+  readonly text: string;
+};
 
 /**
  * Read a byte stream to completion, decoding as UTF-8 and returning the full
@@ -11,21 +17,29 @@ export const readStream = async (
   onLine?: (line: string) => void,
 ): Promise<string> => {
   const decoder = new TextDecoder();
-  let buffered = "";
-  let text = "";
+  const [getState, setState] = lazyRef<StreamState>(() => ({
+    buffered: "",
+    text: "",
+  }));
 
   const flush = (chunk: string, final: boolean): void => {
-    text += chunk;
-    if (!onLine) return;
-    buffered += chunk;
+    const state = getState();
+    const text = state.text + chunk;
+    if (!onLine) {
+      setState({ buffered: state.buffered, text });
+      return;
+    }
+    const buffered = state.buffered + chunk;
     if (final) {
       if (buffered) onLine(buffered);
+      setState({ buffered: "", text });
       return;
     }
     const lines = buffered.split(/\r?\n/);
-    // `split` always yields at least one element, so `pop` is never undefined.
-    buffered = lines.pop()!;
-    for (const line of lines) onLine(line);
+    // `split` always yields at least one element, so the last entry exists.
+    const remaining = lines.at(-1)!;
+    for (const line of lines.slice(0, -1)) onLine(line);
+    setState({ buffered: remaining, text });
   };
 
   try {
@@ -36,5 +50,5 @@ export const readStream = async (
     flush(decoder.decode(), true);
   }
 
-  return text;
+  return getState().text;
 };

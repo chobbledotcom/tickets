@@ -1,3 +1,4 @@
+import { lazyRef } from "#fp";
 import { readStream } from "#scripts/stream-lines.ts";
 import { precommitDenoJobs } from "#scripts/workers.ts";
 import { bold, dim, green, red, yellow } from "./colors.ts";
@@ -61,13 +62,13 @@ const runStep = async (step: Step): Promise<boolean> => {
   });
 
   const child = cmd.spawn();
-  let progress = "";
+  const [getProgress, setProgress] = lazyRef(() => "");
   const updateProgress = (line: string): void => {
     if (!step.progress || !canShowProgressNow()) return;
     const next = step.progress(line);
-    if (!next || next === progress) return;
-    progress = next;
-    write(`\r\x1b[2K${prefix}${progress} `);
+    if (!next || next === getProgress()) return;
+    setProgress(next);
+    write(`\r\x1b[2K${prefix}${next} `);
   };
 
   const stdoutTask = readStream(child.stdout, updateProgress);
@@ -78,7 +79,7 @@ const runStep = async (step: Step): Promise<boolean> => {
     stderrTask,
   ]);
   const elapsed = ((performance.now() - start) / 1000).toFixed(1);
-  if (progress) write(`\r\x1b[2K${prefix}`);
+  if (getProgress()) write(`\r\x1b[2K${prefix}`);
   const success = status.success;
   write(`${success ? green("✓") : red("✗")} ${dim(`${elapsed}s`)}\n`);
 
@@ -126,7 +127,10 @@ const pushCheckedInChanges = async (): Promise<void> => {
 export const main = async (): Promise<void> => {
   await runWithPrecommitStatus(async (status) => {
     const ci = isCi();
-    if (ci && !Deno.env.get("CI")) Deno.env.set("CI", "1");
+    if (ci && !Deno.env.get("CI")) {
+      // single-assignment-ignore: sets CI environment variable for child steps
+      Deno.env.set("CI", "1");
+    }
     // Cap test parallelism for the run. CI uses every thread; a local git hook
     // uses (threads / 2) - 1 so the editor and foreground work keep headroom.
     // A valid explicit DENO_JOBS wins; replace invalid values with the
@@ -137,6 +141,7 @@ export const main = async (): Promise<void> => {
       ci,
       Deno.env.get("DENO_JOBS"),
     );
+    // single-assignment-ignore: sets DENO_JOBS environment variable for child steps
     Deno.env.set("DENO_JOBS", String(jobs));
     console.log(bold(ci ? "precommit (ci)" : "precommit"));
     await warnAboutMergeConflicts();

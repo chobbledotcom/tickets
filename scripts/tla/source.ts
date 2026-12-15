@@ -1,7 +1,7 @@
 import {
+  lexTla,
   type TlaComment,
   type TlaToken,
-  tokenizeTla,
 } from "#scripts/tla-cpd/lex.ts";
 
 export type TlaSource = {
@@ -16,10 +16,7 @@ const matchesMarker = (token: TlaToken | undefined, marker: RegExp): boolean =>
 
 /** Read lexical evidence, not the full TLA grammar. Apalache checks the grammar. */
 export const readTlaSource = (file: string, content: string): TlaSource => {
-  const comments: TlaComment[] = [];
-  const tokens = tokenizeTla(content, file, (comment) =>
-    comments.push(comment),
-  );
+  const { comments, tokens } = lexTla(content, file);
   const [start, keyword, name, end] = tokens;
   if (
     !matchesMarker(start, /^-{4,}$/) ||

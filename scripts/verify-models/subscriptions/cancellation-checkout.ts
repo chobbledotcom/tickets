@@ -1,5 +1,5 @@
 /** Run exported production rejected-session and placeholder completion tails. */
-import { once } from "#fp";
+import { mapSequential, once, range } from "#fp";
 import {
   isSessionRejection,
   type MalformedRejection,
@@ -73,23 +73,20 @@ const checkoutRejection = (
   );
 };
 
-type CheckoutDelivery = {
+type CheckoutDelivery<Result> = {
   sample: CheckoutCase;
   start: SubscriptionStart;
   rejection: MalformedRejection;
   fault: CancellationFault;
-  onAttempt:
-    | ((fact: CancellationFacts["checkouts"][number]) => Promise<void>)
-    | undefined;
+  onAttempt: (fact: CancellationFacts["checkouts"][number]) => Promise<Result>;
 };
 
-const deliverCheckoutAttempts = async (
-  delivery: CheckoutDelivery,
+const deliverCheckoutAttempts = <Result>(
+  delivery: CheckoutDelivery<Result>,
   probe: CheckoutProbe,
-): Promise<CancellationFacts["checkouts"]> => {
+): Promise<Result[]> => {
   const { sample, start, rejection, fault, onAttempt } = delivery;
-  const facts: CancellationFacts["checkouts"] = [];
-  for (let attempt = 1; attempt <= checkoutPasses(sample); attempt++) {
+  return mapSequential(async (attempt: number) => {
     configureCheckoutAttempt(sample, attempt, probe);
     const entrypoint =
       sample.placeholder && attempt === 2 ? "placeholder" : "rejected";
@@ -109,19 +106,18 @@ const deliverCheckoutAttempts = async (
       result.threw,
       result.refunded,
     );
-    facts.push(fact);
-    await onAttempt?.(fact);
+    const observed = await onAttempt(fact);
     await removeCheckoutAnchor(sample, attempt);
-  }
-  return facts;
+    return observed;
+  })(range(1, checkoutPasses(sample) + 1));
 };
 
-export const checkoutCase = (
+export const observeCheckoutCase = <Result>(
   sample: CheckoutCase,
   publicKey: string,
   fault: CancellationFault,
-  onAttempt?: (fact: CancellationFacts["checkouts"][number]) => Promise<void>,
-): Promise<CancellationFacts["checkouts"]> =>
+  onAttempt: (fact: CancellationFacts["checkouts"][number]) => Promise<Result>,
+): Promise<Result[]> =>
   withSubscriptionDb(async () => {
     await seedCheckout(publicKey);
     await seedCheckoutDisposition(sample);
@@ -141,46 +137,58 @@ export const checkoutCase = (
     );
   });
 
+const checkoutCase = (
+  sample: CheckoutCase,
+  publicKey: string,
+  fault: CancellationFault,
+): Promise<CancellationFacts["checkouts"]> =>
+  observeCheckoutCase(sample, publicKey, fault, (fact) =>
+    Promise.resolve(fact),
+  );
+
 const factFor = async (
   sample: CheckoutCase,
   attempt: number,
   entrypoint: string,
   start: SubscriptionStart,
-  probe: CheckoutProbe,
+  probeCell: CheckoutProbe,
   threw: boolean,
   refunded: boolean,
-): Promise<CancellationFacts["checkouts"][number]> => ({
-  ...cancellationProbeFacts(probe),
-  attempt,
-  scenario: sample.scenario,
-  ...(await checkoutReadback(start)),
-  chargeNamed: !sample.unpaid,
-  confirmed: probe.confirmed,
-  disposition:
-    sample.protected ??
-    (sample.shape === "foreign"
-      ? "foreign"
-      : sample.shape === "unreadable"
-        ? "unreadable"
-        : "failed"),
-  endOrder: probe.endOrder,
-  entrypoint,
-  heldAtCancel: probe.heldAtCancel,
-  observed: probe.providerStatus,
-  owned: sample.shape !== "foreign",
-  paymentReference: sample.unpaid ? "" : checkoutReference.reference,
-  planAtCancel: probe.planAtCancel,
-  refundBeforeEnd: probe.refundBeforeEnd,
-  refunded,
-  refundOrder: probe.refundOrder,
-  refundReference: probe.refundReference,
-  refunds: probe.refunds,
-  sessionId: CHECKOUT_SESSION,
-  signedOrder: sample.shape !== "unreadable" && sample.shape !== "foreign",
-  start: start.status,
-  subscriptionId: start.id,
-  threw,
-});
+): Promise<CancellationFacts["checkouts"][number]> => {
+  const probe = probeCell.get();
+  return {
+    ...cancellationProbeFacts(probe),
+    attempt,
+    scenario: sample.scenario,
+    ...(await checkoutReadback(start)),
+    chargeNamed: !sample.unpaid,
+    confirmed: probe.confirmed,
+    disposition:
+      sample.protected ??
+      (sample.shape === "foreign"
+        ? "foreign"
+        : sample.shape === "unreadable"
+          ? "unreadable"
+          : "failed"),
+    endOrder: probe.endOrder,
+    entrypoint,
+    heldAtCancel: probe.heldAtCancel,
+    observed: probe.providerStatus,
+    owned: sample.shape !== "foreign",
+    paymentReference: sample.unpaid ? "" : checkoutReference.reference,
+    planAtCancel: probe.planAtCancel,
+    refundBeforeEnd: probe.refundBeforeEnd,
+    refunded,
+    refundOrder: probe.refundOrder,
+    refundReference: probe.refundReference,
+    refunds: probe.refunds,
+    sessionId: CHECKOUT_SESSION,
+    signedOrder: sample.shape !== "unreadable" && sample.shape !== "foreign",
+    start: start.status,
+    subscriptionId: start.id,
+    threw,
+  };
+};
 
 const CHECKOUT_CASES: readonly CheckoutCase[] = [
   { retry: true, scenario: "retry" },
@@ -225,10 +233,11 @@ const CHECKOUT_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 const cleanCheckoutFacts = once(
   async (): Promise<CancellationFacts["checkouts"]> => {
     const key = await checkoutPublicKey();
-    const facts: CancellationFacts["checkouts"] = [];
-    for (const sample of CHECKOUT_CASES)
-      facts.push(...(await checkoutCase(sample, key, "none")));
-    return facts;
+    return (
+      await mapSequential((sample: CheckoutCase) =>
+        checkoutCase(sample, key, "none"),
+      )(CHECKOUT_CASES)
+    ).flat();
   },
 );
 

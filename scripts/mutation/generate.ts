@@ -474,7 +474,7 @@ export const generateMutants = (
   exhaustive: boolean,
 ): Mutant[] => {
   if (filePath.endsWith(".d.ts")) return [];
-  const fileName = filePath.split("/").pop() as string;
+  const fileName = filePath.split("/").at(-1) as string;
   const program = parseProgram(fileName, content);
   const mutate = mutantsForNode(content, exhaustive);
   const raw = flatMap((entry: { inNonRuntime: boolean; node: AstNode }) =>
