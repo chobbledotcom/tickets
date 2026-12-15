@@ -57,6 +57,10 @@ import {
   CreateListingBodySchema,
   UpdateListingBodySchema,
 } from "#shared/records/listing-body.ts";
+import {
+  LISTING_FIELDS,
+  LISTING_WRITE_KEYS,
+} from "#shared/records/listing-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
@@ -67,7 +71,7 @@ import {
   fieldViews,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 
 /* ===========================================================================
@@ -297,6 +301,9 @@ export const adminApiServes = (
 ): boolean => entry.serves === undefined || entry.serves[verb] === true;
 
 export type AdminApiResource = {
+  /** Write access rules when the resource gates keys outside `fields`. Defaults
+   *  to `fields` when absent. */
+  access?: readonly KeyAccess[];
   children?: Record<string, AdminApiChild>;
   /** Server-side custom routes. A custom route must not shadow a standard verb. */
   custom?: Record<string, AdminApiCustomRoute>;
@@ -304,7 +311,8 @@ export type AdminApiResource = {
   /** The admin feature that owns the resource. While the feature is off, every
    *  route of the resource answers its refusal, and the docs leave it out. */
   feature?: AdminFeatureKey;
-  /** The write fields of a resource whose only write keys are its field list. */
+  /** The declared write fields of the resource. Body schema keys outside this
+   *  list are derived directly from `createBodySchema` and `updateBodySchema`. */
   fields?: FieldSpecs;
   /** The id param this resource's routes use. A resource whose display label
    *  does not name its route param sets this. */
@@ -320,6 +328,9 @@ export type AdminApiResource = {
   serves?: AdminApiServes;
   singleSchema: v.GenericSchema;
   updateBodySchema?: v.GenericSchema;
+  /** Keys an update always refuses to go without when `updateBodySchema` leaves
+   *  them optional so absence answers 409 conflict instead of 400. */
+  updateRequiredKeys?: readonly string[];
 };
 
 const attributeTableRow = resourceTableRow(
@@ -331,6 +342,7 @@ const attributeTableRow = resourceTableRow(
 export const ADMIN_API_RESOURCES = {
   "attendee-statuses": {
     createBodySchema: attendeeStatusApi.bodies.create,
+    fields: STATUS_FIELDS,
     ...resourceTableRow("Status", "attendee-statuses", AttendeeStatusRowSchema),
     updateBodySchema: attendeeStatusApi.bodies.update,
   },
@@ -412,6 +424,7 @@ export const ADMIN_API_RESOURCES = {
     singleSchema: v.looseObject({ itemLink: ItemLinkOptionSchema }),
   },
   listings: {
+    access: LISTING_WRITE_KEYS,
     createBodySchema: CreateListingBodySchema,
     /* jscpd:ignore-start -- declarative custom API subpath table */
     custom: {
@@ -429,6 +442,7 @@ export const ADMIN_API_RESOURCES = {
       },
     },
     /* jscpd:ignore-end */
+    fields: LISTING_FIELDS,
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
     /** The list answer carries the site currency beside the rows. */
     listSchema: v.looseObject({

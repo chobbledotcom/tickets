@@ -16,6 +16,7 @@ import {
   idListField,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   AttachAccessoryBodySchema,
@@ -179,7 +180,7 @@ const UPDATE_READS_REVISION = {
 /** The wire row, write bodies, feature, and status route of one stock
  *  resource. `target` names the target whose id param the status route uses. */
 const stockResource = <
-  Views extends Parameters<typeof apiBodyPair>[0],
+  Specs extends FieldSpecs,
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
   Extra extends v.ObjectEntries = Record<never, never>,
@@ -187,14 +188,15 @@ const stockResource = <
 >(spec: {
   extraBodyFields?: ExtraBody;
   extraRow?: Extra;
-  fields: Views;
+  fields: Specs;
   status: Status;
   target: Target;
 }) => {
   const param = STOCK_SYSTEM.targets[spec.target].idParam;
+  const views = apiFieldsOf(spec.fields);
   const bodies = apiBodyPair(
     {
-      ...spec.fields,
+      ...views,
       ...(spec.extraBodyFields ?? ({} as ExtraBody)),
       attribute_option_ids: idListField("attribute_option_ids"),
     },
@@ -203,6 +205,10 @@ const stockResource = <
   const extra = (spec.extraRow ?? {}) as Extra;
   return {
     api: {
+      access: [
+        ...spec.fields,
+        { feature: "attributes" as const, key: "attributeOptionIds" },
+      ],
       createBodySchema: bodies.create,
       custom: {
         ...stockAttachmentRoutes(param),
@@ -212,10 +218,12 @@ const stockResource = <
         },
       },
       feature: STOCK_SYSTEM.feature,
+      fields: spec.fields,
       updateBodySchema: bodies.update,
+      updateRequiredKeys: [REVISION_FIELD],
     } as const,
     row: idRow({
-      ...fieldViews(spec.fields, "create"),
+      ...fieldViews(views, "create"),
       ...extra,
       attribute_option_ids: v.array(PositiveWholeNumber),
       revision: RevisionSchema,
@@ -227,7 +235,7 @@ const stockResource = <
 
 const locationResource = stockResource({
   extraRow: { capacity: LocationCapacitySchema, path: v.string() },
-  fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
+  fields: STOCK_SYSTEM.fields.location,
   status: StockLocationStatusSchema,
   target: "stock_location",
 });
@@ -248,7 +256,7 @@ const itemResource = stockResource({
       update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
     },
   },
-  fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
+  fields: STOCK_SYSTEM.fields.item,
   status: StockItemStatusSchema,
   target: "stock_item",
 });
