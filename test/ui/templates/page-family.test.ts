@@ -96,7 +96,7 @@ const publicDocument = () => {
     listingsNav: { kind: "default" },
     pages: buildNavModel(forest, new Map() as TargetMap, navKey("page", 1)),
   };
-  return documentFor(publicPage("Welcome", "", nav)(""));
+  return documentFor(publicPage("Welcome", nav)(""));
 };
 
 describe("Page family scope", () => {

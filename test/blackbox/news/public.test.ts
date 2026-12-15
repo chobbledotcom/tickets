@@ -7,6 +7,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news/support.ts";
 import { openShop, uploadImage } from "#test/blackbox/seed.ts";
@@ -114,10 +115,16 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
     expectIncludesAll(titledList.html, [
       "<title>News - Acme &amp; Co</title>",
       'class="card news-card"',
+      '</a><a class="card news-card"',
       `href="/news/${newer.slug}"`,
       'class="card-name"',
       "Snippet with &quot;quotes&quot; &amp; ampersands",
     ]);
+    expect(titledList.html).toMatch(
+      /<span class="card-name">Older News<\/span>\s*<\/span>/,
+    );
+    expect(titledList.html).not.toContain("<h1>Acme &amp; Co</h1>");
+    expect(titledList.html).not.toContain('<div class="prose">');
     expect(titledList.html.indexOf("Same-Moment Tiebreak")).toBeLessThan(
       titledList.html.indexOf("Tom &amp; Jerry"),
     );
@@ -134,6 +141,7 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       '<meta name="description" content="News about &quot;things&quot; &amp; fun" />',
     ]);
     expect(titledPost.html).not.toContain("10:00");
+    expect(titledPost.html.match(/<h1/g)).toHaveLength(1);
 
     const titledRss = await visit("/feeds/news.rss");
     const link = `https://localhost/news/${newer.slug}`;
@@ -168,12 +176,55 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       expect((await visit(path)).html).toContain(NEWS_FEED_LINK);
     }
 
-    // Site sub-nav carries both News and Pages links.
+    // Site sub-nav carries both News and Pages links, plus the News page intro editor.
     const adminList = await app.get(ADMIN_NEWS);
     expectIncludesAll(adminList.html, [
       'href="/admin/site/news"',
       'href="/admin/site/pages"',
+      'action="/admin/site/news/intro"',
+      'name="newsIntroText"',
+      "News page intro",
+      "data-markdown-preview",
     ]);
+
+    const savedIntro = await followed(
+      app,
+      await app.submit(
+        ADMIN_NEWS,
+        { newsIntroText: "# Latest News\n\nRead **all updates**." },
+        `${ADMIN_NEWS}/intro`,
+      ),
+    );
+    expectIncludesAll(savedIntro.html, ["News page updated", "Latest News"]);
+    expect(await activityLog(app)).toContain("News page updated");
+
+    const listWithIntro = await visit("/news");
+    expectIncludesAll(listWithIntro.html, [
+      "<h1>Latest News</h1>",
+      "<strong>all updates</strong>",
+    ]);
+    expect(listWithIntro.html).not.toContain("<h1>Acme &amp; Co</h1>");
+    expect(listWithIntro.html.indexOf("<h1>Latest News</h1>")).toBeLessThan(
+      listWithIntro.html.indexOf('class="card-grid"'),
+    );
+
+    // Over-length news intro is rejected and leaves the saved intro intact.
+    const tooLongIntro = await followed(
+      app,
+      await app.submit(
+        ADMIN_NEWS,
+        { newsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },
+        `${ADMIN_NEWS}/intro`,
+      ),
+    );
+    expect(tooLongIntro.html).toContain(
+      `News intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+    );
+    expect((await visit("/news")).html).toContain("<h1>Latest News</h1>");
+
+    // Clearing the news intro removes the prose block from /news.
+    await app.submit(ADMIN_NEWS, { newsIntroText: "" }, `${ADMIN_NEWS}/intro`);
+    expect((await visit("/news")).html).not.toContain('<div class="prose">');
   });
 });
 
@@ -239,11 +290,19 @@ describeWithEnv(
         imageIds: [String(secondImg.id), String(firstImg.id)],
       });
 
+      await app.submit(
+        ADMIN_NEWS,
+        { newsIntroText: `News banner.![NewsBanner](img#${firstImg.id})` },
+        `${ADMIN_NEWS}/intro`,
+      );
+
       const listPage = await visit("/news");
       expectIncludesAll(listPage.html, [
-        secondImg.thumb_url,
+        `<img src="${secondImg.thumb_url}" alt="" class="card-image" />`,
+        `<img src="${firstImg.url}" alt="NewsBanner">`,
         `<img src="${firstImg.url}" alt="FooterPic">`,
       ]);
+      expect(listPage.html).not.toContain("img#");
       expect(listPage.html).not.toContain(firstImg.thumb_url);
 
       const galleryPage = await visit(`/news/${post.slug}`);

@@ -3,23 +3,10 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import { Raw } from "#jsx/jsx-runtime.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
 import type { Category, Group, ItemImageColumns } from "#types";
 import { homepagePage } from "./homepage.tsx";
 import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
 import type { PublicNavProps } from "./shared.tsx";
-
-const CategoryIntro = ({
-  category,
-}: {
-  category: Category;
-}): JSX.Element | null =>
-  category.description === "" ? null : (
-    <div class="prose">
-      <Raw html={renderMarkdown(category.description)} />
-    </div>
-  );
 
 export const categoryPage = ({
   attributesByListing,
@@ -60,11 +47,10 @@ export const categoryPage = ({
     attributesByListing,
     galleryView,
     {
-      beforeListings: <CategoryIntro category={category} />,
       dateFilterPath: `/category/${category.slug}`,
       groupImages: groupView.images,
       hideListingsHeading: true,
-      hideWebsiteHeading: true,
+      introText: category.description,
       title: category.name,
     },
   );

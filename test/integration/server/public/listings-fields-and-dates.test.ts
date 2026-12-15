@@ -278,11 +278,15 @@ describeWithEnv(
         await assertPublicHtml("/listings", "A great listing");
       });
 
-      it("shows website title on listings page", async () => {
+      it("puts website title in the listings page title without a site-name heading", async () => {
         await enablePublicSite();
         await settings.update.websiteTitle("My Listings Site");
         await createTestListing({ maxAttendees: 100, name: "Concert" });
-        await assertPublicHtml("/listings", "My Listings Site");
+        const html = await assertPublicHtml(
+          "/listings",
+          "<title>Listings - My Listings Site</title>",
+        );
+        expect(html).not.toContain("<h1>My Listings Site</h1>");
       });
 
       it("shows public nav on listings page", async () => {

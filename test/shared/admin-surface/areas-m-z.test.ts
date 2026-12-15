@@ -145,6 +145,7 @@ const PATHS = {
   siteContact: "/admin/site/contact",
   siteContactFormToggle: "/admin/site/contact/form",
   siteListings: "/admin/site/listings",
+  siteNewsIntro: "/admin/site/news/intro",
   siteOrder: "/admin/site/order",
   siteOrderToggle: "/admin/site/order/toggle",
   sitePage: "/admin/site/pages/:id",

@@ -7,6 +7,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderedFieldsSaveForm } from "#templates/components/admin-save-forms.tsx";
@@ -49,14 +50,15 @@ const siteTextForm = (legend: string) =>
   renderedFieldsSaveForm(t("common.save"), legend);
 
 /** One Site editor page's Markdown text box form, filled with the saved text.
- *  A page whose feature is off draws the box disabled, with no save button. */
+ *  A disabled page or a read-only site draws the box disabled, with no save
+ *  button. */
 export const sitePageTextForm = (
   name: SitePageName,
   value: string,
   disabled = false,
 ): JSX.Element => {
   const { action, box, field, form } = SITE_PAGE_FORMS[name].text;
-  if (disabled) {
+  if (disabled || isReadOnly()) {
     return <Raw html={renderField({ ...box, disabled: true }, value)} />;
   }
   return siteTextForm(box.label)(action, form.render({ [field]: value }));

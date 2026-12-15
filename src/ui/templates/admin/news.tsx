@@ -16,6 +16,7 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
+import { sitePageTextForm } from "#templates/admin/site.tsx";
 import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import type { NewsPost, NewsPostSummary } from "#types";
@@ -40,19 +41,25 @@ const newsColumns: readonly TableColumn<NewsPostSummary>[] = [
   },
 ];
 
-/** The news list and create pages. */
-export const newsPages = defineRecordPages(newsRecord, {
-  list: {
-    add: "news.add",
-    columns: newsColumns,
-    empty: (
-      <p>
-        <em>{t("news.none")}</em>
-      </p>
-    ),
-  },
+/** The news list page, with the saved intro form above the posts. */
+export const getNewsListPage = (introText: string) =>
+  defineRecordPages(newsRecord, {
+    list: {
+      add: "news.add",
+      columns: newsColumns,
+      empty: (
+        <p>
+          <em>{t("news.none")}</em>
+        </p>
+      ),
+      intro: sitePageTextForm("news", introText),
+    },
+  }).listPage;
+
+/** The news create page. */
+export const newsNewPage = defineRecordPages(newsRecord, {
   renderFields: formFields(() => newsPostForm),
-});
+}).newPage;
 
 export const newsEditPanel = contentEntityEditPanel<NewsPost>(
   LIST,

@@ -49,7 +49,11 @@ export const PREFIXES_M_Z = {
       routeFromModule(() => import("#routes/public/news.ts"), "routeNews"),
     ),
     messageGroups: publicMessageGroups("news", "public-site"),
-    settings: [...PUBLIC_NAV_SETTINGS, CONFIG_KEYS.COUNTRY],
+    settings: [
+      ...PUBLIC_NAV_SETTINGS,
+      CONFIG_KEYS.NEWS_INTRO_TEXT,
+      CONFIG_KEYS.COUNTRY,
+    ],
   },
   [PUBLIC_PAGES.order.prefix]: {
     getOnly: true,

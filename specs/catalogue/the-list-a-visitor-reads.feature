@@ -145,7 +145,7 @@ Feature: The list a visitor reads
   Rule: The list is only there for a site that is open
     A site whose owner has not opened it to the public has no list to read,
     and sends a visitor to sign in. An open site with nothing for sale says so
-    plainly, under the name the owner gave the site.
+    plainly, with the site's name in the page title.
 
     @case:visitor-list.the-site-is-not-open-yet
     Scenario: A visitor arrives before the site is opened
@@ -159,4 +159,4 @@ Feature: The list a visitor reads
       And the site is called "Ada's Workshops"
       When a customer looks at everything on sale
       Then the list is empty
-      And the list is headed "Ada's Workshops"
+      And the list page title names "Ada's Workshops"

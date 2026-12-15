@@ -1,5 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { openAsNewcomer } from "#test/specs/support/browser.ts";
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
 import {
   ownerTurnsOrderPageOn,
@@ -10,6 +11,8 @@ import {
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 When(
   "the owner writes a homepage called {string} saying {string}",
@@ -58,6 +61,17 @@ When(
   "the owner turns the order page on, introducing it with {string}",
   function (this: TicketsWorld, intro: string): Promise<void> {
     return ownerTurnsOrderPageOn(this, intro);
+  },
+);
+
+Then(
+  "the front page title is {string}",
+  async function (this: TicketsWorld, title: string): Promise<void> {
+    const browser = await openAsNewcomer("/");
+    expect(pageText(pageRegion(browser.page, "title", "page title"))).toBe(
+      title,
+    );
+    expect(pageRoot(browser.page).querySelector("h1")).toBeNull();
   },
 );
 
