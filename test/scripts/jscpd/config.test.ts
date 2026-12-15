@@ -2,6 +2,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { CPD_SCANS } from "#scripts/jscpd/scans.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { directoryNames, pathExists } from "#test-utils/files.ts";
 
@@ -92,16 +93,12 @@ const readScanFormats = async (name: string): Promise<string[]> =>
   v.parse(v.object({ format: v.array(v.string()) }), await readConfig(name))
     .format;
 
-/** The command of every task that runs a jscpd scan, joined into one text. */
-const readScanTasks = async (): Promise<string> => {
-  const { tasks } = v.parse(
-    v.object({ tasks: v.record(v.string(), v.string()) }),
+/** The command of the `cpd` task in `deno.json`. */
+const readCpdTask = async (): Promise<string> =>
+  v.parse(
+    v.object({ tasks: v.object({ cpd: v.string() }) }),
     await readConfig("deno.json"),
-  );
-  return Object.values(tasks)
-    .filter((command) => command.includes("scripts/cpd.ts"))
-    .join(" ");
-};
+  ).tasks.cpd;
 
 describe("the scan config directory", () => {
   it("holds no legacy counts file", async () => {
@@ -148,16 +145,21 @@ describe("strict jscpd scans", () => {
   });
 
   it("fail on any clone, either via jscpd exitCode or --focus-tree filtering", async () => {
-    const cpd = await readScanTasks();
+    expect(await readCpdTask()).toBe("deno run -A scripts/cpd.ts --all");
+    const byConfig = new Map(CPD_SCANS.map((spec) => [spec.config, spec]));
+    expect([...byConfig.keys()].toSorted()).toEqual(
+      declaredScans.map(([name]) => name).toSorted(),
+    );
     for (const [name, { focusTree }] of declaredScans) {
       const config = await readConfig(name);
+      const spec = byConfig.get(name);
       if (focusTree === null) {
         expect(config.threshold, name).toBe(0);
         expect(config.exitCode, name).toBe(1);
-        expect(cpd, name).toContain(`--config ${name}`);
+        expect(spec, name).toEqual({ config: name });
         continue;
       }
-      expect(cpd, name).toContain(`--config ${name} --focus-tree ${focusTree}`);
+      expect(spec, name).toEqual({ config: name, focusTree });
       expect(Object.keys(config), name).not.toContain("exitCode");
     }
   });
