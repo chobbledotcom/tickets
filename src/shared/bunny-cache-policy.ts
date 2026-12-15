@@ -217,10 +217,10 @@ const headerSet = (value: string | null): Set<string> =>
 /** Rollout mode: check only, install guards without HTML caching, or apply all. */
 export type CachePolicyMode = "check" | "guard" | "apply";
 
-const HTML_CACHE_ACTIVATION_KEYS = new Set([
+const HTML_CACHE_ACTIVATION_KEYS: readonly string[] = [
   "CacheControlMaxAgeOverride",
   "EnableSmartCache",
-]);
+];
 
 const changedSettings = (
   zone: ZoneCacheData,
@@ -229,7 +229,9 @@ const changedSettings = (
 ): Partial<ZoneSettings> => {
   const current: Record<string, unknown> = zone;
   return filterEntries(settings, ([name, value]) => {
-    if (mode === "guard" && HTML_CACHE_ACTIVATION_KEYS.has(name)) return false;
+    if (mode === "guard" && HTML_CACHE_ACTIVATION_KEYS.includes(name)) {
+      return false;
+    }
     return name === "CacheKeyHeaders"
       ? !equal(
           headerSet(zone.CacheKeyHeaders),
