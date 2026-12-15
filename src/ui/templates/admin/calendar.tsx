@@ -6,7 +6,6 @@
 import type { PairBookings } from "#booking/ticket-moves.ts";
 import { map, pipe } from "#fp";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
@@ -16,8 +15,8 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { filterHref, type ParamWriter } from "#shared/filter-href.ts";
 import {
   type AgentFilter,
+  agentFilterOptions,
   agentFilterParam,
-  renderAgentFilter,
 } from "#shared/logistics-filter.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
@@ -28,6 +27,7 @@ import { buildSharedDetailRows } from "#templates/admin/detail-rows.tsx";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import { DetailTable } from "#templates/components/detail-table.tsx";
+import { FilterBar } from "#templates/components/filter-bar.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { AdminSession, Attendee, LogisticsAgent } from "#types";
 
@@ -150,7 +150,10 @@ export const adminCalendarPage = (
           <AvailabilityChecker date={dateFilter} rows={availabilityRows} />
           {sharedRows.length > 0 && <DetailTable rows={sharedRows} />}
           {agents.length > 0 && (
-            <Raw html={renderAgentFilter(agentFilter, agents, agentHref)} />
+            <FilterBar
+              label={t("admin.calendar.by_agent")}
+              options={agentFilterOptions(agentFilter, agents, agentHref)}
+            />
           )}
           {AttendeeTable({
             allowedDomain,

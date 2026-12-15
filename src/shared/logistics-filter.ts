@@ -6,7 +6,7 @@
  * the listing-type filter so the calendar drives the same kind of control.
  */
 
-import { renderFilterBar } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { LogisticsAgent } from "#types";
 
@@ -42,26 +42,17 @@ export const assignmentMatchesAgentFilter = (
   return startAgentId === filter || endAgentId === filter;
 };
 
-/**
- * Render the "Agent: All / None / …" filter as a paragraph of links. The active
- * option is bold and underlined. The rest link via `hrefFor`.
- */
-export const renderAgentFilter = (
+/** The options of the agent bar: "All", "None", then each agent by name. */
+export const agentFilterOptions = (
   active: AgentFilter,
   agents: readonly LogisticsAgent[],
   hrefFor: (f: AgentFilter) => string,
-): string => {
-  const options: { filter: AgentFilter; label: string }[] = [
-    { filter: "all", label: "All" },
-    { filter: "none", label: "None" },
-    ...agents.map((a) => ({ filter: a.id, label: a.name })),
-  ];
-  return renderFilterBar(
-    "Agent",
-    options.map(({ filter, label }) => ({
-      active: filter === active,
-      href: hrefFor(filter),
-      label,
-    })),
-  );
-};
+): FilterBarOption[] => [
+  { active: active === "all", href: hrefFor("all"), label: "All" },
+  { active: active === "none", href: hrefFor("none"), label: "None" },
+  ...agents.map((agent) => ({
+    active: active === agent.id,
+    href: hrefFor(agent.id),
+    label: agent.name,
+  })),
+];

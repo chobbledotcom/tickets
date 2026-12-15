@@ -10,7 +10,7 @@
  * lives here and is exercised by plain-object unit tests.
  */
 
-import { identity, mapById, range, requiredMapValue } from "#fp";
+import { identity, mapById, requiredMapValue } from "#fp";
 import {
   sitePageItemTargets,
   targetOfPageItem,
@@ -22,6 +22,7 @@ import type {
   TargetKey,
   TargetMap,
 } from "#shared/site-pages/types.ts";
+import { ancestorWalk, wouldCycle } from "#shared/tree.ts";
 import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
 
 const pageTarget = sitePageItemTargets.of("page");
@@ -104,37 +105,33 @@ export type ParentLinks = Pick<Forest, "parentByChild">;
 
 /**
  * The ancestor page ids of `pageId`, root-first, excluding the node itself.
- * A chain can use each stored parent link at most once. A walk still running
- * after that many steps proves a corrupt cyclic edge set and throws loudly.
- * The app guarantees an acyclic tree, so a cycle is surfaced, not absorbed.
+ * The walk stops at the first repeated node and throws when it does, so a
+ * corrupt cyclic edge set is surfaced, not absorbed.
  */
 export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
-  const chain: number[] = [];
-  let cursor = forest.parentByChild.get(pageId);
-  for (const _step of range(0, forest.parentByChild.size)) {
-    if (cursor === undefined) break;
-    chain.push(cursor);
-    cursor = forest.parentByChild.get(cursor);
-  }
-  if (cursor !== undefined) {
+  const { ancestors, cyclic } = ancestorWalk(forest.parentByChild, pageId);
+  if (cyclic) {
     throw new Error(`site_pages: cycle detected above page ${pageId}`);
   }
-  return chain.reverse();
+  return ancestors;
 };
 
 /**
  * Check whether placing `candidatePageId` under `parentPageId` creates a cycle.
- * It does iff the candidate is the parent or an ancestor of the parent. Adding
- * that edge closes a loop. A descendant is *not* a cycle risk here. It is
- * blocked by the single-parent rule instead.
+ * It does when the candidate is the parent, an ancestor of the parent, or the
+ * parent chain above the parent is cyclic. Adding that edge closes a loop. A
+ * descendant is *not* a cycle risk here. It is blocked by the single-parent
+ * rule instead.
  */
 export const wouldCreateCycle = (
   forest: ParentLinks,
   parentPageId: number,
   candidatePageId: number,
 ): boolean =>
-  candidatePageId === parentPageId ||
-  ancestorsOf(forest, parentPageId).includes(candidatePageId);
+  wouldCycle(forest.parentByChild, {
+    id: candidatePageId,
+    parentId: parentPageId,
+  });
 
 /**
  * Pages that can become a child of `currentPageId`. Must be unparented

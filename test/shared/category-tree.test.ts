@@ -5,8 +5,8 @@ import {
   categoryAncestorIds,
   categoryDescendantIds,
   categoryTree,
-  wouldCycle,
 } from "#shared/category-tree.ts";
+import { wouldCycle } from "#shared/tree.ts";
 import type { Category } from "#types";
 
 const category = (

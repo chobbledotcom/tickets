@@ -7,7 +7,7 @@
  */
 
 import { t } from "#i18n";
-import { renderFilterBar } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingType, NamedRecord } from "#types";
 
@@ -70,28 +70,21 @@ export const filterListingsByType =
       ? [...listings]
       : listings.filter((l) => listingCategory(l) === type);
 
-/**
- * Render the "Showing: All / Standard / …" filter as a plain paragraph of links.
- * Only the categories actually present are offered. The active one is bold and
- * underlined. The rest link via `hrefFor`.
- */
-export const renderTypeFilter = (
+/** The options of the type filter bar: "All" plus the categories present. */
+export const typeFilterOptions = (
   active: ListingFilter,
   categories: readonly ListingFilter[],
   hrefFor: (f: ListingFilter) => string,
-): string => {
+): FilterBarOption[] => {
   const options: ListingFilter[] = [
     "all",
     ...LISTING_FILTERS.filter((f) => f !== "all" && categories.includes(f)),
   ];
-  return renderFilterBar(
-    "Showing",
-    options.map((f) => ({
-      active: f === active,
-      href: hrefFor(f),
-      label: listingFilterLabel(f),
-    })),
-  );
+  return options.map((f) => ({
+    active: f === active,
+    href: hrefFor(f),
+    label: listingFilterLabel(f),
+  }));
 };
 
 /**
@@ -131,27 +124,20 @@ export const intersectListingIds = (
   return chosen.filter((id) => memberIds.has(id));
 };
 
-/**
- * Render the "Group: All groups / <name> …" filter as the same plain
- * paragraph of links the type and attribute filters use. Only the groups the
- * site stores are offered, so an option never names a missing group.
- */
-export const renderGroupFilter = (
+/** The options of the group filter bar: "All groups" plus each stored group. */
+export const groupFilterOptions = (
   activeGroupId: number | null,
   groups: readonly NamedRecord[],
   hrefFor: (groupId: number | null) => string,
-): string =>
-  groups.length === 0
-    ? ""
-    : renderFilterBar(t("terms.group"), [
-        {
-          active: activeGroupId === null,
-          href: hrefFor(null),
-          label: t("listings_table.filter.all_groups"),
-        },
-        ...groups.map((group) => ({
-          active: group.id === activeGroupId,
-          href: hrefFor(group.id),
-          label: group.name,
-        })),
-      ]);
+): FilterBarOption[] => [
+  {
+    active: activeGroupId === null,
+    href: hrefFor(null),
+    label: t("listings_table.filter.all_groups"),
+  },
+  ...groups.map((group) => ({
+    active: group.id === activeGroupId,
+    href: hrefFor(group.id),
+    label: group.name,
+  })),
+];
