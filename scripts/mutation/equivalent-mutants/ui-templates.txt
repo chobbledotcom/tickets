@@ -46,10 +46,11 @@ src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8 
 
 # servicing pages (features/admin/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
-src/features/admin/servicing/page.tsx::firstBookingDate~1fk4ln1  ?? → || audited:03esa6u # find() only returns a booking whose date is a truthy string, so the found side is never falsy and ?? and || agree on every input
+src/features/admin/servicing/page.tsx::firstBookingDate~1e8lgds  ?? → || audited:0c8zmiz # find() only returns a booking whose date is a truthy string, so the found side is never falsy and ?? and || agree on every input
+src/features/admin/servicing/page.tsx::firstBookingDate~1siu0w6  ?? → || audited:0c8zmiz # event?.date is null, undefined, or a validated YYYY-MM-DD date string, never empty, so ?? and || agree on every input
 src/features/admin/servicing/page.tsx::firstBookingDuration~115f2gu  ?? → || audited:03esa6u # find() only returns a booking whose durationDays is a truthy number, so the found side is never falsy and ?? and || agree on every input
 src/features/admin/servicing/page.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:03esa6u # costListingNames holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the fallback cannot differ
-src/features/admin/servicing/page.tsx::servicingEventsTable~0rgbx6b  ?? → || audited:03esa6u # the listings join reads fieldById("name") of listing rows, and a listing name is required and saved non-empty — the left side is undefined or a non-empty string, so ?? and || agree
+src/features/admin/servicing/page.tsx::servicingEventsTable~0lj3tr9  ?? → || audited:0c8zmiz # the listings join reads fieldById("name") of listing rows, and a listing name is required and saved non-empty — the left side is undefined or a non-empty string, so ?? and || agree
 src/features/admin/servicing/page.tsx::renderServicingPage.title~0y52sh9  ?? → || audited:03esa6u # event?.name is undefined or a stored event name, and an event name is required, so ?? and || pick the same title for every event
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a

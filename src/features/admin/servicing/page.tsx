@@ -70,6 +70,13 @@ export const activeServicingListings = (
 ): ListingWithCount[] =>
   filter((listing: ListingWithCount) => listing.active)(listings);
 
+const heldListingIds = (event: ServicingEvent): Set<number> =>
+  new Set(
+    map((booking: ServicingEvent["bookings"][number]) => booking.listingId)(
+      event.bookings,
+    ),
+  );
+
 /** Keep inactive listings while an event still holds them, and report holds
  * whose listing row is deleted. */
 export const listingsForServicingEdit = (
@@ -77,11 +84,7 @@ export const listingsForServicingEdit = (
   event: ServicingEvent,
 ): { deletedHolds: number[]; listings: ListingWithCount[] } => {
   const listingById = mapById(identity<ListingWithCount>)(allListings);
-  const heldIds = new Set(
-    map((booking: ServicingEvent["bookings"][number]) => booking.listingId)(
-      event.bookings,
-    ),
-  );
+  const heldIds = heldListingIds(event);
   const inactiveHolds = filter(
     (listing: ListingWithCount) => !listing.active && heldIds.has(listing.id),
   )(allListings);
@@ -143,11 +146,7 @@ const heldListingsForCost = (
   listings: ListingWithCount[],
   event: ServicingEvent,
 ): ListingWithCount[] => {
-  const heldIds = new Set(
-    map((booking: ServicingEvent["bookings"][number]) => booking.listingId)(
-      event.bookings,
-    ),
-  );
+  const heldIds = heldListingIds(event);
   return filter((listing: ListingWithCount) => heldIds.has(listing.id))(
     listings,
   );

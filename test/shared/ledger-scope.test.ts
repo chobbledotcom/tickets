@@ -5,9 +5,9 @@ import {
   BUSINESS_COST_LEDGER_SCOPE,
   groupScopeOptions,
   type LedgerScope,
+  ledgerScopeParam,
   ledgerScopeSelected,
   resolveLedgerScope,
-  setLedgerScopeParam,
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
 
@@ -38,21 +38,14 @@ describe("ledger scope", () => {
     expect(resolve("")).toEqual(ALL_LEDGER_SCOPE);
   });
 
-  it("writes exactly one scope parameter", () => {
-    const write = (scope: LedgerScope): string => {
-      const params = new URLSearchParams(
-        "from=2026-06-01&listing=9&group=8&scope=business_cost",
-      );
-      setLedgerScopeParam(params, scope);
-      return params.toString();
-    };
-
-    expect(write(ALL_LEDGER_SCOPE)).toBe("from=2026-06-01");
-    expect(write(BUSINESS_COST_LEDGER_SCOPE)).toBe(
-      "from=2026-06-01&scope=business_cost",
-    );
-    expect(write(listing)).toBe("from=2026-06-01&listing=1");
-    expect(write(group)).toBe("from=2026-06-01&group=2");
+  it("maps each scope to its query parameter pair", () => {
+    expect(ledgerScopeParam(ALL_LEDGER_SCOPE)).toBeNull();
+    expect(ledgerScopeParam(BUSINESS_COST_LEDGER_SCOPE)).toEqual([
+      "scope",
+      "business_cost",
+    ]);
+    expect(ledgerScopeParam(listing)).toEqual(["listing", "1"]);
+    expect(ledgerScopeParam(group)).toEqual(["group", "2"]);
   });
 
   it("maps each scope to its transfer list scope", () => {

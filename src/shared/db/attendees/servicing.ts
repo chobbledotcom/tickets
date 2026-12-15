@@ -127,22 +127,23 @@ const requestKey = async (): Promise<CryptoKey> => {
   return requireRequestPrivateKey();
 };
 
+const linkedRows = <Row extends { listing_id: number }>(rows: Row[]): Row[] =>
+  rows.filter((row) => row.listing_id > 0);
+
 const rowsToServicingEvent = async (
   rows: [ServicingRow, ...ServicingRow[]],
 ): Promise<ServicingEvent> => {
   const [first] = rows;
   const attendee = await decryptAttendeeFields(first, await requestKey());
   return {
-    bookings: rows
-      .filter((row) => row.listing_id > 0)
-      .map((row) =>
-        bookingFromRow({
-          end_at: row.end_date ? `${row.end_date}T00:00:00.000Z` : null,
-          listing_id: row.listing_id,
-          quantity: row.quantity,
-          start_at: row.date ? `${row.date}T00:00:00Z` : null,
-        }),
-      ),
+    bookings: linkedRows(rows).map((row) =>
+      bookingFromRow({
+        end_at: row.end_date ? `${row.end_date}T00:00:00.000Z` : null,
+        listing_id: row.listing_id,
+        quantity: row.quantity,
+        start_at: row.date ? `${row.date}T00:00:00Z` : null,
+      }),
+    ),
     date: first.date,
     id: attendee.id,
     name: attendee.name,
@@ -164,13 +165,16 @@ export const getServicingEvent = async (
 const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
   requireValue(await getServicingEvent(id), "servicing event not found");
 
+const prepareServicingCreate = (input: ServicingEventInput) => {
+  const name = assertServicingInput(input);
+  return { createInput: normalizedCreateInput(input, name), name };
+};
+
 export const createServicingEvent = async (
   input: ServicingEventInput,
 ): Promise<ServicingEvent> => {
-  const name = assertServicingInput(input);
-  const createResult = await attendeesApi.createAttendeeAtomic(
-    normalizedCreateInput(input, name),
-  );
+  const { createInput, name } = prepareServicingCreate(input);
+  const createResult = await attendeesApi.createAttendeeAtomic(createInput);
   if (!createResult.success) {
     throw await servicingRefusalError(createResult);
   }
@@ -199,12 +203,12 @@ const servicingEventRowsToSummaries = async (
     [...byAttendee.values()].map(async (group) => {
       const [first] = firstOf(group, "Servicing group had no rows");
       const attendee = await decryptAttendeeFields(first, privateKey);
-      const bookings: ServicingBookingSummary[] = group
-        .filter((row) => row.listing_id > 0)
-        .map((row) => ({
+      const bookings: ServicingBookingSummary[] = linkedRows(group).map(
+        (row) => ({
           listingId: row.listing_id,
           quantity: row.quantity,
-        }));
+        }),
+      );
       return {
         bookings,
         date: first.date,
@@ -250,6 +254,19 @@ const serviceDateUpdate = (
   serviceDate: string | null,
 ): SqlStatement => update(tables.attendees, { serviceDate }).where({ id });
 
+const servicingEditOptions = (
+  id: number,
+  source: Pick<ServicingEventInput, "bookings" | "date">,
+  allowOverbook: boolean,
+) => ({
+  allowEmptyLines: true,
+  allowOverbook,
+  work: {
+    after: [serviceDateUpdate(id, resolvedServiceDate(source))],
+    before: [],
+  },
+});
+
 const restoreServicingState = async (
   id: number,
   before: ServicingEvent,
@@ -260,14 +277,7 @@ const restoreServicingState = async (
     id,
     servicingPii(before.name, before.ticketToken),
     desiredLinesFromExisting(existingBefore),
-    {
-      allowEmptyLines: true,
-      allowOverbook: true,
-      work: {
-        after: [serviceDateUpdate(id, resolvedServiceDate(before))],
-        before: [],
-      },
-    },
+    servicingEditOptions(id, before, true),
   );
   await saveAttendeeAnswers(new Map([[id, answersBefore]]));
 };
@@ -285,8 +295,7 @@ export const updateServicingEvent = async (
   input: ServicingEventInput,
 ): Promise<ServicingEvent> => {
   const name = assertServicingInput(input);
-  const current = await getServicingEvent(id);
-  if (!current) throw new Error("servicing event not found");
+  const current = await requireServicingEvent(id);
   const [existingBefore, answersBeforeBatch] = await Promise.all([
     loadExistingLines(id),
     getAttendeeAnswersBatch([id], {
@@ -299,14 +308,7 @@ export const updateServicingEvent = async (
     id,
     servicingPii(name, current.ticketToken),
     desiredLines(input, existingBefore),
-    {
-      allowEmptyLines: true,
-      allowOverbook: input.allowOverbook ?? false,
-      work: {
-        after: [serviceDateUpdate(id, resolvedServiceDate(input))],
-        before: [],
-      },
-    },
+    servicingEditOptions(id, input, input.allowOverbook ?? false),
   );
   if (!editResult.success) {
     throw await servicingRefusalError(editResult);

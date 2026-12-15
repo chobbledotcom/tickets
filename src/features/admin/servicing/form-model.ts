@@ -86,7 +86,7 @@ export type CostTargetChoice =
   | { kind: "listing"; listingId: number };
 
 /** Parse the Money out target field. Accepts `business_cost` or a positive
- * listing id; rejects blank and malformed values. */
+ * listing id. Rejects blank and malformed values. */
 export const parseCostTarget = (raw: string): CostTargetChoice | null => {
   if (raw === BUSINESS_COST) return { kind: "business" };
   const listingId = parsePositiveInt(raw);

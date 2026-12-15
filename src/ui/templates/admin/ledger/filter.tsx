@@ -7,8 +7,8 @@ import {
   ALL_LEDGER_SCOPE,
   BUSINESS_COST_LEDGER_SCOPE,
   type LedgerScope,
+  ledgerScopeParam,
   ledgerScopeSelected,
-  setLedgerScopeParam,
 } from "#shared/ledger-scope.ts";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
@@ -46,13 +46,11 @@ const ledgerHref = (
   fragment = "",
 ): string => {
   const merged = { ...filters, ...overrides };
-  const scopeParams = new URLSearchParams();
-  setLedgerScopeParam(scopeParams, merged.scope);
   const params = new URLSearchParams(
     compact<[string, string]>([
       merged.from ? ["from", merged.from] : null,
       merged.to ? ["to", merged.to] : null,
-      ...scopeParams.entries(),
+      ledgerScopeParam(merged.scope),
       merged.view === "dual" ? ["view", "dual"] : null,
       merged.fromMonth ? ["fromCal", merged.fromMonth] : null,
       merged.toMonth ? ["toCal", merged.toMonth] : null,

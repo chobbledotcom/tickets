@@ -52,7 +52,7 @@ export const loadCostRow = async (costId: number): Promise<CostRow> => {
 
 /** The target that a `service_cost` transfer charges: a listing `cost:L`
  *  account or a service event's `business_cost:S` account. An increase leg
- *  holds the cost account as its source; a reduction leg holds it as its
+ *  holds the cost account as its source. A reduction leg holds it as its
  *  destination. */
 export const costTargetOfRow = (row: CostRow): ServiceCostTarget => {
   const [type, id] = isServiceCostAccountType(row.source_type)

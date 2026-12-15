@@ -10,7 +10,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 it("keeps the complete content schema declaration exact", async () => {
   await expectSchemaDeclarationExact(
     contentTables,
-    "4cd43e5ae74662a2b0116d0a9e265ef64393fd578e345c68656ecb2246cfdecf",
+    "b63e1fbcd8fe08a4d8fe9728a5f1a0b9f04adc3700fe5bf7952f7c13e8548158",
   );
 });
 

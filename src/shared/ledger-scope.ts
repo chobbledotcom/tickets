@@ -48,26 +48,19 @@ export const resolveLedgerScope = (
     : ALL_LEDGER_SCOPE;
 };
 
-/** Replace the scope part of a ledger query string without touching its other
- * filters. */
-export const setLedgerScopeParam = (
-  params: URLSearchParams,
+/** The query parameter pair for a selected ledger scope, or null for all. */
+export const ledgerScopeParam = (
   scope: LedgerScope,
-): void => {
-  params.delete("listing");
-  params.delete("group");
-  params.delete("scope");
+): [string, string] | null => {
   switch (scope.kind) {
     case "all":
-      return;
+      return null;
     case "business_cost":
-      params.set("scope", BUSINESS_COST);
-      return;
+      return ["scope", BUSINESS_COST];
     case "listing":
-      params.set("listing", String(scope.id));
-      return;
+      return ["listing", String(scope.id)];
     case "group":
-      params.set("group", String(scope.id));
+      return ["group", String(scope.id)];
   }
 };
 

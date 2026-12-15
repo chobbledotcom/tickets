@@ -30,6 +30,11 @@ const STUDIO_HOLD = "Studio floor treatment";
 const STUDIO_HOLD_DATE = "2099-07-06";
 const VAN_MOT = "Van MOT";
 
+const rememberServicingEvent = (world: TicketsWorld, eventId: number): void => {
+  // single-assignment-ignore: Cucumber World holds scenario state
+  world.servicingEventId = eventId;
+};
+
 const createHoldViaProduction = async (
   world: TicketsWorld,
   listingName: string,
@@ -49,7 +54,7 @@ const createHoldViaProduction = async (
     bookings: [{ date: "2099-07-01", listingId: listing.id, quantity: 1 }],
     name: holdName,
   });
-  world.servicingEventId = event.id;
+  rememberServicingEvent(world, event.id);
   world.holdListingId = listing.id;
   return { eventId: event.id, listingId: listing.id };
 };
@@ -106,7 +111,7 @@ When(
       throw new Error("Creating the service hold did not open its edit page");
     }
     const eventId = Number(requiredWorldValue(match[1], "service event id"));
-    this.servicingEventId = eventId;
+    rememberServicingEvent(this, eventId);
     leaveEvidencePage(
       this,
       ["servicing-studio-floor-hold"],
@@ -180,8 +185,9 @@ When(
         "Creating the unlinked service event did not open its edit page",
       );
     }
-    this.servicingEventId = Number(
-      requiredWorldValue(match[1], "service event id"),
+    rememberServicingEvent(
+      this,
+      Number(requiredWorldValue(match[1], "service event id")),
     );
   },
 );
