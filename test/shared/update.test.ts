@@ -112,6 +112,22 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     ).toEqual({ value: "abc123def4567890" });
   });
 
+  it("keeps the previous commit when the write budget runs out and records the next boot", async () => {
+    setBuildCommitForTest("abc123def4567890");
+    await recordScriptVersion();
+    setBuildCommitForTest("def456abc1237890");
+    await runWithSubrequestBudget(() =>
+      withSubrequestAllowance(
+        { database: 1, external: 0, total: 1 },
+        recordScriptVersion,
+      ),
+    );
+    expect(await readRecordedScriptCommit()).toBe("abc123def4567890");
+
+    await recordScriptVersion();
+    expect(await readRecordedScriptCommit()).toBe("def456abc1237890");
+  });
+
   it("does not create an empty commit marker for a version-only build", async () => {
     setBuildTimestampForTest("2026-06-19T12:00:00Z");
     setBuildCommitForTest("");
