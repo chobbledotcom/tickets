@@ -3,22 +3,13 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, getDb, queryAll, queryOne } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import {
-  CURRENT_SCRIPT_VERSION_KEY,
-  deployLatestReleaseToDeno,
-  deployRelease,
   fetchLatestRelease,
-  formatBuildDate,
-  GITHUB_RELEASES_URL,
-  GITHUB_REPO,
-  isNewerVersion,
   readRecordedScriptCommit,
   recordScriptVersion,
   setBuildCommitForTest,
@@ -31,88 +22,27 @@ import {
   stubReleaseFetch,
 } from "#test-utils/fetch-stub.ts";
 
-describe("update constants", () => {
-  it("points to the public tickets release page", () => {
-    expect(GITHUB_REPO).toBe("chobbledotcom/tickets");
-    expect(GITHUB_RELEASES_URL).toBe(
-      "https://github.com/chobbledotcom/tickets/releases",
-    );
-    expect(CURRENT_SCRIPT_VERSION_KEY).toBe("current_script_version");
-  });
-});
-
-describe("update", () => {
-  afterEach(() => {
-    setBuildTimestampForTest(null);
-  });
-
-  describe("isNewerVersion", () => {
-    it("returns false in development (no build timestamp)", () => {
-      expect(isNewerVersion("v2099-01-01-000000")).toBe(false);
-    });
-
-    it("returns false for unparseable tags", () => {
-      setBuildTimestampForTest("2026-01-01T00:00:00Z");
-      expect(isNewerVersion("invalid")).toBe(false);
-      expect(isNewerVersion("1.0.0")).toBe(false);
-      expect(isNewerVersion("v2026-03-28")).toBe(false);
-    });
-
-    it("returns true when release tag is newer than build", () => {
-      setBuildTimestampForTest("2026-01-01T00:00:00Z");
-      expect(isNewerVersion("v2026-06-15-120000")).toBe(true);
-    });
-
-    it("returns false when release tag is older than build", () => {
-      setBuildTimestampForTest("2026-06-15T12:00:00Z");
-      expect(isNewerVersion("v2026-01-01-000000")).toBe(false);
-    });
-
-    it("returns false when release tag equals build timestamp", () => {
-      setBuildTimestampForTest("2026-03-28T14:30:22Z");
-      expect(isNewerVersion("v2026-03-28-143022")).toBe(false);
-    });
-
-    it("handles build date newer than latest release", () => {
-      // Simulates a deploy-to-clients build that's newer than the latest release
-      setBuildTimestampForTest("2026-04-01T10:00:00Z");
-      expect(isNewerVersion("v2026-03-28-143022")).toBe(false);
-    });
-  });
-
-  describe("formatBuildDate", () => {
-    it("formats an ISO timestamp for display", () => {
-      const result = formatBuildDate("2026-03-28T14:30:22.000Z");
-      expect(result).toBe("Sat, 28 Mar 2026 14:30:22 UTC");
-    });
-
-    it("returns Development build for empty string", () => {
-      expect(formatBuildDate("")).toBe("Development build");
-    });
-  });
-});
-
 describe("fetchLatestRelease", () => {
-  it("sends the GitHub release media type", async () => {
+  it("requests the latest tickets release from GitHub", async () => {
     using fetchStub = stubReleaseFetch();
 
     await fetchLatestRelease();
 
+    expect(fetchStub.calls[0]!.args[0]).toBe(
+      "https://api.github.com/repos/chobbledotcom/tickets/releases/latest",
+    );
     const init = fetchStub.calls[0]!.args[1];
     expect(new Headers(init?.headers).get("Accept")).toBe(
       "application/vnd.github.v3+json",
     );
   });
 
-  it("returns every release field", async () => {
+  it("returns the script URL", async () => {
     using _fetch = stubReleaseFetch();
 
-    expect(await fetchLatestRelease()).toEqual({
-      assetUrl:
-        "https://github.com/chobbledotcom/tickets/releases/download/v2099-01-01-120000/bunny-script.ts",
-      name: "2099-01-01 - Big Update",
-      tagName: "v2099-01-01-120000",
-    });
+    expect(await fetchLatestRelease()).toBe(
+      "https://github.com/chobbledotcom/tickets/releases/download/v2099-01-01-120000/bunny-script.ts",
+    );
   });
 
   it("preserves an empty matching asset URL", async () => {
@@ -125,7 +55,12 @@ describe("fetchLatestRelease", () => {
       ),
     );
 
-    expect((await fetchLatestRelease()).assetUrl).toBe("");
+    expect(await fetchLatestRelease()).toBe("");
+  });
+
+  it("returns null for a release without a script", async () => {
+    using _fetch = stubFetch(new Response(JSON.stringify({ assets: [] })));
+    expect(await fetchLatestRelease()).toBeNull();
   });
 
   it("throws the GitHub status when the release lookup fails", async () => {
@@ -150,79 +85,9 @@ describe("fetchLatestRelease", () => {
   });
 });
 
-describe("deployRelease", () => {
-  it("downloads an asset URL and deploys to a Bunny script", async () => {
-    using _fetch = stubFetch(new Response("console.log('asset')"));
-    using deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
-      Promise.resolve({ ok: true as const }),
-    );
-    await deployRelease("https://example.com/asset.ts", "9001");
-    expect(deployStub.calls).toHaveLength(1);
-  });
-
-  it("throws when the deploy fails", async () => {
-    using _fetch = stubFetch(new Response("code"));
-    using _deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
-      Promise.resolve({ error: "upload failed", ok: false as const }),
-    );
-    await expect(deployRelease("https://example.com/asset.ts")).rejects.toThrow(
-      "upload failed",
-    );
-  });
-
-  it("throws the asset status when the download fails", async () => {
-    using _fetch = stubFetch(new Response("Unavailable", { status: 503 }));
-    using _deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
-      Promise.resolve({ ok: true as const }),
-    );
-    await expect(deployRelease("https://example.com/asset.ts")).rejects.toThrow(
-      "Failed to download release asset: 503",
-    );
-  });
-
-  it("names a blocked GitHub release download", async () => {
-    await expect(
-      runWithSubrequestBudget(() =>
-        withSubrequestAllowance({ database: 50, external: 0, total: 0 }, () =>
-          deployRelease("https://example.com/asset.ts"),
-        ),
-      ),
-    ).rejects.toThrow("Blocked external operation: GitHub release download");
-  });
-});
-
-describe("deployLatestReleaseToDeno", () => {
-  it("fetches the latest release and deploys it to a Deno app", async () => {
-    using _fetch = stubReleaseFetch();
-    using deployStub = stub(denoDeployApi, "deployCode", () =>
-      Promise.resolve({ ok: true as const, value: undefined }),
-    );
-    await runWithSubrequestBudget(async () => {
-      const release = await deployLatestReleaseToDeno("app_123");
-      expect(release.tagName).toBe("v2099-01-01-120000");
-      expect(getSubrequestUsage()).toEqual({
-        database: 0,
-        external: 2,
-        total: 2,
-      });
-    });
-    expect(deployStub.calls).toHaveLength(1);
-    expect(deployStub.calls[0]!.args[0]).toBe("app_123");
-  });
-
-  it("names a release with no downloadable asset", async () => {
-    using _fetch = stubFetch(
-      new Response(JSON.stringify({ ...MOCK_RELEASE, assets: [] })),
-    );
-
-    await expect(deployLatestReleaseToDeno("app_123")).rejects.toThrow(
-      "Release has no downloadable asset",
-    );
-  });
-});
-
 describeWithEnv("recordScriptVersion", { db: true }, () => {
   const commitKey = "current_script_commit";
+  const CURRENT_SCRIPT_VERSION_KEY = "current_script_version";
   const markerKeys = [commitKey, CURRENT_SCRIPT_VERSION_KEY];
   const clearMarkers = (): Promise<unknown> =>
     execute(sql`DELETE FROM settings WHERE key IN (${sqlList(markerKeys)})`);

@@ -275,12 +275,6 @@ const guideChecks: readonly GuideCheck[] = [
     "a free address for your site",
   ],
   [
-    "documents the release tag format shared with the update checker",
-    "Software updates",
-    "v2026-03-01-142500",
-    "date and time it was built",
-  ],
-  [
     "contains read-only mode explanation aimed at end users",
     'id="read-only-mode"',
     "Read-only mode",

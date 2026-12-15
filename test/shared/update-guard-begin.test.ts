@@ -1,40 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  runUnderUpdateGuard,
-  UPDATE_FLAG_VALUE,
-  type UpdateGuardIo,
   UpdatePageCheckError,
   waitForBeginPropagation,
 } from "#shared/update-guard.ts";
 import { SiteNotActivatedError } from "#shared/update-page-markers.ts";
-import {
-  fakeClock,
-  page,
-  recordingUpdateGuard,
-} from "#test-utils/_shared-site-update.ts";
-import { MOCK_RELEASE } from "#test-utils/fetch-stub.ts";
-
-/** A guard io on a stepped clock that records every operation and answers
- * every page fetch with `served`. */
-const clockGuardIo = (
-  clock: { now: () => number; sleep: (ms: number) => Promise<void> },
-  served: string,
-  calls: string[],
-): UpdateGuardIo => ({
-  clearFlag: async () => {
-    calls.push("clear");
-  },
-  fetchPage: () => {
-    calls.push("fetch");
-    return Promise.resolve(served);
-  },
-  now: clock.now,
-  setFlag: async (value) => {
-    calls.push(`set:${value}`);
-  },
-  sleep: clock.sleep,
-});
+import { fakeClock, page } from "#test-utils/_shared-site-update.ts";
 
 /** Run a begin wait whose every page check fails with `failure`, on a
  * stepped clock. Returns the caught error, the check marks, the log lines,
@@ -211,131 +182,5 @@ describe("waitForBeginPropagation", () => {
     expect(seen).toEqual([
       "The site is not activated, so it has no live page and accepts no writes. The deploy skips the update wait.",
     ]);
-  });
-});
-
-describe("runUnderUpdateGuard", () => {
-  it("sets the flag, deploys, confirms the new build, and lifts", async () => {
-    const clock = fakeClock();
-    const { calls, io } = recordingUpdateGuard(
-      [
-        page("active", "v2026-01-01-000000"),
-        page("active", MOCK_RELEASE.tag_name),
-      ],
-      { now: clock.now, sleep: clock.sleep },
-    );
-    const result = await runUnderUpdateGuard(
-      io,
-      async () => {
-        calls.push("deploy");
-        return "done";
-      },
-      () => MOCK_RELEASE.tag_name,
-    );
-    expect(result).toBe("done");
-    expect(calls).toEqual(["set:1", "fetch", "deploy", "fetch", "clear"]);
-    expect(calls[0]).toBe(`set:${UPDATE_FLAG_VALUE}`);
-  });
-
-  it("skips the first wait for a build that predates update mode", async () => {
-    const clock = fakeClock();
-    const { calls, io } = recordingUpdateGuard(
-      [page("unsupported"), page("active", MOCK_RELEASE.tag_name)],
-      { now: clock.now, sleep: clock.sleep },
-    );
-    await runUnderUpdateGuard(
-      io,
-      async () => {
-        calls.push("deploy");
-      },
-      () => MOCK_RELEASE.tag_name,
-    );
-    expect(calls).toEqual(["set:1", "fetch", "deploy", "fetch", "clear"]);
-  });
-
-  it("keeps the flag while the old build answers after publish", async () => {
-    // The old build serves its update page after publish and names no
-    // expected build, so the guard must not lift the flag for it. The page
-    // fetch never stops answering with that old build.
-    const clock = fakeClock();
-    const calls: string[] = [];
-    const io = clockGuardIo(clock, page("active"), calls);
-    await expect(
-      runUnderUpdateGuard(
-        io,
-        async () => {
-          calls.push("deploy");
-        },
-        () => MOCK_RELEASE.tag_name,
-      ),
-    ).rejects.toThrow(/the deploy expected v2099-01-01-120000/);
-    // The wait polls the old build to its deadline; the flag never lifts.
-    expect(calls.filter((call) => call !== "fetch")).toEqual([
-      "set:1",
-      "deploy",
-    ]);
-  });
-
-  it("leaves the flag set when the deploy throws", async () => {
-    const clock = fakeClock();
-    const { calls, io } = recordingUpdateGuard([page("active")], {
-      now: clock.now,
-      sleep: clock.sleep,
-    });
-    await expect(
-      runUnderUpdateGuard(
-        io,
-        () => Promise.reject(new Error("upload failed")),
-        () => MOCK_RELEASE.tag_name,
-      ),
-    ).rejects.toThrow("upload failed");
-    expect(calls).toEqual(["set:1", "fetch"]);
-  });
-
-  it("reverts the flag when the begin marks pass with the site unchanged", async () => {
-    const clock = fakeClock();
-    const calls: string[] = [];
-    const io = clockGuardIo(clock, page("supported"), calls);
-    await expect(
-      runUnderUpdateGuard(
-        io,
-        async () => {
-          calls.push("deploy");
-        },
-        () => MOCK_RELEASE.tag_name,
-      ),
-    ).rejects.toThrow(/The flag was removed, so the site accepts writes again/);
-    // Three checks, then the revert; the deploy body never ran.
-    expect(calls).toEqual(["set:1", "fetch", "fetch", "fetch", "clear"]);
-  });
-
-  it("leaves the flag set when the lift fails", async () => {
-    const clock = fakeClock();
-    const calls: string[] = [];
-    const io: UpdateGuardIo = {
-      clearFlag: () => {
-        calls.push("clear");
-        return Promise.reject(new Error("bunny api down"));
-      },
-      fetchPage: () => {
-        calls.push("fetch");
-        return Promise.resolve(page("active", MOCK_RELEASE.tag_name));
-      },
-      now: clock.now,
-      setFlag: async (value) => {
-        calls.push(`set:${value}`);
-      },
-      sleep: clock.sleep,
-    };
-    await expect(
-      runUnderUpdateGuard(
-        io,
-        async () => {
-          calls.push("deploy");
-        },
-        () => MOCK_RELEASE.tag_name,
-      ),
-    ).rejects.toThrow("bunny api down");
-    expect(calls).toEqual(["set:1", "fetch", "deploy", "fetch", "clear"]);
   });
 });

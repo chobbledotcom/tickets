@@ -209,7 +209,7 @@ describe("the notices of a page", () => {
 
   const noticePage = (
     flash?: { error?: string; success?: string },
-    route: "backup" | "update" = "backup",
+    route: "backup" | "images" = "backup",
   ): string =>
     renderAdminPageSpec({
       body: <p>Snapshot</p>,
@@ -247,7 +247,7 @@ describe("the notices of a page", () => {
   });
 
   it("a route that the nav does not link marks nothing", () => {
-    const html = noticePage(undefined, "update");
+    const html = noticePage(undefined, "images");
 
     assert(!html.includes('class="active"'));
     assertStringIncludes(html, "<p>Snapshot</p>");

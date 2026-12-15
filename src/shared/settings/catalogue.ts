@@ -162,12 +162,6 @@ export const SETTING_CATALOGUE = [
   stringSettingPlaintext("square_location_id"),
   stringSettingPlaintext("stripe_webhook_endpoint_id"),
   stringSettingPlaintext("sumup_merchant_code"),
-  accessorSetting("plaintext", "latestScriptVersion", "latest_script_version"),
-  accessorSetting(
-    "plaintext",
-    "latestScriptVersionName",
-    "latest_script_version_name",
-  ),
   // The provider that was active before the operator switched new sales off
   // ("none"). Its credentials stay stored. Refunds, replayed callbacks, and
   // in-flight completions of payments that already exist keep running against

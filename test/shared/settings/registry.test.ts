@@ -68,8 +68,6 @@ const EXPECTED_CONFIG_KEY_NAMES = lines(`
   HOMEPAGE_TEXT
   INVOICE_BODY_TEMPLATE
   LAST_ACTIVE_PAYMENT_PROVIDER
-  LATEST_SCRIPT_VERSION
-  LATEST_SCRIPT_VERSION_NAME
   LISTING_COLUMN_ORDER
   LISTING_DEFAULTS
   LISTING_MODE
@@ -139,8 +137,6 @@ const EXPECTED_SETTING_ROWS = [
   ["SQUARE_LOCATION_ID", "plaintext", null],
   ["STRIPE_WEBHOOK_ENDPOINT_ID", "plaintext", null],
   ["SUMUP_MERCHANT_CODE", "plaintext", null],
-  ["LATEST_SCRIPT_VERSION", "plaintext", "latestScriptVersion"],
-  ["LATEST_SCRIPT_VERSION_NAME", "plaintext", "latestScriptVersionName"],
   ["LAST_ACTIVE_PAYMENT_PROVIDER", "plaintext", null],
   ["SUPERUSER_CHOICE", "plaintext", null],
   [

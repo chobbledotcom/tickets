@@ -298,15 +298,6 @@ export const AREAS_M_Z = {
       support: openInReadOnly("/admin/support"),
     },
   },
-  update: {
-    audience: OWNER_AUDIENCE,
-    view: {
-      update: "/admin/update",
-    },
-    write: {
-      updateCheck: "/admin/update/check",
-    },
-  },
   users: recordArea({
     audience: OWNER_AUDIENCE,
     editPage: false,
