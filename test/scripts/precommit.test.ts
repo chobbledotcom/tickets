@@ -163,6 +163,7 @@ describe("precommit merge conflict warning", () => {
       runCommand([Deno.execPath(), "eval", "console.log('merge-warning')"]),
     ).resolves.toEqual({
       code: 0,
+      signal: null,
       stderr: "",
       stdout: "merge-warning\n",
       success: true,
