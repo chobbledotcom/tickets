@@ -9,6 +9,7 @@ import {
   bufferRequestBody,
   type RequestTransform,
 } from "#routes/request-body.ts";
+import { registerCacheReset } from "#shared/cache-registry.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { isPathUnder } from "#shared/url-safety.ts";
 
@@ -53,6 +54,10 @@ const shouldRunOrganicMaintenance = (
   !ORGANIC_UNSAFE_PREFIXES.some((prefix) => isPathUnder(path, prefix));
 
 const [getNextOrganicWake, setNextOrganicWake] = lazyRef(() => 0);
+
+registerCacheReset(() => {
+  setNextOrganicWake(null);
+});
 
 export const canWakeOnRevalidation = (path: string): boolean =>
   path !== PUBLIC_PAGES.sitemap.path &&

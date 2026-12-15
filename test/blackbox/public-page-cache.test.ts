@@ -4,9 +4,11 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { resetI18nForTest } from "#i18n";
 import { inProcess } from "#test/blackbox/driver.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { enablePublicOrder } from "#test/features/public/order/helpers.ts";
 import { getHeader } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createGroupWithListings } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTestNewsPost,
@@ -20,6 +22,7 @@ import {
   activateContactForm,
   disablePublicSite,
   enablePublicSite,
+  seedCountry,
 } from "#test-utils/settings.ts";
 
 const browse = (path: string, headers: HeadersInit = {}): Promise<Response> =>
@@ -62,6 +65,21 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(getHeader(existing, "etag")).toBe(tag);
   });
 
+  it("keeps an open sitemap tag for non-UK sites with regular groups and holidays", async () => {
+    await enablePublicSite();
+    await seedCountry("US");
+    const { group } = await createGroupWithListings("Summer shows", [
+      "Opening act",
+    ]);
+    await rawDbClient().execute(
+      "INSERT INTO holidays (name, start_date, end_date) VALUES ('Break', '2026-01-01', '2099-12-31')",
+    );
+    const response = await browse("/sitemap.xml");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(`/ticket/${group.slug}`);
+    expect(getHeader(response, "etag")).toMatch(/^W\/"p1\.open\./);
+  });
+
   it("wakes due work on a 304 and checks idle listings in one read", async () => {
     await enablePublicSite();
     using time = new FakeTime("2032-01-01T00:00:00Z");
@@ -84,16 +102,24 @@ describeWithEnv("public page revalidation", { db: true }, () => {
 
   it("checks the route before the site has the current maintenance schema", async () => {
     await enablePublicSite();
-    using _clock = new FakeTime("2033-01-01T00:00:00Z");
     const db = rawDbClient();
     for (const change of [
       "ALTER TABLE maintenance_tasks DROP COLUMN completed_at",
       "DROP TABLE maintenance_tasks",
     ]) {
       await db.execute(change);
-      const page = await browse("/page/missing", { "if-none-match": "*" });
-      expect(page.status).toBe(404);
-      expect(page.headers.get("etag")).toBeNull();
+      const queries: string[] = [];
+      const restore = recordQueries(queries);
+      try {
+        const page = await browse("/page/missing", { "if-none-match": "*" });
+        expect(page.status).toBe(404);
+        expect(page.headers.get("etag")).toBeNull();
+      } finally {
+        restore();
+      }
+      expect(queries.some((query) => query.includes("maintenance_tasks"))).toBe(
+        true,
+      );
     }
   });
 
@@ -105,9 +131,9 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(await first.text()).toContain(">Home</a>");
     const tag = getHeader(first, "etag");
     await revalidate(path, tag);
-    using _env = withEnv({ I18N_REPLACEMENTS: "home|start" });
-    resetI18nForTest();
     try {
+      using _env = withEnv({ I18N_REPLACEMENTS: "home|start" });
+      resetI18nForTest();
       const updated = await browse(path, { "if-none-match": tag });
       expect(updated.status).toBe(200);
       expect(await updated.text()).toContain(">Start</a>");
@@ -132,16 +158,32 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(getHeader(updated, "etag")).not.toBe(tag);
   });
 
-  it("never shares contact form tokens or accepts a tag from a different page", async () => {
+  it("never shares contact form tokens but caches text-only contact pages", async () => {
     await activateContactForm();
     await createTestSitePage("visiting");
+    await browse("/page/visiting");
     const page = await browse("/page/visiting");
     const tag = getHeader(page, "etag");
+    await revalidate("/page/visiting", tag);
     const contact = await browse("/contact", { "if-none-match": tag });
     expect(contact.status).toBe(200);
     expect(await contact.text()).toContain('action="/contact"');
     expect(getHeader(contact, "cache-control")).toBe("private, no-store");
     expect(contact.headers.get("etag")).toBeNull();
+
+    const owner = await loggedIn();
+    const editor = await owner.get("/admin/site/contact");
+    await owner.submitPage(editor, "/admin/site/contact/form", {
+      contactFormEnabled: null,
+    });
+    await owner.submit("/admin/site/contact", {
+      contactPageText: "Call the box office.",
+    });
+    const textOnly = await browse("/contact");
+    expect(textOnly.status).toBe(200);
+    expect(await textOnly.text()).toContain("Call the box office.");
+    expectPolicy(textOnly, 60);
+    await revalidate("/contact", getHeader(textOnly, "etag"));
   });
 
   it("does not validate a sitemap after the owner turns the site off", async () => {
@@ -155,7 +197,9 @@ describeWithEnv("public page revalidation", { db: true }, () => {
 
   it("does not reuse a public page for a cookie or another resource", async () => {
     await enablePublicSite();
+    await browse("/");
     const tag = getHeader(await browse("/"), "etag");
+    await revalidate("/", tag);
     const personal = await browse("/", {
       cookie: "visitor=1",
       "if-none-match": tag,

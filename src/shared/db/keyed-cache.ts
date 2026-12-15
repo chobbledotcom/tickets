@@ -54,11 +54,12 @@ export type KeyedCacheConfig<T> = {
 
 const keyedRows = <T>(
   config: KeyedCacheConfig<T>,
+  now: () => number,
+  primaryRefill: ReturnType<typeof createPrimaryCacheRefill>,
 ): Omit<KeyedCache<T>, "getById" | "getByKey"> => {
   const { idOf, keyOf, fetchAll, fetchByIds, fetchByKeys } = config;
   const page = publicPageCache();
   const ttlMs = page ? Number.POSITIVE_INFINITY : config.ttlMs;
-  const now = config.now ?? nowMs;
   const byId = ttlCache<number, T>(ttlMs, now);
   const byKey = ttlCache<string, T>(ttlMs, now);
   // The ordered whole-list snapshot and when it was loaded. Null until a getAll
@@ -69,7 +70,6 @@ const keyedRows = <T>(
     loadedAt: number;
   } | null>(() => null);
   const generation = makeCounter();
-  const primaryRefill = createPrimaryCacheRefill(now);
 
   // Index a freshly-loaded row into both dictionaries unless an invalidation
   // raced the fetch (generation moved). A stale row can predate a write, so
@@ -145,7 +145,6 @@ const keyedRows = <T>(
     invalidate: (cause = "manual") => {
       generation.next();
       pageRows?.invalidate(cause);
-      primaryRefill.afterInvalidation(cause === "write");
       byId.clear();
       byKey.clear();
       setFull(null);
@@ -162,16 +161,21 @@ const lookupOne =
 export const createKeyedCache = <T>(
   config: KeyedCacheConfig<T>,
 ): KeyedCache<T> => {
-  const rows = publicPageValue(() => keyedRows(config));
-  const getByIds = (ids: number[]) => rows().getByIds(ids);
-  const getByKeys = (keys: string[]) => rows().getByKeys(keys);
+  const now = config.now ?? nowMs;
+  const primaryRefill = createPrimaryCacheRefill(now);
+  const rows = publicPageValue(() => keyedRows(config, now, primaryRefill));
+  const getByIds = (ids: number[]) => rows.current().getByIds(ids);
+  const getByKeys = (keys: string[]) => rows.current().getByKeys(keys);
   return {
-    getAll: () => rows().getAll(),
+    getAll: () => rows.current().getAll(),
     getById: lookupOne(getByIds),
     getByIds,
     getByKey: lookupOne(getByKeys),
     getByKeys,
-    invalidate: (cause) => rows().invalidate(cause),
-    size: () => rows().size(),
+    invalidate: (cause = "manual") => {
+      primaryRefill.afterInvalidation(cause === "write");
+      rows.clearAll((entry) => entry.invalidate(cause));
+    },
+    size: () => rows.current().size(),
   };
 };

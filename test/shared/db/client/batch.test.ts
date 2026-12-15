@@ -187,10 +187,33 @@ describeWithEnv("db > client batch", { db: true }, () => {
     ]);
     const batchedRevision = await revision();
     expect(batchedRevision).not.toBe(insertedRevision);
+    const noopLastResults = await db.batch(
+      [
+        clearTask,
+        sql`DELETE FROM maintenance_tasks WHERE name = 'missing-revision-task'`,
+      ],
+      "write",
+    );
+    expect(noopLastResults.map((result) => result.rowsAffected)).toEqual([
+      1, 0,
+    ]);
+    const afterZeroLastWrite = await revision();
+    expect(afterZeroLastWrite).not.toBe(batchedRevision);
+    await db.execute(addTask);
+    const beforeCteDelete = await revision();
     await db.execute(sql`/* maintenance */ WITH due AS (SELECT 'revision-test' AS name)
       DELETE FROM maintenance_tasks WHERE name IN (SELECT name FROM due)`);
-    expect(await revision()).not.toBe(batchedRevision);
+    expect(await revision()).not.toBe(beforeCteDelete);
     expect(await queryAllPrimary(cacheVersion)).toEqual(oldCacheVersion);
+  });
+
+  it("refuses row-writing DML statements in executeScript", async () => {
+    const { executeScript } = await import("#db/client.ts");
+    await expect(
+      executeScript([
+        sql`DELETE FROM maintenance_tasks WHERE name = 'revision-test'`,
+      ]),
+    ).rejects.toThrow("A script statement cannot write rows");
   });
 
   it("publishes one revision per transaction and none on rollback", async () => {

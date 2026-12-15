@@ -11,6 +11,7 @@ import {
   type BunnyIo,
   clientFor,
   getScript,
+  type PullZoneId,
   read,
   ScriptSchema,
   scriptDetails,
@@ -28,15 +29,16 @@ import {
 import { bunnyInit } from "#shared/bunny-api.ts";
 import { databaseTokenFromResponse } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
 
 /** Each Bunny id has its own type, so a script id cannot be passed where a
  * pull zone id or a database id belongs. A schema makes the id where an answer
  * names it. */
-const ScriptIdSchema = v.pipe(v.number(), v.brand("ScriptId"));
+const ScriptIdSchema = v.pipe(integerAtLeast(1), v.brand("ScriptId"));
 const DatabaseIdSchema = v.pipe(v.string(), v.brand("DatabaseId"));
 
 export type ScriptId = number & v.Brand<"ScriptId">;
-export type PullZoneId = number & v.Brand<"PullZoneId">;
+export type { PullZoneId };
 export type DatabaseId = string & v.Brand<"DatabaseId">;
 
 export type ScriptRef = { id: ScriptId; name: string };
@@ -256,7 +258,7 @@ const issueDatabaseToken: DatabaseCall<string> = async (io, id) => {
 
 /** The preview calls, bound to one account key and one fetch. */
 export const previewApi = (io: BunnyIo) => ({
-  configureZone: (id: PullZoneId) => configureSiteCache(io, id, true),
+  configureZone: (id: PullZoneId) => configureSiteCache(io, id, "apply"),
   createDatabase: (name: string) => createDatabase(io, name),
   createScript: (name: string, code: string) => createScript(io, name, code),
   databaseNamedOrNull: (name: string) => namedOrNull(listDatabases(io), name),

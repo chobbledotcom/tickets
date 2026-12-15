@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { resetDemoMode } from "#shared/demo/mode.ts";
 import {
   matchingPublicPageTagOrNull,
   publicPageTag,
@@ -113,7 +114,14 @@ describeWithEnv("public HTTP validators", { encryptionKey: true }, () => {
     const tag = publicPageTag(key, deadline);
     const expected = { deadline, tag };
     const strong = tag.replace(/^W\//, "");
-    for (const list of [tag, strong, ` , "a,b", ${strong}, W/"other" , `]) {
+    const expired = publicPageTag(key, deadline - 1);
+    const altered = tag.replace(String(deadline), String(deadline + 1));
+    for (const list of [
+      tag,
+      strong,
+      ` , "a,b", ${strong}, W/"other" , `,
+      `${expired}, ${altered}, ${strong}`,
+    ]) {
       expect(matchingPublicPageTagOrNull(list, key, deadline - 1)).toEqual(
         expected,
       );
@@ -140,22 +148,32 @@ describeWithEnv("public HTTP validators", { encryptionKey: true }, () => {
     using _initial = withEnv({
       BOTPOISON_PUBLIC_KEY: undefined,
       BOTPOISON_SECRET_KEY: undefined,
+      DEMO_MODE: undefined,
       GUIDE_VIDEOS: undefined,
       READ_ONLY_FROM: undefined,
       UPDATE_IN_PROGRESS: undefined,
     });
-    const tag = publicPageTag(context(page), Number.POSITIVE_INFINITY);
-    const changes: Record<string, string>[] = [
-      { BOTPOISON_PUBLIC_KEY: "public", BOTPOISON_SECRET_KEY: "private" },
-      { GUIDE_VIDEOS: '{"guide":{"video":"https://video.example/demo.mp4"}}' },
-      { READ_ONLY_FROM: "2040-01-01" },
-      { UPDATE_IN_PROGRESS: "1" },
-    ];
-    for (const change of changes) {
-      using _changed = withEnv(change);
-      expect(
-        matchingPublicPageTagOrNull(tag, context(page), deadline),
-      ).toBeNull();
+    resetDemoMode();
+    try {
+      const tag = publicPageTag(context(page), Number.POSITIVE_INFINITY);
+      const changes: Record<string, string>[] = [
+        { BOTPOISON_PUBLIC_KEY: "public", BOTPOISON_SECRET_KEY: "private" },
+        { DEMO_MODE: "true" },
+        {
+          GUIDE_VIDEOS: '{"guide":{"video":"https://video.example/demo.mp4"}}',
+        },
+        { READ_ONLY_FROM: "2040-01-01" },
+        { UPDATE_IN_PROGRESS: "1" },
+      ];
+      for (const change of changes) {
+        using _changed = withEnv(change);
+        resetDemoMode();
+        expect(
+          matchingPublicPageTagOrNull(tag, context(page), deadline),
+        ).toBeNull();
+      }
+    } finally {
+      resetDemoMode();
     }
   });
 

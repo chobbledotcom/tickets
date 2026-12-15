@@ -30,6 +30,7 @@ import {
   logDebug,
   logError,
 } from "#shared/logger.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   scheduledAccessFromEnv,
   scheduledResponse,
@@ -128,10 +129,12 @@ const keepOriginCachePolicy = async (
   pending: Promise<Response>,
 ): Promise<Response> => {
   const response = await pending;
-  const policy = response.headers.get("cache-control") ?? "private, no-store";
+  const policy = requireValue(
+    response.headers.get("cache-control"),
+    "Response has no cache-control header",
+  );
   const browserOnly =
     policy === PUBLIC_IMMUTABLE &&
-    request.method === "GET" &&
     hasCredentials(request) &&
     !response.headers.has("set-cookie");
   response.headers.set(

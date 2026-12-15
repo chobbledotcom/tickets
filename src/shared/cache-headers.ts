@@ -6,6 +6,7 @@ export const CREDENTIAL_HEADERS = [
 ];
 export const PUBLIC_PAGE_HEADERS = ["Accept-Language", ...CREDENTIAL_HEADERS];
 export const ORIGIN_CACHE_HEADER = "X-Tickets-Origin-Cache";
+export const PRIVATE_NO_STORE = "private, no-store";
 const IMMUTABLE = "max-age=31536000, immutable";
 export const PUBLIC_IMMUTABLE = `public, ${IMMUTABLE}`;
 export const PRIVATE_IMMUTABLE = `private, ${IMMUTABLE}`;

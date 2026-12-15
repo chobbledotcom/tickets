@@ -13,9 +13,10 @@ import {
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_UNUSED_STRINGS_RETENTION_MS,
 } from "#shared/limits.ts";
-import type {
-  MaintenanceTaskContext,
-  MaintenanceTaskDeclaration,
+import {
+  isMaintenanceCheckEnabled,
+  type MaintenanceTaskContext,
+  type MaintenanceTaskDeclaration,
 } from "#shared/maintenance/definition.ts";
 import { MAINTENANCE_TASKS } from "#shared/maintenance/registry.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
@@ -109,7 +110,9 @@ describeWithEnv("maintenance registry", { db: true }, () => {
       "subscription_status_check",
     ];
     expect(
-      await Promise.all(names.map((name) => taskNamed(name).check.enabled())),
+      await Promise.all(
+        names.map((name) => isMaintenanceCheckEnabled(taskNamed(name).check)),
+      ),
     ).toEqual([false, false, false]);
   });
 
@@ -122,7 +125,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     // The runner loads the declared keys before it asks.
     const enabled = async () => {
       await settings.loadKeys(check.settingsKeys);
-      return check.enabled();
+      return isMaintenanceCheckEnabled(check);
     };
     await setupStripe();
     const withKeyOnly = await enabled();
@@ -189,7 +192,9 @@ describeWithEnv("maintenance registry", { db: true }, () => {
   });
 
   it("the pruning task runs one bounded database batch", async () => {
-    expect(await taskNamed("database_pruning").check.enabled()).toBe(true);
+    const { check } = taskNamed("database_pruning");
+    expect("enabled" in check).toBe(false);
+    expect(await isMaintenanceCheckEnabled(check)).toBe(true);
     const ipHash = await insertLoginAttempt("192.0.2.10", 1, 0, 0);
     expect(await loginAttemptExists(ipHash)).toBe(true);
 
@@ -212,14 +217,16 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     const id = await insertLegacyActivity("registry legacy");
     const task = taskNamed("activity_log_backfill");
 
-    expect(await task.check.enabled()).toBe(true);
+    expect(await isMaintenanceCheckEnabled(task.check)).toBe(true);
     await runTask(task);
 
     expect((await rawActivityMessage(id)).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
   it("the activity task stays available to preserve its checkpoint", async () => {
-    expect(await taskNamed("activity_log_backfill").check.enabled()).toBe(true);
+    const { check } = taskNamed("activity_log_backfill");
+    expect("enabled" in check).toBe(false);
+    expect(await isMaintenanceCheckEnabled(check)).toBe(true);
   });
 
   it("a completed activity checkpoint completes without scanning", async () => {

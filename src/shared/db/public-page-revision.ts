@@ -31,10 +31,9 @@ const withOrganicWake = once(async () => {
     import("#shared/maintenance/definition.ts"),
     import("#shared/maintenance/registry.ts"),
   ]);
-  const names = tasksForWake(MAINTENANCE_TASKS, ORGANIC_WAKE).map(
-    (task) => task.name,
+  return revisionQuery(
+    maintenanceDue(tasksForWake(MAINTENANCE_TASKS, ORGANIC_WAKE)),
   );
-  return revisionQuery(maintenanceDue(names));
 });
 
 /** The first request can arrive before setup or before the maintenance migrations. */

@@ -27,9 +27,8 @@ import { insertInto } from "#db/write.ts";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-const [getSetupCompleteCache, setSetupCompleteCache] = publicPageRef(
-  () => false,
-);
+const [getSetupCompleteCache, setSetupCompleteCache, clearSetupCache] =
+  publicPageRef(() => false);
 const SETUP_CLAIM_VALUE = "claiming";
 const SETUP_DONE_VALUE = "true";
 
@@ -53,7 +52,7 @@ export const isSetupComplete = async (): Promise<boolean> => {
 };
 
 export const clearSetupCompleteCache = (): void => {
-  setSetupCompleteCache(null);
+  clearSetupCache();
 };
 
 // The permanent short-circuit survives no full reset/restore: no table

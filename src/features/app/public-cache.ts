@@ -1,6 +1,9 @@
 import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import { canWakeOnRevalidation } from "#routes/app/rules.ts";
-import { PUBLIC_PAGE_HEADERS } from "#shared/cache-headers.ts";
+import {
+  PRIVATE_NO_STORE,
+  PUBLIC_PAGE_HEADERS,
+} from "#shared/cache-headers.ts";
 import { nowMs } from "#shared/now.ts";
 import { beginPublicPageDeadline } from "#shared/public-page-deadline.ts";
 import {
@@ -22,7 +25,12 @@ export const finishResponse = ({
   response,
   validator,
 }: PipelineResult): Response => {
-  if (!validator) return response;
+  if (!validator) {
+    if (!response.headers.has("cache-control")) {
+      response.headers.set("cache-control", PRIVATE_NO_STORE);
+    }
+    return response;
+  }
   const { tag, deadline } = validator;
   const seconds = Math.max(
     0,

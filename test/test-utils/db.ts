@@ -1,17 +1,11 @@
 import type { Client } from "@libsql/client";
 import { afterEach, beforeEach, describe } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { queryOne, setDb } from "#db/client.ts";
-import { groups } from "#db/groups.ts";
-import { holidays } from "#db/holidays.ts";
-import { invalidateListingsCache } from "#db/listings/records.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { invalidateUsersCache } from "#db/users.ts";
 import { lazyRef } from "#fp";
 import { runCleanups } from "#scripts/cleanup.ts";
-import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
+import { resetAllCaches } from "#shared/cache-registry.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { hostEmail } from "#shared/email.ts";
@@ -69,16 +63,9 @@ const cleanupUnlessKept = (
   };
 };
 
-/** Drop every cached read a fresh database must not inherit. */
-const invalidateEntityCaches = (): void => {
-  invalidateCachesForWrite("sessions", { updatedColumns: null });
-  invalidateCachesForWrite("images", { updatedColumns: null });
-  invalidateUsersCache();
-  invalidateListingsCache();
-  holidays.invalidate();
-  groups.invalidate();
-  logisticsAgents.invalidate();
-  attendeeStatuses.invalidate();
+/** Drop every cached read and isolate hook a fresh database must not inherit. */
+const clearCachesForTest = (): void => {
+  resetAllCaches("manual");
 };
 
 /**
@@ -111,8 +98,7 @@ const prepareTestClient = async (triggers = false): Promise<void> => {
   // under high `--parallel` worker counts (see reclaim-fds.ts).
   maybeReclaimLeakedFds();
   setupTestEncryptionKey();
-  settings.setup.clearCache();
-  invalidateEntityCaches();
+  clearCachesForTest();
 
   const resource = await openGoldenDbCopy(triggers);
   setTestDbResource(resource);
@@ -194,9 +180,7 @@ export const resetDb = (): void => {
     cleanupTestDbFile();
   } finally {
     setDb(null);
-    settings.setup.clearCache();
-    settings.invalidateCache();
-    invalidateEntityCaches();
+    clearCachesForTest();
     setTestSession(null);
     setDemoModeForTest(false);
     resetEffectiveDomain();

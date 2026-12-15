@@ -1,5 +1,4 @@
 import * as v from "valibot";
-import { formatBunnyError } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
 import { edgeScriptSchema } from "#shared/bunny-answers.ts";
 import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
@@ -8,12 +7,21 @@ import { integerAtLeast } from "#shared/validation/number.ts";
 
 export type BunnyIo = { accessKey: string; fetchText: FetchText };
 
+/** Parse a canonical positive safe-integer Bunny script ID from CLI input. */
+export const parsePositiveScriptId = (
+  value: string | undefined,
+): number | null => {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+};
+
 // The script fetch returns no headers. The Bunny client reads only status and text.
 const NO_HEADERS = new Headers();
 const ErrorBody = v.pipe(
   v.string(),
   v.parseJson(),
-  v.object({ Message: v.pipe(v.string(), v.nonEmpty()) }),
+  v.object({ Message: v.pipe(v.string(), v.trim(), v.nonEmpty()) }),
 );
 
 export const clientFor = (io: BunnyIo) =>
@@ -25,7 +33,9 @@ export const clientFor = (io: BunnyIo) =>
     return {
       ...response,
       headers: NO_HEADERS,
-      text: error.success ? error.output.Message : "No Bunny error message.",
+      text: error.success
+        ? JSON.stringify({ Message: error.output.Message })
+        : "No Bunny error message.",
     };
   });
 
@@ -55,22 +65,21 @@ export const act = async (
   path: string,
   options: { body?: unknown; missingIsDone?: boolean } = {},
 ): Promise<Result<void>> => {
-  const client = clientFor(io);
   const init = bunnyInit(
     method,
     options.body === undefined ? undefined : JSON.stringify(options.body),
   );
-  if (options.missingIsDone === true) {
-    const response = await client.raw(path, init);
-    return response.ok || response.status === 404
-      ? okResult(undefined)
-      : errorResult(formatBunnyError(label, response));
-  }
-  const answer = await client.send(path, init, label);
+  const answer = await clientFor(io).send(
+    path,
+    init,
+    label,
+    options.missingIsDone ? { notFound: undefined } : undefined,
+  );
   return answer.ok ? okResult(undefined) : errorResult(answer.error.error);
 };
 
 const PullZoneIdSchema = v.pipe(integerAtLeast(1), v.brand("PullZoneId"));
+export type PullZoneId = v.InferOutput<typeof PullZoneIdSchema>;
 
 export const ScriptSchema = v.object({
   ...edgeScriptSchema.entries,

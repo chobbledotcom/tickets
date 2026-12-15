@@ -68,13 +68,15 @@ visitor's `If-None-Match` header. That request needs a render.
 #### Cache policy on site upgrades
 
 The staging, production and client workflows check the linked pull zone before
-they put the site in update mode. After the new build answers, they check the
-zone again. They apply the policy from that build before they lift update mode.
-They save only missing or changed rules and send only changed zone settings.
-If the policy already matches, they send no cache writes.
+they put the site in update mode. They install the privacy rules and cache-key
+settings before code upload, while they keep HTML caching off. After the new
+build answers, they check the zone again and enable HTML caching before they
+lift update mode. They save only missing or changed rules and send only changed
+zone settings. If the policy already matches, they send no cache writes.
 
-Run one deploy per site at a time. If the cache step fails after publication,
-the site stays in update mode. Fix the cause and repeat the deploy.
+Each deploy workflow runs one deploy at a time per target. If the cache step
+fails after publication, the site stays in update mode. Fix the cause and repeat
+the deploy.
 
 #### Check or repair a site manually
 
@@ -95,20 +97,24 @@ The command installs rules that bypass private requests before it enables HTML c
 It does not change the database, upload code, or purge a cache.
 The command cannot check that you cleared old entries.
 If it reports a rule conflict, review that rule before you change the zone.
-Preview deploys apply the same policy without a manual command.
+Preview deploys and new built sites apply the same policy automatically.
 
-To turn HTML caching off, set **Cache expiration time** to **Override: do not cache**.
-Keep the privacy rules in place.
+To pause HTML caching between deploys, set **Cache expiration time** to **Override: do not cache**.
+Keep the privacy rules in place. The next deploy workflow run sets the pull zone back to **Respect origin Cache-Control**.
 
 #### Manual configuration
 
-Before you enable shared HTML caching on the pull zone:
+Use manual setup only on a pull zone that the deploy workflows and `deno task cache:site` do not manage.
+Active unmanaged Edge Rules stop later deploy workflows until you disable them.
+
+Before you enable shared HTML caching on an unmanaged pull zone:
 
 1. Leave **Run script before cache** off.
-2. Set **Cache expiration time** to **Respect origin Cache-Control**. Do not force a lifetime for HTML.
-3. Enable **Requested Hostname**, **Forward Host Header**, and **URL Query String**.
-4. Vary the cache by `Accept-Language`. Bypass requests with `Cookie`, `Authorization`, or `Proxy-Authorization`.
-5. Keep stale delivery off. Cache only responses that the origin marks `public`. Never override `private` or `no-store`.
+2. Set **Cache expiration time** and **Browser cache expiration time** to **Respect origin Cache-Control**. Do not force a lifetime for HTML.
+3. Turn **Disable Cookies** and **Cache Error Responses** off.
+4. Enable **Requested Hostname**, **Forward Host Header**, and **URL Query String**.
+5. Vary the cache by `Accept-Language`, `Cookie`, `Authorization`, and `Proxy-Authorization`. Bypass requests with `Cookie`, `Authorization`, or `Proxy-Authorization`.
+6. Keep stale delivery off. Cache only responses that the origin marks `public`. Never override `private` or `no-store`.
 
 [Smart Cache](https://bunny.net/docs/cdn/smart-cache) excludes HTML and XML.
 Leave it on until you configure the [cache variants](https://bunny.net/docs/cdn/vary-cache) above.

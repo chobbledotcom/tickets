@@ -13,6 +13,7 @@ import {
   syncMaintenanceTaskRows,
 } from "./claims.ts";
 import {
+  isMaintenanceCheckEnabled,
   MAINTENANCE_MIN_INTERVAL_MS,
   MAINTENANCE_RELEASE_HEADROOM_MS,
   MAINTENANCE_REQUEST_CALL_LIMIT,
@@ -53,7 +54,7 @@ const enabledTasks = async (
 }> => {
   const states = await Promise.all(
     tasks.map(async (task) => ({
-      enabled: await task.check.enabled(),
+      enabled: await isMaintenanceCheckEnabled(task.check),
       task,
     })),
   );

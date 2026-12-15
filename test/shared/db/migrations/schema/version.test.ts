@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   DB_SCHEMA_HASH_KEY,
   LATEST_DB_UPDATE_KEY,
+  LATEST_UPDATE,
   MIGRATION_LOCK_KEY,
   SCHEMA_MIGRATIONS_TABLE,
 } from "#db/migrations/schema/version.ts";
@@ -15,5 +16,9 @@ describe("db > migrations > schema version", () => {
     expect(LATEST_DB_UPDATE_KEY).toBe("latest_db_update");
     expect(DB_SCHEMA_HASH_KEY).toBe("db_schema_hash");
     expect(MIGRATION_LOCK_KEY).toBe("migration_lock");
+  });
+
+  it("labels the newest update with its stored sentence", () => {
+    expect(LATEST_UPDATE).toBe("Give public pages a database revision.");
   });
 });

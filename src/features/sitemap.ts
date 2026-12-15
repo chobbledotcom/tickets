@@ -23,6 +23,7 @@ import { loadPublicDomain } from "#routes/public-origin.ts";
 import { encodeBody } from "#routes/response.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { escapeXml } from "#shared/xml.ts";
@@ -62,13 +63,13 @@ const fixedPublicPaths = (
   listingsServes: boolean,
 ): string[] => {
   const served: [string, boolean][] = [
-    ["/", true],
-    ["/listings", listingsServes],
-    ["/terms", flags.hasTerms],
-    ["/contact", flags.hasContact],
-    ["/order", flags.hasOrder],
-    ["/news", hasNews],
-    ["/reviews", hasReviews],
+    [PUBLIC_PAGES.home.path, true],
+    [PUBLIC_PAGES.listings.path, listingsServes],
+    [PUBLIC_PAGES.terms.path, flags.hasTerms],
+    [PUBLIC_PAGES.contact.path, flags.hasContact],
+    [PUBLIC_PAGES.order.path, flags.hasOrder],
+    [PUBLIC_PAGES.news.path, hasNews],
+    [PUBLIC_PAGES.reviews.path, hasReviews],
   ];
   return served.filter(([, loads]) => loads).map(([path]) => path);
 };

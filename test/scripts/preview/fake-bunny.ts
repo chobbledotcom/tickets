@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { FetchText, FetchTextResult } from "#scripts/fetch-text.ts";
 import { type PreviewApi, previewApi } from "#scripts/preview/bunny-api.ts";
+import { makeCounter } from "#shared/counter.ts";
 import type { Result } from "#shared/result.ts";
 import { expectedZoneSettings } from "#test/scripts/cache-settings.ts";
 
@@ -15,6 +16,7 @@ type FakeScript = {
   name: string;
   published: boolean;
   pullZoneId: number;
+  secretIds: Map<string, number>;
   secrets: Map<string, string>;
 };
 
@@ -71,6 +73,16 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
   const databases = new Map<string, FakeDatabase>();
   const pageSize = options.pageSize ?? 100;
   let nextId = 1;
+  const secretIds = makeCounter(1);
+
+  const setScriptSecret = (script: FakeScript, name: string, value: string) => {
+    if (!script.secretIds.has(name)) {
+      // single-assignment-ignore: track numeric Bunny secret ID in fake store
+      script.secretIds.set(name, secretIds.next());
+    }
+    // single-assignment-ignore: store secret value in fake Bunny state
+    script.secrets.set(name, value);
+  };
 
   const addScript = (name: string, secretNames: string[] = []): FakeScript => {
     const id = nextId++;
@@ -82,8 +94,10 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       name,
       published: false,
       pullZoneId: 1000 + id,
-      secrets: new Map(secretNames.map((secret) => [secret, "kept"])),
+      secretIds: new Map(),
+      secrets: new Map(),
     };
+    for (const secret of secretNames) setScriptSecret(script, secret, "kept");
     scripts.set(id, script);
     pullZones.add(script.pullZoneId);
     return script;
@@ -181,7 +195,10 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       /^\/compute\/script\/(\d+)\/secrets$/,
       onScript((script) =>
         answer(200, {
-          Secrets: [...script.secrets.keys()].map((Name) => ({ Name })),
+          Secrets: [...script.secrets.keys()].map((Name) => ({
+            Id: script.secretIds.get(Name),
+            Name,
+          })),
         }),
       ),
     ],
@@ -189,8 +206,24 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       "PUT",
       /^\/compute\/script\/(\d+)\/secrets$/,
       stampOnScript((script, body) =>
-        script.secrets.set(body?.Name as string, body?.Secret as string),
+        setScriptSecret(script, body?.Name as string, body?.Secret as string),
       ),
+    ],
+    [
+      "DELETE",
+      /^\/compute\/script\/(\d+)\/secrets\/(\d+)$/,
+      onScript((script, { captures }) => {
+        const secretId = Number(captures[1]);
+        const entry = [...script.secretIds.entries()].find(
+          ([, id]) => id === secretId,
+        );
+        if (!entry) return NOT_FOUND("secret");
+        // single-assignment-ignore: remove deleted secret ID from fake store
+        script.secretIds.delete(entry[0]);
+        // single-assignment-ignore: remove deleted secret value from fake store
+        script.secrets.delete(entry[0]);
+        return answer(204, "");
+      }),
     ],
     [
       "POST",
@@ -214,11 +247,13 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
         return pullZones.has(id)
           ? answer(200, {
               ...expectedZoneSettings,
+              AddHostHeader: false,
               CacheControlMaxAgeOverride: 0,
               CacheKeyHeaders: null,
               DisableCookies: true,
               EdgeRules: Array.from(rules.get(id)?.values() ?? []),
-              EnableSmartCache: false,
+              EnableHostnameVary: false,
+              IgnoreQueryStrings: true,
               ...options.cache,
               ...settings.get(id),
             })
@@ -230,8 +265,16 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       /^\/pullzone\/(\d+)\/edgerules\/addOrUpdate$/,
       ({ captures, body }) => {
         const id = Number(captures[0]);
+        if (!pullZones.has(id)) return NOT_FOUND("pull zone");
         const entries = rules.get(id) ?? new Map<string, NonNullable<Body>>();
-        const Guid = String(body?.Guid ?? crypto.randomUUID());
+        const requestedGuid =
+          typeof body?.Guid === "string" && body.Guid.length > 0
+            ? body.Guid
+            : null;
+        if (requestedGuid !== null && !entries.has(requestedGuid)) {
+          return NOT_FOUND("edge rule");
+        }
+        const Guid = requestedGuid ?? crypto.randomUUID();
         // single-assignment-ignore: Record the provider rule for the next deployment.
         entries.set(Guid, {
           ExtraActions: null,
@@ -251,6 +294,10 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       (request) => {
         const id = Number(request.captures[0]);
         if (!pullZones.delete(id)) return NOT_FOUND("pull zone");
+        // single-assignment-ignore: drop deleted pull zone settings from fake store
+        settings.delete(id);
+        // single-assignment-ignore: drop deleted pull zone rules from fake store
+        rules.delete(id);
         return answer(204, "");
       },
     ],
@@ -344,7 +391,9 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
     databases,
     fetchText,
     pullZones,
+    rules,
     scripts,
+    settings,
     /** The calls that change something. */
     writes: () => calls.filter((call) => call.method !== "GET"),
   };

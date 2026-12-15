@@ -42,12 +42,17 @@ import {
   SCHEMA_HASH,
 } from "#db/migrations.ts";
 import {
+  insertTableOrNull,
+  RESTORE_BATCH_BYTE_LIMIT,
+  restoreBatches,
+} from "#db/restore-batches.ts";
+import {
   dumpMigrationState,
   legacyColumnRestores,
 } from "#db/restore-legacy-columns.ts";
 import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { type SqlStatement, sql, sqlFromDump, sqlName } from "#db/sql.ts";
-import { compact, reduce, sum } from "#fp";
+import { compact, sum } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
@@ -98,47 +103,11 @@ export type RestoreProgressHandler = (progress: RestoreProgress) => void;
 
 const ignoreRestoreProgress: RestoreProgressHandler = () => {};
 
-// Each dump statement already contains up to 100 rows. Keep both the work and
-// HTTP body of a remote libSQL transaction bounded while combining enough work
-// to avoid one network round trip per statement.
-const RESTORE_BATCH_STATEMENT_LIMIT = 50;
-const RESTORE_BATCH_BYTE_LIMIT = 512 * 1024;
 const RESTORE_CORE_TABLES = [
   "settings",
   "schema_migrations",
   "attendee_statuses",
 ] as const;
-
-type RestoreBatchState = {
-  completed: SqlStatement[][];
-  current: { bytes: number; statements: SqlStatement[] };
-};
-
-const restoreBatches = ([first, ...statements]: [
-  SqlStatement,
-  ...SqlStatement[],
-]): SqlStatement[][] => {
-  const initial: RestoreBatchState = {
-    completed: [],
-    current: { bytes: utf8ByteLength(first.sql), statements: [first] },
-  };
-  const result = reduce((state: RestoreBatchState, statement: SqlStatement) => {
-    const statementBytes = utf8ByteLength(statement.sql);
-    if (
-      state.current.statements.length === RESTORE_BATCH_STATEMENT_LIMIT ||
-      state.current.bytes + statementBytes > RESTORE_BATCH_BYTE_LIMIT
-    ) {
-      state.completed.push(state.current.statements);
-      state.current = { bytes: statementBytes, statements: [statement] };
-    } else {
-      state.current.statements.push(statement);
-      state.current.bytes += statementBytes;
-    }
-    return state;
-  }, initial)(statements);
-  result.completed.push(result.current.statements);
-  return result.completed;
-};
 
 /** Remove derived write-time work while rows are loaded. Unique indexes and
  * validation triggers stay active so corrupt backup rows fail immediately. */
@@ -289,13 +258,6 @@ interface InspectedSqlFile {
   table: string;
 }
 
-const insertTableOrNull = (statement: string): string | null => {
-  const match = /^INSERT\s+INTO\s+(?<table>"?[A-Za-z_]\w*"?)\s*\(/i.exec(
-    statement,
-  );
-  return match?.groups?.table?.replaceAll('"', "") ?? null;
-};
-
 const insertTable = (statement: string, file: string): string => {
   const table = insertTableOrNull(statement);
   if (table === null) {
@@ -444,12 +406,13 @@ export const restoreFromSql = async (
       ),
       ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
       ...replay,
-      INSTALL_CONTENT_REVISION,
     ];
     for (const batch of restoreBatches(restoreStatements)) {
       await executeBatch(batch);
     }
     await rebuildDeferredSchemaWork();
+    // Publish a fresh revision only after every table, index, and trigger exists.
+    await execute(INSTALL_CONTENT_REVISION);
   } catch (err) {
     postResetErr = String(err);
   }

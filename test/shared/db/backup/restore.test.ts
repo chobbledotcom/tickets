@@ -360,6 +360,9 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
 
     it("restores pre-idempotency stock_movements rows with NULL idempotency_key and applies migration cleanly", async () => {
       await getDb().execute(
+        sql`DELETE FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
+      );
+      await getDb().execute(
         sql`DELETE FROM schema_migrations WHERE id = '2026-12-18_stock_movement_idempotency'`,
       );
       await getDb().execute(
@@ -377,6 +380,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       ].join("\n");
 
       await restoreFromSql(legacyDump);
+      expect(await settingsValueOrNull(CONTENT_REVISION_KEY)).toMatch(/\S/);
       await initDb();
       expect(
         await queryAll<{ id: number; idempotency_key: string | null }>(

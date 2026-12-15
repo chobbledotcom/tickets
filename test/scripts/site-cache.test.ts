@@ -87,10 +87,21 @@ describe("cache:site", () => {
   it("writes the policy only to the confirmed pull zone", async () => {
     const result = await command(APPLY);
     expect(result.code).toBe(0);
-    expect(result.calls.slice(0, 2)).toEqual([SCRIPT, ZONE]);
-    expect(new Set(result.calls.slice(2))).toEqual(new Set([RULE, SETTINGS]));
-    expect(result.calls.at(-1)).toBe(SETTINGS);
-    expect(result.stdout).toContain("Applied the public-page cache policy.");
+    expect(result.calls).toEqual([
+      SCRIPT,
+      ZONE,
+      RULE,
+      RULE,
+      RULE,
+      RULE,
+      RULE,
+      RULE,
+      SETTINGS,
+    ]);
+    expect(result.stdout).toEqual([
+      `Target: ${HOST} (script 2, pull zone 1002).`,
+      "Applied the public-page cache policy.",
+    ]);
   });
 
   it("rejects invalid arguments before it calls Bunny", async () => {
@@ -118,7 +129,7 @@ describe("cache:site", () => {
       expect(result.code).toBe(1);
       expect(result.calls).toEqual([]);
       expect(result.stderr).toEqual([
-        "Usage: deno task cache:site <script-id> [--apply <expected-hostname>]",
+        "Usage: deno task cache:site <script-id> [--apply <reported-hostname>]",
       ]);
     }
   });
@@ -132,19 +143,36 @@ describe("cache:site", () => {
     ]);
   });
 
-  for (const [step, args, calls] of [
-    [SCRIPT, APPLY, [SCRIPT]],
-    [ZONE, ["2"], [SCRIPT, ZONE]],
-    [RULE, APPLY, [SCRIPT, ZONE, RULE]],
+  for (const [step, args, calls, stdout] of [
+    [SCRIPT, APPLY, [SCRIPT], []],
+    [
+      ZONE,
+      ["2"],
+      [SCRIPT, ZONE],
+      [
+        `Target: ${HOST} (script 2, pull zone 1002).`,
+        "Dry run. No changes made.",
+      ],
+    ],
+    [
+      RULE,
+      APPLY,
+      [SCRIPT, ZONE, RULE],
+      [`Target: ${HOST} (script 2, pull zone 1002).`],
+    ],
+    [
+      SETTINGS,
+      APPLY,
+      [SCRIPT, ZONE, RULE, RULE, RULE, RULE, RULE, RULE, SETTINGS],
+      [`Target: ${HOST} (script 2, pull zone 1002).`],
+    ],
   ] as const) {
     it(`stops on a provider failure at ${step}`, async () => {
       const result = await command([...args], { fails: { [step]: 403 } });
       expect(result.code).toBe(1);
-      expect(result.calls).toEqual(calls);
+      expect(result.calls).toEqual([...calls]);
       expect(result.stderr).toEqual([expect.stringContaining("(403): boom")]);
-      expect(result.stdout).not.toContain(
-        "Applied the public-page cache policy.",
-      );
+      expect(result.stdout).toEqual([...stdout]);
     });
   }
 });

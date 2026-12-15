@@ -122,10 +122,13 @@ const CHECKS: Check[] = [
         "/pullzone/1001",
       ],
       {
+        AddHostHeader: true,
         CacheControlMaxAgeOverride: -1,
         CacheKeyHeaders: expectedZoneSettings.CacheKeyHeaders,
         DisableCookies: false,
+        EnableHostnameVary: true,
         EnableSmartCache: false,
+        IgnoreQueryStrings: false,
       },
     ],
     options: {

@@ -49,7 +49,12 @@ describeWithEnv("public page reads", { db: true }, () => {
     expect(terms.html).not.toContain("Terms before the change");
 
     await peer.execute("DELETE FROM settings WHERE key = 'setup_complete'");
-    expect((await visitor.get("/terms")).status).toBe(503);
+    const inactive = await visitor.get("/terms");
+    expect(inactive.status).toBe(503);
+    expect(inactive.html).toContain("Not Activated");
+    expect(inactive.html).toContain("This site has not been activated yet.");
+    expect(inactive.headers.get("etag")).toBeNull();
+    expect(inactive.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("serves a category present on the primary but absent from the replica", async () => {

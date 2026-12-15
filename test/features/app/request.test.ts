@@ -127,10 +127,18 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect((await handleRequest(mockRequest("/", { headers }))).status).toBe(
       304,
     );
-    await withMigrationLock(async () => {
+    const expectMigrationNotice = async () => {
       const response = await handleRequest(mockRequest("/", { headers }));
       expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
       assertStringIncludes(await response.text(), "Update In Progress");
+    };
+    await withMigrationLock(expectMigrationNotice);
+    await withMigrationLock(async () => {
+      using _busy = stub(settings, "loadKeys", () =>
+        Promise.reject(new DatabaseBusyError()),
+      );
+      await expectMigrationNotice();
     });
   });
 

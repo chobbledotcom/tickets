@@ -2,7 +2,7 @@
  * The deploy workflows call the update-mode CLI twice per site:
  *
  *   begin <script-id> <site-url>
- *     Check the cache policy, set UPDATE_IN_PROGRESS and check the site
+ *     Install the cache guards, set UPDATE_IN_PROGRESS and check the site
  *     at 10, 30 and 60 seconds until it serves its update page.
  *   end <script-id> <site-url> <build-tag>
  *     Wait for the new build, apply the cache policy and remove the flag.
@@ -26,6 +26,7 @@
  * build-edge.ts bakes into the bundle.
  */
 
+import { parsePositiveScriptId } from "#scripts/bunny-api.ts";
 import {
   configureSiteCache,
   readCacheTarget,
@@ -129,17 +130,24 @@ const fetchReadOnlyPage = async (site: {
 };
 
 /** Keep site names, rule descriptions and provider errors out of public logs. */
-const checkSiteCache = async (io: ScopedIo, apply: boolean): Promise<void> => {
+const checkSiteCache = async (
+  io: ScopedIo,
+  mode: "guard" | "apply",
+): Promise<void> => {
   const target = await readCacheTarget(io, Number(io.scriptId));
   if (!target.ok) {
     throw new Error(
-      "Cannot identify the linked Bunny pull zone. Check the script in Bunny.",
+      mode === "apply"
+        ? "Cannot identify the linked Bunny pull zone. UPDATE_IN_PROGRESS remains set. Check the script in Bunny and repeat the deploy."
+        : "Cannot identify the linked Bunny pull zone. Check the script in Bunny.",
     );
   }
-  const result = await configureSiteCache(io, target.value.zoneId, apply);
+  const result = await configureSiteCache(io, target.value.zoneId, mode);
   if (!result.ok) {
     throw new Error(
-      "Cannot confirm the Bunny cache policy. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy.",
+      mode === "apply"
+        ? "Cannot apply the Bunny cache policy. UPDATE_IN_PROGRESS remains set. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy."
+        : "Cannot confirm the Bunny cache policy. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy.",
     );
   }
 };
@@ -148,12 +156,11 @@ export const runUpdateMode = async (
   args: string[],
   io: UpdateModeIo,
 ): Promise<number> => {
-  const [command, scriptId, siteUrl, buildTag] = args;
+  const [command, rawScriptId, siteUrl, buildTag] = args;
+  const parsedScriptId = parsePositiveScriptId(rawScriptId);
   if (
     (command !== "begin" && command !== "end") ||
-    !scriptId ||
-    !/^[1-9]\d*$/.test(scriptId) ||
-    !Number.isSafeInteger(Number(scriptId)) ||
+    parsedScriptId === null ||
     siteUrl === undefined ||
     (command === "end" && buildTag === undefined)
   ) {
@@ -173,12 +180,12 @@ export const runUpdateMode = async (
   const scopedIo: ScopedIo = {
     ...io,
     fetchPage: () => fetchReadOnlyPage({ fetchText: io.fetchText, siteUrl }),
-    scriptId,
+    scriptId: String(parsedScriptId),
     siteUrl,
   };
 
   if (command === "begin") {
-    await checkSiteCache(scopedIo, false);
+    await checkSiteCache(scopedIo, "guard");
     io.log(`Setting ${UPDATE_IN_PROGRESS_VAR}..`);
     await upsertUpdateSecret(scopedIo, UPDATE_FLAG_VALUE);
     // The schedule checks at 10, 30, and 60 seconds and stays quiet
@@ -193,7 +200,7 @@ export const runUpdateMode = async (
   // Only the build this deploy published may answer: an active page the old
   // build still serves must not lift the flag before the new build serves.
   await waitForUpdatePage(waitOptionsFrom(scopedIo, false, buildTag));
-  await checkSiteCache(scopedIo, true);
+  await checkSiteCache(scopedIo, "apply");
   io.log(`Removing ${UPDATE_IN_PROGRESS_VAR}..`);
   await liftUpdateFlag(scopedIo);
   return 0;

@@ -351,12 +351,16 @@ describe("runUpdateMode", () => {
       io(fetchText),
     );
     expect(code).toBe(0);
-    expect(calls[0]?.url).toBe(READ_ONLY_URL);
-    expect(calls[1]?.url).toBe(READ_ONLY_URL);
-    expect(calls[2]?.url).toBe(SCRIPT_URL);
-    expect(calls[3]?.url).toBe(ZONE_URL);
-    expect(calls[5]?.url).toBe(`${UPDATE_SECRET_URL}/7`);
-    expect(calls.length).toBe(6);
+    expect(calls.map((call) => call.url)).toEqual([
+      READ_ONLY_URL,
+      READ_ONLY_URL,
+      SCRIPT_URL,
+      ZONE_URL,
+      UPDATE_SECRET_URL,
+      `${UPDATE_SECRET_URL}/7`,
+    ]);
+    expect(calls[4]?.init.method).toBe("GET");
+    expect(calls[5]?.init.method).toBe("DELETE");
   });
 
   it("end never clears the flag while only the old build answers", async () => {

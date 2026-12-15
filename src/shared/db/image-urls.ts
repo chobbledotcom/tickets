@@ -52,7 +52,7 @@ const referencedImageIds = (texts: ImageUrlTexts): number[] => [
  * staleness signal the cache needs. */
 const cacheBound = 200;
 
-const [getCache, setCache] = publicPageRef<{
+const [getCache, setCache, clearCache] = publicPageRef<{
   urls: Map<number, string>;
   version: number;
 } | null>(() => null);
@@ -61,7 +61,7 @@ const imageUrlsRefill = createPrimaryCacheRefill();
 
 registerTableInvalidation(["images"], (cause) => {
   imageUrlsRefill.afterInvalidation(cause === "write");
-  setCache(null);
+  clearCache();
 });
 
 const imageCacheVersion = () =>

@@ -1,9 +1,10 @@
 // test-groups: run-alone - this suite verifies isolate-lived wake throttling.
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import {
   bufferRequestIfNeeded,
+  canWakeOnRevalidation,
   ensureCustomCssResponse,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
@@ -11,6 +12,7 @@ import {
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "#routes/app/rules.ts";
+import { resetAllCaches } from "#shared/cache-registry.ts";
 
 const request = (method: string, contentType?: string): Request =>
   new Request("https://example.com/path", {
@@ -19,6 +21,10 @@ const request = (method: string, contentType?: string): Request =>
   });
 
 describe("request rules", () => {
+  beforeEach(() => {
+    resetAllCaches();
+  });
+
   it("buffers an eligible request body", async () => {
     const original = new Request("https://example.com/path", {
       body: "payload",
@@ -81,6 +87,7 @@ describe("request rules", () => {
       "/sms/webhook",
       "/ticket/listing",
       "/setup",
+      "/",
     ]) {
       await runOrganicMaintenanceWhenDue(
         "GET",
@@ -92,7 +99,15 @@ describe("request rules", () => {
         120_000,
       );
     }
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(["/"]);
+  });
+
+  it("checks whether a revalidation path can wake organic maintenance", async () => {
+    expect(canWakeOnRevalidation("/sitemap.xml")).toBe(false);
+    expect(canWakeOnRevalidation("/order")).toBe(false);
+    expect(canWakeOnRevalidation("/listings")).toBe(true);
+    await runOrganicMaintenanceWhenDue("GET", "/listings", 200, () => {});
+    expect(canWakeOnRevalidation("/listings")).toBe(false);
   });
 
   it("throttles repeated organic wakes in one warm isolate", async () => {

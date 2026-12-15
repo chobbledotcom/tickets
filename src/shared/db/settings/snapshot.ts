@@ -77,7 +77,7 @@ type SpecificFields = {
 export type SettingsData = SpecificFields & ValueSettings & StringSettingFields;
 
 /** The values of a snapshot before its first load. */
-export const defaults: Readonly<SettingsData> = {
+const defaults: Readonly<SettingsData> = {
   booking_fee: "0",
   country: DEFAULT_COUNTRY,
   currency: "GBP",
@@ -91,7 +91,16 @@ export const defaults: Readonly<SettingsData> = {
   superuser_choice: "",
 };
 
-export const snapshot = publicPageValue<SettingsData>(() => ({ ...defaults }));
+const snapshotStore = publicPageValue<SettingsData>(() => ({ ...defaults }));
+
+export const snapshot = (): SettingsData => snapshotStore.current();
+
+/** Reset both the shared snapshot and any active public-render snapshot. */
+export const resetSnapshot = (): void => {
+  snapshotStore.clearAll((fields) => {
+    Object.assign(fields, defaults);
+  });
+};
 
 /** Type-safe setter for a single snapshot field. */
 export const setSnapshotField = <K extends keyof SettingsData>(

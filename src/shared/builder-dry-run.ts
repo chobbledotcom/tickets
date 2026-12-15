@@ -8,6 +8,7 @@
  * dry-run environment without credentials fails loudly on any unmapped call.
  */
 
+import { DRY_RUN_PULL_ZONE } from "#shared/bunny-cache-policy.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { envFlag } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
@@ -46,6 +47,8 @@ const BUNNY_SCRIPT_CREATE = /^https:\/\/api\.bunny\.net\/compute\/script$/;
 const BUNNY_SCRIPT_ACTION =
   /^https:\/\/api\.bunny\.net\/compute\/script\/[^/?#]+\/(code|publish|secrets|variables)$/;
 const BUNNY_PULL_ZONE = /^https:\/\/api\.bunny\.net\/pullzone\/\d+$/;
+const BUNNY_PULL_ZONE_EDGE_RULE =
+  /^https:\/\/api\.bunny\.net\/pullzone\/\d+\/edgerules\/addOrUpdate$/;
 /** The canned release's asset, so the build's bundle download dry-runs too. */
 const DRY_RUN_RELEASE_ASSET = new RegExp(
   `^${DRY_RUN_RELEASE_ASSET_URL.replaceAll(".", "\\.")}$`,
@@ -102,7 +105,8 @@ const CANNED_BODIES: readonly (readonly [RegExp, CannedBody])[] = [
     },
   ],
   [BUNNY_SCRIPT_ACTION, okBody],
-  [BUNNY_PULL_ZONE, okBody],
+  [BUNNY_PULL_ZONE, () => JSON.stringify(DRY_RUN_PULL_ZONE)],
+  [BUNNY_PULL_ZONE_EDGE_RULE, okBody],
   [DRY_RUN_RELEASE_ASSET, () => "export {}; // dry-run site build"],
 ];
 

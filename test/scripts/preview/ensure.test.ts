@@ -135,14 +135,24 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
-    expected: { afterEverySecret: true, last: "publish", secretWrites: 11 },
-    name: "publishes only after every secret is written",
+    expected: {
+      afterEverySecret: true,
+      cacheBeforeSecrets: true,
+      last: "publish",
+      ruleWrites: 6,
+      secretWrites: 11,
+    },
+    name: "configures the cache policy before secrets and publishes last",
     observe: (bunny) => {
       const order = bunny.writes().map((call) => call.path.split("/").pop());
       return {
         afterEverySecret:
           order.indexOf("publish") > order.lastIndexOf("secrets"),
+        cacheBeforeSecrets:
+          order.lastIndexOf("addOrUpdate") < order.indexOf("secrets") &&
+          order.indexOf("1001") < order.indexOf("secrets"),
         last: order.at(-1),
+        ruleWrites: order.filter((step) => step === "addOrUpdate").length,
         secretWrites: order.filter((step) => step === "secrets").length,
       };
     },
@@ -194,9 +204,12 @@ const SCENARIOS: Scenario[] = [
     seed: scriptWithout("DB_ENCRYPTION_KEY"),
   },
   {
-    expected: true,
-    name: "allows cookies again before it writes",
-    observe: (bunny) => bunny.scripts.get(1)?.cookiesAllowed,
+    expected: { cookies: true, ruleCount: 6 },
+    name: "configures the pull zone cache policy before it writes missing secrets",
+    observe: (bunny) => ({
+      cookies: bunny.scripts.get(1)?.cookiesAllowed,
+      ruleCount: bunny.rules.get(1001)?.size,
+    }),
     seed: (bunny) => {
       bunny.addScript(NAMES.scriptName, ["DB_URL"]);
       withDatabase(bunny);

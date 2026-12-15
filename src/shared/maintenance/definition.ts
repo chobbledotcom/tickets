@@ -43,11 +43,16 @@ export type MaintenanceTaskContext = {
 };
 
 export interface MaintenanceTaskCheck {
-  enabled: () => boolean | Promise<boolean>;
+  /** Omitted when the task is always enabled and owns a permanent task row. */
+  enabled?: () => boolean | Promise<boolean>;
   maxDatabaseCalls: number;
   maxExternalCalls: number;
   settingsKeys: readonly string[];
 }
+
+export const isMaintenanceCheckEnabled = (
+  check: MaintenanceTaskCheck,
+): boolean | Promise<boolean> => (check.enabled ? check.enabled() : true);
 
 export interface MaintenanceTaskDeclaration {
   check: MaintenanceTaskCheck;

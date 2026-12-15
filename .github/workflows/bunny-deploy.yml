@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-staging-${{ inputs.script_id || 'default' }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubicloud-standard-4

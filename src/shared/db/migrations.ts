@@ -9,6 +9,7 @@
  */
 
 import { executeBatch, executeScript, getDb, queryAll } from "#db/client.ts";
+import { publicPageCache } from "#db/public-page-reads.ts";
 import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import {
   type SqlStatement,
@@ -250,7 +251,9 @@ export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
   // gating the first response. Callers outside a request scope still wait for
   // it.
   const recorded = recordScriptVersion();
-  if (hasPendingWorkScope()) {
+  // A public render checks the revision right after rendering, so wait here
+  // instead of bumping content_revision after the ETag is frozen.
+  if (hasPendingWorkScope() && !publicPageCache()) {
     addPendingWork(recorded);
   } else {
     await recorded;

@@ -15,11 +15,12 @@ export type CacheState = {
   version: number;
 };
 
-const [getCacheState, setCacheState] = publicPageRef<CacheState>(() => ({
-  loaded: new Set(),
-  values: new Map(),
-  version: -1,
-}));
+const [getCacheState, setCacheState, clearCacheState] =
+  publicPageRef<CacheState>(() => ({
+    loaded: new Set(),
+    values: new Map(),
+    version: -1,
+  }));
 
 registerCache(() => ({
   entries: getCacheState().values.size,
@@ -32,4 +33,4 @@ export const getRawCached = (key: string): string | null => {
   return getCacheState().values.get(key) ?? null;
 };
 
-export { getCacheState, setCacheState };
+export { clearCacheState, getCacheState, setCacheState };
