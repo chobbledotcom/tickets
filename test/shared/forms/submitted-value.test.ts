@@ -119,4 +119,17 @@ describe("readSubmittedFieldValue Markdown text", () => {
   it("a Markdown box that the form omits is blank", () => {
     expect(readSubmittedFieldValue(new FormParams(), markdownField)).toBe("");
   });
+
+  it("a raw text box keeps surrounding whitespace and treats missing as empty", () => {
+    const rawField = {
+      label: "Rate",
+      name: "rate",
+      raw: true,
+      type: "text",
+    } as const;
+    expect(
+      readSubmittedFieldValue(new FormParams([["rate", " 20 "]]), rawField),
+    ).toBe(" 20 ");
+    expect(readSubmittedFieldValue(new FormParams(), rawField)).toBe("");
+  });
 });

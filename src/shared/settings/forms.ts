@@ -16,7 +16,10 @@ import {
   CUSTOM_SETTINGS_FIELDS,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
-import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
+import type {
+  SettingsFormConfig,
+  SingleSettingsFormConfig,
+} from "#shared/settings/form-schema.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { choiceSettingOptions } from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
@@ -35,14 +38,53 @@ const addressProviderLabel = (provider: AddressLookupSetting): string =>
     ? t("address_lookup.settings.provider_none")
     : ADDRESS_LOOKUP_PROVIDER_META[provider].label;
 
-/** A form whose field and page state use its endpoint name. */
+/** A single-field form whose page state uses its endpoint name. */
 const singleFieldForm = <
   const Name extends SettingsEndpointName,
-  const Details extends { kind: Exclude<SettingsFormConfig["kind"], "fields"> },
+  const Details extends Omit<
+    SingleSettingsFormConfig,
+    "kind" | "name" | "stateField"
+  >,
 >(
   name: Name,
   details: Details,
-) => definition({ ...details, fieldName: name, name, stateField: name });
+) => definition({ ...details, kind: "single", name, stateField: name });
+
+const booleanField = (name: string) => () => ({
+  label: t("common.enabled"),
+  labelClass: "checkbox",
+  name,
+  type: "checkbox" as const,
+});
+
+const columnOrderForm = <
+  const Name extends "attendeeColumnOrder" | "listingColumnOrder",
+>(
+  name: Name,
+  layout: keyof typeof configurableTableLayouts,
+  routeLabel: string,
+) =>
+  singleFieldForm(name, {
+    copy: {
+      descriptionHtml: true,
+      descriptionKey: `settings.column_order.${layout}_desc`,
+      footerText: () => availableTags(configurableTableLayouts[layout]),
+      submitLabelKey: `settings.column_order.${layout}_submit`,
+      titleKey: `settings.column_order.${layout}_title`,
+    },
+    field: () => {
+      const placeholder = configurableTableLayouts[layout].defaultTemplate;
+      return {
+        autocomplete: "off",
+        defaultValue: placeholder,
+        label: t("settings.column_order.label"),
+        name: "columnOrder",
+        placeholder,
+        type: "text" as const,
+      };
+    },
+    routeLabel,
+  });
 
 /* jscpd:ignore-start -- static settings form schema table, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
@@ -84,13 +126,16 @@ export const SETTINGS_FORM_DEFINITIONS = [
   singleFieldForm("businessEmail", {
     copy: {
       descriptionKey: "settings.business_email_hint",
-      labelKey: "settings.business_email",
-      placeholderKey: "settings.business_email_placeholder",
       submitLabelKey: "settings.save_business_email",
       titleKey: "settings.business_email",
     },
-    inputType: "email",
-    kind: "text",
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.business_email"),
+      name: "businessEmail",
+      placeholder: t("settings.business_email_placeholder"),
+      type: "email" as const,
+    }),
     routeLabel: "Business email",
   }),
   definition({
@@ -157,14 +202,17 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.terms_hint",
       labelHint: "formatting",
-      labelKey: "settings.terms",
-      placeholderKey: "settings.terms_placeholder",
       submitLabelKey: "settings.save_terms",
       titleKey: "settings.terms",
     },
-    fieldName: "termsAndConditions",
-    kind: "textarea",
-    markdownPreview: true,
+    field: () => ({
+      label: t("settings.terms"),
+      markdown: true,
+      name: "termsAndConditions",
+      placeholder: t("settings.terms_placeholder"),
+      type: "textarea" as const,
+    }),
+    kind: "single",
     name: "terms",
     routeLabel: "Terms",
     stateField: "termsAndConditions",
@@ -173,12 +221,15 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.site_footer_hint",
       labelHint: "formatting",
-      labelKey: "settings.site_footer",
       submitLabelKey: "settings.save_site_footer",
       titleKey: "settings.site_footer",
     },
-    kind: "textarea",
-    markdownPreview: true,
+    field: () => ({
+      label: t("settings.site_footer"),
+      markdown: true,
+      name: "siteFooter",
+      type: "textarea" as const,
+    }),
     routeLabel: "Site footer",
   }),
   definition({
@@ -214,75 +265,51 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.embed_hosts_hint",
       footerKey: "settings.embed_hosts_wildcard_hint",
-      labelKey: "settings.embed_hosts_label",
-      placeholderKey: "settings.embed_hosts_placeholder",
       submitLabelKey: "settings.save_embed_hosts",
       titleKey: "settings.embed_hosts",
     },
-    inputType: "text",
-    kind: "text",
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.embed_hosts_label"),
+      name: "embedHosts",
+      placeholder: t("settings.embed_hosts_placeholder"),
+      type: "text" as const,
+    }),
     routeLabel: "Embed host restrictions",
   }),
   singleFieldForm("bookingFee", {
     copy: {
       descriptionKey: "settings.booking_fee_hint",
-      labelKey: "settings.booking_fee_label",
       submitLabelKey: "settings.save_booking_fee",
       titleKey: "settings.booking_fee",
     },
-    inputType: "number",
-    kind: "text",
-    max: 10,
-    min: 0,
-    required: true,
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.booking_fee_label"),
+      max: 10,
+      min: 0,
+      name: "bookingFee",
+      required: true as const,
+      requiredMessage: t("error.booking_fee_range"),
+      step: "0.1",
+      type: "number" as const,
+    }),
     routeLabel: "Order fee",
-    step: "0.1",
   }),
-  definition({
-    copy: {
-      descriptionHtml: true,
-      descriptionKey: "settings.column_order.listing_desc",
-      footerText: () => availableTags(configurableTableLayouts.listing),
-      labelKey: "settings.column_order.label",
-      placeholderText: () => configurableTableLayouts.listing.defaultTemplate,
-      submitLabelKey: "settings.column_order.listing_submit",
-      titleKey: "settings.column_order.listing_title",
-    },
-    fieldName: "columnOrder",
-    inputType: "text",
-    kind: "text",
-    name: "listingColumnOrder",
-    routeLabel: "Listing column order",
-    stateField: "listingColumnOrder",
-    valueFallback: "placeholder",
-  }),
-  definition({
-    copy: {
-      descriptionHtml: true,
-      descriptionKey: "settings.column_order.attendee_desc",
-      footerText: () => availableTags(configurableTableLayouts.attendee),
-      labelKey: "settings.column_order.label",
-      placeholderText: () => configurableTableLayouts.attendee.defaultTemplate,
-      submitLabelKey: "settings.column_order.attendee_submit",
-      titleKey: "settings.column_order.attendee_title",
-    },
-    fieldName: "columnOrder",
-    inputType: "text",
-    kind: "text",
-    name: "attendeeColumnOrder",
-    routeLabel: "Attendee column order",
-    stateField: "attendeeColumnOrder",
-    valueFallback: "placeholder",
-  }),
+  columnOrderForm("listingColumnOrder", "listing", "Listing column order"),
+  columnOrderForm("attendeeColumnOrder", "attendee", "Attendee column order"),
   singleFieldForm("customCss", {
     copy: {
       descriptionKey: "settings.advanced.custom_css_hint",
-      labelKey: "settings.advanced.custom_css_label",
-      placeholderKey: "settings.advanced.custom_css_placeholder",
       submitLabelKey: "settings.advanced.save_custom_css",
       titleKey: "settings.advanced.custom_css",
     },
-    kind: "textarea",
+    field: () => ({
+      label: t("settings.advanced.custom_css_label"),
+      name: "customCss",
+      placeholder: t("settings.advanced.custom_css_placeholder"),
+      type: "textarea" as const,
+    }),
     routeLabel: "Custom CSS",
   }),
   singleFieldForm("showPublicApi", {
@@ -291,7 +318,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionKey: "settings.advanced.public_api_hint",
       titleKey: "settings.advanced.public_api",
     },
-    kind: "boolean",
+    field: booleanField("showPublicApi"),
     routeLabel: "Public API",
   }),
   definition({
@@ -332,8 +359,8 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionKey: "settings.advanced.external_order_hint",
       titleKey: "settings.advanced.external_order",
     },
-    fieldName: "externalOrderEnabled",
-    kind: "boolean",
+    field: booleanField("externalOrderEnabled"),
+    kind: "single",
     name: "externalOrder",
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",

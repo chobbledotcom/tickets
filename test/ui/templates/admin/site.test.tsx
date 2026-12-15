@@ -108,6 +108,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assert(!off.includes('action="/admin/site/order"'));
     const toggle = inputNamed(off, "orderEnabled");
     expectIncludesAll(toggle, ['type="checkbox"', 'value="true"']);
+    assert(!toggle.includes("checked"));
     // The box and its label stay one space apart, not glued.
     expect(off).toMatch(/name="orderEnabled"[^>]*>\s+Enable order page/);
     assertStringIncludes(off, 'class="prose"');
@@ -116,6 +117,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
       enabled: true,
       listingCount: 2,
     });
+    assertStringIncludes(inputNamed(on, "orderEnabled"), "checked");
     expectIncludesAll(on, [
       'action="/admin/site/order"',
       'action="/admin/site/order/toggle"',

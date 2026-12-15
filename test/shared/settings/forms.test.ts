@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { t } from "#i18n";
 import {
   settingsEndpointReturnPath,
   settingsFormTarget,
@@ -27,17 +28,18 @@ type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 const single = (
   name: FormName,
   returnPath: string,
-  kind: "boolean" | "text" | "textarea",
+  fieldType: "checkbox" | "email" | "number" | "text" | "textarea",
   action: string,
   formId: string,
   fieldName: string,
   routeLabel: string,
-  stateField: string,
+  stateField = fieldName,
 ) => ({
   action,
   fieldName,
+  fieldType,
   formId,
-  kind,
+  kind: "single" as const,
   name,
   returnPath,
   routeLabel,
@@ -63,45 +65,41 @@ const multi = (
 });
 
 /* jscpd:ignore-start -- static data, not code */
-const EXPECTED_FORM_ROWS: readonly (
-  | Parameters<typeof single>
-  | Parameters<typeof multi>
-)[] = [
-  [
+const EXPECTED_FORM_ROWS = [
+  multi(
     "tax",
     "/admin/settings/payment",
     "/admin/settings/tax",
     "settings-tax",
     ["taxMode", "taxRate", "expectedTax"],
     "Tax",
-  ],
-  [
+  ),
+  single(
     "businessEmail",
     "/admin/settings/emails",
-    "text",
+    "email",
     "/admin/settings/business-email",
     "settings-business-email",
     "businessEmail",
     "Business email",
-    "businessEmail",
-  ],
-  [
+  ),
+  multi(
     "theme",
     "/admin/settings/appearance",
     "/admin/settings/theme",
     "settings-theme",
     ["theme", "underlineLinks"],
     "Site theme",
-  ],
-  [
+  ),
+  multi(
     "calendarFeeds",
     "/admin/settings/advanced",
     "/admin/settings/calendar-feeds",
     "settings-calendar-feeds",
     ["calendarFeedsEnabled", "calendarFeedsGroupBy"],
     "Calendar feeds",
-  ],
-  [
+  ),
+  single(
     "terms",
     "/admin/settings/terms",
     "textarea",
@@ -109,9 +107,8 @@ const EXPECTED_FORM_ROWS: readonly (
     "settings-terms",
     "termsAndConditions",
     "Terms",
-    "termsAndConditions",
-  ],
-  [
+  ),
+  single(
     "siteFooter",
     "/admin/settings/appearance",
     "textarea",
@@ -119,17 +116,16 @@ const EXPECTED_FORM_ROWS: readonly (
     "settings-site-footer",
     "siteFooter",
     "Site footer",
-    "siteFooter",
-  ],
-  [
+  ),
+  multi(
     "promoteChobbleTickets",
     "/admin/settings/promote-chobble-tickets",
     "/admin/settings/promote-chobble-tickets",
     "settings-promote-chobble-tickets",
     ["chobbleCreditOnSite", "chobbleCreditInEmails"],
     "Promote Chobble Tickets",
-  ],
-  [
+  ),
+  single(
     "embedHosts",
     "/admin/settings/embeds",
     "text",
@@ -137,19 +133,17 @@ const EXPECTED_FORM_ROWS: readonly (
     "settings-embed-hosts",
     "embedHosts",
     "Embed host restrictions",
-    "embedHosts",
-  ],
-  [
+  ),
+  single(
     "bookingFee",
     "/admin/settings/payment",
-    "text",
+    "number",
     "/admin/settings/booking-fee",
     "settings-booking-fee",
     "bookingFee",
     "Order fee",
-    "bookingFee",
-  ],
-  [
+  ),
+  single(
     "listingColumnOrder",
     "/admin/settings/advanced",
     "text",
@@ -158,8 +152,8 @@ const EXPECTED_FORM_ROWS: readonly (
     "columnOrder",
     "Listing column order",
     "listingColumnOrder",
-  ],
-  [
+  ),
+  single(
     "attendeeColumnOrder",
     "/admin/settings/advanced",
     "text",
@@ -168,8 +162,8 @@ const EXPECTED_FORM_ROWS: readonly (
     "columnOrder",
     "Attendee column order",
     "attendeeColumnOrder",
-  ],
-  [
+  ),
+  single(
     "customCss",
     "/admin/settings/appearance",
     "textarea",
@@ -177,45 +171,42 @@ const EXPECTED_FORM_ROWS: readonly (
     "settings-custom-css",
     "customCss",
     "Custom CSS",
-    "customCss",
-  ],
-  [
+  ),
+  single(
     "showPublicApi",
     "/admin/settings/advanced",
-    "boolean",
+    "checkbox",
     "/admin/settings/show-public-api",
     "settings-show-public-api",
     "showPublicApi",
     "Public API",
-    "showPublicApi",
-  ],
-  [
+  ),
+  multi(
     "addressLookup",
     "/admin/settings/advanced",
     "/admin/settings/address-lookup",
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
     "Address lookup settings",
-  ],
-  [
+  ),
+  single(
     "externalOrder",
     "/admin/settings/embeds",
-    "boolean",
+    "checkbox",
     "/admin/settings/external-order",
     "settings-external-order",
     "externalOrderEnabled",
     "External order buttons",
-    "externalOrderEnabled",
-  ],
-  [
+  ),
+  multi(
     "warehouse",
     "/admin/settings/warehouse",
     "/admin/settings/warehouse",
     "settings-warehouse",
     ["warehouseReservedReady"],
     "Warehouse settings",
-  ],
-  [
+  ),
+  multi(
     "googleWallet",
     "/admin/settings/advanced",
     "/admin/settings/google-wallet",
@@ -226,8 +217,8 @@ const EXPECTED_FORM_ROWS: readonly (
       "googleWalletServiceAccountKey",
     ],
     "Google Wallet",
-  ],
-  [
+  ),
+  multi(
     "appleWallet",
     "/admin/settings/advanced",
     "/admin/settings/apple-wallet",
@@ -240,8 +231,8 @@ const EXPECTED_FORM_ROWS: readonly (
       "appleWalletWwdrCert",
     ],
     "Apple Wallet",
-  ],
-  [
+  ),
+  multi(
     "smsGateway",
     "/admin/settings/advanced",
     "/admin/settings/sms-gateway",
@@ -254,11 +245,10 @@ const EXPECTED_FORM_ROWS: readonly (
       "smsGatewayWebhookSecret",
     ],
     "SMS gateway settings",
-  ],
+  ),
 ];
 /* jscpd:ignore-end */
 
-/** Where a definition posts, and the return path and form id its endpoint gives. */
 const endpointRow = (definition: SettingsFormDefinition) => {
   const { action, id } = settingsFormTarget(definition.name);
   return {
@@ -268,140 +258,131 @@ const endpointRow = (definition: SettingsFormDefinition) => {
   };
 };
 
-/** The definition reduced to the same identity shape the tables above use. */
-const definitionRow = (definition: SettingsFormDefinition) =>
-  definition.kind === "fields"
-    ? {
-        ...endpointRow(definition),
-        fieldNames: definition.fields.map((field) => field.fieldName),
-        kind: definition.kind,
-        name: definition.name,
-        routeLabel: definition.routeLabel,
-      }
-    : {
-        ...endpointRow(definition),
-        fieldName: definition.fieldName,
-        kind: definition.kind,
-        name: definition.name,
-        routeLabel: definition.routeLabel,
-        stateField: definition.stateField,
-      };
+const definitionRow = (definition: SettingsFormDefinition) => {
+  if (definition.kind === "fields") {
+    return {
+      ...endpointRow(definition),
+      fieldNames: definition.fields.map((field) => field.fieldName),
+      kind: definition.kind,
+      name: definition.name,
+      routeLabel: definition.routeLabel,
+    };
+  }
+  const field = definition.field();
+  return {
+    ...endpointRow(definition),
+    fieldName: field.name,
+    fieldType: field.type,
+    kind: definition.kind,
+    name: definition.name,
+    routeLabel: definition.routeLabel,
+    stateField: definition.stateField,
+  };
+};
 
-const values = (field: "name" | "action" | "formId"): string[] =>
-  SETTINGS_FORM_DEFINITIONS.map((definition) =>
-    String(definitionRow(definition)[field]),
-  );
-
-/** The catalog keys named by one field spec's own copy properties. */
-const specOwnCopyKeys = (spec: object): string[] =>
-  ["labelKey", "hintKey", "placeholderKey"].flatMap((property) => {
-    const value = (spec as Record<string, unknown>)[property];
-    return typeof value === "string" ? [value] : [];
-  });
-
-/** The catalog keys of a spec's fixed options. Built-at-render options carry
- * final labels, not catalog keys, so they contribute nothing. */
-const specOptionCopyKeys = (spec: object): string[] =>
-  "options" in spec && Array.isArray((spec as { options: unknown }).options)
-    ? (spec as { options: { labelKey: string }[] }).options.map(
-        (option) => option.labelKey,
-      )
-    : [];
-
-/** Every catalog key a field spec reads. */
 const specCopyKeys = (definition: SettingsFormDefinition): string[] =>
   definition.kind === "fields"
     ? definition.fields.flatMap((spec) => [
-        ...specOwnCopyKeys(spec),
-        ...specOptionCopyKeys(spec),
+        ...["labelKey", "hintKey", "placeholderKey", "invalidKey"].flatMap(
+          (property) => {
+            const value = (spec as Record<string, unknown>)[property];
+            return typeof value === "string" ? [value] : [];
+          },
+        ),
+        ...("options" in spec && Array.isArray(spec.options)
+          ? spec.options.map((option) => option.labelKey)
+          : []),
       ])
     : [];
 
-const copyKeysFor = (definition: SettingsFormDefinition): (string | null)[] => [
-  definition.copy.descriptionKey,
-  "footerKey" in definition.copy ? definition.copy.footerKey : null,
-  "labelKey" in definition.copy ? definition.copy.labelKey : null,
-  "placeholderKey" in definition.copy ? definition.copy.placeholderKey : null,
-  "submitLabelKey" in definition.copy ? definition.copy.submitLabelKey : null,
-  definition.copy.titleKey,
-  ...specCopyKeys(definition),
-];
-
 const copyKeys = (): string[] =>
   SETTINGS_FORM_DEFINITIONS.flatMap((definition) =>
-    copyKeysFor(definition).filter((key): key is string => key !== null),
+    [
+      definition.copy.descriptionKey,
+      "footerKey" in definition.copy ? definition.copy.footerKey : null,
+      "submitLabelKey" in definition.copy
+        ? definition.copy.submitLabelKey
+        : null,
+      definition.copy.titleKey,
+      ...specCopyKeys(definition),
+    ].filter((key): key is string => key !== null),
   );
 
 describe("settings form schema", () => {
-  it("declares the generated settings forms", () => {
-    const rows = EXPECTED_FORM_ROWS.map((row) =>
-      row.length === 6 ? multi(...row) : single(...row),
-    );
-    expect(SETTINGS_FORM_DEFINITIONS.map(definitionRow)).toEqual(rows);
+  it("declares the generated settings forms, index, and unique ids", () => {
+    const rows = SETTINGS_FORM_DEFINITIONS.map(definitionRow);
+    expect(rows).toEqual(EXPECTED_FORM_ROWS);
+    expect(Object.keys(SETTINGS_FORMS)).toEqual(rows.map((row) => row.name));
+    for (const key of ["name", "action", "formId"] as const) {
+      expect(new Set(rows.map((row) => row[key])).size).toBe(rows.length);
+    }
+    for (const definition of SETTINGS_FORM_DEFINITIONS) {
+      if (definition.kind !== "fields") continue;
+      const names = definition.fields.map((field) => field.fieldName);
+      expect(new Set(names).size).toBe(names.length);
+    }
+    const messages = en as Record<string, string>;
+    expect(copyKeys().filter((key) => !(key in messages))).toEqual([]);
   });
 
-  it("gives every field of a multi-field form its state field", () => {
-    expect(
-      SETTINGS_FORMS.theme.fields.map((field) => field.stateField),
-    ).toEqual(["theme", "underlineLinks"]);
-    expect(
-      SETTINGS_FORMS.calendarFeeds.fields.map((field) => field.stateField),
-    ).toEqual(["calendarFeedsEnabled", "calendarFeedsGroupBy"]);
-    expect(
-      SETTINGS_FORMS.addressLookup.fields.map((field) =>
-        "stateField" in field ? field.stateField : field.configuredStateField,
-      ),
-    ).toEqual(["addressLookupProvider", "addressLookupApiKeyConfigured"]);
-  });
+  it("declares state fields, options, patterns, and classes on multi-field forms", () => {
+    for (const [form, expectedState] of [
+      [SETTINGS_FORMS.tax, ["taxMode", "taxRate", "expectedTax"]],
+      [SETTINGS_FORMS.theme, ["theme", "underlineLinks"]],
+      [
+        SETTINGS_FORMS.calendarFeeds,
+        ["calendarFeedsEnabled", "calendarFeedsGroupBy"],
+      ],
+      [
+        SETTINGS_FORMS.promoteChobbleTickets,
+        ["chobbleCreditOnSite", "chobbleCreditInEmails"],
+      ],
+      [
+        SETTINGS_FORMS.addressLookup,
+        ["addressLookupProvider", "addressLookupApiKeyConfigured"],
+      ],
+      [SETTINGS_FORMS.warehouse, ["warehouseReservedReady"]],
+    ] as const) {
+      expect(
+        form.fields.map((field) =>
+          "stateField" in field ? field.stateField : field.configuredStateField,
+        ),
+      ).toEqual(expectedState);
+    }
 
-  it("offers the theme as light or dark, on checkboxes", () => {
-    const [theme, links] = SETTINGS_FORMS.theme.fields;
-
-    expect(theme.options.map((option) => option.value)).toEqual([
+    expect(SETTINGS_FORMS.tax.fields[0].options.map((o) => o.value)).toEqual([
+      "none",
+      "add_to_total",
+      "calculate_from_total",
+    ]);
+    expect(SETTINGS_FORMS.tax.fields[1].pattern).toBe("[0-9]+([.][0-9]{1,2})?");
+    expect(SETTINGS_FORMS.theme.fields[0].options.map((o) => o.value)).toEqual([
       "light",
       "dark",
     ]);
-    expect(links.kind).toBe("checkbox");
-    expect(links.labelClass).toBe("checkbox");
-  });
-
-  it("groups the calendar feeds by attendees or listings", () => {
-    const groupBy = SETTINGS_FORMS.calendarFeeds.fields[1];
-
-    expect(groupBy.options.map((option) => option.value)).toEqual([
-      "attendees",
-      "listings",
-    ]);
-  });
-
-  it("puts no provider ahead of the address lookup providers", () => {
-    const provider = SETTINGS_FORMS.addressLookup.fields[0];
-    const options = provider.options();
-
-    expect(options[0]).toEqual({
+    expect(SETTINGS_FORMS.theme.fields[1]).toMatchObject({
+      kind: "checkbox",
+      labelClass: "checkbox",
+    });
+    expect(
+      SETTINGS_FORMS.calendarFeeds.fields[1].options.map((o) => o.value),
+    ).toEqual(["attendees", "listings"]);
+    const providerOptions = SETTINGS_FORMS.addressLookup.fields[0].options();
+    expect(providerOptions[0]).toEqual({
       label: en["address_lookup.settings.provider_none"],
       value: "none",
     });
-    expect(options.slice(1).length).toBeGreaterThan(0);
-  });
+    expect(providerOptions.length).toBeGreaterThan(1);
 
-  it("bounds the booking fee between 0 and 10 in steps of 0.1", () => {
-    // The bounds are numbers: the POST guard reads them off the field schema.
-    expect(SETTINGS_FORMS.bookingFee.max).toBe(10);
-    expect(SETTINGS_FORMS.bookingFee.min).toBe(0);
-    expect(SETTINGS_FORMS.bookingFee.step).toBe("0.1");
-  });
-
-  it("answers a field's browser limits from its declaration", () => {
-    expect(
-      settingsFormFieldAttributes("businessEmail", "businessEmail"),
-    ).toEqual({ maxlength: 250, name: "businessEmail" });
-    expect(() =>
-      settingsFormFieldAttributes("businessEmail", "not_a_field"),
-    ).toThrow("Settings field does not exist: not_a_field");
-  });
-
-  it("names the host-config state each wallet form reads", () => {
+    for (const form of [
+      SETTINGS_FORMS.promoteChobbleTickets,
+      SETTINGS_FORMS.warehouse,
+    ]) {
+      expect(form.fieldsClass).toBe("checkboxes");
+      for (const field of form.fields) {
+        expect(field.labelClass).toBe("checkbox");
+      }
+    }
     expect(SETTINGS_FORMS.appleWallet.hostOverride).toEqual({
       configuredStateField: "appleWalletConfigured",
       labelStateField: "hostAppleWalletLabel",
@@ -412,42 +393,86 @@ describe("settings form schema", () => {
     });
   });
 
-  it("spells out the tags a column order can use", () => {
-    const note = SETTINGS_FORMS.listingColumnOrder.copy.footerText();
-
-    expect(note).toBe(
-      `${en["settings.column_order.available"]} ${configurableTableLayouts.listing.keys
-        .map((key) => `{{${key}}}`)
-        .join(", ")}`,
-    );
-  });
-
-  it("indexes forms by name", () => {
-    expect(Object.keys(SETTINGS_FORMS)).toEqual(
-      EXPECTED_FORM_ROWS.map(([name]) => name),
-    );
-  });
-
-  // Field names are deliberately not unique across forms: two forms may post
-  // the same field name to different actions (e.g. both column-order forms
-  // post "columnOrder").
-  it("uses unique names, actions, and form ids", () => {
-    for (const field of ["name", "action", "formId"] as const) {
-      const all = values(field);
-      expect(new Set(all).size).toBe(all.length);
+  it("declares every single-field form's #shared/forms field and browser limits", () => {
+    expect(SETTINGS_FORMS.businessEmail.field()).toEqual({
+      autocomplete: "off",
+      label: en["settings.business_email"],
+      name: "businessEmail",
+      placeholder: en["settings.business_email_placeholder"],
+      type: "email",
+    });
+    expect(SETTINGS_FORMS.terms.field()).toEqual({
+      label: en["settings.terms"],
+      markdown: true,
+      name: "termsAndConditions",
+      placeholder: en["settings.terms_placeholder"],
+      type: "textarea",
+    });
+    expect(SETTINGS_FORMS.siteFooter.field()).toEqual({
+      label: en["settings.site_footer"],
+      markdown: true,
+      name: "siteFooter",
+      type: "textarea",
+    });
+    expect(SETTINGS_FORMS.embedHosts.field()).toEqual({
+      autocomplete: "off",
+      label: en["settings.embed_hosts_label"],
+      name: "embedHosts",
+      placeholder: en["settings.embed_hosts_placeholder"],
+      type: "text",
+    });
+    expect(SETTINGS_FORMS.bookingFee.field()).toEqual({
+      autocomplete: "off",
+      label: en["settings.booking_fee_label"],
+      max: 10,
+      min: 0,
+      name: "bookingFee",
+      required: true,
+      requiredMessage: en["error.booking_fee_range"],
+      step: "0.1",
+      type: "number",
+    });
+    expect(SETTINGS_FORMS.customCss.field()).toEqual({
+      label: en["settings.advanced.custom_css_label"],
+      name: "customCss",
+      placeholder: t("settings.advanced.custom_css_placeholder"),
+      type: "textarea",
+    });
+    expect(SETTINGS_FORMS.showPublicApi.field()).toEqual({
+      label: en["common.enabled"],
+      labelClass: "checkbox",
+      name: "showPublicApi",
+      type: "checkbox",
+    });
+    expect(SETTINGS_FORMS.externalOrder.field()).toEqual({
+      label: en["common.enabled"],
+      labelClass: "checkbox",
+      name: "externalOrderEnabled",
+      type: "checkbox",
+    });
+    for (const [form, layout] of [
+      [SETTINGS_FORMS.listingColumnOrder, configurableTableLayouts.listing],
+      [SETTINGS_FORMS.attendeeColumnOrder, configurableTableLayouts.attendee],
+    ] as const) {
+      expect(form.field()).toEqual({
+        autocomplete: "off",
+        defaultValue: layout.defaultTemplate,
+        label: en["settings.column_order.label"],
+        name: "columnOrder",
+        placeholder: layout.defaultTemplate,
+        type: "text",
+      });
+      expect(form.copy.footerText?.()).toBe(
+        `${en["settings.column_order.available"]} ${layout.keys
+          .map((key) => `{{${key}}}`)
+          .join(", ")}`,
+      );
     }
-  });
-
-  it("uses unique field names within each multi-field form", () => {
-    for (const definition of SETTINGS_FORM_DEFINITIONS) {
-      if (definition.kind !== "fields") continue;
-      const names = definition.fields.map((field) => field.fieldName);
-      expect(new Set(names).size).toBe(names.length);
-    }
-  });
-
-  it("points every copy key at an existing locale string", () => {
-    const messages = en as Record<string, string>;
-    expect(copyKeys().filter((key) => !(key in messages))).toEqual([]);
+    expect(
+      settingsFormFieldAttributes("businessEmail", "businessEmail"),
+    ).toEqual({ maxlength: 250, name: "businessEmail" });
+    expect(() =>
+      settingsFormFieldAttributes("businessEmail", "not_a_field"),
+    ).toThrow("Settings field does not exist: not_a_field");
   });
 });

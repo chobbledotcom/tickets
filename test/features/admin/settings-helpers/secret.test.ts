@@ -4,7 +4,6 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import {
   type ErrorPageFn,
-  processSecretField,
   saveSecret,
   secretFieldHandler,
 } from "#routes/admin/settings/helpers.ts";
@@ -13,7 +12,6 @@ import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
 import {
-  formFrom,
   lastLogMessage,
   makeMockErrorPage,
   runHandler,
@@ -33,39 +31,6 @@ const makeSecret = (
   });
   return { handler, saveFn };
 };
-
-describe("processSecretField", () => {
-  it("returns 'unchanged' for the mask sentinel", () => {
-    expect(processSecretField(formFrom({ key: MASK_SENTINEL }), "key")).toEqual(
-      { action: "unchanged" },
-    );
-  });
-
-  it("returns 'cleared' for empty string", () => {
-    expect(processSecretField(formFrom({ key: "" }), "key")).toEqual({
-      action: "cleared",
-    });
-  });
-
-  it("returns 'cleared' for whitespace-only string", () => {
-    // getString trims, so "   " becomes "" which is falsy → cleared
-    expect(processSecretField(formFrom({ key: "   " }), "key")).toEqual({
-      action: "cleared",
-    });
-  });
-
-  it("returns 'cleared' when field is absent from form", () => {
-    expect(processSecretField(formFrom({}), "key")).toEqual({
-      action: "cleared",
-    });
-  });
-
-  it("returns 'provided' with trimmed value for a non-empty non-sentinel string", () => {
-    expect(
-      processSecretField(formFrom({ key: "  sk_test_123  " }), "key"),
-    ).toEqual({ action: "provided", value: "sk_test_123" });
-  });
-});
 
 describe("saveSecret", () => {
   const updateSpy = () => mockFn((_value: string) => Promise.resolve());

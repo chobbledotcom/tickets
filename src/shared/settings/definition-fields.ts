@@ -1,74 +1,133 @@
 // effects: pure
 /**
- * The length guard's view of a settings form definition: the boxes it posts
- * free text through, with the limits its rendered inputs carry.
+ * The `#shared/forms` field list for a settings form definition. Single-field
+ * forms declare their field directly. Multi-field forms translate each
+ * declared field spec here.
  */
 
 import { t } from "#i18n";
-import type { Field } from "#shared/forms/field.ts";
+import {
+  type ChoiceOptions,
+  definedProperties,
+  type Field,
+  requireChoiceOptions,
+} from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type {
   FieldSpec,
+  RadiosFieldSpec,
+  SelectFieldSpec,
   SettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 
-/** The boxes one field spec posts free text through. Choices, flags, and
- *  hidden values post no free text. */
-const specFields = (spec: FieldSpec): Field[] => {
+const strictChoice = (invalidKey: string) => {
+  const message = t(invalidKey);
+  return {
+    invalidMessage: message,
+    required: true as const,
+    requiredMessage: message,
+  };
+};
+
+const choiceFieldOptions = (
+  name: string,
+  options: RadiosFieldSpec["options"] | SelectFieldSpec["options"],
+): ChoiceOptions =>
+  requireChoiceOptions(
+    name,
+    typeof options === "function"
+      ? options()
+      : options.map((option) => ({
+          label: t(option.labelKey),
+          value: option.value,
+        })),
+  );
+
+const labeledSpec = (spec: Extract<FieldSpec, { labelKey: string }>) => ({
+  label: t(spec.labelKey),
+  name: spec.fieldName,
+});
+
+const selectField = (spec: SelectFieldSpec): Field => {
+  const base = {
+    ...labeledSpec(spec),
+    options: choiceFieldOptions(spec.fieldName, spec.options),
+    type: "select" as const,
+  };
+  return spec.invalidKey === undefined
+    ? { ...base, allowUnknown: true }
+    : { ...base, ...strictChoice(spec.invalidKey) };
+};
+
+const specField = (spec: FieldSpec): Field => {
   switch (spec.kind) {
     case "input":
-      return [
-        { label: t(spec.labelKey), name: spec.fieldName, type: spec.inputType },
-      ];
+      return {
+        ...labeledSpec(spec),
+        autocomplete: "off",
+        ...definedProperties({
+          placeholder:
+            spec.placeholderKey === undefined
+              ? spec.placeholder
+              : t(spec.placeholderKey),
+        }),
+        type: spec.inputType,
+      };
+    case "numericText":
+      return {
+        ...labeledSpec(spec),
+        autocomplete: "off",
+        inputmode: "decimal",
+        pattern: spec.pattern,
+        raw: true,
+        type: "text",
+      };
     case "passphrase":
     case "secret":
-      return [
-        {
-          label: t(spec.labelKey),
-          maxlength: spec.maxlength,
-          name: spec.fieldName,
-          type: "password",
-        },
-      ];
+      return {
+        ...labeledSpec(spec),
+        autocomplete: "off",
+        maxlength: spec.maxlength,
+        placeholder: t(spec.placeholderKey),
+        secret: true,
+        type: "password",
+      };
     case "secretTextarea":
-      return [
-        {
-          label: t(spec.labelKey),
-          maxlength: MAX_TEXTAREA_LENGTH,
-          name: spec.fieldName,
-          type: "textarea",
-        },
-      ];
+      return {
+        ...labeledSpec(spec),
+        maxlength: MAX_TEXTAREA_LENGTH,
+        placeholder: spec.placeholder,
+        rows: 4,
+        secret: true,
+        type: "textarea",
+      };
     case "checkbox":
+      return {
+        ...labeledSpec(spec),
+        ...definedProperties({
+          hint: spec.hintKey === undefined ? undefined : t(spec.hintKey),
+          labelClass: spec.labelClass,
+        }),
+        type: "checkbox",
+      };
     case "hidden":
-    case "numericText":
+      return { label: "", name: spec.fieldName, type: "hidden" };
     case "radios":
+      return {
+        ...strictChoice(spec.invalidKey),
+        label: "",
+        name: spec.fieldName,
+        options: choiceFieldOptions(spec.fieldName, spec.options),
+        type: "radio",
+      };
     case "select":
-      return [];
+      return selectField(spec);
   }
 };
 
 export const settingsDefinitionFields = (
   definition: SettingsFormConfig,
-): readonly Field[] => {
-  if (definition.kind === "boolean") return [];
-  if (definition.kind === "fields")
-    return definition.fields.flatMap(specFields);
-  const base = {
-    label: t(definition.copy.labelKey),
-    name: definition.fieldName,
-  };
-  if (definition.kind === "textarea") {
-    return [{ ...base, type: "textarea" }];
-  }
-  return [
-    {
-      ...base,
-      type: definition.inputType,
-      // The declared bounds travel with the field so the POST guard and the
-      // rendered input read one declaration.
-      ...(definition.min !== undefined && { min: definition.min }),
-      ...(definition.max !== undefined && { max: definition.max }),
-    },
-  ];
-};
+): readonly Field[] =>
+  definition.kind === "single"
+    ? [definition.field()]
+    : definition.fields.map(specField);

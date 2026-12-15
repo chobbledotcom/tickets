@@ -14,6 +14,14 @@ export const DATETIME_PARTIAL_ERROR =
 export const readSubmittedMarkdown = (form: FormParams, name: string): string =>
   markdownSource(form.get(name) ?? "");
 
+/** Read one text-like box as a string: Markdown keeps indentation, `raw`
+ *  keeps whitespace verbatim, and everything else trims. */
+export const readSubmittedText = (form: FormParams, field: Field): string => {
+  if (field.markdown) return readSubmittedMarkdown(form, field.name);
+  if (field.raw) return form.get(field.name) ?? "";
+  return form.getString(field.name);
+};
+
 /** Read one field from submitted form data using the field's input shape.
  *  A date-typed field is cleaned at this boundary: trimmed and validated as
  *  a real calendar day. An unusable date passes through raw, so the field's
@@ -33,7 +41,5 @@ export const readSubmittedFieldValue = (
     // through raw, so the field's own validate hook reports its message.
     return parseDateString(raw) ?? raw;
   }
-  // Markdown reads indentation, so the box keeps it.
-  if (field.markdown) return readSubmittedMarkdown(form, field.name);
-  return form.getString(field.name);
+  return readSubmittedText(form, field);
 };

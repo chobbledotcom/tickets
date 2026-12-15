@@ -8,7 +8,6 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
-import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderedFieldsSaveForm } from "#templates/components/admin-save-forms.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -77,7 +76,12 @@ export const sitePageToggle = (
       submitLabel={t("common.save")}
     >
       {intro}
-      <SettingsCheckbox checked={enabled} label={t(labelKey)} name={field} />
+      <Raw
+        html={renderField(
+          { label: t(labelKey), name: field, type: "checkbox" },
+          enabled ? "true" : undefined,
+        )}
+      />
     </AdminSaveForm>
   );
 };

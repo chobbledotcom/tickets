@@ -13,10 +13,8 @@ import type {
   SettingsFormSaver,
   SettingsFormValues,
 } from "#routes/admin/settings/form-handler.ts";
-import {
-  type SecretFieldResult,
-  saveSecret,
-} from "#routes/admin/settings/helpers.ts";
+import { saveSecret } from "#routes/admin/settings/helpers.ts";
+import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
 /** Does this submission leave no API key stored? */
