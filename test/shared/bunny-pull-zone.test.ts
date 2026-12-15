@@ -179,33 +179,89 @@ describeWithEnv(
 );
 
 describeWithEnv(
-  "updatePullZone",
+  "configurePullZoneCache",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    it("sends POST to pull zone with settings payload", async () => {
-      using fetchStub = stubFetch(new Response());
-      const result = await bunnyCdnApi.updatePullZone(99, {
-        DisableCookies: false,
-      });
-      expect(result.ok).toBe(true);
-      expect(String(fetchStub.calls[0]!.args[0])).toBe(
-        "https://api.bunny.net/pullzone/99",
-      );
-      const init = fetchStub.calls[0]!.args[1] as RequestInit;
-      expect(init.method).toBe("POST");
-      expect(new Headers(init.headers).get("content-type")).toBe(
-        "application/json",
-      );
-      const body = JSON.parse(init.body as string);
-      expect(body.DisableCookies).toBe(false);
+    const newZone = () => ({
+      AddHostHeader: false,
+      CacheControlMaxAgeOverride: 0,
+      CacheControlPublicMaxAgeOverride: -1,
+      CacheErrorResponses: false,
+      CacheKeyHeaders: null,
+      DisableCookies: true,
+      EdgeRules: [],
+      EdgeScriptExecutionPhase: 0,
+      EnableCacheSlice: false,
+      EnableHostnameVary: false,
+      EnableQueryStringOrdering: false,
+      EnableRequestCoalescing: false,
+      EnableSmartCache: true,
+      IgnoreQueryStrings: true,
+      QueryStringVaryParameters: [],
+      UseBackgroundUpdate: false,
+      UseStaleWhileOffline: false,
+      UseStaleWhileUpdating: false,
     });
 
-    it("returns error on API failure", async () => {
-      using _fetch = stubFetch(new Response("Server Error", { status: 500 }));
-      const result = await bunnyCdnApi.updatePullZone(99, {
-        DisableCookies: false,
+    it("installs the shared cache rules and pull zone settings", async () => {
+      using fetchStub = stubFetch(
+        new Response(JSON.stringify(newZone()), { status: 200 }),
+        ...Array.from({ length: 7 }, () => new Response(null, { status: 204 })),
+      );
+      const result = await bunnyCdnApi.configurePullZoneCache(99);
+      expect(result).toEqual({ ok: true });
+      const paths = fetchStub.calls.map(({ args }) => {
+        const init = args[1] as RequestInit;
+        return `${init.method ?? "GET"} ${new URL(String(args[0])).pathname}`;
       });
-      expectErrorResult(result, "Update pull zone failed");
+      expect(paths).toEqual([
+        "GET /pullzone/99",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99/edgerules/addOrUpdate",
+        "POST /pullzone/99",
+      ]);
+      const finalBody = JSON.parse(
+        String((fetchStub.calls.at(-1)!.args[1] as RequestInit).body),
+      );
+      expect(finalBody).toEqual({
+        AddHostHeader: true,
+        CacheControlMaxAgeOverride: -1,
+        CacheKeyHeaders:
+          "Accept-Language,Cookie,Authorization,Proxy-Authorization",
+        DisableCookies: false,
+        EnableHostnameVary: true,
+        EnableSmartCache: false,
+        IgnoreQueryStrings: false,
+      });
+    });
+
+    it("returns error on pull zone read failure", async () => {
+      using _fetch = stubFetch(new Response("Server Error", { status: 500 }));
+      const result = await bunnyCdnApi.configurePullZoneCache(99);
+      expectErrorResult(result, "Read cache rules failed");
+    });
+
+    it("returns error on rule write failure", async () => {
+      using _fetch = stubFetch(
+        new Response(JSON.stringify(newZone()), { status: 200 }),
+        new Response("Rule failed", { status: 500 }),
+      );
+      const result = await bunnyCdnApi.configurePullZoneCache(99);
+      expectErrorResult(result, "Save cache rule failed");
+    });
+
+    it("returns error on zone settings failure", async () => {
+      using _fetch = stubFetch(
+        new Response(JSON.stringify(newZone()), { status: 200 }),
+        ...Array.from({ length: 6 }, () => new Response(null, { status: 204 })),
+        new Response("Zone failed", { status: 500 }),
+      );
+      const result = await bunnyCdnApi.configurePullZoneCache(99);
+      expectErrorResult(result, "Configure pull zone failed");
     });
   },
 );

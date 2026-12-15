@@ -14,14 +14,10 @@ import {
   getCacheState,
   invalidateVersionProbe,
   resetCache,
-  setCacheState,
   settingsReadRefill,
 } from "#db/settings/cache.ts";
-import {
-  defaults,
-  type SettingsData,
-  setSnapshotField,
-} from "#db/settings/snapshot.ts";
+import { clearCacheState } from "#db/settings/cache-state.ts";
+import { resetSnapshot } from "#db/settings/snapshot.ts";
 import { recordSettingsLoaded } from "#db/settings-audit.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { unique } from "#fp";
@@ -58,10 +54,8 @@ export const loadKeys = async (keys: readonly string[]): Promise<void> => {
 /** Full invalidation — clears raw cache AND resets snapshot to defaults. */
 export const invalidateCache = (cause: CacheInvalidation = "manual"): void => {
   invalidateVersionProbe(cause);
-  setCacheState(null);
-  for (const key of Object.keys(defaults) as (keyof SettingsData)[]) {
-    setSnapshotField(key, defaults[key]);
-  }
+  clearCacheState();
+  resetSnapshot();
 };
 
 registerTableInvalidation(["settings"], invalidateCache);

@@ -10,7 +10,12 @@ import {
   bunnySend,
   reported,
 } from "#shared/bunny-api.ts";
+import {
+  applyPullZoneCachePolicy,
+  ZoneCacheSchema,
+} from "#shared/bunny-cache-policy.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
+import { errorResult, okResult } from "#shared/result.ts";
 import { toStableHostname } from "#shared/site-address.ts";
 
 const HOSTNAME_ALREADY_REGISTERED = "pullzone.hostname_already_registered";
@@ -160,12 +165,32 @@ export const validateCustomDomainImpl =
     return { ok: true };
   };
 
-/**
- * Update pull zone settings by ID.
- * Uses POST to /pullzone/{id} with a partial settings payload.
- */
-export const updatePullZoneImpl = (
+/** Configure a pull zone with the shared public-page cache policy. */
+export const configurePullZoneCacheImpl = async (
   pullZoneId: number,
-  settings: Record<string, unknown>,
-): Promise<BunnyApiResult> =>
-  pullZonePost(pullZoneId, undefined, settings, "Update pull zone");
+): Promise<BunnyApiResult> => {
+  const result = await applyPullZoneCachePolicy(
+    {
+      readZone: async () => {
+        const zone = await bunnyGetJson(
+          `/pullzone/${pullZoneId}`,
+          ZoneCacheSchema,
+          "Read cache rules",
+        );
+        return zone.ok ? okResult(zone.data) : errorResult(zone.error);
+      },
+      saveRule: (rule) =>
+        pullZonePost(
+          pullZoneId,
+          "edgerules/addOrUpdate",
+          rule,
+          "Save cache rule",
+        ),
+      updateZone: (settings) =>
+        pullZonePost(pullZoneId, undefined, settings, "Configure pull zone"),
+      zoneId: pullZoneId,
+    },
+    "apply",
+  );
+  return result.ok ? { ok: true } : { error: result.error, ok: false };
+};

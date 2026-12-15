@@ -7,6 +7,7 @@ import {
   previewApi,
   type ScriptId,
 } from "#scripts/preview/bunny-api.ts";
+import { expectedZoneSettings } from "#test/scripts/cache-settings.ts";
 import {
   apiAnswering,
   apiOn,
@@ -103,17 +104,37 @@ const CHECKS: Check[] = [
   },
   {
     expected: OK,
-    name: "allows cookies on a pull zone",
-    observe: (bunny) => [bunny.scripts.get(1)?.cookiesAllowed, bunny.calls[0]],
+    name: "installs privacy rules before it turns off Smart Cache on a zone with a fixed lifetime",
+    observe: (bunny) => [
+      bunny.scripts.get(1)?.cookiesAllowed,
+      bunny.writes().map((call) => call.path),
+      bunny.calls.at(-1)?.body,
+    ],
     observed: [
       true,
+      [
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001",
+      ],
       {
-        body: { DisableCookies: false },
-        method: "POST",
-        path: "/pullzone/1001",
+        AddHostHeader: true,
+        CacheControlMaxAgeOverride: -1,
+        CacheKeyHeaders: expectedZoneSettings.CacheKeyHeaders,
+        DisableCookies: false,
+        EnableHostnameVary: true,
+        EnableSmartCache: false,
+        IgnoreQueryStrings: false,
       },
     ],
-    run: (api) => api.allowCookies(zone(1001)),
+    options: {
+      cache: { CacheControlMaxAgeOverride: 3600, EnableSmartCache: true },
+    },
+    run: (api) => api.configureZone(zone(1001)),
     seed: withScript,
   },
   {
@@ -296,9 +317,9 @@ describe("previewApi", () => {
     });
   });
 
-  it("refuses to allow cookies on a pull zone that Bunny does not know", async () => {
-    expect(await apiOn(fakeBunny()).allowCookies(zone(9))).toEqual({
-      error: "Allow pull zone cookies failed (404): no pull zone",
+  it("refuses to configure a pull zone that Bunny does not know", async () => {
+    expect(await apiOn(fakeBunny()).configureZone(zone(9))).toEqual({
+      error: "Read cache rules failed (404): no pull zone",
       ok: false,
     });
   });

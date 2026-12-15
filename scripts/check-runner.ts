@@ -153,9 +153,6 @@ export const staleEntryLines = (
 /** One collector a whole-tree check reads its files through. */
 export type Collector = (root: string) => Promise<string[]>;
 
-/** One per-file rule a registry-free whole-tree check runs. */
-type FileRule = (file: string, content: string) => PerFileFinding[];
-
 /** One per-file rule that also reads the check's counts registry. */
 export type CountedFileRule = (
   file: string,
@@ -174,22 +171,6 @@ export const reportFound = (
     found,
     ...words,
   });
-
-/** Build a whole-tree check from one per-file rule over one collector. */
-export const perFileCheck =
-  (
-    collect: Collector,
-    rule: FileRule,
-    words: CheckWords,
-  ): ((roots: readonly string[], output: CheckOutput) => Promise<number>) =>
-  async (roots, output) =>
-    reportFound(
-      output,
-      await collectFromFiles(roots, collect, (file, content) =>
-        fileFindingLines(file, rule(file, content)),
-      ),
-      words,
-    );
 
 /**
  * Build a whole-tree check whose per-file rule reads a counts registry: the

@@ -8,6 +8,7 @@ import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
+import { CATALOG_DATE_FIELD } from "#shared/public-pages.ts";
 import {
   childCardState,
   type DailyDateFilter,
@@ -55,7 +56,7 @@ const loadPublicDateFilter = async (
   unavailableOnDate: ReadonlySet<number>;
 }> => {
   const requestedDate = parseIsoDateParam(
-    new URL(request.url).searchParams.get("date"),
+    new URL(request.url).searchParams.get(CATALOG_DATE_FIELD),
   );
   const dailyListings = listings.filter((e) => e.listingType === "daily");
   const unavailableOnDate =

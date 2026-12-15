@@ -57,7 +57,6 @@ const askForMoreWhenFull =
 const alwaysEnabled = (
   settingsKeys: readonly string[],
 ): MaintenanceTaskCheck => ({
-  enabled: () => true,
   maxDatabaseCalls: 0,
   maxExternalCalls: 0,
   settingsKeys,

@@ -9,6 +9,10 @@
  */
 
 import { getEnv } from "#shared/env.ts";
+import {
+  publicPageNow,
+  reachedPublicPageCutoff,
+} from "#shared/public-page-deadline.ts";
 import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 
 /** Parse positive integer warning days, or return defaultVal on bad input. */
@@ -29,9 +33,9 @@ const withCutoffMs =
     return cutoffMs === null ? false : predicate(cutoffMs);
   };
 
-/** Pure helper: is the site read-only based on a cutoff timestamp? */
+/** Whether the cutoff blocks sales at the given time. */
 export const isReadOnlyFromCutoff = (now: number, cutoff: string): boolean =>
-  withCutoffMs(cutoff)((cutoffMs) => now >= cutoffMs);
+  withCutoffMs(cutoff)((cutoffMs) => reachedPublicPageCutoff(now, cutoffMs));
 
 /** Pure helper: is the current time within the warning window before cutoff? */
 export const isInWarningWindow = (
@@ -62,7 +66,7 @@ export const invalidReadOnlyCutoffOrNull = (): string | null => {
 export const isReadOnly = (): boolean => {
   if (isUpdateInProgress()) return true;
   const cutoff = getEnv("READ_ONLY_FROM");
-  return cutoff ? isReadOnlyFromCutoff(Date.now(), cutoff) : false;
+  return cutoff ? isReadOnlyFromCutoff(publicPageNow(), cutoff) : false;
 };
 
 /** Check if the site shows a pre-expiry warning banner. */

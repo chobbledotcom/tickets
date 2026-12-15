@@ -30,13 +30,14 @@ import {
   attendeeStatuses,
   ensureDefaultAttendeeStatus,
 } from "#db/attendee-statuses.ts";
-import { executeScript, getDb, setDb } from "#db/client.ts";
+import { executeBatch, getDb, setDb } from "#db/client.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
 import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
 import { LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
+import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
-import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { lazyRef, once } from "#fp";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { createTestDbClient } from "#test-utils/db-client.ts";
@@ -127,11 +128,12 @@ const buildTestSchemaStatements = once(async (): Promise<SqlStatement[]> => {
   return [
     ...fullSchemaCreateStatements(),
     ...TRIGGERS.map((trigger) => trigger.sql),
-    sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('latest_db_update', ${sqlLiteral(LATEST_UPDATE)})`,
-    sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('db_schema_hash', ${sqlLiteral(SCHEMA_HASH)})`,
+    INSTALL_CONTENT_REVISION,
+    sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('latest_db_update', ${LATEST_UPDATE})`,
+    sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('db_schema_hash', ${SCHEMA_HASH})`,
     ...migrations.map(
       (migration) =>
-        sql`INSERT OR REPLACE INTO ${sqlName(SCHEMA_MIGRATIONS_TABLE)} (id, description, applied_at) VALUES (${sqlLiteral(migration.id)}, ${sqlLiteral(migration.description)}, '2026-01-01T00:00:00.000Z')`,
+        sql`INSERT OR REPLACE INTO ${sqlName(SCHEMA_MIGRATIONS_TABLE)} (id, description, applied_at) VALUES (${migration.id}, ${migration.description}, '2026-01-01T00:00:00.000Z')`,
     ),
   ];
 });
@@ -140,7 +142,7 @@ const buildTestSchemaStatements = once(async (): Promise<SqlStatement[]> => {
 const createGoldenDbAt = async (path: string): Promise<void> => {
   const client = await createTestDbClient(path);
   setDb(client);
-  await executeScript(await buildTestSchemaStatements());
+  await executeBatch(await buildTestSchemaStatements());
   await ensureDefaultAttendeeStatus();
   attendeeStatuses.invalidate();
   client.close();

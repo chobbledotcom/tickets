@@ -20,7 +20,12 @@ import {
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
-import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
+import {
+  hydrateListingLinks,
+  listingChildren,
+  listingIdsWithLinks,
+  listingParents,
+} from "#db/listing-parents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { partition, requiredMapValue, uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
@@ -229,6 +234,22 @@ const GATE_BLOCKS_SOLD_OUT_PARENTS: Record<GroupGate, boolean> = {
   served: false,
 };
 
+const blockedRegularMemberIds = async (
+  regularMembers: readonly ListingWithCount[],
+  gate: GroupGate,
+): Promise<ReadonlySet<number>> => {
+  if (regularMembers.length === 0) return NO_BLOCKED_MEMBERS;
+  if (GATE_BLOCKS_SOLD_OUT_PARENTS[gate]) {
+    const { childIds, soldOutParentIds } =
+      await classifyForDiscovery(regularMembers);
+    return new Set([...childIds, ...soldOutParentIds]);
+  }
+  const parentIds = await listingParents.getIdsByKeys(
+    regularMembers.map((member) => member.id),
+  );
+  return listingIdsWithLinks(parentIds);
+};
+
 /** Decide several groups from one shared member load and one classification of
  * all regular members. Package-specific trees share their database facts. The
  * gate picks the regular member rule. */
@@ -239,21 +260,14 @@ const decideGroupIds = async (
 ): Promise<ReadonlySet<number>> => {
   const [packages, regular] = groupKinds(groupList);
   const regularMembers = uniqueMembersFor(regular, membersByGroup);
-  const [classification, packageIds] = await Promise.all([
-    regularMembers.length > 0
-      ? classifyForDiscovery(regularMembers)
-      : Promise.resolve(null),
+  const [blockedIds, packageIds] = await Promise.all([
+    blockedRegularMemberIds(regularMembers, gate),
     bookablePackageIds(packages, membersByGroup),
   ]);
-  if (classification === null) return new Set(packageIds);
-  const blockedIds = GATE_BLOCKS_SOLD_OUT_PARENTS[gate]
-    ? classification.soldOutParentIds
-    : NO_BLOCKED_MEMBERS;
   const regularIds = regular
     .filter((group) =>
       membersOf(group, membersByGroup).some(
-        (member) =>
-          !classification.childIds.has(member.id) && !blockedIds.has(member.id),
+        (member) => !blockedIds.has(member.id),
       ),
     )
     .map((group) => group.id);

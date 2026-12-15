@@ -31,8 +31,10 @@ import { createRouter, defineRoutes } from "#routes/router.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { replacing } from "#shared/replacements.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ListingWithCount,
@@ -66,10 +68,7 @@ const formatRfc822 = (dateStr: string): string =>
 type FeedItem = CoreListingFields & {
   uid: string;
   location: string;
-  /** RSS pubDate source. Null for packages (groups carry no created stamp),
-   * which omit the optional pubDate element. */
-  created: string | null;
-};
+} & ({ created: string } | { created: null; members: ListingWithCount[] });
 
 const listingFeedItem = (listing: ListingWithCount): FeedItem => ({
   created: listing.created,
@@ -101,6 +100,7 @@ const loadFeedData = async (): Promise<FeedData> => {
       created: null,
       date: null,
       location: "",
+      members: loaded.members,
       ...publicGroupSummary(loaded),
       uid: `package-${loaded.group.id}`,
     }),
@@ -131,15 +131,19 @@ const itemScheduleLines = (item: {
     item.location ? `LOCATION:${escapeIcs(item.location)}` : null,
   ]);
 
-const buildVListing = (
-  item: FeedItem,
-  domain: string,
-  dtstamp: string,
-): string =>
+/** getListingsByGroupIds returns members newest first. A package has no
+ * RSS publication date, but its newest member supplies the calendar stamp. */
+const calendarStamp = (item: FeedItem): string => {
+  if (item.created !== null) return item.created;
+  const newest = itemAt(item.members, 0, "The package has no members.");
+  return newest.created;
+};
+
+const buildVListing = (item: FeedItem, domain: string): string =>
   [
     "BEGIN:VLISTING",
     `UID:${item.uid}@${domain}`,
-    `DTSTAMP:${dtstamp}`,
+    `DTSTAMP:${formatIcsDate(calendarStamp(item))}`,
     `SUMMARY:${escapeIcs(item.name)}`,
     `URL:https://${domain}/ticket/${item.slug}`,
     ...(item.description ? [`DESCRIPTION:${escapeIcs(item.description)}`] : []),
@@ -149,10 +153,7 @@ const buildVListing = (
 
 /** Build the full ICS calendar document */
 const buildIcs = ({ items, domain, title }: FeedData): string => {
-  const dtstamp = formatIcsDate(nowIso());
-  const vlistings = pipe(
-    map((e: FeedItem) => buildVListing(e, domain, dtstamp)),
-  )(items);
+  const vlistings = items.map((item) => buildVListing(item, domain));
 
   return [
     "BEGIN:VCALENDAR",
@@ -378,8 +379,8 @@ const handleNewsRss = feedRoute(rssResponse, async () => {
 export const routeFeed = createRouter(
   defineRoutes({
     "GET /caldav/events.ics": buildCalendarFeed,
-    "GET /feeds/listings.ics": handleIcs,
-    "GET /feeds/listings.rss": handleRss,
-    "GET /feeds/news.rss": handleNewsRss,
+    [PUBLIC_PAGES.listingsIcs.get]: handleIcs,
+    [PUBLIC_PAGES.listingsRss.get]: handleRss,
+    [PUBLIC_PAGES.newsRss.get]: handleNewsRss,
   }),
 );

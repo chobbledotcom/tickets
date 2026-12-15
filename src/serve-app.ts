@@ -16,6 +16,12 @@ import { once } from "#fp";
 import { handleRequest } from "#routes";
 import { temporaryErrorResponse } from "#routes/response.ts";
 import { validateBootChecks } from "#shared/boot-checks.ts";
+import {
+  hasCredentials,
+  ORIGIN_CACHE_HEADER,
+  PRIVATE_IMMUTABLE,
+  PUBLIC_IMMUTABLE,
+} from "#shared/cache-headers.ts";
 import { seedEffectiveDomainHost } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import {
@@ -24,6 +30,7 @@ import {
   logDebug,
   logError,
 } from "#shared/logger.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   scheduledAccessFromEnv,
   scheduledResponse,
@@ -116,12 +123,33 @@ const serveHandler = async (
   }
 };
 
+// Bunny can replace Cache-Control before its response rules inspect it.
+const keepOriginCachePolicy = async (
+  request: Request,
+  pending: Promise<Response>,
+): Promise<Response> => {
+  const response = await pending;
+  const policy = requireValue(
+    response.headers.get("cache-control"),
+    "Response has no cache-control header",
+  );
+  const browserOnly =
+    policy === PUBLIC_IMMUTABLE &&
+    hasCredentials(request) &&
+    !response.headers.has("set-cookie");
+  response.headers.set(
+    ORIGIN_CACHE_HEADER,
+    browserOnly ? PRIVATE_IMMUTABLE : policy,
+  );
+  return response;
+};
+
 /** Bunny gives the handler only the request. The Bunny CDN puts the client
  * address in `x-real-ip`, so a request without it is a platform fault. */
 export const bunnyServeHandler = (request: Request): Promise<Response> => {
   const ip = request.headers.get("x-real-ip");
   if (!ip) throw new Error("Bunny request has no x-real-ip header");
-  return serveHandler(request, ip);
+  return keepOriginCachePolicy(request, serveHandler(request, ip));
 };
 
 /** Deno gives the client address of the TCP connection. */

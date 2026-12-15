@@ -23,6 +23,7 @@ import { handleLocalGuideVideo } from "#routes/local-guide-videos.ts";
 import { handleRobotsTxt } from "#routes/robots-txt.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { handleSitemapXml } from "#routes/sitemap.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 
 /** Static routes definition */
 /* jscpd:ignore-start -- declarative static route table */
@@ -42,7 +43,7 @@ const staticRoutes = defineRoutes({
   "GET /markdown-editor.js": handleMarkdownEditorJs,
   "GET /robots.txt": handleRobotsTxt,
   "GET /scanner.js": handleScannerJs,
-  "GET /sitemap.xml": handleSitemapXml,
+  [PUBLIC_PAGES.sitemap.get]: handleSitemapXml,
   "GET /stock-scanner.js": handleStockScannerJs,
   "GET /style.css": handleStyleCss,
 });

@@ -14,6 +14,10 @@
 import { Temporal } from "temporal-polyfill";
 import { lazyRef } from "#fp";
 import { formatIsoForPreview } from "#shared/bulk-replace.ts";
+import {
+  notePublicPageChange,
+  publicPageClock,
+} from "#shared/public-page-deadline.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { succeeds } from "#shared/validation/succeeds.ts";
 
@@ -58,8 +62,19 @@ export const utcToZoned = (
  * stays controllable under `@std/testing/time`'s `FakeTime`, which patches
  * `Date`/timers but not `Temporal.Now`.
  */
-export const todayInTz = (tz: string): string =>
-  msToZoned(Date.now(), tz).toPlainDate().toString();
+export const todayInTz = (tz: string): string => {
+  const clock = publicPageClock();
+  if (clock?.localDay?.zone === tz) return clock.localDay.date;
+  const day = msToZoned(clock?.at ?? Date.now(), tz).toPlainDate();
+  const date = day.toString();
+  if (clock) {
+    const tomorrow = day.add({ days: 1 });
+    notePublicPageChange(tomorrow.toZonedDateTime(tz).epochMilliseconds);
+    // single-assignment-ignore: All daily windows share this request's date.
+    clock.localDay = { date, zone: tz };
+  }
+  return date;
+};
 
 /**
  * The epoch-ms instant of the START of a calendar day (00:00 local time) in

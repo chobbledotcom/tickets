@@ -16,9 +16,11 @@ describeWithEnv(
       expect(bunnyHostingProvider.configEnvVar).toBe("BUNNY_API_KEY");
     });
 
-    it("prepares pull-zone settings and every native secret", async () => {
-      const pullZoneSettings: Record<string, unknown>[] = [];
+    it("prepares pull-zone cache policy and every native secret", async () => {
       const secrets: [number, string, string][] = [];
+      const configured = stub(bunnyCdnApi, "configurePullZoneCache", () =>
+        Promise.resolve({ ok: true }),
+      );
       stubs.push(
         stub(bunnyCdnApi, "createEdgeScript", () =>
           Promise.resolve({
@@ -28,10 +30,7 @@ describeWithEnv(
             scriptId: 42,
           }),
         ),
-        stub(bunnyCdnApi, "updatePullZone", (_id, settings) => {
-          pullZoneSettings.push(settings);
-          return Promise.resolve({ ok: true });
-        }),
+        configured,
         stub(bunnyCdnApi, "setEdgeScriptSecret", (id, name, value) => {
           secrets.push([id, name, value]);
           return Promise.resolve({ ok: true });
@@ -49,7 +48,7 @@ describeWithEnv(
           hostingId: "42",
         },
       });
-      expect(pullZoneSettings).toEqual([{ DisableCookies: false }]);
+      expect(configured.calls.map((call) => call.args)).toEqual([[9]]);
       expect(secrets).toEqual([
         [42, "DB_URL", "libsql://child"],
         [42, "BUNNY_SCRIPT_ID", "42"],

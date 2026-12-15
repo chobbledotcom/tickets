@@ -1,6 +1,7 @@
 import type { Client, Config, InArgs, ResultSet, Value } from "@libsql/client";
 import * as v from "valibot";
 import { createDatabaseClient } from "#db/database-client.ts";
+import { isNullish, requiredMapValue } from "#fp";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 
 const ValueSchema = v.variant("type", [
@@ -96,7 +97,7 @@ const OperationSchema = v.object({
   type: v.string(),
 });
 const EnvelopeSchema = v.object({
-  baton: v.optional(v.null()),
+  baton: v.nullish(v.string()),
   requests: v.array(OperationSchema),
 });
 type Select = (
@@ -107,7 +108,7 @@ type Select = (
 type Fault = "begin" | "select" | "commit";
 interface Reply {
   base_url: null;
-  baton: null;
+  baton: string | null;
   results: unknown[];
 }
 interface TestFetch {
@@ -241,7 +242,7 @@ const testOperation = async (
   }
 };
 
-/** This fixture models single-request streams, not resumed sessions. */
+/** A stream keeps its stored SQL ids until the client closes it. */
 export const hranaTestFetch = (
   select: Select = () => Promise.resolve(emptyResultSet()),
   fault?: Fault,
@@ -249,10 +250,18 @@ export const hranaTestFetch = (
 ): TestFetch => {
   const requests: string[][] = [];
   const envelopes: TestFetch["envelopes"] = [];
+  const streams = new Map<string, Map<number, string>>();
+  const schema = v.pipe(
+    EnvelopeSchema,
+    v.check(({ baton }) => isNullish(baton) || streams.has(baton)),
+  );
   const fetch = async (request: Request): Promise<Response> => {
-    const stored = new Map<number, string>();
-    const envelope = v.parse(EnvelopeSchema, JSON.parse(await request.text()));
+    const envelope = v.parse(schema, JSON.parse(await request.text()));
     envelopes.push(envelope);
+    const baton = envelope.baton ?? String(envelopes.length);
+    const stored = isNullish(envelope.baton)
+      ? new Map<number, string>()
+      : requiredMapValue(streams, baton);
     const operations: string[] = [];
     requests.push(operations);
     const execute = testExecution(select, fault, stored, operations);
@@ -260,7 +269,12 @@ export const hranaTestFetch = (
     for (const operation of envelope.requests) {
       results.push(await testOperation(operation, execute, stored, operations));
     }
-    return reply({ base_url: null, baton: null, results });
+    const closed = operations.includes("close");
+    // single-assignment-ignore: keep SQL ids only for open streams
+    if (closed) streams.delete(baton);
+    // single-assignment-ignore: register the open stream for the next request
+    else streams.set(baton, stored);
+    return reply({ base_url: null, baton: closed ? null : baton, results });
   };
   return { envelopes, fetch, requests };
 };

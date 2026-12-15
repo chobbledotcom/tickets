@@ -8,10 +8,12 @@
  */
 
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
 import { lazyRef, mapNotNullish, ttlCache, unique } from "#fp";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { nowMs } from "#shared/now.ts";
+import { requestCache } from "#shared/request-cache.ts";
 
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = {
@@ -50,11 +52,14 @@ export type KeyedCacheConfig<T> = {
   now?: () => number;
 };
 
-export const createKeyedCache = <T>(
+const keyedRows = <T>(
   config: KeyedCacheConfig<T>,
-): KeyedCache<T> => {
-  const { idOf, keyOf, fetchAll, fetchByIds, fetchByKeys, ttlMs } = config;
-  const now = config.now ?? nowMs;
+  now: () => number,
+  primaryRefill: ReturnType<typeof createPrimaryCacheRefill>,
+): Omit<KeyedCache<T>, "getById" | "getByKey"> => {
+  const { idOf, keyOf, fetchAll, fetchByIds, fetchByKeys } = config;
+  const page = publicPageCache();
+  const ttlMs = page ? Number.POSITIVE_INFINITY : config.ttlMs;
   const byId = ttlCache<number, T>(ttlMs, now);
   const byKey = ttlCache<string, T>(ttlMs, now);
   // The ordered whole-list snapshot and when it was loaded. Null until a getAll
@@ -65,7 +70,6 @@ export const createKeyedCache = <T>(
     loadedAt: number;
   } | null>(() => null);
   const generation = makeCounter();
-  const primaryRefill = createPrimaryCacheRefill(now);
 
   // Index a freshly-loaded row into both dictionaries unless an invalidation
   // raced the fetch (generation moved). A stale row can predate a write, so
@@ -88,12 +92,13 @@ export const createKeyedCache = <T>(
     return ordered;
   };
 
+  const pageRows = page ? requestCache(loadFull) : null;
   const getAll = (): Promise<T[]> => {
     const full = getFull();
     if (full && now() - full.loadedAt < ttlMs) {
       return Promise.resolve(full.ordered);
     }
-    return loadFull();
+    return pageRows ? pageRows.getAll() : loadFull();
   };
 
   const resolveMany = async <Key>(
@@ -127,31 +132,50 @@ export const createKeyedCache = <T>(
   const getByIds = (ids: number[]): Promise<(T | null)[]> =>
     resolveMany(ids, byId, fetchByIds, idOf);
 
-  const getById = async (id: number): Promise<T | null> =>
-    (await getByIds([id]))[0] ?? null;
-
   // Resolve a batch of secondary keys, fetching only the misses in one query,
   // so a caller never loads more rows than it asked for. Small tables omit
   // fetchByKeys and instead resolve against the whole-set load.
   const getByKeys = (keys: string[]): Promise<(T | null)[]> =>
     resolveMany(keys, byKey, fetchByKeys, keyOf);
 
-  const getByKey = async (key: string): Promise<T | null> =>
-    (await getByKeys([key]))[0] ?? null;
-
   return {
     getAll,
-    getById,
     getByIds,
-    getByKey,
     getByKeys,
     invalidate: (cause = "manual") => {
       generation.next();
-      primaryRefill.afterInvalidation(cause === "write");
+      pageRows?.invalidate(cause);
       byId.clear();
       byKey.clear();
       setFull(null);
     },
     size: () => byId.size(),
+  };
+};
+
+const lookupOne =
+  <K, T>(lookup: (keys: K[]) => Promise<(T | null)[]>) =>
+  async (key: K): Promise<T | null> =>
+    (await lookup([key]))[0] ?? null;
+
+export const createKeyedCache = <T>(
+  config: KeyedCacheConfig<T>,
+): KeyedCache<T> => {
+  const now = config.now ?? nowMs;
+  const primaryRefill = createPrimaryCacheRefill(now);
+  const rows = publicPageValue(() => keyedRows(config, now, primaryRefill));
+  const getByIds = (ids: number[]) => rows.current().getByIds(ids);
+  const getByKeys = (keys: string[]) => rows.current().getByKeys(keys);
+  return {
+    getAll: () => rows.current().getAll(),
+    getById: lookupOne(getByIds),
+    getByIds,
+    getByKey: lookupOne(getByKeys),
+    getByKeys,
+    invalidate: (cause = "manual") => {
+      primaryRefill.afterInvalidation(cause === "write");
+      rows.clearAll((entry) => entry.invalidate(cause));
+    },
+    size: () => rows.current().size(),
   };
 };
