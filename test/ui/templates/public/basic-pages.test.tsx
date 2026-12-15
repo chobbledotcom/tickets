@@ -87,6 +87,8 @@ describe("the public contact page", () => {
     assertStringIncludes(html, "<title>Contact</title>");
     assert(!html.includes('action="/contact"'));
     assert(!html.includes("Send us a message"));
+    assert(!html.includes("/admin/login"));
+    assert(!html.includes('<div class="prose">'));
   });
 
   it("prefixes the contact title with the site title", () => {
@@ -98,6 +100,7 @@ describe("the public contact page", () => {
     });
 
     assertStringIncludes(html, "<title>Contact - Teeside Walks</title>");
+    expect(html).not.toContain("<h1>Teeside Walks</h1>");
   });
 
   it("shows the site's contact text as markdown prose", () => {
@@ -120,7 +123,7 @@ describe("the public home page", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  it("renders the site title, its content, and the login footer", () => {
+  it("renders the site title in the head, its content, and the login footer", () => {
     const html = publicSitePage(
       "home",
       nav(),
@@ -130,9 +133,9 @@ describe("the public home page", () => {
 
     assertStringIncludes(html, "<title>Teeside Walks</title>");
     assert(!html.includes("<title>Home"));
+    expect(html).not.toContain("<h1>Teeside Walks</h1>");
     expectIncludesAll(html, [
-      "<h1>Teeside Walks</h1>",
-      "<h1>Welcome</h1>",
+      '<div class="prose"><h1>Welcome</h1>',
       "Enjoy.",
       'href="/admin/login"',
     ]);
@@ -154,5 +157,6 @@ describe("the public home page", () => {
       html,
       "<title>Terms &amp; Conditions - Teeside Walks</title>",
     );
+    expect(html).not.toContain("<h1>Teeside Walks</h1>");
   });
 });

@@ -7,7 +7,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { CARD_GRID_CLASS } from "#templates/components/card.tsx";
 import type { Group, ItemImageColumns } from "#types";
 import {
@@ -20,11 +20,9 @@ import {
 } from "./listing-cards.tsx";
 import {
   compareGroupsByName,
-  MarkdownProse,
   PackagesSection,
   type PublicNavProps,
-  publicPage,
-  titleWithSiteName,
+  publicIntroPage,
 } from "./shared.tsx";
 
 const renderDateFilter = (
@@ -47,21 +45,12 @@ const renderDateFilter = (
 /** What a caller adds to the listings page (title, intro, heading override,
  *  and date-filter action). */
 export type HomepageView = {
-  beforeListings?: Child;
   dateFilterPath?: string;
   groupImages?: ReadonlyMap<number, ItemImageColumns> | undefined;
   hideListingsHeading?: boolean;
-  hideWebsiteHeading?: boolean;
   introText?: string;
   title?: string;
 };
-
-const introOf = (view: HomepageView): Child =>
-  view.introText ? (
-    <MarkdownProse markdown={view.introText} />
-  ) : (
-    view.beforeListings
-  );
 
 const showListingsHeading = (view: HomepageView): boolean =>
   !view.hideListingsHeading && !view.introText;
@@ -89,28 +78,18 @@ export const homepagePage = (
   galleryView = false,
   view: HomepageView = {},
 ): string => {
-  const title = titleWithSiteName(
+  const renderPage = publicIntroPage(
     view.title ?? t("terms.listings"),
     websiteTitle,
-  );
-  const intro = introOf(view);
-  const renderPage = publicPage(
-    title,
-    websiteTitle,
     nav,
-    false,
-    undefined,
-    !view.hideWebsiteHeading,
+    view.introText,
   );
 
   if (listings.length === 0 && groups.length === 0) {
     return renderPage(
-      <>
-        {intro}
-        <p>
-          <em>{t("public.no_listings_listed")}</em>
-        </p>
-      </>,
+      <p>
+        <em>{t("public.no_listings_listed")}</em>
+      </p>,
     );
   }
 
@@ -169,7 +148,6 @@ export const homepagePage = (
 
   return renderPage(
     <>
-      {intro}
       {dateFilter !== null && (
         <Raw
           html={renderDateFilter(

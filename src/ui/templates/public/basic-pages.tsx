@@ -41,7 +41,6 @@ export const publicSitePage = (
 
   return publicPage(
     pageTitle,
-    websiteTitle,
     nav,
     pageType === "home",
   )(
@@ -90,10 +89,7 @@ export const contactPage = (options: {
   error?: string;
 }): string => {
   const { websiteTitle, content, formActive, botpoisonPublicKey } = options;
-  const contactTitle = t("public.contact");
-  const pageTitle = websiteTitle
-    ? `${contactTitle} - ${websiteTitle}`
-    : contactTitle;
+  const pageTitle = titleWithSiteName(t("public.contact"), websiteTitle);
   const loadWidget = formActive && botpoisonPublicKey !== "";
   const feedTags = feedDiscoveryTags(options.nav.hasNews);
   const headExtra = loadWidget
@@ -102,14 +98,13 @@ export const contactPage = (options: {
 
   return publicPage(
     pageTitle,
-    websiteTitle,
     options.nav,
     false,
     headExtra,
   )(
     <>
       <Flash error={options.error} success={options.success} />
-      <MarkdownProse markdown={content ?? ""} />
+      <MarkdownProse markdown={content} />
       {formActive && <ContactForm botpoisonPublicKey={botpoisonPublicKey} />}
     </>,
   );

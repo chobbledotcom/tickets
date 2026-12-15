@@ -12,15 +12,16 @@ Feature: An owner writes the front pages of the site
   @rule:pages.the-homepage-says-what-the-owner-wrote
   @surface:public
   Rule: The homepage says what the owner wrote
-    The site's name and its welcome text both come from the homepage editor.
-    Saving it is confirmed, and a visitor who was never signed in reads
-    exactly those words on the front page.
+    The site's title and its welcome text both come from the homepage editor.
+    Saving it is confirmed, the front page's browser title carries the site
+    name, and a visitor who was never signed in reads the welcome text on the
+    front page.
 
     @case:front-pages.homepage-read-back
     Scenario: The owner writes the homepage
       When the owner writes a homepage called "Riverbank Pottery" saying "Classes for every age."
       Then the owner is told the homepage saved
-      And a visitor on the front page reads "Riverbank Pottery"
+      And the front page title is "Riverbank Pottery"
       And a visitor on the front page reads "Classes for every age."
 
   @rule:pages.the-contact-page-says-what-the-owner-wrote
