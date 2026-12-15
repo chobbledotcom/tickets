@@ -94,15 +94,6 @@ export const operationsSections = (): GuideSection[] => [
   },
   {
     entries: [
-      "how_do_i_check_for_updates",
-      "what_does_the_version_number_mean",
-      "how_do_i_install_an_update",
-      "where_can_i_read_the_release_notes",
-    ],
-    ...sectionHeading("software-updates"),
-  },
-  {
-    entries: [
       "customise_system",
       "customise_for_me",
       "custom_css",

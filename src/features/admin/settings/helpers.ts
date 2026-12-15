@@ -10,7 +10,6 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { isMaskSentinel } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -24,6 +23,11 @@ import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
+import {
+  processSecretField,
+  type SecretFieldResult,
+} from "#shared/forms/secret.ts";
+import type { ValidationResult } from "#shared/forms/validation.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -167,15 +171,18 @@ type SettingsMessage<T> =
   | { label: string; log?: undefined }
   | { label?: never; log: (value: T) => string };
 
-type SettingsHandlerConfig<T> = RedirectOpts &
+type SettingsSaveConfig<T> = RedirectOpts &
   SettingsMessage<T> & {
-    /** Extract the value from form data */
-    extract: (form: FormParams) => T;
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
     save: SaveFn<T>;
     taskName?: string | undefined;
   };
+
+type SettingsHandlerConfig<T> = SettingsSaveConfig<T> & {
+  /** Extract the value from form data */
+  extract: (form: FormParams) => T;
+};
 
 const validatedSettings =
   <C extends RedirectOpts>(build: (cfg: C) => SettingsFormHandler) =>
@@ -243,6 +250,22 @@ const settingsHandler: <T = string>(
   cfg: SettingsHandlerConfig<T>,
 ) => RequestRoute = routedSettings(createSettingsHandler);
 
+/** Convenience: route wrapping around a `#shared/forms` `validateForm` parse. */
+const settingsFormRouteHandler = <T>(
+  cfg: SettingsSaveConfig<T> & {
+    parse: (form: FormParams) => ValidationResult<T>;
+  },
+): RequestRoute =>
+  asRoute(cfg, (form, errorPage, session) => {
+    const parsed = cfg.parse(form);
+    if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
+    return settingsValueHandler({ ...cfg, extract: () => parsed.values })(
+      form,
+      errorPage,
+      session,
+    );
+  });
+
 // ── Specialization: toggleHandler ───────────────────────────────────
 
 /** The base that every field-save config shares: the endpoint, the form
@@ -288,28 +311,6 @@ const withoutLabel = <T extends { label: string }>(
 };
 
 // ── Secret field helpers ────────────────────────────────────────────
-
-/**
- * Result of processing a secret form field.
- * - "unchanged": sentinel detected → keep existing value
- * - "cleared": empty value submitted → caller decides
- * - "provided": new non-empty value submitted → update
- */
-type SecretFieldResult =
-  | { action: "unchanged" }
-  | { action: "cleared" }
-  | { action: "provided"; value: string };
-
-/** Extract and classify a secret field from a form submission. */
-const processSecretField = (
-  form: FormParams,
-  fieldName: string,
-): SecretFieldResult => {
-  const raw = form.getString(fieldName);
-  if (isMaskSentinel(raw)) return { action: "unchanged" };
-  if (!raw) return { action: "cleared" };
-  return { action: "provided", value: raw };
-};
 
 /**
  * Apply a masked-secret field to its updater.
@@ -383,7 +384,6 @@ export type {
   ErrorPageFn,
   SaveFn,
   SecretFieldConfig,
-  SecretFieldResult,
   SettingsFormHandler,
   SettingsHandlerConfig,
   ToggleConfig,
@@ -394,10 +394,9 @@ export type {
 export {
   createSettingsHandler,
   formTask,
-  isTicked,
-  processSecretField,
   saveSecret,
   secretFieldHandler,
+  settingsFormRouteHandler,
   settingsHandler,
   settingsSecret,
   settingsToggle,

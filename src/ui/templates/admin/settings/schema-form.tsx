@@ -2,43 +2,28 @@
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
-import { settingsFieldAttributes } from "#shared/settings/fields.ts";
+import type { ChoiceField, Field } from "#shared/forms/field.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import type {
-  BooleanSettingsFormConfig,
-  CheckboxFieldSpec,
-  FieldFormCopy,
-  FieldSpec,
   FieldsSettingsFormConfig,
   FormCopyBase,
   HostOverride,
-  InputFieldSpec,
-  PassphraseFieldSpec,
-  RadiosFieldSpec,
-  SecretFieldSpec,
-  SelectFieldSpec,
+  SettingsField,
+  SettingsFieldExtras,
   SettingsFormConfig,
-  TextareaSettingsFormConfig,
-  TextSettingsFormConfig,
+  SingleFormCopy,
+  SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
-import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
-import { MaskedInput } from "#templates/components/masked-input.tsx";
-import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
-import { RadioOption } from "#templates/components/radio-option.tsx";
-import {
-  choiceOptions,
-  SelectField,
-} from "#templates/components/select-field.tsx";
+import { SelectField } from "#templates/components/select-field.tsx";
 import { settingsSectionWith } from "#templates/components/settings-section.tsx";
-import { TextField } from "#templates/components/text-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 
-type StateFieldOf<Value> = Value extends {
-  stateField: infer Field extends string;
+type FieldStateName<Entry> = Entry extends {
+  configuredStateField: infer Field extends string;
 }
   ? Field
-  : Value extends { configuredStateField: infer Field extends string }
+  : Entry extends { name: infer Field extends string }
     ? Field
     : never;
 
@@ -52,10 +37,12 @@ type HostOverrideStateField<Definition> = Definition extends {
 
 type FormStateField<Definition> =
   | (Definition extends {
-      fields: readonly (infer Field)[];
+      fields: () => readonly (infer Entry)[];
     }
-      ? StateFieldOf<Field>
-      : StateFieldOf<Definition>)
+      ? FieldStateName<Entry>
+      : Definition extends { stateField: infer Field extends string }
+        ? Field
+        : never)
   | HostOverrideStateField<Definition>;
 
 type FitsState<Definition, State> =
@@ -71,12 +58,6 @@ const stringState = (state: object, field: string): string =>
 
 const booleanState = (state: object, field: string): boolean =>
   stateValue(state, field) === true;
-
-/** Copy that is either a catalog key or text built at render time. */
-const resolveCopy = (
-  key: string | undefined,
-  build: (() => string) | undefined,
-): string | undefined => (key !== undefined ? t(key) : build?.());
 
 /** `note` ends the description paragraph. */
 const description = (copy: FormCopyBase, note: Child): Child => {
@@ -94,7 +75,7 @@ const description = (copy: FormCopyBase, note: Child): Child => {
 };
 
 const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
-  "submitLabelKey" in copy ? t(copy.submitLabelKey) : t("common.save");
+  copy.submitLabelKey !== undefined ? t(copy.submitLabelKey) : t("common.save");
 
 const formSection = (
   definition: Pick<SettingsFormConfig, "copy" | "name">,
@@ -111,8 +92,9 @@ const formSection = (
     children,
   );
 
-const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
-  const note = resolveCopy(copy.footerKey, copy.footerText);
+const footer = (copy: SingleFormCopy): JSX.Element | undefined => {
+  const note =
+    copy.footerKey !== undefined ? t(copy.footerKey) : copy.footerText?.();
   return note === undefined ? undefined : (
     <p>
       <small>{note}</small>
@@ -120,228 +102,101 @@ const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
   );
 };
 
-const labelHint = (copy: FieldFormCopy): JSX.Element | undefined =>
-  copy.labelHint === "formatting" ? (
-    <p>
-      <SmallFormattingHint />
-    </p>
-  ) : undefined;
-
-const placeholderFor = (copy: FieldFormCopy): string | undefined =>
-  resolveCopy(copy.placeholderKey, copy.placeholderText);
-
-const fieldAttributes = (
-  definition: TextSettingsFormConfig | TextareaSettingsFormConfig,
-) => ({
-  ...settingsFieldAttributes(
-    settingsDefinitionFields(definition),
-    definition.fieldName,
-  ),
-  placeholder: placeholderFor(definition.copy),
-});
-
-/** The saved value. A form with a "placeholder" fallback shows its
- *  placeholder instead when nothing is saved yet. */
-const textValue = (
-  definition: TextSettingsFormConfig,
-  state: object,
-): string | undefined => {
-  const value = stringState(state, definition.stateField);
-  return definition.valueFallback === "placeholder"
-    ? value || placeholderFor(definition.copy)
-    : value;
-};
-
-const textForm = (
-  definition: TextSettingsFormConfig,
-  state: object,
-): JSX.Element =>
-  formSection(definition, [
-    <TextField
-      label={t(definition.copy.labelKey)}
-      max={definition.max}
-      min={definition.min}
-      minlength={definition.minlength}
-      {...fieldAttributes(definition)}
-      required={definition.required}
-      step={definition.step}
-      type={definition.inputType}
-      value={textValue(definition, state)}
-    />,
-    footer(definition.copy),
-  ]);
-
-const textareaForm = (
-  definition: TextareaSettingsFormConfig,
-  state: object,
-): JSX.Element =>
-  formSection(
-    definition,
-    <label>
-      {t(definition.copy.labelKey)}
-      {labelHint(definition.copy)}
-      <textarea
-        data-markdown-preview={definition.markdownPreview}
-        {...fieldAttributes(definition)}
-      >
-        {textareaBody(stringState(state, definition.stateField))}
-      </textarea>
-    </label>,
-  );
-
-const booleanForm = (
-  definition: BooleanSettingsFormConfig,
-  state: object,
-): JSX.Element =>
-  formSection(
-    definition,
-    <SettingsCheckbox
-      checked={booleanState(state, definition.stateField)}
-      label={t(definition.copy.labelKey ?? "common.enabled")}
-      labelClass="checkbox"
-      name={definition.fieldName}
-    />,
-  );
-
-const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element => (
-  <fieldset class="radios">
-    {spec.options.map((option) => (
-      <RadioOption
-        checked={stringState(state, spec.stateField) === option.value}
-        name={spec.fieldName}
-        value={option.value}
-      >
-        {t(option.labelKey)}
-      </RadioOption>
-    ))}
-  </fieldset>
+const rendered = (field: Field, value?: string): JSX.Element => (
+  <Raw html={renderField(field, value)} />
 );
 
-const checkboxField = (spec: CheckboxFieldSpec, state: object): Child => [
-  <SettingsCheckbox
-    checked={booleanState(state, spec.stateField)}
-    label={t(spec.labelKey)}
-    labelClass={spec.labelClass}
-    name={spec.fieldName}
-  />,
-  spec.hintKey !== undefined ? <small>{t(spec.hintKey)}</small> : undefined,
-];
+const fieldStateValue = (
+  field: SettingsField,
+  state: object,
+  stateField = field.name,
+): string | undefined => {
+  if (field.type === "checkbox") {
+    return booleanState(state, stateField) ? "true" : undefined;
+  }
+  if (field.configuredStateField !== undefined) {
+    return booleanState(state, field.configuredStateField)
+      ? MASK_SENTINEL
+      : undefined;
+  }
+  const saved = stringState(state, stateField);
+  if (field.type === "textarea") return textareaBody(saved);
+  return saved || field.defaultValue || undefined;
+};
 
-const selectField = (spec: SelectFieldSpec, state: object): Child => {
+const singleForm = (
+  definition: SingleSettingsFormConfig,
+  state: object,
+): JSX.Element => {
+  const rawField = definition.field();
+  const field =
+    definition.copy.labelHint === "formatting"
+      ? {
+          ...rawField,
+          labelSuffixHtml: String(
+            <p>
+              <SmallFormattingHint />
+            </p>,
+          ),
+        }
+      : rawField;
+  return formSection(definition, [
+    rendered(field, fieldStateValue(rawField, state, definition.stateField)),
+    footer(definition.copy),
+  ]);
+};
+
+const selectField = (
+  field: ChoiceField<"select"> & SettingsFieldExtras,
+  state: object,
+): Child => {
   const select = (
     <SelectField
-      id={spec.labelFor ? spec.fieldName : undefined}
-      name={spec.fieldName}
-      options={
-        typeof spec.options === "function"
-          ? spec.options()
-          : choiceOptions(spec.options)
-      }
-      value={stringState(state, spec.stateField)}
+      id={field.labelFor ? field.name : undefined}
+      name={field.name}
+      options={field.options}
+      value={stringState(state, field.name)}
     />
   );
-  return spec.labelFor ? (
-    [<label for={spec.fieldName}>{t(spec.labelKey)}</label>, select]
+  return field.labelFor ? (
+    [<label for={field.name}>{field.label}</label>, select]
   ) : (
     <label>
-      {t(spec.labelKey)}
+      {field.label}
       {select}
     </label>
   );
 };
 
-const secretField = (spec: SecretFieldSpec, state: object): JSX.Element => (
-  <MaskedInput
-    configured={booleanState(state, spec.configuredStateField)}
-    label={t(spec.labelKey)}
-    maxlength={spec.maxlength}
-    name={spec.fieldName}
-    placeholder={t(spec.placeholderKey)}
-  />
-);
-
 const passphraseField = (
-  spec: PassphraseFieldSpec,
-  state: object,
+  field: SettingsField,
+  helpHtml: string,
+  value: string | undefined,
 ): JSX.Element => {
-  const limits = { maxlength: spec.maxlength, name: spec.fieldName };
+  const limits = { maxlength: field.maxlength, name: field.name };
   return (
     <label>
-      {t(spec.labelKey)}
+      {field.label}
       <input
-        autocomplete="off"
-        minlength={spec.minlength}
+        autocomplete={field.autocomplete}
+        minlength={field.minlength}
         {...limits}
-        placeholder={t(spec.placeholderKey)}
+        placeholder={field.placeholder}
         type="password"
-        value={
-          booleanState(state, spec.configuredStateField)
-            ? MASK_SENTINEL
-            : undefined
-        }
+        value={value}
       />
-      <Raw html={t(spec.helpHtmlKey)} />
+      <Raw html={helpHtml} />
     </label>
   );
 };
 
-const inputField = (spec: InputFieldSpec, state: object): JSX.Element => (
-  <TextField
-    label={t(spec.labelKey)}
-    name={spec.fieldName}
-    placeholder={
-      spec.placeholderKey === undefined
-        ? spec.placeholder
-        : t(spec.placeholderKey)
-    }
-    type={spec.inputType}
-    value={stringState(state, spec.stateField)}
-  />
-);
-
-const renderField = (spec: FieldSpec, state: object): Child => {
-  switch (spec.kind) {
-    case "input":
-      return inputField(spec, state);
-    case "passphrase":
-      return passphraseField(spec, state);
-    case "secretTextarea":
-      return (
-        <MaskedTextarea
-          configured={booleanState(state, spec.configuredStateField)}
-          labelKey={spec.labelKey}
-          name={spec.fieldName}
-          placeholder={spec.placeholder}
-        />
-      );
-    case "hidden":
-      return (
-        <input
-          name={spec.fieldName}
-          type="hidden"
-          value={stringState(state, spec.stateField)}
-        />
-      );
-    case "numericText":
-      return (
-        <TextField
-          inputmode="decimal"
-          label={t(spec.labelKey)}
-          name={spec.fieldName}
-          pattern={spec.pattern}
-          type="text"
-          value={stringState(state, spec.stateField)}
-        />
-      );
-    case "checkbox":
-      return checkboxField(spec, state);
-    case "radios":
-      return radiosField(spec, state);
-    case "secret":
-      return secretField(spec, state);
-    case "select":
-      return selectField(spec, state);
+const renderSettingsField = (field: SettingsField, state: object): Child => {
+  if (field.type === "select") return selectField(field, state);
+  const value = fieldStateValue(field, state);
+  if (field.helpHtml !== undefined) {
+    return passphraseField(field, field.helpHtml, value);
   }
+  return rendered(field, value);
 };
 
 /** The sentence on the host's credentials: the site falls back to them until
@@ -349,10 +204,10 @@ const renderField = (spec: FieldSpec, state: object): Child => {
 const hostOverrideNote = (
   override: HostOverride | undefined,
   state: object,
-): string => {
-  if (override === undefined) return "";
+): string | undefined => {
+  if (override === undefined) return;
   const hostLabel = stringState(state, override.labelStateField);
-  if (!hostLabel) return "";
+  if (!hostLabel) return;
   return booleanState(state, override.configuredStateField)
     ? ` Overriding: ${hostLabel}.`
     : ` Currently using: ${hostLabel}. Override below or leave empty to keep using host config.`;
@@ -363,11 +218,13 @@ const fieldList = (
   definition: FieldsSettingsFormConfig,
   state: object,
 ): Child => {
-  const fields = definition.fields.map((spec) => renderField(spec, state));
+  const controls = definition
+    .fields()
+    .map((field) => renderSettingsField(field, state));
   return definition.fieldsClass === undefined ? (
-    fields
+    controls
   ) : (
-    <fieldset class={definition.fieldsClass}>{fields}</fieldset>
+    <fieldset class={definition.fieldsClass}>{controls}</fieldset>
   );
 };
 
@@ -395,20 +252,10 @@ export const settingsForm = <
 >(
   definition: Definition & FitsState<Definition, State>,
   state: State,
-): JSX.Element => {
-  /* jscpd:ignore-start -- exhaustive union switch dispatch matching renderField */
-  switch (definition.kind) {
-    case "boolean":
-      return booleanForm(definition, state);
-    case "fields":
-      return fieldsForm(definition, state);
-    case "text":
-      return textForm(definition, state);
-    case "textarea":
-      return textareaForm(definition, state);
-  }
-  /* jscpd:ignore-end */
-};
+): JSX.Element =>
+  definition.kind === "single"
+    ? singleForm(definition, state)
+    : fieldsForm(definition, state);
 
 /** Several settings forms in one block. */
 export const settingsForms = <

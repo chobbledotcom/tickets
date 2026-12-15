@@ -1,8 +1,7 @@
 /**
  * The update write-stop. A deploy sets UPDATE_IN_PROGRESS on a site, and the
  * app refuses every write while it is set. The new build's data migration
- * then sees a still database. This module owns the variable, the wait, and
- * the guard that wraps one deploy. The page markers it reads live in
+ * then sees a still database. The workflow waits for the page markers in
  * `update-page-markers.ts`.
  *
  * A failure after the flag is set leaves the flag set and rethrows. A site
@@ -29,9 +28,6 @@ export const UPDATE_IN_PROGRESS_VAR = "UPDATE_IN_PROGRESS";
 /** The value a deploy writes to engage update mode. Presence, not content,
  * decides. */
 export const UPDATE_FLAG_VALUE = "1";
-
-/** The value that lifts update mode where the provider has no delete. */
-export const UPDATE_FLAG_LIFTED_VALUE = "";
 
 export const UPDATE_WAIT_INTERVAL_MS = 5_000;
 export const UPDATE_WAIT_TIMEOUT_MS = 180_000;
@@ -447,13 +443,6 @@ export const waitForBeginPropagation = async (
   });
 };
 
-/** The operations one deploy needs to guard itself. A failed operation
- * throws. */
-export type UpdateGuardIo = UpdatePollIo & {
-  setFlag: (value: string) => Promise<void>;
-  clearFlag: () => Promise<void>;
-};
-
 /** The wait options an io already carries. `skipWhenUnsupported` returns
  * instead of timing out when the running build predates update mode.
  * `expectedBuildTag` pins the post-deploy wait to the published build. */
@@ -469,29 +458,3 @@ export const waitOptionsFrom = (
   skipWhenUnsupported,
   sleep: io.sleep,
 });
-
-/** The deploy body the guard wraps. */
-export type UpdateRun<T> = () => Promise<T>;
-
-/** Put a site into update mode around `run` (the code deploy itself). The
- * begin schedule proves the running copy went read-only before the deploy
- * touches it. It reverts the flag when the marks pass with the site
- * unchanged. The second wait proves the build the deploy published is
- * serving. The page must name that build: an active page the old build
- * still answers cannot lift the flag. The new build's first served request
- * ran the migrations. `expectedBuildTag` reads the published build's tag
- * off the deploy's result. */
-export const runUnderUpdateGuard = async <T>(
-  io: UpdateGuardIo,
-  run: UpdateRun<T>,
-  expectedBuildTag: (result: T) => string,
-): Promise<T> => {
-  await io.setFlag(UPDATE_FLAG_VALUE);
-  await waitForBeginPropagation(waitOptionsFrom(io, true), () =>
-    io.clearFlag(),
-  );
-  const result = await run();
-  await waitForUpdatePage(waitOptionsFrom(io, false, expectedBuildTag(result)));
-  await io.clearFlag();
-  return result;
-};

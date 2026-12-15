@@ -47,7 +47,6 @@ const GUIDE_SECTION_TITLES = {
   servicing: "servicing",
   settings: "settings_overview",
   sms: "sms_gateway",
-  "software-updates": "software_updates",
   subscriptions: "subscriptions",
   support: "getting_help",
   tax: "tax",

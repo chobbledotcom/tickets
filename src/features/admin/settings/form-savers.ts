@@ -49,11 +49,6 @@ const removedOrUpdated =
   (value: string): string =>
     value === "" ? t(removedKey) : t(updatedKey);
 
-/** The posted fee as a number. A blank is not a number, so the save
- *  refuses it. */
-const bookingFeeOf = (value: string): number =>
-  value === "" ? Number.NaN : Number(value);
-
 /** The saver of the listing or attendee column-order form. */
 const columnOrderSaver = (
   kind: keyof typeof configurableTableLayouts,
@@ -82,14 +77,8 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     "settings.column_order.attendee_updated",
   ),
   bookingFee: {
-    log: (value) => `Order fee set to ${bookingFeeOf(value)}%`,
-    save: (value) => settings.update.bookingFee(String(bookingFeeOf(value))),
-    // The declared 0..10 bounds refuse an out-of-range number before this
-    // check. This check refuses the blank.
-    validate: (value) =>
-      Number.isFinite(bookingFeeOf(value))
-        ? null
-        : t("error.booking_fee_range"),
+    log: (value) => `Order fee set to ${value}%`,
+    save: (value) => settings.update.bookingFee(String(value)),
   },
   businessEmail: {
     save: updateBusinessEmail,

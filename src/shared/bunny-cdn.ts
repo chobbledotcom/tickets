@@ -13,7 +13,6 @@ import {
 } from "#shared/bunny-dns.ts";
 import {
   createEdgeScriptImpl,
-  deployScriptCodeImpl,
   listEdgeScriptSecretsImpl,
   publishEdgeScriptImpl,
   setEdgeScriptSecretImpl,
@@ -54,7 +53,6 @@ export const bunnyCdnApi = {
   createEdgeScript: createEdgeScriptImpl,
   delay,
   deleteDnsRecord: deleteDnsRecordImpl,
-  deployScriptCode: deployScriptCodeImpl,
   findPullZoneId: findPullZoneIdImpl(edgeScriptLookup()),
   getCdnHostname: getCdnHostnameImpl(edgeScriptLookup()),
   getDnsZone: getDnsZoneImpl,
@@ -145,13 +143,5 @@ export const registerBunnySubdomain = (subdomain: string) =>
 export const getCdnHostname = (): ReturnType<
   typeof bunnyCdnApi.getCdnHostname
 > => bunnyCdnApi.getCdnHostname();
-
-/** Upload and publish new script code to a Bunny edge script (defaults to this
- * host's own script when `scriptId` is omitted). */
-export const deployScriptCode = async (
-  code: string,
-  scriptId?: number | string,
-): Promise<Result<void>> =>
-  bunnyVoidResult(await bunnyCdnApi.deployScriptCode(code, scriptId));
 
 export type { DomainResult };

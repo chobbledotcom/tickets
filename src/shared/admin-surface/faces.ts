@@ -95,7 +95,6 @@ export const AREA_FACE = {
   stockScanner: { guide: "warehouse", section: "stockItems" },
   subscriptions: { guide: "subscriptions", section: "subscriptions" },
   support: { guide: "support", section: "guide" },
-  update: { guide: "software-updates", section: null },
   users: { guide: "user-classes", section: "users" },
 } as const satisfies Record<AdminAreaId, AreaFace>;
 /* jscpd:ignore-end */

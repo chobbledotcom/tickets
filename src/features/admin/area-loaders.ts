@@ -390,7 +390,6 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/support.ts"),
     ["support", "validation"],
   ),
-  update: area(() => import("#routes/admin/update.ts"), ["update"]),
   users: area(
     () => import("#routes/admin/users.ts"),
     ["deliveries", "entity-pages", "login", "users", "validation"],

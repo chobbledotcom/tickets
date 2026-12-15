@@ -11,7 +11,6 @@ import { type Client, createClient } from "@libsql/client";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { type ExecuteMethod, wrapExecute } from "#db/libsql-call.ts";
 import { countDatabaseRoundTrip } from "#db/query-log.ts";
-import { sql } from "#db/sql.ts";
 import type { Result } from "#shared/result.ts";
 
 /** Credentials needed to open a read-only connection to a site's database. */
@@ -30,10 +29,6 @@ export const siteDbApi = {
   createClient: (url: string, authToken: string): Client =>
     createClient({ authToken, url }),
 };
-
-/** Do we hold both a URL and a read-only token for this site's database? */
-export const hasSiteDbCredentials = (creds: SiteDbCredentials): boolean =>
-  Boolean(creds.dbUrl && creds.dbToken);
 
 /**
  * Open a connection to a site's database with its read-only keys, run `fn`, and
@@ -62,21 +57,3 @@ export const withSiteDb = async <T>(
     return { error: (e as Error).message, ok: false };
   }
 };
-
-/**
- * Read a single plaintext value from a site's `settings` table. Resolves to
- * `null` when the key is absent, or `{ ok: false }` when the database cannot
- * be reached. Encrypted settings come back as ciphertext and are not useful
- * here.
- */
-export const readSiteSetting = (
-  creds: SiteDbCredentials,
-  key: string,
-): Promise<Result<string | null>> =>
-  withSiteDb(creds, async (client) => {
-    const result = await client.execute(
-      sql`SELECT value FROM settings WHERE key = ${key}`,
-    );
-    const row = result.rows[0];
-    return row ? (row.value as string) : null;
-  });

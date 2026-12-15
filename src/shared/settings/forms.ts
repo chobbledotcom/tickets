@@ -5,20 +5,26 @@ import {
   ADDRESS_LOOKUP_SETTINGS,
   type AddressLookupSetting,
 } from "#shared/address-lookup/types.ts";
-import type { Field } from "#shared/forms/field.ts";
+import {
+  type ChoiceOptions,
+  type Field,
+  requireChoiceOptions,
+} from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
 import { definition } from "#shared/settings/definition.ts";
-import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
-import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
+import type {
+  SettingsFormConfig,
+  SingleSettingsFormConfig,
+} from "#shared/settings/form-schema.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import { choiceSettingOptions } from "#shared/settings/values.ts";
+import { choiceValues, type SettingChoice } from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 
 /** The "Available tags: …" note under a column-order field, listing every
@@ -28,21 +34,91 @@ const availableTags = (layout: { keys: readonly string[] }): string =>
     .map((key) => `{{${key}}}`)
     .join(", ")}`;
 
-/** Picklist label: "none" is translated copy, real providers show their
+/** Picklist options: "none" uses translated copy, real providers show their
  *  brand. */
-const addressProviderLabel = (provider: AddressLookupSetting): string =>
-  provider === "none"
-    ? t("address_lookup.settings.provider_none")
-    : ADDRESS_LOOKUP_PROVIDER_META[provider].label;
+const addressLookupOptions = (): ChoiceOptions<AddressLookupSetting> => {
+  const [, ...providers] = ADDRESS_LOOKUP_SETTINGS;
+  return [
+    { label: t("address_lookup.settings.provider_none"), value: "none" },
+    ...providers.map((provider) => ({
+      label: ADDRESS_LOOKUP_PROVIDER_META[provider].label,
+      value: provider,
+    })),
+  ];
+};
 
-/** A form whose field and page state use its endpoint name. */
+/** A single-field form whose page state uses its endpoint name. */
 const singleFieldForm = <
   const Name extends SettingsEndpointName,
-  const Details extends { kind: Exclude<SettingsFormConfig["kind"], "fields"> },
+  const Details extends Omit<
+    SingleSettingsFormConfig,
+    "kind" | "name" | "stateField"
+  >,
 >(
   name: Name,
   details: Details,
-) => definition({ ...details, fieldName: name, name, stateField: name });
+) => definition({ ...details, kind: "single", name, stateField: name });
+
+const checkboxField = <const Name extends string>(
+  name: Name,
+  labelKey = "common.enabled",
+  hintKey?: string,
+) =>
+  ({
+    ...(hintKey === undefined ? {} : { hint: t(hintKey) }),
+    label: t(labelKey),
+    labelClass: "checkbox",
+    name,
+    type: "checkbox",
+  }) as const;
+
+const strictChoice = (invalidKey: string) => {
+  const message = t(invalidKey);
+  return {
+    invalidMessage: message,
+    required: true as const,
+    requiredMessage: message,
+  };
+};
+
+const settingChoices =
+  <Key extends Parameters<typeof choiceValues>[0]>(key: Key) =>
+  (
+    labelKeys: Record<SettingChoice<Key>, string>,
+  ): ChoiceOptions<SettingChoice<Key>> =>
+    requireChoiceOptions(
+      key,
+      choiceValues(key).map((value) => ({ label: t(labelKeys[value]), value })),
+    );
+
+const columnOrderForm = <
+  const Name extends "attendeeColumnOrder" | "listingColumnOrder",
+>(
+  name: Name,
+  layout: keyof typeof configurableTableLayouts,
+  routeLabel: string,
+) =>
+  singleFieldForm(name, {
+    copy: {
+      descriptionHtml: true,
+      descriptionKey: `settings.column_order.${layout}_desc`,
+      footerText: () => availableTags(configurableTableLayouts[layout]),
+      submitLabelKey: `settings.column_order.${layout}_submit`,
+      titleKey: `settings.column_order.${layout}_title`,
+    },
+    field: () => {
+      const placeholder = configurableTableLayouts[layout].defaultTemplate;
+      return {
+        autocomplete: "off",
+        defaultValue: placeholder,
+        label: t("settings.column_order.label"),
+        name: "columnOrder",
+        placeholder,
+        type: "text" as const,
+      };
+    },
+    routeLabel,
+  });
 
 /* jscpd:ignore-start -- static settings form schema table, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
@@ -52,31 +128,33 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_tax",
       titleKey: "settings.tax",
     },
-    fields: [
-      {
-        fieldName: "taxMode",
-        invalidKey: "settings.tax_invalid",
-        kind: "radios",
-        options: [
-          { labelKey: "settings.tax_none", value: "none" },
-          { labelKey: "settings.tax_add", value: "add_to_total" },
-          { labelKey: "settings.tax_included", value: "calculate_from_total" },
-        ],
-        stateField: "taxMode",
-      },
-      {
-        fieldName: "taxRate",
-        kind: "numericText",
-        labelKey: "settings.tax_rate",
-        pattern: "[0-9]+([.][0-9]{1,2})?",
-        stateField: "taxRate",
-      },
-      {
-        fieldName: "expectedTax",
-        kind: "hidden",
-        stateField: "expectedTax",
-      },
-    ],
+    fields: () =>
+      [
+        {
+          ...strictChoice("settings.tax_invalid"),
+          label: "",
+          name: "taxMode",
+          options: [
+            { label: t("settings.tax_none"), value: "none" },
+            { label: t("settings.tax_add"), value: "add_to_total" },
+            {
+              label: t("settings.tax_included"),
+              value: "calculate_from_total",
+            },
+          ],
+          type: "radio",
+        },
+        {
+          autocomplete: "off",
+          inputmode: "decimal",
+          label: t("settings.tax_rate"),
+          name: "taxRate",
+          pattern: "[0-9]+([.][0-9]{1,2})?",
+          raw: true,
+          type: "text",
+        },
+        { label: "", name: "expectedTax", type: "hidden" },
+      ] as const,
     kind: "fields",
     name: "tax",
     routeLabel: "Tax",
@@ -84,13 +162,16 @@ export const SETTINGS_FORM_DEFINITIONS = [
   singleFieldForm("businessEmail", {
     copy: {
       descriptionKey: "settings.business_email_hint",
-      labelKey: "settings.business_email",
-      placeholderKey: "settings.business_email_placeholder",
       submitLabelKey: "settings.save_business_email",
       titleKey: "settings.business_email",
     },
-    inputType: "email",
-    kind: "text",
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.business_email"),
+      name: "businessEmail",
+      placeholder: t("settings.business_email_placeholder"),
+      type: "email" as const,
+    }),
     routeLabel: "Business email",
   }),
   definition({
@@ -99,26 +180,24 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_theme",
       titleKey: "settings.theme",
     },
-    fields: [
-      {
-        fieldName: "theme",
-        invalidKey: "error.invalid_theme",
-        kind: "radios",
-        options: choiceSettingOptions(CONFIG_KEYS.THEME, {
-          dark: "settings.theme_dark",
-          light: "settings.theme_light",
-        }),
-        stateField: "theme",
-      },
-      {
-        fieldName: "underlineLinks",
-        hintKey: "settings.underline_links_hint",
-        kind: "checkbox",
-        labelClass: "checkbox",
-        labelKey: "settings.underline_links",
-        stateField: "underlineLinks",
-      },
-    ],
+    fields: () =>
+      [
+        {
+          ...strictChoice("error.invalid_theme"),
+          label: "",
+          name: "theme",
+          options: settingChoices(CONFIG_KEYS.THEME)({
+            dark: "settings.theme_dark",
+            light: "settings.theme_light",
+          }),
+          type: "radio",
+        },
+        checkboxField(
+          "underlineLinks",
+          "settings.underline_links",
+          "settings.underline_links_hint",
+        ),
+      ] as const,
     kind: "fields",
     name: "theme",
     routeLabel: "Site theme",
@@ -130,25 +209,25 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_calendar_feeds",
       titleKey: "settings.calendar_feeds",
     },
-    fields: [
-      {
-        fieldName: "calendarFeedsEnabled",
-        kind: "checkbox",
-        labelKey: "settings.calendar_feeds_enabled",
-        stateField: "calendarFeedsEnabled",
-      },
-      {
-        fieldName: "calendarFeedsGroupBy",
-        kind: "select",
-        labelFor: true,
-        labelKey: "settings.calendar_feeds_group_by",
-        options: choiceSettingOptions(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY, {
-          attendees: "settings.calendar_feeds_group_by_attendees",
-          listings: "settings.calendar_feeds_group_by_listings",
-        }),
-        stateField: "calendarFeedsGroupBy",
-      },
-    ],
+    fields: () =>
+      [
+        {
+          label: t("settings.calendar_feeds_enabled"),
+          name: "calendarFeedsEnabled",
+          type: "checkbox",
+        },
+        {
+          allowUnknown: true,
+          label: t("settings.calendar_feeds_group_by"),
+          labelFor: true,
+          name: "calendarFeedsGroupBy",
+          options: settingChoices(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY)({
+            attendees: "settings.calendar_feeds_group_by_attendees",
+            listings: "settings.calendar_feeds_group_by_listings",
+          }),
+          type: "select",
+        },
+      ] as const,
     kind: "fields",
     name: "calendarFeeds",
     routeLabel: "Calendar feeds",
@@ -157,14 +236,17 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.terms_hint",
       labelHint: "formatting",
-      labelKey: "settings.terms",
-      placeholderKey: "settings.terms_placeholder",
       submitLabelKey: "settings.save_terms",
       titleKey: "settings.terms",
     },
-    fieldName: "termsAndConditions",
-    kind: "textarea",
-    markdownPreview: true,
+    field: () => ({
+      label: t("settings.terms"),
+      markdown: true,
+      name: "termsAndConditions",
+      placeholder: t("settings.terms_placeholder"),
+      type: "textarea" as const,
+    }),
+    kind: "single",
     name: "terms",
     routeLabel: "Terms",
     stateField: "termsAndConditions",
@@ -173,12 +255,15 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.site_footer_hint",
       labelHint: "formatting",
-      labelKey: "settings.site_footer",
       submitLabelKey: "settings.save_site_footer",
       titleKey: "settings.site_footer",
     },
-    kind: "textarea",
-    markdownPreview: true,
+    field: () => ({
+      label: t("settings.site_footer"),
+      markdown: true,
+      name: "siteFooter",
+      type: "textarea" as const,
+    }),
     routeLabel: "Site footer",
   }),
   definition({
@@ -189,22 +274,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "common.save",
       titleKey: "settings.promote_chobble_tickets",
     },
-    fields: [
-      {
-        fieldName: "chobbleCreditOnSite",
-        kind: "checkbox",
-        labelClass: "checkbox",
-        labelKey: "settings.chobble_credit_on_site",
-        stateField: "chobbleCreditOnSite",
-      },
-      {
-        fieldName: "chobbleCreditInEmails",
-        kind: "checkbox",
-        labelClass: "checkbox",
-        labelKey: "settings.chobble_credit_in_emails",
-        stateField: "chobbleCreditInEmails",
-      },
-    ],
+    fields: () =>
+      [
+        checkboxField("chobbleCreditOnSite", "settings.chobble_credit_on_site"),
+        checkboxField(
+          "chobbleCreditInEmails",
+          "settings.chobble_credit_in_emails",
+        ),
+      ] as const,
     fieldsClass: "checkboxes",
     kind: "fields",
     name: "promoteChobbleTickets",
@@ -214,75 +291,51 @@ export const SETTINGS_FORM_DEFINITIONS = [
     copy: {
       descriptionKey: "settings.embed_hosts_hint",
       footerKey: "settings.embed_hosts_wildcard_hint",
-      labelKey: "settings.embed_hosts_label",
-      placeholderKey: "settings.embed_hosts_placeholder",
       submitLabelKey: "settings.save_embed_hosts",
       titleKey: "settings.embed_hosts",
     },
-    inputType: "text",
-    kind: "text",
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.embed_hosts_label"),
+      name: "embedHosts",
+      placeholder: t("settings.embed_hosts_placeholder"),
+      type: "text" as const,
+    }),
     routeLabel: "Embed host restrictions",
   }),
   singleFieldForm("bookingFee", {
     copy: {
       descriptionKey: "settings.booking_fee_hint",
-      labelKey: "settings.booking_fee_label",
       submitLabelKey: "settings.save_booking_fee",
       titleKey: "settings.booking_fee",
     },
-    inputType: "number",
-    kind: "text",
-    max: 10,
-    min: 0,
-    required: true,
+    field: () => ({
+      autocomplete: "off",
+      label: t("settings.booking_fee_label"),
+      max: 10,
+      min: 0,
+      name: "bookingFee",
+      required: true as const,
+      requiredMessage: t("error.booking_fee_range"),
+      step: "0.1",
+      type: "number" as const,
+    }),
     routeLabel: "Order fee",
-    step: "0.1",
   }),
-  definition({
-    copy: {
-      descriptionHtml: true,
-      descriptionKey: "settings.column_order.listing_desc",
-      footerText: () => availableTags(configurableTableLayouts.listing),
-      labelKey: "settings.column_order.label",
-      placeholderText: () => configurableTableLayouts.listing.defaultTemplate,
-      submitLabelKey: "settings.column_order.listing_submit",
-      titleKey: "settings.column_order.listing_title",
-    },
-    fieldName: "columnOrder",
-    inputType: "text",
-    kind: "text",
-    name: "listingColumnOrder",
-    routeLabel: "Listing column order",
-    stateField: "listingColumnOrder",
-    valueFallback: "placeholder",
-  }),
-  definition({
-    copy: {
-      descriptionHtml: true,
-      descriptionKey: "settings.column_order.attendee_desc",
-      footerText: () => availableTags(configurableTableLayouts.attendee),
-      labelKey: "settings.column_order.label",
-      placeholderText: () => configurableTableLayouts.attendee.defaultTemplate,
-      submitLabelKey: "settings.column_order.attendee_submit",
-      titleKey: "settings.column_order.attendee_title",
-    },
-    fieldName: "columnOrder",
-    inputType: "text",
-    kind: "text",
-    name: "attendeeColumnOrder",
-    routeLabel: "Attendee column order",
-    stateField: "attendeeColumnOrder",
-    valueFallback: "placeholder",
-  }),
+  columnOrderForm("listingColumnOrder", "listing", "Listing column order"),
+  columnOrderForm("attendeeColumnOrder", "attendee", "Attendee column order"),
   singleFieldForm("customCss", {
     copy: {
       descriptionKey: "settings.advanced.custom_css_hint",
-      labelKey: "settings.advanced.custom_css_label",
-      placeholderKey: "settings.advanced.custom_css_placeholder",
       submitLabelKey: "settings.advanced.save_custom_css",
       titleKey: "settings.advanced.custom_css",
     },
-    kind: "textarea",
+    field: () => ({
+      label: t("settings.advanced.custom_css_label"),
+      name: "customCss",
+      placeholder: t("settings.advanced.custom_css_placeholder"),
+      type: "textarea" as const,
+    }),
     routeLabel: "Custom CSS",
   }),
   singleFieldForm("showPublicApi", {
@@ -291,7 +344,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionKey: "settings.advanced.public_api_hint",
       titleKey: "settings.advanced.public_api",
     },
-    kind: "boolean",
+    field: () => checkboxField("showPublicApi"),
     routeLabel: "Public API",
   }),
   definition({
@@ -301,28 +354,26 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "address_lookup.settings.save",
       titleKey: "address_lookup.settings.title",
     },
-    fields: [
-      {
-        fieldName: "addressLookupProvider",
-        invalidKey: "address_lookup.settings.provider_invalid",
-        kind: "select",
-        labelKey: "address_lookup.settings.provider",
-        options: () =>
-          ADDRESS_LOOKUP_SETTINGS.map((provider) => ({
-            label: addressProviderLabel(provider),
-            value: provider,
-          })),
-        stateField: "addressLookupProvider",
-      },
-      {
-        configuredStateField: "addressLookupApiKeyConfigured",
-        fieldName: "addressLookupApiKey",
-        kind: "secret",
-        labelKey: "address_lookup.settings.api_key",
-        maxlength: MAX_INPUT_LENGTH,
-        placeholderKey: "address_lookup.settings.api_key_placeholder",
-      },
-    ],
+    fields: () =>
+      [
+        {
+          ...strictChoice("address_lookup.settings.provider_invalid"),
+          label: t("address_lookup.settings.provider"),
+          name: "addressLookupProvider",
+          options: addressLookupOptions(),
+          type: "select",
+        },
+        {
+          autocomplete: "off",
+          configuredStateField: "addressLookupApiKeyConfigured",
+          label: t("address_lookup.settings.api_key"),
+          maxlength: MAX_INPUT_LENGTH,
+          name: "addressLookupApiKey",
+          placeholder: t("address_lookup.settings.api_key_placeholder"),
+          secret: true,
+          type: "password",
+        },
+      ] as const,
     kind: "fields",
     name: "addressLookup",
     routeLabel: "Address lookup settings",
@@ -332,8 +383,8 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionKey: "settings.advanced.external_order_hint",
       titleKey: "settings.advanced.external_order",
     },
-    fieldName: "externalOrderEnabled",
-    kind: "boolean",
+    field: () => checkboxField("externalOrderEnabled"),
+    kind: "single",
     name: "externalOrder",
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",
@@ -344,16 +395,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "common.save",
       titleKey: "settings.warehouse",
     },
-    fields: [
-      {
-        fieldName: "warehouseReservedReady",
-        hintKey: "settings.warehouse_reserved_ready_hint",
-        kind: "checkbox",
-        labelClass: "checkbox",
-        labelKey: "settings.warehouse_reserved_ready",
-        stateField: "warehouseReservedReady",
-      },
-    ],
+    fields: () =>
+      [
+        checkboxField(
+          "warehouseReservedReady",
+          "settings.warehouse_reserved_ready",
+          "settings.warehouse_reserved_ready_hint",
+        ),
+      ] as const,
     fieldsClass: "checkboxes",
     kind: "fields",
     name: "warehouse",
@@ -392,9 +441,9 @@ export const settingsFormFields = (
 ): readonly Field[] => {
   const custom = CUSTOM_SETTINGS_FIELDS[name];
   if (custom) return custom();
-  return isSettingsFormName(name)
-    ? settingsDefinitionFields(SETTINGS_FORMS[name])
-    : [];
+  if (!isSettingsFormName(name)) return [];
+  const form = SETTINGS_FORMS[name];
+  return form.kind === "single" ? [form.field()] : form.fields();
 };
 
 export const settingsFormFieldAttributes = (

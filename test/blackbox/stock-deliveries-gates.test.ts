@@ -168,7 +168,9 @@ describeWithEnv(
         `/admin/stock/allocations/${staffHold.id}/mark-lost`,
         { returnUrl: "https://evil.test", revision: "not-a-number" },
       );
-      expect(redirectOf(badRevPost)).toMatch(/^\/admin\/stock\/items\?flash=/);
+      expect(redirectOf(badRevPost)).toMatch(
+        /^\/admin\/stock\/items\/\d+\?flash=/,
+      );
       expect((await followed(app, badRevPost)).html).toContain(
         t("stock.allocation.error.invalid_request"),
       );

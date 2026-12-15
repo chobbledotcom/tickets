@@ -226,8 +226,6 @@ const PATHS = {
   subscriptionCancel: "/admin/subscriptions/:id/cancel",
   subscriptions: "/admin/subscriptions",
   support: "/admin/support",
-  update: "/admin/update",
-  updateCheck: "/admin/update/check",
   user: "/admin/users/:id",
   userAgents: "/admin/users/:id/agents",
   userDelete: "/admin/users/:id/delete",
@@ -271,7 +269,6 @@ describe("the M-Z admin areas", () => {
       stockScanner: ["stock"],
       subscriptions: ["subscriptions"],
       support: ["support"],
-      update: ["update"],
       users: ["users"],
     });
   });

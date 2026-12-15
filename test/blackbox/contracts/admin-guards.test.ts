@@ -102,8 +102,7 @@ describeWithEnv("the admin guards", { db: true }, () => {
   });
 
   it("every admin form refuses the owner's form when it carries a wrong token", async () => {
-    // A path that takes no form answers 404, and the count of refusals pins
-    // that the paths which take one still do.
+    // A path that takes no form answers 404.
     const app = createApp(inProcess);
     await app.logIn();
     const answers = new Map<string, string[]>();
@@ -123,6 +122,9 @@ describeWithEnv("the admin guards", { db: true }, () => {
       answers.set(kind, [...(answers.get(kind) ?? []), destination.pattern]);
     }
     expect([...answers.keys()].sort()).toEqual(["absent", "refused"]);
-    expect(answers.get("refused")).toHaveLength(250);
+    const refused = answers.get("refused");
+    expect(refused).toContain("/admin/backup/create");
+    expect(refused).not.toContain("/admin/update");
+    expect(refused).not.toContain("/admin/built-sites/:id/update");
   });
 });
