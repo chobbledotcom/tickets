@@ -10,15 +10,10 @@ import { tabPath } from "#shared/entity-pages/core.ts";
 import type { Outcome } from "#shared/result.ts";
 
 /** One tab of a built site's page, by its URL segment. */
-export type BuiltSiteTab =
-  | "maintenance"
-  | "renewal"
-  | "secrets"
-  | "support-message"
-  | "update";
+type BuiltSiteTab = "maintenance" | "renewal" | "secrets" | "support-message";
 
 /** Where one built-site tab lives: the record's declared route and the tab. */
-export const builtSiteTabPath = (id: number, tab: BuiltSiteTab): string =>
+const builtSiteTabPath = (id: number, tab: BuiltSiteTab): string =>
   tabPath(adminPath("builtSite", { id }), tab);
 
 /** Answer a tab write with the line its outcome earns, back on that tab. */

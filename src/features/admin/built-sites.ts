@@ -1,15 +1,13 @@
 import { mapValues } from "@std/collections/map-values";
 import { logActivity } from "#db/activity-log.ts";
-import { dbName, hasRecentBackup } from "#db/backup-storage.ts";
 import {
-  type BuiltSite,
   type BuiltSiteFormInput,
   isUpdateTier,
   providerOrBunny,
 } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
+import { notFoundResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   inBuiltSitesOrder,
@@ -21,18 +19,9 @@ import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { siteHostingAccess } from "#shared/site-hosting.ts";
 import { rotateRenewalToken } from "#shared/site-renewal.ts";
 import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
-import {
-  deployAndReport,
-  hostedSiteUpdateGuardIo,
-} from "#shared/site-update.ts";
-import {
-  deployLatestReleaseToDeno,
-  deployLatestReleaseToScript,
-} from "#shared/update.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import {
   adminBuiltSiteDeletePage,
@@ -51,7 +40,7 @@ import {
   handleReSyncDeadline,
 } from "./built-site-renewal-actions.ts";
 import { handleSaveSiteSupportMessage } from "./built-site-support-message.ts";
-import { answerTab, builtSiteTabPath, refuseTab } from "./built-site-tab.ts";
+import { answerTab, refuseTab } from "./built-site-tab.ts";
 
 /**
  * `updates` is carried only when the form submitted a recognised channel. An
@@ -128,42 +117,6 @@ const handleAddUptimeMonitor = builtSiteFormPost(
           ? "built_sites.kuma_added"
           : "built_sites.kuma_already_exists",
       ),
-    );
-  },
-);
-
-const runSiteUpdate = async (
-  site: BuiltSite,
-  deploy: () => Promise<{ tagName: string; name: string }>,
-): Promise<Response> => {
-  const tabPath = builtSiteTabPath(site.id, "update");
-  if (!(await hasRecentBackup(undefined, dbName(site.dbUrl)))) {
-    return refuseTab("update", site.id, t("built_sites.backup_required"));
-  }
-  return deployAndReport({
-    deploy,
-    guard: hostedSiteUpdateGuardIo(site),
-    onError: (message) => errorRedirect(tabPath, message),
-    onSuccess: (message) => redirect(tabPath, message, true),
-    subject: { kind: "built_site", siteName: site.name },
-  });
-};
-
-/**
- * The site migrates on its next request after deploy. A recent backup of
- * *this site's* database, taken to our storage by the upgrade workflow, must
- * exist before the push.
- */
-const handleUpdateSite = builtSiteFormPost(
-  (site, _session, _form, _request) => {
-    const access = siteHostingAccess(site, "it can't be updated");
-    if (!access.ok) {
-      return refuseTab("update", site.id, access.error);
-    }
-    return runSiteUpdate(site, () =>
-      site.hostingProvider === "deno"
-        ? deployLatestReleaseToDeno(site.hostingId)
-        : deployLatestReleaseToScript(site.hostingId),
     );
   },
 );
@@ -266,7 +219,6 @@ export const adminHandlers = gateOnBuilder(
       handleProvisionSiteScheduler,
     ...renewalRoutes,
     "POST /admin/built-sites/:id/support-message": handleSaveSiteSupportMessage,
-    "POST /admin/built-sites/:id/update": handleUpdateSite,
     ...databaseKeyRoutes,
   }),
 );

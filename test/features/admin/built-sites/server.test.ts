@@ -424,11 +424,11 @@ describeWithEnv(
         siteUrl: "https://nope.b-cdn.net",
       });
       expectStatus(404)(created);
-      const { response: updated } = await adminFormPost(
-        `/admin/built-sites/${site.id}/update`,
+      const { response: provisioned } = await adminFormPost(
+        `/admin/built-sites/${site.id}/provision-scheduler`,
         {},
       );
-      expectStatus(404)(updated);
+      expectStatus(404)(provisioned);
     });
   },
 );

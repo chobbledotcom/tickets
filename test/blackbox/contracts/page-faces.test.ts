@@ -202,7 +202,6 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/stock/scanner":
     "/admin/stock/items > /admin/stock/scanner | sub-nav | warehouse",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
-  "/admin/update": "- | no sub-nav | software-updates",
   "/admin/users": "/admin/users | sub-nav | user-classes",
   "/admin/users/new": "/admin/users > /admin/users/new | sub-nav | -",
 };

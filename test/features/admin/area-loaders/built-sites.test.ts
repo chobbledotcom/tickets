@@ -25,7 +25,6 @@ const BUILT_SITE_ROUTES = [
   "POST /admin/built-sites/:id/rotate-database-key",
   "POST /admin/built-sites/:id/rotate-renewal-token",
   "POST /admin/built-sites/:id/support-message",
-  "POST /admin/built-sites/:id/update",
 ];
 /* jscpd:ignore-end */
 
