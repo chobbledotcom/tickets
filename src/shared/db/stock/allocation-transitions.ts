@@ -3,7 +3,7 @@
  * allocations (`check_out`, `return`, `mark_lost`, `cancel`).
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { logActivity } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";

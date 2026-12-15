@@ -1,6 +1,6 @@
 /** Stock item and pool links to listings. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
@@ -140,6 +140,7 @@ const bindListingTable = <
     readonly listingId: Expr<number>;
     readonly quantityRequired: Expr<number>;
   },
+  ParentSelection extends Record<Key, Expr<number>>,
   Stored extends { readonly itemName: string; readonly targetName: string },
 >(
   {
@@ -154,6 +155,7 @@ const bindListingTable = <
     readonly table: TableHandle<Name>;
   },
   select: LinkPairSelect<Name, Stored>,
+  selectParent: (link: Link) => ParentSelection,
   buildRow: (
     parentId: number,
     listingId: number,
@@ -175,11 +177,9 @@ const bindListingTable = <
     query
       .where((link) => equalIf(link[parentKey], parentId))
       .orderBy((link) => [link.listingId]);
-  const parentColumn = (link: Link) =>
-    ({ [parentKey]: link[parentKey] }) as Record<Key, Expr<number>>;
   const withNames = (parentId?: number) =>
     forParent(named, parentId).select((link) => ({
-      ...parentColumn(link),
+      ...selectParent(link),
       listingId: link.listingId,
       listingName: link.listing.name,
       quantityRequired: link.quantityRequired,
@@ -269,9 +269,10 @@ const bindListingTable = <
 
 const listingPair = <
   Link extends { readonly listing: { readonly name: Expr<string> } },
+  First,
   Parent extends Selection,
 >(
-  query: Query<Link>,
+  query: Query<Link, First>,
   parent: (link: Link) => Parent,
 ) =>
   query.select((link) => ({
@@ -307,6 +308,7 @@ export const listingLinkResource: {
         itemName: stockItem.name,
         itemTrackingMode: stockItem.trackingMode,
       })),
+    (link) => ({ stockItemId: link.stockItemId }),
     (stockItemId, listingId, quantityRequired) => ({
       listingId,
       quantityRequired,
@@ -316,6 +318,7 @@ export const listingLinkResource: {
   stock_pool_listings: bindListingTable(
     linkTableOps.stock_pool_listings,
     (query) => listingPair(query, ({ pool }) => ({ itemName: pool.name })),
+    (link) => ({ poolId: link.poolId }),
     (poolId, listingId, quantityRequired) => ({
       listingId,
       poolId,

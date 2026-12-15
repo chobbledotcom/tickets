@@ -1,6 +1,6 @@
 /** Warehouse stock and customer demand for the selected days. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
 import { readBatchPrimary } from "#db/read.ts";

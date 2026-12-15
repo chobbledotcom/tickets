@@ -1,7 +1,7 @@
 // effects: pure
 /** Stock demand per booking and resource, then per day. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { byId, identity, mapBy, mapNotNullish, once, sumOf } from "#fp";
 import { requiredKitItemIds } from "#shared/stock/accessories.ts";
 import {

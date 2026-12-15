@@ -3,7 +3,7 @@
  * and Logistics tabs, attendee Overview, item Overview, and delivery run sheet.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import {

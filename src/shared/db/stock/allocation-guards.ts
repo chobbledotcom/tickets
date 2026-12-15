@@ -1,6 +1,6 @@
 /** Stock checks for edits to items, bookings and listings. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
   inBookingSlot,
