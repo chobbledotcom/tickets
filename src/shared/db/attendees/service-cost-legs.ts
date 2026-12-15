@@ -37,9 +37,8 @@ export type ServicingCostRecord = {
   revision: number;
 };
 
-/** The start of the memo of an adjustment leg, which names its original
- *  cost. The `\x00` prefix cannot match a memo that an operator types,
- *  because form input cannot hold NUL bytes. */
+/** The start of an adjustment leg memo, which names its original cost.
+ *  Operator notes cannot hold NUL bytes, so a user note cannot match it. */
 export const ADJ_MEMO_PREFIX = "\x00svc_adj:";
 const EDIT_COST_MEMO = new RegExp(`^${ADJ_MEMO_PREFIX}(\\d+)$`);
 

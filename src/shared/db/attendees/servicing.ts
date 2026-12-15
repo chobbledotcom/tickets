@@ -127,6 +127,10 @@ const requestKey = async (): Promise<CryptoKey> => {
 const linkedRows = <Row extends { listing_id: number }>(rows: Row[]): Row[] =>
   rows.filter((row) => row.listing_id > 0);
 
+const firstRowDate = <Row extends { date: string | null }>(
+  rows: readonly Row[],
+): string | null => rows.find((row) => row.date !== null)?.date ?? null;
+
 const rowsToServicingEvent = async (
   rows: [ServicingRow, ...ServicingRow[]],
 ): Promise<ServicingEvent> => {
@@ -141,7 +145,7 @@ const rowsToServicingEvent = async (
         start_at: row.date ? `${row.date}T00:00:00Z` : null,
       }),
     ),
-    date: first.date,
+    date: firstRowDate(rows),
     id: attendee.id,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
@@ -208,7 +212,7 @@ const servicingEventRowsToSummaries = async (
       );
       return {
         bookings,
-        date: first.date,
+        date: firstRowDate(group),
         id: attendee.id,
         name: attendee.name,
         totalQuantity: sumOf(
@@ -360,6 +364,9 @@ export const recordServiceCost = async (
 ): Promise<number> => {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
     throw new Error("service cost amount must be a positive integer");
+  }
+  if (input.memo.includes("\x00")) {
+    throw new Error("service cost note cannot contain NUL characters");
   }
   const transfer = await serviceCostTransfer(input);
   const priorId = await matchingServiceCostReplayId(input, transfer.reference);

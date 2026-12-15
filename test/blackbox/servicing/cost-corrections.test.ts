@@ -2,7 +2,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import type { Page } from "#test/blackbox/driver.ts";
-import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
+import {
+  addBooking,
+  addListing,
+  loggedInWithFeatures,
+  openShop,
+} from "#test/blackbox/seed.ts";
 import { followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -13,6 +19,7 @@ import {
   createServiceEvent,
   LEDGER_PATH,
   recordCost,
+  SERVICING_PATH,
 } from "./cost-forms.ts";
 
 const insurance = async () => {
@@ -67,4 +74,75 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       expect(june.html).not.toContain("Fleet insurance");
       expect(june.html).not.toContain("−£25");
     }));
+
+  it("keeps the daily date for lists, dashboard, and cost dating on a mixed standard and daily event", async () => {
+    const { app, api } = await openShop();
+    const standard = await addListing(api, {
+      max_attendees: 5,
+      name: "Sound System",
+    });
+    const daily = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 5,
+      name: "Main Tent",
+    });
+    const { id } = await createServiceEvent(app, {
+      name: "Festival prep",
+      [`quantity${standard.id}`]: "1",
+      [`quantity${daily.id}`]: "1",
+      startDate: "2099-07-01",
+    });
+    const expectedDate = formatDateLabel("2099-07-01");
+    expect(await listRows(app, SERVICING_PATH)).toContainEqual([
+      "Festival prep",
+      expectedDate,
+      "Sound System, Main Tent",
+      "2",
+    ]);
+    const dashboard = (await app.get("/admin/")).html;
+    expectIncludesAll(dashboard, ["Festival prep", expectedDate]);
+
+    const afterCost = await recordCost(app, id, {
+      amount: "30.00",
+      memo: "Rigging",
+      targetListingId: "business_cost",
+    });
+    expect(afterCost.html).toContain(expectedDate);
+    const ledgerOnDate = await app.get(
+      `${LEDGER_PATH}?scope=business_cost&from=2099-07-01&to=2099-07-01`,
+    );
+    expectIncludesAll(ledgerOnDate.html, ["Festival prep", "−£30"]);
+  });
+
+  it("rejects a cost note containing a NUL byte without corrupting earlier costs", async () => {
+    const { app, id, page } = await insurance();
+    const costId = costEditAction(page, id).split("/").at(-1);
+    const rejected = await recordCost(app, id, {
+      amount: "10.00",
+      memo: `\x00svc_adj:${costId}`,
+      targetListingId: "business_cost",
+    });
+    expect(rejected.status).toBe(200);
+    expect(rejected.html).toContain(
+      "service cost note cannot contain NUL characters",
+    );
+    const reloaded = await app.get(`${SERVICING_PATH}/${id}`);
+    expect(reloaded.status).toBe(200);
+    expect(reloaded.html).toContain("£25");
+    expect(reloaded.html).not.toContain("£35");
+    const statement = await app.get(`${LEDGER_PATH}/business_cost/${id}`);
+    expect(statement.html).toContain("Total service event costs: £25");
+  });
+
+  it("does not label a business_cost statement with a regular customer name", async () => {
+    const { app, api } = await openShop();
+    const listing = await addListing(api, { max_attendees: 5, name: "Gala" });
+    const customerId = await addBooking(api, listing, { name: "Ada Lovelace" });
+    const statement = await app.get(
+      `${LEDGER_PATH}/business_cost/${customerId}`,
+    );
+    expect(statement.status).toBe(200);
+    expect(statement.html).toContain(`Service event #${customerId}`);
+    expect(statement.html).not.toContain("Ada Lovelace");
+  });
 });

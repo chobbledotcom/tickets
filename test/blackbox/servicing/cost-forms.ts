@@ -1,3 +1,4 @@
+import { requireValue } from "#shared/required-value.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import { followed, idFromRedirect } from "#test/blackbox/settings.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
@@ -42,12 +43,12 @@ export const recordCost = async (
 };
 
 export const costEditAction = (page: Page, eventId: number): string => {
-  const form = pageRoot(page).querySelector(
-    `form[action^="${SERVICING_PATH}/${eventId}/cost/"]`,
+  const message = `No cost edit form found on service event ${eventId}`;
+  const form = requireValue(
+    pageRoot(page).querySelector(
+      `form[action^="${SERVICING_PATH}/${eventId}/cost/"]`,
+    ),
+    message,
   );
-  const action = form?.getAttribute("action");
-  if (!action) {
-    throw new Error(`No cost edit form found on service event ${eventId}`);
-  }
-  return action;
+  return requireValue(form.getAttribute("action"), message);
 };

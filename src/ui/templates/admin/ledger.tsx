@@ -21,6 +21,7 @@ import {
   isManualLedgerTransfer,
   manualLedgerEntryOptionsFor,
 } from "#accounting/manual-entries.ts";
+import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import {
@@ -84,6 +85,13 @@ const listingBackedKind: RowAccountKind = {
   names: (refs) => refs.listings,
 };
 
+const servicingNames = (refs: LedgerNames): Map<number, string> =>
+  new Map(
+    [...refs.attendees.names].filter(([id]) =>
+      isServicing(refs.attendees.kinds.get(id)),
+    ),
+  );
+
 /** Row-backed account resolvers keyed by ledger account type. Exhaustive over
  * {@link RowAccountType}, so a new type must define its label source and link
  * target here. Every target is the record's own admin page, never the ledger
@@ -101,7 +109,7 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   business_cost: {
     fallbackKey: "admin.ledger.fallback.business_cost",
     href: (id) => adminRecordPath("servicingEdit", id),
-    names: (refs) => refs.attendees.names,
+    names: servicingNames,
   },
   cost: listingBackedKind,
   modifier: {
