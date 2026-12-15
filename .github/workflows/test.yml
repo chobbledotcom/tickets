@@ -99,8 +99,8 @@ jobs:
       - name: Check comment size
         run: deno task check:comments
 
-      - name: Check comment language
-        run: deno task check:comment-ste
+      - name: Check per-file AST and file rules
+        run: deno task check:ast
 
       - name: Check module import names
         run: deno task check:imports
@@ -111,54 +111,19 @@ jobs:
       - name: Check the pure core against the effect table
         run: deno task check:effects
 
-      - name: Check for aliases
-        run: deno task check:aliases
-
       - name: Check for JavaScript files
         run: deno task check:no-js
-
-      - name: Check for empty catch blocks
-        run: deno task check:empty-catch
-
-      - name: Check for double casts
-        run: deno task check:double-casts
 
       - name: Check single assignment
         run: deno task check:single-assignment
 
-      - name: Check file line counts
-        run: deno task check:file-lengths
-
       - name: Check repeated call chains
         run: deno task check:call-chains
-
-      - name: Check for NUL-delimited composite keys
-        run: deno task check:nul-composite-keys
-
-      - name: Check for bare Map.groupBy callbacks
-        run: deno task check:groupby-callback
-
-      - name: Check for raw try/catch JSON.parse
-        run: deno task check:raw-json-parse
-
-      - name: Check for quadratic collection accumulation
-        run: deno task check:quadratic-accumulation
-
-      - name: Check for unmarked self-recursion
-        run: deno task check:unbounded-recursion
-
-      - name: Check for non-null assertions
-        run: deno task check:non-null-assertions
 
       # Fails on every weak assertion a test file the branch touches carries
       # against the merge base on origin/main (issue #2298).
       - name: Check the test quality gate
         run: deno task check:test-quality
-
-      # Reports every toBeDefined() call in the test tree, with no exceptions
-      # list (see "Test Quality Standards" in AGENTS.md).
-      - name: Check for presence-only assertions
-        run: deno task check:presence-assertions
 
       # Holds every test file to its recorded count of imports from src
       # internals, and the registry to the merge base on origin/main (see

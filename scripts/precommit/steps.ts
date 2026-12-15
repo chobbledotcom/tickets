@@ -41,10 +41,11 @@ const STEPS = [
   // do — Biome never reflows comment text (see "Comments are short" in
   // AGENTS.md, and docs/comment-policy.md for how the limits ratchet down).
   { cmd: ["task", "check:comments"], name: "check:comments" },
-  // Hold comments to the mechanical comment-language rules — contractions,
-  // banned modals, sentence length — with no exceptions (see "Simplified
-  // Technical English" in AGENTS.md).
-  { cmd: ["task", "check:comment-ste"], name: "check:comment-ste" },
+  // Run every declarative per-file rule (aliases, comment-ste, double-casts,
+  // empty-catch, file-lengths, groupby-callback, non-null-assertions,
+  // nul-composite-keys, presence-assertions, quadratic-accumulation,
+  // raw-json-parse, unbounded-recursion) in one shared file-read and AST pass.
+  { cmd: ["task", "check:ast"], name: "check:ast" },
   // Keep one module to one name: no file importing the same module twice, and
   // no import spelling a module longer than its own alias allows (see
   // "Imports name a module one way" in AGENTS.md).
@@ -57,30 +58,11 @@ const STEPS = [
   // the network, or the wall clock through its imports (see "Pure,
   // functional" in docs/designing-systems.md).
   { cmd: ["task", "check:effects"], name: "check:effects" },
-  // No symbol may rename another through an import, export, plain type, or
-  // top-level constant alias (see "No aliases" in AGENTS.md).
-  {
-    cmd: ["task", "check:aliases"],
-    name: "check:aliases",
-  },
   // The repository tracks no JavaScript file: every authored file is
   // TypeScript (see "Runtime Environment" in AGENTS.md).
   {
     cmd: ["task", "check:no-js"],
     name: "check:no-js",
-  },
-  // Every catch block must recover, re-raise, or comment its fallback (see
-  // "Offensive Programming" in AGENTS.md).
-  {
-    cmd: ["task", "check:empty-catch"],
-    name: "check:empty-catch",
-  },
-  // An unchecked `as` cast claims a shape nothing checked (see "Offensive
-  // Programming" in AGENTS.md). CI runs this step; the mirror test holds the
-  // two lists together, so precommit runs it too.
-  {
-    cmd: ["task", "check:double-casts"],
-    name: "check:double-casts",
   },
   // A new unmarked `let`, in-place mutation, or property assignment fails, and
   // the count of each source tree only falls (see "Assign once, mutate
@@ -89,54 +71,11 @@ const STEPS = [
     cmd: ["task", "check:single-assignment"],
     name: "check:single-assignment",
   },
-  // Hold code and test files under the 500-line limit, against the accepted
-  // list that only shrinks (see "Keep code and test files under ~400 lines"
-  // in AGENTS.md).
-  {
-    cmd: ["task", "check:file-lengths"],
-    name: "check:file-lengths",
-  },
   // Fail every chain of three or more methods that repeats at another site
   // (see "Keep methods flat" in AGENTS.md).
   {
     cmd: ["task", "check:call-chains"],
     name: "check:call-chains",
-  },
-  // Fail every interpolated template literal that joins values with a NUL
-  // delimiter (see "No NUL-delimited composite keys" in AGENTS.md).
-  {
-    cmd: ["task", "check:nul-composite-keys"],
-    name: "check:nul-composite-keys",
-  },
-  // Fail every bare function reference passed directly to Map.groupBy
-  // (see "Wrap Map.groupBy callbacks" in AGENTS.md).
-  {
-    cmd: ["task", "check:groupby-callback"],
-    name: "check:groupby-callback",
-  },
-  // Fail every JSON.parse wrapped in try/catch outside #shared/read-json.ts
-  // (see "Use #shared/read-json.ts for JSON parsing" in AGENTS.md).
-  {
-    cmd: ["task", "check:raw-json-parse"],
-    name: "check:raw-json-parse",
-  },
-  // Fail hidden O(n^2) collection copies inside reduce callbacks and lazyRef
-  // setters (see "Avoid quadratic collection copies" in AGENTS.md).
-  {
-    cmd: ["task", "check:quadratic-accumulation"],
-    name: "check:quadratic-accumulation",
-  },
-  // Fail unmarked self-recursive calls in src/ (see "No unmarked
-  // self-recursion" in AGENTS.md).
-  {
-    cmd: ["task", "check:unbounded-recursion"],
-    name: "check:unbounded-recursion",
-  },
-  // Fail every TypeScript non-null assertion (!) in src/ (see "No non-null
-  // assertions" in AGENTS.md).
-  {
-    cmd: ["task", "check:non-null-assertions"],
-    name: "check:non-null-assertions",
   },
   // The test-quality gate fails on every weak assertion a test file the
   // branch touches carries — one the change adds or one it inherits — against
@@ -144,13 +83,6 @@ const STEPS = [
   {
     cmd: ["task", "check:test-quality"],
     name: "check:test-quality",
-  },
-  // The presence-assertion check reports every toBeDefined() call in the test
-  // tree, with no exceptions list (see "Test Quality Standards" in
-  // AGENTS.md).
-  {
-    cmd: ["task", "check:presence-assertions"],
-    name: "check:presence-assertions",
   },
   // The test-internals check holds every test file to its recorded count of
   // imports from src internals, and holds the registry to the merge base on
