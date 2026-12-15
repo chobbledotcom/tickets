@@ -68,7 +68,7 @@ const bindings = (program: Program, file: string, database: boolean) =>
     }),
   );
 
-const syntax = (root: unknown): IteratorObject<Node> =>
+const syntax = (root: unknown): Node[] =>
   nodesOf(root).filter(
     (node): node is ProgramNode & Node => typeof node.type === "string",
   );
@@ -248,16 +248,14 @@ const typeUses = (
           .filter(([name]) => !params.some((p) => p.name.name === name)),
       )
     : db;
-  return syntax(owner)
-    .flatMap((node) => {
-      if (node.type === "TSTypeReference" && names.size)
-        return broadTable(node, key, names);
-      if (node.type === "TSMappedType")
-        return mappedWarnings(node, key, names, params, extracts);
-      if (node.type === "TSTypeAliasDeclaration") return readonlyWrapper(node);
-      return [];
-    })
-    .toArray();
+  return syntax(owner).flatMap((node) => {
+    if (node.type === "TSTypeReference" && names.size)
+      return broadTable(node, key, names);
+    if (node.type === "TSMappedType")
+      return mappedWarnings(node, key, names, params, extracts);
+    if (node.type === "TSTypeAliasDeclaration") return readonlyWrapper(node);
+    return [];
+  });
 };
 
 export const typeFindings = (file: string, program: Program): Finding[] => {

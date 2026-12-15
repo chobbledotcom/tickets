@@ -95,7 +95,7 @@ const shadowsName =
 
 /** Byte offsets of self-recursive calls inside one named function. */
 const recursiveCallsOf = ({ body, name }: NamedFunction): number[] =>
-  [...nodesOf(body, shadowsName(name))].flatMap((node) => {
+  nodesOf(body, shadowsName(name)).flatMap((node) => {
     if (node.type !== "CallExpression") return [];
     const callee = node.callee as ProgramNode;
     return callee.type === "Identifier" && callee.name === name
@@ -105,7 +105,7 @@ const recursiveCallsOf = ({ body, name }: NamedFunction): number[] =>
 
 /** Collect byte offsets of every self-recursive call in one file. */
 const recursiveCallStarts = (file: string, content: string): number[] =>
-  [...nodesOf(parseProgram(file, content))].flatMap((node) => {
+  nodesOf(parseProgram(file, content)).flatMap((node) => {
     const fn = namedFunctionOf(node);
     return fn ? recursiveCallsOf(fn) : [];
   });
