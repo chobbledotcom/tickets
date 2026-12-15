@@ -119,20 +119,56 @@ const joinText = (parts: ProseBlock[]): ProseBlock => ({
   text: parts.map((part) => part.text).join(""),
 });
 
+interface ProseBuilder {
+  chars: string[];
+  columns: number[];
+  lines: number[];
+}
+
+const createBuilder = (): ProseBuilder => ({
+  chars: [],
+  columns: [],
+  lines: [],
+});
+
+const finishBuilder = (builder: ProseBuilder): ProseBlock => ({
+  columns: builder.columns,
+  lines: builder.lines,
+  text: builder.chars.join(""),
+});
+
+const appendSpan = (
+  builder: ProseBuilder,
+  text: string,
+  line: number,
+  column: number,
+): void => {
+  // single-assignment-ignore: builds prose text in O(n)
+  builder.chars.push(text);
+  // single-assignment-ignore: builds prose position maps in O(n)
+  for (let index = 0; index < text.length; index += 1) {
+    // single-assignment-ignore: builds prose line map in O(n)
+    builder.lines.push(line);
+    // single-assignment-ignore: builds prose column map in O(n)
+    builder.columns.push(column);
+  }
+};
+
 /** Escape literal marker characters so prose cannot copy an exempt span's identity. */
-const escapedText = (source: ProseBlock): ProseBlock =>
-  joinText(
-    source.text.split("").map((text, index) =>
-      replacement(
-        {
-          columns: [source.columns[index]!],
-          lines: [source.lines[index]!],
-          text,
-        },
-        /[%\\]/.test(text) ? `\\${text}` : text,
-      ),
-    ),
-  );
+const escapedText = (source: ProseBlock): ProseBlock => {
+  const builder = createBuilder();
+  // single-assignment-ignore: scans source characters in O(n)
+  for (let index = 0; index < source.text.length; index += 1) {
+    const ch = source.text[index]!;
+    appendSpan(
+      builder,
+      /[%\\]/.test(ch) ? `\\${ch}` : ch,
+      source.lines[index]!,
+      source.columns[index]!,
+    );
+  }
+  return finishBuilder(builder);
+};
 
 const readTokens = <T>(
   tokens: Token[],
@@ -253,18 +289,28 @@ const errorOrCodeQuote = (before: string): boolean =>
   /:\s*$/.test(before) ||
   NOUN_THROUGH_EG.test(before);
 
-/** One prose part at its own source position: a whitespace run becomes one
- * space, any other text stays whole, and `as` overrides the text whole. */
+/** One prose part at its own source positions: a whitespace run becomes one
+ * space at its opening position, `as` overrides the span at its opening
+ * position, and any other text keeps each character's own position. */
 const partOf = (
   source: ProseBlock,
   text: string,
   at: number,
   as?: string,
-): ProseBlock =>
-  replacement(
-    { columns: [source.columns[at]!], lines: [source.lines[at]!], text },
-    as ?? (/\s/.test(text) ? " " : text),
-  );
+): ProseBlock => {
+  if (as !== undefined || /\s/.test(text)) {
+    return replacement(
+      { columns: [source.columns[at]!], lines: [source.lines[at]!], text },
+      as ?? " ",
+    );
+  }
+  const end = at + text.length;
+  return {
+    columns: source.columns.slice(at, end),
+    lines: source.lines.slice(at, end),
+    text,
+  };
+};
 
 /** The parts one quoted span adds. A machine-owned span becomes one
  * placeholder at the opening quote — and when the noun links it through
@@ -279,7 +325,7 @@ const quotedPartsOf = (
   eGPart: number,
 ): ProseBlock[] => {
   if (!errorOrCodeQuote(source.text.slice(0, at))) {
-    return [...text.matchAll(/\s+|[^\s]/g)].map((inner) =>
+    return [...text.matchAll(/\s+|[^\s]+/g)].map((inner) =>
       partOf(source, inner[0], at + inner.index!),
     );
   }
@@ -299,7 +345,7 @@ const normalizeInBlock = (source: ProseBlock): ProseBlock => {
   // separates the token from the quote.
   let eGPart = -1;
   for (const match of source.text.matchAll(
-    /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|[^\s]/g,
+    /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|(?:(?!\b[eE]\.[gG]\.)[^"\s])+|"/g,
   )) {
     const text = match[0];
     const at = match.index;
@@ -321,25 +367,31 @@ const normalizeInBlock = (source: ProseBlock): ProseBlock => {
 };
 
 export const proseBlocks = (content: string): ProseBlock[] => {
-  let text = "";
+  const normalized = content.replace(/\r\n?/g, "\n");
+  const builder = createBuilder();
+  // single-assignment-ignore: tracks line counter across characters
   let line = 1;
+  // single-assignment-ignore: tracks column counter across characters
   let column = 1;
+  // single-assignment-ignore: tracks tab-stop column across characters
   let visualColumn = 0;
-  const columns: number[] = [];
-  const lines: number[] = [];
-  for (const character of content.replace(/\r\n?/g, "\n").split("")) {
+  // single-assignment-ignore: scans input UTF-16 units in O(n)
+  for (let index = 0; index < normalized.length; index += 1) {
+    const character = normalized[index]!;
     const expanded =
       character === "\t" ? " ".repeat(4 - (visualColumn % 4)) : character;
-    text += expanded;
-    lines.push(...Array.from({ length: expanded.length }, () => line));
-    columns.push(...Array.from({ length: expanded.length }, () => column));
-    column++;
+    appendSpan(builder, expanded, line, column);
+    // single-assignment-ignore: advances source column counter
+    column += 1;
+    // single-assignment-ignore: advances visual column counter
     visualColumn += expanded.length;
     if (character === "\n") {
-      line++;
+      // single-assignment-ignore: advances line counter on newline
+      line += 1;
       column = 1;
       visualColumn = 0;
     }
   }
-  return blocksFrom(Lexer.lex(text), { columns, lines, text });
+  const block = finishBuilder(builder);
+  return blocksFrom(Lexer.lex(block.text), block);
 };
