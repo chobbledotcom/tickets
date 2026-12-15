@@ -77,6 +77,7 @@ const stockArea = <
       ReturnType<typeof imageWrites<Singular, typeof itemPath>> &
       (typeof ORDERED_LISTS)[`${Singular}Image`]["writes"] &
       Extra,
+    feature: "warehouse",
     name,
     saveToRecord: true,
     singular,
@@ -257,13 +258,15 @@ export const AREAS_M_Z = {
     prefix: "review",
     singular: "review",
   }),
-  // Staff review upcoming-day stock demand and supply.
-  stockForecast: {
-    audience: STAFF_ADMIN_LEVELS,
-    view: {
+  // Staff review upcoming-day stock demand/supply and print QR label sheets.
+  ...onePageAreas(
+    STAFF_ADMIN_LEVELS,
+    {
       stockForecast: "/admin/stock/forecast",
+      stockLabels: "/admin/stock/labels",
     },
-  },
+    "warehouse",
+  ),
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
   stockItems: stockArea(
@@ -271,6 +274,7 @@ export const AREAS_M_Z = {
     STOCK_TARGETS.stock_item.singular,
     STOCK_TARGETS.stock_item.basePath,
     {
+      stockAllocationMarkLost: "/admin/stock/allocations/:id/mark-lost",
       stockAllocationTransition: "/admin/stock/allocations/transition",
       stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
       stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
@@ -278,13 +282,6 @@ export const AREAS_M_Z = {
       stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
     },
   ),
-  // Staff print QR label sheets.
-  stockLabels: {
-    audience: STAFF_ADMIN_LEVELS,
-    view: {
-      stockLabels: "/admin/stock/labels",
-    },
-  },
   // Staff manage the places that hold stock. Only an owner deletes one.
   stockLocations: stockArea(
     "stockLocations",
@@ -301,6 +298,7 @@ export const AREAS_M_Z = {
       stockPoolListingDetach:
         "/admin/stock/pools/:id/listings/:listingId/detach",
     },
+    feature: "warehouse",
     name: "stockPools",
     saveToRecord: true,
     singular: "stockPool",
@@ -308,6 +306,7 @@ export const AREAS_M_Z = {
   // Door staff run the warehouse QR scanner and open scan links.
   stockScanner: {
     audience: DOOR_ADMIN_LEVELS,
+    feature: "warehouse",
     view: {
       stockScanItem: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_item.scanCode}/:token`,
       stockScanLocation: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_location.scanCode}/:token`,

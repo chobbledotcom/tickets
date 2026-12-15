@@ -8,10 +8,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import {
-  checkGroupCapAfterDurationChange,
-  recomputeListingBookingRanges,
-} from "#db/attendees/update.ts";
+import { checkGroupCapAfterDurationChange } from "#db/attendees/update.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   type ListingAggregateValues,
@@ -27,6 +24,7 @@ import {
 } from "#routes/admin/entity-write-tab.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { nextFixedDailyDuration } from "#shared/stock/allocations.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
@@ -55,16 +53,10 @@ const reconcileDurationChange = async (
     Listing,
     "customisableDays" | "durationDays" | "id" | "listingType" | "name"
   >,
-  previousDurationDays: number,
+  existing: Pick<Listing, "customisableDays" | "durationDays" | "listingType">,
 ): Promise<string> => {
-  if (row.listingType !== "daily") return "";
-  // For customisable-days listings each booking has its own visitor-chosen
-  // span, so `durationDays` is only the maximum offered to new bookings.
-  // Never rewrite existing bookings' stored ranges from it.
-  if (row.customisableDays) return "";
-  if (row.durationDays === previousDurationDays) return "";
+  if (nextFixedDailyDuration(existing, row) === null) return "";
 
-  await recomputeListingBookingRanges(row.id, row.durationDays);
   await logActivity(
     `Listing '${row.name}' duration changed to ${row.durationDays} day(s)`,
     row,
@@ -107,10 +99,7 @@ export const handleListingEditSuccess = async (
   if (aggregateValues) {
     await listingAggregates.update(id, aggregateValues);
   }
-  const durationWarning = await reconcileDurationChange(
-    row,
-    existing.durationDays,
-  );
+  const durationWarning = await reconcileDurationChange(row, existing);
   const movedNotice =
     assign === undefined
       ? ""

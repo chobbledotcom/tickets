@@ -14,10 +14,13 @@ import {
   atLeast,
   atMost,
   type Condition,
+  type Counted,
   equal,
   inQuery,
   notEqual,
   or,
+  orZero,
+  sum,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -94,13 +97,36 @@ const onHandMeasureItemsQuery = () =>
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);
 
-/** The three reads that `locationCapacities` takes: the locations, the
- *  items on hand, and the packed kit links. */
+export type CheckedOutQuantityRow = {
+  readonly quantity: Counted;
+  readonly stockItemId: number;
+};
+
+/** Total physically checked-out quantity per stock item (uses the active
+ *  allocations partial index). */
+const checkedOutQuantitiesQuery = (): RowsStatement<CheckedOutQuantityRow> =>
+  from(tables.stock_allocations)
+    .where({ status: "checked_out" })
+    .groupBy((alloc) => [alloc.stockItemId])
+    .select((alloc) => ({
+      quantity: orZero(sum(alloc.quantity)),
+      stockItemId: alloc.stockItemId,
+    }));
+
+/** Map checked-out allocation totals by stock item id. */
+export const checkedOutMapOf = (
+  rows: readonly CheckedOutQuantityRow[],
+): ReadonlyMap<number, number> =>
+  new Map(rows.map((row) => [row.stockItemId, Number(row.quantity)] as const));
+
+/** The four reads that `locationCapacities` takes: the locations, the items
+ *  on hand, the packed kit links, and physically checked-out quantities. */
 export const capacityReads = () =>
   [
     locationCapacityQuery(),
     onHandMeasureItemsQuery(),
     packedKitLinksQuery(),
+    checkedOutQuantitiesQuery(),
   ] as const;
 
 /** Compute live subtree capacities for all warehouse locations in one batch.
@@ -108,8 +134,15 @@ export const capacityReads = () =>
  *  transaction. */
 export const getLocationCapacityMap = async (
   read: typeof readBatch = readBatch,
-): Promise<ReadonlyMap<number, LocationCapacity>> =>
-  locationCapacities(...(await read(capacityReads())));
+): Promise<ReadonlyMap<number, LocationCapacity>> => {
+  const [locations, items, links, checkedOut] = await read(capacityReads());
+  return locationCapacities(
+    locations,
+    items,
+    links,
+    checkedOutMapOf(checkedOut),
+  );
+};
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =

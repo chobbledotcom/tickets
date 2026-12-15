@@ -7,8 +7,9 @@
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { notInQuery } from "#db/select/expression.ts";
+import { type Condition, inQuery, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import {
@@ -181,6 +182,11 @@ export const stockPoolOverviewData = async (
   };
 };
 
+/** Query `{ id, name }` for stock pools matching a predicate, sorted by id. */
+export const stockPoolsWhere = (
+  predicate: (pool: Node<"stock_pools">) => Condition,
+) => from(table).where(predicate).sortedBy("id").pick("id", "name");
+
 /** Pool links for one listing (joined with pool name), plus attachable pools. */
 export const listingPoolReads = (listingId: number) =>
   [
@@ -193,13 +199,14 @@ export const listingPoolReads = (listingId: number) =>
         poolName: link.pool.name,
         quantityRequired: link.quantityRequired,
       })),
-    from(table)
-      .where((pool) =>
-        notInQuery(pool.id, poolListingLinks.linkedParentIds(listingId)),
+    stockPoolsWhere((pool) =>
+      notInQuery(pool.id, poolListingLinks.linkedParentIds(listingId)),
+    ),
+    from(tables.stock_items)
+      .where((item) =>
+        inQuery(item.poolId, poolListingLinks.linkedParentIds(listingId)),
       )
-      .sortedBy("id")
-      .pick("id", "name"),
-    POOL_SUPPLY_ITEMS,
+      .pick("poolId", "quantity", "status", "trackingMode"),
   ] as const;
 
 /** Resolve live usable/out-of-service supply counts onto a listing's linked pools. */

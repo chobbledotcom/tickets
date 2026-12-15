@@ -9,7 +9,7 @@ import { apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   CreateStockAllocationBodySchema,
-  StockAllocationBlockerSchema,
+  StockAllocationConflictSchema,
   StockAllocationRowSchema,
   type StockAllocationWarning,
   StockAllocationWarningSchema,
@@ -62,13 +62,6 @@ export const StockAllocationCreateResponseSchema = v.object({
   replayed: v.boolean(),
 });
 
-/** 409 conflict body when a kit allocation hits blocked required accessories. */
-export const StockAllocationKitConflictSchema = v.object({
-  blockers: v.array(StockAllocationBlockerSchema),
-  code: v.literal("kit_blocked"),
-  error: v.string(),
-});
-
 /** Response envelope for `POST /api/admin/stock-allocations/:allocationId/transition`. */
 export const StockAllocationTransitionResponseSchema = v.object({
   allocation: StockAllocationRowSchema,
@@ -88,7 +81,7 @@ export const stockAllocationApi = {
     StockAllocationRowSchema,
   ),
   createBodySchema: CreateStockAllocationBodySchema,
-  createConflictSchema: StockAllocationKitConflictSchema,
+  createConflictSchema: StockAllocationConflictSchema,
   createResponseSchema: StockAllocationCreateResponseSchema,
   custom: {
     transition: {
@@ -132,6 +125,9 @@ export const wireStockAllocation = serializeWire<
   typeof StockAllocationRowSchema,
   StockAllocationWireInput
 >(StockAllocationRowSchema);
+export const wireStockAllocationConflict = serializeWire(
+  stockAllocationApi.createConflictSchema,
+);
 export const wireStockAllocationCreate = serializeWire<
   typeof StockAllocationCreateResponseSchema,
   {

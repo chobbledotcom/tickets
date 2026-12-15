@@ -1,10 +1,16 @@
 // effects: pure
 
+import type { StockAllocationConfirmView } from "#db/stock/allocation-reads.ts";
 import { t } from "#i18n";
-import { Fragment } from "#jsx/jsx-runtime.ts";
+import { escapeHtml } from "#jsx/escape-html.ts";
+import { type Child, Fragment } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import type { AllocationTransitionTarget } from "#shared/stock/allocation-wire.ts";
+import { withReturnUrl } from "#shared/return-url-field.tsx";
+import {
+  type AllocationTransitionTarget,
+  MAX_TRANSITION_TARGETS,
+} from "#shared/stock/allocation-wire.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   type DeliveryAllocationEvent,
@@ -12,137 +18,255 @@ import {
   type StockAllocationEvent,
   type StockAllocationStatus,
 } from "#shared/stock/machines.ts";
+import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
+import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { RevisionInput } from "#templates/admin/stock/shared.tsx";
-import { type IconName, SubmitButton } from "#templates/components/actions.tsx";
+import {
+  Icon,
+  type IconName,
+  SubmitButton,
+} from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
+import type { AdminSession } from "#types";
 
 type AllocationActionRow = AllocationTransitionTarget & {
   readonly status: StockAllocationStatus;
 };
 
-type Origin =
+export type DeliveryActionRow = AllocationActionRow & {
+  readonly allowedEvents: readonly DeliveryAllocationEvent[];
+};
+
+type DeliveryContext = {
+  readonly date: string;
+  readonly selectedDate?: string | null | undefined;
+};
+
+export type AllocationActionsInput =
+  | (DeliveryContext & {
+      readonly rows: DeliveryActionRow | readonly DeliveryActionRow[];
+    })
   | {
-      readonly allowedEvents: readonly DeliveryAllocationEvent[];
-      readonly date: string;
-    }
-  | { readonly returnTo: string };
-type Targets = AllocationActionRow | readonly AllocationActionRow[];
+      readonly returnTo: string;
+      readonly rows: AllocationActionRow | readonly AllocationActionRow[];
+    };
+
+type SingleActionInput =
+  | (DeliveryContext & { readonly row: DeliveryActionRow })
+  | { readonly returnTo: string; readonly row: AllocationActionRow };
+
+type BulkActionInput =
+  | (DeliveryContext & { readonly rows: readonly DeliveryActionRow[] })
+  | {
+      readonly returnTo: string;
+      readonly rows: readonly AllocationActionRow[];
+    };
 
 export const allocationStatusWord = catalogLabel("stock.allocation_status");
 
-type EventControl = {
-  bulkKey: string | null;
-  danger: boolean;
-  icon: IconName;
-};
+type BulkKeys = { readonly allKey: string; readonly batchKey: string };
+type EventControl = { bulk: BulkKeys | null; icon: IconName };
 
 const CONTROLS: Readonly<Record<StockAllocationEvent, EventControl>> = {
-  cancel: { bulkKey: null, danger: false, icon: "x" },
+  cancel: { bulk: null, icon: "x" },
   check_out: {
-    bulkKey: "stock.allocation.checkout_all",
-    danger: false,
+    bulk: {
+      allKey: "stock.allocation.checkout_all",
+      batchKey: "stock.allocation.checkout_batch",
+    },
     icon: "arrow-right",
   },
-  mark_lost: { bulkKey: null, danger: true, icon: "trash-2" },
+  mark_lost: { bulk: null, icon: "trash-2" },
   return: {
-    bulkKey: "stock.allocation.return_all",
-    danger: false,
+    bulk: {
+      allKey: "stock.allocation.return_all",
+      batchKey: "stock.allocation.return_batch",
+    },
     icon: "rotate-ccw",
   },
 };
 
-const eventLabel = (
+const rowAllowsDeliveryEvent = (
+  row: DeliveryActionRow,
   event: StockAllocationEvent,
-  rows: Targets,
-  origin: Origin,
-) => {
-  if (
-    "date" in origin &&
-    !origin.allowedEvents.some((allowed) => allowed === event)
-  ) {
-    return null;
-  }
-  if ("status" in rows) return t(`stock.allocation.event.${event}`);
-  const { bulkKey } = CONTROLS[event];
-  return bulkKey && t(bulkKey, { count: rows.length });
+): boolean => row.allowedEvents.some((allowed) => allowed === event);
+
+const bulkLabel = (
+  event: StockAllocationEvent,
+  total: number,
+): string | null => {
+  const { bulk } = CONTROLS[event];
+  if (bulk === null) return null;
+  return total > MAX_TRANSITION_TARGETS
+    ? t(bulk.batchKey, { limit: MAX_TRANSITION_TARGETS, total })
+    : t(bulk.allKey, { count: total });
 };
 
-const formsFor = (
-  origin: Origin,
-  status: StockAllocationStatus,
-  rows: Targets,
-) => {
-  const events = STOCK_ALLOCATION_MACHINE.eventsFrom(status);
-  if (!events.length) return [];
+export const SelectedDateInput = ({
+  selectedDate,
+}: {
+  readonly selectedDate?: string | null | undefined;
+}): JSX.Element | null =>
+  selectedDate ? (
+    <input name="selectedDate" type="hidden" value={selectedDate} />
+  ) : null;
+
+const AllocationTransitionForm = ({
+  children,
+  className,
+  origin,
+}: {
+  readonly children: Child;
+  readonly className?: string | undefined;
+  readonly origin: DeliveryContext | { readonly returnTo: string };
+}) => {
   const delivery = "date" in origin;
-  const driverButton = delivery && "status" in rows;
-  const action = adminPath(
-    delivery ? "deliveriesStock" : "stockAllocationTransition",
-    {},
+  return (
+    <AdminPostForm
+      action={adminPath(
+        delivery ? "deliveriesStock" : "stockAllocationTransition",
+        {},
+      )}
+      class={className}
+      layout="inline"
+    >
+      {delivery ? (
+        <>
+          <input name="date" type="hidden" value={origin.date} />
+          <SelectedDateInput selectedDate={origin.selectedDate} />
+        </>
+      ) : (
+        <input name="returnTo" type="hidden" value={origin.returnTo} />
+      )}
+      {children}
+    </AdminPostForm>
   );
-  const back = delivery ? (
-    <input name="date" type="hidden" value={origin.date} />
-  ) : (
-    <input name="returnTo" type="hidden" value={origin.returnTo} />
-  );
-  const targets =
-    "status" in rows ? (
-      <>
-        <input name="allocationId" type="hidden" value={rows.id} />
-        <RevisionInput revision={rows.revision} />
-      </>
-    ) : (
-      rows.map(({ id, revision }) => (
-        <input name="target" type="hidden" value={`${id}:${revision}`} />
-      ))
-    );
-  return events.flatMap((event) => {
-    const { danger, icon } = CONTROLS[event];
-    const label = eventLabel(event, rows, origin);
-    if (label === null) return [];
-    const form = (
-      <AdminPostForm
-        action={action}
-        class={driverButton ? "delivery-stock-action" : undefined}
-        layout="inline"
-      >
-        {back}
-        {targets}
-        <input name="event" type="hidden" value={event} />
-        {driverButton ? (
-          <button type="submit">{label}</button>
-        ) : (
-          <SubmitButton {...(danger ? { class: "danger" } : {})} icon={icon}>
-            {label}
-          </SubmitButton>
-        )}
-      </AdminPostForm>
-    );
-    return danger ? <span class="danger-action">{form}</span> : form;
-  });
 };
 
-const bulkForms = (origin: Origin, rows: readonly AllocationActionRow[]) => {
-  const groups = Object.groupBy(rows, (row) => row.status);
-  return ACTIVE_ALLOCATION_STATUSES.flatMap((status) => {
-    const group = groups[status];
-    return group && group.length >= 2 ? formsFor(origin, status, group) : [];
-  });
+const singlePostForm = (
+  origin: DeliveryContext | { readonly returnTo: string },
+  row: AllocationActionRow,
+  event: StockAllocationEvent,
+  label: string,
+) => {
+  const delivery = "date" in origin;
+  return (
+    <AllocationTransitionForm
+      className={delivery ? "delivery-stock-action" : undefined}
+      origin={origin}
+    >
+      <input name="allocationId" type="hidden" value={row.id} />
+      <RevisionInput revision={row.revision} />
+      <input name="event" type="hidden" value={event} />
+      {delivery ? (
+        <button type="submit">{label}</button>
+      ) : (
+        <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
+      )}
+    </AllocationTransitionForm>
+  );
 };
+
+const singleFormFor = (
+  input: SingleActionInput,
+  event: StockAllocationEvent,
+): JSX.Element | null => {
+  const label = t(`stock.allocation.event.${event}`);
+  if ("date" in input) {
+    return rowAllowsDeliveryEvent(input.row, event)
+      ? singlePostForm(input, input.row, event, label)
+      : null;
+  }
+  if (event === "mark_lost") {
+    const href = withReturnUrl(
+      adminPath("stockAllocationMarkLost", { id: input.row.id }),
+      input.returnTo,
+    );
+    return (
+      <span class="danger-action">
+        <a class="btn danger" href={href}>
+          <Icon name={CONTROLS[event].icon} />
+          <span>{label}</span>
+        </a>
+      </span>
+    );
+  }
+  return singlePostForm(input, input.row, event, label);
+};
+
+const bulkFormFor = (
+  input: BulkActionInput,
+  event: StockAllocationEvent,
+): JSX.Element | null => {
+  const delivery = "date" in input;
+  const eligible = delivery
+    ? input.rows.filter((row) => rowAllowsDeliveryEvent(row, event))
+    : input.rows;
+  if (eligible.length < 2) return null;
+  const label = bulkLabel(event, eligible.length);
+  if (label === null) return null;
+  const batch = eligible.slice(0, MAX_TRANSITION_TARGETS);
+  return (
+    <AllocationTransitionForm origin={input}>
+      {batch.map(({ id, revision }) => (
+        <input name="target" type="hidden" value={`${id}:${revision}`} />
+      ))}
+      <input name="event" type="hidden" value={event} />
+      <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
+    </AllocationTransitionForm>
+  );
+};
+
+const singleForms = (input: SingleActionInput) =>
+  STOCK_ALLOCATION_MACHINE.eventsFrom(input.row.status).flatMap((event) => {
+    const form = singleFormFor(input, event);
+    return form === null ? [] : [form];
+  });
+
+const bulkForms = (input: BulkActionInput) =>
+  ACTIVE_ALLOCATION_STATUSES.flatMap((status) => {
+    const matching = <Row extends AllocationActionRow>(rows: readonly Row[]) =>
+      rows.filter((row) => row.status === status);
+    const grouped: BulkActionInput =
+      "date" in input
+        ? {
+            date: input.date,
+            rows: matching(input.rows),
+            selectedDate: input.selectedDate,
+          }
+        : { returnTo: input.returnTo, rows: matching(input.rows) };
+    if (grouped.rows.length < 2) return [];
+    return STOCK_ALLOCATION_MACHINE.eventsFrom(status).flatMap((event) => {
+      const form = bulkFormFor(grouped, event);
+      return form === null ? [] : [form];
+    });
+  });
 
 export const allocationActions = (
-  origin: Origin,
-  rows: Targets,
+  input: AllocationActionsInput,
 ): JSX.Element => {
   if (isReadOnly()) return Fragment({});
   const forms =
-    "status" in rows
-      ? formsFor(origin, rows.status, rows)
-      : bulkForms(origin, rows);
-  return "date" in origin || forms.length === 0 ? (
+    "date" in input
+      ? "status" in input.rows
+        ? singleForms({
+            date: input.date,
+            row: input.rows,
+            selectedDate: input.selectedDate,
+          })
+        : bulkForms({
+            date: input.date,
+            rows: input.rows,
+            selectedDate: input.selectedDate,
+          })
+      : "status" in input.rows
+        ? singleForms({ returnTo: input.returnTo, row: input.rows })
+        : bulkForms({ returnTo: input.returnTo, rows: input.rows });
+  return "date" in input || forms.length === 0 ? (
     Fragment({ children: forms })
   ) : (
     <div class="actions">{forms}</div>
@@ -153,5 +277,49 @@ export const allocationActionsColumn = <Row extends AllocationActionRow>(
   returnTo: string,
 ): TableColumn<Row> =>
   translatedTableColumn("stock.allocation.actions", (row) =>
-    allocationActions({ returnTo }, row),
+    allocationActions({ returnTo, rows: row }),
   );
+
+/** Server-rendered confirmation page before permanently marking stock lost. */
+export const stockAllocationMarkLostPage = (
+  row: StockAllocationConfirmView,
+  session: AdminSession,
+  returnTo: string,
+): string => {
+  const remaining = Math.max(0, row.itemQuantity - row.quantity);
+  return ConfirmPage({
+    action: adminPath("stockAllocationMarkLost", { id: row.id }),
+    buttonText: t("stock.allocation.mark_lost_button"),
+    children: (
+      <p>
+        <a href={returnTo}>{t("common.cancel")}</a>
+      </p>
+    ),
+    confirm: {
+      args: { name: escapeHtml(row.itemName), sku: escapeHtml(row.sku) },
+      key: "stock.allocation.mark_lost_confirm",
+    },
+    confirmName: false,
+    danger: true,
+    heading: t("stock.allocation.mark_lost_heading"),
+    hiddenFields: { [REVISION_FIELD]: String(row.revision) },
+    label: "",
+    name: "",
+    note:
+      row.trackingMode === UNIT_TRACKING_MODE
+        ? { key: "stock.allocation.mark_lost_unit_impact" }
+        : {
+            args: {
+              current: row.itemQuantity,
+              quantity: row.quantity,
+              remaining,
+              sku: row.sku,
+            },
+            key: "stock.allocation.mark_lost_bulk_impact",
+          },
+    returnUrl: returnTo,
+    route: "stockAllocationMarkLost",
+    session,
+    title: t("stock.allocation.mark_lost_title"),
+  });
+};

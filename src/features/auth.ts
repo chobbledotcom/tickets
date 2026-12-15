@@ -18,6 +18,7 @@ import {
 } from "#routes/auth-session.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -36,7 +37,6 @@ import {
   DOOR_ADMIN_LEVELS,
   isStaffRole,
   SITE_ADMIN_LEVELS,
-  STAFF_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
@@ -59,6 +59,8 @@ export type AuthPolicy<T extends BodyMode = BodyMode> = {
   allowApiKey?: boolean;
   /** Override the CSRF token max-age (seconds). Defaults to the standard 1 hour. */
   csrfMaxAge?: number;
+  /** Feature flag required after authentication and role checks. */
+  feature?: AdminFeatureKey;
 };
 
 /**
@@ -95,26 +97,6 @@ export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
 export const SITE_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: SITE_ADMIN_LEVELS,
-};
-/** Public-site content multipart gate (news-post image uploads). */
-export const SITE_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: SITE_ADMIN_LEVELS,
-};
-/** Staff-only form gate (owner + manager, not editor). */
-export const STAFF_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: STAFF_ADMIN_LEVELS,
-};
-/** Staff-only multipart gate (warehouse image uploads). */
-export const STAFF_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: STAFF_ADMIN_LEVELS,
-};
-/** Delivery run-sheet form gate: staff + agent, not editor. */
-export const DELIVERY_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: DELIVERY_ADMIN_LEVELS,
 };
 /** Door check-in form gate: staff + the door-only `scanner`. */
 export const DOOR_FORM: AuthPolicy<"form"> = {
@@ -211,28 +193,21 @@ export const requireSiteOr = requireRolesOr(SITE_ADMIN_LEVELS);
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
-const WAREHOUSE_AREAS: ReadonlySet<string> = new Set([
-  "stockForecast",
-  "stockItems",
-  "stockLabels",
-  "stockLocations",
-  "stockPools",
-  "stockScanner",
-]);
-
-/** Enforce the warehouse feature flag after role auth on warehouse HTML areas. */
-export const withRouteFeatureGate = <TArgs extends unknown[]>(
+/** Enforce a route's declared feature flag after role auth. */
+const withRouteFeatureGate = <TArgs extends unknown[]>(
   route: AdminDestinationDef,
   guard: Guard<TArgs>,
-): Guard<TArgs> =>
-  WAREHOUSE_AREAS.has(route.area)
-    ? (request, handler) =>
+): Guard<TArgs> => {
+  const { feature } = route;
+  return feature === undefined
+    ? guard
+    : (request, handler) =>
         guard(request, (...args) =>
-          settingsRead.features.warehouse
+          settingsRead.features[feature]
             ? handler(...args)
             : notFoundResponse(),
-        )
-    : guard;
+        );
+};
 
 /** A GET page's gate, admitting exactly the roles its route declares. */
 export const pageGuardFor = (
@@ -253,10 +228,19 @@ export const recordPageGuardFor = (
     requireRolesOr(audience ?? adminPageAudience(route)),
   );
 
-/** A form POST's policy, admitting exactly the roles its route declares. */
-export const formPolicyFor = (
-  route: AdminDestinationDef,
-): AuthPolicy<"form"> => ({ body: "form", roles: route.audience });
+const bodyPolicyFor =
+  <T extends "form" | "multipart">(body: T) =>
+  (route: AdminDestinationDef): AuthPolicy<T> => ({
+    body,
+    ...(route.feature === undefined ? {} : { feature: route.feature }),
+    roles: route.audience,
+  });
+
+/** A form POST's policy, admitting the roles and feature its route declares. */
+export const formPolicyFor = bodyPolicyFor("form");
+
+/** A multipart POST's policy, admitting the roles and feature its route declares. */
+export const multipartPolicyFor = bodyPolicyFor("multipart");
 
 /** A gate a route runs before its handler. */
 export type Guard<TArgs extends unknown[]> = (
@@ -362,15 +346,19 @@ export const authenticateFor = async <T extends BodyMode>(
   const channel = channelFor(policy.body);
   const auth = await resolveAuth(request, policy, channel);
   if (isResponse(auth)) return auth;
-  return sessionRoleAllowed(auth.session.adminLevel, policy.role, policy.roles)
-    ? auth
-    : authFailure(
-        channel,
-        "forbidden",
-        ownerOnlyAudience({ role: policy.role, roles: policy.roles })
-          ? "owner-only"
-          : undefined,
-      );
+  if (!sessionRoleAllowed(auth.session.adminLevel, policy.role, policy.roles)) {
+    return authFailure(
+      channel,
+      "forbidden",
+      ownerOnlyAudience({ role: policy.role, roles: policy.roles })
+        ? "owner-only"
+        : undefined,
+    );
+  }
+  if (policy.feature !== undefined && !settingsRead.features[policy.feature]) {
+    return notFoundResponse();
+  }
+  return auth;
 };
 
 /** Unified auth pipeline: authenticate, enforce role, validate CSRF, parse body. */

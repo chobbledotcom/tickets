@@ -11,8 +11,6 @@ import {
   mapById,
   mapNotNullish,
   requiredMapValue,
-  sum,
-  sumOf,
 } from "#fp";
 import {
   type LocationSpace,
@@ -24,9 +22,13 @@ import {
 } from "#shared/stock/hierarchy.ts";
 import {
   isStockItemOnHand,
+  type StockItemAvailability,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import type { TrackingMode } from "#shared/stock/primitives.ts";
+import {
+  type TrackingMode,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
 
 /** Shared identity, supply, status, and tracking fields of a stock item. */
 export type StockItemCoreFields = {
@@ -147,14 +149,52 @@ const FOOTPRINT_CM2: SpaceMeasure = {
     productMmOrNull([lengthMm, widthMm]),
 };
 
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+const clampSafeBigInt = (value: bigint): number =>
+  value > MAX_SAFE_BIGINT ? Number.MAX_SAFE_INTEGER : Number(value);
+
+const sumBigInt = (values: readonly bigint[]): number =>
+  clampSafeBigInt(values.reduce((total, value) => total + value, 0n));
+
 /** The space that `units` units need. One round up for the whole count keeps
  *  the total from understating the space, and from overstating it per unit. */
 const spaceOfUnits = (
   unitMeasure: bigint,
   units: number,
   smallPerLarge: bigint,
-): number =>
-  Number((unitMeasure * BigInt(units) + smallPerLarge - 1n) / smallPerLarge);
+): bigint => (unitMeasure * BigInt(units) + smallPerLarge - 1n) / smallPerLarge;
+
+/** Physical units of one stock item currently sitting in the warehouse.
+ *  Unit items follow their on-hand status. Bulk items subtract physically
+ *  checked-out allocations, while future reservations remain on hand. */
+export const onHandQuantityOf = (
+  item: StockItemAvailability & { readonly quantity: number },
+  checkedOutQuantity: number,
+): number => {
+  if (!isStockItemOnHand(item)) return 0;
+  return item.trackingMode === UNIT_TRACKING_MODE
+    ? item.quantity
+    : Math.max(0, item.quantity - checkedOutQuantity);
+};
+
+/** Project physical on-hand quantities onto items, dropping non-on-hand rows
+ *  and bulk batches whose entire stock is currently checked out. */
+export const projectOnHandItems = <
+  Item extends StockItemAvailability & {
+    readonly id: number;
+    readonly quantity: number;
+  },
+>(
+  items: readonly Item[],
+  checkedOutByItem: ReadonlyMap<number, number>,
+): Item[] =>
+  items.flatMap((item) => {
+    if (!isStockItemOnHand(item)) return [];
+    const checkedOut = checkedOutByItem.get(item.id) ?? 0;
+    const quantity = onHandQuantityOf(item, checkedOut);
+    return quantity > 0 || checkedOut === 0 ? [{ ...item, quantity }] : [];
+  });
 
 /** The packing parent of each accessory. A write refuses a second one. */
 const packedParentsOf = (
@@ -207,12 +247,12 @@ const unitSplitFor = (
 /** Fold per-item optional measurements into one `MeasuredTotal`. */
 const sumMeasured = (
   items: readonly StockMeasureItem[],
-  measureOf: (item: StockMeasureItem) => number | null,
+  measureOf: (item: StockMeasureItem) => bigint | null,
 ): MeasuredTotal => {
   const measured = mapNotNullish(measureOf)(items);
   return {
     measuredItems: measured.length,
-    total: sum(measured),
+    total: sumBigInt(measured),
     unmeasuredItems: items.length - measured.length,
   };
 };
@@ -221,13 +261,13 @@ const sumMeasured = (
  *  lengths is unmeasured whatever its count, so the count of unmeasured items
  *  equals the rows that the "Missing size" filter shows. */
 const spaceOfPart =
-  <Unmeasured extends number | null>(
+  <Unmeasured extends bigint | null>(
     part: keyof UnitSplit,
     unmeasured: Unmeasured,
     splitById: ReadonlyMap<number, UnitSplit>,
     measure: SpaceMeasure,
   ) =>
-  (item: StockMeasureItem): number | Unmeasured => {
+  (item: StockMeasureItem): bigint | Unmeasured => {
     const units = requiredMapValue(splitById, item.id)[part];
     const unitMeasure = measure.unitMeasureOf(item);
     return unitMeasure === null
@@ -241,7 +281,9 @@ const spatialTotal = (
   measure: SpaceMeasure,
 ): SpatialTotal => ({
   ...sumMeasured(items, spaceOfPart("loose", null, splitById, measure)),
-  packedInside: sumOf(spaceOfPart("packed", 0, splitById, measure))(items),
+  packedInside: sumBigInt(
+    items.map(spaceOfPart("packed", 0n, splitById, measure)),
+  ),
 });
 
 const summarizeWithPackedParents = (
@@ -257,12 +299,12 @@ const summarizeWithPackedParents = (
   return {
     footprintCm2: spatialTotal(uniqueItems, splitById, FOOTPRINT_CM2),
     itemCount: uniqueItems.length,
-    totalQuantity: sumOf((item: StockMeasureItem) => item.quantity)(
-      uniqueItems,
-    ),
+    totalQuantity: sumBigInt(uniqueItems.map((item) => BigInt(item.quantity))),
     volumeCm3: spatialTotal(uniqueItems, splitById, VOLUME_CM3),
     weightG: sumMeasured(uniqueItems, (item) =>
-      item.weightG === null ? null : item.weightG * item.quantity,
+      item.weightG === null
+        ? null
+        : BigInt(item.weightG) * BigInt(item.quantity),
     ),
   };
 };
@@ -299,9 +341,10 @@ export const locationCapacities = (
   locations: readonly StockCapacityLocation[],
   items: readonly StockMeasureItem[],
   links: readonly StockKitLink[],
+  checkedOutByItem: ReadonlyMap<number, number> = new Map(),
 ): ReadonlyMap<number, LocationCapacity> => {
   const onHandByLocation = Map.groupBy(
-    items.filter(isStockItemOnHand),
+    projectOnHandItems(items, checkedOutByItem),
     (item) => item.locationId,
   );
   const subtreeOf = locationSubtreeIds(locations);

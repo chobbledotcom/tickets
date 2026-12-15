@@ -1,0 +1,51 @@
+import { trailModelFrom } from "#scripts/verify-models/spec.ts";
+
+/* jscpd:ignore-start -- static data, not code */
+const model = {
+  context: [
+    "verification/ModelRules.tla",
+    "scripts/verify-models/stock-booking-guards-observed.ts",
+    "scripts/verify-models/stock-booking-guards.ts",
+    "scripts/verify-models/stock-fixtures.ts",
+    "scripts/verify-models/stock-link-model.ts",
+    "scripts/verify-models/subscriptions/environment.ts",
+    "src/shared/db/attendees/atomic-update.ts",
+    "src/shared/db/attendees/delete.ts",
+    "src/shared/db/payment-admit-move.ts",
+    "src/shared/db/stock/allocation-guards.ts",
+    "src/shared/merge/attendee-merge.ts",
+    "src/shared/records/listings.ts",
+  ],
+  controls: [
+    [
+      "listing duration shift accepted while active allocations exist",
+      "step",
+      "listingEditBypass",
+    ],
+    [
+      "stale attendee date edit clobbering moved end_at",
+      "step",
+      "staleEditClobber",
+    ],
+    [
+      "attendee delete accepted while active allocation exists",
+      "step",
+      "activeDeleteBypass",
+    ],
+    [
+      "attendee merge leaving terminal allocation orphaned",
+      "step",
+      "mergeOrphanAlloc",
+    ],
+    ["a start outside the booking guard domain", "initial", "invalidBefore"],
+  ],
+  module: "StockBookingGuards",
+} as const;
+/* jscpd:ignore-end */
+
+export const stockBookingGuardsVerification = trailModelFrom(
+  async () =>
+    (await import("#scripts/verify-models/stock-booking-guards.ts"))
+      .stockBookingGuardsModel,
+  model,
+);

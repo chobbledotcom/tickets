@@ -11,7 +11,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
-import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
@@ -109,7 +108,6 @@ export const stockRecordExtras = <
   const routes = {
     ...bindNoteRoutes(meta.basePath, "id", notes.routes),
     ...imagePanelRoutes({
-      auth: { form: STAFF_FORM, multipart: STAFF_MULTIPART },
       itemType: kind,
       load,
       nameOf: (row: Row) => row.name,

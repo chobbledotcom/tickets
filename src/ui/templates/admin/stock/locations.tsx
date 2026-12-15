@@ -106,18 +106,28 @@ export const StockLocationOverview = ({
   location: StockLocation;
 }): JSX.Element => (
   <StockRecordSheet
-    facts={[
-      { label: t("stock.location.path"), value: location.path },
-      {
-        label: t("stock.location.kind"),
-        value: t(`stock.location_kind.${location.kind}`),
-      },
+    action={
+      <a class="btn" href={locationStockHref(location.id)}>
+        {t("stock.location.view_stock")}
+      </a>
+    }
+    details={{
+      items: [
+        { label: t("stock.location.path"), value: location.path },
+        {
+          label: t("stock.location.kind"),
+          value: t(`stock.location_kind.${location.kind}`),
+        },
+      ],
+      title: t("stock.location.section.details"),
+    }}
+    name={location.name}
+    stats={[
       {
         label: t("stock.location.status"),
         value: t(`stock.location_status.${location.status}`),
       },
     ]}
-    name={location.name}
   >
     <LocationCapacityPanel capacity={capacity} locationId={location.id} />
     <StatusPanel kind="location" row={location} />

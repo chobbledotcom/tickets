@@ -8,7 +8,7 @@ const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
   badOutcome:
-    "Two customers book the same tent on overlapping days, or Sunday's driver checks out a tent before Saturday's customer returns it, or a lost batch item leaves stored quantity unchanged.",
+    "Two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, or a replayed key spoofs a checked-out request after transition.",
   cast: [
     {
       meaning:
@@ -17,7 +17,7 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "A batch item (starting at quantity 2) whose simultaneous demand across overlapping days and physical check-outs must not exceed its stored quantity.",
+        "A batch item (starting at quantity 2) whose simultaneous demand across overlapping days and physical check-outs must not exceed its stored quantity, and whose maintenance status blocks allocations.",
       term: "bulk item",
     },
     {
@@ -27,20 +27,25 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "The stored unit status, bulk quantity, and active allocation status on every slot at one point in time.",
+        "The initial creation status recorded on the slot-1 idempotency key so replays match the original creation request rather than the current transitioned status.",
+      term: "keyInit",
+    },
+    {
+      meaning:
+        "The stored unit status, bulk status and quantity, active allocation status on every slot, and replay key initial status at one point in time.",
       term: "snapshot",
     },
   ],
   claim:
-    "For each observed command, the result must return the exact verdict and update only the affected item status, bulk quantity, and slot state.",
+    "For each observed command, the result must return the exact verdict and update only the affected item status, bulk quantity, replay key, and slot state.",
   limits: [
-    "The observations cover one unit item, one bulk item starting at quantity 2, allocation quantity 1, and three fixed date slots.",
+    "The observations cover one unit item, one bulk item starting at quantity 2, allocation quantity 1, one replay key on slot 1, and three fixed date slots.",
     "The model does not cover kit accessories, HTTP routing, stale revision conflicts, or database lock contention.",
     "Each transaction finishes before the next command starts.",
   ],
   module: "StockAllocations",
   safety:
-    "No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, matching unit status checked_out. Bulk physical check-outs never exceed stored bulk quantity. A refusal leaves the snapshot unchanged.",
+    "No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, matching unit status checked_out. Bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match the original creation status. A refusal leaves the snapshot unchanged.",
   steps: [
     {
       code: [
@@ -51,24 +56,26 @@ export const stockAllocations: ModelGuide = {
       ],
       rules: [
         "UnitStatuses",
+        "BulkStatuses",
         "SlotStates",
+        "KeyInitStates",
         "Slots",
         "Items",
+        "StateSpace",
         "Snapshot",
         "Before",
         "After",
-        "Current",
         "CommandInScope",
         "FactDomain",
         "Init",
       ],
       title: "Start with one unit item, one bulk item, and three dated slots",
       values: [
-        { name: "unitStatus", value: "available" },
+        { name: "unitStatus, bulkStatus", value: "available" },
         { name: "bulkQty", value: "2" },
-        { name: "u1, u2, u3", value: "none" },
+        { name: "keyInit", value: "none" },
       ],
-      what: "The unit item starts available and the bulk item starts at quantity 2 with no active allocations. The producer runs each command against the real database and records the snapshot before and after the call.",
+      what: "Both items start available, the bulk item starts at quantity 2, and no active allocations or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
     },
     {
       code: [
@@ -110,6 +117,7 @@ export const stockAllocations: ModelGuide = {
         "UnitCheckoutVerdict",
         "TerminalVerdict",
         "BulkCapacityVerdict",
+        "ReplayVerdict",
         "UnitVerdict",
         "BulkVerdict",
         "Verdict",
@@ -117,18 +125,19 @@ export const stockAllocations: ModelGuide = {
         "WrittenUnitSlot",
         "WrittenBulkSlot",
         "WrittenUnitStatus",
+        "WrittenBulkStatus",
         "ValidAllocations",
       ],
-      title: "Synchronise unit status and bulk quantity on handovers and loss",
+      title: "Synchronise status, maintenance, replay identity, and loss",
       values: [
         {
-          name: "returnAlloc with u3 reserved",
-          value: "unitStatus -> reserved",
+          name: "replayCheckedOut after checkOut",
+          value: "idempotency_conflict",
         },
-        { name: "markLost on unit", value: "unitStatus -> missing" },
+        { name: "bulk reserve in maintenance", value: "item_unavailable" },
         { name: "markLost on bulk", value: "bulkQty -> bulkQty - 1" },
       ],
-      what: "Checking out slot 1 locks the unit physically so slot 3 cannot check out until slot 1 returns. Returning slot 1 restores unit status to reserved because slot 3 still holds a future reservation. Maintenance is allowed while only future reservations exist and restores reserved on finish. Marking a unit lost sets missing; marking bulk lost lowers bulkQty.",
+      what: "Checking out slot 1 locks the unit physically while preserving replay identity against initial_status reserved. Maintenance on either item is refused while checked out and blocks new allocations until finished. Returning restores reserved when future reservations remain, and marking lost sets missing or lowers bulkQty.",
     },
     {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],
@@ -144,10 +153,10 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all four negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Four controls must produce counterexamples: an accepted overlapping unit reservation, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, and a start outside the domain.",
+      title: "Verify safety and reject all six negative controls",
+      what: "The checker verifies Init and inductive steps from any safe state. Six controls must produce counterexamples: an accepted overlapping unit reservation, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
     },
   ],
-  title: "Keep dated reservations and physical check-outs safe",
+  title: "Keep dated reservations, replays, and physical check-outs safe",
 };
 /* jscpd:ignore-end */

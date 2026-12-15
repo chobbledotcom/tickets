@@ -21,12 +21,13 @@ import {
 } from "#db/stock/accessories.ts";
 import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
 import type { StockItem } from "#db/stock/items.ts";
-import { capacityReads } from "#db/stock/query.ts";
+import { capacityReads, checkedOutMapOf } from "#db/stock/query.ts";
 import { byId, requiredMapValue, sumOf } from "#fp";
 import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import {
   type LocationCapacity,
   locationCapacities,
+  projectOnHandItems,
 } from "#shared/stock/calculators.ts";
 import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
 import {
@@ -156,43 +157,56 @@ const inspectStockItem = async (
 const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
-  const [locationRows, binItems, optionRows, ...capacityRows] = await readBatch(
-    [
-      recordsOf(tables.stock_locations).byId(id).everyColumn(),
-      from(tables.stock_items)
-        .where((item) =>
-          and(
-            equal(item.locationId, id),
-            among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
-          ),
-        )
-        .pick(
-          "id",
-          "locationId",
-          "name",
-          "quantity",
-          "revision",
-          "sku",
-          "status",
+  const [
+    locationRows,
+    binItems,
+    optionRows,
+    locations,
+    measureItems,
+    packedLinks,
+    checkedOutRows,
+  ] = await readBatch([
+    recordsOf(tables.stock_locations).byId(id).everyColumn(),
+    from(tables.stock_items)
+      .where((item) =>
+        and(
+          equal(item.locationId, id),
+          among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
         ),
-      from(tables.attribute_option_links)
-        .where((link) =>
-          and(
-            equal(link.entityType, "stock_location"),
-            equal(link.entityId, id),
-          ),
-        )
-        .sortedBy("optionId")
-        .pick("optionId"),
-      ...capacityReads(),
-    ],
-  );
+      )
+      .pick(
+        "id",
+        "locationId",
+        "name",
+        "quantity",
+        "revision",
+        "sku",
+        "status",
+        "trackingMode",
+      ),
+    from(tables.attribute_option_links)
+      .where((link) =>
+        and(equal(link.entityType, "stock_location"), equal(link.entityId, id)),
+      )
+      .sortedBy("optionId")
+      .pick("optionId"),
+    ...capacityReads(),
+  ]);
   const location = locationRows[0];
   if (location === undefined) return null;
+  const checkedOutByItem = checkedOutMapOf(checkedOutRows);
   return {
     allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
-    capacity: requiredMapValue(locationCapacities(...capacityRows), id),
-    expectedItems: binItems
+    capacity: requiredMapValue(
+      locationCapacities(
+        locations,
+        measureItems,
+        packedLinks,
+        checkedOutByItem,
+      ),
+      id,
+    ),
+    expectedItems: projectOnHandItems(binItems, checkedOutByItem)
       .toSorted((a, b) => a.sku.localeCompare(b.sku))
       .map((item) => ({ ...item, locationPath: location.path })),
     kind: "stock_location",

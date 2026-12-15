@@ -213,14 +213,18 @@ export const observeLinkTrail =
       return mapSequential(observe)(commands);
     });
 
-/** Build the clean fact producer and all negative controls for one stock
- *  relationship model. */
-export const linkTrailModel = <
+type TrailPatches<
+  Command,
+  Fields extends TlaRecordSchema,
+  Patched extends string,
+> = Readonly<Record<Patched, readonly [Command, Partial<TlaFact<Fields>>]>>;
+
+type LinkTrailSpec<
   Command,
   Fault extends string,
   Fields extends TlaRecordSchema,
-  Patched extends string = never,
->(spec: {
+  Patched extends string,
+> = {
   readonly factSet: string;
   readonly fields: Fields;
   readonly initialFault: Partial<TlaFact<Fields>>;
@@ -229,12 +233,21 @@ export const linkTrailModel = <
     commands: readonly Command[],
     fault?: Fault,
   ) => Promise<TlaFact<Fields>[]>;
-  readonly patches?: Readonly<
-    Record<Patched, readonly [Command, Partial<TlaFact<Fields>>]>
-  >;
+  readonly patches?: TrailPatches<Command, Fields, Patched>;
   readonly trail: readonly Command[];
   readonly victims: Readonly<Record<Fault, Command>>;
-}) => {
+};
+
+/** Build the clean fact producer and all negative controls for one stock
+ *  relationship model. */
+export const linkTrailModel = <
+  Command,
+  Fault extends string,
+  Fields extends TlaRecordSchema,
+  Patched extends string = never,
+>(
+  spec: LinkTrailSpec<Command, Fault, Fields, Patched>,
+) => {
   const render = tlaRecordModuleFor(spec.moduleName, [
     spec.factSet,
     spec.fields,
@@ -269,3 +282,25 @@ export const linkTrailModel = <
     data: async () => render(await clean()),
   };
 };
+
+/** Build a trail model whose negative controls patch observed facts (no DB faults). */
+export const patchedTrailModel = <
+  Command,
+  Fields extends TlaRecordSchema,
+  Patched extends string,
+>(
+  moduleName: string,
+  factSet: string,
+  spec: Omit<
+    LinkTrailSpec<Command, never, Fields, Patched>,
+    "factSet" | "moduleName" | "patches" | "victims"
+  > & {
+    readonly patches: TrailPatches<Command, Fields, Patched>;
+  },
+) =>
+  linkTrailModel<Command, never, Fields, Patched>({
+    ...spec,
+    factSet,
+    moduleName,
+    victims: {},
+  });

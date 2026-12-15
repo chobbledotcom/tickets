@@ -7,7 +7,6 @@ import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import type { EntityPage } from "#routes/admin/entity-pages.ts";
 import { type RouteTable, recordRoutes } from "#routes/admin/route-tables.ts";
-import { SITE_FORM, SITE_MULTIPART } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";
@@ -53,8 +52,5 @@ export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   images: ImagePanelRecord<T>,
 ) => ({
   ...recordRoutes(record, pages, entityPage),
-  ...imagePanelRoutes({
-    auth: { form: SITE_FORM, multipart: SITE_MULTIPART },
-    ...images,
-  }),
+  ...imagePanelRoutes(images),
 });

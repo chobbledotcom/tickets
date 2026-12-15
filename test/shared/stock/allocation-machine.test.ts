@@ -6,7 +6,6 @@ import {
   ACTIVE_ALLOCATION_STATUSES,
   ALLOCATION_CREATE_STATUSES,
   isAllocationActive,
-  isAllocationStatusReachable,
   isStockItemOutOfService,
   isStockItemUsable,
   STOCK_ALLOCATION_MACHINE,
@@ -80,10 +79,6 @@ describe("stock allocation machine", () => {
     expect(all).toEqual(EXPECTED_REACHABLE.reserved);
     for (const status of all) {
       const expected = EXPECTED_REACHABLE[status];
-      const actual = all.filter((to) =>
-        isAllocationStatusReachable(status, to),
-      );
-      expect(actual).toEqual(expected);
       const reachable = graph.reachableFrom(status);
       expect(reachable).toEqual(new Set(expected));
       expect([...reachable].some((node) => terminals.has(node))).toBe(true);

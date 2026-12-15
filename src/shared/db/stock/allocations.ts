@@ -90,6 +90,7 @@ const allocationKeys = ({
 const accessoryKey = (rootId: number, itemId: number | "*") =>
   `accessory:${rootId}:${itemId}`;
 
+/** Return surviving live accessory allocation rows from a keyed kit creation. */
 const replayAccessoriesOn = async (tx: TxScope, root: StockAllocation) => {
   const pattern = accessoryKey(root.id, "*");
   const rows = from(allocTable)
@@ -179,6 +180,7 @@ const allocationInsertStatement = (
   allocRecords.insertStatement({
     created: now,
     idempotencyKey,
+    initialStatus: input.status,
     listingAttendeeId: input.listingAttendeeId,
     quantity: entry.quantity,
     revision: 1,

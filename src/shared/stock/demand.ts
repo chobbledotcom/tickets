@@ -51,42 +51,131 @@ export const totalByResource = sumByKey(
   (row) => row.quantity,
 );
 
+export type CreditedItemAllocation = {
+  readonly itemId: number;
+  readonly poolId: number | null;
+  readonly toDirect: number;
+  readonly toPool: number;
+};
+
+/** Parse a `pool:<id>` or `item:<id>` resource key back into kind and id. */
+export const parseResourceKey = (
+  key: StockResourceKey,
+): { readonly id: number; readonly kind: StockResourceSummary["kind"] } => {
+  const sep = key.indexOf(":");
+  const kind = key.slice(0, sep) === "pool" ? "pool" : "item";
+  return { id: Number(key.slice(sep + 1)), kind };
+};
+
+/** Convert an item allocation into a creditable entry only when the item is usable. */
+export const creditableAllocationOf = (
+  item: Pick<DemandItem, "id" | "poolId" | "status" | "trackingMode">,
+  quantity: number,
+): readonly CreditableAllocation[] =>
+  isStockItemUsable(item)
+    ? [{ itemId: item.id, poolId: item.poolId, quantity }]
+    : [];
+
+/** Split usable allocations per physical item into direct-item credits
+ *  (up to what the booking asked for directly) and pool credits. */
+export const creditBookingAllocationsByItem = (
+  expected: ReadonlyMap<StockResourceKey, number>,
+  usableAllocations: readonly CreditableAllocation[],
+): readonly CreditedItemAllocation[] => {
+  const byItem = Map.groupBy(usableAllocations, (row) => row.itemId);
+  return [...byItem.entries()].map(([itemId, rows]) => {
+    const [first] = firstOf(rows, `Empty allocation group for item ${itemId}`);
+    const quantity = sumOf((row: CreditableAllocation) => row.quantity)(rows);
+    if (first.poolId === null) {
+      return { itemId, poolId: null, toDirect: quantity, toPool: 0 };
+    }
+    const directNeed = expected.get(`item:${itemId}`);
+    if (directNeed === undefined) {
+      return { itemId, poolId: first.poolId, toDirect: 0, toPool: quantity };
+    }
+    const toDirect = Math.min(quantity, directNeed);
+    return {
+      itemId,
+      poolId: first.poolId,
+      toDirect,
+      toPool: quantity - toDirect,
+    };
+  });
+};
+
+/** Aggregate per-item direct/pool credits into one resource total map. */
+export const creditsToResourceMap = (
+  creditedByItem: readonly CreditedItemAllocation[],
+): ReadonlyMap<StockResourceKey, number> =>
+  totalByResource(
+    creditedByItem.flatMap(({ itemId, poolId, toDirect, toPool }) => [
+      ...(toDirect > 0
+        ? [{ key: `item:${itemId}` as const, quantity: toDirect }]
+        : []),
+      ...(poolId !== null && toPool > 0
+        ? [{ key: `pool:${poolId}` as const, quantity: toPool }]
+        : []),
+    ]),
+  );
+
 /** Credit usable allocations to direct item requirements first (up to what the
  *  booking asked for), then credit any remainder to the item's pool. */
 export const creditBookingAllocations = (
-  expected: ReadonlyMap<StockResourceKey, number>,
-  usableAllocations: readonly CreditableAllocation[],
-): ReadonlyMap<StockResourceKey, number> => {
-  const byItem = Map.groupBy(usableAllocations, (row) => row.itemId);
-  const credited: StockResourceAmount[] = [...byItem.entries()].flatMap(
-    ([itemId, rows]) => {
-      const [first] = firstOf(
-        rows,
-        `Empty allocation group for item ${itemId}`,
-      );
-      const quantity = sumOf((row: CreditableAllocation) => row.quantity)(rows);
-      const directKey: StockResourceKey = `item:${itemId}`;
-      const poolKey: StockResourceKey | null =
-        first.poolId === null ? null : `pool:${first.poolId}`;
-      const directNeed = expected.get(directKey);
-      if (directNeed === undefined) {
-        return [{ key: poolKey ?? directKey, quantity }];
-      }
-      if (poolKey === null) {
-        return [{ key: directKey, quantity }];
-      }
-      const toDirect = Math.min(quantity, directNeed);
-      const remainder = quantity - toDirect;
-      return remainder > 0
-        ? [
-            { key: directKey, quantity: toDirect },
-            { key: poolKey, quantity: remainder },
-          ]
-        : [{ key: directKey, quantity: toDirect }];
-    },
-  );
-  return totalByResource(credited);
+  ...args: Parameters<typeof creditBookingAllocationsByItem>
+): ReadonlyMap<StockResourceKey, number> =>
+  creditsToResourceMap(creditBookingAllocationsByItem(...args));
+
+export type PhysicalSupplyInput = {
+  readonly allocatedDirectByItem: ReadonlyMap<number, number>;
+  readonly allocatedPoolByItem: ReadonlyMap<number, number>;
+  readonly demandedKeys: ReadonlySet<StockResourceKey>;
+  readonly items: readonly DemandItem[];
+  readonly netCapacityByItem: ReadonlyMap<number, number>;
+  readonly unassignedDirectByItem: ReadonlyMap<number, number>;
 };
+
+const partitionOneItem = (
+  item: DemandItem,
+  input: PhysicalSupplyInput,
+): readonly StockResourceAmount[] => {
+  const capacity = input.netCapacityByItem.get(item.id) ?? 0;
+  if (capacity === 0) return [];
+  const itemKey: StockResourceKey = `item:${item.id}`;
+  if (item.poolId === null) return [{ key: itemKey, quantity: capacity }];
+  const poolKey: StockResourceKey = `pool:${item.poolId}`;
+  if (!input.demandedKeys.has(itemKey)) {
+    return [{ key: poolKey, quantity: capacity }];
+  }
+  if (!input.demandedKeys.has(poolKey)) {
+    return [{ key: itemKey, quantity: capacity }];
+  }
+  const directAllocated = Math.min(
+    capacity,
+    input.allocatedDirectByItem.get(item.id) ?? 0,
+  );
+  const afterDirectAlloc = capacity - directAllocated;
+  const poolAllocated = Math.min(
+    afterDirectAlloc,
+    input.allocatedPoolByItem.get(item.id) ?? 0,
+  );
+  const directReserved = Math.min(
+    afterDirectAlloc - poolAllocated,
+    input.unassignedDirectByItem.get(item.id) ?? 0,
+  );
+  const itemSupply = directAllocated + directReserved;
+  const poolSupply = capacity - itemSupply;
+  return [
+    ...(itemSupply > 0 ? [{ key: itemKey, quantity: itemSupply }] : []),
+    ...(poolSupply > 0 ? [{ key: poolKey, quantity: poolSupply }] : []),
+  ];
+};
+
+/** Partition each physical item's net usable capacity between its direct
+ *  resource row and its pool row so no physical unit is counted twice. */
+export const partitionPhysicalSupply = (
+  input: PhysicalSupplyInput,
+): ReadonlyMap<StockResourceKey, number> =>
+  totalByResource(input.items.flatMap((item) => partitionOneItem(item, input)));
 
 type RequiredAccessory = {
   readonly itemId: number;

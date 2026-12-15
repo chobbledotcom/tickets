@@ -12,8 +12,8 @@ import { loadAttendeeStockTabData } from "#db/stock/allocation-reads.ts";
 import { allocateStockToBooking } from "#db/stock/allocations.ts";
 import { t } from "#i18n";
 import type { LoadedAttendee } from "#routes/admin/attendee-page-data.ts";
-import { warehouseFormGuardAt } from "#routes/admin/stock-link-actions.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
 import type { RouteParams } from "#routes/router.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { formatAllocateError } from "#shared/records/stock-allocations.ts";
@@ -43,37 +43,30 @@ export const handleAttendeeStockAllocate = (
   request: Request,
   params: RouteParams,
 ): Promise<Response> =>
-  warehouseFormGuardAt("attendeeStockAllocate")(
-    request,
-    async (_session, form) => {
-      const attendeeId = params.attendeeId as number;
-      const exists =
-        (await queryOnePrimary(
-          from(tables.attendees)
-            .where({ id: attendeeId, kind: ATTENDEE_KIND })
-            .probe(),
-        )) !== null;
-      if (!exists) return notFoundResponse();
-      const returnPath = adminPath("attendeeStock", { attendeeId });
-      const parsed = readAllocateStockForm(form);
-      if (!parsed.ok) {
-        return redirect(
-          returnPath,
-          t(ALLOCATE_FORM_ERRORS[parsed.error]),
-          false,
-        );
-      }
-      const created = await allocateStockToBooking({
-        ...parsed.value,
-        attendeeId,
-      });
-      if (!created.ok) {
-        return redirect(returnPath, formatAllocateError(created.error), false);
-      }
-      const successKey =
-        parsed.value.status === "checked_out"
-          ? "stock.allocation.success.checked_out"
-          : "stock.allocation.success.reserved";
-      return redirect(returnPath, t(successKey), true);
-    },
-  );
+  formGuardAt("attendeeStockAllocate")(request, async (_session, form) => {
+    const attendeeId = params.attendeeId as number;
+    const exists =
+      (await queryOnePrimary(
+        from(tables.attendees)
+          .where({ id: attendeeId, kind: ATTENDEE_KIND })
+          .probe(),
+      )) !== null;
+    if (!exists) return notFoundResponse();
+    const returnPath = adminPath("attendeeStock", { attendeeId });
+    const parsed = readAllocateStockForm(form);
+    if (!parsed.ok) {
+      return redirect(returnPath, t(ALLOCATE_FORM_ERRORS[parsed.error]), false);
+    }
+    const created = await allocateStockToBooking({
+      ...parsed.value,
+      attendeeId,
+    });
+    if (!created.ok) {
+      return redirect(returnPath, formatAllocateError(created.error), false);
+    }
+    const successKey =
+      parsed.value.status === "checked_out"
+        ? "stock.allocation.success.checked_out"
+        : "stock.allocation.success.reserved";
+    return redirect(returnPath, t(successKey), true);
+  });

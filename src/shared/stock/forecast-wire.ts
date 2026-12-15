@@ -7,6 +7,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import {
   type DateString,
+  IsoDateSchema,
   parseDateString,
 } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -57,27 +58,27 @@ export const upcomingWeekendRange = (today: DateString): ForecastRange => {
 /* jscpd:ignore-start -- static schema declarations */
 const NonNegativeWholeNumber = integerAtLeast(0);
 
+const ForecastAlertSchema = v.object({
+  attendee_id: PositiveWholeNumber,
+  attendee_name: v.string(),
+  kind: v.picklist([
+    "out_of_service_assigned",
+    "overdue_return",
+    "refunded_with_stock",
+  ]),
+  listing_attendee_id: PositiveWholeNumber,
+  sku: v.nullable(v.string()),
+  stock_item_id: v.nullable(PositiveWholeNumber),
+});
+
 /** Wire shape for `GET /api/admin/warehouse/forecast`. */
 export const StockForecastResponseSchema = v.object({
   alert_count: NonNegativeWholeNumber,
   bookings_needing_stock: NonNegativeWholeNumber,
   days: v.array(
     v.object({
-      alerts: v.array(
-        v.object({
-          attendee_id: PositiveWholeNumber,
-          attendee_name: v.string(),
-          kind: v.picklist([
-            "out_of_service_assigned",
-            "overdue_return",
-            "refunded_with_stock",
-          ]),
-          listing_attendee_id: PositiveWholeNumber,
-          sku: v.nullable(v.string()),
-          stock_item_id: v.nullable(PositiveWholeNumber),
-        }),
-      ),
-      date: v.string(),
+      alerts: v.array(ForecastAlertSchema),
+      date: IsoDateSchema,
       resources: v.array(
         v.object({
           allocated: NonNegativeWholeNumber,
@@ -104,10 +105,11 @@ export const StockForecastResponseSchema = v.object({
       ),
     }),
   ),
-  from: v.string(),
+  from: IsoDateSchema,
   out_of_service_items: NonNegativeWholeNumber,
   shortage_days: NonNegativeWholeNumber,
-  to: v.string(),
+  to: IsoDateSchema,
   undated_active_allocations: NonNegativeWholeNumber,
+  undated_alerts: v.array(ForecastAlertSchema),
 });
 /* jscpd:ignore-end */

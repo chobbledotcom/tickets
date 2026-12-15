@@ -2,6 +2,7 @@
 
 import { pick } from "@std/collections/pick";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
+import { getStockAllocationForConfirm } from "#db/stock/allocation-reads.ts";
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
@@ -21,9 +22,11 @@ import {
 } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
+import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import type { RouteParams } from "#routes/router.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   formatAllocationWarnings,
@@ -40,9 +43,15 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import type { Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
-import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
+import {
+  type AllocationTransitionTarget,
+  readAllocationTransitionForm,
+} from "#shared/stock/allocation-wire.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
+import type { StockAllocationEvent } from "#shared/stock/machines.ts";
+import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { stockAllocationMarkLostPage } from "#templates/admin/stock/allocation-actions.tsx";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -266,36 +275,108 @@ const listingHandlers = itemLinkHandlers("listing", {
   refusals: stockItemListingRefusals,
 });
 
+const applyAllocationTransition = async (
+  event: StockAllocationEvent,
+  targets: readonly AllocationTransitionTarget[],
+  returnTo: string,
+): Promise<Response> => {
+  const moved = await transitionStockAllocations({ event, targets });
+  if (!moved.ok) {
+    return redirect(
+      returnTo,
+      stockAllocationRefusals.message(moved.error.code),
+      false,
+    );
+  }
+  const warning = formatAllocationWarnings(moved.value.warnings);
+  const base = t(`stock.allocation.success.${event}`);
+  return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+};
+
+const allocationTransitionRoute =
+  (
+    destination: "stockAllocationMarkLost" | "stockAllocationTransition",
+    returnField: string,
+    parse: (
+      form: FormParams,
+      params: RouteParams,
+    ) => Result<
+      {
+        readonly event: StockAllocationEvent;
+        readonly targets: readonly AllocationTransitionTarget[];
+      },
+      unknown
+    >,
+  ) =>
+  (request: Request, params: RouteParams): Promise<Response> =>
+    formGuardAt(destination)(request, (_session, form) => {
+      const returnTo =
+        adminReturnPath(form.getString(returnField)) ??
+        adminPath("stockItems", {});
+      const read = parse(form, params);
+      if (!read.ok) {
+        return Promise.resolve(
+          redirect(
+            returnTo,
+            t("stock.allocation.error.invalid_request"),
+            false,
+          ),
+        );
+      }
+      return applyAllocationTransition(
+        read.value.event,
+        read.value.targets,
+        returnTo,
+      );
+    });
+
 /** Handle single or bulk allocation transitions posted from item Overview or
  *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
-const handleAllocationTransition = (request: Request): Promise<Response> =>
-  formGuardAt("stockAllocationTransition")(request, async (_session, form) => {
+const handleAllocationTransition = allocationTransitionRoute(
+  "stockAllocationTransition",
+  "returnTo",
+  (form) => readAllocationTransitionForm(form),
+);
+
+/** Render the confirmation page before marking a checked-out allocation lost. */
+const handleAllocationMarkLostGet = (
+  request: Request,
+  params: RouteParams,
+): Promise<Response> =>
+  pageGuardAt("stockAllocationMarkLost")(request, async (session) => {
+    const row = await getStockAllocationForConfirm(params.id as number);
+    if (row === null) return notFoundResponse();
+    const rawReturn = new URL(request.url).searchParams.get("return_url") ?? "";
     const returnTo =
-      adminReturnPath(form.getString("returnTo")) ??
-      adminPath("stockItems", {});
-    const read = readAllocationTransitionForm(form);
-    if (!read.ok) {
+      adminReturnPath(rawReturn) ??
+      adminPath("stockItem", { id: row.stockItemId });
+    if (row.status !== "checked_out") {
       return redirect(
         returnTo,
-        t("stock.allocation.error.invalid_request"),
+        t("stock.allocation.mark_lost_not_checked_out"),
         false,
       );
     }
-    const moved = await transitionStockAllocations({
-      event: read.value.event,
-      targets: read.value.targets,
-    });
-    if (!moved.ok) {
-      return redirect(
-        returnTo,
-        stockAllocationRefusals.message(moved.error.code),
-        false,
-      );
-    }
-    const warning = formatAllocationWarnings(moved.value.warnings);
-    const base = t(`stock.allocation.success.${read.value.event}`);
-    return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+    return htmlResponse(stockAllocationMarkLostPage(row, session, returnTo));
   });
+
+/** Commit `mark_lost` from its confirmation page. */
+const handleAllocationMarkLostPost = allocationTransitionRoute(
+  "stockAllocationMarkLost",
+  "returnUrl",
+  (form, params) => {
+    const revision = formRevisionOrNull(form);
+    return revision === null
+      ? { error: "invalid", ok: false }
+      : {
+          ok: true,
+          value: {
+            event: "mark_lost",
+            targets: [{ id: params.id as number, revision }],
+          },
+        };
+  },
+);
 
 export const adminHandlers = defineAdminRoutes({
   ...stockRecordRoutes({
@@ -306,6 +387,10 @@ export const adminHandlers = defineAdminRoutes({
   }),
   ...itemExtras.routes,
   ...destinationRoutes({
+    stockAllocationMarkLost: {
+      get: handleAllocationMarkLostGet,
+      post: handleAllocationMarkLostPost,
+    },
     stockAllocationTransition: { post: handleAllocationTransition },
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },

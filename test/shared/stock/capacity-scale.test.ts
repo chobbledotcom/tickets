@@ -7,6 +7,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   locationCapacities,
+  onHandQuantityOf,
+  projectOnHandItems,
   type StockCapacityLocation,
 } from "#shared/stock/calculators.ts";
 import { stockMeasureItem } from "#test/shared/stock/stock-measure-fixtures.ts";
@@ -80,5 +82,97 @@ describe("location capacity at scale", () => {
         capacities.get(id)?.weightG.used,
       ]),
     ).toEqual(binIds.map(() => [ITEMS_PER_BIN, ITEMS_PER_BIN * 1000]));
+  });
+
+  it("subtracts checked-out bulk stock from on-hand occupancy and caps safe-integer overflows", () => {
+    const loc: StockCapacityLocation = {
+      id: 1,
+      innerHeightMm: null,
+      innerLengthMm: null,
+      innerWidthMm: null,
+      maxVolumeCm3: null,
+      maxWeightG: null,
+      parentId: null,
+    };
+    const bulkPartial = stockMeasureItem(1, {
+      locationId: 1,
+      quantity: 10,
+      trackingMode: "bulk",
+      weightG: 500,
+    });
+    const bulkAllOut = stockMeasureItem(2, {
+      locationId: 1,
+      quantity: 4,
+      trackingMode: "bulk",
+      weightG: 500,
+    });
+    const unitReserved = stockMeasureItem(3, {
+      locationId: 1,
+      status: "reserved",
+      weightG: 1000,
+    });
+    const bulkEmpty = stockMeasureItem(4, {
+      locationId: 1,
+      quantity: 0,
+      trackingMode: "bulk",
+      weightG: 500,
+    });
+    const unitOut = stockMeasureItem(5, {
+      locationId: 1,
+      status: "checked_out",
+      weightG: 1000,
+    });
+    const checkedOut = new Map([
+      [1, 4],
+      [2, 6],
+    ]);
+
+    expect(onHandQuantityOf(bulkPartial, 4)).toBe(6);
+    expect(onHandQuantityOf(bulkAllOut, 6)).toBe(0);
+    expect(onHandQuantityOf(unitReserved, 0)).toBe(1);
+    expect(onHandQuantityOf(unitOut, 0)).toBe(0);
+    expect(
+      projectOnHandItems(
+        [bulkPartial, bulkAllOut, unitReserved, bulkEmpty, unitOut],
+        checkedOut,
+      ).map((item) => [item.id, item.quantity]),
+    ).toEqual([
+      [1, 6],
+      [3, 1],
+      [4, 0],
+    ]);
+
+    const cap = locationCapacities(
+      [loc],
+      [bulkPartial, bulkAllOut, unitReserved],
+      [],
+      checkedOut,
+    ).get(1)!;
+    expect(cap.itemCount).toBe(2);
+    expect(cap.totalQuantity).toBe(7);
+    expect(cap.weightG.used).toBe(4000);
+
+    const hugeA = stockMeasureItem(10, {
+      heightMm: 1_000_000,
+      lengthMm: 1_000_000,
+      locationId: 1,
+      quantity: 1_000_000,
+      trackingMode: "bulk",
+      weightG: 100_000_000_000_000,
+      widthMm: 1_000_000,
+    });
+    const hugeB = stockMeasureItem(11, {
+      heightMm: 1_000_000,
+      lengthMm: 1_000_000,
+      locationId: 1,
+      quantity: 1_000_000,
+      trackingMode: "bulk",
+      weightG: 100_000_000_000_000,
+      widthMm: 1_000_000,
+    });
+    const capped = locationCapacities([loc], [hugeA, hugeB], []).get(1)!;
+    expect(capped.weightG.used).toBe(Number.MAX_SAFE_INTEGER);
+    expect(capped.volumeCm3.used).toBe(Number.MAX_SAFE_INTEGER);
+    expect(capped.footprintCm2.total).toBe(Number.MAX_SAFE_INTEGER);
   });
 });

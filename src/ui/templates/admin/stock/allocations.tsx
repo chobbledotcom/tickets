@@ -254,7 +254,7 @@ const BookingStockLinePanel = ({
           ))}
         </ul>
       ) : null}
-      {allocationActions({ returnTo }, line.allocations)}
+      {allocationActions({ returnTo, rows: line.allocations })}
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}

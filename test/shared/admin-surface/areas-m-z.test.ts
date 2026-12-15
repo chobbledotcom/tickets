@@ -175,6 +175,7 @@ const PATHS = {
   statuses: "/admin/settings/statuses",
   statusMoveAfter: "/admin/settings/statuses/:id/move-after",
   statusMoveBefore: "/admin/settings/statuses/:id/move-before",
+  stockAllocationMarkLost: "/admin/stock/allocations/:id/mark-lost",
   stockAllocationTransition: "/admin/stock/allocations/transition",
   stockForecast: "/admin/stock/forecast",
   stockItem: "/admin/stock/items/:id",

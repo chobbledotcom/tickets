@@ -93,7 +93,7 @@ export const StockItemKitPanel = ({
       <KitSummaryPanel kitRollup={kitRollup} />
     </LinkSection>
     {parents.length === 0 ? null : (
-      <Panel title={t("stock.kit.parents_heading")}>
+      <Panel flush title={t("stock.kit.parents_heading")}>
         {renderTable(parentsTable(), parents)}
       </Panel>
     )}

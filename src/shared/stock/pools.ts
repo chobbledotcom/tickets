@@ -10,10 +10,7 @@ import {
   isStockItemOutOfService,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import {
-  PositiveWholeNumber,
-  StockQuantitySchema,
-} from "#shared/stock/primitives.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 
 /** Why a stock pool save writes nothing. */
 export type StockPoolSaveFailure = "name_taken" | "notFound";
@@ -58,7 +55,7 @@ export type StockPoolRow = v.InferOutput<typeof StockPoolRowSchema>;
 export const StockPoolListingRowSchema = v.object({
   listing_id: PositiveWholeNumber,
   pool_id: PositiveWholeNumber,
-  quantity_required: StockQuantitySchema,
+  quantity_required: PositiveWholeNumber,
 });
 
 /** Why linking `listing` to `pool` is refused, or null when permitted. */

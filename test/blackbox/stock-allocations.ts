@@ -4,13 +4,13 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import {
   StockAllocationCreateResponseSchema,
-  StockAllocationKitConflictSchema,
   StockAllocationTransitionResponseSchema,
 } from "#shared/admin-api-stock-allocations.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import {
   type AllocationTransitionTarget,
   type CreateStockAllocationBodySchema,
+  StockAllocationKitConflictSchema,
   StockAllocationRowSchema,
 } from "#shared/stock/allocation-wire.ts";
 import type { StockAllocationEvent } from "#shared/stock/machines.ts";

@@ -4,13 +4,12 @@
  */
 
 import { records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pools.ts";
 import { t } from "#i18n";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
+import { redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -23,7 +22,6 @@ import {
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const LINK_FORM_ERRORS = {
   accessory_missing: "stock.item.error.accessory_missing",
@@ -79,42 +77,23 @@ const listingStockAttachHandler = <Failure extends string>(spec: {
   return createIdEntityHandler(records.listings.findPrimary)(
     formGuardAt(spec.destination),
   )((listing, _session, form) =>
-    warehouseFeatureGate(() =>
-      runLinkAttachForm({
-        attach: ({ id, quantityRequired }) =>
-          spec.attach(id, listing.id, quantityRequired),
-        form,
-        read,
-        refusals: {
-          message: (error) =>
-            error === "notFound"
-              ? t(LINK_FORM_ERRORS[spec.missingKey])
-              : spec.refusals.message(error),
-          notFound: "listing_missing" as Failure,
-        },
-        returnPath: adminPath("listingStock", { id: listing.id }),
-        successKey: spec.successKey,
-      }),
-    ),
+    runLinkAttachForm({
+      attach: ({ id, quantityRequired }) =>
+        spec.attach(id, listing.id, quantityRequired),
+      form,
+      read,
+      refusals: {
+        message: (error) =>
+          error === "notFound"
+            ? t(LINK_FORM_ERRORS[spec.missingKey])
+            : spec.refusals.message(error),
+        notFound: "listing_missing" as Failure,
+      },
+      returnPath: adminPath("listingStock", { id: listing.id }),
+      successKey: spec.successKey,
+    }),
   );
 };
-
-/** Run `run` when the warehouse feature is enabled. Otherwise answer 404. */
-export const warehouseFeatureGate = (
-  run: () => Response | Promise<Response>,
-): Response | Promise<Response> =>
-  settingsRead.features[STOCK_SYSTEM.feature] ? run() : notFoundResponse();
-
-/** Run a CSRF- and role-checked warehouse POST handler only when stock is enabled. */
-export const warehouseFormGuardAt =
-  (destination: Parameters<typeof formGuardAt>[0]) =>
-  (
-    request: Request,
-    run: Parameters<ReturnType<typeof formGuardAt>>[1],
-  ): Promise<Response> =>
-    formGuardAt(destination)(request, (session, form) =>
-      warehouseFeatureGate(() => run(session, form)),
-    );
 
 /** Attach a stock item to a listing from the listing's Stock tab. */
 export const listingStockAttach = listingStockAttachHandler({

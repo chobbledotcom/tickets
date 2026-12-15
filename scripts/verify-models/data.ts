@@ -235,6 +235,20 @@ export const tlaRecordModuleFor =
       ),
     );
 
+/** Build a single-table TLA+ data module with extra constant header lines. */
+export const tlaFactModuleFor =
+  <Schema extends TlaRecordSchema>(
+    moduleName: string,
+    factSet: string,
+    schema: Schema,
+    headerLines: (facts: readonly TlaFact<Schema>[]) => readonly string[],
+  ) =>
+  (facts: readonly TlaFact<Schema>[]): string =>
+    tlaModule(moduleName, [
+      ...headerLines(facts),
+      tlaRecords(factSet, schema, facts),
+    ]);
+
 /** The checker type note for one valibot field type. A field type outside the
  *  table has no checker note, so the generator stops instead of writing a
  *  wrong note. */

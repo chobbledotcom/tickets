@@ -1,6 +1,6 @@
 /** Admin API for stock allocations and the warehouse forecast. */
 
-import * as v from "valibot";
+import type * as v from "valibot";
 import { tables } from "#db/select/tables.ts";
 import {
   getStockAllocation,
@@ -21,6 +21,7 @@ import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   stockAllocationApi,
   wireStockAllocation,
+  wireStockAllocationConflict,
   wireStockAllocationCreate,
   wireStockAllocationTransition,
   wireStockForecast,
@@ -76,25 +77,24 @@ const handleGetAllocation: RouteHandlerFn = (request, params) =>
       : jsonResponse({ allocation: wireStockAllocation(row) });
   });
 
-const allocationCreateErrorResponse = (
-  failure: AllocateStockError,
-): Response => {
-  const { code } = failure;
+const conflictWireInput = (failure: AllocateStockError) => {
   const error = formatAllocateError(failure);
-  const shortage = code === "insufficient_quantity" ? failure : undefined;
-  const day = "conflictDay" in failure ? failure.conflictDay : null;
-  const body =
-    code === "kit_blocked"
-      ? v.parse(stockAllocationApi.createConflictSchema, { ...failure, error })
-      : {
-          available: shortage?.available,
-          code,
-          conflict_day: day ?? undefined,
-          error,
-          requested: shortage?.requested,
-        };
-  return jsonResponse(body, stockAllocationRefusals.status(code));
+  if ("conflictDay" in failure) {
+    const { conflictDay, ...rest } = failure;
+    return {
+      ...rest,
+      ...(conflictDay === null ? {} : { conflictDay }),
+      error,
+    };
+  }
+  return { ...failure, error };
 };
+
+const allocationCreateErrorResponse = (failure: AllocateStockError): Response =>
+  jsonResponse(
+    wireStockAllocationConflict(conflictWireInput(failure)),
+    stockAllocationRefusals.status(failure.code),
+  );
 
 const handleCreateAllocation: RouteHandlerFn = (request) =>
   withAuth(request, allocationPolicy, async (_session, body) => {

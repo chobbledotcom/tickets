@@ -5,7 +5,10 @@ import { t } from "#i18n";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import {
+  formatDateLongLabel,
+  formatDateRangeLabel,
+} from "#shared/date-labels.ts";
 import type { Field } from "#shared/forms/field.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -28,6 +31,8 @@ import {
   KeyValueList,
   Panel,
   RecordSheet,
+  type StatItem,
+  StatStrip,
 } from "#templates/components/dashboard.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
@@ -42,23 +47,38 @@ export const allocationDateText = ({
   listingDate,
   startAt,
 }: StockBookingDates): string =>
-  startAt ? formatDateRangeLabel(startAt, endAt) : listingDate;
+  startAt
+    ? formatDateRangeLabel(startAt, endAt)
+    : formatDateLongLabel(listingDate);
 
 export const StockRecordSheet = ({
+  action,
   children,
-  facts,
+  details,
   name,
+  stats,
 }: {
+  action?: Child;
   children: Child;
-  facts: readonly KeyValueItem[];
+  details?: { items: readonly KeyValueItem[]; title: string };
   name: string;
+  stats: readonly StatItem[];
 }): JSX.Element => (
   <RecordSheet
+    className="stock-record"
     document={children}
     sidebar={
       <>
-        <h2>{name}</h2>
-        <KeyValueList items={facts} />
+        <div class="record-sheet-identity">
+          <h2>{name}</h2>
+        </div>
+        {action && <div class="record-sheet-actions">{action}</div>}
+        <StatStrip items={stats} />
+        {details && (
+          <Panel title={details.title}>
+            <KeyValueList items={details.items} />
+          </Panel>
+        )}
       </>
     }
   />
@@ -144,7 +164,12 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       >
         <RevisionInput revision={row.revision} />
         {events.map((event) => (
-          <SubmitButton icon="arrow-right" name="event" value={event}>
+          <SubmitButton
+            class="btn outline"
+            icon="arrow-right"
+            name="event"
+            value={event}
+          >
             {t(`stock.${kind}.event.${event}`)}
           </SubmitButton>
         ))}

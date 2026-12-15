@@ -9,6 +9,7 @@ import {
   readAllocateStockForm,
   readAllocationTransitionForm,
   StockAllocationBlockerSchema,
+  StockAllocationConflictSchema,
   StockAllocationWarningSchema,
 } from "#shared/stock/allocation-wire.ts";
 
@@ -149,5 +150,63 @@ describe("stock allocation wire schemas and HTML forms", () => {
         ok: false,
       });
     }
+  });
+
+  it("validates every allocation conflict variant and rejects non-ISO conflict_day", () => {
+    const validBodies = [
+      {
+        blockers: [
+          {
+            conflict_day: "2026-06-13",
+            item_id: 2,
+            name: "Pole",
+            reason: "date_conflict",
+            requested: 1,
+            sku: "POLE-1",
+          },
+        ],
+        code: "kit_blocked",
+        error: "Blocked",
+      },
+      { code: "date_conflict", conflict_day: "2026-06-13", error: "Conflict" },
+      { code: "date_conflict", error: "Conflict" },
+      {
+        available: 2,
+        code: "insufficient_quantity",
+        conflict_day: "2026-06-13",
+        error: "Short",
+        requested: 5,
+      },
+      {
+        available: 0,
+        code: "insufficient_quantity",
+        error: "Short",
+        requested: 1,
+      },
+      { code: "idempotency_conflict", error: "Mismatch" },
+      { code: "item_checked_out", error: "Out" },
+    ] as const;
+    for (const body of validBodies) {
+      expect(v.safeParse(StockAllocationConflictSchema, body).success).toBe(
+        true,
+      );
+    }
+    expect(
+      v.safeParse(StockAllocationConflictSchema, {
+        code: "date_conflict",
+        conflict_day: "not-a-date",
+        error: "Conflict",
+      }).success,
+    ).toBe(false);
+    expect(
+      v.safeParse(StockAllocationBlockerSchema, {
+        conflict_day: "2026/06/13",
+        item_id: 2,
+        name: "Pole",
+        reason: "date_conflict",
+        requested: 1,
+        sku: "POLE-1",
+      }).success,
+    ).toBe(false);
   });
 });

@@ -30,6 +30,7 @@ import {
   type LoadedAttendee,
   loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
+import { intervalBounds } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
@@ -92,14 +93,13 @@ const loadOtherAttendees = async (
 ): Promise<AttendeeLogisticsTabData["others"]> => {
   const intervals = bookedIntervals(entity);
   if (intervals.length === 0) return [];
-  const starts = intervals.map((interval) => interval.startAt).toSorted();
-  const ends = intervals.map((interval) => interval.endAt).toSorted();
+  const { end, start } = intervalBounds(
+    intervals,
+    (interval) => interval.startAt,
+    (interval) => interval.endAt,
+  );
   const rows = (
-    await getOverlappingBookings(
-      entity.attendee.id,
-      requireValue(starts[0], "Booked intervals are non-empty"),
-      requireValue(ends.at(-1), "Booked intervals are non-empty"),
-    )
+    await getOverlappingBookings(entity.attendee.id, start, end)
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];
   const names = await getAttendeeNamesByIds(

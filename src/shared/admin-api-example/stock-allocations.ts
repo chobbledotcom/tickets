@@ -99,6 +99,7 @@ export const FORECAST_EXAMPLE = {
   shortage_days: 0,
   to: forecastDay,
   undated_active_allocations: 0,
+  undated_alerts: [],
 } satisfies v.InferOutput<typeof StockForecastResponseSchema>;
 /* jscpd:ignore-end */
 
@@ -161,7 +162,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     },
     {
       description:
-        "Assign a stock item to an order line as reserved or checked_out. Answers 201 for a new assignment and 200 when replayed with the same idempotency_key and include_kit. A different kit choice, date overlap, physical checkout lock, or insufficient quantity returns 409; blocked kit accessories return 409 with { code: 'kit_blocked', error, blockers }.",
+        "Assign a stock item to an order line as reserved or checked_out. Answers 201 for a new assignment and 200 with the surviving live allocation rows when replayed with the same idempotency_key, initial status, and include_kit. A mismatched replay, date overlap, physical checkout lock, or insufficient quantity returns 409; blocked kit accessories return 409 with { code: 'kit_blocked', error, blockers }.",
       fields: schemaRows(stockAllocationApi.createBodySchema),
       method: "POST",
       path: allocationPath,

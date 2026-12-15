@@ -23,7 +23,10 @@ import {
   isStockItemReserved,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
+import {
+  MAX_KIT_TOTAL_QUANTITY,
+  UNIT_QUANTITY,
+} from "#shared/stock/primitives.ts";
 
 export const KitBlockerReasonSchema = v.picklist(["short_quantity", "status"]);
 
@@ -93,12 +96,27 @@ type DagState = {
   readonly requiredByNode: Map<number, number>;
 };
 
+const groupByAccessory = <Edge extends { readonly accessoryItemId: number }>(
+  edges: readonly Edge[],
+) => Map.groupBy(edges, (edge) => edge.accessoryItemId);
+
+const reachableAccessories = (
+  rootId: number,
+  outgoing: ReadonlyMap<
+    number,
+    readonly { readonly accessoryItemId: number }[]
+  >,
+) =>
+  reachableFrom(rootId, (id) =>
+    (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
+  );
+
 /** How many of these kit links point at each item of the kit. */
 const buildInDegrees = (
   kitIds: ReadonlySet<number>,
-  edges: readonly StockKitLink[],
+  edges: readonly { readonly accessoryItemId: number }[],
 ): Map<number, number> => {
-  const incoming = Map.groupBy(edges, (edge) => edge.accessoryItemId);
+  const incoming = groupByAccessory(edges);
   return new Map(
     [...kitIds].map((id) => [id, incoming.get(id)?.length ?? 0] as const),
   );
@@ -248,9 +266,7 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
 const kitDemandOf = (links: readonly StockKitLink[]) => {
   const outgoing = Map.groupBy(links, (link) => link.parentItemId);
   return (rootId: number) => {
-    const ids = reachableFrom(rootId, (id) =>
-      (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
-    );
+    const ids = reachableAccessories(rootId, outgoing);
     return {
       ids: sortedNumbers([...ids]),
       ...propagateKitDemand(rootId, ids, outgoing),
@@ -312,6 +328,112 @@ export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
         : { itemId, quantityRequired };
     })(ids);
   };
+};
+
+type KitQuantityEdge = Pick<
+  StockKitLink,
+  "accessoryItemId" | "parentItemId" | "quantityRequired"
+>;
+
+type Delivery = { readonly qty: bigint; readonly target: number };
+
+const sumDeliveryQuantities = (
+  deliveries: readonly Delivery[],
+): ReadonlyMap<number, bigint> =>
+  new Map(
+    [...Map.groupBy(deliveries, (row) => row.target).entries()].map(
+      ([target, group]) => [
+        target,
+        group.reduce((total, row) => total + row.qty, 0n),
+      ],
+    ),
+  );
+
+const rootExceedsLimit = (
+  rootId: number,
+  outgoing: ReadonlyMap<number, readonly KitQuantityEdge[]>,
+  limit: bigint,
+): boolean => {
+  const kitIds = new Set<number>([
+    rootId,
+    ...reachableAccessories(rootId, outgoing),
+  ]);
+  const edges = [...kitIds].flatMap((id) => outgoing.get(id) ?? []);
+  const initialInDegree = buildInDegrees(kitIds, edges);
+  type WaveState = {
+    readonly frontier: readonly number[];
+    readonly inDegree: ReadonlyMap<number, number>;
+    readonly qty: ReadonlyMap<number, bigint>;
+  };
+  return iterateUntil<WaveState, boolean>(
+    {
+      frontier: [rootId],
+      inDegree: initialInDegree,
+      qty: new Map([[rootId, 1n]]),
+    },
+    ({ frontier, inDegree, qty }) => {
+      const deliveries = frontier.flatMap((nodeId) => {
+        const parentQty = requiredMapValue(qty, nodeId);
+        return (outgoing.get(nodeId) ?? []).map((edge) => ({
+          qty: parentQty * BigInt(edge.quantityRequired),
+          target: edge.accessoryItemId,
+        }));
+      });
+      if (deliveries.length === 0) return { done: true, value: false };
+      const addedQty = sumDeliveryQuantities(deliveries);
+      const dropped = Map.groupBy(deliveries, (row) => row.target);
+      const nextQty = new Map(
+        [...new Set([...qty.keys(), ...addedQty.keys()])].map((id) => [
+          id,
+          (qty.get(id) ?? 0n) + (addedQty.get(id) ?? 0n),
+        ]),
+      );
+      for (const id of addedQty.keys()) {
+        if (requiredMapValue(nextQty, id) > limit) {
+          return { done: true, value: true };
+        }
+      }
+      const nextInDegree = new Map(
+        [...inDegree.entries()].map(([id, deg]) => [
+          id,
+          deg - (dropped.get(id)?.length ?? 0),
+        ]),
+      );
+      const nextFrontier = [...dropped.keys()].filter(
+        (id) => requiredMapValue(nextInDegree, id) === 0,
+      );
+      return {
+        done: false,
+        next: {
+          frontier: nextFrontier,
+          inDegree: nextInDegree,
+          qty: nextQty,
+        },
+      };
+    },
+  );
+};
+
+/** Check in exact BigInt arithmetic whether any kit rooted at an ancestor of
+ *  `parentItemId` can accumulate an accessory quantity above `limit`. */
+export const kitQuantitiesExceedLimit = (
+  edges: readonly KitQuantityEdge[],
+  parentItemId: number,
+  limit = MAX_KIT_TOTAL_QUANTITY,
+): boolean => {
+  const outgoing = Map.groupBy(edges, (edge) => edge.parentItemId);
+  const incoming = groupByAccessory(edges);
+  const ancestors = new Set([
+    parentItemId,
+    ...reachableFrom(parentItemId, (id) =>
+      (incoming.get(id) ?? []).map((edge) => edge.parentItemId),
+    ),
+  ]);
+  const roots = [...ancestors].filter(
+    (id) => (incoming.get(id)?.length ?? 0) === 0,
+  );
+  const maxBig = BigInt(limit);
+  return roots.some((rootId) => rootExceedsLimit(rootId, outgoing, maxBig));
 };
 
 /** The rollup of one assembled kit rooted at `rootId`. */

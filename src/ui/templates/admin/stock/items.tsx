@@ -241,31 +241,39 @@ export const StockItemOverviewPanel = (
   const itemHref = adminPath("stockItem", { id: item.id });
   return (
     <StockRecordSheet
-      facts={[
-        { label: t("stock.item.sku"), value: item.sku },
-        {
-          href: adminPath("stockLocation", { id: overview.location.id }),
-          label: t("stock.item.location"),
-          value: overview.location.path,
-        },
-        overview.pool === null
-          ? { label: t("stock.item.pool"), value: "—" }
-          : {
-              href: adminPath("stockPool", { id: overview.pool.id }),
-              label: t("stock.item.pool"),
-              value: overview.pool.name,
-            },
+      details={{
+        items: [
+          { label: t("stock.item.sku"), value: item.sku },
+          {
+            href: adminPath("stockLocation", { id: overview.location.id }),
+            label: t("stock.item.location"),
+            value: overview.location.path,
+          },
+          {
+            href: overview.pool
+              ? adminPath("stockPool", { id: overview.pool.id })
+              : undefined,
+            label: t("stock.item.pool"),
+            value: overview.pool?.name ?? "—",
+          },
+        ],
+        title: t("stock.item.section.details"),
+      }}
+      name={item.name}
+      stats={[
         { label: t("stock.item.status"), value: itemStatusWord(item.status) },
         { label: t("stock.item.quantity"), value: item.quantity },
       ]}
-      name={item.name}
     >
       <StatusPanel
         allowedEvents={overview.allowedEvents}
         kind="item"
         row={item}
       />
-      <Panel title={t("stock.allocation.heading")}>
+      <Panel
+        flush={overview.allocations.length > 0}
+        title={t("stock.allocation.heading")}
+      >
         <TableOrEmpty
           emptyKey="stock.allocation.none_for_item"
           rows={overview.allocations}
@@ -274,7 +282,7 @@ export const StockItemOverviewPanel = (
       </Panel>
       <StockItemKitPanel {...overview} itemId={item.id} />
       <StockItemListingsPanel {...overview} itemId={item.id} />
-      <Panel title={t("stock.movement.heading")}>
+      <Panel flush title={t("stock.movement.heading")}>
         {renderTable(movementTable, overview.movements)}
       </Panel>
     </StockRecordSheet>

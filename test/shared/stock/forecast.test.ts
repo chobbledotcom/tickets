@@ -454,12 +454,15 @@ describe("stock forecast pure rules", () => {
     ]);
   });
 
-  it("takes the larger of an explicit listing link and a shared pool kit accessory", () => {
+  it("takes the larger of an explicit listing link and a shared pool kit accessory and partitions unassigned direct pool-member demand", () => {
     const forecast = computeStockForecast({
       allocations: [],
-      bookings: [booking(42, "Sound Buyer", 503, { listingId: 51 })],
+      bookings: [
+        booking(42, "Sound Buyer", 503, { listingId: 51 }),
+        booking(43, "Direct Speaker Buyer", 504, { listingId: 52 }),
+      ],
       days: [sat],
-      itemLinks: [itemLink(51, 82, 2)],
+      itemLinks: [itemLink(51, 82, 2), itemLink(52, 80, 1)],
       items: [
         item(80, "Speaker A", "SPK-A", { poolId: 11 }),
         item(81, "Speaker B", "SPK-B", { poolId: 11 }),
@@ -474,10 +477,16 @@ describe("stock forecast pure rules", () => {
       today,
     });
     expect(
-      forecast.days[0]?.resources.map((r) => [r.kind, r.id, r.needed]),
+      forecast.days[0]?.resources.map((r) => [
+        r.kind,
+        r.id,
+        r.needed,
+        r.usableSupply,
+      ]),
     ).toEqual([
-      ["pool", 11, 1],
-      ["item", 82, 2],
+      ["pool", 11, 1, 1],
+      ["item", 80, 1, 1],
+      ["item", 82, 4, 10],
     ]);
   });
 });

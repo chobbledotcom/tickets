@@ -311,22 +311,3 @@ export const DeliveryAllocationEventSchema = v.picklist([
 export type DeliveryAllocationEvent = v.InferOutput<
   typeof DeliveryAllocationEventSchema
 >;
-
-const directAllocationTargets = (
-  status: StockAllocationStatus,
-): readonly StockAllocationStatus[] =>
-  Object.values(STOCK_ALLOCATION_MACHINE.moves[status]);
-
-/** Whether `to` is `from` itself or reachable from `from` in the acyclic
- *  allocation machine (maximum path length 2). */
-export const isAllocationStatusReachable = (
-  from: StockAllocationStatus,
-  to: StockAllocationStatus,
-): boolean => {
-  if (from === to) return true;
-  const firstHop = directAllocationTargets(from);
-  return (
-    firstHop.includes(to) ||
-    firstHop.some((mid) => directAllocationTargets(mid).includes(to))
-  );
-};

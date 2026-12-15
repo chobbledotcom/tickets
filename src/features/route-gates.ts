@@ -22,7 +22,6 @@ import {
   gatedPost,
   pageGuardFor,
   type SessionGuard,
-  withRouteFeatureGate,
 } from "./auth.ts";
 
 /** A GET page's gate at a declared route. */
@@ -36,13 +35,8 @@ export const formPolicyAt = (route: string): AuthPolicy<"form"> =>
 /** A form POST's gate at a declared route. */
 export const formGuardAt = (
   route: string,
-): Guard<[session: AuthSession, form: FormParams]> => {
-  const destination = adminDestinationAt(route);
-  return withRouteFeatureGate(
-    destination,
-    formGuard(formPolicyFor(destination)),
-  );
-};
+): Guard<[session: AuthSession, form: FormParams]> =>
+  formGuard(formPolicyAt(route));
 
 /** A POST route at a declared route whose handler returns the full Response.
  * The roles come from the route's declaration. */

@@ -7,7 +7,7 @@
  * snapshot (none/v1/v2). */
 
 import { encrypt } from "#crypto/encryption.ts";
-import { generateKeyPair, importPrivateKey } from "#crypto/hybrid.ts";
+import { importPrivateKey } from "#crypto/hybrid.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { getBookedLineAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -28,8 +28,8 @@ import {
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
+import { installModelOwnerKey } from "#scripts/verify-models/stock-booking-setup.ts";
 import {
-  installPublicKey,
   observeInOrder,
   seedBooking,
   withSubscriptionDb,
@@ -88,8 +88,7 @@ type SeededContext = {
 /** Seed one listing, one attendee, one per-ticket question, one booking row,
  * and the two interned strings (v1, v2) once for the model run. */
 const seedBase = async (): Promise<SeededContext> => {
-  const { privateKey, publicKey } = await generateKeyPair();
-  await installPublicKey(publicKey);
+  const privateKey = await installModelOwnerKey();
   await seedBooking({
     attendeeId: ATTENDEE_ID,
     id: BOOKING_ROW_ID,

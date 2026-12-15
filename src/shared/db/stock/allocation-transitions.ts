@@ -13,6 +13,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActiveAllocationWithWindow,
+  ALLOCATION_ROW_COLS,
   type AllocationLiveState,
   activeAllocationsForItemsOn,
   type LiveAllocationItem,
@@ -24,10 +25,16 @@ import {
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
 import { sameRevisionAndStatus } from "#db/stock/revision-writes.ts";
-import { byId, mapNotNullish, requiredMapValue, sumByKey } from "#fp";
+import {
+  byId,
+  mapNotNullish,
+  mapSequential,
+  requiredMapValue,
+  sumByKey,
+} from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   errorResult,
   okResult,
@@ -278,7 +285,7 @@ const loadTransitionTargetsOn = async (
   const query = from(allocTable, { listingAttendee: {} })
     .where((alloc) => among(alloc.id, targetIds))
     .select((alloc) => ({
-      ...pick(alloc, ["id", "quantity", "revision", "status", "stockItemId"]),
+      ...pick(alloc, ALLOCATION_ROW_COLS),
       ...pick(alloc.listingAttendee, [
         "attendeeId",
         "endAgentId",
@@ -402,15 +409,18 @@ export const transitionStockAllocations = (
     })(itemIds);
     const warnings = await applyItemSyncsBatchOn(tx, itemSyncs, now);
 
-    const firstTarget = validTargets[0];
-    if (firstTarget !== undefined) {
+    const byBooking = Map.groupBy(validTargets, ({ stored }) =>
+      JSON.stringify([stored.listingId, stored.attendeeId]),
+    );
+    await mapSequential(async (group: readonly ValidTransitionTarget[]) => {
+      const [first] = firstOf(group, "Empty transition activity group");
       await logActivity(
-        `${STOCK_ALLOCATION_ACTIVITY_NAME} ${input.event} (${updatedAllocations.length})`,
-        firstTarget.stored.listingId,
-        firstTarget.stored.attendeeId,
+        `${STOCK_ALLOCATION_ACTIVITY_NAME} ${input.event} (${group.length})`,
+        first.stored.listingId,
+        first.stored.attendeeId,
         tx,
       );
-    }
+    })([...byBooking.values()]);
 
     return okResult({
       allocations: updatedAllocations,

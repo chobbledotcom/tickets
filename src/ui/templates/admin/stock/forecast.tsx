@@ -84,17 +84,24 @@ const alertText = (alert: ForecastAlert): string =>
     ...(alert.sku === null ? {} : { sku: alert.sku }),
   });
 
+const ForecastAlertsList = ({
+  alerts,
+}: {
+  alerts: readonly ForecastAlert[];
+}): JSX.Element | null =>
+  alerts.length > 0 ? (
+    <ul class="forecast-alerts">
+      {alerts.map((alert) => (
+        <li>
+          <a href={attendeeStockHref(alert.attendeeId)}>{alertText(alert)}</a>
+        </li>
+      ))}
+    </ul>
+  ) : null;
+
 const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
   <Panel title={formatDateLabel(day.date)}>
-    {day.alerts.length > 0 ? (
-      <ul class="forecast-alerts">
-        {day.alerts.map((alert) => (
-          <li>
-            <a href={attendeeStockHref(alert.attendeeId)}>{alertText(alert)}</a>
-          </li>
-        ))}
-      </ul>
-    ) : null}
+    <ForecastAlertsList alerts={day.alerts} />
     {day.resources.length > 0
       ? renderTable(forecastResourceTable, day.resources)
       : null}
@@ -203,6 +210,7 @@ export const stockForecastPage = (
                 })}
               </p>
             ) : null}
+            <ForecastAlertsList alerts={view.forecast.undatedAlerts} />
             {activeDays.length === 0 ? (
               <p>{t("stock.forecast.none")}</p>
             ) : (

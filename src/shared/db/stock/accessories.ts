@@ -7,7 +7,7 @@
  * two parents.
  */
 
-import type { TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { equal, inQuery, inStatement, or } from "#db/select/expression.ts";
@@ -37,7 +37,11 @@ import {
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import {
+  type KitRollup,
+  kitQuantitiesExceedLimit,
+  kitRollupFor,
+} from "#shared/stock/kit-rollup.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
@@ -249,6 +253,32 @@ const saveKitLink = (
         : null;
       const refusal = planned.check(packedParentId);
       if (refusal !== null) return { refusal };
+      const existingEdges = resultRows(
+        await tx.execute(
+          from(linksTable).pick(
+            "accessoryItemId",
+            "parentItemId",
+            "quantityRequired",
+          ),
+        ),
+      );
+      const nextEdges = [
+        ...existingEdges.filter(
+          (edge) =>
+            !(
+              edge.parentItemId === parentItemId &&
+              edge.accessoryItemId === accessoryItemId
+            ),
+        ),
+        {
+          accessoryItemId,
+          parentItemId,
+          quantityRequired: planned.options.quantityRequired,
+        },
+      ];
+      if (kitQuantitiesExceedLimit(nextEdges, parentItemId)) {
+        return { refusal: "kit_quantity_overflow" };
+      }
       return {
         itemName: planned.parentName,
         row: { accessoryItemId, parentItemId, ...planned.options },

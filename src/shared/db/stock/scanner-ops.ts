@@ -13,7 +13,11 @@ import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { commitStockItemMovementOn } from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
-import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
+import {
+  capacityReads,
+  checkedOutMapOf,
+  getLocationCapacityMap,
+} from "#db/stock/query.ts";
 import {
   firstRowOn,
   readLocationSummaryOn,
@@ -183,10 +187,15 @@ const applyPlannedMoveOn = async (
   const accessoryPlan = command.includeAccessories
     ? await accessoryMovePlanOn(tx, stored, destination)
     : NO_ACCESSORY_MOVES;
+  const [locations, measureItems, packedLinks, checkedOutRows] =
+    await readBatchOn(tx, capacityReads());
   const { after, overload } = findMoveOverload(
-    ...(await readBatchOn(tx, capacityReads())),
+    locations,
+    measureItems,
+    packedLinks,
     [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)],
     destination.id,
+    checkedOutMapOf(checkedOutRows),
   );
   if (overload !== null && !command.allowOverload) {
     return errorResult({ kind: "overloaded", overload });

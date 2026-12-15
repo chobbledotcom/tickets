@@ -7,8 +7,7 @@ import {
   type ModelDataSource,
   modelDataFor,
   type TlaFact,
-  tlaModule,
-  tlaRecords,
+  tlaFactModuleFor,
 } from "#scripts/verify-models/data.ts";
 import {
   PARENT_CHILD_GROUP_UNITS,
@@ -110,14 +109,17 @@ const factFor = (scenario: Scenario): GroupFact => {
 /** Every scenario's production fact, in scenario order. */
 export const FACTS: readonly GroupFact[] = SCENARIOS.map(factFor);
 
-const moduleFor = (facts: readonly GroupFact[]): string =>
-  tlaModule("SharedGroupCapacityData", [
+const moduleFor = tlaFactModuleFor(
+  "SharedGroupCapacityData",
+  "GroupFacts",
+  groupFields,
+  (facts) => [
     `PARENT_CHILD_GROUP_UNITS == ${PARENT_CHILD_GROUP_UNITS}`,
     `MaxRemaining == ${Math.max(...facts.map((fact) => fact.remaining))}`,
     `MaxStaticCap == ${Math.max(...facts.map((fact) => fact.staticCap))}`,
     `MaxSold == ${Math.max(...facts.map((fact) => fact.fits))}`,
-    tlaRecords("GroupFacts", groupFields, facts),
-  ]);
+  ],
+);
 
 /** The clean proof data. The check must pass. */
 export const sharedGroupCapacityModelData: ModelDataSource = modelDataFor(() =>

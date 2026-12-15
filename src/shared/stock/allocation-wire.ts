@@ -23,6 +23,7 @@ import {
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import {
   integerAtLeast,
   parsePositiveInt,
@@ -58,7 +59,7 @@ export const CreateStockAllocationBodySchema = v.object({
 /** One required accessory that blocked a kit allocation. */
 export const StockAllocationBlockerSchema = v.object({
   available: v.optional(integerAtLeast(0)),
-  conflict_day: v.optional(v.nullable(v.string())),
+  conflict_day: v.optional(v.nullable(IsoDateSchema)),
   item_id: PositiveWholeNumber,
   name: v.string(),
   reason: v.picklist([
@@ -75,6 +76,42 @@ export const StockAllocationBlockerSchema = v.object({
 export type StockAllocationBlocker = v.InferOutput<
   typeof StockAllocationBlockerSchema
 >;
+
+/** 409 conflict body when a kit allocation hits blocked required accessories. */
+export const StockAllocationKitConflictSchema = v.object({
+  blockers: v.array(StockAllocationBlockerSchema),
+  code: v.literal("kit_blocked"),
+  error: v.string(),
+});
+
+/** Conflict responses for `POST /api/admin/stock-allocations`. */
+export const StockAllocationConflictSchema = v.variant("code", [
+  StockAllocationKitConflictSchema,
+  v.object({
+    code: v.literal("date_conflict"),
+    conflict_day: v.optional(IsoDateSchema),
+    error: v.string(),
+  }),
+  v.object({
+    available: integerAtLeast(0),
+    code: v.literal("insufficient_quantity"),
+    conflict_day: v.optional(IsoDateSchema),
+    error: v.string(),
+    requested: PositiveWholeNumber,
+  }),
+  v.object({
+    code: v.picklist([
+      "booking_missing",
+      "booking_no_quantity",
+      "idempotency_conflict",
+      "item_checked_out",
+      "item_missing",
+      "item_unavailable",
+      "quantity_unit",
+    ]),
+    error: v.string(),
+  }),
+]);
 
 /** Non-blocking warning returned when a loss affects upcoming reservations. */
 export const StockAllocationWarningSchema = v.object({

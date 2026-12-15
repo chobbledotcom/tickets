@@ -3,6 +3,7 @@
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import {
+  ALLOCATION_CREATE_STATUSES,
   STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
@@ -295,6 +296,13 @@ export const stockTables = declaredTables([
         ["stock_item_id", wholeNumber],
         ["listing_attendee_id", wholeNumber],
         ["quantity", checked(sql`quantity >= 1`)(wholeNumberStartingAtOne)],
+        [
+          "initial_status",
+          oneOf(
+            "initial_status",
+            ALLOCATION_CREATE_STATUSES,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
         [
           "status",
           oneOf(

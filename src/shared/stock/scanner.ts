@@ -65,16 +65,27 @@ export const findMoveOverload = (
   packedLinks: readonly StockKitLink[],
   movingItemIds: readonly number[],
   destinationId: number,
+  checkedOutByItem: ReadonlyMap<number, number> = new Map(),
 ): {
   readonly after: ReadonlyMap<number, LocationCapacity>;
   readonly overload: StockLocationOverload | null;
 } => {
-  const before = locationCapacities(locations, items, packedLinks);
+  const before = locationCapacities(
+    locations,
+    items,
+    packedLinks,
+    checkedOutByItem,
+  );
   const moving = new Set(movingItemIds);
   const projectedItems = items.map((item) =>
     moving.has(item.id) ? { ...item, locationId: destinationId } : item,
   );
-  const after = locationCapacities(locations, projectedItems, packedLinks);
+  const after = locationCapacities(
+    locations,
+    projectedItems,
+    packedLinks,
+    checkedOutByItem,
+  );
   const locationsById = byId(locations);
 
   const overloadedId = parentChain(

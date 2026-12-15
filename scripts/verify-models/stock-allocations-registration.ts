@@ -25,6 +25,12 @@ const model = {
       "step",
       "lostNoDecrement",
     ],
+    [
+      "replayed checked_out accepted after reserved check-out",
+      "step",
+      "replayStatusSpoof",
+    ],
+    ["bulk reservation accepted during maintenance", "step", "bulkMaintBypass"],
     ["a start outside the allocation domain", "initial", "invalidBefore"],
   ],
   module: "StockAllocations",

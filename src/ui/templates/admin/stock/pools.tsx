@@ -97,17 +97,20 @@ export const StockPoolOverviewPanel = (
   overview: StockPoolOverview,
 ): JSX.Element => (
   <StockRecordSheet
-    facts={[
-      { label: t("stock.pool.members"), value: overview.members.length },
+    name={pool.name}
+    stats={[
       { label: t("stock.pool.usable"), value: overview.usableCount },
       {
         label: t("stock.pool.out_of_service"),
         value: overview.outOfServiceCount,
       },
+      { label: t("stock.pool.members"), value: overview.members.length },
     ]}
-    name={pool.name}
   >
-    <Panel title={t("stock.pool.members_heading")}>
+    <Panel
+      flush={overview.members.length > 0}
+      title={t("stock.pool.members_heading")}
+    >
       <TableOrEmpty
         emptyKey="stock.pool.members_none"
         rows={overview.members}

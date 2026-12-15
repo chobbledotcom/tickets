@@ -1,7 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
-import { kitRollupFor, kitsOf } from "#shared/stock/kit-rollup.ts";
+import {
+  kitQuantitiesExceedLimit,
+  kitRollupFor,
+  kitsOf,
+} from "#shared/stock/kit-rollup.ts";
+import { MAX_KIT_TOTAL_QUANTITY } from "#shared/stock/primitives.ts";
 import {
   stockKitLink,
   stockMeasureItem,
@@ -295,5 +300,33 @@ describe("stock kit rollup", () => {
     expect(kits.readiness(999_999)).toEqual(
       kitRollupFor(999_999, items, links, false).readiness,
     );
+  });
+
+  it("rejects multiplicative chains and diamond DAGs that exceed MAX_KIT_TOTAL_QUANTITY", () => {
+    const exactChain = [
+      stockKitLink(1, 2, { quantityRequired: 1000 }),
+      stockKitLink(2, 3, { quantityRequired: 1000 }),
+    ];
+    expect(kitQuantitiesExceedLimit(exactChain, 1)).toBe(false);
+    expect(
+      kitQuantitiesExceedLimit(exactChain, 1, MAX_KIT_TOTAL_QUANTITY - 1),
+    ).toBe(true);
+
+    const overflowChain = [
+      stockKitLink(1, 2, { quantityRequired: 1000 }),
+      stockKitLink(2, 3, { quantityRequired: 1001 }),
+    ];
+    expect(kitQuantitiesExceedLimit(overflowChain, 1)).toBe(true);
+    expect(kitQuantitiesExceedLimit(overflowChain, 2)).toBe(true);
+
+    const diamondOverflow = [
+      stockKitLink(1, 2, { quantityRequired: 600 }),
+      stockKitLink(1, 3, { quantityRequired: 600 }),
+      stockKitLink(2, 4, { quantityRequired: 1000 }),
+      stockKitLink(3, 4, { quantityRequired: 1000 }),
+    ];
+    expect(kitQuantitiesExceedLimit(diamondOverflow, 1)).toBe(true);
+
+    expect(kitQuantitiesExceedLimit([], 1)).toBe(false);
   });
 });

@@ -51,6 +51,7 @@ export type StockAccessoryFailure =
   | "accessory_retired"
   | "already_packed"
   | "kit_cycle"
+  | "kit_quantity_overflow"
   | "notFound"
   | "parent_retired";
 
@@ -63,6 +64,7 @@ export const STOCK_ACCESSORY_FAILURE_STATUS = {
   accessory_retired: 409,
   already_packed: 409,
   kit_cycle: 400,
+  kit_quantity_overflow: 400,
   notFound: 404,
   parent_retired: 409,
 } as const satisfies Record<StockAccessoryFailure, number>;
@@ -73,7 +75,7 @@ export const StockItemAccessoryRowSchema = v.object({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.boolean(),
   parent_item_id: PositiveWholeNumber,
-  quantity_required: StockQuantitySchema,
+  quantity_required: PositiveWholeNumber,
   required_in_kit: v.boolean(),
 });
 

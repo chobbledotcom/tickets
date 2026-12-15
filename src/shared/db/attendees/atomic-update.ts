@@ -24,11 +24,7 @@ import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
-import {
-  executeBatchWithResults,
-  queryAll,
-  queryAllPrimary,
-} from "#db/client.ts";
+import { executeBatchWithResults, queryAllPrimary } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import {
   among,
@@ -112,7 +108,7 @@ export type AttendeeEditWork = {
 export const loadExistingLines = async (
   attendeeId: number,
 ): Promise<ExistingLine[]> => {
-  const rows = await queryAll<ListingAttendeeRow>(
+  const rows = await queryAllPrimary<ListingAttendeeRow>(
     sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
      FROM listing_attendees WHERE attendee_id = ${attendeeId}
      ORDER BY start_at, listing_id`,
@@ -132,8 +128,10 @@ type PlannedLine = {
   guarded: boolean;
   change: {
     booking: ListingAttendeeRow;
+    moved: boolean;
     range: { startAt: string | null; endAt: string | null };
     stockGuard: ListingAttendeeRow | null;
+    unchanged: boolean;
   } | null;
 };
 
@@ -147,6 +145,7 @@ const bookingChange = (
     booking.start_at !== range.startAt || booking.end_at !== range.endAt;
   return {
     booking,
+    moved,
     range,
     stockGuard: moved || line.quantity === 0 ? booking : null,
     unchanged: !moved && booking.quantity === line.quantity,
@@ -197,19 +196,22 @@ export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
   oldPin: {
+    endAt?: string | null;
     startAt: string | null;
     parentListingId: number;
     packageGroupId: number;
   },
   skipCapacityGuard: boolean,
   { startAt, endAt } = dateToStartEnd(line.date, line.durationDays),
+  writeDates = true,
 ): SqlStatement => {
   // A smaller quantity also lowers the admitted count, so it never exceeds it.
+  // Quantity-only updates omit start_at/end_at so a stale read cannot overwrite
+  // a concurrent duration change on a stock-protected booking.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
-    endAt,
+    ...(writeDates ? { endAt, startAt } : {}),
     quantity: line.quantity,
-    startAt,
     ...noQuantityResetColumns(line.quantity),
   }));
   const slot = inBookingSlot(attendeeId, {
@@ -220,6 +222,9 @@ export const updateStatementFor = (
   });
   return changes.where((row) => [
     ...slot(row),
+    ...(writeDates && oldPin.endAt !== undefined
+      ? [equal(row.endAt, oldPin.endAt)]
+      : []),
     skipCapacityGuard ? true : capacityConditionFor(line, attendeeId),
   ]);
 };
@@ -231,13 +236,14 @@ const writeLine = (
   if (!change) {
     return buildCapacityCheckedInsert(lineBooking(line), attendeeId, !guarded);
   }
-  const { booking, range } = change;
+  const { booking, moved, range } = change;
   const pin = {
+    endAt: booking.end_at,
     packageGroupId: booking.package_group_id,
     parentListingId: booking.parent_listing_id,
     startAt: booking.start_at,
   };
-  return updateStatementFor(line, attendeeId, pin, !guarded, range);
+  return updateStatementFor(line, attendeeId, pin, !guarded, range, moved);
 };
 
 export const lineStatementFor = (
@@ -311,8 +317,9 @@ const editStatements = (
   ];
   for (const group of existingAndNewLines(lines)) {
     for (const edit of group) {
+      if (edit.change?.unchanged) continue;
       statements.push(writeLine(attendeeId, edit));
-      if (edit.guarded) statements.push(CAPACITY_GUARD);
+      if (edit.guarded || edit.change?.moved) statements.push(CAPACITY_GUARD);
     }
   }
   return statements;

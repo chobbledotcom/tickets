@@ -18,7 +18,6 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
-import type { DeliveryAllocationEvent } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
@@ -27,6 +26,8 @@ import {
 import {
   allocationActions,
   allocationStatusWord,
+  type DeliveryActionRow,
+  SelectedDateInput,
 } from "#templates/admin/stock/allocation-actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
@@ -44,6 +45,11 @@ export type DeliveryLegView = {
   done: boolean;
 };
 
+/** Active stock allocation on a delivery run sheet, scoped to the exact events
+ *  that its own booking line's leg(s) permit on this day. */
+export type DeliveryStockAllocation = ActiveBookingAllocation &
+  Pick<DeliveryActionRow, "allowedEvents">;
+
 /** One booking on the run sheet, with its jobs for the day grouped together.
  * A driver then sees the same listing's legs side by side, not as two
  * unrelated rows. A servicing event is a booking here too. It carries a name
@@ -60,7 +66,7 @@ export type DeliveryBookingView = {
   /** The jobs (drop-off and/or collection) for this booking on this day. */
   legs: DeliveryLegView[];
   /** Active warehouse stock assigned to this booking (empty when warehouse is off). */
-  stockAllocations?: readonly ActiveBookingAllocation[] | undefined;
+  stockAllocations?: readonly DeliveryStockAllocation[] | undefined;
 };
 
 /** One run-sheet day: its calendar date and the bookings on it. */
@@ -145,6 +151,7 @@ type RunSheetBookingData = {
 const legMarkForm = (
   booking: DeliveryBookingView,
   leg: DeliveryLegView,
+  selectedDate: DateString | null,
 ): string =>
   String(
     <AdminPostForm
@@ -160,6 +167,7 @@ const legMarkForm = (
       <input name="listingId" type="hidden" value={String(booking.listingId)} />
       <input name="kind" type="hidden" value={leg.kind} />
       <input name="date" type="hidden" value={leg.date} />
+      <SelectedDateInput selectedDate={selectedDate} />
       <input name="done" type="hidden" value={leg.done ? "0" : "1"} />
       <button type="submit">
         {leg.done ? t("deliveries.mark_not_done") : t("deliveries.mark_done")}
@@ -170,29 +178,23 @@ const legMarkForm = (
 const legData = (
   booking: DeliveryBookingView,
   leg: DeliveryLegView,
+  selectedDate: DateString | null,
 ): RunSheetLegData => ({
   agent: escapeHtml(leg.agentName),
   done: leg.done,
   label: escapeHtml(
     leg.kind === "start" ? t("deliveries.dropoff") : t("deliveries.collection"),
   ),
-  mark_form: legMarkForm(booking, leg),
+  mark_form: legMarkForm(booking, leg, selectedDate),
   time: escapeHtml(leg.time),
 });
 
-const deliveryEventsOf = (
-  legs: readonly DeliveryLegView[],
-): readonly DeliveryAllocationEvent[] => [
-  ...(legs.some((leg) => leg.kind === "start") ? (["check_out"] as const) : []),
-  ...(legs.some((leg) => leg.kind === "end") ? (["return"] as const) : []),
-];
-
 const stockData = (
-  item: ActiveBookingAllocation,
+  item: DeliveryStockAllocation,
   date: DateString,
-  allowedEvents: readonly DeliveryAllocationEvent[],
+  selectedDate: DateString | null,
 ): RunSheetStockData => ({
-  action_form: String(allocationActions({ allowedEvents, date }, item)),
+  action_form: String(allocationActions({ date, rows: item, selectedDate })),
   location: escapeHtml(item.locationPath),
   name: escapeHtml(item.itemName),
   quantity: item.quantity,
@@ -207,12 +209,12 @@ const bookingData = (
   booking: DeliveryBookingView,
   date: DateString,
   phonePrefix: string,
+  selectedDate: DateString | null,
 ): RunSheetBookingData => {
   const allocations = booking.stockAllocations ?? [];
-  const allowedEvents = deliveryEventsOf(booking.legs);
   return {
     address: escapeHtml(booking.address),
-    legs: booking.legs.map((leg) => legData(booking, leg)),
+    legs: booking.legs.map((leg) => legData(booking, leg, selectedDate)),
     listing: escapeHtml(booking.listingName),
     maps_links:
       booking.address === ""
@@ -226,9 +228,9 @@ const bookingData = (
         : String(
             <PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />,
           ),
-    stock: allocations.map((item) => stockData(item, date, allowedEvents)),
+    stock: allocations.map((item) => stockData(item, date, selectedDate)),
     stock_bulk_form: String(
-      allocationActions({ allowedEvents, date }, allocations),
+      allocationActions({ date, rows: allocations, selectedDate }),
     ),
     stock_skus: escapeHtml(formatRunSheetStockSkus(allocations)),
     token: escapeHtml(booking.ticketToken),
@@ -243,6 +245,8 @@ export type RunSheetTemplates = {
 type RenderOptions = RunSheetTemplates & {
   /** Country dialling prefix for the phone links. */
   phonePrefix: string;
+  /** Staff-selected filter date (`?date=...`), or null when viewing today/tomorrow. */
+  selectedDate?: DateString | null | undefined;
   /** The real today, so a day can read as Today or Tomorrow. */
   today: DateString;
 };
@@ -259,9 +263,10 @@ const renderDay = async (
         ? "tomorrow"
         : "other";
   const dateLabel = escapeHtml(formatDateLabel(group.date));
+  const selectedDate = options.selectedDate ?? null;
   const day = {
     bookings: group.bookings.map((booking) =>
-      bookingData(booking, group.date, options.phonePrefix),
+      bookingData(booking, group.date, options.phonePrefix, selectedDate),
     ),
     date: group.date,
     date_label: dateLabel,

@@ -292,6 +292,7 @@ describe("stock item kit accessory rules", () => {
       accessory_retired: 409,
       already_packed: 409,
       kit_cycle: 400,
+      kit_quantity_overflow: 400,
       notFound: 404,
       parent_retired: 409,
     });

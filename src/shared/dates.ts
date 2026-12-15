@@ -374,6 +374,20 @@ export const formatTimeAgo = (
   return relativeTime().format(-count, unit);
 };
 
+/** Earliest start and latest end across a non-empty list of date/time intervals. */
+export const intervalBounds = <Item, Bound extends string>(
+  items: readonly Item[],
+  startOf: (item: Item) => Bound,
+  endOf: (item: Item) => Bound,
+): { readonly end: Bound; readonly start: Bound } => {
+  const starts = items.map(startOf).toSorted();
+  const ends = items.map(endOf).toSorted();
+  return {
+    end: requireValue(ends.at(-1), "Intervals are non-empty"),
+    start: requireValue(starts[0], "Intervals are non-empty"),
+  };
+};
+
 /**
  * Convert a UTC ISO datetime to a YYYY-MM-DD calendar date in the given timezone.
  * Returns null if the input is empty or invalid.

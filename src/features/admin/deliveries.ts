@@ -33,14 +33,10 @@ import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import { warehouseFeatureGate } from "#routes/admin/stock-link-actions.ts";
-import {
-  type AuthSession,
-  DELIVERY_FORM,
-  deliveryPage,
-  withAuth,
-} from "#routes/auth.ts";
-import { adminRedirect } from "#routes/response.ts";
+import { type AuthSession, deliveryPage } from "#routes/auth.ts";
+import { redirect } from "#routes/response.ts";
+import { gatedPostAt } from "#routes/route-gates.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -103,6 +99,32 @@ const toDeliveryLegView = (
 const bookingRowIds = (legs: readonly AgentRunLeg[]) =>
   unique(legs.flatMap((leg) => leg.listingAttendeeIds));
 
+const bookingStockAllocations = (
+  bookingLegs: readonly AgentRunLeg[],
+  lookups: LegLookups,
+) => {
+  const startRows = new Set(
+    bookingLegs
+      .filter((leg) => leg.kind === "start")
+      .flatMap((leg) => leg.listingAttendeeIds),
+  );
+  const endRows = new Set(
+    bookingLegs
+      .filter((leg) => leg.kind === "end")
+      .flatMap((leg) => leg.listingAttendeeIds),
+  );
+  return bookingRowIds(bookingLegs).flatMap((rowId) => {
+    const allowedEvents: DeliveryAllocationEvent[] = [
+      ...(startRows.has(rowId) ? (["check_out"] as const) : []),
+      ...(endRows.has(rowId) ? (["return"] as const) : []),
+    ];
+    return (lookups.allocationsByBookingRow.get(rowId) ?? []).map((alloc) => ({
+      ...alloc,
+      allowedEvents,
+    }));
+  });
+};
+
 const toBookingView = (
   bookingLegs: readonly AgentRunLeg[],
   lookups: LegLookups,
@@ -119,9 +141,7 @@ const toBookingView = (
     listingId: first.listingId,
     listingName: requiredMapValue(lookups.listingNameById, first.listingId),
     phone: attendee.phone,
-    stockAllocations: bookingRowIds(bookingLegs).flatMap(
-      (id) => lookups.allocationsByBookingRow.get(id) ?? [],
-    ),
+    stockAllocations: bookingStockAllocations(bookingLegs, lookups),
     ticketToken: attendee.ticket_token,
   };
 };
@@ -255,6 +275,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
     headingTemplate: settingsRead.logisticsRunSheetHeading,
     phonePrefix: settingsRead.phonePrefix,
+    selectedDate: selected ? baseDate : null,
     today,
   });
   const dateNav = staff
@@ -283,69 +304,102 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
   return date === today || date === addDays(today, 1);
 };
 
-const deliveriesRedirect = (ok: boolean, message: string): Response =>
-  adminRedirect("deliveries", {}, message, ok);
+const selectedDateFor = (
+  session: AuthSession,
+  form: FormParams,
+): DateString | null =>
+  isStaffRole(session.adminLevel)
+    ? parseDateString(form.getString("selectedDate"))
+    : null;
 
-const deliveryFormPost =
-  (
-    run: (
-      session: AuthSession,
-      form: FormParams,
-    ) => Response | Promise<Response>,
-  ) =>
-  (request: Request): Promise<Response> =>
-    withAuth(request, DELIVERY_FORM, run);
+const deliveriesRedirect = (
+  ok: boolean,
+  message: string,
+  selectedDate: DateString | null,
+): Response => {
+  const base = adminPath("deliveries", {});
+  return redirect(
+    selectedDate === null ? base : `${base}?date=${selectedDate}`,
+    message,
+    ok,
+  );
+};
+
+const deliveryPost = (
+  route: "deliveriesMark" | "deliveriesStock",
+  run: (
+    session: AuthSession,
+    form: FormParams,
+    selectedDate: DateString | null,
+  ) => Promise<Response>,
+) =>
+  gatedPostAt(route)((session, form) =>
+    run(session, form, selectedDateFor(session, form)),
+  );
 
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
-const handleDeliveriesMark = deliveryFormPost(async (session, form) => {
-  const attendeeId = form.getOptionalInt("attendeeId");
-  const listingId = form.getOptionalInt("listingId");
-  const kind = form.getString("kind");
-  const date = form.getString("date");
-  const done = form.getFlag("done");
-  if (
-    attendeeId === null ||
-    listingId === null ||
-    (kind !== "start" && kind !== "end") ||
-    !markDateAllowed(session, date)
-  ) {
-    return deliveriesRedirect(false, t("deliveries.invalid_request"));
-  }
+const handleDeliveriesMark = deliveryPost(
+  "deliveriesMark",
+  async (session, form, selectedDate) => {
+    const attendeeId = form.getOptionalInt("attendeeId");
+    const listingId = form.getOptionalInt("listingId");
+    const kind = form.getString("kind");
+    const date = form.getString("date");
+    const done = form.getFlag("done");
+    if (
+      attendeeId === null ||
+      listingId === null ||
+      (kind !== "start" && kind !== "end") ||
+      !markDateAllowed(session, date)
+    ) {
+      return deliveriesRedirect(
+        false,
+        t("deliveries.invalid_request"),
+        selectedDate,
+      );
+    }
 
-  const agentIds = await userAgents.getIds(session.userId);
-  const updated = await setLegDone(
-    attendeeId,
-    listingId,
-    kind,
-    date,
-    done,
-    agentIds,
-  );
-  if (!updated) {
-    return deliveriesRedirect(false, t("deliveries.not_yours"));
-  }
-  return deliveriesRedirect(
-    true,
-    done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
-  );
-});
+    const agentIds = await userAgents.getIds(session.userId);
+    const updated = await setLegDone(
+      attendeeId,
+      listingId,
+      kind,
+      date,
+      done,
+      agentIds,
+    );
+    if (!updated) {
+      return deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate);
+    }
+    return deliveriesRedirect(
+      true,
+      done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
+      selectedDate,
+    );
+  },
+);
 
 const STOCK_SUCCESS: Record<DeliveryAllocationEvent, string> = {
   check_out: "deliveries.stock_checked_out",
   return: "deliveries.stock_returned",
 };
 
-const handleDeliveriesStock = deliveryFormPost((session, form) =>
-  warehouseFeatureGate(async () => {
+const handleDeliveriesStock = deliveryPost(
+  "deliveriesStock",
+  async (session, form, selectedDate) => {
     const date = parseDateString(form.getString("date"));
     const read = readAllocationTransitionForm(form);
     if (date === null || !markDateAllowed(session, date) || !read.ok) {
-      return deliveriesRedirect(false, t("deliveries.invalid_request"));
+      return deliveriesRedirect(
+        false,
+        t("deliveries.invalid_request"),
+        selectedDate,
+      );
     }
     const { event, targets } = read.value;
     if (!v.is(DeliveryAllocationEventSchema, event)) {
-      return deliveriesRedirect(false, t("deliveries.not_yours"));
+      return deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate);
     }
     const moved = await transitionStockAllocations({
       deliveryScope: {
@@ -355,15 +409,18 @@ const handleDeliveriesStock = deliveryFormPost((session, form) =>
       event,
       targets,
     });
-    if (moved.ok) return deliveriesRedirect(true, t(STOCK_SUCCESS[event]));
+    if (moved.ok) {
+      return deliveriesRedirect(true, t(STOCK_SUCCESS[event]), selectedDate);
+    }
     const { code } = moved.error;
     return deliveriesRedirect(
       false,
       code === "not_yours"
         ? t("deliveries.not_yours")
         : stockAllocationRefusals.message(code),
+      selectedDate,
     );
-  }),
+  },
 );
 
 export const adminHandlers = defineAdminRoutes({

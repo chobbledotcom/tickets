@@ -1,12 +1,11 @@
 /**
  * Isolated production-DB observer for `verification/StockAllocations.tla`.
  * Creates one unit item, one bulk item (qty 2), and three dated daily booking
- * lines (Saturday, Saturday–Sunday, Sunday), then runs real allocation and
- * item commands in sequence and captures exact before/after snapshots.
+ * lines (Saturday, Saturday–Sunday, Sunday), then runs real allocation,
+ * idempotency-replay, and item maintenance commands in sequence and captures
+ * exact before/after snapshots.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
-import { createListing } from "#db/listings/records.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -15,15 +14,14 @@ import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts"
 import { allocateStockToBooking } from "#db/stock/allocations.ts";
 import { stockItemWrites, transitionStockItem } from "#db/stock/items.ts";
 import {
-  addItem,
-  addLocation,
-  itemForm,
-} from "#scripts/verify-models/stock-fixtures.ts";
+  bookDailySlot,
+  seedDailyStockRoom,
+} from "#scripts/verify-models/stock-booking-setup.ts";
+import { itemForm } from "#scripts/verify-models/stock-fixtures.ts";
 import {
   findLinkPair,
   observeLinkTrail,
 } from "#scripts/verify-models/stock-link-model.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   errorResult,
@@ -31,8 +29,6 @@ import {
   type Result,
   requireSuccess,
 } from "#shared/result.ts";
-import { createAttendeeOrThrow } from "#test-utils/db-helpers/attendee-atomic-create.ts";
-import { testListingInput } from "#test-utils/factories.ts";
 
 export type AllocItemId = 1 | 2;
 export type AllocSlotId = 1 | 2 | 3;
@@ -50,7 +46,10 @@ export type AllocCommand =
       AllocItemId,
       AllocSlotId,
     ]
-  | readonly ["startMaint" | "finishMaint", 1, 0];
+  | readonly ["startMaint" | "finishMaint", AllocItemId, 0]
+  | readonly ["reserveKey" | "replayReserved" | "replayCheckedOut", 1, 1];
+
+const REPLAY_KEY = "tla-slot-1-reserve";
 
 const SLOT_DATES: Readonly<
   Record<AllocSlotId, { readonly date: string; readonly durationDays: number }>
@@ -61,60 +60,28 @@ const SLOT_DATES: Readonly<
 };
 
 const prepare = async () => {
-  const home = await addLocation("SITE", "");
-  const unit = await addItem("TENT-01", home.id);
+  const { homeId, listingId, unitId } = await seedDailyStockRoom({
+    customisableDays: true,
+    durationDays: 3,
+    name: "Hire Tent",
+    slug: "hire-tent",
+  });
   const bulk = requireSuccess(
     await stockItemWrites.create({
-      ...itemForm("CHAIRS", home.id, null),
+      ...itemForm("CHAIRS", homeId, null),
       quantity: 2,
       trackingMode: "bulk",
     }),
   );
-  const slug = "hire-tent";
-  const listing = await createListing({
-    ...testListingInput({
-      bookableDays: [...VALID_DAY_NAMES],
-      customisableDays: true,
-      durationDays: 3,
-      listingType: "daily",
-      maxAttendees: 10,
-      name: "Hire Tent",
-    }),
-    slug,
-    slugIndex: await hmacHash(slug),
-  });
-
-  const bookSlot = async (slot: AllocSlotId, name: string): Promise<number> => {
-    const spec = SLOT_DATES[slot];
-    const attendee = await createAttendeeOrThrow({
-      allowOverbook: true,
-      bookings: [
-        {
-          date: spec.date,
-          durationDays: spec.durationDays,
-          listingId: listing.id,
-          quantity: 1,
-        },
-      ],
-      email: `${name}@example.test`,
-      name,
-      source: "admin",
-    });
-    const [rows] = await readBatchPrimary([
-      from(tables.listing_attendees)
-        .where({ attendeeId: attendee.id })
-        .pick("id"),
-    ]);
-    return requireValue(rows[0], "Missing booking line").id;
-  };
-
+  const bookSlot = async (slot: AllocSlotId, name: string): Promise<number> =>
+    (await bookDailySlot(listingId, { ...SLOT_DATES[slot], name })).bookingId;
   const s1 = await bookSlot(1, "alice");
   const s2 = await bookSlot(2, "carol");
   const s3 = await bookSlot(3, "dave");
   return {
     bulkId: bulk.id,
     slots: [0, s1, s2, s3] as const,
-    unitId: unit.id,
+    unitId,
   };
 };
 
@@ -132,9 +99,12 @@ const activeAllocationsQuery = () =>
 const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
 const stored = async (fixture: Fixture) => {
-  const [items, allocs] = await readBatchPrimary([
+  const [items, allocs, keyRows] = await readBatchPrimary([
     from(tables.stock_items).pick("id", "quantity", "revision", "status"),
     activeAllocationsQuery(),
+    from(tables.stock_allocations)
+      .where({ idempotencyKey: REPLAY_KEY })
+      .pick("initialStatus"),
   ]);
   const unitRow = requireValue(
     items.find((row) => row.id === fixture.unitId),
@@ -148,12 +118,15 @@ const stored = async (fixture: Fixture) => {
     findLinkPair(allocs, ...ALLOCATION_KEYS, itemId, fixture.slots[slot])
       ?.status ?? "none";
   return {
-    revision: () => unitRow.revision,
+    revision: (id: AllocItemId) =>
+      id === 1 ? unitRow.revision : bulkRow.revision,
     state: {
       B1: slotStatus(fixture.bulkId, 1),
       B2: slotStatus(fixture.bulkId, 2),
       B3: slotStatus(fixture.bulkId, 3),
       BulkQty: bulkRow.quantity,
+      BulkStatus: bulkRow.status,
+      KeyInit: keyRows[0]?.initialStatus ?? "none",
       U1: slotStatus(fixture.unitId, 1),
       U2: slotStatus(fixture.unitId, 2),
       U3: slotStatus(fixture.unitId, 3),
@@ -176,26 +149,74 @@ const ALLOCATION_EVENTS = {
 
 const isMaintCommand = (
   command: AllocCommand,
-): command is readonly ["startMaint" | "finishMaint", 1, 0] =>
+): command is readonly ["startMaint" | "finishMaint", AllocItemId, 0] =>
   command[0] === "startMaint" || command[0] === "finishMaint";
+
+const itemIdFor = (fixture: Fixture, item: AllocItemId): number =>
+  item === 1 ? fixture.unitId : fixture.bulkId;
+
+const sendKeyedAlloc = async (
+  itemId: number,
+  listingAttendeeId: number,
+  status: "checked_out" | "reserved",
+): Promise<Result<unknown, string>> => {
+  const res = await allocateStockToBooking({
+    idempotencyKey: REPLAY_KEY,
+    listingAttendeeId,
+    quantity: 1,
+    status,
+    stockItemId: itemId,
+  });
+  if (!res.ok) return errorResult(res.error.code);
+  return res.value.replayed ? errorResult("replayed") : okResult(res.value);
+};
+
+const sendTransition = async (
+  itemId: number,
+  listingAttendeeId: number,
+  event: (typeof ALLOCATION_EVENTS)[keyof typeof ALLOCATION_EVENTS],
+): Promise<Result<unknown, string>> => {
+  const [rows] = await readBatchPrimary([activeAllocationsQuery()]);
+  const active = requireValue(
+    findLinkPair(rows, ...ALLOCATION_KEYS, itemId, listingAttendeeId),
+    "Missing active allocation",
+  );
+  return toCodeResult(
+    await transitionStockAllocations({
+      event,
+      targets: [{ id: active.id, revision: active.revision }],
+    }),
+  );
+};
 
 const send = async (
   fixture: Fixture,
   command: AllocCommand,
   revision: (id: AllocItemId) => number,
 ): Promise<Result<unknown, string>> => {
+  const itemId = itemIdFor(fixture, command[1]);
   if (isMaintCommand(command)) {
-    return transitionStockItem(fixture.unitId, {
+    return transitionStockItem(itemId, {
       event:
         command[0] === "startMaint"
           ? "start_maintenance"
           : "finish_maintenance",
-      revision: revision(1),
+      revision: revision(command[1]),
     });
   }
-  const [action, item, slot] = command;
-  const itemId = item === 1 ? fixture.unitId : fixture.bulkId;
+  const [action, , slot] = command;
   const listingAttendeeId = fixture.slots[slot];
+  if (
+    action === "reserveKey" ||
+    action === "replayReserved" ||
+    action === "replayCheckedOut"
+  ) {
+    return sendKeyedAlloc(
+      itemId,
+      listingAttendeeId,
+      action === "replayCheckedOut" ? "checked_out" : "reserved",
+    );
+  }
   if (action === "reserve" || action === "checkoutNow") {
     return toCodeResult(
       await allocateStockToBooking({
@@ -206,17 +227,7 @@ const send = async (
       }),
     );
   }
-  const [rows] = await readBatchPrimary([activeAllocationsQuery()]);
-  const active = requireValue(
-    findLinkPair(rows, ...ALLOCATION_KEYS, itemId, listingAttendeeId),
-    "Missing active allocation",
-  );
-  return toCodeResult(
-    await transitionStockAllocations({
-      event: ALLOCATION_EVENTS[action],
-      targets: [{ id: active.id, revision: active.revision }],
-    }),
-  );
+  return sendTransition(itemId, listingAttendeeId, ALLOCATION_EVENTS[action]);
 };
 
 export const observeAllocations = observeLinkTrail<

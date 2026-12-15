@@ -17,6 +17,7 @@ import { listRows, recordForms } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn, redirectOf } from "#test/blackbox/settings.ts";
 import {
+  addBulkItem,
   addItem,
   changeItem,
   itemBody,
@@ -293,10 +294,20 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     );
     await owner.submit("/admin/features/warehouse", { enabled: "true" });
     const bin = await addLocation(api, ["bin", "B1"]);
-    const item = await addItem(api, itemBody({ bin }));
+    const item = await addBulkItem(
+      { api, bin },
+      { name: "Tent one", quantity: 2, sku: "TENT-01" },
+    );
+    await linkItemListing(api, item.id, listing.id);
     const order = `/admin/attendees/${buyer.id}`;
     const line = bookingLine(await owner.get(`${order}/stock`));
-    await allocations(api).reserve(line, item);
+    await allocations(api).reserve(line, item, 2);
+    const progress = t("stock.allocation.requirement_progress", {
+      allocated: 2,
+      name: `${item.sku} — ${item.name}`,
+      required: 2,
+    });
+    expect((await owner.get(`${order}/stock`)).html).toContain(progress);
     const range = `?from=${day}&to=${day}`;
     const before = await owner.get(FORECAST_PAGE + range);
     expect(before.html).toContain(t("stock.forecast.ready"));
@@ -305,6 +316,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       confirmIdentifier: buyer.name,
     });
     expect(refund.status).toBe(302);
+    expect((await owner.get(`${order}/stock`)).html).not.toContain(progress);
     const { days } = await forecast(api, range);
     expect(days[0]?.alerts).toEqual([
       {

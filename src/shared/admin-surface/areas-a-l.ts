@@ -96,8 +96,14 @@ export const AREAS_A_L = {
         "/admin/attendees/:attendeeId/refresh-payment",
       ),
       attendeeResend: "/admin/attendees/:attendeeId/resend-notification",
-      attendeeStock: "/admin/attendees/:attendeeId/stock",
-      attendeeStockAllocate: "/admin/attendees/:attendeeId/stock/allocate",
+      attendeeStock: {
+        feature: "warehouse",
+        pattern: "/admin/attendees/:attendeeId/stock",
+      },
+      attendeeStockAllocate: {
+        feature: "warehouse",
+        pattern: "/admin/attendees/:attendeeId/stock/allocate",
+      },
       listingAttendeeAdd: "/admin/listing/:listingId/attendee",
       listingAttendeeCheckin: openInReadOnly(
         "/admin/listing/:listingId/attendee/:attendeeId/checkin",
@@ -245,7 +251,10 @@ export const AREAS_A_L = {
     },
     write: {
       deliveriesMark: openInReadOnly("/admin/deliveries/mark"),
-      deliveriesStock: "/admin/deliveries/stock",
+      deliveriesStock: {
+        feature: "warehouse",
+        pattern: "/admin/deliveries/stock",
+      },
     },
   },
   // The group-wide actions the group page's Actions tab links to. Each writes
@@ -373,8 +382,14 @@ export const AREAS_A_L = {
       },
       listingReactivate: "/admin/listing/:id/reactivate",
       listingRecalculate: "/admin/listings/recalculate/:listingId",
-      listingStock: "/admin/listing/:id/stock",
-      listingStockPoolAttach: "/admin/listing/:id/stock/pools",
+      listingStock: {
+        feature: "warehouse",
+        pattern: "/admin/listing/:id/stock",
+      },
+      listingStockPoolAttach: {
+        feature: "warehouse",
+        pattern: "/admin/listing/:id/stock/pools",
+      },
     },
   },
   ...onePageAreas(OWNER_AUDIENCE, {

@@ -245,3 +245,42 @@ describe("ownerOnlyAudience", () => {
     );
   });
 });
+
+describe("declarative route feature ownership", () => {
+  it("inherits area feature onto view and write destinations and allows per-route overrides", () => {
+    const { destinations } = foldAdminAreas({
+      mixed: {
+        audience: ["owner"],
+        view: {
+          plain: "/admin/plain",
+          stockTab: { feature: "warehouse", pattern: "/admin/plain/:id/stock" },
+        },
+      },
+      warehouse: {
+        audience: ["owner", "manager"],
+        feature: "warehouse",
+        view: { items: "/admin/stock/items" },
+        write: {
+          itemAttr: {
+            feature: "attributes",
+            pattern: "/admin/stock/items/:id/attributes",
+          },
+          itemEdit: "/admin/stock/items/:id/edit",
+        },
+      },
+    });
+    expect({
+      itemAttr: destinations.itemAttr?.feature,
+      itemEdit: destinations.itemEdit?.feature,
+      items: destinations.items?.feature,
+      plain: destinations.plain?.feature,
+      stockTab: destinations.stockTab?.feature,
+    }).toEqual({
+      itemAttr: "attributes",
+      itemEdit: "warehouse",
+      items: "warehouse",
+      plain: undefined,
+      stockTab: "warehouse",
+    });
+  });
+});

@@ -13,7 +13,6 @@ import type {
 import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
 import {
   type AllocationCreateStatus,
-  isAllocationStatusReachable,
   isStockItemUsable,
   type StockAllocationStatus,
 } from "#shared/stock/machines.ts";
@@ -362,15 +361,17 @@ export type AllocationCoreFields<
 };
 
 /** Whether a previously committed allocation row matches an idempotent create
- *  replay request. */
+ *  replay request against the original creation status. */
 export const allocationReplayMatches = (
-  stored: AllocationCoreFields,
+  stored: Omit<AllocationCoreFields, "status"> & {
+    readonly initialStatus: AllocationCreateStatus;
+  },
   command: AllocationCoreFields<AllocationCreateStatus>,
 ): boolean =>
   stored.listingAttendeeId === command.listingAttendeeId &&
   stored.stockItemId === command.stockItemId &&
   stored.quantity === command.quantity &&
-  isAllocationStatusReachable(command.status, stored.status);
+  stored.initialStatus === command.status;
 
 /** Compact comma-separated SKU list for the delivery run sheet. */
 export const formatRunSheetStockSkus = (
@@ -395,9 +396,36 @@ type PartialListingScheduleFields = {
     | undefined;
 };
 
-const listingCalendarDay = (date: string, timezone: string): string =>
+const listingCalendarDay = (
+  date: string,
+  timezone: string,
+): DateString | undefined =>
   bookingWindowOf({ endAt: null, listingDate: date, startAt: null }, timezone)
-    ?.startDay ?? "";
+    ?.startDay;
+
+/** Next fixed daily duration when a listing edit rewrites existing dated
+ *  booking ranges, or null when existing booking spans stay as stored. */
+export const nextFixedDailyDuration = (
+  stored: Pick<
+    ListingScheduleFields,
+    "customisableDays" | "durationDays" | "listingType"
+  >,
+  input: PartialListingScheduleFields,
+): number | null => {
+  const nextType = input.listingType ?? stored.listingType;
+  const nextCustomisable = input.customisableDays ?? stored.customisableDays;
+  const nextDuration = input.durationDays ?? stored.durationDays;
+  if (
+    stored.listingType !== "daily" ||
+    nextType !== "daily" ||
+    nextCustomisable
+  ) {
+    return null;
+  }
+  return stored.customisableDays || nextDuration !== stored.durationDays
+    ? nextDuration
+    : null;
+};
 
 /** Whether a listing edit changes the effective calendar days of its existing
  *  bookings (standard date day, undated switch move, or fixed daily span). */
@@ -415,12 +443,5 @@ export const listingEditShiftsBookingDates = (
   ) {
     return true;
   }
-  const nextType = input.listingType ?? stored.listingType;
-  const nextCustomisable = input.customisableDays ?? stored.customisableDays;
-  const nextDuration = input.durationDays ?? stored.durationDays;
-  return (
-    nextType === "daily" &&
-    !nextCustomisable &&
-    nextDuration !== stored.durationDays
-  );
+  return nextFixedDailyDuration(stored, input) !== null;
 };

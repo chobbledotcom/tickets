@@ -11,11 +11,16 @@ import { resultRows, type TxScope } from "#db/client.ts";
 import { type RecordChanges, records, recordsOf } from "#db/record-table.ts";
 import {
   among,
+  and,
+  atLeast,
   type Condition,
   type Expr,
   equal,
+  greaterThan,
   inQuery,
+  lessThan,
   not,
+  or,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
@@ -49,6 +54,7 @@ import {
   type StockAllocationStatus,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 /** One active allocation row loaded with its booking's effective date window. */
 export type ActiveAllocationWithWindow = ActiveAllocationInterval & {
@@ -90,20 +96,60 @@ const activeAllocation = (alloc: Node<"stock_allocations">) =>
 export const activeAllocationRowsQuery = () =>
   from(tables.stock_allocations).where(activeAllocation);
 
+/** Half-open calendar day bounds `[minStart, maxEndExclusive)` for SQL pre-filtering. */
+export type BookingDateBounds = {
+  readonly maxEndExclusive: DateString;
+  readonly minStart: DateString;
+};
+
+/** SQL predicate for a dated booking row overlapping `[minStart, maxEndExclusive)`. */
+export const dailyBookingOverlapsRange = (
+  line: {
+    readonly endAt: Expr<string | null>;
+    readonly startAt: Expr<string | null>;
+  },
+  bounds: BookingDateBounds,
+) =>
+  and(
+    lessThan(line.startAt, `${bounds.maxEndExclusive}T00:00:00Z`),
+    or(
+      and(
+        equal(line.endAt, null),
+        atLeast(line.startAt, `${bounds.minStart}T00:00:00Z`),
+      ),
+      greaterThan(line.endAt, `${bounds.minStart}T00:00:00Z`),
+    ),
+  );
+
 /** Query active allocations with their booking window date columns, optionally
- *  scoped to `itemIds`. */
+ *  scoped to `itemIds` and/or daily booking date `bounds`. */
 export const activeAllocationsWithWindowsQuery = (
   itemIds?: readonly number[],
+  bounds?: BookingDateBounds,
 ) =>
   from(tables.stock_allocations, { listingAttendee: { listing: {} } })
     .where((alloc): readonly Condition[] => [
       itemIds === undefined || among(alloc.stockItemId, itemIds),
+      bounds === undefined ||
+        or(
+          equal(alloc.listingAttendee.startAt, null),
+          dailyBookingOverlapsRange(alloc.listingAttendee, bounds),
+        ),
       activeAllocation(alloc),
     ])
     .select((alloc) => ({
       ...allocationWindowSelect(alloc),
       stockItemId: alloc.stockItemId,
     }));
+
+/** Shared base columns picked on `stock_allocations` reads and transitions. */
+export const ALLOCATION_ROW_COLS = [
+  "id",
+  "quantity",
+  "revision",
+  "status",
+  "stockItemId",
+] as const;
 
 /** Shared booking-line projection columns joined with `listings`. */
 export const bookingLineBaseSelect = (

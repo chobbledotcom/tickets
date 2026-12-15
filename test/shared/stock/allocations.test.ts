@@ -11,6 +11,7 @@ import {
   formatRunSheetStockSkus,
   isWindowOverdueOn,
   listingEditShiftsBookingDates,
+  nextFixedDailyDuration,
   peakOverlappingQuantity,
   planAllocationItems,
   STOCK_ALLOCATION_FAILURE_STATUS,
@@ -257,23 +258,44 @@ describe("stock allocation pure rules", () => {
     ]);
   });
 
-  it("accepts a replay only for the same request and a reachable status", () => {
+  it("accepts a replay only for the same request and initial creation status", () => {
     const request = {
       listingAttendeeId: 10,
       quantity: 2,
       status: "reserved",
       stockItemId: 5,
     } as const;
-    const stored = { ...request, status: "checked_out" } as const;
-    expect(allocationReplayMatches(stored, request)).toBe(true);
-    expect(allocationReplayMatches(request, stored)).toBe(false);
+    const storedReserved = {
+      initialStatus: "reserved",
+      listingAttendeeId: 10,
+      quantity: 2,
+      stockItemId: 5,
+    } as const;
+    const storedCheckedOut = {
+      ...storedReserved,
+      initialStatus: "checked_out",
+    } as const;
+    expect(allocationReplayMatches(storedReserved, request)).toBe(true);
+    expect(
+      allocationReplayMatches(storedReserved, {
+        ...request,
+        status: "checked_out",
+      }),
+    ).toBe(false);
+    expect(allocationReplayMatches(storedCheckedOut, request)).toBe(false);
+    expect(
+      allocationReplayMatches(storedCheckedOut, {
+        ...request,
+        status: "checked_out",
+      }),
+    ).toBe(true);
     for (const change of [
       { listingAttendeeId: 11 },
       { stockItemId: 6 },
       { quantity: 3 },
     ]) {
       const replay = { ...request, ...change };
-      expect(allocationReplayMatches(stored, replay)).toBe(false);
+      expect(allocationReplayMatches(storedReserved, replay)).toBe(false);
     }
   });
 
@@ -312,6 +334,7 @@ describe("stock allocation pure rules", () => {
         true,
       ],
       [standard, { date: "" }, false, "UTC", true],
+      [standard, {}, false, "UTC", false],
       [standard, {}, true, "UTC", true],
       [daily, { durationDays: 2 }, false, "UTC", false],
       [daily, { durationDays: 3 }, false, "UTC", true],
@@ -329,5 +352,20 @@ describe("stock allocation pure rules", () => {
         listingEditShiftsBookingDates(stored, input, movingUndated, tz),
       ).toBe(shifted);
     }
+    expect(
+      nextFixedDailyDuration(customDaily, { customisableDays: false }),
+    ).toBe(2);
+    expect(
+      nextFixedDailyDuration(daily, {
+        durationDays: 3,
+        listingType: "standard",
+      }),
+    ).toBe(null);
+    expect(
+      nextFixedDailyDuration(standard, {
+        durationDays: 3,
+        listingType: "daily",
+      }),
+    ).toBe(null);
   });
 });

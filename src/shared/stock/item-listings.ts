@@ -39,7 +39,7 @@ export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
 /** One item-to-listing link as the admin API answers with it. */
 export const StockItemListingRowSchema = v.object({
   listing_id: PositiveWholeNumber,
-  quantity_required: StockQuantitySchema,
+  quantity_required: PositiveWholeNumber,
   stock_item_id: PositiveWholeNumber,
 });
 

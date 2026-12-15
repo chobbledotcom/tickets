@@ -9,9 +9,12 @@ import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 /** A whole number of at least 1, used for ids and revisions. */
 export const PositiveWholeNumber = integerAtLeast(1);
 
-/** Upper bound on link and allocation quantities so multi-level kit and booking
- *  multiplications stay exact JavaScript safe integers. */
+/** Upper bound on link and allocation quantities per edge. */
 export const MAX_STOCK_LINK_QUANTITY = 10_000;
+
+/** Upper bound on accumulated nested kit quantities so multi-level kits,
+ *  booking multiplications, and weight rollups stay exact safe integers. */
+export const MAX_KIT_TOTAL_QUANTITY = 1_000_000;
 
 /** A bounded positive whole number for required and allocated stock counts. */
 export const StockQuantitySchema = v.pipe(

@@ -140,17 +140,18 @@ export const CAPACITY_METERS: readonly MeterKind[] = [
   },
 ];
 
+type LocationCapacityProps = {
+  capacity: LocationCapacity;
+  locationId: number;
+};
+
 /** One capacity meter cell (weight or volume) for a location list or panel.
  *  The count of unmeasured items links to those items. */
 export const CapacityMeter = ({
   capacity,
   kind,
   locationId,
-}: {
-  capacity: LocationCapacity;
-  kind: MeterKind;
-  locationId: number;
-}): JSX.Element => {
+}: LocationCapacityProps & { kind: MeterKind }): JSX.Element => {
   const dimension = kind.dimension(capacity);
   const packed = packedInsideText(kind.packedInside(capacity), kind.format);
   return (
@@ -214,36 +215,20 @@ export const StockSummaryBanner = ({
 );
 
 /** Capacity of this location and its children. */
-export const LocationCapacityPanel = ({
-  capacity,
-  locationId,
-}: {
-  capacity: LocationCapacity;
-  locationId: number;
-}): JSX.Element => (
-  <Panel
-    action={{
-      href: locationStockHref(locationId),
-      label: t("stock.location.view_stock"),
-    }}
-    title={t("stock.location.capacity_heading")}
-  >
+export const LocationCapacityPanel = (
+  props: LocationCapacityProps,
+): JSX.Element => (
+  <Panel title={t("stock.location.capacity_heading")}>
     <StatStrip
       items={[
-        itemCountStat(capacity, "stock.metrics.on_hand"),
+        itemCountStat(props.capacity, "stock.metrics.on_hand"),
         ...CAPACITY_METERS.map((kind) => ({
           label: t(kind.labelKey),
-          value: (
-            <CapacityMeter
-              capacity={capacity}
-              kind={kind}
-              locationId={locationId}
-            />
-          ),
+          value: <CapacityMeter {...props} kind={kind} />,
         })),
         {
           label: t("stock.metrics.footprint"),
-          value: formatMeasuredText(capacity.footprintCm2, formatAreaCm2),
+          value: formatMeasuredText(props.capacity.footprintCm2, formatAreaCm2),
         },
       ]}
     />
@@ -280,15 +265,25 @@ export const KitSummaryPanel = ({
 }): JSX.Element | null => {
   const { readiness } = kitRollup;
   if (readiness.kind === "no_accessories") return null;
-  const headline = [
-    `${kitReadinessLabel(readiness.kind)} (${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
+  const detail = [
+    `(${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
     ...kitCountNotes(readiness),
   ].join(" · ");
   return (
     <>
       <StatStrip
         items={[
-          { label: t("stock.kit.readiness"), value: headline },
+          {
+            detail,
+            label: t("stock.kit.readiness"),
+            value: (
+              <span
+                class={readiness.kind === "incomplete" ? "danger-text" : ""}
+              >
+                {kitReadinessLabel(readiness.kind)}
+              </span>
+            ),
+          },
           ...measuredStats(kitRollup),
         ]}
       />

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Fields } from "#test/blackbox/driver.ts";
 import { addedThrough } from "#test/blackbox/seed.ts";
 import { boxText, followed } from "#test/blackbox/settings.ts";
@@ -11,7 +12,6 @@ import {
   deliveryRoom,
   linkItemListing,
   markDone,
-  pressStock,
   SHEET,
   today,
 } from "#test/blackbox/stock-allocations.ts";
@@ -136,15 +136,39 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       );
     }
 
-    for (const [itemPage, sku, count, kind] of [
-      [page, unit.sku, 1, "unit_future_reservations"],
-      [bulkPage, bulk.sku, 2, "bulk_future_shortage"],
+    for (const [itemPage, sku, count, kind, impact] of [
+      [
+        page,
+        unit.sku,
+        1,
+        "unit_future_reservations",
+        t("stock.allocation.mark_lost_unit_impact"),
+      ],
+      [
+        bulkPage,
+        bulk.sku,
+        2,
+        "bulk_future_shortage",
+        t("stock.allocation.mark_lost_bulk_impact", {
+          current: 5,
+          quantity: 3,
+          remaining: 2,
+          sku: bulk.sku,
+        }),
+      ],
     ] as const) {
-      const result = await pressStock(
-        app,
-        itemPage,
-        t("stock.allocation.event.mark_lost"),
+      const match = itemPage.html.match(
+        /href="((\/admin\/stock\/allocations\/\d+\/mark-lost)[^"]*)"/,
       );
+      const confirmUrl = requireValue(match?.[1], "mark_lost link").replaceAll(
+        "&amp;",
+        "&",
+      );
+      const actionPath = requireValue(match?.[2], "mark_lost action");
+      const confirmPage = await app.get(confirmUrl);
+      expect(confirmPage.status).toBe(200);
+      expect(confirmPage.html).toContain(impact);
+      const result = await app.submitPage(confirmPage, actionPath, {});
       expect((await followed(app, result)).html).toContain(
         t(`stock.allocation.warning.${kind}`, { count, sku }),
       );
