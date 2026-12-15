@@ -28,13 +28,10 @@ export const numberWhere = (
   message: string,
 ) => v.pipe(v.number(message), v.check(isValid, message));
 
-const isPositiveInteger = (value: number): boolean =>
-  Number.isInteger(value) && value > 0;
-
 /** A positive whole number, answering `message` for any other value. */
 export const positiveIntegerSchema = (
   message: string,
-): v.GenericSchema<number> => numberWhere(isPositiveInteger, message);
+): v.GenericSchema<number> => integerAtLeast(1, message);
 
 /** Clamp safe whole numbers to a range. Malformed numbers still throw. */
 export const clampInteger = (

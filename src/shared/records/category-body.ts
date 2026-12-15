@@ -43,10 +43,11 @@ export const CategoryRowSchema = idRow({
   parent_category_id: v.nullable(v.number()),
 });
 
-/** The write bodies and the feature of the categories resource. */
+/** The write bodies, fields, and feature of the categories resource. */
 export const categoryApi = {
   createBodySchema: categoryBodies.create,
   feature: "categories",
+  fields: CATEGORY_FIELDS,
   updateBodySchema: categoryBodies.update,
 } as const;
 

@@ -9,7 +9,6 @@ import type {
   UpdateAttributeBody,
 } from "#routes/admin/api-attributes.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {
   choiceWriteDocs,
@@ -17,11 +16,15 @@ import {
   recordDocsFor,
 } from "./endpoint-doc.ts";
 
+const ATTRIBUTE_CREATE_BODY = {
+  name: "Difficulty",
+} satisfies CreateAttributeBody;
+
 /** Example attribute response: the attribute and its options in display
  * order. */
 const ADMIN_API_EXAMPLE_ATTRIBUTE = {
+  ...ATTRIBUTE_CREATE_BODY,
   id: 6,
-  name: "Difficulty",
   options: [
     { attribute_id: 6, id: 11, sort_order: 0, text: "Easy" },
     { attribute_id: 6, id: 12, sort_order: 1, text: "Hard" },
@@ -30,18 +33,6 @@ const ADMIN_API_EXAMPLE_ATTRIBUTE = {
   sort_order: 2,
 };
 
-const ADMIN_API_ATTRIBUTE_CREATE_BODY = {
-  name: "Difficulty",
-} satisfies CreateAttributeBody;
-
-const ADMIN_API_ATTRIBUTE_UPDATE_BODY = {
-  name: "Difficulty (Updated)",
-} satisfies UpdateAttributeBody;
-
-const ADMIN_API_ATTRIBUTE_DELETE_BODY = {
-  confirm_identifier: "Difficulty",
-} satisfies DeleteBody;
-
 /** The documented attribute routes: the record, then its options. */
 export const attributeDocs = (access: WriteAccess): EndpointDoc[] => {
   return [
@@ -49,12 +40,13 @@ export const attributeDocs = (access: WriteAccess): EndpointDoc[] => {
       "attributes",
       "an attribute",
       {
-        createBody: ADMIN_API_ATTRIBUTE_CREATE_BODY,
-        deleteBody: ADMIN_API_ATTRIBUTE_DELETE_BODY,
+        createBody: ATTRIBUTE_CREATE_BODY,
         example: ADMIN_API_EXAMPLE_ATTRIBUTE,
         // A new attribute has no options yet.
         newRecordDefaults: { options: [] },
-        updateBody: ADMIN_API_ATTRIBUTE_UPDATE_BODY,
+        updateBody: {
+          name: "Difficulty (Updated)",
+        } satisfies UpdateAttributeBody,
       },
       "owner",
     ),

@@ -25,6 +25,7 @@ import {
 } from "#shared/api-example.ts";
 import { type EndpointDoc, json } from "./endpoint-doc.ts";
 import { type ExtraField, extraFieldDocs } from "./field-docs.ts";
+import { CATEGORY_DOCS } from "./records.ts";
 
 /** The add-on offered under the example package's "Tent Pitch" member. A member
  * that offers a child is published with it, so the booking example can choose
@@ -60,7 +61,7 @@ const PACKAGE_BOOK_CHILDREN_EXAMPLE = v.parse(PackageChildrenSchema, [
 
 /** The field rows of a public booking body. A booking has no update. */
 const bookingFields = (fields: Record<string, ExtraField>) =>
-  extraFieldDocs(fields, new Set()).create;
+  extraFieldDocs(fields).create;
 
 const PUBLIC_CATEGORY_CHILD = {
   description: "Watercolour and sketching sessions.",
@@ -69,18 +70,22 @@ const PUBLIC_CATEGORY_CHILD = {
   url: "/category/painting",
 };
 
-const PUBLIC_CATEGORY_EXAMPLE: PublicCategorySummary = {
-  depth: 0,
-  description: "Hands-on classes and studio sessions.",
-  name: "Workshops",
+const PUBLIC_CATEGORY_BASE = {
+  description: CATEGORY_DOCS.example.description,
+  name: CATEGORY_DOCS.example.name,
   parentSlug: null,
-  slug: "workshops",
-  url: "/category/workshops",
+  slug: CATEGORY_DOCS.example.slug,
+  url: `/category/${CATEGORY_DOCS.example.slug}`,
+};
+
+const PUBLIC_CATEGORY_EXAMPLE: PublicCategorySummary = {
+  ...PUBLIC_CATEGORY_BASE,
+  depth: 0,
 };
 
 const PUBLIC_CATEGORY_DETAIL_EXAMPLE: PublicCategoryDetail = {
+  ...PUBLIC_CATEGORY_BASE,
   children: [PUBLIC_CATEGORY_CHILD],
-  description: PUBLIC_CATEGORY_EXAMPLE.description,
   groups: [
     {
       description: "Weekend workshop bundle.",
@@ -90,10 +95,6 @@ const PUBLIC_CATEGORY_DETAIL_EXAMPLE: PublicCategoryDetail = {
     },
   ],
   listings: [API_EXAMPLE_PUBLIC_LISTING],
-  name: PUBLIC_CATEGORY_EXAMPLE.name,
-  parentSlug: null,
-  slug: PUBLIC_CATEGORY_EXAMPLE.slug,
-  url: PUBLIC_CATEGORY_EXAMPLE.url,
 };
 
 const PUBLIC_CATEGORY_ENDPOINTS: EndpointDoc[] = [

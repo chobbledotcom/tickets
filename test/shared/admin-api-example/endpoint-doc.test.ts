@@ -200,7 +200,7 @@ describe("endpoint docs", () => {
 
   it("a resource with a declared field list documents the list and its extra body keys", () => {
     const [, , create, update] = docsOf(ADMIN_API_RESOURCES.holidays);
-    const [, , groupCreate, groupUpdate] = docsOf({ ...TOUR, path: "groups" });
+    const [, , groupCreate, groupUpdate] = docsOf(ADMIN_API_RESOURCES.groups);
 
     expect(fieldKeys(create)).toEqual(["end_date", "name", "start_date"]);
     expect(fieldKeys(update)).toEqual(["end_date", "name", "start_date"]);
@@ -227,16 +227,36 @@ describe("endpoint docs", () => {
     const withoutViewer = () =>
       crudDocs({
         createBody: {},
-        deleteBody: {},
         desc: ["List", "Get", "Create", "Update", "Delete"],
         entry: ADMIN_API_RESOURCES.groups,
-        example: {},
+        example: { name: "Group" },
         updateBody: {},
       });
 
     expect(withoutViewer).toThrow(
       "Group declares its fields, so its docs need the access of the viewer",
     );
+  });
+
+  it("omitting deleteBody confirms example.name, and refuses a nameless example", () => {
+    const docs = crudDocsFor(OPEN_ACCESS)({
+      createBody: { name: "Harbour walk" },
+      desc: ["List", "Get", "Create", "Update", "Delete"],
+      entry: TOUR,
+      example: { id: 9, name: "Harbour walk" },
+      updateBody: { name: "Cliff walk" },
+    });
+
+    expect(docs[4]?.request).toBe(json({ confirm_identifier: "Harbour walk" }));
+    expect(() =>
+      crudDocsFor(OPEN_ACCESS)({
+        createBody: {},
+        desc: ["List", "Get", "Create", "Update", "Delete"],
+        entry: TOUR,
+        example: { id: 9 },
+        updateBody: {},
+      }),
+    ).toThrow("Tour needs deleteBody when its example has no name");
   });
 
   it("a resource with no declared field list closes and hides no key", () => {
@@ -269,7 +289,6 @@ describe("endpoint docs", () => {
       locks: OPEN_ACCESS.locks,
     })({
       createBody: { name: "Walk", uses_logistics: true },
-      deleteBody: {},
       desc: ["List", "Get", "Create", "Update", "Delete"],
       entry: ADMIN_API_RESOURCES.listings,
       example: { id: 4, name: "Tour", uses_logistics: false },
