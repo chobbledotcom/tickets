@@ -58,12 +58,10 @@ describe("settingsForm", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.businessEmail, { businessEmail: undefined }),
     );
+    const input = html.match(/<input[^>]*name="businessEmail"[^>]*>/)?.[0];
 
-    expectIncludesAll(html, [
-      'name="businessEmail"',
-      // The input itself must carry the empty value, not the empty csrf field.
-      'type="email" value=""',
-    ]);
+    assertStringIncludes(input ?? "", 'type="email"');
+    assert(!(input ?? "").includes("value="));
   });
 
   it("keeps a number written in the state as it was written", () => {
@@ -245,7 +243,11 @@ describe("settingsForm multi-field forms", () => {
       }),
     );
 
+    const secret = html.match(
+      /<input[^>]*name="addressLookupApiKey"[^>]*>/,
+    )?.[0];
     assert(!html.includes(MASK_SENTINEL));
+    assert(!(secret ?? "").includes("value="));
     assertStringIncludes(html, '<option selected value="none">');
   });
 });

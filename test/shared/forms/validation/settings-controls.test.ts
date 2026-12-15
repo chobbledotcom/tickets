@@ -6,191 +6,137 @@ import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 
+const check = (fields: readonly Field[], data: Record<string, string>) =>
+  validateForm(new FormParams(data), fields);
+
 describe("validateForm settings controls", () => {
   beforeAll(() => ensureMessageGroups(["validation"]));
 
-  it("parses single checkbox fields as true only when posted as true", () => {
-    const fields: readonly Field[] = [
-      { label: "Enabled", name: "enabled", type: "checkbox" },
+  it("parses checkboxes, visibility, radios, and lenient selects", () => {
+    const box: readonly Field[] = [
+      { label: "On", name: "on", type: "checkbox" },
     ];
-    expect(validateForm(new FormParams({ enabled: "true" }), fields)).toEqual({
-      valid: true,
-      values: { enabled: true },
-    });
-    expect(validateForm(new FormParams({ enabled: "1" }), fields)).toEqual({
-      valid: true,
-      values: { enabled: false },
-    });
-    expect(validateForm(new FormParams({}), fields)).toEqual({
-      valid: true,
-      values: { enabled: false },
-    });
-  });
+    for (const [data, on] of [
+      [{ on: "true" }, true],
+      [{ on: "1" }, false],
+      [{}, false],
+    ] as const) {
+      expect(check(box, data)).toEqual({ valid: true, values: { on } });
+    }
 
-  it("validates visible fields and skips fields with visible: false", () => {
-    const fields: readonly Field[] = [
-      {
-        label: "Shown",
-        maxlength: 4,
-        name: "shown",
-        type: "text",
-        visible: true,
-      },
+    const vis: readonly Field[] = [
+      { label: "Shown", maxlength: 4, name: "a", type: "text", visible: true },
       {
         label: "Hidden",
         maxlength: 2,
-        name: "hidden",
+        name: "b",
         type: "text",
         visible: false,
       },
     ];
-    expect(
-      validateForm(new FormParams({ hidden: "too-long", shown: "ok" }), fields),
-    ).toEqual({ valid: true, values: { shown: "ok" } });
-  });
+    expect(check(vis, { a: "ok", b: "too-long" })).toEqual({
+      valid: true,
+      values: { a: "ok" },
+    });
 
-  it("validates radio fields strictly, including optional and required blanks", () => {
-    const optionalRadio: readonly Field[] = [
-      {
-        invalidMessage: "Pick light or dark.",
-        label: "Theme",
-        name: "theme",
-        options: [
-          { label: "Light", value: "light" },
-          { label: "Dark", value: "dark" },
-        ],
-        type: "radio",
-      },
-    ];
-    expect(
-      validateForm(new FormParams({ theme: "dark" }), optionalRadio),
-    ).toEqual({ valid: true, values: { theme: "dark" } });
-    expect(validateForm(new FormParams({}), optionalRadio)).toEqual({
+    const radio: Field = {
+      invalidMessage: "Pick light or dark.",
+      label: "Theme",
+      name: "theme",
+      options: [
+        { label: "Light", value: "light" },
+        { label: "Dark", value: "dark" },
+      ],
+      type: "radio",
+    };
+    expect(check([radio], { theme: "dark" })).toEqual({
+      valid: true,
+      values: { theme: "dark" },
+    });
+    expect(check([radio], {})).toEqual({
       valid: true,
       values: { theme: null },
     });
-    expect(
-      validateForm(new FormParams({ theme: "neon" }), optionalRadio),
-    ).toEqual({ error: "Pick light or dark.", valid: false });
-
-    const requiredRadio: readonly Field[] = [
-      {
-        ...optionalRadio[0],
-        required: true,
-        requiredMessage: "Pick light or dark.",
-      } as Field,
-    ];
-    expect(validateForm(new FormParams({}), requiredRadio)).toEqual({
+    expect(check([radio], { theme: "neon" })).toEqual({
       error: "Pick light or dark.",
       valid: false,
     });
-  });
+    expect(
+      check([{ ...radio, required: true, requiredMessage: "Pick one." }], {}),
+    ).toEqual({ error: "Pick one.", valid: false });
 
-  it("lets allowUnknown select fields pass unknown and empty values through", () => {
-    const fields: readonly Field[] = [
+    const lenient: readonly Field[] = [
       {
         allowUnknown: true,
-        label: "Group by",
-        name: "groupBy",
-        options: [{ label: "Attendees", value: "attendees" }],
+        label: "Group",
+        name: "g",
+        options: [{ label: "A", value: "a" }],
         type: "select",
       },
     ];
-    expect(validateForm(new FormParams({ groupBy: "bogus" }), fields)).toEqual({
+    expect(check(lenient, { g: "bogus" })).toEqual({
       valid: true,
-      values: { groupBy: "bogus" },
+      values: { g: "bogus" },
     });
-    expect(validateForm(new FormParams({}), fields)).toEqual({
-      valid: true,
-      values: { groupBy: "" },
-    });
+    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "" } });
   });
 
-  it("classifies secret fields and bypasses length caps for the mask sentinel", () => {
-    const fields: readonly Field[] = [
-      {
-        label: "API key",
-        maxlength: 5,
-        name: "apiKey",
-        secret: true,
-        type: "password",
-      },
+  it("classifies secrets, reads raw and hidden fields, and orders cap checks", () => {
+    const secrets: readonly Field[] = [
+      { label: "Key", maxlength: 5, name: "k", secret: true, type: "password" },
       {
         label: "Cert",
         maxlength: 5,
-        name: "cert",
+        name: "c",
         secret: true,
         type: "textarea",
       },
     ];
-    expect(
-      validateForm(new FormParams({ apiKey: MASK_SENTINEL, cert: "" }), fields),
-    ).toEqual({
+    expect(check(secrets, { c: "", k: MASK_SENTINEL })).toEqual({
+      valid: true,
+      values: { c: { action: "cleared" }, k: { action: "unchanged" } },
+    });
+    expect(check(secrets, { c: "pem", k: "  ok  " })).toEqual({
       valid: true,
       values: {
-        apiKey: { action: "unchanged" },
-        cert: { action: "cleared" },
+        c: { action: "provided", value: "pem" },
+        k: { action: "provided", value: "ok" },
       },
     });
-    expect(
-      validateForm(new FormParams({ apiKey: "  ok  ", cert: "pem" }), fields),
-    ).toEqual({
-      valid: true,
-      values: {
-        apiKey: { action: "provided", value: "ok" },
-        cert: { action: "provided", value: "pem" },
-      },
-    });
-    expect(validateForm(new FormParams({ apiKey: "123456" }), fields)).toEqual({
-      error: "API key must be 5 characters or fewer",
+    expect(check(secrets, { k: "123456" })).toEqual({
+      error: "Key must be 5 characters or fewer",
       valid: false,
     });
-  });
 
-  it("reads raw inputs verbatim and leaves hidden inputs uncapped", () => {
-    const fields: readonly Field[] = [
-      { label: "Rate", name: "rate", raw: true, type: "text" },
-      { label: "", name: "expected", type: "hidden" },
-    ];
-    const longExpected = "e".repeat(300);
+    const longVal = "e".repeat(300);
     expect(
-      validateForm(
-        new FormParams({ expected: ` ${longExpected} `, rate: " 20 " }),
-        fields,
+      check(
+        [
+          { label: "Rate", name: "rate", raw: true, type: "text" },
+          { label: "", name: "exp", type: "hidden" },
+        ],
+        { exp: ` ${longVal} `, rate: " 20 " },
       ),
-    ).toEqual({
-      valid: true,
-      values: { expected: longExpected, rate: " 20 " },
-    });
-  });
+    ).toEqual({ valid: true, values: { exp: longVal, rate: " 20 " } });
 
-  it("rejects an oversized field before checking missing earlier fields", () => {
-    const fields: readonly Field[] = [
+    const ordered: readonly Field[] = [
       {
-        invalidMessage: "Bad provider",
+        invalidMessage: "Bad",
         label: "Provider",
-        name: "provider",
+        name: "p",
         options: [{ label: "None", value: "none" }],
         required: true,
-        requiredMessage: "Bad provider",
+        requiredMessage: "Bad",
         type: "select",
       },
-      {
-        label: "Key",
-        maxlength: 4,
-        name: "key",
-        secret: true,
-        type: "password",
-      },
+      { label: "Key", maxlength: 4, name: "k", secret: true, type: "password" },
     ];
-    expect(validateForm(new FormParams({ key: "12345" }), fields)).toEqual({
+    expect(check(ordered, { k: "12345" })).toEqual({
       error: "Key must be 4 characters or fewer",
       valid: false,
     });
-  });
 
-  it("lets a field validator report its own error before falling back to maxlength", () => {
-    const fields: readonly Field[] = [
+    const custom: readonly Field[] = [
       {
         label: "Code",
         maxlength: 5,
@@ -199,11 +145,11 @@ describe("validateForm settings controls", () => {
         validate: (v) => (v.startsWith("bad") ? "Custom error" : null),
       },
     ];
-    expect(validateForm(new FormParams({ code: "bad123" }), fields)).toEqual({
+    expect(check(custom, { code: "bad123" })).toEqual({
       error: "Custom error",
       valid: false,
     });
-    expect(validateForm(new FormParams({ code: "ok1234" }), fields)).toEqual({
+    expect(check(custom, { code: "ok1234" })).toEqual({
       error: "Code must be 5 characters or fewer",
       valid: false,
     });

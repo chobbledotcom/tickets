@@ -4,10 +4,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  definedProperties,
   effectiveMaxLength,
   requireCheckboxOptions,
   requireChoiceOptions,
-  whenDefined,
 } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 
@@ -151,10 +151,10 @@ describe("effectiveMaxLength", () => {
   });
 });
 
-describe("whenDefined", () => {
+describe("definedProperties", () => {
   it("omits undefined values and preserves defined ones including zero and false", () => {
-    expect(whenDefined("min", undefined)).toEqual({});
-    expect(whenDefined("min", 0)).toEqual({ min: 0 });
-    expect(whenDefined("required", false)).toEqual({ required: false });
+    expect(
+      definedProperties({ max: undefined, min: 0, required: false }),
+    ).toEqual({ min: 0, required: false });
   });
 });

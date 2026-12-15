@@ -18,15 +18,13 @@ export type SecretFieldResult =
   | { action: "cleared" }
   | { action: "provided"; value: string };
 
-/** Classify a trimmed submitted secret value. */
-export const classifySecretValue = (raw: string): SecretFieldResult => {
-  if (isMaskSentinel(raw)) return { action: "unchanged" };
-  if (!raw) return { action: "cleared" };
-  return { action: "provided", value: raw };
-};
-
 /** Extract and classify a secret field from a form submission. */
 export const processSecretField = (
   form: FormParams,
   fieldName: string,
-): SecretFieldResult => classifySecretValue(form.getString(fieldName));
+): SecretFieldResult => {
+  const raw = form.getString(fieldName);
+  if (isMaskSentinel(raw)) return { action: "unchanged" };
+  if (!raw) return { action: "cleared" };
+  return { action: "provided", value: raw };
+};

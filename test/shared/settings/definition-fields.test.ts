@@ -1,19 +1,16 @@
-/** The `#shared/forms` field list and form parser for every settings form
- *  definition: every box, choice, flag, secret, and hidden field, in page order. */
+/** The `#shared/forms` field list for every settings form definition: every
+ *  box, choice, flag, secret, and hidden field, in page order. */
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { MASK_SENTINEL } from "#db/settings/mask.ts";
-import { FormParams } from "#shared/form-data.ts";
-import {
-  parseSettingsDefinition,
-  settingsDefinitionFields,
-} from "#shared/settings/definition-fields.ts";
+import { t } from "#i18n";
+import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import {
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
 } from "#shared/settings/forms.ts";
+import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([
@@ -23,38 +20,29 @@ const en = await allEnglishMessages([
   "sms",
 ]);
 
-/** Each field's label, cap, name, type, and secret/raw flags. */
-const fieldSummary = (definition: SettingsFormConfig) =>
-  settingsDefinitionFields(definition).map(
-    ({ label, maxlength, name, raw, secret, type }) => ({
-      label,
-      maxlength,
-      name,
-      ...(raw ? { raw } : {}),
-      ...(secret ? { secret } : {}),
-      type,
-    }),
-  );
-
 describe("settingsDefinitionFields", () => {
-  it("builds wallet fields at the caps each input kind accepts", () => {
-    expect(fieldSummary(SETTINGS_FORMS.googleWallet)).toEqual([
+  it("builds credential and wallet fields with caps, placeholders, and rows", () => {
+    expect(settingsDefinitionFields(SETTINGS_FORMS.googleWallet)).toEqual([
       {
+        autocomplete: "off",
         label: en["settings.advanced.google_issuer_id"],
-        maxlength: undefined,
         name: "googleWalletIssuerId",
+        placeholder: "3388000000012345678",
         type: "text",
       },
       {
+        autocomplete: "off",
         label: en["settings.advanced.google_service_email"],
-        maxlength: undefined,
         name: "googleWalletServiceAccountEmail",
+        placeholder: "wallet@project.iam.gserviceaccount.com",
         type: "email",
       },
       {
         label: en["settings.advanced.google_service_key"],
         maxlength: 10240,
         name: "googleWalletServiceAccountKey",
+        placeholder: "-----BEGIN PRIVATE KEY-----",
+        rows: 4,
         secret: true,
         type: "textarea",
       },
@@ -65,108 +53,93 @@ describe("settingsDefinitionFields", () => {
     expect(
       settingsFormFieldAttributes("appleWallet", "appleWalletWwdrCert"),
     ).toEqual({ maxlength: 10240, name: "appleWalletWwdrCert" });
-  });
 
-  it("builds the SMS gateway fields, leaving passphrase min-length to the route", () => {
-    expect(fieldSummary(SETTINGS_FORMS.smsGateway)).toEqual([
-      {
-        label: en["sms.settings.username"],
-        maxlength: undefined,
-        name: "smsGatewayUsername",
-        type: "text",
-      },
-      {
-        label: en["sms.settings.password"],
-        maxlength: 250,
-        name: "smsGatewayPassword",
-        secret: true,
-        type: "password",
-      },
-      {
-        label: en["sms.settings.passphrase"],
-        maxlength: 250,
-        name: "smsGatewayPassphrase",
-        secret: true,
-        type: "password",
-      },
-      {
-        label: en["sms.settings.base_url"],
-        maxlength: undefined,
-        name: "smsGatewayBaseUrl",
-        type: "url",
-      },
-      {
-        label: en["sms.settings.webhook_secret"],
-        maxlength: 250,
-        name: "smsGatewayWebhookSecret",
-        secret: true,
-        type: "password",
-      },
-    ]);
+    const sms = settingsDefinitionFields(SETTINGS_FORMS.smsGateway);
     expect(
-      settingsDefinitionFields(SETTINGS_FORMS.smsGateway).some(
-        (field) => field.minlength !== undefined,
-      ),
-    ).toBe(false);
-  });
-
-  it("builds strict select and masked secret fields for address lookup", () => {
-    const fields = settingsDefinitionFields(SETTINGS_FORMS.addressLookup);
-    expect(fields.map(({ name, type }) => ({ name, type }))).toEqual([
-      { name: "addressLookupProvider", type: "select" },
-      { name: "addressLookupApiKey", type: "password" },
+      sms.map(({ name, secret, type }) => ({ name, secret, type })),
+    ).toEqual([
+      { name: "smsGatewayUsername", secret: undefined, type: "text" },
+      { name: "smsGatewayPassword", secret: true, type: "password" },
+      { name: "smsGatewayPassphrase", secret: true, type: "password" },
+      { name: "smsGatewayBaseUrl", secret: undefined, type: "url" },
+      { name: "smsGatewayWebhookSecret", secret: true, type: "password" },
     ]);
-    expect(fields[0]).toMatchObject({
-      invalidMessage: en["address_lookup.settings.provider_invalid"],
-      label: en["address_lookup.settings.provider"],
-      required: true,
-      requiredMessage: en["address_lookup.settings.provider_invalid"],
+    expect(sms[0]).toMatchObject({
+      placeholder: en["sms.settings.username_placeholder"],
     });
-    expect(fields[1]).toMatchObject({
+    expect(sms[1]).toMatchObject({
+      autocomplete: "off",
       maxlength: 250,
-      secret: true,
+      placeholder: en["sms.settings.password_placeholder"],
     });
+    expect(sms.some((field) => field.minlength !== undefined)).toBe(false);
   });
 
-  it("builds radios, raw numeric text, hidden, checkbox, and lenient select fields", () => {
-    expect(fieldSummary(SETTINGS_FORMS.tax)).toEqual([
-      { label: "", maxlength: undefined, name: "taxMode", type: "radio" },
+  it("builds select, radio, checkbox, numericText, hidden, textarea, and text fields", () => {
+    expect(
+      settingsDefinitionFields(SETTINGS_FORMS.addressLookup),
+    ).toMatchObject([
       {
+        invalidMessage: en["address_lookup.settings.provider_invalid"],
+        label: en["address_lookup.settings.provider"],
+        name: "addressLookupProvider",
+        required: true,
+        requiredMessage: en["address_lookup.settings.provider_invalid"],
+        type: "select",
+      },
+      {
+        autocomplete: "off",
+        maxlength: 250,
+        name: "addressLookupApiKey",
+        secret: true,
+        type: "password",
+      },
+    ]);
+    expect(settingsDefinitionFields(SETTINGS_FORMS.tax)).toMatchObject([
+      { label: "", name: "taxMode", required: true, type: "radio" },
+      {
+        autocomplete: "off",
+        inputmode: "decimal",
         label: en["settings.tax_rate"],
-        maxlength: undefined,
         name: "taxRate",
+        pattern: "[0-9]+([.][0-9]{1,2})?",
         raw: true,
         type: "text",
       },
-      { label: "", maxlength: undefined, name: "expectedTax", type: "hidden" },
+      { label: "", name: "expectedTax", type: "hidden" },
     ]);
-    expect(fieldSummary(SETTINGS_FORMS.theme)).toEqual([
-      { label: "", maxlength: undefined, name: "theme", type: "radio" },
+    expect(settingsDefinitionFields(SETTINGS_FORMS.theme)[1]).toEqual({
+      hint: en["settings.underline_links_hint"],
+      label: en["settings.underline_links"],
+      labelClass: "checkbox",
+      name: "underlineLinks",
+      type: "checkbox",
+    });
+    expect(
+      settingsDefinitionFields(SETTINGS_FORMS.calendarFeeds),
+    ).toMatchObject([
       {
-        label: en["settings.underline_links"],
-        maxlength: undefined,
-        name: "underlineLinks",
+        label: en["settings.calendar_feeds_enabled"],
+        name: "calendarFeedsEnabled",
         type: "checkbox",
       },
+      {
+        allowUnknown: true,
+        label: en["settings.calendar_feeds_group_by"],
+        name: "calendarFeedsGroupBy",
+        type: "select",
+      },
     ]);
-    expect(
-      settingsDefinitionFields(SETTINGS_FORMS.calendarFeeds)[1],
-    ).toMatchObject({
-      allowUnknown: true,
-      label: en["settings.calendar_feeds_group_by"],
-      name: "calendarFeedsGroupBy",
-      type: "select",
-    });
-    expect(fieldSummary(SETTINGS_FORMS.showPublicApi)).toEqual([
+    expect(settingsDefinitionFields(SETTINGS_FORMS.showPublicApi)).toEqual([
       {
         label: en["common.enabled"],
-        maxlength: undefined,
+        labelClass: "checkbox",
         name: "showPublicApi",
         type: "checkbox",
       },
     ]);
     expect(
-      fieldSummary({
+      settingsDefinitionFields({
         ...SETTINGS_FORMS.showPublicApi,
         copy: {
           ...SETTINGS_FORMS.showPublicApi.copy,
@@ -176,19 +149,17 @@ describe("settingsDefinitionFields", () => {
     ).toEqual([
       {
         label: en["settings.underline_links"],
-        maxlength: undefined,
+        labelClass: "checkbox",
         name: "showPublicApi",
         type: "checkbox",
       },
     ]);
-  });
-
-  it("carries markdown flag on markdown textareas and bounds/messages on booking fee", () => {
     expect(settingsDefinitionFields(SETTINGS_FORMS.terms)).toEqual([
       {
         label: en["settings.terms"],
         markdown: true,
         name: "termsAndConditions",
+        placeholder: en["settings.terms_placeholder"],
         type: "textarea",
       },
     ]);
@@ -196,29 +167,41 @@ describe("settingsDefinitionFields", () => {
       {
         label: en["settings.advanced.custom_css_label"],
         name: "customCss",
+        placeholder: t("settings.advanced.custom_css_placeholder"),
         type: "textarea",
       },
     ]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.bookingFee)).toEqual([
       {
+        autocomplete: "off",
         label: en["settings.booking_fee_label"],
         max: 10,
         min: 0,
         name: "bookingFee",
         required: true,
         requiredMessage: en["error.booking_fee_range"],
+        step: "0.1",
         type: "number",
       },
     ]);
+    const defaultCol = configurableTableLayouts.listing.defaultTemplate;
+    expect(settingsDefinitionFields(SETTINGS_FORMS.listingColumnOrder)).toEqual(
+      [
+        {
+          autocomplete: "off",
+          defaultValue: defaultCol,
+          label: en["settings.column_order.label"],
+          name: "columnOrder",
+          placeholder: defaultCol,
+          type: "text",
+        },
+      ],
+    );
   });
 
   it("throws when a choice spec declares no options", () => {
-    const emptyRadio: SettingsFormConfig = {
-      copy: {
-        descriptionKey: "settings.tax_hint",
-        submitLabelKey: "settings.save_tax",
-        titleKey: "settings.tax",
-      },
+    const base: SettingsFormConfig = {
+      ...SETTINGS_FORMS.tax,
       fields: [
         {
           fieldName: "brokenChoice",
@@ -228,88 +211,23 @@ describe("settingsDefinitionFields", () => {
           stateField: "brokenChoice",
         },
       ],
-      kind: "fields",
-      name: "tax",
-      routeLabel: "Tax",
     };
-    const emptySelect: SettingsFormConfig = {
-      ...emptyRadio,
-      fields: [
-        {
-          fieldName: "brokenSelect",
-          kind: "select",
-          labelKey: "settings.tax",
-          options: [],
-          stateField: "brokenSelect",
-        },
-      ],
-    };
-    expect(() => settingsDefinitionFields(emptyRadio)).toThrow(
+    expect(() => settingsDefinitionFields(base)).toThrow(
       "brokenChoice must define at least one option",
     );
-    expect(() => settingsDefinitionFields(emptySelect)).toThrow(
-      "brokenSelect must define at least one option",
-    );
-  });
-});
-
-describe("parseSettingsDefinition", () => {
-  it("parses boolean, number, markdown textarea, and multi-field forms", () => {
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.showPublicApi,
-        new FormParams({ showPublicApi: "true" }),
-      ),
-    ).toEqual({ valid: true, values: true });
-
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.bookingFee,
-        new FormParams({ bookingFee: "2.5" }),
-      ),
-    ).toEqual({ valid: true, values: 2.5 });
-
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.terms,
-        new FormParams({ termsAndConditions: "\n    indented\n\n" }),
-      ),
-    ).toEqual({ valid: true, values: "    indented" });
-
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.addressLookup,
-        new FormParams({
-          addressLookupApiKey: MASK_SENTINEL,
-          addressLookupProvider: "none",
-        }),
-      ),
-    ).toEqual({
-      valid: true,
-      values: {
-        addressLookupApiKey: { action: "unchanged" },
-        addressLookupProvider: "none",
-      },
-    });
-  });
-
-  it("returns field validation errors verbatim", () => {
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.bookingFee,
-        new FormParams({ bookingFee: "" }),
-      ),
-    ).toEqual({ error: en["error.booking_fee_range"], valid: false });
-
-    expect(
-      parseSettingsDefinition(
-        SETTINGS_FORMS.theme,
-        new FormParams({ theme: "neon" }),
-      ),
-    ).toEqual({ error: en["error.invalid_theme"], valid: false });
-
-    expect(
-      parseSettingsDefinition(SETTINGS_FORMS.theme, new FormParams({})),
-    ).toEqual({ error: en["error.invalid_theme"], valid: false });
+    expect(() =>
+      settingsDefinitionFields({
+        ...base,
+        fields: [
+          {
+            fieldName: "brokenSelect",
+            kind: "select",
+            labelKey: "settings.tax",
+            options: [],
+            stateField: "brokenSelect",
+          },
+        ],
+      }),
+    ).toThrow("brokenSelect must define at least one option");
   });
 });

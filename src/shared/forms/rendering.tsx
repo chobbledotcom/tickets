@@ -5,7 +5,6 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { datetimePartNames } from "#shared/forms/datetime-parts.ts";
 import {
-  type CheckboxField,
   type ChoiceField,
   effectiveMaxLength,
   type Field,
@@ -108,6 +107,7 @@ const renderTextareaInput = (
     name={field.name}
     placeholder={field.placeholder}
     required={field.required}
+    rows={field.rows}
   >
     <Raw html={escapeHtml(value)} />
   </textarea>
@@ -161,10 +161,7 @@ const renderSpecialFieldInput = (
   return null;
 };
 
-type StandardControlField = Exclude<
-  Field,
-  CheckboxField | ChoiceField<"radio">
->;
+type StandardControlField = Exclude<Field, { type: "checkbox" | "radio" }>;
 
 const renderFieldInput = (
   field: StandardControlField,
@@ -202,6 +199,7 @@ const renderFieldInput = (
       pattern={field.pattern}
       placeholder={field.placeholder}
       required={field.required}
+      step={field.step}
       title={field.title}
       type={field.type}
       value={value || undefined}
@@ -243,7 +241,7 @@ const publicLinkHint = (field: Field, value: string): JSX.Element | null => {
 };
 
 const renderRadioOrCheckboxField = (
-  field: CheckboxField | ChoiceField<"radio">,
+  field: Extract<Field, { type: "checkbox" | "radio" }>,
   value: string,
   label: JSX.Element,
   hints: JSX.Element,
@@ -284,6 +282,10 @@ const renderRadioOrCheckboxField = (
 };
 
 export const renderField = (field: Field, value: string = ""): string => {
+  const prefix = field.beforeHtml ?? "";
+  if (field.type === "hidden") {
+    return prefix + String(renderFieldInput(field, value));
+  }
   const label = (
     <>
       {field.label}
@@ -303,7 +305,6 @@ export const renderField = (field: Field, value: string = ""): string => {
       {publicLinkHint(field, value)}
     </>
   );
-  const prefix = field.beforeHtml ?? "";
   // A radio group or checkbox group is one fieldset. Nesting options inside a
   // wrapping <label> puts one label inside another, which HTML forbids.
   if (field.type === "radio" || field.type === "checkbox") {

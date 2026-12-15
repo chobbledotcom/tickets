@@ -171,15 +171,18 @@ type SettingsMessage<T> =
   | { label: string; log?: undefined }
   | { label?: never; log: (value: T) => string };
 
-type SettingsHandlerConfig<T> = RedirectOpts &
+type SettingsSaveConfig<T> = RedirectOpts &
   SettingsMessage<T> & {
-    /** Extract the value from form data */
-    extract: (form: FormParams) => T;
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
     save: SaveFn<T>;
     taskName?: string | undefined;
   };
+
+type SettingsHandlerConfig<T> = SettingsSaveConfig<T> & {
+  /** Extract the value from form data */
+  extract: (form: FormParams) => T;
+};
 
 const validatedSettings =
   <C extends RedirectOpts>(build: (cfg: C) => SettingsFormHandler) =>
@@ -199,16 +202,10 @@ const formTask = <T>(
     form.getOptionalInt("settingsVersion"),
   );
 
-type SettingsSaveConfig<T> = Omit<SettingsHandlerConfig<T>, "extract">;
-
-type ValidatedSettingsConfig<T> = SettingsSaveConfig<T> & {
-  parse: (form: FormParams) => ValidationResult<T>;
-};
-
 /** Run the save, inside the named settings task when there is one. The result
  *  is the message of a refused save. */
 const runSave = async <T>(
-  cfg: Pick<SettingsSaveConfig<T>, "save" | "taskName">,
+  cfg: SettingsHandlerConfig<T>,
   value: T,
   form: FormParams,
 ): Promise<unknown> => {
@@ -219,37 +216,30 @@ const runSave = async <T>(
   return task.ok ? task.value : task.error;
 };
 
-const saveSettingsValue = <T>(
-  cfg: SettingsSaveConfig<T>,
-  value: T,
-  form: FormParams,
-  errorPage: ErrorPageFn,
-): Promise<Response> => {
-  const flashFormId = formIdOf(cfg.endpoint);
-  return afterValidation(
-    cfg.validate,
-    value,
-    errorPage,
-    flashFormId,
-    async () => {
-      const refusal = await runSave(cfg, value, form);
-      if (typeof refusal === "string") return errorPage(refusal, flashFormId);
-      const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
-      await logActivity(msg);
-      return redirect(
-        pathFor(cfg),
-        msg,
-        true,
-        flashFormId ? { formId: flashFormId } : undefined,
-      );
-    },
-  );
-};
-
 const settingsValueHandler =
   <T = string>(cfg: SettingsHandlerConfig<T>): SettingsFormHandler =>
-  (form, errorPage) =>
-    saveSettingsValue(cfg, cfg.extract(form), form, errorPage);
+  async (form, errorPage) => {
+    const value = cfg.extract(form);
+    const flashFormId = formIdOf(cfg.endpoint);
+    return afterValidation(
+      cfg.validate,
+      value,
+      errorPage,
+      flashFormId,
+      async () => {
+        const refusal = await runSave(cfg, value, form);
+        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
+        const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
+        await logActivity(msg);
+        return redirect(
+          pathFor(cfg),
+          msg,
+          true,
+          flashFormId ? { formId: flashFormId } : undefined,
+        );
+      },
+    );
+  };
 
 const createSettingsHandler = <T = string>(
   cfg: SettingsHandlerConfig<T>,
@@ -262,12 +252,18 @@ const settingsHandler: <T = string>(
 
 /** Convenience: route wrapping around a `#shared/forms` `validateForm` parse. */
 const settingsFormRouteHandler = <T>(
-  cfg: ValidatedSettingsConfig<T>,
+  cfg: SettingsSaveConfig<T> & {
+    parse: (form: FormParams) => ValidationResult<T>;
+  },
 ): RequestRoute =>
-  asRoute(cfg, (form, errorPage) => {
+  asRoute(cfg, (form, errorPage, session) => {
     const parsed = cfg.parse(form);
     if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
-    return saveSettingsValue(cfg, parsed.values, form, errorPage);
+    return settingsValueHandler({ ...cfg, extract: () => parsed.values })(
+      form,
+      errorPage,
+      session,
+    );
   });
 
 // ── Specialization: toggleHandler ───────────────────────────────────

@@ -2,22 +2,16 @@
 /**
  * The `#shared/forms` field list for a settings form definition. It names
  * every box, choice, flag, secret, and hidden field the form posts, with its
- * caps, bounds, and refusal copy.
+ * caps, bounds, render attributes, and refusal copy.
  */
 
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
 import {
   type ChoiceOptions,
+  definedProperties,
   type Field,
   requireChoiceOptions,
-  whenDefined,
 } from "#shared/forms/field.ts";
-import type { SecretFieldResult } from "#shared/forms/secret.ts";
-import {
-  type ValidationResult,
-  validateForm,
-} from "#shared/forms/validation.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type {
   FieldSpec,
@@ -26,41 +20,23 @@ import type {
   SettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 
-/** The values that a choice field offers, fixed or built at request time. */
-type OfferedValue<Options> = Options extends () => readonly {
-  value: infer Value;
-}[]
-  ? Value
-  : Options extends readonly { value: infer Value }[]
-    ? Value
-    : never;
+const tOptional = (key: string | undefined): string | undefined =>
+  key === undefined ? undefined : t(key);
 
-/** The value that one field of a multi-field form gives its saver. A choice
- *  with an `invalidKey` gives only a value that it offers. */
-type FieldValue<Field> = Field extends { kind: "checkbox" }
-  ? boolean
-  : Field extends { kind: "secret" | "passphrase" | "secretTextarea" }
-    ? SecretFieldResult
-    : Field extends { invalidKey: string; options: infer Options }
-      ? OfferedValue<Options>
-      : string;
+/** Copy that is either a catalog key or text built at render time. */
+export const resolveCopy = (
+  key: string | undefined,
+  build: (() => string) | undefined,
+): string | undefined => (key !== undefined ? t(key) : build?.());
 
-type DefinitionFieldValues<Fields extends readonly FieldSpec[]> = {
-  [Field in Fields[number] as Field["fieldName"]]: FieldValue<Field>;
+const strictChoice = (invalidKey: string) => {
+  const message = t(invalidKey);
+  return {
+    invalidMessage: message,
+    required: true as const,
+    requiredMessage: message,
+  };
 };
-
-/** What a settings form gives its saver. A multi-field form gives one value
- *  for each field. An on/off form gives a flag. A required number form gives
- *  a number. Every other single-field form gives its text. */
-export type SettingsFormValues<Definition> = Definition extends {
-  kind: "boolean";
-}
-  ? boolean
-  : Definition extends { fields: infer Fields extends readonly FieldSpec[] }
-    ? DefinitionFieldValues<Fields>
-    : Definition extends { kind: "text"; inputType: "number"; required: true }
-      ? number
-      : string;
 
 const choiceFieldOptions = (
   name: string,
@@ -76,35 +52,41 @@ const choiceFieldOptions = (
         })),
   );
 
-const labeledSpec = (spec: { fieldName: string; labelKey: string }) => ({
+const labeledSpec = (spec: Extract<FieldSpec, { labelKey: string }>) => ({
   label: t(spec.labelKey),
   name: spec.fieldName,
 });
 
 const selectField = (spec: SelectFieldSpec): Field => {
-  const base = labeledSpec(spec);
-  const options = choiceFieldOptions(spec.fieldName, spec.options);
-  if (spec.invalidKey === undefined) {
-    return { ...base, allowUnknown: true, options, type: "select" };
-  }
-  const message = t(spec.invalidKey);
-  return {
-    ...base,
-    invalidMessage: message,
-    options,
-    required: true,
-    requiredMessage: message,
-    type: "select",
+  const base = {
+    ...labeledSpec(spec),
+    options: choiceFieldOptions(spec.fieldName, spec.options),
+    type: "select" as const,
   };
+  return spec.invalidKey === undefined
+    ? { ...base, allowUnknown: true }
+    : { ...base, ...strictChoice(spec.invalidKey) };
 };
 
 const specField = (spec: FieldSpec): Field => {
   switch (spec.kind) {
     case "input":
-      return { ...labeledSpec(spec), type: spec.inputType };
+      return {
+        ...labeledSpec(spec),
+        autocomplete: "off",
+        ...definedProperties({
+          placeholder:
+            spec.placeholderKey === undefined
+              ? spec.placeholder
+              : t(spec.placeholderKey),
+        }),
+        type: spec.inputType,
+      };
     case "numericText":
       return {
         ...labeledSpec(spec),
+        autocomplete: "off",
+        inputmode: "decimal",
         pattern: spec.pattern,
         raw: true,
         type: "text",
@@ -113,7 +95,9 @@ const specField = (spec: FieldSpec): Field => {
     case "secret":
       return {
         ...labeledSpec(spec),
+        autocomplete: "off",
         maxlength: spec.maxlength,
+        placeholder: t(spec.placeholderKey),
         secret: true,
         type: "password",
       };
@@ -121,25 +105,30 @@ const specField = (spec: FieldSpec): Field => {
       return {
         ...labeledSpec(spec),
         maxlength: MAX_TEXTAREA_LENGTH,
+        placeholder: spec.placeholder,
+        rows: 4,
         secret: true,
         type: "textarea",
       };
     case "checkbox":
-      return { ...labeledSpec(spec), type: "checkbox" };
+      return {
+        ...labeledSpec(spec),
+        ...definedProperties({
+          hint: tOptional(spec.hintKey),
+          labelClass: spec.labelClass,
+        }),
+        type: "checkbox",
+      };
     case "hidden":
       return { label: "", name: spec.fieldName, type: "hidden" };
-    case "radios": {
-      const message = t(spec.invalidKey);
+    case "radios":
       return {
-        invalidMessage: message,
+        ...strictChoice(spec.invalidKey),
         label: "",
         name: spec.fieldName,
         options: choiceFieldOptions(spec.fieldName, spec.options),
-        required: true,
-        requiredMessage: message,
         type: "radio",
       };
-    }
     case "select":
       return selectField(spec);
   }
@@ -156,6 +145,7 @@ export const settingsDefinitionFields = (
             ? "common.enabled"
             : definition.copy.labelKey,
         ),
+        labelClass: "checkbox",
         name: definition.fieldName,
         type: "checkbox",
       },
@@ -164,9 +154,14 @@ export const settingsDefinitionFields = (
   if (definition.kind === "fields") {
     return definition.fields.map(specField);
   }
+  const placeholder = resolveCopy(
+    definition.copy.placeholderKey,
+    definition.copy.placeholderText,
+  );
   const base = {
     label: t(definition.copy.labelKey),
     name: definition.fieldName,
+    ...definedProperties({ placeholder }),
   };
   if (definition.kind === "textarea") {
     return [
@@ -180,35 +175,20 @@ export const settingsDefinitionFields = (
   return [
     {
       ...base,
+      autocomplete: "off",
       type: definition.inputType,
-      // The declared bounds and requiredness travel with the field so the
+      // The declared bounds and constraints travel with the field so both the
       // POST guard and the rendered input read one declaration.
-      ...whenDefined("min", definition.min),
-      ...whenDefined("max", definition.max),
-      ...whenDefined("required", definition.required),
-      ...whenDefined(
-        "requiredMessage",
-        definition.requiredMessageKey === undefined
-          ? undefined
-          : t(definition.requiredMessageKey),
-      ),
+      ...definedProperties({
+        defaultValue:
+          definition.valueFallback === "placeholder" ? placeholder : undefined,
+        max: definition.max,
+        min: definition.min,
+        minlength: definition.minlength,
+        required: definition.required,
+        requiredMessage: tOptional(definition.requiredMessageKey),
+        step: definition.step,
+      }),
     },
   ];
-};
-
-/** Parse and validate one submitted settings form through `#shared/forms`. */
-export const parseSettingsDefinition = <Definition extends SettingsFormConfig>(
-  definition: Definition,
-  form: FormParams,
-): ValidationResult<SettingsFormValues<Definition>> => {
-  const result = validateForm<Record<string, unknown>>(
-    form,
-    settingsDefinitionFields(definition),
-  );
-  if (!result.valid) return result;
-  const values =
-    definition.kind === "fields"
-      ? result.values
-      : result.values[definition.fieldName];
-  return { valid: true, values: values as SettingsFormValues<Definition> };
 };

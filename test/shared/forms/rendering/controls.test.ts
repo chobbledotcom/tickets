@@ -3,78 +3,76 @@ import { describe, it } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 
-describe("renderField radio, checkbox, and hidden controls", () => {
-  it("renders a radio fieldset with and without a legend", () => {
+describe("renderField settings controls", () => {
+  it("renders radio, checkbox, checkbox-group, hidden, step, and rows controls", () => {
     const options = [
       { label: "Light", value: "light" },
       { label: "Dark", value: "dark" },
     ] as const;
 
-    const bare: Field = {
-      label: "",
-      name: "theme",
-      options,
-      type: "radio",
-    };
-    expect(renderField(bare, "dark")).toBe(
+    expect(
+      renderField({ label: "", name: "theme", options, type: "radio" }, "dark"),
+    ).toBe(
       '<fieldset class="radios"><label><input name="theme" type="radio" value="light">Light</label><label><input checked name="theme" type="radio" value="dark">Dark</label></fieldset>',
     );
-
-    const titled: Field = {
-      beforeHtml: "<p>Pick</p>",
-      hint: "Applies everywhere",
-      label: "Theme",
-      name: "theme",
-      options,
-      type: "radio",
-    };
-    expect(renderField(titled, "light")).toBe(
-      '<p>Pick</p><fieldset class="radios"><legend>Theme</legend><label><input checked name="theme" type="radio" value="light">Light</label><label><input name="theme" type="radio" value="dark">Dark</label><small>Applies everywhere</small></fieldset>',
-    );
-  });
-
-  it("renders a single checkbox with optional class and hints", () => {
-    const plain: Field = {
-      label: "Enable feeds",
-      name: "feeds",
-      type: "checkbox",
-    };
-    expect(renderField(plain, "true")).toBe(
-      '<label><input checked name="feeds" type="checkbox" value="true"> Enable feeds</label>',
-    );
-    expect(renderField(plain, "")).toBe(
-      '<label><input name="feeds" type="checkbox" value="true"> Enable feeds</label>',
+    expect(
+      renderField(
+        {
+          beforeHtml: "<p>Pick</p>",
+          hint: "Site-wide",
+          label: "Theme",
+          name: "theme",
+          options,
+          type: "radio",
+        },
+        "light",
+      ),
+    ).toBe(
+      '<p>Pick</p><fieldset class="radios"><legend>Theme</legend><label><input checked name="theme" type="radio" value="light">Light</label><label><input name="theme" type="radio" value="dark">Dark</label><small>Site-wide</small></fieldset>',
     );
 
-    const styled: Field = {
+    const checkbox: Field = {
       beforeHtml: "<hr>",
       hint: "Optional",
-      label: "Underline links",
+      label: "Enable",
       labelClass: "checkbox",
-      name: "underline",
+      name: "on",
       type: "checkbox",
     };
-    expect(renderField(styled, "true")).toBe(
-      '<hr><label class="checkbox"><input checked name="underline" type="checkbox" value="true"> Underline links</label><small>Optional</small>',
+    expect(renderField(checkbox, "true")).toBe(
+      '<hr><label class="checkbox"><input checked name="on" type="checkbox" value="true"> Enable</label><small>Optional</small>',
     );
-  });
-
-  it("omits the legend on a checkbox-group with an empty label", () => {
-    const bareGroup: Field = {
-      label: "",
-      name: "flag",
-      options: [{ label: "Active", value: "1" }],
-      type: "checkbox-group",
-    };
-    expect(renderField(bareGroup, "1")).toBe(
+    expect(
+      renderField({ label: "Enable", name: "on", type: "checkbox" }, ""),
+    ).toBe(
+      '<label><input name="on" type="checkbox" value="true"> Enable</label>',
+    );
+    expect(
+      renderField(
+        {
+          label: "",
+          name: "flag",
+          options: [{ label: "Active", value: "1" }],
+          type: "checkbox-group",
+        },
+        "1",
+      ),
+    ).toBe(
       '<fieldset><div class="checkboxes"><label><input type="checkbox" name="flag" value="1" checked> Active</label></div></fieldset>',
     );
-  });
-
-  it("renders a hidden input field", () => {
-    const hidden: Field = { label: "", name: "expected", type: "hidden" };
-    expect(renderField(hidden, "v1")).toBe(
-      '<label><input name="expected" type="hidden" value="v1"></label>',
+    expect(
+      renderField(
+        { beforeHtml: "<!--h-->", label: "", name: "token", type: "hidden" },
+        "v1",
+      ),
+    ).toBe('<!--h--><input name="token" type="hidden" value="v1">');
+    expect(
+      renderField({ label: "Fee", name: "fee", step: "0.1", type: "number" }),
+    ).toBe('<label>Fee<input name="fee" step="0.1" type="number"></label>');
+    expect(
+      renderField({ label: "Key", name: "key", rows: 4, type: "textarea" }),
+    ).toBe(
+      '<label>Key<textarea maxlength="10240" name="key" rows="4"></textarea></label>',
     );
   });
 });

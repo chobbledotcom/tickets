@@ -7,7 +7,6 @@ import {
   requireChoiceOptions,
 } from "#shared/forms/field.ts";
 import { renderField, renderFields } from "#shared/forms/rendering.tsx";
-import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import {
   type ValidationResult,
   validateForm,
@@ -21,8 +20,8 @@ export type FormRenderValuesFor<TFields extends FormFieldDefinitions> = Partial<
   Record<TFields[number]["name"], string | number | null>
 >;
 
-type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
-  type: "select" | "radio";
+type SelectOptionValue<F extends FormFieldDefinition> = F extends {
+  type: "select";
   options: readonly { value: infer TValue extends string }[];
 }
   ? Exclude<TValue, "">
@@ -32,19 +31,13 @@ type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
   parse: (...args: never[]) => infer T;
 }
   ? T
-  : F extends { secret: true }
-    ? SecretFieldResult
-    : F["type"] extends "checkbox"
-      ? boolean
-      : F extends { type: "select"; allowUnknown: true }
-        ? string
-        : F["type"] extends "select" | "radio"
-          ? ChoiceOptionValue<F> | null
-          : F["type"] extends "number"
-            ? number | null
-            : F["type"] extends "file"
-              ? null
-              : string;
+  : F["type"] extends "select"
+    ? SelectOptionValue<F> | null
+    : F["type"] extends "number"
+      ? number | null
+      : F["type"] extends "file"
+        ? null
+        : string;
 
 type NormalizedFieldValue<F extends FormFieldDefinition> = F extends {
   required: true;
@@ -106,7 +99,7 @@ export const defineForm = <
 }): FormDefinition<TFields, TContext> => {
   const fields = config.fields;
   const fieldMap = reduce((map: Map<string, Field>, field: Field) => {
-    if (field.type === "select" || field.type === "radio") {
+    if (field.type === "select") {
       requireChoiceOptions(field.label, field.options);
     } else if (field.type === "checkbox-group") {
       requireCheckboxOptions(field.label, field.options);

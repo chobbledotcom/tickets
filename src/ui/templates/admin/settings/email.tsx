@@ -2,6 +2,7 @@
  * Email Notifications form for the Emails settings page.
  */
 
+import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
@@ -9,7 +10,6 @@ import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings/advanced-state.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
@@ -44,11 +44,12 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
           value={s.emailProvider}
         />
       </label>
-      <MaskedInput
-        configured={s.emailApiKeyConfigured}
+      <TextField
         label={t("settings.advanced.api_key")}
         {...settingsFormFieldAttributes("email", "emailApiKey")}
         placeholder={t("settings.advanced.api_key_placeholder")}
+        type="password"
+        value={s.emailApiKeyConfigured ? MASK_SENTINEL : undefined}
       />
       <TextField
         label={t("settings.advanced.from_address")}

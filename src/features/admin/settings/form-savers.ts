@@ -13,6 +13,7 @@ import { addressLookupSaver } from "#routes/admin/settings/address-lookup.ts";
 import {
   definitionHandler,
   type SettingsFormSaver,
+  type SettingsFormValues,
 } from "#routes/admin/settings/form-handler.ts";
 import { smsGatewaySaver } from "#routes/admin/settings/sms.ts";
 import { saveTaxSettings } from "#routes/admin/settings/tax.ts";
@@ -26,7 +27,6 @@ import {
 } from "#shared/demo/overrides.ts";
 import { parseEmbedHosts, validateEmbedHosts } from "#shared/embed-hosts.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import type { SettingsFormValues } from "#shared/settings/definition-fields.ts";
 import {
   SETTINGS_FORMS,
   type SettingsFormName,
