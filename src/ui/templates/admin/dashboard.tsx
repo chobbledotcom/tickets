@@ -299,7 +299,7 @@ export const adminDashboardPage = (
     <>
       {categories.length > 1 && (
         <FilterBar
-          label="Showing"
+          label={t("common.filter.showing")}
           options={typeFilterOptions(
             activeType,
             categories,

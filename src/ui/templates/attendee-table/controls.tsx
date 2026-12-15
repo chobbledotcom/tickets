@@ -194,7 +194,7 @@ const CONTROL_ROWS: {
     offered: (view) => categoriesOf(view).length > 1,
     render: (view) => (
       <FilterBar
-        label="Showing"
+        label={t("common.filter.showing")}
         options={typeFilterOptions(view.state.type, categoriesOf(view), (f) =>
           linkOf(view)({ listingId: null, type: f }),
         )}
