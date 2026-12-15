@@ -130,6 +130,14 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ).toEqual({ end_at: line.booking.end_at, quantity: 1 });
   });
 
+  it("rejects an existing-line key that is no longer stored", async () => {
+    const { listing, attendee, blob } = await bookOneLine("Removed line");
+    const update = await applyAttendeeAtomicEdit(attendee.id, blob, [
+      keepLine(listing.id, "999999:null:0:0"),
+    ]);
+    expectRejected(update, "booking_changed");
+  });
+
   it("rejects an existing-line update that affects no row", async () => {
     const { listing, attendee, blob, existing } =
       await bookOneLine("Ignored update");

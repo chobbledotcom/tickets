@@ -8,13 +8,18 @@ import {
   ITEM_INSPECT,
   LOC_INSPECT,
   makeQrImage,
+  OVERFLOW_OUT_INSPECT,
+  PARTIAL_BLOCKED_INSPECT,
   pageHtml,
   routeFetch,
   SCAN_B2,
   SCAN_EXTRA,
+  SCAN_OVERFLOW,
+  SCAN_PARTIAL,
   SCAN_SPK,
   stubScannerCamera,
   submitCode,
+  TRANSITION_RESPONSE,
 } from "#test/ui/client/stock-scanner-fixtures.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
@@ -31,6 +36,8 @@ describe("ui > client > stock-scanner", () => {
     using _fetch = stubFetch(
       routeFetch([
         ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
+        ["/warehouse/scan?q=PART-1", () => Response.json(SCAN_PARTIAL)],
+        ["/warehouse/scan?q=OVF-1", () => Response.json(SCAN_OVERFLOW)],
         [
           "/warehouse/scan?q=AMBIG",
           () =>
@@ -48,25 +55,20 @@ describe("ui > client > stock-scanner", () => {
           () => Response.json(ITEM_INSPECT()),
         ],
         [
+          "/warehouse/inspect?kind=stock_item&id=20",
+          () => Response.json(PARTIAL_BLOCKED_INSPECT()),
+        ],
+        [
+          "/warehouse/inspect?kind=stock_item&id=21",
+          () => Response.json(OVERFLOW_OUT_INSPECT()),
+        ],
+        [
           "/warehouse/inspect?kind=stock_location&id=2",
           () => Response.json(LOC_INSPECT(2, "B2")),
         ],
         [
           "/stock-items/10/transition",
-          () =>
-            Response.json({
-              item: {
-                id: 10,
-                name: "Speaker",
-                quantity: 1,
-                revision: 3,
-                sku: "SPK-1",
-                status: "checked_out",
-                tracking_mode: "unit",
-                weight_g: 500,
-              },
-              replayed: false,
-            }),
+          () => Response.json(TRANSITION_RESPONSE(false)),
         ],
       ]),
     );
@@ -85,6 +87,15 @@ describe("ui > client > stock-scanner", () => {
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("statusUpdated:SPK-1,Checked out");
+
+    await submitCode("PART-1");
+    expect(panel.textContent).toContain("partialMove:2,3");
+    expect(panel.textContent).toContain("CAB-1Missing");
+    expect(panel.textContent).toContain("XLR-1kitShort:2,4,2");
+
+    await submitCode("OVF-1");
+    expect(panel.textContent).toContain("noneHere");
+    expect(panel.textContent).toContain("kitOverflow");
 
     await submitCode("AMBIG");
     document
@@ -142,6 +153,9 @@ describe("ui > client > stock-scanner", () => {
           mockState.moveAttempt > 2
             ? []
             : [{ id: 9, name: "Cable", revision: 2, sku: "CAB-1" }],
+        ...(mockState.moveAttempt > 2
+          ? {}
+          : { partial_moves: [{ count: 2, out: 3, sku: "CAB-1" }] }),
         replayed: mockState.moveAttempt > 2,
         skipped_accessories:
           mockState.moveAttempt > 2
@@ -191,23 +205,7 @@ describe("ui > client > stock-scanner", () => {
             () => Response.json(extraInspect),
           ],
           ["/move", handleMove],
-          [
-            "/transition",
-            () =>
-              Response.json({
-                item: {
-                  id: 10,
-                  name: "Speaker",
-                  quantity: 1,
-                  revision: 3,
-                  sku: "SPK-1",
-                  status: "checked_out",
-                  tracking_mode: "unit",
-                  weight_g: 500,
-                },
-                replayed: true,
-              }),
-          ],
+          ["/transition", () => Response.json(TRANSITION_RESPONSE(true))],
         ],
         () => Response.json({ error: "boom" }, { status: 500 }),
       ),
@@ -237,6 +235,9 @@ describe("ui > client > stock-scanner", () => {
     await drain();
     expect(moveKeys).toHaveLength(2);
     expect(moveKeys[0]).toBe(moveKeys[1]);
+    expect(
+      document.getElementById("stock-scanner-status")!.textContent,
+    ).toContain("partialReceipt:2,3,CAB-1");
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("accessoriesMoved:1");

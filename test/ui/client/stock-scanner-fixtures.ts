@@ -59,6 +59,35 @@ export const SCAN_EXTRA = {
   status: "available",
 };
 
+export const SCAN_PARTIAL = {
+  ...SCAN_SPK,
+  code: "PART-1",
+  id: 20,
+  name: "Cables",
+};
+
+export const SCAN_OVERFLOW = {
+  ...SCAN_SPK,
+  code: "OVF-1",
+  id: 21,
+  name: "Big kit",
+  status: "checked_out",
+};
+
+export const TRANSITION_RESPONSE = (replayed: boolean) => ({
+  item: {
+    id: 10,
+    name: "Speaker",
+    quantity: 1,
+    revision: 3,
+    sku: "SPK-1",
+    status: "checked_out",
+    tracking_mode: "unit",
+    weight_g: 500,
+  },
+  replayed,
+});
+
 export const makeQrImage = (text: string): ImageData => {
   const modules = encode(text, { border: 2 }).data;
   const scale = 4;
@@ -176,6 +205,71 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
   location: { id: 1, name: "Bin A1", path: "A1", status: "active" },
   ...overrides,
 });
+
+export const PARTIAL_BLOCKED_INSPECT = () => {
+  const base = ITEM_INSPECT();
+  return ITEM_INSPECT({
+    checked_out_quantity: 3,
+    item: {
+      ...base.item,
+      id: 20,
+      name: "Cables",
+      quantity: 5,
+      sku: "PART-1",
+      tracking_mode: "bulk",
+    },
+    kit_summary: {
+      ...base.kit_summary,
+      readiness: {
+        ...base.kit_summary.readiness,
+        blocking: [
+          {
+            available_quantity: 0,
+            item_id: 9,
+            name: "Cable",
+            reason: "status",
+            required_quantity: 1,
+            sku: "CAB-1",
+            status: "missing",
+          },
+          {
+            available_quantity: 2,
+            item_id: 11,
+            name: "XLR",
+            reason: "short_quantity",
+            required_quantity: 4,
+            sku: "XLR-1",
+            status: "available",
+          },
+        ],
+        kind: "incomplete",
+        ready: 0,
+        total: 2,
+      },
+    },
+  });
+};
+
+export const OVERFLOW_OUT_INSPECT = () => {
+  const base = ITEM_INSPECT();
+  return ITEM_INSPECT({
+    checked_out_quantity: 1,
+    item: {
+      ...base.item,
+      id: 21,
+      name: "Big kit",
+      sku: "OVF-1",
+      status: "checked_out",
+    },
+    kit_summary: {
+      ...base.kit_summary,
+      readiness: {
+        ...base.kit_summary.readiness,
+        kind: "quantity_overflow",
+      },
+    },
+  });
+};
 
 export const LOC_INSPECT = (id = 2, path = "B2") => ({
   allowed_events: ["mark_full", "retire"],

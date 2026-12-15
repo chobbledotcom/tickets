@@ -171,5 +171,28 @@ describeWithEnv(
       const body = await renderAdminPage(`/admin/servicing/${holdId}`);
       expectIncludesAll(body, ["no longer exist", "will be removed"]);
     });
+
+    it("throws ServiceBookingChanged when a concurrent write shifts booking dates mid-edit", async () => {
+      const { holdId, listing } = await createHeldListing("Race Room", 1);
+      await getDb().execute(
+        sql`CREATE TRIGGER test_shift_servicing_end AFTER UPDATE ON attendees
+            BEGIN
+              UPDATE listing_attendees SET end_at = '2099-07-05T00:00:00.000Z'
+              WHERE attendee_id = NEW.id;
+            END`,
+      );
+      try {
+        await expect(
+          updateServicingEvent(holdId, {
+            bookings: [
+              { date: "2099-07-01", listingId: listing.id, quantity: 2 },
+            ],
+            name: "Race Room Updated",
+          }),
+        ).rejects.toMatchObject({ name: "ServiceBookingChanged" });
+      } finally {
+        await getDb().execute(sql`DROP TRIGGER test_shift_servicing_end`);
+      }
+    });
   },
 );

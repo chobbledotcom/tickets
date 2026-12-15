@@ -129,14 +129,22 @@ const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
     return renderServicingList(session, events, listings);
   });
 
+const editPageResponse = async (
+  id: number,
+  session: AuthSession,
+  proposed?: ServicingEventInput,
+): Promise<Response> => {
+  const page = await loadEditPage(id, session, proposed);
+  return page ? htmlResponse(page, proposed ? 409 : 200) : notFoundResponse();
+};
+
 const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
   request,
   { id },
 ) =>
-  pageGuardAt("/admin/servicing/:id")(request, async (session) => {
+  pageGuardAt("/admin/servicing/:id")(request, (session) => {
     applyFlash(request);
-    const page = await loadEditPage(id, session);
-    return page ? htmlResponse(page) : notFoundResponse();
+    return editPageResponse(id, session);
   });
 
 const parseCreateInput = async (form: FormParams) => {
@@ -255,13 +263,10 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
     );
     if (input instanceof Response) return input;
     const updated = await updateServicingEvent(id, input, expected).catch(
-      async (error: unknown) => {
-        if (!(error instanceof ServiceBookingChanged)) {
-          return servicingErrorRedirect(id, error);
-        }
-        const page = await loadEditPage(id, session, input);
-        return page ? htmlResponse(page, 409) : notFoundResponse();
-      },
+      (error: unknown) =>
+        error instanceof ServiceBookingChanged
+          ? editPageResponse(id, session, input)
+          : servicingErrorRedirect(id, error),
     );
     if (updated instanceof Response) return updated;
     return adminRedirect(
