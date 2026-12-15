@@ -89,7 +89,7 @@ const ATTRIBUTE_PREFIX = "attribute_";
 export const POSITIVE_WHOLE_NUMBER_RULE = "must be a positive whole number";
 const WEIGHT_RULE = `must be a whole number from 0 to ${MAX_WEIGHT_G}`;
 
-export const filterSpec = <Value>(
+const filterSpec = <Value>(
   spec: ParamSpec<Value, StockFilterErrorCode>,
   fallback: Value,
 ): FilterSpec<Value> => ({ ...spec, fallback });
@@ -111,11 +111,6 @@ export const picklistFilter = <
   schema: v.PicklistSchema<readonly Option[], undefined>,
   blank: Blank,
 ): FilterSpec<Option | Blank> => filterSpec(picklistOr(schema, blank), blank);
-
-/** One optional filter. A blank value turns the filter off. */
-const optional = <Value>(
-  spec: ParamSpec<Value | null, StockFilterErrorCode>,
-): FilterSpec<Value | null> => filterSpec(spec, null);
 
 const optionalPicklist = <Option extends string>(
   schema: v.PicklistSchema<readonly Option[], undefined>,
@@ -147,7 +142,7 @@ const CanonicalAttributeKeySchema = v.pipe(
 
 const SublocationsSchema = v.picklist(["0", "1"]);
 const PositiveIdSpec = positiveIdFilter(null);
-const WeightSpec = optional(
+const WeightSpec = filterSpec(
   codedAs("weight")(
     singleOr(
       v.pipe(NonNegativeIntSchema, v.maxValue(MAX_WEIGHT_G)),
@@ -155,6 +150,7 @@ const WeightSpec = optional(
       null,
     ),
   ),
+  null,
 );
 
 const PARAM_SPECS = {

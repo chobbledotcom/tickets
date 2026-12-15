@@ -19,7 +19,7 @@ import {
   SAT,
 } from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { runSqlStatements } from "#test-utils/db-helpers/stub-transaction.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 
 describeWithEnv(
   "blackbox > stock merge and upgrade safety",
@@ -180,9 +180,9 @@ describeWithEnv(
       await room.requireAccessory(a, b);
       await room.requireAccessory(b, c);
       await room.requireAccessory(c, d);
-      await runSqlStatements([
+      await runWrite(
         sql`UPDATE stock_item_accessories SET quantity_required = 9999`,
-      ]);
+      );
       expect(
         allocationConflict(
           await room.request(customer, parent, { include_kit: true }),
@@ -222,14 +222,18 @@ describeWithEnv(
       await linkItemListing(api, parent.id, daily.id, 1);
       await linkPoolListing(api, pool.id, daily.id, 1);
 
-      await runSqlStatements([
+      await runWrite(
         sql`UPDATE stock_item_accessories SET quantity_required = 10001
           WHERE parent_item_id = ${parent.id} AND accessory_item_id = ${acc.id}`,
+      );
+      await runWrite(
         sql`UPDATE stock_item_listings SET quantity_required = 10001
           WHERE stock_item_id = ${parent.id} AND listing_id = ${daily.id}`,
+      );
+      await runWrite(
         sql`UPDATE stock_pool_listings SET quantity_required = 10001
           WHERE pool_id = ${pool.id} AND listing_id = ${daily.id}`,
-      ]);
+      );
 
       // All read APIs and HTML pages succeed with 200 (no Valibot 500 on legacy rows).
       const linkCollections = [

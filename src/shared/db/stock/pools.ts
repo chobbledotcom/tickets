@@ -7,7 +7,7 @@
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { inQuery, notInQuery } from "#db/select/expression.ts";
+import { inQuery, notEqual, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
@@ -26,7 +26,6 @@ import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
-  attachPoolListingRefusalOrNull,
   groupItemsByPool,
   type PoolSupplyCounts,
   type PoolSupplyItem,
@@ -42,14 +41,13 @@ const linksTable = tables.stock_pool_listings;
 /** Transactional read, attach, update, and detach surface for `stock_pool_listings`. */
 export const poolListingLinks = listingLinkResource.stock_pool_listings({
   checkAttach: (_pool, alreadyAttached) =>
-    attachPoolListingRefusalOrNull({ alreadyAttached }),
+    alreadyAttached ? "listing_already_attached" : null,
   parentQuery: (id) => from(table).where({ id }).pick("id", "name"),
   parentTable: table,
 });
 
 export type StockPool = DecodedRowOf<"stock_pools">;
-export type { StockPoolFieldsInput };
-export type StockPoolListing = DecodedRowOf<"stock_pool_listings">;
+type StockPoolListing = DecodedRowOf<"stock_pool_listings">;
 
 const allRows = requestCachedTable(table, "id");
 
@@ -74,7 +72,9 @@ const POOL_SUPPLY_COLUMNS = [
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
   const [pools, items] = await readBatchPrimary([
     from(table).sortedBy("id").everyColumn(),
-    from(tables.stock_items).pick(...POOL_SUPPLY_COLUMNS),
+    from(tables.stock_items)
+      .where((item) => notEqual(item.poolId, null))
+      .pick(...POOL_SUPPLY_COLUMNS),
   ]);
   const byPool = groupItemsByPool(items);
   return pools.map((pool) => {

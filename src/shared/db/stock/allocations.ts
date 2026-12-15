@@ -53,16 +53,15 @@ const allocRecords = recordsOf(allocTable);
 
 export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
-export type AllocateStockInput =
-  AllocationCoreFields<AllocationCreateStatus> & {
-    readonly includeKit?: boolean | undefined;
-  } & (
-      | { readonly attendeeId: number; readonly idempotencyKey?: undefined }
-      | {
-          readonly attendeeId?: undefined;
-          readonly idempotencyKey?: string | undefined;
-        }
-    );
+type AllocateStockInput = AllocationCoreFields<AllocationCreateStatus> & {
+  readonly includeKit?: boolean | undefined;
+} & (
+    | { readonly attendeeId: number; readonly idempotencyKey?: undefined }
+    | {
+        readonly attendeeId?: undefined;
+        readonly idempotencyKey?: string | undefined;
+      }
+  );
 
 type AllocateStockSuccess = {
   readonly accessoryAllocations: readonly StockAllocation[];

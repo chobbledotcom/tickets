@@ -22,12 +22,12 @@ import {
 } from "#shared/validation/date-string.ts";
 
 /** Default forecast horizon in calendar days (Today + 13 days). */
-export const DEFAULT_FORECAST_DAYS = 14;
+const DEFAULT_FORECAST_DAYS = 14;
 
 /** Maximum allowed forecast horizon per request. */
-export const MAX_FORECAST_DAYS = 90;
+const MAX_FORECAST_DAYS = 90;
 
-export type ForecastRangeFailure =
+type ForecastRangeFailure =
   | "invalid_date"
   | "range_inverted"
   | "range_too_long";
@@ -35,27 +35,6 @@ export type ForecastRangeFailure =
 type ForecastRange = { readonly from: DateString; readonly to: DateString };
 
 const singleDateParam = paramSpec(SingleTextParamSchema, "");
-
-/** Check the inclusive limit before the loader builds the list of days. */
-export const parseForecastRange = (
-  fromRaw: string | null,
-  toRaw: string | null,
-  today: DateString,
-): Result<ForecastRange, ForecastRangeFailure> => {
-  const fromText = fromRaw?.trim() ?? "";
-  const toText = toRaw?.trim() ?? "";
-  const from = fromText === "" ? today : parseDateString(fromText);
-  if (from === null) return errorResult("invalid_date");
-  const to =
-    toText === ""
-      ? addDays(from, DEFAULT_FORECAST_DAYS - 1)
-      : parseDateString(toText);
-  if (to === null) return errorResult("invalid_date");
-  if (from > to) return errorResult("range_inverted");
-  return wholeDaysBetween(from, to) >= MAX_FORECAST_DAYS
-    ? errorResult("range_too_long")
-    : okResult({ from, to });
-};
 
 /** Parse `from` and `to` query parameters for the stock forecast, rejecting
  *  repeated values as an invalid date. */
@@ -65,9 +44,19 @@ export const parseForecastRangeParams = (
 ): Result<ForecastRange, ForecastRangeFailure> => {
   const fromParam = readParam(params, "from", singleDateParam);
   const toParam = readParam(params, "to", singleDateParam);
-  return fromParam.ok && toParam.ok
-    ? parseForecastRange(fromParam.value, toParam.value, today)
-    : errorResult("invalid_date");
+  if (!fromParam.ok || !toParam.ok) return errorResult("invalid_date");
+  const from =
+    fromParam.value === "" ? today : parseDateString(fromParam.value);
+  if (from === null) return errorResult("invalid_date");
+  const to =
+    toParam.value === ""
+      ? addDays(from, DEFAULT_FORECAST_DAYS - 1)
+      : parseDateString(toParam.value);
+  if (to === null) return errorResult("invalid_date");
+  if (from > to) return errorResult("range_inverted");
+  return wholeDaysBetween(from, to) >= MAX_FORECAST_DAYS
+    ? errorResult("range_too_long")
+    : okResult({ from, to });
 };
 
 /** Compute the upcoming weekend `(Saturday, Sunday)` preset from `today`. */

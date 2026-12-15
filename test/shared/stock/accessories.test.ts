@@ -10,7 +10,6 @@ import {
   attachableAccessoryChoices,
   type KitItemSummary,
   type KitLinkOptions,
-  kitOptionsFromWire,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
   UpdateAccessoryBodySchema,
@@ -271,17 +270,6 @@ describe("stock item kit accessory rules", () => {
         ),
       ),
     ).toEqual({ error: "quantity_invalid", ok: false });
-    expect(
-      kitOptionsFromWire({
-        packed_inside_parent: true,
-        quantity_required: 2,
-        required_in_kit: false,
-      }),
-    ).toEqual({
-      packedInsideParent: true,
-      quantityRequired: 2,
-      requiredInKit: false,
-    });
   });
 
   it("assigns every accessory failure an HTTP status", () => {

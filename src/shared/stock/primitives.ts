@@ -2,6 +2,7 @@
 /** The fixed words and limits of warehouse stock. */
 
 import * as v from "valibot";
+import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
@@ -180,10 +181,11 @@ export const listingLinkRowSchema = <const ParentKey extends string>(
     typeof PositiveWholeNumber
   >);
 
-/** Validate an HTML form payload against its API body schema and map the first
- *  failing field key through `errorByKey`. */
+/** Validate an HTML form payload against its snake_case API body schema,
+ *  convert parsed keys to camelCase, and map the first failing field key
+ *  through `errorByKey`. */
 export const parseFormWithSchema = <
-  Schema extends v.GenericSchema,
+  Schema extends v.GenericSchema<unknown, Record<string, unknown>>,
   MapErr extends string,
   FallbackErr extends string,
 >(
@@ -191,7 +193,7 @@ export const parseFormWithSchema = <
   raw: Record<string, unknown>,
   errorByKey: Readonly<Record<string, MapErr>>,
   fallbackError: FallbackErr,
-): Result<v.InferOutput<Schema>, MapErr | FallbackErr> => {
+): Result<CamelCased<v.InferOutput<Schema>>, MapErr | FallbackErr> => {
   const parsed = v.safeParse(schema, raw);
   if (!parsed.success) {
     const key = parsed.issues[0]?.path?.[0]?.key;
@@ -200,5 +202,5 @@ export const parseFormWithSchema = <
     );
     return errorResult(mapped ?? fallbackError);
   }
-  return okResult(parsed.output);
+  return okResult(camelCaseKeys(parsed.output));
 };

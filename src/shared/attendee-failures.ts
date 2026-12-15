@@ -26,15 +26,6 @@ export type AttendeeUpdateFailureReason = v.InferOutput<
   typeof AttendeeUpdateFailureReasonSchema
 >;
 
-/** Every attendee write failure understood by the shared message formatter. */
-export const AttendeeFailureReasonSchema = v.union([
-  AttendeeCreationFailureReasonSchema,
-  AttendeeUpdateFailureReasonSchema,
-]);
-export type AttendeeFailureReason = v.InferOutput<
-  typeof AttendeeFailureReasonSchema
->;
-
 type AttendeeFailureMessages = {
   fallback: string;
   generic: string;
@@ -51,7 +42,7 @@ const capacityMessage: FailureMessageBuilder = (messages, listingName) =>
 const fallbackMessage: FailureMessageBuilder = (messages) => messages.fallback;
 
 const FAILURE_MESSAGE_BUILDERS: Record<
-  AttendeeFailureReason,
+  AttendeeUpdateFailureReason,
   FailureMessageBuilder
 > = {
   answers_held: fallbackMessage,
@@ -63,7 +54,7 @@ const FAILURE_MESSAGE_BUILDERS: Record<
 };
 
 export type AttendeeFailureFormatter = (
-  reason: AttendeeFailureReason,
+  reason: AttendeeUpdateFailureReason,
   listingName?: string,
 ) => string;
 

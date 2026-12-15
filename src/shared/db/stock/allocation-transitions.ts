@@ -66,7 +66,7 @@ const allocRecords = recordsOf(allocTable);
 
 /** Scopes delivery-driver run-sheet transitions to their assigned agents and
  *  visible calendar date. */
-export type DeliveryTransitionScope = {
+type DeliveryTransitionScope = {
   readonly userId: number;
   readonly date: DateString;
 };
@@ -84,12 +84,12 @@ export type TransitionAllocationsInput = (
   readonly targets: readonly AllocationTransitionTarget[];
 };
 
-export type TransitionAllocationsSuccess = {
+type TransitionAllocationsSuccess = {
   readonly allocations: readonly StockAllocation[];
   readonly warnings: readonly StockAllocationWarning[];
 };
 
-export type TransitionAllocationsError = {
+type TransitionAllocationsError = {
   readonly code: StockAllocationFailure;
 };
 
@@ -212,9 +212,10 @@ const planItemSync = (
   ctx: ItemSyncContext,
 ): PlannedItemSync | null => {
   if (ctx.item.trackingMode === UNIT_TRACKING_MODE) {
-    const remainingReserved = ctx.remainingActive.filter(
-      (row) => row.status === "reserved",
-    ).length;
+    const remainingReserved =
+      event === "check_out"
+        ? 0
+        : ctx.remainingActive.filter((row) => row.status === "reserved").length;
     return planUnitSync(ctx.item, event, remainingReserved);
   }
   return event === "mark_lost" ? planBulkLossSync(ctx) : null;

@@ -9,14 +9,9 @@ import {
   STOCK_POOL_FIELDS,
 } from "#shared/stock/fields.ts";
 import {
-  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
-import {
-  STOCK_LOCATION_KINDS,
-  STOCK_LOCATION_RANK,
-} from "#shared/stock/primitives.ts";
 import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 
 export const STOCK_SYSTEM = {
@@ -27,10 +22,7 @@ export const STOCK_SYSTEM = {
     location: STOCK_LOCATION_FIELDS,
     pool: STOCK_POOL_FIELDS,
   },
-  locationKinds: STOCK_LOCATION_KINDS,
-  locationRank: STOCK_LOCATION_RANK,
   machines: {
-    allocation: STOCK_ALLOCATION_MACHINE,
     item: STOCK_ITEM_MACHINE,
     location: STOCK_LOCATION_MACHINE,
   },

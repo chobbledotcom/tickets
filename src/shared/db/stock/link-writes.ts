@@ -52,7 +52,7 @@ export const locationTreeQuery = () =>
   from(tables.stock_locations).sortedBy("id").pick("id", "parentId", "path");
 
 /** Record an attach, update, or detach link change in the activity log. */
-export const logItemLinkActivity = (
+const logItemLinkActivity = (
   tx: TxScope,
   itemName: string,
   verb: "attached" | "detached" | "updated",
@@ -183,7 +183,6 @@ const bindLinkTable = <
     ({ [childKey]: childId, [parentKey]: itemId }) as Matching<Node<Name>> &
       Matching<Node<Name, JoinSpec>>;
   return {
-    childKey,
     joined: (itemId: number, childId: number) =>
       from(table, joins).where(where(itemId, childId)),
     links,

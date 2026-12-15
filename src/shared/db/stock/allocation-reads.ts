@@ -27,7 +27,6 @@ import {
   allocationWindowSelect,
   bookingLineBaseSelect,
   customerBookingRows,
-  groupActiveAllocationsByItem,
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
 import { stockPoolsWhere } from "#db/stock/listing-links.ts";
@@ -51,6 +50,7 @@ import { sortedByString } from "#fp-strings";
 import {
   type BookingWindow,
   bookingWindowOf,
+  groupAllocationsByItem,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
@@ -268,7 +268,7 @@ export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
   readonly recommended: boolean;
 };
 
-export type BookingStockRequirement = StockResourceSummary & {
+type BookingStockRequirement = StockResourceSummary & {
   readonly required: number;
 };
 
@@ -363,7 +363,7 @@ export const loadAttendeeStockTabData = async (
   const allocsByLine = Map.groupBy(allocs, (alloc) => alloc.listingAttendeeId);
   const { items, active, checkedOut, kitParents, next } =
     await pickerAvailability(page, demand, filter, lineWindows);
-  const activeIntervalsByItem = groupActiveAllocationsByItem(active, timezone);
+  const activeIntervalsByItem = groupAllocationsByItem(active, timezone);
   type PickerItem = (typeof items)[number];
   const usableItems = sortedByString((item: PickerItem) => item.sku)(
     items.filter(isStockItemUsable),

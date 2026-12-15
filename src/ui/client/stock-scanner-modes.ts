@@ -127,7 +127,6 @@ const handlePutawayScan = locationFirstMode({
       ctx,
       {
         ...itemCommandOf(data.item),
-        allowOverload: false,
         includeAccessories: ctx.includeAccessoriesEl.checked,
         locationId: target.id,
         locationPath: target.path,

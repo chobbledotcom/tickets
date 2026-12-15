@@ -1,10 +1,14 @@
 import {
+  among,
   type Counted,
+  equal,
   inStatement,
+  literal,
   orZero,
   sum,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 
@@ -24,14 +28,23 @@ type CheckedOutQuantityRow = {
   readonly stockItemId: number;
 };
 
+/** Matches checked-out allocations with a SQL literal so SQLite can use
+ *  `idx_stock_allocations_active`. */
+const checkedOutAllocation = (alloc: Node<"stock_allocations">) =>
+  equal(alloc.status, literal("checked_out"));
+
 /** A reservation does not take stock out of a location. */
 export const checkedOutQuantitiesQuery = (
-  itemIds?: SqlStatement,
+  itemIds?: SqlStatement | readonly number[],
 ): RowsStatement<CheckedOutQuantityRow> =>
   from(tables.stock_allocations)
-    .where({ status: "checked_out" })
-    .where(
-      (row) => itemIds === undefined || inStatement(row.stockItemId, itemIds),
+    .where(checkedOutAllocation)
+    .where((row) =>
+      itemIds === undefined
+        ? true
+        : "sql" in itemIds
+          ? inStatement(row.stockItemId, itemIds)
+          : among(row.stockItemId, itemIds),
     )
     .groupBy((alloc) => [alloc.stockItemId])
     .select((alloc) => ({

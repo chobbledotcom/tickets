@@ -100,15 +100,19 @@ const onHandMeasureItemsQuery = () =>
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);
 
-/** The four reads that `locationCapacities` takes: the locations, the items
- *  on hand, the packed kit links, and physically checked-out quantities. */
-export const capacityReads = () =>
+/** The three non-location reads that `locationCapacities` takes: items on hand,
+ *  packed kit links, and physically checked-out quantities. */
+export const capacityItemReads = () =>
   [
-    locationCapacityQuery(),
     onHandMeasureItemsQuery(),
     packedKitLinksQuery(),
     checkedOutQuantitiesQuery(),
   ] as const;
+
+/** The four reads that `locationCapacities` takes: the locations, the items
+ *  on hand, the packed kit links, and physically checked-out quantities. */
+export const capacityReads = () =>
+  [locationCapacityQuery(), ...capacityItemReads()] as const;
 
 /** Compute live subtree capacities for all warehouse locations in one batch.
  *  `read` names where the batch runs: a replica, the primary, or an open
@@ -127,7 +131,7 @@ export const getLocationCapacityMap = async (
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =
-  (primary = false) =>
+  (primary: boolean) =>
   async (rows: readonly { readonly id: number }[]): Promise<HydratedRows> => {
     if (rows.length === 0) return new Map();
     const capacities = await getLocationCapacityMap(
@@ -231,7 +235,7 @@ const locationFilterSet = (
     : new Set();
 };
 
-export type FilteredStockItemsResult<Item> = {
+type FilteredStockItemsResult<Item> = {
   readonly attributeCatalog: readonly AttributeFilterGroup[];
   readonly attributeFilters: AttributeFilterGroup[];
   readonly items: Item[];
@@ -310,7 +314,7 @@ const loadFilterInputs = async <Item>(
     ? ([...base, checkedOutQuantitiesQuery()] as const)
     : base;
   const [kitLinks, sqlItems, locations, checkedOut = []] = options.needKits
-    ? await readBatch([allKitLinksQuery(), ...reads])
+    ? await readBatch([packedKitLinksQuery(), ...reads])
     : ([EMPTY_FILTER_META.kitLinks, ...(await readBatch(reads))] as const);
   return {
     ...EMPTY_FILTER_META,

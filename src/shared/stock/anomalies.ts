@@ -55,7 +55,7 @@ const inSameComponent = (
 ) => requiredMapValue(components, left) === requiredMapValue(components, right);
 
 /** The stored location fields that tree integrity checks read. */
-export type LocationTreeCheckRow = Omit<TreeLocation, "status">;
+type LocationTreeCheckRow = Omit<TreeLocation, "status">;
 
 /** Location ids whose `parent_id` is missing, cycles, breaks rank order, or
  *  disagrees with the stored `path`. */
@@ -82,7 +82,7 @@ export const invalidStockLocationParentIds = (
 };
 
 /** Pure rule metadata for a bounded graph anomaly check. */
-export type BoundedGraphRule<Row> = {
+type BoundedGraphRule<Row> = {
   readonly check: SchemaScanReport["incomplete"][number];
   readonly findAnomalies: (
     rows: readonly Row[],

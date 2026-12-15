@@ -421,16 +421,20 @@ export const allocationReplayMatches = (
 export type AllocationDateRow = StockBookingDates &
   Pick<AllocationCoreFields, "quantity" | "status" | "stockItemId">;
 
+/** Attach each row's effective half-open calendar window in `timezone`. */
+export const withBookingWindows = <Row extends StockBookingDates>(
+  rows: readonly Row[],
+  timezone: string,
+): readonly (Row & { readonly window: BookingWindow })[] =>
+  rows.map((row) => ({ ...row, window: bookingWindowOf(row, timezone) }));
+
 /** Group active allocation rows with booking dates by `stockItemId` and attach
  *  each row's effective half-open calendar window in `timezone`. */
 export const groupAllocationsByItem = <Row extends AllocationDateRow>(
   rows: readonly Row[],
   timezone: string,
 ): ReadonlyMap<number, readonly (Row & { readonly window: BookingWindow })[]> =>
-  Map.groupBy(
-    rows.map((row) => ({ ...row, window: bookingWindowOf(row, timezone) })),
-    (row) => row.stockItemId,
-  );
+  Map.groupBy(withBookingWindows(rows, timezone), (row) => row.stockItemId);
 
 /** Compact comma-separated SKU list for the delivery run sheet. */
 export const formatRunSheetStockSkus = (

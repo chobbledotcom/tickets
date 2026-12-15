@@ -82,7 +82,7 @@ export const linkedListingsLinkTable = <
   );
 
 /** Build a detach POST URL for an item-listing or pool-listing link row. */
-export const listingDetachAction =
+const listingDetachAction =
   <Row extends { readonly listingId: number }>(
     route: "stockItemListingDetach" | "stockPoolListingDetach",
     parentIdOf: (row: Row) => number,

@@ -113,6 +113,10 @@ export const installPublicKey = async (publicKey: string): Promise<void> => {
 
 const ownerKeyPair = once(generateKeyPair);
 
+/** Return the cached model owner private key without rewriting settings. */
+export const modelOwnerPrivateKey = async (): Promise<string> =>
+  (await ownerKeyPair()).privateKey;
+
 /** Install the cached model owner public key and return its private key. */
 export const installModelOwnerKey = async (): Promise<string> => {
   const { privateKey, publicKey } = await ownerKeyPair();

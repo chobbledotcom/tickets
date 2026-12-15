@@ -58,7 +58,7 @@ type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
  *   `GET /api/admin/warehouse/inspect` by stock-scanner-modes.ts
  */
 export type AuditWireItem = InspectWireLocation["expected_items"][number];
-export type StockWording = ReturnType<typeof stockScannerWording>;
+type StockWording = ReturnType<typeof stockScannerWording>;
 
 const el = <Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,

@@ -5,10 +5,9 @@
 
 import * as v from "valibot";
 import { groupToMap, sortedNumbers } from "#fp";
-import { camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
-import { okResult, type Result } from "#shared/result.ts";
+import type { Result } from "#shared/result.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -86,25 +85,6 @@ export const UpdateAccessoryBodySchema = v.object({
   required_in_kit: v.optional(v.boolean()),
 });
 
-/** Map wire-named kit link options (complete or sparse) to camelCase. */
-export const kitOptionsFromWire = <
-  Body extends {
-    readonly packed_inside_parent?: boolean | undefined;
-    readonly quantity_required?: number | undefined;
-    readonly required_in_kit?: boolean | undefined;
-  },
->(
-  body: Body,
-): {
-  readonly packedInsideParent: Body["packed_inside_parent"];
-  readonly quantityRequired: Body["quantity_required"];
-  readonly requiredInKit: Body["required_in_kit"];
-} => ({
-  packedInsideParent: body.packed_inside_parent,
-  quantityRequired: body.quantity_required,
-  requiredInKit: body.required_in_kit,
-});
-
 /** Read and validate the HTML Attach accessory form against the API body
  *  schema so both doors apply the same whole-number and default rules. */
 export const readAttachAccessoryForm = (
@@ -112,8 +92,8 @@ export const readAttachAccessoryForm = (
 ): Result<
   KitLinkOptions & { readonly accessoryItemId: number },
   "accessory_missing" | "quantity_invalid"
-> => {
-  const parsed = parseFormWithSchema(
+> =>
+  parseFormWithSchema(
     AttachAccessoryBodySchema,
     {
       accessory_item_id: parseSignedInt(form.getString("accessoryItemId")),
@@ -124,8 +104,6 @@ export const readAttachAccessoryForm = (
     { quantity_required: "quantity_invalid" },
     "accessory_missing",
   );
-  return parsed.ok ? okResult(camelCaseKeys(parsed.value)) : parsed;
-};
 
 const reachableKitIds = (
   edges: readonly KitEdge[],

@@ -46,7 +46,7 @@ import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 
 /** Wire shape of one measured aggregate total. */
-export const MeasuredTotalSchema = v.object({
+const MeasuredTotalSchema = v.object({
   measured_items: NonNegativeWholeNumber,
   total: NonNegativeWholeNumber,
   unmeasured_items: NonNegativeWholeNumber,
@@ -64,7 +64,7 @@ const SpatialTotalSchema = v.object({
 
 /** Wire shape of one location capacity dimension (weight or volume). `used`
  *  is a lower bound when `unmeasured_items` is above zero. */
-export const CapacityDimensionSchema = v.object({
+const CapacityDimensionSchema = v.object({
   max: v.nullable(NonNegativeWholeNumber),
   measured_items: NonNegativeWholeNumber,
   overloaded: v.boolean(),
@@ -107,7 +107,7 @@ const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
   stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
 
 /** Wire shape of one required accessory blocking a kit from being ready. */
-export const KitBlockerSchema = stockItemRefSchema({
+const KitBlockerSchema = stockItemRefSchema({
   available_quantity: NonNegativeWholeNumber,
   item_id: PositiveWholeNumber,
   reason: KitBlockerReasonSchema,
@@ -117,7 +117,7 @@ export const KitBlockerSchema = stockItemRefSchema({
 
 /** Wire shape of one item's kit readiness state. `reserved_count` counts the
  *  required accessories with the reserved status under either setting. */
-export const KitReadinessSchema = v.object({
+const KitReadinessSchema = v.object({
   blocking: v.array(KitBlockerSchema),
   kind: KitReadinessKindSchema,
   optional_count: NonNegativeWholeNumber,
@@ -250,7 +250,7 @@ export type MoveStockItemCommand = v.InferOutput<
 >;
 
 /** One overloaded location reported by a `409 location_overloaded` move refusal. */
-export const StockLocationOverloadSchema = v.object({
+const StockLocationOverloadSchema = v.object({
   location_id: PositiveWholeNumber,
   location_path: v.string(),
   max_volume_cm3: v.nullable(NonNegativeWholeNumber),
@@ -272,7 +272,7 @@ export const StockLocationOverloadConflictSchema = v.object({
 
 /* jscpd:ignore-start -- static data, not code */
 /** One accessory moved atomically alongside its parent item. */
-export const MovedAccessoryWireSchema = stockItemIdRefSchema({
+const MovedAccessoryWireSchema = stockItemIdRefSchema({
   revision: RevisionSchema,
 });
 export type MovedAccessory = CamelCasedDeep<
@@ -280,7 +280,7 @@ export type MovedAccessory = CamelCasedDeep<
 >;
 
 /** One reachable accessory that stayed behind during a parent move. */
-export const SkippedAccessoryWireSchema = stockItemIdRefSchema({
+const SkippedAccessoryWireSchema = stockItemIdRefSchema({
   reason: SkippedAccessoryReasonSchema,
 });
 export type SkippedAccessory = CamelCasedDeep<
@@ -288,7 +288,7 @@ export type SkippedAccessory = CamelCasedDeep<
 >;
 
 /** One stock item snapshot compared in a warehouse bin audit. */
-export const AuditItemWireSchema = stockItemIdRefSchema({
+const AuditItemWireSchema = stockItemIdRefSchema({
   location_id: PositiveWholeNumber,
   location_path: v.string(),
   quantity: NonNegativeWholeNumber,
@@ -299,7 +299,7 @@ export type AuditItemSummary = CamelCasedDeep<
   v.InferOutput<typeof AuditItemWireSchema>
 >;
 
-export const InspectAccessoryWireSchema = stockItemRefSchema({
+const InspectAccessoryWireSchema = stockItemRefSchema({
   accessory_item_id: PositiveWholeNumber,
   location_path: v.string(),
   packed_inside_parent: v.boolean(),
@@ -311,7 +311,7 @@ export type InspectedAccessory = CamelCasedDeep<
   v.InferOutput<typeof InspectAccessoryWireSchema>
 >;
 
-export const InspectAttributeWireSchema = v.object({
+const InspectAttributeWireSchema = v.object({
   attribute_name: v.string(),
   option_text: v.string(),
 });
@@ -326,7 +326,7 @@ const LOCATION_REF_FIELDS = {
   status: StockLocationStatusSchema,
 };
 
-export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
+const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 
 /** What a move response holds beside the item and the replay flag. */
 export const MOVE_RESPONSE_FIELDS = {

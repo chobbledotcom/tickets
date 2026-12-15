@@ -24,7 +24,7 @@ import { isStockItemUsable } from "#shared/stock/machines.ts";
 import { groupItemsByPool } from "#shared/stock/pools.ts";
 
 export const StockResourceKindSchema = v.picklist(["item", "pool"]);
-export type StockResourceKind = v.InferOutput<typeof StockResourceKindSchema>;
+type StockResourceKind = v.InferOutput<typeof StockResourceKindSchema>;
 
 export type StockResourceSummary = {
   readonly allocated: number;
@@ -41,12 +41,12 @@ export const resourceKey = (
   id: number,
 ): StockResourceKey => `${kind}:${id}`;
 
-export type StockResourceAmount = {
+type StockResourceAmount = {
   readonly key: StockResourceKey;
   readonly quantity: number;
 };
 
-export type CreditableAllocation = {
+type CreditableAllocation = {
   readonly itemId: number;
   readonly poolId: number | null;
   readonly quantity: number;
@@ -56,11 +56,11 @@ export type DemandItem = StockItemCoreFields & {
   readonly poolId: number | null;
 };
 
-export type DemandLink<Key extends string> = Readonly<
+type DemandLink<Key extends string> = Readonly<
   { listingId: number; quantityRequired: number } & Record<Key, number>
 >;
 
-export const totalByResource = sumByKey(
+const totalByResource = sumByKey(
   (row: StockResourceAmount) => row.key,
   (row) => row.quantity,
 );
@@ -139,7 +139,7 @@ export const creditBookingAllocations = (
 ): ReadonlyMap<StockResourceKey, number> =>
   creditsToResourceMap(creditBookingAllocationsByItem(...args));
 
-export type PhysicalSupplyInput = {
+type PhysicalSupplyInput = {
   readonly allocatedDirectByItem: ReadonlyMap<number, number>;
   readonly allocatedPoolByItem: ReadonlyMap<number, number>;
   readonly demandedKeys: ReadonlySet<StockResourceKey>;

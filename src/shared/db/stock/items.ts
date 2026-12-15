@@ -19,7 +19,6 @@ import {
 } from "#db/stock/accessories.ts";
 import {
   activeAllocationsWithWindowsQuery,
-  itemActiveAllocationRowsQuery,
   itemAllocationFactsFromRows,
   itemAllocationStatusesQuery,
 } from "#db/stock/allocation-guards.ts";
@@ -33,6 +32,7 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import { stockPoolChoicesQuery } from "#db/stock/listing-links.ts";
+import { checkedOutQuantitiesQuery } from "#db/stock/on-hand.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -57,7 +57,6 @@ import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
@@ -114,17 +113,15 @@ export type StockItemChoices = {
 export const stockItemChoices = async (
   id?: number,
 ): Promise<StockItemChoices> => {
-  const [locations, pools, active] = await readBatchPrimary([
+  const [locations, pools, checkedOutRows] = await readBatchPrimary([
     locationChoicesQuery(),
     stockPoolChoicesQuery(),
     ...(id === undefined
       ? ([] as const)
-      : ([
-          itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
-        ] as const)),
+      : ([checkedOutQuantitiesQuery([id])] as const)),
   ]);
   return {
-    checkedOut: checkedOutQuantityOf(active ?? []),
+    checkedOut: Number(checkedOutRows?.[0]?.quantity ?? 0),
     locations: inTreeOrder(locations),
     pools,
   };
@@ -209,7 +206,7 @@ const savedFacts = async (
       ...poolProbe,
     ]);
   return finish(locations, poolRows, {
-    ...itemAllocationFactsFromRows(activeRows, id, settingsRead.timezone),
+    ...itemAllocationFactsFromRows(activeRows, settingsRead.timezone),
     hasMultiUnitAccessoryLink: multiAcc.length > 0,
     hasMultiUnitListingLink: multiList.length > 0,
   });
@@ -289,10 +286,7 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Look up an existing movement row by client idempotency key on an open tx. */
-export const findMovementByIdempotencyKey = (
-  tx: TxScope,
-  idempotencyKey: string,
-) =>
+const findMovementByIdempotencyKey = (tx: TxScope, idempotencyKey: string) =>
   firstRowOn(
     tx,
     from(tables.stock_movements)
@@ -322,7 +316,7 @@ export const replayStockItemByKeyOn = async (
   if (prior.stockItemId !== id || !matches(prior)) {
     return errorResult("idempotency_conflict");
   }
-  const current = await readCheckedRowOn(table)(tx, id);
+  const current = await readStockItemOn(tx, id);
   return okResult(await stockSnapshotOn(tx, "stock_item", current));
 };
 

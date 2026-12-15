@@ -20,7 +20,7 @@ export type Fields = Record<string, string | null>;
 
 /** What one JSON request gave back. The body is parsed JSON, or null when the
  * site answered with no body. */
-export type JsonAnswer = { body: unknown; status: number };
+type JsonAnswer = { body: unknown; status: number };
 
 export interface SiteClient {
   /** Read the CSRF token from a form on the page at `path`. */

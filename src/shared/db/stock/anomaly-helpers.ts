@@ -15,7 +15,7 @@ import type {
   SchemaAnomalyKey,
 } from "#shared/schema-atlas/types.ts";
 
-export type IdStatusRow = { readonly id: number; readonly status: string };
+type IdStatusRow = { readonly id: number; readonly status: string };
 
 export const STOCK_SCAN_BUDGET = 10_000;
 
@@ -29,7 +29,7 @@ export const missingIn = (
   id: Expr<number | null>,
 ): Expr<boolean> => not(fromWhereEqual(table, (row) => row.id)(id).exists());
 
-export type StockTableSpec = {
+type StockTableSpec = {
   readonly key: SchemaAnomalyKey;
   readonly prefix: "stock_allocation" | "stock_item" | "stock_location";
   readonly query: (limit: number) => RowsStatement<IdStatusRow>;

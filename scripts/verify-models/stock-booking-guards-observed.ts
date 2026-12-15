@@ -32,7 +32,7 @@ import {
   transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
 import { observeLinkTrail } from "#scripts/verify-models/stock-link-model.ts";
-import { installModelOwnerKey } from "#scripts/verify-models/subscriptions/environment.ts";
+import { modelOwnerPrivateKey } from "#scripts/verify-models/subscriptions/environment.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -46,7 +46,7 @@ import {
   requireSuccess,
 } from "#shared/result.ts";
 
-export type GuardAction =
+type GuardAction =
   | "reserveA1"
   | "checkoutA1"
   | "returnA1"
@@ -81,7 +81,7 @@ const GUARD_LISTING = {
 } as const;
 
 const prepare = async () => {
-  const privateKey = await installModelOwnerKey();
+  const privateKey = await modelOwnerPrivateKey();
   const { listingId, unitId } = await seedDailyStockRoom({
     ...GUARD_LISTING,
     durationDays: 1,
@@ -136,13 +136,8 @@ const stored = async (fixture: GuardFixture) => {
     from(tables.attendees).where({ id: fixture.a1.attendeeId }).pick("id"),
     from(tables.listing_attendees)
       .where({ attendeeId: fixture.a1.attendeeId })
-      .pick("endAt", "id", "quantity", "startAt"),
-    from(tables.stock_allocations).pick(
-      "id",
-      "listingAttendeeId",
-      "revision",
-      "status",
-    ),
+      .pick("endAt", "quantity", "startAt"),
+    from(tables.stock_allocations).pick("id", "revision", "status"),
     from(tables.listings).where({ id: fixture.listingId }).pick("durationDays"),
   ]);
   const ownerRows = await queryAllPrimary<{

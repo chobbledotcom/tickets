@@ -39,7 +39,7 @@ const quantityRequiredColumn: TableColumn<{
   String(row.quantityRequired),
 );
 
-export const stockIdentityColumns = <
+const stockIdentityColumns = <
   Row extends Pick<StockMemberSummary, "name" | "sku">,
 >(
   idOf: (row: Row) => number,

@@ -76,7 +76,7 @@ export const StockLabelPanel = ({
     ["stock.labels.compact_code", stockCompactScanCode(kind, scanToken)],
   ];
   return (
-    <article class="stock-label-panel">
+    <article>
       <div class="stock-label-preview">
         <Raw html={generateQrSvg(scanUrl)} />
       </div>

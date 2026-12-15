@@ -141,10 +141,18 @@ export const stockItemOverviewData = async (
   privateKey: CryptoKey,
 ): Promise<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
-  const choiceReads = canAttach
-    ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
-    : ([] as const);
+  const baseReads = [
+    ...itemKitReads(item.id, canAttach),
+    itemListingLinks.withNames(item.id),
+    itemMovementsQuery(item.id),
+    itemAllocationStatusesQuery(item.id),
+    itemAllocationsQuery(item.id),
+    ...(canAttach
+      ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
+      : ([] as const)),
+  ] as const;
   const [
+    poolRows,
     items,
     links,
     locations,
@@ -153,20 +161,20 @@ export const stockItemOverviewData = async (
     movements,
     activeAllocRows,
     recentAllocs,
-    poolRows,
     listings,
     choices,
-  ] = await readBatchPrimary([
-    ...itemKitReads(item.id, canAttach),
-    itemListingLinks.withNames(item.id),
-    itemMovementsQuery(item.id),
-    itemAllocationStatusesQuery(item.id),
-    itemAllocationsQuery(item.id),
-    from(tables.stock_pools)
-      .where({ id: item.poolId ?? -1 })
-      .pick("id", "name"),
-    ...choiceReads,
-  ]);
+  ] =
+    item.poolId === null
+      ? ([
+          [] as readonly LinkOptionChoice[],
+          ...(await readBatchPrimary(baseReads)),
+        ] as const)
+      : await readBatchPrimary([
+          from(tables.stock_pools)
+            .where({ id: item.poolId })
+            .pick("id", "name"),
+          ...baseReads,
+        ]);
   const { itemById, kitRollup, outByItem } = assembleItemKit(
     item.id,
     items,

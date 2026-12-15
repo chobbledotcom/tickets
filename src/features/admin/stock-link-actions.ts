@@ -37,14 +37,11 @@ const LINK_FORM_ERRORS = {
   quantity_invalid: "stock.kit.quantity_invalid",
 } as const;
 
-export type LinkFormError = keyof typeof LINK_FORM_ERRORS;
+type LinkFormError = keyof typeof LINK_FORM_ERRORS;
 
-export const readListingLinkForm = readLinkTargetForm(
-  "listingId",
-  "listing_missing",
-);
+const readListingLinkForm = readLinkTargetForm("listingId", "listing_missing");
 
-export const itemLinkActionResponse = <Failure extends string>(
+const itemLinkActionResponse = <Failure extends string>(
   refusals: RefusalWords<Failure>,
   returnPath: string,
   successKey: string,
@@ -61,7 +58,7 @@ type LinkAttachSpec<Input, Failure extends string> = {
 
 /** Parse an HTML link attach form, run the write, and answer with a flash
  *  redirect or refusal page back to `returnPath`. */
-export const runLinkAttachForm = async <Input, Failure extends string>(
+const runLinkAttachForm = async <Input, Failure extends string>(
   spec: LinkAttachSpec<Input, Failure> & {
     readonly attach: (input: Input) => Promise<Result<unknown, Failure>>;
     readonly form: FormParams;

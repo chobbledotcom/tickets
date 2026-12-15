@@ -23,7 +23,7 @@ import {
   wireStockAllocationTransition,
   wireStockForecast,
 } from "#shared/admin-api-stock-allocations.ts";
-import type { SnakeWord } from "#shared/column-names.ts";
+import { camelCaseKeys, type SnakeWord } from "#shared/column-names.ts";
 import { apiFaultText } from "#shared/param-faults.ts";
 import {
   formatAllocateError,
@@ -40,7 +40,6 @@ import {
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiRefusalResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import { allocationCreateFromWire } from "#shared/stock/allocation-wire.ts";
 import type { AllocateStockError } from "#shared/stock/allocations.ts";
 import { readStockFilters } from "#shared/stock/filter-parse.ts";
 
@@ -103,9 +102,7 @@ const handleCreateAllocation: RouteHandlerFn = (request) =>
     answerParsed(
       parseApiBody(stockAllocationApi.createBodySchema, body),
       async (value) => {
-        const result = await allocateStockToBooking(
-          allocationCreateFromWire(value),
-        );
+        const result = await allocateStockToBooking(camelCaseKeys(value));
         if (!result.ok) return allocationCreateErrorResponse(result.error);
         return jsonResponse(
           wireStockAllocationCreate(result.value),
@@ -160,7 +157,7 @@ export const stockAllocationApiRoutes = gatedByFeature(stockAllocationApi, {
 export const handleWarehouseForecast = jsonReadRoute(
   "stockForecast",
   (request) =>
-    respondStockForecast(request, {
+    respondStockForecast(new URL(request.url).searchParams, {
       onError: (loaded) => apiErrorResponse(loaded.error),
       onOk: (loaded) =>
         jsonResponse(

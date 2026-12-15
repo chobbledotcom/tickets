@@ -21,7 +21,7 @@ export type StockPoolSaveFailure = "name_taken" | "notFound";
 /** Why a stock pool delete writes nothing. */
 export type StockPoolDeleteFailure = "notFound" | "pool_in_use";
 
-export type StockPoolFailure = StockPoolSaveFailure | StockPoolDeleteFailure;
+type StockPoolFailure = StockPoolSaveFailure | StockPoolDeleteFailure;
 
 /* jscpd:ignore-start -- static data, not code */
 /** HTTP status for each stock pool write refusal. */
@@ -41,10 +41,6 @@ export const STOCK_POOL_LISTING_FAILURE_STATUS = {
 } as const;
 /* jscpd:ignore-end */
 
-/** Why a stock pool listing link command writes nothing. */
-export type StockPoolListingFailure =
-  keyof typeof STOCK_POOL_LISTING_FAILURE_STATUS;
-
 /** One stock pool row as the admin API returns it. */
 export const StockPoolRowSchema = v.object({
   id: PositiveWholeNumber,
@@ -54,12 +50,6 @@ export type StockPoolRow = v.InferOutput<typeof StockPoolRowSchema>;
 
 /** One pool-to-listing link as the admin API returns it. */
 export const StockPoolListingRowSchema = listingLinkRowSchema("pool_id");
-
-/** Why linking `listing` to `pool` is refused, or null when permitted. */
-export const attachPoolListingRefusalOrNull = (facts: {
-  readonly alreadyAttached: boolean;
-}): StockPoolListingFailure | null =>
-  facts.alreadyAttached ? "listing_already_attached" : null;
 
 /** The null group holds standalone items. */
 export const groupItemsByPool = <

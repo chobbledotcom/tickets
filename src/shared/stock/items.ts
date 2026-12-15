@@ -31,7 +31,7 @@ import {
 } from "#shared/stock/status-machine.ts";
 
 /** Why the rules refuse a save. */
-export type StockItemRuleFailure =
+type StockItemRuleFailure =
   | "accessory_quantity_unit"
   | "has_active_allocations"
   | "listing_quantity_unit"
@@ -242,7 +242,7 @@ export const allowedItemEventsWithAllocations = (
 
 /** The values of a save that have a default. A JSON create can leave each
  *  one out. */
-export type StockItemDefaulted = {
+type StockItemDefaulted = {
   readonly itemKind?: string | undefined;
   readonly quantity?: number | undefined;
   readonly trackingMode?: string | undefined;

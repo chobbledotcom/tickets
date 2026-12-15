@@ -15,30 +15,32 @@ export const WritableOnly = ({
 
 type WritableLinkProps = {
   children: Child;
-  class?: string;
   href: string;
 };
 
 export const WritableLink = ({
   children,
-  class: className,
   href,
 }: WritableLinkProps): JSX.Element => (
-  <SpanOrLink asSpan={isReadOnly()} class={className} href={href}>
+  <SpanOrLink asSpan={isReadOnly()} href={href}>
     {children}
   </SpanOrLink>
 );
 
-export const WritableParagraphLink = (
-  props: WritableLinkProps,
-): JSX.Element => (
+export const WritableParagraphLink = ({
+  children,
+  class: className,
+  href,
+}: WritableLinkProps & { class?: string }): JSX.Element => (
   <WritableOnly>
     <p>
-      <WritableLink {...props} />
+      <a class={className} href={href}>
+        {children}
+      </a>
     </p>
   </WritableOnly>
 );
 
-export const WritableDangerLink = (
-  props: Omit<WritableLinkProps, "class">,
-): JSX.Element => <WritableParagraphLink {...props} class="danger" />;
+export const WritableDangerLink = (props: WritableLinkProps): JSX.Element => (
+  <WritableParagraphLink {...props} class="danger" />
+);

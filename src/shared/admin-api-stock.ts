@@ -66,7 +66,7 @@ export const StockImageRowSchema = v.object({
 });
 
 /** One newly created stock note as the admin API answers with it. */
-export const StockNoteCreatedRowSchema = v.object({
+const StockNoteCreatedRowSchema = v.object({
   id: PositiveWholeNumber,
   note: v.string(),
 });
@@ -275,16 +275,12 @@ const itemResource = stockResource({
 
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
-export const StockItemRowSchema = itemResource.row;
+const StockItemRowSchema = itemResource.row;
 /** Response envelope for `POST /api/admin/stock-items/:itemId/move`. */
 export const StockItemMoveResponseSchema = itemWriteResponseSchema(
   StockItemRowSchema,
   MOVE_RESPONSE_FIELDS,
 );
-
-/** Response envelope for `POST /api/admin/stock-items/:itemId/transition`. */
-export const StockItemTransitionResponseSchema =
-  itemResource.api.custom.transition.responseSchema;
 
 /** Response envelope for `GET /api/admin/warehouse/inspect`. */
 export const WarehouseInspectResponseSchema = inspectResponseSchema(

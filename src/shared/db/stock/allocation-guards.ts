@@ -13,6 +13,7 @@ import { readBatchOn } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import {
   among,
+  amongConstants,
   and,
   atLeast,
   type Condition,
@@ -41,6 +42,7 @@ import {
   groupAllocationsByItem,
   peakOverlappingQuantity,
   type StockBookingDates,
+  withBookingWindows,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import { listingEditShiftsBookingDates } from "#shared/stock/listing-schedule.ts";
@@ -84,8 +86,9 @@ export const allocationWindowSelect = (
   id: alloc.id,
 });
 
+/** Uses SQL literals for `status` so SQLite matches `idx_stock_allocations_active`. */
 export const activeAllocation = (alloc: Node<"stock_allocations">) =>
-  among(alloc.status, ACTIVE_ALLOCATION_STATUSES);
+  amongConstants(alloc.status, ACTIVE_ALLOCATION_STATUSES);
 
 export const activeAllocationRowsQuery = () =>
   from(tables.stock_allocations).where(activeAllocation);
@@ -115,15 +118,15 @@ export const dailyBookingOverlapsRange = (
     ),
   );
 
-/** Query active allocations with their booking window date columns, optionally
- *  scoped to `itemIds` and/or daily booking date `bounds`. */
+/** Query active allocations with their booking window date columns, scoped to
+ *  `itemIds` and optionally daily booking date `bounds`. */
 export const activeAllocationsWithWindowsQuery = (
-  itemIds?: readonly number[],
+  itemIds: readonly number[],
   bounds?: BookingDateBounds,
 ) =>
   from(tables.stock_allocations, { listingAttendee: { listing: {} } })
     .where((alloc): readonly Condition[] => [
-      itemIds === undefined || among(alloc.stockItemId, itemIds),
+      among(alloc.stockItemId, itemIds),
       bounds === undefined ||
         or(
           equal(alloc.listingAttendee.startAt, null),
@@ -163,21 +166,12 @@ export const customerBookingFields = (
   line: Parameters<typeof bookingLineBaseSelect>[0],
 ) => ({ ...bookingLineBaseSelect(line), attendeeId: line.attendeeId });
 
-/** Resolve booking date windows onto active allocation rows and group by item. */
-export const groupActiveAllocationsByItem = (
-  rows: readonly ActiveAllocationWindowRow[],
-  timezone: string,
-): ReadonlyMap<number, readonly ActiveAllocationWithWindow[]> =>
-  groupAllocationsByItem(rows, timezone);
-
 /** An edit must cover both the peak demand and all units out now. */
 export const itemAllocationFactsFromRows = (
   rows: readonly ActiveAllocationWindowRow[],
-  stockItemId: number,
   timezone: string,
 ) => {
-  const active =
-    groupActiveAllocationsByItem(rows, timezone).get(stockItemId) ?? [];
+  const active = withBookingWindows(rows, timezone);
   const peak = peakOverlappingQuantity(active, null).peak;
   const checkedOutQuantity = checkedOutQuantityOf(active);
   return {
@@ -242,7 +236,7 @@ export const listingActiveAllocationsProbe = (
 
 /** Probe whether a listing currently has any active stock allocation on its
  *  bookings inside `tx` (guards listing delete and schedule edits). */
-export const listingHasActiveAllocationsOn = async (
+const listingHasActiveAllocationsOn = async (
   tx: TxScope,
   listingId: number,
 ): Promise<boolean> => {
@@ -340,7 +334,7 @@ export const readAllocationLiveStateOn = async (
     activeAllocationsWithWindowsQuery(itemIds),
   ]);
   return {
-    activeByItem: groupActiveAllocationsByItem(activeRows, timezone),
+    activeByItem: groupAllocationsByItem(activeRows, timezone),
     itemsById: byId(itemRows),
   };
 };

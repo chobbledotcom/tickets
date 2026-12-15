@@ -340,12 +340,11 @@ export const jsonReadRoute =
     run: (
       request: Request,
       session: AuthSession,
-      params: RouteParams,
     ) => Response | Promise<Response>,
   ): RouteHandlerFn =>
-  (request, params) =>
+  (request) =>
     withAuth(
       request,
       { allowApiKey: true, body: "json", roles: jsonAudienceFor(destination) },
-      (session) => run(request, session, params),
+      (session) => run(request, session),
     );

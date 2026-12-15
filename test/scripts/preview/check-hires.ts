@@ -1,13 +1,12 @@
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { type App, inProcess } from "#test/blackbox/driver.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import {
   allocations,
+  readForecast,
   SHEET,
-  wireAnswer,
 } from "#test/blackbox/stock-allocations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -17,10 +16,7 @@ export const checkPreviewHires = async (owner: App) => {
     owner.cookieHeader(),
     await formToken(owner),
   );
-  const { days } = wireAnswer(
-    await api.get("/api/admin/warehouse/forecast"),
-    StockForecastResponseSchema,
-  );
+  const { days } = await readForecast(api);
   expect(days[0]?.alerts).toMatchObject([
     { attendee_name: "Leon Price", kind: "overdue_return", sku: "PA-03" },
   ]);

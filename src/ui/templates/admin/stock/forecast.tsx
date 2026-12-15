@@ -169,11 +169,7 @@ const ForecastFilterBar = ({
     ["to", "stock.forecast.to", to],
   ] as const;
   return (
-    <form
-      action={adminPath("stockForecast", {})}
-      class="filter-bar"
-      method="get"
-    >
+    <form action={adminPath("stockForecast", {})} method="get">
       <fieldset>
         <legend>{t("stock.filter.apply")}</legend>
         {dateFields.map(([name, labelKey, value]) => (

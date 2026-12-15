@@ -6,7 +6,6 @@ import type {
   StatementClient,
   StatementTransaction,
 } from "#db/statement-client.ts";
-import { mapSequential } from "#fp";
 
 /**
  * Replace the guarded client's `transaction` with one that resolves to `tx`,
@@ -30,11 +29,6 @@ export const stubTransaction = (
  */
 export const transactionStub = (members: Partial<Transaction>): Transaction =>
   members as Transaction;
-
-/** Run a sequence of raw SQL statements directly for upgrade-safety fixtures. */
-export const runSqlStatements = (
-  statements: readonly SqlStatement[],
-): Promise<unknown[]> => mapSequential(execute)(statements);
 
 /** Commit a competing write before the request opens its transaction. */
 export const writeBeforeTransaction = (statement: SqlStatement) => {

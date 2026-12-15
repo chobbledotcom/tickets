@@ -107,7 +107,6 @@ const wireDelegatedActions = (
       ctx,
       {
         ...base,
-        allowOverload: false,
         includeAccessories: false,
         locationId: loc.id,
         locationPath: loc.path,

@@ -54,9 +54,7 @@ export const allocationDateText = ({
     ? formatDateRangeLabel(startAt, endAt)
     : formatDateLongLabel(listingDate);
 
-export const stockNameColumn = (
-  destination: "stockItem" | "stockLocation" | "stockPool",
-) =>
+export const stockNameColumn = (destination: "stockLocation" | "stockPool") =>
   recordLinkColumn(
     "common.name",
     destination,
@@ -118,7 +116,7 @@ export const sectionedFields = (
 ): JSX.Element => groupedRecordFields(fields, sectionOf, values);
 
 /** The revision that the page read, as a form sends it back. */
-export const RevisionInput = ({ revision }: { revision: number | string }) => (
+const RevisionInput = ({ revision }: { revision: number | string }) => (
   <input name={REVISION_FIELD} type="hidden" value={revision} />
 );
 

@@ -80,7 +80,7 @@ const supplyFields = {
 } as const;
 /* jscpd:ignore-end */
 
-export type SupplyFact = TlaFact<typeof supplyFields>;
+type SupplyFact = TlaFact<typeof supplyFields>;
 
 type SupplyScenario = {
   readonly allocations: readonly ForecastAllocation[];
@@ -111,13 +111,12 @@ const unit = (
     status,
   });
 
-const bulk = (quantity = 5): ForecastItem =>
-  stockDemandItem(3, {
-    name: "Folding Chairs",
-    quantity,
-    sku: "CHAIRS",
-    trackingMode: "bulk",
-  });
+const BULK: ForecastItem = stockDemandItem(3, {
+  name: "Folding Chairs",
+  quantity: 5,
+  sku: "CHAIRS",
+  trackingMode: "bulk",
+});
 
 const order = (
   id: number,
@@ -163,28 +162,28 @@ const scenario = (
 const SCENARIOS: readonly SupplyScenario[] = [
   scenario("shared_unallocated", {
     bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1), unit(2), bulk()],
+    items: [unit(1), unit(2), BULK],
     targetId: POOL.id,
     targetKind: "pool",
   }),
   scenario("shared_direct_held", {
     allocations: [alloc(2, 1)],
     bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1, "reserved"), unit(2), bulk()],
+    items: [unit(1, "reserved"), unit(2), BULK],
     targetId: POOL.id,
     targetKind: "pool",
   }),
   scenario("shared_pool_saturated", {
     allocations: [alloc(1, 2), alloc(2, 1)],
     bookings: [order(1, 1), order(2, 2), order(3, 1)],
-    items: [unit(1, "reserved"), unit(2, "reserved"), bulk()],
+    items: [unit(1, "reserved"), unit(2, "reserved"), BULK],
     targetId: POOL.id,
     targetKind: "pool",
   }),
   scenario("member_out_of_service", {
     allocations: [alloc(2, 1)],
     bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1, "maintenance"), unit(2), bulk()],
+    items: [unit(1, "maintenance"), unit(2), BULK],
     targetId: 1,
     targetKind: "item",
   }),
@@ -196,7 +195,7 @@ const SCENARIOS: readonly SupplyScenario[] = [
       order(3, 3, { quantity: 1 }),
     ],
     itemLinks: [{ listingId: 3, quantityRequired: 1, stockItemId: 3 }],
-    items: [unit(1), unit(2), bulk(5)],
+    items: [unit(1), unit(2), BULK],
     poolLinks: [],
     targetId: 3,
     targetKind: "item",
@@ -205,7 +204,7 @@ const SCENARIOS: readonly SupplyScenario[] = [
     allocations: [alloc(1, 1)],
     bookings: [order(1, 2, { window: null })],
     checkEngine: false,
-    items: [unit(1, "maintenance"), unit(2), bulk()],
+    items: [unit(1, "maintenance"), unit(2), BULK],
     targetId: 1,
     targetKind: "item",
     undatedBadHold: true,
@@ -215,7 +214,7 @@ const SCENARIOS: readonly SupplyScenario[] = [
     bookings: [order(1, 2, { refunded: true })],
     checkEngine: false,
     hasExtraHold: true,
-    items: [unit(1, "reserved"), unit(2), bulk()],
+    items: [unit(1, "reserved"), unit(2), BULK],
     targetId: 1,
     targetKind: "item",
   }),
@@ -223,7 +222,7 @@ const SCENARIOS: readonly SupplyScenario[] = [
     allocations: [alloc(1, 1), alloc(1, 3, 2)],
     bookings: [order(1, 2)],
     itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
-    items: [unit(1, "reserved"), unit(2), bulk(5)],
+    items: [unit(1, "reserved"), unit(2), BULK],
     kitLinks: [stockKitLink(1, 3, { quantityRequired: 2 })],
     poolLinks: [],
     targetId: 1,
@@ -414,10 +413,7 @@ const moduleFor = tlaFactModuleFor(
   "StockSupplyConservationData",
   "SupplyFacts",
   supplyFields,
-  (facts) => [
-    `BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`,
-    `SupplyScenarioCount == ${facts.length}`,
-  ],
+  () => [`BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`],
 );
 
 const supplyControl = (name: string, patch: Partial<SupplyFact>) =>

@@ -8,7 +8,6 @@ import {
   kitsOf,
   safeKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
-import { MAX_KIT_TOTAL_QUANTITY } from "#shared/stock/primitives.ts";
 import { stockKitLink, stockMeasureItem } from "#test-utils/stock-fixtures.ts";
 
 describe("stock kit rollup", () => {
@@ -307,9 +306,6 @@ describe("stock kit rollup", () => {
       stockKitLink(2, 3, { quantityRequired: 1000 }),
     ];
     expect(kitQuantitiesExceedLimit(exactChain, 1)).toBe(false);
-    expect(
-      kitQuantitiesExceedLimit(exactChain, 1, MAX_KIT_TOTAL_QUANTITY - 1),
-    ).toBe(true);
 
     const overflowChain = [
       stockKitLink(1, 2, { quantityRequired: 1000 }),

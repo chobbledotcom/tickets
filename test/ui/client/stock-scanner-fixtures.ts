@@ -104,8 +104,8 @@ export const makeQrImage = (text: string): ImageData => {
 };
 
 export const CAP = (
-  overloaded = false,
-  maxWeight: number | null = 1000,
+  overloaded: boolean,
+  maxWeight: number | null,
   maxVolume: number | null = 500,
 ) => ({
   footprint_cm2: {
@@ -208,7 +208,8 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
 
 export const PARTIAL_BLOCKED_INSPECT = () => {
   const base = ITEM_INSPECT();
-  return ITEM_INSPECT({
+  return {
+    ...base,
     checked_out_quantity: 3,
     item: {
       ...base.item,
@@ -247,12 +248,13 @@ export const PARTIAL_BLOCKED_INSPECT = () => {
         total: 2,
       },
     },
-  });
+  };
 };
 
 export const OVERFLOW_OUT_INSPECT = () => {
   const base = ITEM_INSPECT();
-  return ITEM_INSPECT({
+  return {
+    ...base,
     checked_out_quantity: 1,
     item: {
       ...base.item,
@@ -268,17 +270,17 @@ export const OVERFLOW_OUT_INSPECT = () => {
         kind: "quantity_overflow",
       },
     },
-  });
+  };
 };
 
-export const LOC_INSPECT = (id = 2, path = "B2") => ({
+export const LOC_INSPECT = () => ({
   allowed_events: ["mark_full", "retire"],
   capacity: CAP(false, 1000),
   expected_items: [
     {
       id: 10,
-      location_id: id,
-      location_path: path,
+      location_id: 2,
+      location_path: "B2",
       name: "Speaker",
       quantity: 1,
       revision: 2,
@@ -287,8 +289,8 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
     },
     {
       id: 11,
-      location_id: id,
-      location_path: path,
+      location_id: 2,
+      location_path: "B2",
       name: "Mic",
       quantity: 1,
       revision: 1,
@@ -300,26 +302,26 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
   location: {
     attribute_option_ids: [],
     capacity: CAP(false, 1000),
-    code: path,
-    id,
+    code: "B2",
+    id: 2,
     inner_height_mm: null,
     inner_length_mm: null,
     inner_width_mm: null,
     kind: "bin",
     max_volume_cm3: 500,
     max_weight_g: 1000,
-    name: `Bin ${path}`,
+    name: "Bin B2",
     notes: "",
     parent_id: null,
     parent_path: "",
-    path,
+    path: "B2",
     revision: 1,
     scan_token: "2234567890123456789012",
     status: "active",
   },
 });
 
-export const pageHtml = (initialQuery = "", canEdit = true): string => `
+export const pageHtml = (initialQuery: string, canEdit = true): string => `
   <meta name="csrf-token" content="csrf-123" />
   <div id="stock-scanner-root"
        data-can-edit="${canEdit ? "true" : "false"}"

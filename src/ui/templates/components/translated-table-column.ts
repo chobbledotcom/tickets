@@ -40,7 +40,6 @@ const columnOfKind =
 
 export const quantityColumn = columnOfKind("quantity");
 export const statusColumn = columnOfKind("status");
-export const invoiceColumn = columnOfKind("invoice");
 
 /** Makes a fixed table column that reads a value and renders it through `format`. */
 const mappedColumn =

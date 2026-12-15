@@ -54,10 +54,10 @@ export const prepareStockItems = async (
 };
 
 /** Query the item columns read by stock relationship models. */
-export const linkItemsQuery = () =>
+const linkItemsQuery = () =>
   from(tables.stock_items).pick("id", "status", "trackingMode", "revision");
 
-export type LinkItemRow = {
+type LinkItemRow = {
   readonly id: number;
   readonly revision: number;
   readonly status: StockItemStatus;
@@ -65,7 +65,7 @@ export type LinkItemRow = {
 };
 
 /** Resolve item states and revisions for a 1-indexed fixture item tuple. */
-export const itemLookup = <Id extends number>(
+const itemLookup = <Id extends number>(
   items: readonly LinkItemRow[],
   ids: readonly number[],
 ) => {

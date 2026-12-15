@@ -31,7 +31,7 @@ import {
 
 const INSPECT_API = "/api/admin/warehouse/inspect";
 
-export type HttpResult = { readonly body: unknown; readonly status: number };
+type HttpResult = { readonly body: unknown; readonly status: number };
 
 /** One request and its JSON answer, or null when no answer came. A lost
  *  connection and a server fault both give null: the page offers a retry. */
@@ -48,13 +48,12 @@ export const requestJson = async (
 
 const ApiErrorBodySchema = v.object({ error: v.string() });
 
-export const apiErrorText = (body: unknown, fallback: string): string => {
+const apiErrorText = (body: unknown, fallback: string): string => {
   const parsed = v.safeParse(ApiErrorBodySchema, body);
   return parsed.success ? parsed.output.error : fallback;
 };
 
-export const newIdempotencyKey = (): string =>
-  crypto.randomUUID().replaceAll("-", "");
+const newIdempotencyKey = (): string => crypto.randomUUID().replaceAll("-", "");
 
 export type ScannerState = {
   auditExpected: AuditWireItem[];
@@ -200,7 +199,7 @@ const parseOverloadConflict = parseConflict(
   StockLocationOverloadConflictSchema,
 );
 
-export type ItemCommandBase = {
+type ItemCommandBase = {
   idempotencyKey: string;
   itemId: number;
   revision: number;
@@ -296,8 +295,7 @@ const defineItemAction =
     });
   };
 
-export type MoveCommandArgs = ItemCommandBase & {
-  allowOverload: boolean;
+type MoveCommandArgs = ItemCommandBase & {
   includeAccessories: boolean;
   locationId: number;
   locationPath: string;
@@ -308,7 +306,7 @@ export const runMove = defineItemAction(
   ScannerMoveResponseSchema,
   (ctx, args: MoveCommandArgs) => ({
     fields: {
-      allow_overload: args.allowOverload,
+      allow_overload: false,
       include_accessories: args.includeAccessories,
       location_id: args.locationId,
     },
@@ -331,7 +329,7 @@ export const runMove = defineItemAction(
   }),
 );
 
-export type TransitionCommandArgs = ItemCommandBase & { event: string };
+type TransitionCommandArgs = ItemCommandBase & { event: string };
 
 export const runTransition = defineItemAction(
   "transition",

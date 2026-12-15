@@ -16,7 +16,7 @@ describe("stock supply conservation checker data", () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");
     expect(rendered).toContain(`BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`);
-    expect(rendered).toContain("SupplyScenarioCount == 8");
+    expect(rendered).toContain("SupplyFactsCount == 8");
     const parsed = records(rendered, "SupplyFacts") as Fact[];
     expect(parsed).toHaveLength(8);
     expect(SUPPLY_FACTS).toHaveLength(8);

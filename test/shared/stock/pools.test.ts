@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  attachPoolListingRefusalOrNull,
   groupItemsByPool,
   poolSupplyCounts,
   STOCK_POOL_FAILURE_STATUS,
@@ -24,13 +23,6 @@ describe("stock pool rules", () => {
       listing_missing: 400,
       notFound: 404,
     });
-  });
-
-  it("refuses a second link from the same listing to a pool", () => {
-    const refusal = (alreadyAttached: boolean) =>
-      attachPoolListingRefusalOrNull({ alreadyAttached });
-    expect(refusal(false)).toBe(null);
-    expect(refusal(true)).toBe("listing_already_attached");
   });
 
   it("requires a positive quantity on each pool link", () => {

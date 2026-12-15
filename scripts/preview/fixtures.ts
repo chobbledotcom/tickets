@@ -159,7 +159,7 @@ const PREVIEW_SHOW_IMAGE =
 const PREVIEW_ABOUT_IMAGE =
   "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAACXBIWXMAAAABAAAAAQBPJcTWAAABE0lEQVR4nO3bsQkCQRRFUYXtbHsyUhDWyApsxm5swdwWdoJh5XJOPMGHywvn/Pp+TnQtRx/AXALHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAccvl/jz6Biay4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4LiBwO/HNu8OhqzX286XFhwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRwncJzAcQLHCRw3EHj/r3L+hwXHCRwncJzAcQLHCRwncJzAcQLHCRwncNwPha0Jk/2ULQkAAAAASUVORK5CYII=";
 
-export type PreviewImage = {
+type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
   readonly itemTypes: readonly ("group" | "listing" | "page" | "stock_item")[];
 };

@@ -42,13 +42,8 @@ import type {
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 
-/**
- * Successful move outcome (fresh write, no-op, or idempotent replay).
- *
- * @unread-fields external-output: serialized into move JSON by
- *   api-stock-scanner.ts
- */
-export type MoveStockItemSuccess = {
+/** Successful move outcome (fresh write, no-op, or idempotent replay). */
+type MoveStockItemSuccess = {
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly locationCapacity: LocationCapacity;
   readonly movedAccessories: readonly MovedAccessory[];
@@ -61,7 +56,7 @@ export type MoveStockItemSuccess = {
   readonly skippedAccessories: readonly SkippedAccessory[];
 };
 
-export type MoveStockItemError =
+type MoveStockItemError =
   | {
       readonly failure:
         | "idempotency_conflict"

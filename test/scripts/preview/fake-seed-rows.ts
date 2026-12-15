@@ -23,9 +23,7 @@ const EMPTY_CAP_DIM = {
   used: 0,
 };
 
-export const EMPTY_LOCATION_CAPACITY: v.InferOutput<
-  typeof LocationCapacitySchema
-> = {
+const EMPTY_LOCATION_CAPACITY: v.InferOutput<typeof LocationCapacitySchema> = {
   footprint_cm2: EMPTY_SPACE,
   item_count: 0,
   total_quantity: 0,

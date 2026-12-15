@@ -6,7 +6,6 @@ import {
   getStockPool,
   getStockPoolListRows,
   type StockPool,
-  type StockPoolFieldsInput,
   type StockPoolListRow,
   stockPoolWrites,
 } from "#db/stock/pools.ts";
@@ -15,6 +14,7 @@ import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { sharedResultWrites } from "#shared/rest/record-command.ts";
+import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
 import {
   STOCK_POOL_FAILURE_STATUS,
   STOCK_POOL_LISTING_FAILURE_STATUS,

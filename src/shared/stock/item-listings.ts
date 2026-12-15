@@ -91,8 +91,8 @@ export const readLinkTargetForm =
     );
     return parsed.ok
       ? okResult({
-          id: parsed.value.listing_id,
-          quantityRequired: parsed.value.quantity_required,
+          id: parsed.value.listingId,
+          quantityRequired: parsed.value.quantityRequired,
         })
       : parsed;
   };

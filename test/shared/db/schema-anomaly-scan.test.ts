@@ -4,8 +4,18 @@ import { execute } from "#db/client.ts";
 import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
+import {
+  addPool,
+  allocations,
+  linkPoolListing,
+} from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -239,30 +249,18 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
 
   it("reports every impossible stock pool and allocation state and passes clean rows", async () => {
     const room = await stockRoom();
-    const poolRes = await room.api.post("/api/admin/stock-pools", {
-      name: "Tents",
-    });
-    expect(poolRes.status).toBe(201);
-    const pool = (poolRes.body as { pool: { id: number } }).pool;
+    const pool = await addPool(room.api, "Tents");
     const unit = await addItem(
       room.api,
       itemBody(room, { pool_id: pool.id, sku: "UNIT-1" }),
     );
-    const bulk = await addItem(room.api, {
-      item_kind: "accessory",
-      location_id: room.bin.id,
+    const bulk = await addBulkItem(room, {
       name: "Straps",
       quantity: 2,
       sku: "STRAP-1",
-      tracking_mode: "bulk",
     });
     expect(
-      (
-        await room.api.post(`/api/admin/stock-pools/${pool.id}/listings`, {
-          listing_id: room.listing.id,
-          quantity_required: 1,
-        })
-      ).status,
+      (await linkPoolListing(room.api, pool.id, room.listing.id)).status,
     ).toBe(201);
     const att = await execute(
       sql`INSERT INTO attendees (created, kind, pii_blob) VALUES ('2026-12-19T10:00:00Z', 'attendee', '')`,
@@ -271,16 +269,7 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${room.listing.id}, ${Number(att.lastInsertRowid)}, 1)`,
     );
     const lineId = Number(line.lastInsertRowid);
-    expect(
-      (
-        await room.api.post("/api/admin/stock-allocations", {
-          listing_attendee_id: lineId,
-          quantity: 1,
-          status: "reserved",
-          stock_item_id: unit.id,
-        })
-      ).status,
-    ).toBe(201);
+    await allocations(room.api).reserve({ listingAttendeeId: lineId }, unit);
     expect(await scanSchemaAnomalies()).toEqual({
       anomalies: [],
       incomplete: [],

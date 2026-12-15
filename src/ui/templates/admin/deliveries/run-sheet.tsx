@@ -48,7 +48,7 @@ export type DeliveryLegView = {
 
 /** Active stock allocation on a delivery run sheet, scoped to the exact events
  *  that its own booking line's leg(s) permit on this day. */
-export type DeliveryStockAllocation = ActiveBookingAllocation &
+type DeliveryStockAllocation = ActiveBookingAllocation &
   Pick<DeliveryActionRow, "allowedEvents">;
 
 /** One booking on the run sheet, with its jobs for the day grouped together.
@@ -238,7 +238,7 @@ const bookingData = (
   };
 };
 
-export type RunSheetTemplates = {
+type RunSheetTemplates = {
   bodyTemplate: string;
   headingTemplate: string;
 };

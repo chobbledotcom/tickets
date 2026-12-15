@@ -12,7 +12,6 @@ import {
   STOCK_ITEM_MACHINE,
   type StockAllocationStatus,
 } from "#shared/stock/machines.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
 import {
   registerConformanceSweep,
@@ -61,7 +60,6 @@ describe("stock allocation machine", () => {
   registerTableChecks(spec, { events: 4, nodes: 5, shapes: 5 });
 
   it("partitions the allocation statuses into active and deletable", () => {
-    expect(STOCK_SYSTEM.machines.allocation).toBe(STOCK_ALLOCATION_MACHINE);
     expect(ACTIVE_ALLOCATION_STATUSES).toEqual(ACTIVE);
     expect(ALLOCATION_CREATE_STATUSES).toEqual(ACTIVE);
     expect(STOCK_ALLOCATION_MACHINE.deletableStatuses).toEqual(TERMINAL);

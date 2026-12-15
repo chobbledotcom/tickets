@@ -67,17 +67,17 @@ ScenarioHolds(f) ==
   /\ BulkShelfConserved(f)
   /\ AlertsAccounted(f)
 
-CursorInBounds == scenarioCursor \in 0..SupplyScenarioCount
+CursorInBounds == scenarioCursor \in 0..SupplyFactsCount
 
 Safety ==
   /\ CursorInBounds
-  /\ SupplyScenarioCount > 0
+  /\ SupplyFactsCount > 0
   /\ \A f \in SupplyFacts : ScenarioHolds(f)
 
 Init == scenarioCursor := 0
 
 AdvanceCursor ==
-  /\ scenarioCursor < SupplyScenarioCount
+  /\ scenarioCursor < SupplyFactsCount
   /\ scenarioCursor' := scenarioCursor + 1
 
 Next == AdvanceCursor \/ UNCHANGED scenarioCursor

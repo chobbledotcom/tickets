@@ -56,7 +56,7 @@ import {
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
 
-export type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
+type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
 
 /** One linked item on a stock item Overview. */
 export type StockItemKitMember = StockItemAccessory & StockMemberSummary;
@@ -373,7 +373,7 @@ export const attachStockItemAccessory = (
   );
 
 /** The fields that an update of one kit link can change. */
-export type KitLinkPatch = {
+type KitLinkPatch = {
   readonly packedInsideParent?: boolean | undefined;
   readonly quantityRequired?: number | undefined;
   readonly requiredInKit?: boolean | undefined;

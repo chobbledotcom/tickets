@@ -25,8 +25,8 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
-export type AllocItemId = 1 | 2;
-export type AllocSlotId = 1 | 2 | 3;
+type AllocItemId = 1 | 2;
+type AllocSlotId = 1 | 2 | 3;
 
 export type AllocCommand =
   | readonly [

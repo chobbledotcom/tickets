@@ -64,7 +64,7 @@ describe("ui > client > stock-scanner", () => {
         ],
         [
           "/warehouse/inspect?kind=stock_location&id=2",
-          () => Response.json(LOC_INSPECT(2, "B2")),
+          () => Response.json(LOC_INSPECT()),
         ],
         [
           "/stock-items/10/transition",
@@ -194,7 +194,7 @@ describe("ui > client > stock-scanner", () => {
           ["/warehouse/scan?q=EXTRA-1", () => Response.json(SCAN_EXTRA)],
           [
             "/warehouse/inspect?kind=stock_location&id=2",
-            () => Response.json(LOC_INSPECT(2, "B2")),
+            () => Response.json(LOC_INSPECT()),
           ],
           [
             "/warehouse/inspect?kind=stock_item&id=10",
@@ -325,81 +325,75 @@ describe("ui > client > stock-scanner", () => {
       item: { ...ITEM_INSPECT().item, weight_g: null },
     });
     const uncappedLoc = {
-      ...LOC_INSPECT(2, "B2"),
+      ...LOC_INSPECT(),
       capacity: CAP(false, null, null),
     };
 
     using _fetch = stubFetch(
-      routeFetch(
+      routeFetch([
+        ["/warehouse/scan?q=SLOW", () => slowScan.promise],
+        ["/warehouse/scan?q=BADJSON", () => Response.json({ bogus: true })],
         [
-          ["/warehouse/scan?q=SLOW", () => slowScan.promise],
-          ["/warehouse/scan?q=BADJSON", () => Response.json({ bogus: true })],
-          [
-            "/warehouse/scan?q=NONERR",
-            () => Response.json({ nope: 1 }, { status: 400 }),
-          ],
-          [
-            "/warehouse/scan?q=SERVER500",
-            () => new Response("", { status: 500 }),
-          ],
-          ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
-          ["/warehouse/scan?q=B2", () => Response.json(SCAN_B2)],
-          [
-            "/warehouse/inspect?kind=stock_item&id=10",
-            () => {
-              if (flags.failInspectItem) {
-                // single-assignment-ignore: toggle one-shot inspect error in test
-                flags.failInspectItem = false;
-                return new Response("", { status: 502 });
-              }
-              return Response.json(bareItem);
-            },
-          ],
-          [
-            "/warehouse/inspect?kind=stock_location&id=2",
-            () => {
-              if (flags.failInspectLoc) {
-                // single-assignment-ignore: toggle one-shot location inspect error in test
-                flags.failInspectLoc = false;
-                return new Response("", { status: 502 });
-              }
-              return Response.json(uncappedLoc);
-            },
-          ],
-          [
-            "/move",
-            () => {
-              if (flags.failMoveOnce) {
-                // single-assignment-ignore: toggle one-shot move network error in test
-                flags.failMoveOnce = false;
-                return new Response("", { status: 503 });
-              }
-              if (flags.moveCase === "overload-cancel") {
-                return Response.json(
-                  {
-                    code: "location_overloaded",
-                    error: "Over volume",
-                    overload: {
-                      location_id: 2,
-                      location_path: "B2",
-                      max_volume_cm3: 500,
-                      max_weight_g: null,
-                      projected_volume_cm3: 600,
-                      projected_weight_g: 200,
-                    },
-                  },
-                  { status: 409 },
-                );
-              }
+          "/warehouse/scan?q=NONERR",
+          () => Response.json({ nope: 1 }, { status: 400 }),
+        ],
+        [
+          "/warehouse/scan?q=SERVER500",
+          () => new Response("", { status: 500 }),
+        ],
+        ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
+        ["/warehouse/scan?q=B2", () => Response.json(SCAN_B2)],
+        [
+          "/warehouse/inspect?kind=stock_item&id=10",
+          () => {
+            if (flags.failInspectItem) {
+              // single-assignment-ignore: toggle one-shot inspect error in test
+              flags.failInspectItem = false;
+              return new Response("", { status: 502 });
+            }
+            return Response.json(bareItem);
+          },
+        ],
+        [
+          "/warehouse/inspect?kind=stock_location&id=2",
+          () => {
+            if (flags.failInspectLoc) {
+              // single-assignment-ignore: toggle one-shot location inspect error in test
+              flags.failInspectLoc = false;
+              return new Response("", { status: 502 });
+            }
+            return Response.json(uncappedLoc);
+          },
+        ],
+        [
+          "/move",
+          () => {
+            if (flags.failMoveOnce) {
+              // single-assignment-ignore: toggle one-shot move network error in test
+              flags.failMoveOnce = false;
+              return new Response("", { status: 503 });
+            }
+            if (flags.moveCase === "overload-cancel") {
               return Response.json(
-                { error: "Location closed" },
+                {
+                  code: "location_overloaded",
+                  error: "Over volume",
+                  overload: {
+                    location_id: 2,
+                    location_path: "B2",
+                    max_volume_cm3: 500,
+                    max_weight_g: null,
+                    projected_volume_cm3: 600,
+                    projected_weight_g: 200,
+                  },
+                },
                 { status: 409 },
               );
-            },
-          ],
+            }
+            return Response.json({ error: "Location closed" }, { status: 409 });
+          },
         ],
-        () => Response.json({ error: "Not found" }, { status: 404 }),
-      ),
+      ]),
     );
 
     mod.initStockScanner();

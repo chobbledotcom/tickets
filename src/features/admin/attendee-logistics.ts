@@ -72,7 +72,7 @@ export type AttendeeLogisticsTabData = LogisticsFormErrors & {
   /** Other attendees booked on overlapping dates (empty ⇒ section hidden). */
   others: OtherAttendeeLine[];
   /** Active allocated warehouse stock when warehouse feature is on. */
-  stockAllocations?: readonly ActiveBookingAllocation[] | undefined;
+  stockAllocations: readonly ActiveBookingAllocation[];
 };
 
 /** Start-agent select field name. With a listing id it is the split
@@ -90,7 +90,7 @@ export const startTimeField = boxNameOfKind("logisticsStartTime");
 export const endTimeField = boxNameOfKind("logisticsEndTime");
 
 /** A logistics listing the attendee books, with its current assignment. */
-export type LogisticsLine = {
+type LogisticsLine = {
   listingId: number;
   name: string;
   assignment: LogisticsAssignment;

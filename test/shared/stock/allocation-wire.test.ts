@@ -1,14 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { camelCaseKeys } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
-  allocationCreateFromWire,
   CreateStockAllocationBodySchema,
   MAX_TRANSITION_TARGETS,
   readAllocateStockForm,
   readAllocationTransitionForm,
-  StockAllocationBlockerSchema,
   StockAllocationConflictSchema,
   StockAllocationWarningSchema,
 } from "#shared/stock/allocation-wire.ts";
@@ -37,7 +36,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       quantity: 1,
       status: "reserved",
     });
-    const withoutKey = allocationCreateFromWire(defaults);
+    const withoutKey = camelCaseKeys(defaults);
     expect(withoutKey).toEqual({
       ...reserved,
       listingAttendeeId: 1,
@@ -53,16 +52,18 @@ describe("stock allocation wire schemas and HTML forms", () => {
       status: "checked_out",
       stock_item_id: 7,
     });
-    expect(allocationCreateFromWire(explicit)).toEqual({
+    expect(camelCaseKeys(explicit)).toEqual({
       ...checkedOut,
       idempotencyKey: "alloc-key-01",
     });
   });
 
   it("accepts each blocker reason and warning kind but not an empty value", () => {
+    const blockerEntries =
+      StockAllocationConflictSchema.options[0].entries.blockers.item.entries;
     const cases = [
       [
-        StockAllocationBlockerSchema.entries.reason,
+        blockerEntries.reason,
         [
           "date_conflict",
           "insufficient_quantity",
@@ -80,7 +81,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       for (const value of values) expect(v.parse(schema, value)).toBe(value);
       expect(v.is(schema, "")).toBe(false);
     }
-    const available = StockAllocationBlockerSchema.entries.available;
+    const available = blockerEntries.available;
     expect(v.is(available, 0)).toBe(true);
     expect(v.is(available, undefined)).toBe(true);
     expect(v.is(available, -1)).toBe(false);
@@ -92,7 +93,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
     for (const [extra, value] of [
       ["", reserved],
       ["&includeKit=1", { ...reserved, includeKit: true }],
-      ["&includeKit=true&quantity=3&status=checked_out", checkedOut],
+      ["&includeKit=1&quantity=3&status=checked_out", checkedOut],
     ] as const) {
       const form = new FormParams(fields + extra);
       expect(readAllocateStockForm(form)).toEqual({ ok: true, value });
@@ -199,13 +200,19 @@ describe("stock allocation wire schemas and HTML forms", () => {
       }).success,
     ).toBe(false);
     expect(
-      v.safeParse(StockAllocationBlockerSchema, {
-        conflict_day: "2026/06/13",
-        item_id: 2,
-        name: "Pole",
-        reason: "date_conflict",
-        requested: 1,
-        sku: "POLE-1",
+      v.safeParse(StockAllocationConflictSchema, {
+        blockers: [
+          {
+            conflict_day: "2026/06/13",
+            item_id: 2,
+            name: "Pole",
+            reason: "date_conflict",
+            requested: 1,
+            sku: "POLE-1",
+          },
+        ],
+        code: "kit_blocked",
+        error: "Kit blocked",
       }).success,
     ).toBe(false);
   });

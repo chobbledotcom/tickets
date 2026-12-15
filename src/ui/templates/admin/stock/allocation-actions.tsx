@@ -47,7 +47,7 @@ type DeliveryContext = {
   readonly selectedDate?: string | null | undefined;
 };
 
-export type AllocationActionsInput =
+type AllocationActionsInput =
   | (DeliveryContext & {
       readonly rows: DeliveryActionRow | readonly DeliveryActionRow[];
     })
@@ -112,11 +112,9 @@ const originHiddenEntries = (
 
 const AllocationTransitionForm = ({
   children,
-  className,
   origin,
 }: {
   readonly children: Child;
-  readonly className?: string | undefined;
   readonly origin: ActionOrigin;
 }) => (
   <AdminPostForm
@@ -126,7 +124,6 @@ const AllocationTransitionForm = ({
         : "stockAllocationTransition",
       {},
     )}
-    class={className}
     layout="inline"
   >
     {hiddenInputs(originHiddenEntries(origin))}
@@ -148,19 +145,14 @@ const singleFormFor = (
       origin.returnTo,
     );
     return (
-      <span class="danger-action">
-        <ActionButton href={href} icon={CONTROLS[event].icon} variant="danger">
-          {label}
-        </ActionButton>
-      </span>
+      <ActionButton href={href} icon={CONTROLS[event].icon} variant="danger">
+        {label}
+      </ActionButton>
     );
   }
   const delivery = origin.kind === "delivery";
   return (
-    <AllocationTransitionForm
-      className={delivery ? "delivery-stock-action" : undefined}
-      origin={origin}
-    >
+    <AllocationTransitionForm origin={origin}>
       {hiddenInputs([
         ["allocationId", String(row.id)],
         [REVISION_FIELD, String(row.revision)],

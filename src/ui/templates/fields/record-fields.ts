@@ -48,7 +48,7 @@ const BOX_RULES: Record<
   count: {},
   date: { validate: validateDate },
   name: {},
-  optionalCount: { min: 0, required: false },
+  optionalCount: { required: false },
   optionalUrl: { required: false },
   price: {},
   privateText: {},

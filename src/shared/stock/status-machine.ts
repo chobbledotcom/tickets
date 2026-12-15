@@ -40,7 +40,7 @@ export type StatusNode<Status extends string, Facts> = MachineNode<
 /** The table of moves of a status machine: each status maps each permitted
  *  event to its one target status. A cell that the table leaves out is a
  *  declared refusal. */
-export type StatusMoves<Status extends string, Event extends string> = Readonly<
+type StatusMoves<Status extends string, Event extends string> = Readonly<
   Record<Status, Readonly<Partial<Record<Event, Status>>>>
 >;
 

@@ -68,7 +68,7 @@ export const findMoveOverload = (
   packedLinks: readonly StockKitLink[],
   movingItemIds: readonly number[],
   destinationId: number,
-  checkedOutByItem: ReadonlyMap<number, number> = new Map(),
+  checkedOutByItem: ReadonlyMap<number, number>,
 ): {
   readonly after: ReadonlyMap<number, LocationCapacity>;
   readonly overload: StockLocationOverload | null;
@@ -140,7 +140,7 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
   destination: StockLocationState & { readonly id: number },
   itemsById: ReadonlyMap<number, Item>,
   kitLinks: readonly KitEdge[],
-  checkedOut?: ReadonlyMap<number, number>,
+  checkedOut: ReadonlyMap<number, number>,
 ): {
   readonly skipped: readonly SkippedAccessory[];
   readonly toMove: readonly Item[];
@@ -153,7 +153,7 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
       item,
       fromLocationId,
       destination,
-      checkedOut?.get(item.id) ?? 0,
+      checkedOut.get(item.id) ?? 0,
     ),
   }));
   const [moving, staying] = partition(

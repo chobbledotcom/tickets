@@ -51,7 +51,7 @@ export const writtenRowOn = async <Row>(
 };
 
 /** One guarded returning statement paired with its row id for batch checks. */
-export type BatchReturningWrite<Row> = {
+type BatchReturningWrite<Row> = {
   readonly id: number;
   readonly statement: RowsStatement<Row>;
 };
@@ -78,7 +78,7 @@ export const writtenBatchOn = async <Row>(
 };
 
 /** Build one history insert statement for a stock item write. */
-export const movementInsertStatement = (
+const movementInsertStatement = (
   item: { readonly id: number; readonly status: StockItemStatus },
   movement: SavedMovement,
   created = nowIso(),

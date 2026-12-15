@@ -43,7 +43,7 @@ export const itemListingLinks = listingLinkResource.stock_item_listings({
   parentTable: itemsTable,
 });
 
-export type StockItemListing = DecodedRowOf<"stock_item_listings">;
+type StockItemListing = DecodedRowOf<"stock_item_listings">;
 
 /** One linked listing on a stock item Overview. */
 export type StockItemListingMember = StockItemListing & {

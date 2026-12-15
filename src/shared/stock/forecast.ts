@@ -36,11 +36,7 @@ import {
   isStockItemOutOfService,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import {
-  groupItemsByPool,
-  poolSupplyCounts,
-  type StockPoolRow,
-} from "#shared/stock/pools.ts";
+import { groupItemsByPool, type StockPoolRow } from "#shared/stock/pools.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 export const ForecastAlertKindSchema = v.picklist([
@@ -48,7 +44,7 @@ export const ForecastAlertKindSchema = v.picklist([
   "overdue_return",
   "refunded_with_stock",
 ]);
-export type ForecastAlertKind = v.InferOutput<typeof ForecastAlertKindSchema>;
+type ForecastAlertKind = v.InferOutput<typeof ForecastAlertKindSchema>;
 
 /** @unread-fields external-output: serialized by wireStockForecast. */
 export type ForecastAlert = {
@@ -71,7 +67,7 @@ export type ForecastResourceRow = StockResourceSummary & {
   readonly usableSupply: number;
 };
 
-export type ForecastUnassignedBooking = {
+type ForecastUnassignedBooking = {
   readonly attendeeId: number;
   readonly attendeeName: string;
   readonly listingAttendeeId: number;
@@ -132,20 +128,18 @@ const supplyOf = ({ itemLinks, items, kitLinks, pools }: ForecastInput) => {
     { id, name }: StockPoolRow,
     sku: string | null,
     stock: readonly DemandItem[],
-  ) => {
-    const { usableCount, outOfServiceCount } = poolSupplyCounts(stock);
-    return {
-      key: resourceKey(kind, id),
-      stock: {
-        id,
-        kind,
-        name,
-        outOfService: outOfServiceCount,
-        sku,
-        usableSupply: usableCount,
-      },
-    };
-  };
+  ) => ({
+    key: resourceKey(kind, id),
+    stock: {
+      id,
+      kind,
+      name,
+      outOfService: sumOf((item: DemandItem) =>
+        isStockItemOutOfService(item) ? item.quantity : 0,
+      )(stock),
+      sku,
+    },
+  });
   return [
     ...pools.map((pool) =>
       supply("pool", pool, null, members.get(pool.id) ?? []),

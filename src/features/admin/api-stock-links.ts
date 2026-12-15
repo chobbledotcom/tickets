@@ -26,6 +26,7 @@ import {
   DeleteBodySchema,
 } from "#shared/admin-api-resources.ts";
 import { stockItemApi } from "#shared/admin-api-stock.ts";
+import { camelCaseKeys } from "#shared/column-names.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -39,7 +40,6 @@ import {
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
-import { kitOptionsFromWire } from "#shared/stock/accessories.ts";
 import { wireKitSummary } from "#shared/stock/wire.ts";
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
@@ -250,20 +250,13 @@ export const stockItemLinkApi = {
     accessories: itemLinks.childHandlers({
       childSpec: stockItemApi.children.accessories,
       create: (itemId, parsed) =>
-        attachStockItemAccessory(itemId, {
-          accessoryItemId: parsed.accessory_item_id,
-          ...kitOptionsFromWire(parsed),
-        }),
+        attachStockItemAccessory(itemId, camelCaseKeys(parsed)),
       detach: kitLinkOps.detachConfirmed,
       label: "Accessory name",
       refusals: stockItemAccessoryRefusals,
       responseKey: "accessory",
       update: (itemId, accessoryId, parsed) =>
-        updateStockItemAccessory(
-          itemId,
-          accessoryId,
-          kitOptionsFromWire(parsed),
-        ),
+        updateStockItemAccessory(itemId, accessoryId, camelCaseKeys(parsed)),
     }),
     listings: listingRoutes.write,
   },

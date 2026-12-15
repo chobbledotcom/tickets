@@ -40,7 +40,7 @@ import {
 } from "#templates/components/dashboard.tsx";
 import type { Attendee } from "#types";
 
-export interface AttendeeOverviewProps {
+interface AttendeeOverviewProps {
   readonly activity: ActivityLogEntry[];
   readonly atBooking: readonly BookedAnswer[];
   readonly attendee: Attendee;
@@ -54,7 +54,7 @@ export interface AttendeeOverviewProps {
   readonly pastOrderValue: number;
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
-  readonly stockAllocations?: readonly ActiveBookingAllocation[] | undefined;
+  readonly stockAllocations: readonly ActiveBookingAllocation[];
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>

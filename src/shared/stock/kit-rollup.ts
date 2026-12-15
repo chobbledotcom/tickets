@@ -66,7 +66,7 @@ type KitCounts = {
 };
 
 /** Readiness state of one item's kit. */
-export type KitReadiness =
+type KitReadiness =
   | {
       readonly blocking: readonly [];
       readonly kind: "no_accessories" | "quantity_overflow";
@@ -415,18 +415,17 @@ export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
 };
 
 /** Check in exact BigInt arithmetic whether any kit rooted at an ancestor of
- *  `parentItemId` can accumulate an accessory quantity above `limit`. */
+ *  `parentItemId` can accumulate an accessory quantity above MAX_KIT_TOTAL_QUANTITY. */
 export const kitQuantitiesExceedLimit = (
   edges: readonly KitQuantityEdge[],
   parentItemId: number,
-  limit = MAX_KIT_TOTAL_QUANTITY,
 ): boolean => {
   const outgoing = Map.groupBy(edges, (edge) => edge.parentItemId);
   const incoming = groupByAccessory(edges);
   const roots = [...ancestorsOf(edges, parentItemId)].filter(
     (id) => (incoming.get(id)?.length ?? 0) === 0,
   );
-  const maxBig = BigInt(limit);
+  const maxBig = BigInt(MAX_KIT_TOTAL_QUANTITY);
   return roots.some(
     (rootId) => walkKitDemand(rootId, outgoing, maxBig).overflow,
   );

@@ -207,7 +207,7 @@ const packedParentsOf = (
  *  items at the same location, and both on hand or both away. A parent that
  *  is away leaves its accessory loose on the shelf. `assembled` packs any kit
  *  accessory whose parent is in the kit. */
-export type PackingMode = "assembled" | "in_place";
+type PackingMode = "assembled" | "in_place";
 
 const packedInParent = (
   item: StockMeasureItem,

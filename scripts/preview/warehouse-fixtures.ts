@@ -111,8 +111,7 @@ export const PREVIEW_STOCK_LOCATIONS = [
   }),
 ] as const;
 
-export type PreviewLocationPath =
-  (typeof PREVIEW_STOCK_LOCATIONS)[number]["path"];
+type PreviewLocationPath = (typeof PREVIEW_STOCK_LOCATIONS)[number]["path"];
 
 /** The stock-scoped attribute and options that the preview assigns to stock
  *  items via the admin API. */
@@ -129,9 +128,9 @@ export const PREVIEW_STOCK_POOLS = [
   { name: "Stage Lights" },
 ] as const;
 
-export type PreviewPoolName = (typeof PREVIEW_STOCK_POOLS)[number]["name"];
+type PreviewPoolName = (typeof PREVIEW_STOCK_POOLS)[number]["name"];
 
-export type PreviewStockItem = {
+type PreviewStockItem = {
   readonly attributeOptions?: readonly (typeof PREVIEW_STOCK_ATTRIBUTE.options)[number][];
   readonly body: Omit<
     v.InferOutput<typeof stockItemApi.createBodySchema>,
@@ -225,10 +224,9 @@ export const PREVIEW_STOCK_ITEMS = [
   ...HIRE_ITEMS,
 ] as const satisfies readonly PreviewStockItem[];
 
-export type PreviewItemSku =
-  (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
+type PreviewItemSku = (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
 
-export type PreviewStockListing = {
+type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
   readonly listingName: PreviewListingName;
   readonly quantityRequired: number;
@@ -246,7 +244,7 @@ export const PREVIEW_STOCK_LISTINGS = [
   ...HIRE_ITEM_LINKS,
 ] as const satisfies readonly PreviewStockListing[];
 
-export type PreviewStockPoolListing = {
+type PreviewStockPoolListing = {
   readonly listingName: PreviewListingName;
   readonly poolName: PreviewPoolName;
   readonly quantityRequired: number;
@@ -262,7 +260,7 @@ export const PREVIEW_STOCK_POOL_LISTINGS = [
   ...HIRE_POOL_LINKS,
 ] as const satisfies readonly PreviewStockPoolListing[];
 
-export type PreviewStockAccessory = {
+type PreviewStockAccessory = {
   readonly accessorySku: PreviewItemSku;
   readonly packedInsideParent: boolean;
   readonly parentSku: PreviewItemSku;

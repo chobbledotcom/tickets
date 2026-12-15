@@ -52,14 +52,14 @@ export const stockPoolApi = {
 } as const;
 
 /** Response envelope for `POST /api/admin/stock-allocations`. */
-export const StockAllocationCreateResponseSchema = v.object({
+const StockAllocationCreateResponseSchema = v.object({
   accessory_allocations: v.array(StockAllocationRowSchema),
   allocation: StockAllocationRowSchema,
   replayed: v.boolean(),
 });
 
 /** Response envelope for `POST /api/admin/stock-allocations/:allocationId/transition`. */
-export const StockAllocationTransitionResponseSchema = v.object({
+const StockAllocationTransitionResponseSchema = v.object({
   allocation: StockAllocationRowSchema,
   warnings: v.array(StockAllocationWarningSchema),
 });

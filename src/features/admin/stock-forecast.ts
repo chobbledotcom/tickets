@@ -8,7 +8,7 @@ import {
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { htmlResponse } from "#routes/response.ts";
-import { authResponsePageAt } from "#routes/route-gates.ts";
+import { authQueryPageAt } from "#routes/route-gates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { StockForecast } from "#shared/stock/forecast.ts";
 import { parseForecastRangeParams } from "#shared/stock/forecast-wire.ts";
@@ -35,7 +35,7 @@ type ForecastRequestSuccess = {
 
 /** Parse the range and load the forecast. */
 export const respondStockForecast = async (
-  request: Request,
+  params: URLSearchParams,
   handlers: {
     readonly onError: (
       failed: StockForecastPageView & { error: string },
@@ -43,7 +43,6 @@ export const respondStockForecast = async (
     readonly onOk: (loaded: ForecastRequestSuccess) => Response;
   },
 ): Promise<Response> => {
-  const params = new URL(request.url).searchParams;
   const today = todayDateInTz(settingsRead.timezone);
   const range = parseForecastRangeParams(params, today);
   if (!range.ok) {
@@ -72,9 +71,9 @@ export const respondStockForecast = async (
   return handlers.onOk({ ...requestRange, forecast });
 };
 
-const handleStockForecastGet = authResponsePageAt("stockForecast")(
-  (session, request) =>
-    respondStockForecast(request, {
+const handleStockForecastGet = authQueryPageAt("stockForecast")(
+  (session, params) =>
+    respondStockForecast(params, {
       onError: (loaded) =>
         htmlResponse(stockForecastPage(loaded, session), 400),
       onOk: (loaded) => htmlResponse(stockForecastPage(loaded, session)),

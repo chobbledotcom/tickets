@@ -2,17 +2,13 @@
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
-import {
-  StockAllocationCreateResponseSchema,
-  StockAllocationTransitionResponseSchema,
-} from "#shared/admin-api-stock-allocations.ts";
+import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
   type AllocationTransitionTarget,
   type CreateStockAllocationBodySchema,
   StockAllocationConflictSchema,
-  StockAllocationKitConflictSchema,
   StockAllocationRowSchema,
 } from "#shared/stock/allocation-wire.ts";
 import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
@@ -77,10 +73,8 @@ export const readForecast = async (api: Api, query = "") =>
 export const allocationConflict = (answer: Answer) =>
   wireAnswer(answer, StockAllocationConflictSchema, 409);
 
-export const targetPair = ({
-  id,
-  revision,
-}: AllocationTransitionTarget): string => `${id}:${revision}`;
+const targetPair = ({ id, revision }: AllocationTransitionTarget): string =>
+  `${id}:${revision}`;
 
 export const batchTransitionFields = (
   event: StockAllocationEvent,
@@ -208,7 +202,7 @@ export const allocations = (api: Api) => {
   ) => {
     const result = wireAnswer(
       await request(line, item, options),
-      StockAllocationCreateResponseSchema,
+      stockAllocationApi.createResponseSchema,
       replay ? 200 : 201,
     );
     expect(result.replayed).toBe(replay);
@@ -223,7 +217,7 @@ export const allocations = (api: Api) => {
   const move = async (...args: Parameters<typeof transition>) => {
     const result = wireAnswer(
       await transition(...args),
-      StockAllocationTransitionResponseSchema,
+      stockAllocationApi.custom.transition.responseSchema,
     );
     v.parse(allocationRow, result.allocation);
     return result;
@@ -232,7 +226,7 @@ export const allocations = (api: Api) => {
     blockedKit: async (line: Line, item: Item) => {
       const result = wireAnswer(
         await request(line, item, { include_kit: true }),
-        StockAllocationKitConflictSchema,
+        StockAllocationConflictSchema.options[0],
         409,
       );
       expect(result.code).toBe("kit_blocked");
@@ -278,7 +272,7 @@ const stockRoomOps = (
   const attachAccessory = (
     parent: Item,
     accessory: Item,
-    quantity_required = 1,
+    quantity_required: number,
   ) =>
     api.post(`${PATH}/${parent.id}/accessories`, {
       accessory_item_id: accessory.id,

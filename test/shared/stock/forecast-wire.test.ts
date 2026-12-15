@@ -2,13 +2,22 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  parseForecastRange,
+  parseForecastRangeParams,
   StockForecastResponseSchema,
   upcomingWeekendRange,
 } from "#shared/stock/forecast-wire.ts";
 import { testDate } from "#test-utils/dates.ts";
 
 const today = testDate("2026-06-12");
+
+const rangeParams = (from: string | null, to: string | null) =>
+  parseForecastRangeParams(
+    new URLSearchParams([
+      ...(from === null ? [] : [["from", from]]),
+      ...(to === null ? [] : [["to", to]]),
+    ]),
+    today,
+  );
 
 describe("stock forecast wire rules", () => {
   const summary = StockForecastResponseSchema.entries;
@@ -22,7 +31,7 @@ describe("stock forecast wire rules", () => {
       ["", "2026-06-14", today, "2026-06-14"],
       [" 2026-06-13 ", " 2026-06-13 ", "2026-06-13", "2026-06-13"],
     ] as const) {
-      expect(parseForecastRange(from, to, today)).toEqual({
+      expect(rangeParams(from, to)).toEqual({
         ok: true,
         value: { from: start, to: end },
       });
@@ -31,12 +40,12 @@ describe("stock forecast wire rules", () => {
 
   it("accepts 90 inclusive days but refuses 91 days and multi-year ranges", () => {
     const from = "2026-06-01";
-    expect(parseForecastRange(from, "2026-08-29", today)).toEqual({
+    expect(rangeParams(from, "2026-08-29")).toEqual({
       ok: true,
       value: { from, to: "2026-08-29" },
     });
     for (const to of ["2026-08-30", "2026-09-01", "2126-06-01"]) {
-      expect(parseForecastRange(from, to, today)).toEqual({
+      expect(rangeParams(from, to)).toEqual({
         error: "range_too_long",
         ok: false,
       });
@@ -50,8 +59,14 @@ describe("stock forecast wire rules", () => {
       ["2026-06-13", "2026-02-30", "invalid_date"],
       ["2026-06-15", "2026-06-14", "range_inverted"],
     ] as const) {
-      expect(parseForecastRange(from, to, today)).toEqual({ error, ok: false });
+      expect(rangeParams(from, to)).toEqual({ error, ok: false });
     }
+    expect(
+      parseForecastRangeParams(
+        new URLSearchParams("from=2026-06-13&from=2026-06-14"),
+        today,
+      ),
+    ).toEqual({ error: "invalid_date", ok: false });
   });
 
   it("includes today in the weekend on Saturday and Sunday", () => {

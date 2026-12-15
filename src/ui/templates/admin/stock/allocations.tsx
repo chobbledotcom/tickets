@@ -77,10 +77,10 @@ export const AttendeeStockSummaryPanel = ({
   allocations,
   attendeeId,
 }: {
-  allocations: readonly ActiveBookingAllocation[] | undefined;
+  allocations: readonly ActiveBookingAllocation[];
   attendeeId: number;
 }): JSX.Element | null => {
-  if (!allocations || allocations.length === 0) return null;
+  if (allocations.length === 0) return null;
   return (
     <Panel title={t("stock.allocation.assigned_heading")}>
       {renderTable(activeSummaryTable, allocations)}

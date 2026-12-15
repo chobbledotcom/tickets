@@ -352,7 +352,7 @@ export const statusCommand = <
   ExtraFailure extends string = never,
 >(spec: {
   activityName: string;
-  check?: (
+  check: (
     tx: TxScope,
     id: number,
     next: StoredStatus<Status>,
@@ -380,7 +380,7 @@ export const statusCommand = <
     row: Row,
     stored: StoredStatus<Status>,
     command: Command,
-  ) => Promise<Row | undefined>;
+  ) => Promise<Row>;
 }) => {
   type Outcome = Result<
     StatusCommandRow<Row>,
@@ -395,8 +395,7 @@ export const statusCommand = <
   ): Promise<Outcome> => {
     const planned = spec.machine.plan(stored, command);
     if (!planned.ok) return planned;
-    const refused =
-      (await spec.check?.(tx, id, planned.value, stored, command)) ?? null;
+    const refused = await spec.check(tx, id, planned.value, stored, command);
     if (refused !== null) return errorResult(refused);
     const row = await writtenRowOn(
       tx,

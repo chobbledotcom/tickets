@@ -17,11 +17,11 @@ import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import { firstOf } from "#shared/required-value.ts";
 
 /** One stored row identified by its id and one unique string field. */
-export type KeyedRow<Key extends string = "name"> = {
+export type KeyedRow<Key extends string> = {
   readonly id: number;
 } & Readonly<Record<Key, string>>;
 
-export type SeedLines = { readonly created: string; readonly kept: string };
+type SeedLines = { readonly created: string; readonly kept: string };
 
 /** The report line for one seeded record. A created record names the status
  *  that the seed then set it to, when it set one. */
@@ -72,13 +72,13 @@ export const pairEnsured = <Spec, Row extends { readonly id: number }>(
 ): readonly { readonly ensured: Ensured<Row>; readonly spec: Spec }[] =>
   zip(specs, ensured).map(([spec, found]) => ({ ensured: found, spec }));
 
-export type RecordSpec<Row extends { readonly id: number }> = {
+type RecordSpec<Row extends { readonly id: number }> = {
   readonly create: () => Promise<Row>;
   readonly key: string;
   readonly lines: SeedLines;
 };
 
-export type ListableResource = AdminApiResource & {
+type ListableResource = AdminApiResource & {
   readonly listSchema: v.GenericSchema;
 };
 

@@ -82,7 +82,7 @@ export const planStatusTrail = <Status extends string, Event extends string>(
 };
 
 /** The warning for a kept record whose status differs from the example. */
-export const keptStatusLine = (
+const keptStatusLine = (
   noun: string,
   key: string,
   actual: string,

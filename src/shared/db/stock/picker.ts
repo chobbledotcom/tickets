@@ -117,9 +117,7 @@ export const pickerAvailability = async (
   const [extra, active, checkedOut, kits] = await readBatchPrimary([
     itemsAtLocations().where({ id: suggested }).select(selectItemAtLocation),
     activeAllocationsWithWindowsQuery(ids, windowBoundsOf(windows)),
-    checkedOutQuantitiesQuery(
-      sql`SELECT item.id FROM stock_items AS item WHERE item.id IN (${sqlList(ids)})`,
-    ),
+    checkedOutQuantitiesQuery(ids),
     from(tables.stock_item_accessories)
       .where({ parentItemId: ids, requiredInKit: 1 })
       .groupBy((link) => [link.parentItemId])

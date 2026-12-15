@@ -1,10 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import {
-  addBulkItem,
-  stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
+import { addBulkItem, stockRoom } from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { indexExists, runUpgradeFromRelease } from "#test-utils/migrations.ts";
@@ -19,7 +16,7 @@ describeWithEnv(
   { db: true },
   () => {
     it("adds stock_pools, stock_items.pool_id, stock_pool_listings, and stock_allocations with constraints and indexes", async () => {
-      const room = await stockRoomWithListing("Bell Tent Hire");
+      const room = await stockRoom();
       const chairs = await addBulkItem(room, { quantity: 10, sku: "CHR-1" });
       await bookTestAttendee([room.listing.id], "Alice", "alice@example.test");
       const bookingRow = await rawDbClient().execute({

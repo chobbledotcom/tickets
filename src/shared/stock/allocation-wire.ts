@@ -3,7 +3,7 @@
 
 import * as v from "valibot";
 import { isNotNullish } from "#fp";
-import { type CamelCasedDeep, camelCaseKeys } from "#shared/column-names.ts";
+import type { CamelCasedDeep } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -61,7 +61,7 @@ export const CreateStockAllocationBodySchema = v.object({
 });
 
 /** One required accessory that blocked a kit allocation. */
-export const StockAllocationBlockerSchema = stockItemRefSchema({
+const StockAllocationBlockerSchema = stockItemRefSchema({
   available: v.optional(NonNegativeWholeNumber),
   conflict_day: v.optional(v.nullable(IsoDateSchema)),
   item_id: PositiveWholeNumber,
@@ -70,7 +70,7 @@ export const StockAllocationBlockerSchema = stockItemRefSchema({
 });
 
 /** 409 conflict body when a kit allocation hits blocked required accessories. */
-export const StockAllocationKitConflictSchema = v.object({
+const StockAllocationKitConflictSchema = v.object({
   blockers: v.array(StockAllocationBlockerSchema),
   code: v.literal("kit_blocked"),
   error: v.string(),
@@ -125,10 +125,6 @@ export type AllocationTransitionTarget = {
 /** Cap bulk form transition batches to stay well inside edge request limits. */
 export const MAX_TRANSITION_TARGETS = 200;
 
-export const allocationCreateFromWire = (
-  body: v.InferOutput<typeof CreateStockAllocationBodySchema>,
-) => camelCaseKeys(body);
-
 const ALLOCATE_FORM_ERRORS = {
   listing_attendee_id: "booking_missing",
   status: "status_invalid",
@@ -143,13 +139,11 @@ export const readAllocateStockForm = (
     readonly includeKit: boolean;
   },
   "booking_missing" | "item_missing" | "quantity_invalid" | "status_invalid"
-> => {
-  const includeKit = form.getString("includeKit");
-  const parsed = parseFormWithSchema(
+> =>
+  parseFormWithSchema(
     CreateStockAllocationBodySchema,
     {
-      include_kit:
-        includeKit === "true" || includeKit === "1" ? true : undefined,
+      include_kit: form.getString("includeKit") === "1" ? true : undefined,
       listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
       quantity: readOptionalQuantityField(form, "quantity"),
       status: form.getString("status") || undefined,
@@ -158,8 +152,6 @@ export const readAllocateStockForm = (
     ALLOCATE_FORM_ERRORS,
     "quantity_invalid",
   );
-  return parsed.ok ? okResult(allocationCreateFromWire(parsed.value)) : parsed;
-};
 
 const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {
   const sep = raw.indexOf(":");
