@@ -8,10 +8,7 @@ import {
   type StockAllocationListFilters,
 } from "#db/stock/allocation-reads.ts";
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
-import {
-  type AllocateStockError,
-  allocateStockToBooking,
-} from "#db/stock/allocations.ts";
+import { allocateStockToBooking } from "#db/stock/allocations.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { respondStockForecast } from "#routes/admin/stock-forecast.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -33,18 +30,27 @@ import {
   stockAllocationRefusals,
 } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import {
+  answerParsed,
+  apiEntityGate,
+  apiRowBodyRoute,
+  jsonReadRoute,
+  parseApiBody,
+} from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
-import { refusalVerdict } from "#shared/rest/record-command.ts";
-import { apiFailureResponse } from "#shared/rest/record-failure.ts";
+import { apiRefusalResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { allocationCreateFromWire } from "#shared/stock/allocation-wire.ts";
+import type { AllocateStockError } from "#shared/stock/allocations.ts";
 import { readStockFilters } from "#shared/stock/filter-parse.ts";
-import { stockRowBodyRoute } from "./api-stock-links.ts";
 
 const allocationPolicy = recordJsonPolicy("stockItems");
-const forecastPolicy = recordJsonPolicy("stockForecast");
 const allocationExistsPrimary = stockRowExistsPrimary(tables.stock_allocations);
+const withAllocation = apiEntityGate(
+  getStockAllocation,
+  stockAllocationApi.label,
+  allocationPolicy,
+);
 
 const filters = stockAllocationApi.filters satisfies {
   [K in keyof StockAllocationListFilters]-?: readonly [
@@ -55,27 +61,23 @@ const filters = stockAllocationApi.filters satisfies {
   ];
 };
 
-const handleListAllocations: RouteHandlerFn = (request) =>
-  withAuth(request, allocationPolicy, async () => {
-    const params = new URL(request.url).searchParams;
-    const {
-      errors: [fault],
-      values,
-    } = readStockFilters(params, filters);
-    if (fault) return apiErrorResponse(apiFaultText(fault));
-    const rows = await listStockAllocations(values);
-    return jsonResponse({
-      [stockAllocationApi.path]: rows.map(wireStockAllocation),
-    });
+const handleListAllocations = jsonReadRoute("stockItems", async (request) => {
+  const params = new URL(request.url).searchParams;
+  const {
+    errors: [fault],
+    values,
+  } = readStockFilters(params, filters);
+  if (fault) return apiErrorResponse(apiFaultText(fault));
+  const rows = await listStockAllocations(values);
+  return jsonResponse({
+    [stockAllocationApi.path]: rows.map(wireStockAllocation),
   });
+});
 
 const handleGetAllocation: RouteHandlerFn = (request, params) =>
-  withAuth(request, allocationPolicy, async () => {
-    const row = await getStockAllocation(params.allocationId as number);
-    return row === null
-      ? apiFailureResponse(stockAllocationApi.label, { kind: "not-found" })
-      : jsonResponse({ allocation: wireStockAllocation(row) });
-  });
+  withAllocation(request, params.allocationId as number, (row) =>
+    Promise.resolve(jsonResponse({ allocation: wireStockAllocation(row) })),
+  );
 
 const conflictWireInput = (failure: AllocateStockError) => {
   const error = formatAllocateError(failure);
@@ -97,23 +99,25 @@ const allocationCreateErrorResponse = (failure: AllocateStockError): Response =>
   );
 
 const handleCreateAllocation: RouteHandlerFn = (request) =>
-  withAuth(request, allocationPolicy, async (_session, body) => {
-    const parsed = parseApiBody(stockAllocationApi.createBodySchema, body);
-    if (!parsed.ok) return apiErrorResponse(parsed.error);
-    const result = await allocateStockToBooking(
-      allocationCreateFromWire(parsed.value),
-    );
-    if (!result.ok) return allocationCreateErrorResponse(result.error);
-    return jsonResponse(
-      wireStockAllocationCreate(result.value),
-      result.value.replayed ? 200 : 201,
-    );
-  });
+  withAuth(request, allocationPolicy, (_session, body) =>
+    answerParsed(
+      parseApiBody(stockAllocationApi.createBodySchema, body),
+      async (value) => {
+        const result = await allocateStockToBooking(
+          allocationCreateFromWire(value),
+        );
+        if (!result.ok) return allocationCreateErrorResponse(result.error);
+        return jsonResponse(
+          wireStockAllocationCreate(result.value),
+          result.value.replayed ? 200 : 201,
+        );
+      },
+    ),
+  );
 
-const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
+const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
   {
     exists: allocationExistsPrimary,
-    idParam: "allocationId",
     label: stockAllocationApi.label,
     policy: allocationPolicy,
     schema: stockAllocationApi.custom.transition.bodySchema,
@@ -124,9 +128,10 @@ const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
       targets: [{ id, revision: command.revision }],
     });
     if (!moved.ok) {
-      return apiFailureResponse(
+      return apiRefusalResponse(
         stockAllocationApi.label,
-        refusalVerdict(stockAllocationRefusals, moved.error.code),
+        stockAllocationRefusals,
+        moved.error.code,
       );
     }
     const updated = requireValue(
@@ -152,8 +157,9 @@ export const stockAllocationApiRoutes = gatedByFeature(stockAllocationApi, {
 });
 
 /** `GET /api/admin/warehouse/forecast?from=YYYY-MM-DD&to=YYYY-MM-DD`. */
-export const handleWarehouseForecast: RouteHandlerFn = (request) =>
-  withAuth(request, forecastPolicy, () =>
+export const handleWarehouseForecast = jsonReadRoute(
+  "stockForecast",
+  (request) =>
     respondStockForecast(request, {
       onError: (loaded) => apiErrorResponse(loaded.error),
       onOk: (loaded) =>
@@ -165,4 +171,4 @@ export const handleWarehouseForecast: RouteHandlerFn = (request) =>
           }),
         ),
     }),
-  );
+);

@@ -1,11 +1,9 @@
+import { beforeAfterFields } from "#scripts/verify-models/data.ts";
 import {
   type GuardCommand,
   observeBookingGuards,
 } from "#scripts/verify-models/stock-booking-guards-observed.ts";
-import {
-  beforeAfterFields,
-  patchedTrailModel,
-} from "#scripts/verify-models/stock-link-model.ts";
+import { patchedTrailModel } from "#scripts/verify-models/stock-link-model.ts";
 
 /* jscpd:ignore-start -- static model data declaration */
 const fields = {

@@ -11,15 +11,17 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { hireUnitStatuses } from "#scripts/preview/hires.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import {
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";

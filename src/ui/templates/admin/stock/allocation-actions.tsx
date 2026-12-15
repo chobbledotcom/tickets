@@ -1,10 +1,12 @@
 // effects: pure
 
 import type { StockAllocationConfirmView } from "#db/stock/allocation-reads.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { type Child, Fragment } from "#jsx/jsx-runtime.ts";
+import { type Child, Fragment, SafeHtml } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import {
@@ -22,9 +24,8 @@ import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
-import { RevisionInput } from "#templates/admin/stock/shared.tsx";
 import {
-  Icon,
+  ActionButton,
   type IconName,
   SubmitButton,
 } from "#templates/components/actions.tsx";
@@ -55,16 +56,9 @@ export type AllocationActionsInput =
       readonly rows: AllocationActionRow | readonly AllocationActionRow[];
     };
 
-type SingleActionInput =
-  | (DeliveryContext & { readonly row: DeliveryActionRow })
-  | { readonly returnTo: string; readonly row: AllocationActionRow };
-
-type BulkActionInput =
-  | (DeliveryContext & { readonly rows: readonly DeliveryActionRow[] })
-  | {
-      readonly returnTo: string;
-      readonly rows: readonly AllocationActionRow[];
-    };
+type ActionOrigin =
+  | ({ readonly kind: "delivery" } & DeliveryContext)
+  | { readonly kind: "admin"; readonly returnTo: string };
 
 export const allocationStatusWord = catalogLabel("stock.allocation_status");
 
@@ -106,14 +100,15 @@ const bulkLabel = (
     : t(bulk.allKey, { count: total });
 };
 
-export const SelectedDateInput = ({
-  selectedDate,
-}: {
-  readonly selectedDate?: string | null | undefined;
-}): JSX.Element | null =>
-  selectedDate ? (
-    <input name="selectedDate" type="hidden" value={selectedDate} />
-  ) : null;
+const originHiddenEntries = (
+  origin: ActionOrigin,
+): readonly (readonly [string, string])[] =>
+  origin.kind === "delivery"
+    ? compact<readonly [string, string]>([
+        ["date", origin.date],
+        origin.selectedDate ? ["selectedDate", origin.selectedDate] : null,
+      ])
+    : [["returnTo", origin.returnTo]];
 
 const AllocationTransitionForm = ({
   children,
@@ -122,46 +117,55 @@ const AllocationTransitionForm = ({
 }: {
   readonly children: Child;
   readonly className?: string | undefined;
-  readonly origin: DeliveryContext | { readonly returnTo: string };
-}) => {
-  const delivery = "date" in origin;
-  return (
-    <AdminPostForm
-      action={adminPath(
-        delivery ? "deliveriesStock" : "stockAllocationTransition",
-        {},
-      )}
-      class={className}
-      layout="inline"
-    >
-      {delivery ? (
-        <>
-          <input name="date" type="hidden" value={origin.date} />
-          <SelectedDateInput selectedDate={origin.selectedDate} />
-        </>
-      ) : (
-        <input name="returnTo" type="hidden" value={origin.returnTo} />
-      )}
-      {children}
-    </AdminPostForm>
-  );
-};
+  readonly origin: ActionOrigin;
+}) => (
+  <AdminPostForm
+    action={adminPath(
+      origin.kind === "delivery"
+        ? "deliveriesStock"
+        : "stockAllocationTransition",
+      {},
+    )}
+    class={className}
+    layout="inline"
+  >
+    {hiddenInputs(originHiddenEntries(origin))}
+    {children}
+  </AdminPostForm>
+);
 
-const singlePostForm = (
-  origin: DeliveryContext | { readonly returnTo: string },
+const singleFormFor = (
+  origin: ActionOrigin,
   row: AllocationActionRow,
   event: StockAllocationEvent,
-  label: string,
-) => {
-  const delivery = "date" in origin;
+  allowed: boolean,
+): JSX.Element | null => {
+  if (!allowed) return null;
+  const label = t(`stock.allocation.event.${event}`);
+  if (origin.kind === "admin" && event === "mark_lost") {
+    const href = withReturnUrl(
+      adminPath("stockAllocationMarkLost", { id: row.id }),
+      origin.returnTo,
+    );
+    return (
+      <span class="danger-action">
+        <ActionButton href={href} icon={CONTROLS[event].icon} variant="danger">
+          {label}
+        </ActionButton>
+      </span>
+    );
+  }
+  const delivery = origin.kind === "delivery";
   return (
     <AllocationTransitionForm
       className={delivery ? "delivery-stock-action" : undefined}
       origin={origin}
     >
-      <input name="allocationId" type="hidden" value={row.id} />
-      <RevisionInput revision={row.revision} />
-      <input name="event" type="hidden" value={event} />
+      {hiddenInputs([
+        ["allocationId", String(row.id)],
+        [REVISION_FIELD, String(row.revision)],
+        ["event", event],
+      ])}
       {delivery ? (
         <button type="submit">{label}</button>
       ) : (
@@ -171,106 +175,80 @@ const singlePostForm = (
   );
 };
 
-const singleFormFor = (
-  input: SingleActionInput,
-  event: StockAllocationEvent,
-): JSX.Element | null => {
-  const label = t(`stock.allocation.event.${event}`);
-  if ("date" in input) {
-    return rowAllowsDeliveryEvent(input.row, event)
-      ? singlePostForm(input, input.row, event, label)
-      : null;
-  }
-  if (event === "mark_lost") {
-    const href = withReturnUrl(
-      adminPath("stockAllocationMarkLost", { id: input.row.id }),
-      input.returnTo,
-    );
-    return (
-      <span class="danger-action">
-        <a class="btn danger" href={href}>
-          <Icon name={CONTROLS[event].icon} />
-          <span>{label}</span>
-        </a>
-      </span>
-    );
-  }
-  return singlePostForm(input, input.row, event, label);
-};
-
 const bulkFormFor = (
-  input: BulkActionInput,
+  origin: ActionOrigin,
+  eligible: readonly AllocationActionRow[],
   event: StockAllocationEvent,
 ): JSX.Element | null => {
-  const delivery = "date" in input;
-  const eligible = delivery
-    ? input.rows.filter((row) => rowAllowsDeliveryEvent(row, event))
-    : input.rows;
   if (eligible.length < 2) return null;
   const label = bulkLabel(event, eligible.length);
   if (label === null) return null;
   const batch = eligible.slice(0, MAX_TRANSITION_TARGETS);
   return (
-    <AllocationTransitionForm origin={input}>
-      {batch.map(({ id, revision }) => (
-        <input name="target" type="hidden" value={`${id}:${revision}`} />
-      ))}
-      <input name="event" type="hidden" value={event} />
+    <AllocationTransitionForm origin={origin}>
+      {hiddenInputs([
+        ...batch.map(({ id, revision }): readonly [string, string] => [
+          "target",
+          `${id}:${revision}`,
+        ]),
+        ["event", event],
+      ])}
       <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
     </AllocationTransitionForm>
   );
 };
 
-const singleForms = (input: SingleActionInput) =>
-  STOCK_ALLOCATION_MACHINE.eventsFrom(input.row.status).flatMap((event) => {
-    const form = singleFormFor(input, event);
-    return form === null ? [] : [form];
-  });
-
-const bulkForms = (input: BulkActionInput) =>
-  ACTIVE_ALLOCATION_STATUSES.flatMap((status) => {
-    const matching = <Row extends AllocationActionRow>(rows: readonly Row[]) =>
-      rows.filter((row) => row.status === status);
-    const grouped: BulkActionInput =
-      "date" in input
-        ? {
-            date: input.date,
-            rows: matching(input.rows),
-            selectedDate: input.selectedDate,
-          }
-        : { returnTo: input.returnTo, rows: matching(input.rows) };
-    if (grouped.rows.length < 2) return [];
-    return STOCK_ALLOCATION_MACHINE.eventsFrom(status).flatMap((event) => {
-      const form = bulkFormFor(grouped, event);
-      return form === null ? [] : [form];
-    });
-  });
-
-export const allocationActions = (
-  input: AllocationActionsInput,
+const renderActions = <Row extends AllocationActionRow>(
+  origin: ActionOrigin,
+  rows: Row | readonly Row[],
+  allowsEvent: (row: Row, event: StockAllocationEvent) => boolean,
 ): JSX.Element => {
-  if (isReadOnly()) return Fragment({});
   const forms =
-    "date" in input
-      ? "status" in input.rows
-        ? singleForms({
-            date: input.date,
-            row: input.rows,
-            selectedDate: input.selectedDate,
-          })
-        : bulkForms({
-            date: input.date,
-            rows: input.rows,
-            selectedDate: input.selectedDate,
-          })
-      : "status" in input.rows
-        ? singleForms({ returnTo: input.returnTo, row: input.rows })
-        : bulkForms({ returnTo: input.returnTo, rows: input.rows });
-  return "date" in input || forms.length === 0 ? (
+    "status" in rows
+      ? compact(
+          STOCK_ALLOCATION_MACHINE.eventsFrom(rows.status).map((event) =>
+            singleFormFor(origin, rows, event, allowsEvent(rows, event)),
+          ),
+        )
+      : ACTIVE_ALLOCATION_STATUSES.flatMap((status) => {
+          const matching = rows.filter((row) => row.status === status);
+          if (matching.length < 2) return [];
+          return compact(
+            STOCK_ALLOCATION_MACHINE.eventsFrom(status).map((event) =>
+              bulkFormFor(
+                origin,
+                matching.filter((row) => allowsEvent(row, event)),
+                event,
+              ),
+            ),
+          );
+        });
+  return origin.kind === "delivery" || forms.length === 0 ? (
     Fragment({ children: forms })
   ) : (
     <div class="actions">{forms}</div>
   );
+};
+
+export const allocationActions = (
+  input: AllocationActionsInput,
+): JSX.Element => {
+  if (isReadOnly()) return new SafeHtml("");
+  return "date" in input
+    ? renderActions(
+        {
+          date: input.date,
+          kind: "delivery",
+          selectedDate: input.selectedDate,
+        },
+        input.rows,
+        rowAllowsDeliveryEvent,
+      )
+    : renderActions(
+        { kind: "admin", returnTo: input.returnTo },
+        input.rows,
+        () => true,
+      );
 };
 
 export const allocationActionsColumn = <Row extends AllocationActionRow>(

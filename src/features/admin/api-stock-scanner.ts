@@ -9,12 +9,8 @@ import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
 import { t } from "#i18n";
-import { stockRowBodyRoute } from "#routes/admin/api-stock-links.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
   StockItemMoveResponseSchema,
   WarehouseInspectResponseSchema,
@@ -29,9 +25,17 @@ import {
   stockItemRecord,
   stockItemRefusals,
 } from "#shared/records/stock-items.ts";
+import {
+  answerParsed,
+  apiRowBodyRoute,
+  jsonReadRoute,
+} from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
-import { refusalVerdict } from "#shared/rest/record-command.ts";
-import { apiFailureResponse } from "#shared/rest/record-failure.ts";
+import {
+  apiFailureResponse,
+  apiRefusalResponse,
+} from "#shared/rest/record-failure.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { POSITIVE_WHOLE_NUMBER_RULE } from "#shared/stock/filter-parse.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import {
@@ -53,6 +57,9 @@ export const STOCK_PRIVATE_KEYS = {
   stock_location: ["path_index", "scan_token_index"],
 } as const;
 
+export const stockRecordNotFound = (): Response =>
+  apiFailureResponse("Stock record", { kind: "not-found" });
+
 const InspectKindSpec = requiredSingle(
   StockTargetKindSchema,
   oneOfRule(StockTargetKindSchema),
@@ -68,18 +75,12 @@ const wireInspectResponse = serializeWire(WarehouseInspectResponseSchema);
 
 const parseInspectQuery = (
   params: URLSearchParams,
-):
-  | { readonly error: string; readonly ok: false }
-  | {
-      readonly id: number;
-      readonly kind: StockTargetKind;
-      readonly ok: true;
-    } => {
+): Result<{ readonly id: number; readonly kind: StockTargetKind }> => {
   const kind = readParam(params, "kind", InspectKindSpec);
-  if (!kind.ok) return { error: apiFaultText(kind.error), ok: false };
+  if (!kind.ok) return errorResult(apiFaultText(kind.error));
   const id = readParam(params, "id", InspectIdSpec);
-  if (!id.ok) return { error: apiFaultText(id.error), ok: false };
-  return { id: id.value, kind: kind.value, ok: true };
+  if (!id.ok) return errorResult(apiFaultText(id.error));
+  return okResult({ id: id.value, kind: kind.value });
 };
 
 const wireInspectedRecord = (
@@ -116,10 +117,9 @@ const wireInspectedRecord = (
 };
 
 /** `POST /api/admin/stock-items/:itemId/move` (`DOOR_ADMIN_LEVELS`). */
-export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
+export const handleStockItemMove: RouteHandlerFn = apiRowBodyRoute(
   {
     exists: stockRowExistsPrimary(tables.stock_items),
-    idParam: adminApiIdParam(stockItemRecord.api.label),
     label: stockItemRecord.api.label,
     policy: recordJsonPolicy("stockScanner"),
     schema: StockItemMoveCommandSchema,
@@ -139,9 +139,10 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
           409,
         );
       }
-      return apiFailureResponse(
+      return apiRefusalResponse(
         stockItemRecord.api.label,
-        refusalVerdict(stockItemRefusals, moved.error.failure),
+        stockItemRefusals,
+        moved.error.failure,
       );
     }
     return jsonResponse(
@@ -158,12 +159,16 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
 );
 
 /** `GET /api/admin/warehouse/inspect?kind=stock_item|stock_location&id=:id`. */
-export const handleWarehouseInspect: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy("stockScanner"), async (session) => {
-    const query = parseInspectQuery(new URL(request.url).searchParams);
-    if (!query.ok) return apiErrorResponse(query.error);
-    const record = await inspectWarehouseRecord(query.kind, query.id);
-    return record === null
-      ? apiErrorResponse("Stock record not found", 404)
-      : jsonResponse(wireInspectedRecord(record, session));
-  });
+export const handleWarehouseInspect = jsonReadRoute(
+  "stockScanner",
+  (request, session) =>
+    answerParsed(
+      parseInspectQuery(new URL(request.url).searchParams),
+      async ({ id, kind }) => {
+        const record = await inspectWarehouseRecord(kind, id);
+        return record === null
+          ? stockRecordNotFound()
+          : jsonResponse(wireInspectedRecord(record, session));
+      },
+    ),
+);

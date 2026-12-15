@@ -7,17 +7,19 @@ import { t } from "#i18n";
 import { WarehouseInspectResponseSchema } from "#shared/admin-api-stock.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { StockAllocationConflictSchema } from "#shared/stock/allocation-wire.ts";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { addBulkItem, LIST, PATH } from "#test/blackbox/stock/items.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
 import * as stockLocations from "#test/blackbox/stock/locations.ts";
 import {
   ALLOC_TRANSITION_HTML,
   addPool,
+  allocationConflict,
+  batchTransitionFields,
+  FORECAST_PAGE,
   hire,
   linkItemListing,
   linkPoolListing,
+  readForecast,
   SAT,
   SUN,
   today,
@@ -28,8 +30,6 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
-const FORECAST_API = "/api/admin/warehouse/forecast";
-const FORECAST_PAGE = "/admin/stock/forecast";
 const INSPECT_API = "/api/admin/warehouse/inspect";
 
 describeWithEnv("blackbox > stock hardening", { db: true }, () => {
@@ -57,11 +57,7 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     await room.book("Pool Guest", tomorrow);
 
     // P1.4: bulk checkout subtracts checked-out units from bin capacity and scanner audit.
-    const cables = await addBulkItem(room, {
-      quantity: 5,
-      sku: "CBL-W",
-      weight_g: 200,
-    });
+    const cables = await room.bulk("CBL-W", 5, { weight_g: 200 });
     await room.checkOut(await room.book("Today Bulk", from), cables, 3);
     await room.reserve(
       await room.book("Future Bulk", addDays(tomorrow, 1)),
@@ -126,10 +122,7 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     await room.book("Range Guest", inRangeShow);
 
     const range = `?from=${from}&to=${tomorrow}`;
-    const fc = wireAnswer(
-      await api.get(FORECAST_API + range),
-      StockForecastResponseSchema,
-    );
+    const fc = await readForecast(api, range);
     const dayTwo = requireValue(fc.days[1], "Expected second forecast day");
     const directRow = dayTwo.resources.find(
       (row) => row.kind === "item" && row.id === spkA.id,
@@ -169,20 +162,8 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     const kitA = await room.unit("KIT-A");
     const kitB = await room.bulk("KIT-B", 2000);
     const kitC = await room.bulk("KIT-C", 2000);
-    expect(
-      (
-        await api.post(`${PATH}/${kitB.id}/accessories`, {
-          accessory_item_id: kitC.id,
-          quantity_required: 1001,
-          required_in_kit: true,
-        })
-      ).status,
-    ).toBe(201);
-    const overflow = await api.post(`${PATH}/${kitA.id}/accessories`, {
-      accessory_item_id: kitB.id,
-      quantity_required: 1000,
-      required_in_kit: true,
-    });
+    await room.requireAccessory(kitB, kitC, 1001);
+    const overflow = await room.attachAccessory(kitA, kitB, 1000);
     expect(overflow).toEqual({
       body: { error: t("stock.item.error.kit_quantity_overflow") },
       status: 400,
@@ -210,10 +191,8 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
         .status,
     ).toBe(200);
     await room.reserve(alice, item);
-    const stretchedConflict = wireAnswer(
+    const stretchedConflict = allocationConflict(
       await room.request(bob, item, { status: "reserved" }),
-      StockAllocationConflictSchema,
-      409,
     );
     expect(stretchedConflict).toMatchObject({
       code: "date_conflict",
@@ -227,13 +206,11 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
       status: "reserved",
     });
     const moved = await room.move(created.allocation, "check_out");
-    const conflict = wireAnswer(
+    const conflict = allocationConflict(
       await room.request(bob, rep, {
         idempotency_key: "replay-init-key",
         status: "checked_out",
       }),
-      StockAllocationConflictSchema,
-      409,
     );
     expect(conflict.code).toBe("idempotency_conflict");
     expect(
@@ -254,10 +231,8 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     const undA = await room.book("Undated A", room.listing);
     const undB = await room.book("Undated B", room.listing);
     await room.reserve(undA, und);
-    const undConflict = wireAnswer(
+    const undConflict = allocationConflict(
       await room.request(undB, und, { status: "reserved" }),
-      StockAllocationConflictSchema,
-      409,
     );
     expect(undConflict).toEqual({
       code: "date_conflict",
@@ -287,12 +262,11 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     const rowA = await room.reserve(undA, bulkA);
     const rowB = await room.reserve(undB, bulkB);
     const itemPage = await app.get(`${LIST}/${bulkA.id}`);
-    const bulkDone = await app.submitPage(itemPage, ALLOC_TRANSITION_HTML, {
-      allocationId: null,
-      event: "check_out",
-      revision: null,
-      target: [`${rowA.id}:${rowA.revision}`, `${rowB.id}:${rowB.revision}`],
-    });
+    const bulkDone = await app.submitPage(
+      itemPage,
+      ALLOC_TRANSITION_HTML,
+      batchTransitionFields("check_out", [rowA, rowB]),
+    );
     expect(bulkDone.status).toBe(302);
     for (const order of [undA, undB]) {
       const log = await getAttendeeActivityLog(order.attendeeId);

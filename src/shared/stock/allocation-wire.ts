@@ -3,10 +3,15 @@
 
 import * as v from "valibot";
 import { isNotNullish } from "#fp";
-import { camelCaseKeys } from "#shared/column-names.ts";
+import { type CamelCasedDeep, camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { AllocationCoreFields } from "#shared/stock/allocations.ts";
+import {
+  ALLOCATION_BLOCKER_REASONS,
+  type AllocationCoreFields,
+  SIMPLE_ALLOCATION_CHECK_CODES,
+  SIMPLE_ALLOCATION_CREATE_CODES,
+} from "#shared/stock/allocations.ts";
 import {
   ALLOCATION_CREATE_STATUSES,
   type AllocationCreateStatus,
@@ -16,19 +21,18 @@ import {
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
-  firstIssueKey,
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
+  parseFormWithSchema,
+  readOptionalQuantityField,
   StockQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
+import { stockItemRefSchema } from "#shared/stock/wire.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
-import {
-  integerAtLeast,
-  parsePositiveInt,
-  parseSignedInt,
-} from "#shared/validation/number.ts";
+import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
 /** Only these fields can leave the API. The replay key stays private. */
@@ -57,25 +61,13 @@ export const CreateStockAllocationBodySchema = v.object({
 });
 
 /** One required accessory that blocked a kit allocation. */
-export const StockAllocationBlockerSchema = v.object({
-  available: v.optional(integerAtLeast(0)),
+export const StockAllocationBlockerSchema = stockItemRefSchema({
+  available: v.optional(NonNegativeWholeNumber),
   conflict_day: v.optional(v.nullable(IsoDateSchema)),
   item_id: PositiveWholeNumber,
-  name: v.string(),
-  reason: v.picklist([
-    "date_conflict",
-    "insufficient_quantity",
-    "item_checked_out",
-    "item_unavailable",
-    "quantity_unit",
-  ]),
+  reason: v.picklist(ALLOCATION_BLOCKER_REASONS),
   requested: PositiveWholeNumber,
-  sku: v.string(),
 });
-/** @unread-fields external-output: JSON response body for kit conflicts. */
-export type StockAllocationBlocker = v.InferOutput<
-  typeof StockAllocationBlockerSchema
->;
 
 /** 409 conflict body when a kit allocation hits blocked required accessories. */
 export const StockAllocationKitConflictSchema = v.object({
@@ -98,7 +90,7 @@ export const StockAllocationConflictSchema = v.variant("code", [
     error: v.string(),
   }),
   v.object({
-    available: integerAtLeast(0),
+    available: NonNegativeWholeNumber,
     code: v.literal("insufficient_quantity"),
     conflict_day: v.optional(IsoDateSchema),
     error: v.string(),
@@ -106,13 +98,8 @@ export const StockAllocationConflictSchema = v.variant("code", [
   }),
   v.object({
     code: v.picklist([
-      "booking_missing",
-      "booking_no_quantity",
-      "idempotency_conflict",
-      "item_checked_out",
-      "item_missing",
-      "item_unavailable",
-      "quantity_unit",
+      ...SIMPLE_ALLOCATION_CHECK_CODES,
+      ...SIMPLE_ALLOCATION_CREATE_CODES,
     ]),
     error: v.string(),
   }),
@@ -124,8 +111,8 @@ export const StockAllocationWarningSchema = v.object({
   kind: v.picklist(["bulk_future_shortage", "unit_future_reservations"]),
   sku: v.string(),
 });
-export type StockAllocationWarning = v.InferOutput<
-  typeof StockAllocationWarningSchema
+export type StockAllocationWarning = CamelCasedDeep<
+  v.InferOutput<typeof StockAllocationWarningSchema>
 >;
 /* jscpd:ignore-end */
 
@@ -142,6 +129,12 @@ export const allocationCreateFromWire = (
   body: v.InferOutput<typeof CreateStockAllocationBodySchema>,
 ) => camelCaseKeys(body);
 
+const ALLOCATE_FORM_ERRORS = {
+  listing_attendee_id: "booking_missing",
+  status: "status_invalid",
+  stock_item_id: "item_missing",
+} as const;
+
 /** A blank box uses the same default as an omitted JSON field. */
 export const readAllocateStockForm = (
   form: FormParams,
@@ -152,24 +145,20 @@ export const readAllocateStockForm = (
   "booking_missing" | "item_missing" | "quantity_invalid" | "status_invalid"
 > => {
   const includeKit = form.getString("includeKit");
-  const quantity = form.getString("quantity");
-  const parsed = v.safeParse(CreateStockAllocationBodySchema, {
-    include_kit: includeKit === "true" || includeKit === "1" ? true : undefined,
-    listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
-    quantity: quantity === "" ? undefined : parseSignedInt(quantity),
-    status: form.getString("status") || undefined,
-    stock_item_id: parseSignedInt(form.getString("stockItemId")),
-  });
-  if (!parsed.success) {
-    const firstKey = firstIssueKey(parsed.issues);
-    if (firstKey === "listing_attendee_id") {
-      return errorResult("booking_missing");
-    }
-    if (firstKey === "stock_item_id") return errorResult("item_missing");
-    if (firstKey === "status") return errorResult("status_invalid");
-    return errorResult("quantity_invalid");
-  }
-  return okResult(allocationCreateFromWire(parsed.output));
+  const parsed = parseFormWithSchema(
+    CreateStockAllocationBodySchema,
+    {
+      include_kit:
+        includeKit === "true" || includeKit === "1" ? true : undefined,
+      listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
+      quantity: readOptionalQuantityField(form, "quantity"),
+      status: form.getString("status") || undefined,
+      stock_item_id: parseSignedInt(form.getString("stockItemId")),
+    },
+    ALLOCATE_FORM_ERRORS,
+    "quantity_invalid",
+  );
+  return parsed.ok ? okResult(allocationCreateFromWire(parsed.value)) : parsed;
 };
 
 const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {

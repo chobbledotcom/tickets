@@ -9,22 +9,24 @@ import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActiveAllocationWithWindow,
   ALLOCATION_ROW_COLS,
   type AllocationLiveState,
-  activeAllocationsForItemsOn,
   type LiveAllocationItem,
-  type PlannedUnitStatusUpdate,
-  readAllocationItemsOn,
-  updateStockItemsBatchOn,
-  updateUnitStatusesBatchOn,
-  writtenBatchOn,
+  readAllocationLiveStateOn,
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
-import { sameRevisionAndStatus } from "#db/stock/revision-writes.ts";
+import {
+  type GuardedStockItemWrite,
+  planStockItemMovementsBatchOn,
+  sameRevisionAndStatus,
+  unitStatusWrite,
+  writtenBatchOn,
+} from "#db/stock/tx-writes.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { byId, mapNotNullish, requiredMapValue, sumByKey } from "#fp";
 import { t } from "#i18n";
@@ -96,23 +98,19 @@ const deliveryOwnsBookingOnDate = (
   scope: { date: DateString; allowedAgentIds: readonly number[] },
   event: DeliveryAllocationEvent,
 ): boolean => {
-  if (event === "check_out") {
-    return (
-      line.startAgentId !== null &&
-      scope.allowedAgentIds.includes(line.startAgentId) &&
-      line.startAt !== null &&
-      line.startAt.slice(0, 10) === scope.date
-    );
+  const leg =
+    event === "check_out"
+      ? { agentId: line.startAgentId, offsetDays: 0, stamp: line.startAt }
+      : { agentId: line.endAgentId, offsetDays: -1, stamp: line.endAt };
+  if (
+    leg.agentId === null ||
+    !scope.allowedAgentIds.includes(leg.agentId) ||
+    leg.stamp === null
+  ) {
+    return false;
   }
-  return (
-    line.endAgentId !== null &&
-    scope.allowedAgentIds.includes(line.endAgentId) &&
-    line.endAt !== null &&
-    addDays(
-      parseDateStringOrThrow(line.endAt.slice(0, 10), "booking end date"),
-      -1,
-    ) === scope.date
-  );
+  const day = parseDateStringOrThrow(leg.stamp.slice(0, 10), "booking date");
+  return addDays(day, leg.offsetDays) === scope.date;
 };
 
 type PlannedUnitSync = {
@@ -174,7 +172,7 @@ const planUnitSync = (
       null,
       remainingReserved > 0
         ? {
-            affected_count: remainingReserved,
+            affectedCount: remainingReserved,
             kind: "unit_future_reservations",
             sku: item.sku,
           }
@@ -201,7 +199,7 @@ const planBulkLossSync = (ctx: ItemSyncContext): PlannedBulkLossSync => {
     warning:
       peak > nextQuantity
         ? {
-            affected_count: peak - nextQuantity,
+            affectedCount: peak - nextQuantity,
             kind: "bulk_future_shortage",
             sku: item.sku,
           }
@@ -233,30 +231,31 @@ const applyItemSyncsBatchOn = async (
   const bulkSyncs = syncs.filter(
     (sync): sync is PlannedBulkLossSync => sync.kind === "bulk_loss",
   );
-  const pass1 = await updateUnitStatusesBatchOn(tx, unitSyncs, now);
-  await updateStockItemsBatchOn(
-    tx,
-    bulkSyncs.map(({ item, nextQuantity }) => ({
+  const pass1Writes: readonly GuardedStockItemWrite[] = [
+    ...unitSyncs.map(({ item, nextStatus }) =>
+      unitStatusWrite(item, nextStatus),
+    ),
+    ...bulkSyncs.map(({ item, nextQuantity }) => ({
       changes: { quantity: nextQuantity, revision: item.revision + 1 },
-      guard: (live) => equal(live.revision, item.revision),
+      guard: (live: Node<"stock_items">) => equal(live.revision, item.revision),
       id: item.id,
     })),
+  ];
+  const pass1 = await planStockItemMovementsBatchOn(tx, pass1Writes, now);
+  const pass2Writes = unitSyncs.flatMap((sync, index) =>
+    sync.followUpStatus === null
+      ? []
+      : [
+          unitStatusWrite(
+            requireValue(
+              pass1.rows[index],
+              `Missing pass-1 unit row ${sync.item.id}`,
+            ),
+            sync.followUpStatus,
+          ),
+        ],
   );
-  const pass2Updates: readonly PlannedUnitStatusUpdate[] = unitSyncs.flatMap(
-    (sync, index) =>
-      sync.followUpStatus === null
-        ? []
-        : [
-            {
-              item: requireValue(
-                pass1.rows[index],
-                `Missing pass-1 unit row ${sync.item.id}`,
-              ),
-              nextStatus: sync.followUpStatus,
-            },
-          ],
-  );
-  const pass2 = await updateUnitStatusesBatchOn(tx, pass2Updates, now);
+  const pass2 = await planStockItemMovementsBatchOn(tx, pass2Writes, now);
   const movements = [...pass1.movements, ...pass2.movements];
   if (movements.length > 0) await tx.batch(movements);
   return mapNotNullish((sync: PlannedItemSync) => sync.warning)(syncs);
@@ -366,17 +365,14 @@ export const transitionStockAllocations = (
 
     const quantitiesByItem = transitionQuantitiesByItem(validTargets);
     const itemIds = [...quantitiesByItem.keys()];
-    const itemsById = await readAllocationItemsOn(tx, itemIds);
-    const activeByItem = await activeAllocationsForItemsOn(
+    const liveState = await readAllocationLiveStateOn(
       tx,
       itemIds,
       settingsRead.timezone,
     );
+    const { activeByItem, itemsById } = liveState;
     if (input.event === "check_out") {
-      const refusal = checkOutRefusalOrNull(quantitiesByItem, {
-        activeByItem,
-        itemsById,
-      });
+      const refusal = checkOutRefusalOrNull(quantitiesByItem, liveState);
       if (refusal !== null) return errorResult({ code: refusal });
     }
 

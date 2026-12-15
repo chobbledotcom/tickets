@@ -5,7 +5,11 @@ import { mapSequential, range } from "#fp";
 import { t } from "#i18n";
 import type { StockPoolRow } from "#shared/stock/pools.ts";
 import type { Api } from "#test/blackbox/api.ts";
-import { followed, redirectOf } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  READ_ONLY_ENV,
+  redirectOf,
+} from "#test/blackbox/settings.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   openWarehouse,
@@ -102,7 +106,7 @@ describeWithEnv(
       await linkItemListing(api, loose.id, daily.id);
       await detach(item, item);
 
-      using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+      using _readOnly = withEnv(READ_ONLY_ENV);
       const readOnly = await app.get(`${POOLS_LIST}/${mixed.id}`);
       expect(readOnly.status).toBe(200);
       expect(readOnly.html).not.toContain("/edit");

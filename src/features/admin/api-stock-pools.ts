@@ -18,7 +18,6 @@ import { stockParentLinkApi } from "./api-stock-links.ts";
 
 const poolLinks = stockParentLinkApi({
   exists: stockRowExistsPrimary(tables.stock_pools),
-  idParam: "poolId",
   label: stockPoolRecord.api.label,
   policy: recordJsonPolicy(stockPoolRecord.list),
 }).listingRoutes(stockPoolApi, poolListingLinks, stockPoolListingRefusals);

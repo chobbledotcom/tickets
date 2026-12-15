@@ -8,7 +8,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
 import {
   onHandQuantityOf,
@@ -34,18 +33,16 @@ import {
   defineRecordPages,
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
-import {
-  allocationActionsColumn,
-  allocationStatusWord,
-} from "#templates/admin/stock/allocation-actions.tsx";
+import { allocationActionsColumn } from "#templates/admin/stock/allocation-actions.tsx";
 import {
   StockFilterBar,
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
 import {
+  defineWritableActionTable,
   stockItemSummaryColumns,
-  TableOrEmpty,
+  TablePanel,
 } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
@@ -57,15 +54,13 @@ import {
   StockRecordSheet,
   sectionedFields,
   sectionOf,
-  wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
-import { Panel } from "#templates/components/dashboard.tsx";
-import { idOptions } from "#templates/components/select-field.tsx";
-import { renderTable } from "#templates/components/table.tsx";
+import { blankThenIdOptions } from "#templates/components/select-field.tsx";
 import {
   datetimeColumn,
   translatedTableColumn,
+  wordColumn,
 } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
@@ -74,12 +69,11 @@ export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
 const selectBox = (
   field: Field,
-  emptyLabel: string,
-  options: readonly { label: string; value: string }[],
+  options: ChoiceField<"select">["options"],
 ): ChoiceField<"select"> => ({
   label: field.label,
   name: field.name,
-  options: [{ label: emptyLabel, value: "" }, ...options],
+  options,
   required: field.required === true,
   section: sectionOf(field),
   type: "select",
@@ -93,15 +87,17 @@ const boxWithChoices =
     if (field.name === "locationId") {
       return selectBox(
         field,
-        t("stock.item.choose_location"),
-        idOptions(locations, (location) => location.path),
+        blankThenIdOptions(
+          t("stock.item.choose_location"),
+          locations,
+          (location) => location.path,
+        ),
       );
     }
     if (field.name === "poolId") {
       return selectBox(
         field,
-        t("stock.item.no_pool"),
-        idOptions(pools, (pool) => pool.name),
+        blankThenIdOptions(t("stock.item.no_pool"), pools, (pool) => pool.name),
       );
     }
     return field;
@@ -151,7 +147,7 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
-  ...stockItemSummaryColumns<StockItemListRow>(),
+  ...stockItemSummaryColumns,
   wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   wordColumn("stock.kit.readiness", "stock.kit.state", "kitReadiness"),
   translatedTableColumn("stock.item.listings", (item) =>
@@ -235,22 +231,24 @@ export const StockItemEditPanel = ({
   );
 };
 
+const itemAllocationColumns: readonly TableColumn<ItemAllocationView>[] = [
+  translatedTableColumn("terms.attendee", (row) => (
+    <a href={attendeeStockHref(row.attendeeId)}>{row.attendeeName}</a>
+  )),
+  translatedTableColumn("terms.listing", (row) => row.listingName),
+  translatedTableColumn(
+    "stock.allocation.dates",
+    (row) => allocationDateText(row) || "—",
+  ),
+  translatedTableColumn("stock.item.quantity", (row) => row.quantity),
+  wordColumn("stock.item.status", "stock.allocation_status", "status"),
+];
+
 const itemAllocationsTable = (returnTo: string) =>
-  defineTable<ItemAllocationView>([
-    translatedTableColumn("terms.attendee", (row) => (
-      <a href={attendeeStockHref(row.attendeeId)}>{row.attendeeName}</a>
-    )),
-    translatedTableColumn("terms.listing", (row) => row.listingName),
-    translatedTableColumn(
-      "stock.allocation.dates",
-      (row) => allocationDateText(row) || "—",
-    ),
-    translatedTableColumn("stock.item.quantity", (row) => row.quantity),
-    translatedTableColumn("stock.item.status", (row) =>
-      allocationStatusWord(row.status),
-    ),
-    ...(isReadOnly() ? [] : [allocationActionsColumn(returnTo)]),
-  ]);
+  defineWritableActionTable(
+    itemAllocationColumns,
+    allocationActionsColumn(returnTo),
+  );
 
 export const StockItemOverviewPanel = (
   item: StockItem,
@@ -276,11 +274,10 @@ export const StockItemOverviewPanel = (
             value: overview.pool?.name ?? "—",
           },
         ],
-        title: t("stock.item.section.details"),
+        titleKey: "stock.item.section.details",
       }}
       name={item.name}
       stats={[
-        { label: t("stock.item.status"), value: itemStatusWord(item.status) },
         { label: t("stock.metrics.total_stock"), value: item.quantity },
         { label: t("stock.metrics.on_hand"), value: onHand },
         {
@@ -291,27 +288,29 @@ export const StockItemOverviewPanel = (
               : overview.checkedOutQuantity,
         },
       ]}
+      status={{
+        labelKey: "stock.item.status",
+        value: itemStatusWord(item.status),
+      }}
     >
       <StatusPanel
         allowedEvents={overview.allowedEvents}
         kind="item"
         row={item}
       />
-      <Panel
-        flush={overview.allocations.length > 0}
-        title={t("stock.allocation.heading")}
-      >
-        <TableOrEmpty
-          emptyKey="stock.allocation.none_for_item"
-          rows={overview.allocations}
-          table={itemAllocationsTable(itemHref)}
-        />
-      </Panel>
+      <TablePanel
+        emptyKey="stock.allocation.none_for_item"
+        rows={overview.allocations}
+        table={itemAllocationsTable(itemHref)}
+        titleKey="stock.allocation.heading"
+      />
       <StockItemKitPanel {...overview} itemId={item.id} />
       <StockItemListingsPanel {...overview} itemId={item.id} />
-      <Panel flush title={t("stock.movement.heading")}>
-        {renderTable(movementTable, overview.movements)}
-      </Panel>
+      <TablePanel
+        rows={overview.movements}
+        table={movementTable}
+        titleKey="stock.movement.heading"
+      />
     </StockRecordSheet>
   );
 };

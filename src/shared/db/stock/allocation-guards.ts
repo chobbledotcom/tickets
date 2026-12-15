@@ -3,12 +3,14 @@
 import { pick } from "@std/collections/pick";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
+  bookingRowDelete,
   inBookingSlot,
   repointMergedBookingRows,
 } from "#db/attendees/booking-rows.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { type RecordChanges, records, recordsOf } from "#db/record-table.ts";
+import { readBatchOn } from "#db/read.ts";
+import { records } from "#db/record-table.ts";
 import {
   among,
   and,
@@ -24,35 +26,27 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
-import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import {
-  firstRowOn,
-  movementInsertStatement,
-  recordMovement,
-  sameRevisionAndStatus,
-  writtenRowOn,
-} from "#db/stock/revision-writes.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { deleteFrom } from "#db/write.ts";
-import { byId, groupToMap } from "#fp";
+import { byId } from "#fp";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type ActiveAllocationInterval,
-  bookingWindowOf,
   checkedOutQuantityOf,
-  listingEditShiftsBookingDates,
+  groupAllocationsByItem,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
-import { type SavedMovement, statusChangeOf } from "#shared/stock/items.ts";
+import { listingEditShiftsBookingDates } from "#shared/stock/listing-schedule.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   type StockAllocationStatus,
-  type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -90,7 +84,7 @@ export const allocationWindowSelect = (
   id: alloc.id,
 });
 
-const activeAllocation = (alloc: Node<"stock_allocations">) =>
+export const activeAllocation = (alloc: Node<"stock_allocations">) =>
   among(alloc.status, ACTIVE_ALLOCATION_STATUSES);
 
 export const activeAllocationRowsQuery = () =>
@@ -174,46 +168,16 @@ export const groupActiveAllocationsByItem = (
   rows: readonly ActiveAllocationWindowRow[],
   timezone: string,
 ): ReadonlyMap<number, readonly ActiveAllocationWithWindow[]> =>
-  groupToMap(
-    (row: ActiveAllocationWindowRow) => row.stockItemId,
-    (row) => ({
-      ...pick(row, ["id", "quantity", "status"]),
-      window: bookingWindowOf(row, timezone),
-    }),
-  )(rows);
-
-const mapRowsForIdsOn = async <Row, Value>(
-  tx: TxScope,
-  ids: readonly number[],
-  query: (ids: readonly number[]) => RowsStatement<Row>,
-  collect: (rows: readonly Row[]) => ReadonlyMap<number, Value>,
-): Promise<ReadonlyMap<number, Value>> =>
-  collect(resultRows(await tx.execute(query(ids))));
-
-/** Read all active allocations for `itemIds` on an open transaction, paired
- *  with each booking's effective date window. */
-export const activeAllocationsForItemsOn = (
-  tx: TxScope,
-  itemIds: readonly number[],
-  timezone: string,
-): Promise<ReadonlyMap<number, readonly ActiveAllocationWithWindow[]>> =>
-  mapRowsForIdsOn(
-    tx,
-    itemIds,
-    (ids) => activeAllocationsWithWindowsQuery(ids),
-    (rows) => groupActiveAllocationsByItem(rows, timezone),
-  );
+  groupAllocationsByItem(rows, timezone);
 
 /** An edit must cover both the peak demand and all units out now. */
-export const itemAllocationFactsOn = async (
-  tx: TxScope,
+export const itemAllocationFactsFromRows = (
+  rows: readonly ActiveAllocationWindowRow[],
   stockItemId: number,
   timezone: string,
 ) => {
   const active =
-    (await activeAllocationsForItemsOn(tx, [stockItemId], timezone)).get(
-      stockItemId,
-    ) ?? [];
+    groupActiveAllocationsByItem(rows, timezone).get(stockItemId) ?? [];
   const peak = peakOverlappingQuantity(active, null).peak;
   const checkedOutQuantity = checkedOutQuantityOf(active);
   return {
@@ -246,10 +210,14 @@ const clearTerminalAllocations = (
   ]);
 };
 
-export const clearTerminalAllocationsForBookingRow = (
+/** Clear terminal allocations on one booking slot, then delete the slot row. */
+export const deleteBookingRowWithTerminalAllocations = (
   attendeeId: number,
   booking: ListingAttendeeRow,
-): SqlStatement => clearTerminalAllocations(inBookingSlot(attendeeId, booking));
+): readonly SqlStatement[] => [
+  clearTerminalAllocations(inBookingSlot(attendeeId, booking)),
+  bookingRowDelete(attendeeId, booking),
+];
 
 export const deleteAllocationsForListingStatement = (
   listingId: number,
@@ -348,141 +316,31 @@ export type AllocationLiveState = {
   readonly itemsById: ReadonlyMap<number, LiveAllocationItem>;
 };
 
-/** Update one stock item row under a guard and append its movement row. */
-export const commitStockItemMovementOn = async (
-  tx: TxScope,
-  id: number,
-  changes: RecordChanges<"stock_items">,
-  guard: (live: Node<"stock_items">) => Condition,
-  movement: SavedMovement,
-): Promise<DecodedRowOf<"stock_items">> => {
-  const updated = await writtenRowOn(
-    tx,
-    await recordsOf(tables.stock_items).updateStatement(id, changes, guard),
-    id,
-  );
-  await recordMovement(tx, updated, movement);
-  return updated;
-};
-
-/** Move one stock item conditionally on its live status and revision, and
- *  append the matching `status_change` movement row in the same transaction. */
-export const syncUnitItemStatusOn = (
-  tx: TxScope,
-  item: Pick<LiveAllocationItem, "id" | "revision" | "status">,
-  nextStatus: StockItemStatus,
-): Promise<DecodedRowOf<"stock_items">> =>
-  commitStockItemMovementOn(
-    tx,
-    item.id,
-    { revision: item.revision + 1, status: nextStatus },
-    sameRevisionAndStatus(item),
-    statusChangeOf({ status: item.status }),
-  );
-
-/** One guarded returning statement paired with its row id for batch checks. */
-export type BatchReturningWrite<Row> = {
-  readonly id: number;
-  readonly statement: RowsStatement<Row>;
-};
-
-/** Run guarded returning writes in one round-trip, checking every row landed. */
-export const writtenBatchOn = async <Row>(
-  tx: TxScope,
-  entries: readonly BatchReturningWrite<Row>[],
-): Promise<Row[]> => {
-  if (entries.length === 0) return [];
-  const results = await tx.batch(entries.map((entry) => entry.statement));
-  return entries.map((entry, index) => {
-    const [row] = firstOf(
-      resultRows<Row>(
-        requireValue(
-          results[index],
-          `Stock batch missing result for ${entry.id}`,
-        ),
-      ),
-      `Stock row ${entry.id} left its transaction`,
+const allocationItemsQuery = (itemIds: readonly number[]) =>
+  from(tables.stock_items)
+    .where((item) => among(item.id, itemIds))
+    .pick(
+      "id",
+      "name",
+      "quantity",
+      "revision",
+      "sku",
+      "status",
+      "trackingMode",
     );
-    return row;
-  });
-};
 
-/** One guarded stock-item update to apply inside a single batch round-trip. */
-export type GuardedStockItemUpdate = {
-  readonly changes: RecordChanges<"stock_items">;
-  readonly guard: (live: Node<"stock_items">) => Condition;
-  readonly id: number;
-};
-
-/** Apply guarded stock-item updates in one round-trip, checking every row landed. */
-export const updateStockItemsBatchOn = async (
+/** Read live items and their active allocations in one batched round trip. */
+export const readAllocationLiveStateOn = async (
   tx: TxScope,
-  updates: readonly GuardedStockItemUpdate[],
-): Promise<DecodedRowOf<"stock_items">[]> => {
-  const itemRecords = recordsOf(tables.stock_items);
-  return writtenBatchOn(
-    tx,
-    await Promise.all(
-      updates.map(async ({ changes, guard, id }) => ({
-        id,
-        statement: await itemRecords.updateStatement(id, changes, guard),
-      })),
-    ),
-  );
+  itemIds: readonly number[],
+  timezone: string,
+): Promise<AllocationLiveState> => {
+  const [itemRows, activeRows] = await readBatchOn(tx, [
+    allocationItemsQuery(itemIds),
+    activeAllocationsWithWindowsQuery(itemIds),
+  ]);
+  return {
+    activeByItem: groupActiveAllocationsByItem(activeRows, timezone),
+    itemsById: byId(itemRows),
+  };
 };
-
-/** One planned unit status transition to apply inside a batched write. */
-export type PlannedUnitStatusUpdate = {
-  readonly item: Pick<LiveAllocationItem, "id" | "revision" | "status">;
-  readonly nextStatus: StockItemStatus;
-};
-
-/** Update unit stock items in one round-trip and build their history inserts. */
-export const updateUnitStatusesBatchOn = async (
-  tx: TxScope,
-  updates: readonly PlannedUnitStatusUpdate[],
-  now: string,
-): Promise<{
-  readonly movements: readonly SqlStatement[];
-  readonly rows: readonly DecodedRowOf<"stock_items">[];
-}> => {
-  const rows = await updateStockItemsBatchOn(
-    tx,
-    updates.map(({ item, nextStatus }) => ({
-      changes: { revision: item.revision + 1, status: nextStatus },
-      guard: sameRevisionAndStatus(item),
-      id: item.id,
-    })),
-  );
-  const movements = updates.map(({ item }, index) =>
-    movementInsertStatement(
-      requireValue(rows[index], `Missing updated stock item ${item.id}`),
-      statusChangeOf({ status: item.status }),
-      now,
-    ),
-  );
-  return { movements, rows };
-};
-
-/** Read live item rows by ids on an open transaction. */
-export const readAllocationItemsOn = (
-  tx: TxScope,
-  ids: readonly number[],
-): Promise<ReadonlyMap<number, LiveAllocationItem>> =>
-  mapRowsForIdsOn(
-    tx,
-    ids,
-    (itemIds) =>
-      from(tables.stock_items)
-        .where((item) => among(item.id, itemIds))
-        .pick(
-          "id",
-          "name",
-          "quantity",
-          "revision",
-          "sku",
-          "status",
-          "trackingMode",
-        ),
-    byId,
-  );

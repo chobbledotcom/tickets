@@ -9,12 +9,12 @@ import { t } from "#i18n";
 import { servedRoutes } from "#routes/admin/route-tables.ts";
 import {
   type AuthPolicy,
+  bodyGuard,
   formGuard,
   formPolicyFor,
   multipartPolicyFor,
-  withAuth,
 } from "#routes/auth.ts";
-import { createEntityHandler, withEntity } from "#routes/entity.ts";
+import { createEntityHandler } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
@@ -177,18 +177,16 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.formPolicy))(
-    async (item, _session, form, _request, { id }) => setItem(form, item, id),
+    (item, _session, form, _request, { id }) => setItem(form, item, id),
   );
   const { multipartPolicy } = config;
   const upload: RouteHandlerFn | null =
     multipartPolicy === null
       ? null
-      : (request, { id }) =>
-          withAuth(request, multipartPolicy, async (_session, formData) =>
-            withEntity((item: T) => uploadItem(formData, item, id))(() =>
-              config.load(Number(id)),
-            ),
-          );
+      : itemHandler(bodyGuard(multipartPolicy))(
+          (item, _session, formData, _request, { id }) =>
+            uploadItem(formData, item, id),
+        );
   return { set, upload };
 };
 

@@ -7,51 +7,55 @@
  * write.
  */
 
-import { resultRows, type TxScope } from "#db/client.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
+import type { TxScope } from "#db/client.ts";
+import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
-  hasKitLinks,
-  hasMultiUnitAccessoryLink,
+  directKitLinks,
+  multiUnitAccessoryLinkQuery,
 } from "#db/stock/accessories.ts";
 import {
+  activeAllocationsWithWindowsQuery,
   itemActiveAllocationRowsQuery,
-  itemAllocationFactsOn,
+  itemAllocationFactsFromRows,
   itemAllocationStatusesQuery,
-  syncUnitItemStatusOn,
 } from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
-  hasListingLinks,
-  hasMultiUnitListingLink,
+  itemListingLinksQuery,
+  multiUnitListingLinkQuery,
 } from "#db/stock/item-listings.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { stockPoolChoicesQuery } from "#db/stock/pools.ts";
+import { stockPoolChoicesQuery } from "#db/stock/listing-links.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
   findStockRow,
-  firstRowOn,
   type KeyedWrite,
   keyedSave,
+  locationSummaryQuery,
   newScanTokenColumns,
   type RevisionChecked,
   readCheckedRowOn,
-  readLocationSummaryOn,
-  recordMovement,
   revisionWrites,
   saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
+import {
+  commitStockItemMovementsOn,
+  firstRowOn,
+  recordMovement,
+  unitStatusWrite,
+} from "#db/stock/tx-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
@@ -96,10 +100,6 @@ export const itemLinkOptionsQuery = () =>
 export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
 > => readRows(itemLinkOptionsQuery());
-
-/** The id and the name of each listing, for a list of choices. */
-export const listingChoicesQuery = () =>
-  from(tables.listings).sortedBy("id").pick("id", "name");
 
 const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
@@ -153,6 +153,11 @@ type StoredItem = Pick<
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
 
+const poolProbeOf = (poolId: number | null | undefined) =>
+  poolId === null || poolId === undefined
+    ? ([] as const)
+    : ([recordsOf(tables.stock_pools).byId(poolId).probe()] as const);
+
 /** The facts that the rules of a save read, from the write transaction. */
 const savedFacts = async (
   tx: TxScope,
@@ -161,23 +166,9 @@ const savedFacts = async (
   values: SavedValues,
   stored: StoredItem | undefined,
 ): Promise<StockItemFacts> => {
-  const location = await readLocationSummaryOn(tx, input.locationId);
-  const poolRow =
-    input.poolId === null || input.poolId === undefined
-      ? true
-      : await existsOn(tx, recordsOf(tables.stock_pools).byId(input.poolId));
-  const allocationFacts =
-    id === null
-      ? {}
-      : await itemAllocationFactsOn(tx, id, settingsRead.timezone);
-  return {
-    ...allocationFacts,
-    hasMultiUnitAccessoryLink:
-      id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
-    hasMultiUnitListingLink:
-      id === null ? false : await hasMultiUnitListingLink(tx, id),
-    location: location ?? null,
-    poolMissing: !poolRow,
+  const locationQuery = locationSummaryQuery(input.locationId);
+  const poolProbe = poolProbeOf(input.poolId);
+  const base = {
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
@@ -185,6 +176,43 @@ const savedFacts = async (
     storedTrackingMode: stored?.trackingMode ?? null,
     trackingMode: values.trackingMode,
   };
+  const finish = (
+    locations: readonly NonNullable<StockItemFacts["location"]>[],
+    poolRows: readonly unknown[] | undefined,
+    extra: Pick<
+      StockItemFacts,
+      "hasMultiUnitAccessoryLink" | "hasMultiUnitListingLink"
+    > &
+      Partial<StockItemFacts>,
+  ): StockItemFacts => ({
+    ...base,
+    ...extra,
+    location: locations[0] ?? null,
+    poolMissing: poolRows !== undefined && poolRows.length === 0,
+  });
+  if (id === null) {
+    const [locations, poolRows] = await readBatchOn(tx, [
+      locationQuery,
+      ...poolProbe,
+    ]);
+    return finish(locations, poolRows, {
+      hasMultiUnitAccessoryLink: false,
+      hasMultiUnitListingLink: false,
+    });
+  }
+  const [locations, activeRows, multiAcc, multiList, poolRows] =
+    await readBatchOn(tx, [
+      locationQuery,
+      activeAllocationsWithWindowsQuery([id]),
+      multiUnitAccessoryLinkQuery(id).probe(),
+      multiUnitListingLinkQuery(id).probe(),
+      ...poolProbe,
+    ]);
+  return finish(locations, poolRows, {
+    ...itemAllocationFactsFromRows(activeRows, id, settingsRead.timezone),
+    hasMultiUnitAccessoryLink: multiAcc.length > 0,
+    hasMultiUnitListingLink: multiList.length > 0,
+  });
 };
 
 /** The columns of one save, and the SKU as the table keeps it. */
@@ -330,18 +358,27 @@ export const transitionStockItem: (
 > = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   check: async (tx, id, next, stored, command) => {
-    const active = resultRows(
-      await tx.execute(itemAllocationStatusesQuery(id)),
-    );
-    const hold = itemAllocationHold(active);
+    const retireReads = STOCK_ITEM_MACHINE.deletable(next)
+      ? ([
+          directKitLinks(id).probe(),
+          itemListingLinksQuery(id).probe(),
+        ] as const)
+      : ([] as const);
+    const [active, kitLinks, listingLinks] = await readBatchOn(tx, [
+      itemAllocationStatusesQuery(id),
+      ...retireReads,
+    ]);
     if (
-      itemTransitionBlockedByAllocations(stored.status, hold, command.event)
+      itemTransitionBlockedByAllocations(
+        stored.status,
+        itemAllocationHold(active),
+        command.event,
+      )
     ) {
       return "has_active_allocations";
     }
-    if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
-    if (await hasKitLinks(tx, id)) return "has_kit_links";
-    return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
+    if (kitLinks && kitLinks.length > 0) return "has_kit_links";
+    return listingLinks && listingLinks.length > 0 ? "has_listing_links" : null;
   },
   machine: STOCK_ITEM_MACHINE,
   replay: replayTransitionOn,
@@ -364,7 +401,13 @@ export const transitionStockItem: (
         }),
       ))
     ) {
-      return syncUnitItemStatusOn(tx, item, "reserved");
+      const [reserved] = firstOf(
+        await commitStockItemMovementsOn(tx, [
+          unitStatusWrite(item, "reserved"),
+        ]),
+        `Stock item ${item.id} left its transaction`,
+      );
+      return reserved;
     }
     return item;
   },

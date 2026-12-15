@@ -5,6 +5,11 @@ import {
   PREVIEW_IMAGES,
   PREVIEW_LISTINGS,
   PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
+import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
+import { warehouseRecordLine } from "#scripts/preview/records.ts";
+import { planStatusTrail, stockLinkLine } from "#scripts/preview/warehouse.ts";
+import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
@@ -12,10 +17,7 @@ import {
   PREVIEW_STOCK_LOCATIONS,
   PREVIEW_STOCK_POOL_LISTINGS,
   PREVIEW_STOCK_POOLS,
-} from "#scripts/preview/fixtures.ts";
-import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
-import { warehouseRecordLine } from "#scripts/preview/records.ts";
-import { planStatusTrail, stockLinkLine } from "#scripts/preview/warehouse.ts";
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { AnyRow } from "./fake-seed-rows.ts";

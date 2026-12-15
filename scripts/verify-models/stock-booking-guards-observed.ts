@@ -6,7 +6,6 @@
  * before/after state snapshots.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
 import type {
   DesiredListingLine,
@@ -24,16 +23,16 @@ import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { allocateStockToBooking } from "#db/stock/allocations.ts";
 import { byId, lazyRef, requiredMapValue } from "#fp";
 import {
   bookDailySlot,
-  installModelOwnerKey,
+  dailyListingInput,
   seedDailyStockRoom,
+  transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
 import { observeLinkTrail } from "#scripts/verify-models/stock-link-model.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { installModelOwnerKey } from "#scripts/verify-models/subscriptions/environment.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -46,7 +45,6 @@ import {
   type Result,
   requireSuccess,
 } from "#shared/result.ts";
-import { testListingInput } from "#test-utils/factories.ts";
 
 export type GuardAction =
   | "reserveA1"
@@ -76,13 +74,17 @@ const daySpanOf = (row: {
   return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
 };
 
+const GUARD_LISTING = {
+  customisableDays: false,
+  name: "Guard Tent",
+  slug: "guard-tent",
+} as const;
+
 const prepare = async () => {
   const privateKey = await installModelOwnerKey();
   const { listingId, unitId } = await seedDailyStockRoom({
-    customisableDays: false,
+    ...GUARD_LISTING,
     durationDays: 1,
-    name: "Guard Tent",
-    slug: "guard-tent",
   });
   const a1 = await bookDailySlot(listingId, {
     date: SAT,
@@ -183,15 +185,19 @@ const stored = async (fixture: GuardFixture) => {
   };
 };
 
-const a1Pii = {
+const blankPii = (name: string) => ({
   address: "",
-  email: "alice@example.test",
-  lat: "",
-  lng: "",
-  name: "alice",
-  payment_id: "",
+  email: `${name}@example.test`,
+  name,
   phone: "",
   special_instructions: "",
+});
+
+const a1Pii = {
+  ...blankPii("alice"),
+  lat: "",
+  lng: "",
+  payment_id: "",
   ticket_token: "guard-a1",
 };
 
@@ -202,10 +208,7 @@ const transitionOne = async (
 ): GuardResult =>
   okResult(
     requireSuccess(
-      await transitionStockAllocations({
-        event,
-        targets: [{ id: allocId, revision: revision(allocId) }],
-      }),
+      await transitionOneAllocation(allocId, revision(allocId), event),
     ),
   );
 
@@ -281,13 +284,6 @@ const runMergeA1IntoA2 = async (fixture: GuardFixture): GuardResult => {
     liveBookingRows(fixture.a1.attendeeId),
     liveBookingRows(fixture.a2.attendeeId),
   ]);
-  const targetPii = {
-    address: "",
-    email: "bob@example.test",
-    name: "bob",
-    phone: "",
-    special_instructions: "",
-  };
   const diff = await buildAttendeeMergeDiff(
     {
       sourceBookings,
@@ -295,7 +291,7 @@ const runMergeA1IntoA2 = async (fixture: GuardFixture): GuardResult => {
       sourcePii: a1Pii,
       targetBookings,
       targetId: fixture.a2.attendeeId,
-      targetPii,
+      targetPii: blankPii("bob"),
     },
     [],
   );
@@ -344,19 +340,9 @@ const GUARD_HANDLERS: Readonly<
   editA1Date: (fixture) => runEditA1(fixture, { date: SUN }),
   editA1QtyUp: (fixture) => runEditA1(fixture, { quantity: 2 }),
   editDuration2: async (fixture) => {
-    const slug = "guard-tent";
     const verdict = await listingRecord.update(fixture.listingId, {
-      ...testListingInput({
-        bookableDays: [...VALID_DAY_NAMES],
-        customisableDays: false,
-        durationDays: 2,
-        listingType: "daily",
-        maxAttendees: 10,
-        name: "Guard Tent",
-      }),
+      ...(await dailyListingInput({ ...GUARD_LISTING, durationDays: 2 })),
       groupIds: [],
-      slug,
-      slugIndex: await hmacHash(slug),
     });
     return verdict.kind === "written"
       ? okResult(verdict.row)

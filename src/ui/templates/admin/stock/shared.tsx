@@ -21,9 +21,11 @@ import type {
 } from "#shared/stock/machines.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
-import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
+import {
+  groupedRecordFields,
+  recordLinkColumn,
+} from "#templates/admin/resource-pages.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
@@ -34,10 +36,11 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 export const itemStatusWord = catalogLabel("stock.item_status");
+export const locationKindWord = catalogLabel("stock.location_kind");
+export const locationStatusWord = catalogLabel("stock.location_status");
 
 export const attendeeStockHref = (attendeeId: number): string =>
   adminPath(isReadOnly() ? "attendee" : "attendeeStock", { attendeeId });
@@ -51,18 +54,30 @@ export const allocationDateText = ({
     ? formatDateRangeLabel(startAt, endAt)
     : formatDateLongLabel(listingDate);
 
+export const stockNameColumn = (
+  destination: "stockItem" | "stockLocation" | "stockPool",
+) =>
+  recordLinkColumn(
+    "common.name",
+    destination,
+    (row: { readonly id: number; readonly name: string }) => row.id,
+    (row) => row.name,
+  );
+
 export const StockRecordSheet = ({
   action,
   children,
   details,
   name,
-  stats,
+  stats = [],
+  status,
 }: {
   action?: Child;
   children: Child;
-  details?: { items: readonly KeyValueItem[]; title: string };
+  details?: { items: readonly KeyValueItem[]; titleKey: string };
   name: string;
-  stats: readonly StatItem[];
+  stats?: readonly StatItem[];
+  status?: { labelKey: string; value: string };
 }): JSX.Element => (
   <RecordSheet
     className="stock-record"
@@ -73,9 +88,16 @@ export const StockRecordSheet = ({
           <h2>{name}</h2>
         </div>
         {action && <div class="record-sheet-actions">{action}</div>}
-        <StatStrip items={stats} />
+        <StatStrip
+          items={[
+            ...(status
+              ? [{ label: t(status.labelKey), value: status.value }]
+              : []),
+            ...stats,
+          ]}
+        />
         {details && (
-          <Panel title={details.title}>
+          <Panel title={t(details.titleKey)}>
             <KeyValueList items={details.items} />
           </Panel>
         )}
@@ -176,15 +198,4 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       </AdminPostForm>
     </Panel>
   );
-};
-
-/** A column that shows the catalog word for one field of a row. `stem` is the
- *  catalog key before the word. */
-export const wordColumn = <Key extends string>(
-  label: string,
-  stem: string,
-  key: Key,
-): TableColumn<Readonly<Record<Key, string>>> => {
-  const word = catalogLabel(stem);
-  return translatedTableColumn(label, (row) => word(row[key]));
 };

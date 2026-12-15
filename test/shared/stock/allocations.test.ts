@@ -10,23 +10,22 @@ import {
   checkOutTransitionRefusal,
   formatRunSheetStockSkus,
   isWindowOverdueOn,
-  listingEditShiftsBookingDates,
-  nextFixedDailyDuration,
   peakOverlappingQuantity,
   planAllocationItems,
   STOCK_ALLOCATION_FAILURE_STATUS,
   windowCoversDay,
   windowsOverlap,
 } from "#shared/stock/allocations.ts";
+import {
+  listingEditShiftsBookingDates,
+  nextFixedDailyDuration,
+} from "#shared/stock/listing-schedule.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
 import {
   type DateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import {
-  stockKitLink,
-  stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+import { stockKitLink, stockMeasureItem } from "#test-utils/stock-fixtures.ts";
 
 const day = (date: number) =>
   parseDateStringOrThrow(`2026-06-${date}`, "test day");

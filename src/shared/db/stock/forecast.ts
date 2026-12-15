@@ -14,7 +14,7 @@ import {
   greaterThan,
   or,
 } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
@@ -25,7 +25,6 @@ import {
   holdsActiveAllocations,
 } from "#db/stock/allocation-guards.ts";
 import { withAttendeeName } from "#db/stock/allocation-reads.ts";
-import { hasRef } from "#db/stock/anomaly-helpers.ts";
 import {
   STOCK_SUPPLY_COLUMNS,
   stockCatalogLinkReads,
@@ -37,12 +36,26 @@ import {
   computeStockForecast,
   type StockForecast,
 } from "#shared/stock/forecast.ts";
+import {
+  KitQuantityOverflow,
+  readKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
+import { listingCalendarDay } from "#shared/stock/listing-schedule.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+
+const poolLinksForListing = fromWhereEqual(
+  tables.stock_pool_listings,
+  (link) => link.listingId,
+);
+const itemLinksForListing = fromWhereEqual(
+  tables.stock_item_listings,
+  (link) => link.listingId,
+);
 
 const hasStockLink = (listingId: Expr<number>) =>
   or(
-    hasRef(tables.stock_pool_listings, (link) => link.listingId, listingId),
-    hasRef(tables.stock_item_listings, (link) => link.listingId, listingId),
+    poolLinksForListing(listingId).exists(),
+    itemLinksForListing(listingId).exists(),
   );
 
 /** Encrypted standard listing dates cannot be filtered in SQL, so read only
@@ -141,15 +154,8 @@ const readForecast = async (
   const timezone = settingsRead.timezone;
   const matchingStandardIds = standardListings
     .filter((listing) => {
-      const window = bookingWindowOf(
-        { endAt: null, listingDate: listing.date, startAt: null },
-        timezone,
-      );
-      return (
-        window !== null &&
-        window.startDay >= input.from &&
-        window.startDay <= input.to
-      );
+      const day = listingCalendarDay(listing.date, timezone);
+      return day !== undefined && day >= input.from && day <= input.to;
     })
     .map((listing) => listing.id);
   const [rows] = await readBatchOn(tx, [
@@ -175,25 +181,28 @@ const forecastOn = async (tx: TxScope, input: ForecastRequest) => {
     refunded: Boolean(row.refunded),
     window: bookingWindowOf(row, timezone),
   }));
-  const forecast = computeStockForecast({
-    ...stock,
-    bookings,
-    days: dateRange(input.from, input.to),
-    today: input.today,
-  });
+  const forecast = readKitQuantity(() =>
+    computeStockForecast({
+      ...stock,
+      bookings,
+      days: dateRange(input.from, input.to),
+      today: input.today,
+    }),
+  );
+  if (forecast instanceof KitQuantityOverflow) {
+    return { forecast, ready: false as const };
+  }
   const ids = visibleAttendees(forecast);
-  if (ids.length === 0) return { contacts: null, forecast };
+  if (ids.length === 0) return { forecast, ready: false as const };
   const [contacts] = await readBatchOn(tx, [sealedContactsOf(ids)]);
-  return { contacts, forecast };
+  return { contacts, forecast, ready: true as const };
 };
 
 export const loadStockForecastData = async (
   input: ForecastRequest,
-): Promise<StockForecast> => {
-  const { contacts, forecast } = await withReadSnapshot((tx) =>
-    forecastOn(tx, input),
-  );
-  if (contacts === null) return forecast;
-  const names = await decryptAttendeeNames(contacts, input.privateKey);
-  return hydrateForecastNames(forecast, names);
+): Promise<StockForecast | KitQuantityOverflow> => {
+  const result = await withReadSnapshot((tx) => forecastOn(tx, input));
+  if (!result.ready) return result.forecast;
+  const names = await decryptAttendeeNames(result.contacts, input.privateKey);
+  return hydrateForecastNames(result.forecast, names);
 };

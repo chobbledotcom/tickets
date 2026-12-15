@@ -1,46 +1,51 @@
-/** Shared fixture setup and patched trail model builder for stock-booking models. */
+/** Shared fixture setup for stock-booking verification models. */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { generateKeyPair } from "#crypto/hybrid.ts";
 import { createListing } from "#db/listings/records.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { addItem, addLocation } from "#scripts/verify-models/stock-fixtures.ts";
-import { installPublicKey } from "#scripts/verify-models/subscriptions/environment.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { StockAllocationEvent } from "#shared/stock/machines.ts";
 import { createAttendeeOrThrow } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
-/** Generate and install a fresh RSA keypair for one isolated model DB. */
-export const installModelOwnerKey = async (): Promise<string> => {
-  const { privateKey, publicKey } = await generateKeyPair();
-  await installPublicKey(publicKey);
-  return privateKey;
-};
+/** Build a listing write payload with its deterministic slug hash. */
+export const sluggedListingInput = async (
+  slug: string,
+  overrides?: Parameters<typeof testListingInput>[0],
+) => ({
+  ...testListingInput({ name: slug, ...overrides }),
+  slug,
+  slugIndex: await hmacHash(slug),
+});
 
-/** Seed a site, a serialized unit `TENT-01`, and one daily hire listing. */
-export const seedDailyStockRoom = async (spec: {
+type DailyListingSpec = {
   readonly customisableDays: boolean;
   readonly durationDays: number;
   readonly name: string;
   readonly slug: string;
-}) => {
+};
+
+/** Build a daily hire listing payload for booking and allocation models. */
+export const dailyListingInput = (spec: DailyListingSpec) =>
+  sluggedListingInput(spec.slug, {
+    bookableDays: [...VALID_DAY_NAMES],
+    customisableDays: spec.customisableDays,
+    durationDays: spec.durationDays,
+    listingType: "daily",
+    maxAttendees: 10,
+    name: spec.name,
+  });
+
+/** Seed a site, a serialized unit `TENT-01`, and one daily hire listing. */
+export const seedDailyStockRoom = async (spec: DailyListingSpec) => {
   const home = await addLocation("SITE", "");
   const unit = await addItem("TENT-01", home.id);
-  const listing = await createListing({
-    ...testListingInput({
-      bookableDays: [...VALID_DAY_NAMES],
-      customisableDays: spec.customisableDays,
-      durationDays: spec.durationDays,
-      listingType: "daily",
-      maxAttendees: 10,
-      name: spec.name,
-    }),
-    slug: spec.slug,
-    slugIndex: await hmacHash(spec.slug),
-  });
+  const listing = await createListing(await dailyListingInput(spec));
   return { homeId: home.id, listingId: listing.id, unitId: unit.id };
 };
 
@@ -77,3 +82,14 @@ export const bookDailySlot = async (
     bookingId: requireValue(rows[0], "Missing booking row").id,
   };
 };
+
+/** Send one allocation transition event to a single target row. */
+export const transitionOneAllocation = (
+  id: number,
+  revision: number,
+  event: StockAllocationEvent,
+) =>
+  transitionStockAllocations({
+    event,
+    targets: [{ id, revision }],
+  });

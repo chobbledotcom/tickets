@@ -136,6 +136,21 @@ const cookieSessionOrFailure = async (
   return session ?? authFailure(channel, "not-authenticated");
 };
 
+/** Check that `session` satisfies `role`/`roles`, or build a 403 Response. */
+const roleForbiddenOrNull = (
+  session: AuthSession,
+  channel: AuthChannel,
+  role: AdminLevel | undefined,
+  roles: readonly AdminLevel[] | undefined,
+): Response | null =>
+  sessionRoleAllowed(session.adminLevel, role, roles)
+    ? null
+    : authFailure(
+        channel,
+        "forbidden",
+        ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
+      );
+
 /**
  * Core session + role gate. Returns the session on success, or a
  * channel-appropriate failure Response.
@@ -148,14 +163,7 @@ const requireSessionFor = async (
 ): Promise<AuthSession | Response> => {
   const session = await cookieSessionOrFailure(request, channel);
   if (isResponse(session)) return session;
-  if (!sessionRoleAllowed(session.adminLevel, role, roles)) {
-    return authFailure(
-      channel,
-      "forbidden",
-      ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
-    );
-  }
-  return session;
+  return roleForbiddenOrNull(session, channel, role, roles) ?? session;
 };
 
 const isResponse = (v: unknown): v is Response => v instanceof Response;
@@ -251,13 +259,18 @@ export type Guard<TArgs extends unknown[]> = (
 /** Session guard: require auth and call handler with session. */
 export type SessionGuard<TSession> = Guard<[TSession]>;
 
-/** Turn a form auth policy into a route gate that yields its session and form. */
-export const formGuard =
-  (
-    policy: AuthPolicy<"form">,
-  ): Guard<[session: AuthSession, form: FormParams]> =>
+/** Turn a form or multipart auth policy into a route gate. */
+export const bodyGuard =
+  <T extends "form" | "multipart">(
+    policy: AuthPolicy<T>,
+  ): Guard<[session: AuthSession, body: ParsedBody<T>]> =>
   (request, handler) =>
-    withAuth(request, policy, (session, form) => handler(session, form));
+    withAuth(request, policy, (session, body) => handler(session, body));
+
+/** Turn a form auth policy into a route gate that yields its session and form. */
+export const formGuard = (
+  policy: AuthPolicy<"form">,
+): Guard<[session: AuthSession, form: FormParams]> => bodyGuard(policy);
 
 /** Factory for authenticated GET routes whose builder returns a Response. */
 export const authResponsePage =
@@ -346,15 +359,13 @@ export const authenticateFor = async <T extends BodyMode>(
   const channel = channelFor(policy.body);
   const auth = await resolveAuth(request, policy, channel);
   if (isResponse(auth)) return auth;
-  if (!sessionRoleAllowed(auth.session.adminLevel, policy.role, policy.roles)) {
-    return authFailure(
-      channel,
-      "forbidden",
-      ownerOnlyAudience({ role: policy.role, roles: policy.roles })
-        ? "owner-only"
-        : undefined,
-    );
-  }
+  const forbidden = roleForbiddenOrNull(
+    auth.session,
+    channel,
+    policy.role,
+    policy.roles,
+  );
+  if (forbidden !== null) return forbidden;
   if (policy.feature !== undefined && !settingsRead.features[policy.feature]) {
     return notFoundResponse();
   }

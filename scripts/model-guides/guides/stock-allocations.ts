@@ -149,7 +149,7 @@ export const stockAllocations: ModelGuide = {
       code: [
         {
           path: "scripts/verify-models/stock-link-model.ts",
-          symbol: "linkTrailModel",
+          symbol: "patchedTrailModel",
         },
       ],
       rules: ["Safety"],

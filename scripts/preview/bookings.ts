@@ -3,9 +3,14 @@ import { requiredMapValue } from "#fp";
 import { assignTourVan, ensureTourVan } from "#scripts/preview/deliveries.ts";
 import { PREVIEW_ATTENDEES } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
-import { ensureRecords, recordLines } from "#scripts/preview/records.ts";
 import {
-  formEntriesOrNull,
+  ensureRecords,
+  pairEnsured,
+  recordLines,
+} from "#scripts/preview/records.ts";
+import {
+  formEntries,
+  readPage,
   type SiteClient,
 } from "#scripts/preview/site-client.ts";
 import { mapInOrder, namedStep } from "#scripts/preview/steps.ts";
@@ -20,7 +25,7 @@ import {
   AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { addDays } from "#shared/dates.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 
@@ -91,9 +96,10 @@ const firstDay = async (
 /** The roster names the customer. The Stock tab names the booking line. */
 const stockLine = async (client: SiteClient, id: number) => {
   const path = `/admin/attendees/${id}/stock`;
-  const { html } = await client.get(path);
-  const fields = formEntriesOrNull(html, `${path}/allocate`);
-  const value = new Map(fields).get("listingAttendeeId");
+  const html = await readPage(client, path);
+  const value = new Map(formEntries(html, `${path}/allocate`)).get(
+    "listingAttendeeId",
+  );
   return v.parse(PositiveIntSchema, value);
 };
 
@@ -156,7 +162,10 @@ export const ensureHires = async (
     const listingId = requiredMapValue(listingIds, name);
     return { hires, listingId, rows: await roster(transport, listingId) };
   });
-  const day = await firstDay(transport, rosters[0]!.rows);
+  const day = await firstDay(
+    transport,
+    firstOf(rosters, "Missing hire roster")[0].rows,
+  );
   const lines = await mapInOrder(
     rosters,
     async ({ hires, listingId, rows }) => {
@@ -180,17 +189,15 @@ export const ensureHires = async (
           ),
         ),
       );
-      return mapInOrder(customers, ({ row, line }) =>
-        namedStep(row.name, async () => {
-          const hire = requireValue(
-            hires.find((spec) => emailFor(spec) === row.email),
-            "Unexpected hire customer",
-          );
-          await assignTourVan(client, van, row.id, ...hire.times);
-          if (hire.stock.length)
-            await reserve(await stockLine(client, row.id), hire);
-          return line;
-        }),
+      return mapInOrder(
+        pairEnsured(hires, customers),
+        ({ ensured: { line, row }, spec: hire }) =>
+          namedStep(row.name, async () => {
+            await assignTourVan(client, van, row.id, ...hire.times);
+            if (hire.stock.length)
+              await reserve(await stockLine(client, row.id), hire);
+            return line;
+          }),
       );
     },
   );

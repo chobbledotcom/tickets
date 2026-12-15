@@ -30,6 +30,7 @@ import {
   StockItemListingRowSchema,
 } from "#shared/stock/item-listings.ts";
 import {
+  STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -184,14 +185,18 @@ const stockResource = <
   Views extends Parameters<typeof apiBodyPair>[0],
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
+  const ResponseKey extends string,
+  TransitionBody extends v.GenericSchema,
   Extra extends v.ObjectEntries = Record<never, never>,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
   extraBodyFields?: ExtraBody;
   extraRow?: Extra;
   fields: Views;
+  responseKey: ResponseKey;
   status: Status;
   target: Target;
+  transitionBody: TransitionBody;
 }) => {
   const param = STOCK_SYSTEM.targets[spec.target].idParam;
   const bodies = apiBodyPair(
@@ -203,35 +208,46 @@ const stockResource = <
     UPDATE_READS_REVISION,
   );
   const extra = (spec.extraRow ?? {}) as Extra;
+  const row = idRow({
+    ...fieldViews(spec.fields, "create"),
+    ...extra,
+    attribute_option_ids: v.array(PositiveWholeNumber),
+    revision: RevisionSchema,
+    scan_token: StockScanTokenSchema,
+    status: spec.status,
+  });
+  const transitionResponseSchema = v.object({
+    [spec.responseKey]: row,
+    replayed: v.boolean(),
+  } as Record<ResponseKey, typeof row> & {
+    replayed: v.BooleanSchema<undefined>;
+  });
   return {
     api: {
       createBodySchema: bodies.create,
       custom: {
         ...stockAttachmentRoutes(param),
         transition: {
+          bodySchema: spec.transitionBody,
           method: "POST",
+          responseSchema: transitionResponseSchema,
           subpath: `:${param}/transition`,
         },
       },
       feature: STOCK_SYSTEM.feature,
       updateBodySchema: bodies.update,
     } as const,
-    row: idRow({
-      ...fieldViews(spec.fields, "create"),
-      ...extra,
-      attribute_option_ids: v.array(PositiveWholeNumber),
-      revision: RevisionSchema,
-      scan_token: StockScanTokenSchema,
-      status: spec.status,
-    }),
+    row,
   };
 };
 
 const locationResource = stockResource({
   extraRow: { capacity: LocationCapacitySchema, path: v.string() },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
+  responseKey: "location",
   status: StockLocationStatusSchema,
   target: "stock_location",
+  transitionBody: STOCK_LOCATION_MACHINE.TransitionSchema,
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
@@ -251,8 +267,10 @@ const itemResource = stockResource({
     },
   },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
+  responseKey: "item",
   status: StockItemStatusSchema,
   target: "stock_item",
+  transitionBody: StockItemTransitionBodySchema,
 });
 
 /** One stock item as the admin API answers with it. An update sends the
@@ -265,10 +283,8 @@ export const StockItemMoveResponseSchema = itemWriteResponseSchema(
 );
 
 /** Response envelope for `POST /api/admin/stock-items/:itemId/transition`. */
-export const StockItemTransitionResponseSchema = itemWriteResponseSchema(
-  StockItemRowSchema,
-  {},
-);
+export const StockItemTransitionResponseSchema =
+  itemResource.api.custom.transition.responseSchema;
 
 /** Response envelope for `GET /api/admin/warehouse/inspect`. */
 export const WarehouseInspectResponseSchema = inspectResponseSchema(
@@ -309,12 +325,6 @@ export const stockItemApi = {
       method: "POST",
       responseSchema: StockItemMoveResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/move`,
-    },
-    transition: {
-      bodySchema: StockItemTransitionBodySchema,
-      method: "POST",
-      responseSchema: StockItemTransitionResponseSchema,
-      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
     },
   },
 } as const;

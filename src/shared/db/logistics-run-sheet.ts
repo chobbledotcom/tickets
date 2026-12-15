@@ -18,7 +18,13 @@ import {
   mapBookingRows,
 } from "#db/logistics.ts";
 import { columnFrom } from "#db/query.ts";
-import { among, equal, greaterThan, valued } from "#db/select/expression.ts";
+import {
+  among,
+  type Expr,
+  equal,
+  greaterThan,
+  valued,
+} from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   type SqlStatement,
@@ -67,25 +73,43 @@ const buildLeg = (
   agentSet: Set<number>,
   dateSet: Set<string>,
 ): AgentRunLeg | null => {
-  const isStart = kind === "start";
-  const agentId = isStart ? row.start_agent_id : row.end_agent_id;
-  const date = isStart ? row.start_date : row.end_date;
-  if (agentId === null || !agentSet.has(agentId)) return null;
-  if (date === null || !dateSet.has(date)) return null;
+  const leg =
+    kind === "start"
+      ? {
+          agentId: row.start_agent_id,
+          date: row.start_date,
+          done: row.start_done,
+          time: row.start_time,
+        }
+      : {
+          agentId: row.end_agent_id,
+          date: row.end_date,
+          done: row.end_done,
+          time: row.end_time,
+        };
+  if (leg.agentId === null || !agentSet.has(leg.agentId)) return null;
+  if (leg.date === null || !dateSet.has(leg.date)) return null;
   return {
-    agentId,
+    agentId: leg.agentId,
     attendeeId: row.attendee_id,
-    date,
-    done: (isStart ? row.start_done : row.end_done) === 1,
+    date: leg.date,
+    done: leg.done === 1,
     kind,
     listingAttendeeIds: [row.id],
     listingId: row.listing_id,
-    time: isStart ? row.start_time : row.end_time,
+    time: leg.time,
   };
 };
 
 /** The alias every run-sheet read walks `listing_attendees` rows under. */
 const SOURCE = "listingAttendee";
+
+/** SQL expression for a delivery leg's calendar day (`start_at` or `end_at - 1 day`). */
+const legDateSql = (
+  column: Expr<string | null> | SqlStatement,
+  kind: DeliveryLegKind,
+): SqlStatement =>
+  kind === "start" ? sql`DATE(${column})` : sql`DATE(${column}, '-1 day')`;
 
 /** Keeps the rows whose drop-off or collection leg one of the agents owns on
  *  one of the dates. Callers must return early on an empty list. */
@@ -96,8 +120,8 @@ const runSheetLegWhere = (
   const column = columnFrom(SOURCE);
   const agents = sqlList(agentIds);
   const days = sqlList(dates);
-  return sql`((${column("start_agent_id")} IN (${agents}) AND DATE(${column("start_at")}) IN (${days}))
-        OR (${column("end_agent_id")} IN (${agents}) AND DATE(${column("end_at")}, '-1 day') IN (${days})))
+  return sql`((${column("start_agent_id")} IN (${agents}) AND ${legDateSql(column("start_at"), "start")} IN (${days}))
+        OR (${column("end_agent_id")} IN (${agents}) AND ${legDateSql(column("end_at"), "end")} IN (${days})))
         AND ${column("quantity")} > 0`;
 };
 
@@ -140,7 +164,8 @@ export const getAgentRunSheet = async (
   const rows = await queryAll<RunSheetRow>(
     sql`SELECT id, attendee_id, listing_id, start_agent_id, end_agent_id,
             start_time, end_time, start_done, end_done,
-            DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
+            ${legDateSql(sqlName("start_at"), "start")} AS start_date,
+            ${legDateSql(sqlName("end_at"), "end")} AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}
       WHERE ${runSheetLegWhere(agentIds, dates)}`,
   );
@@ -232,7 +257,7 @@ export const getAgentRunSheetBookings = async (
      )
      SELECT DISTINCT ${source("attendee_id")},
                       ${source("listing_id")},
-                      DATE(${source("start_at")}) AS date,
+                      ${legDateSql(source("start_at"), "start")} AS date,
                       ${source("parent_listing_id")},
                       ${source("package_group_id")}
      FROM listing_attendees AS ${sqlName(SOURCE)}
@@ -263,11 +288,11 @@ export const getAgentRunSheetDates = async (
   const rows = await queryAll<{ date: string }>(
     // quantity > 0 mirrors the run-sheet query: a no-quantity sentinel line is
     // never an operational delivery, so it must not offer a date to open.
-    sql`SELECT DATE(start_at) AS date FROM listing_attendees
+    sql`SELECT ${legDateSql(sqlName("start_at"), "start")} AS date FROM listing_attendees
         WHERE start_agent_id IN (${agents})
           AND start_at IS NOT NULL AND quantity > 0
       UNION
-      SELECT DATE(end_at, '-1 day') AS date FROM listing_attendees
+      SELECT ${legDateSql(sqlName("end_at"), "end")} AS date FROM listing_attendees
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
@@ -304,9 +329,7 @@ export const setLegDone = async (
       ...attendeeListingRows(attendeeId, listingId)(row),
       equal(
         valued<string | null>(
-          isStart
-            ? sql`DATE(${row.startAt})`
-            : sql`DATE(${row.endAt}, '-1 day')`,
+          legDateSql(isStart ? row.startAt : row.endAt, kind),
         ),
         date,
       ),

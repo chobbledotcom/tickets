@@ -16,10 +16,10 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   type ActiveAllocationInterval,
   checkNewAllocationForItem,
+  windowCoversDay,
 } from "#shared/stock/allocations.ts";
 import {
   locationCapacities,
-  type StockCapacityLocation,
   type StockKitLink,
 } from "#shared/stock/calculators.ts";
 import {
@@ -29,7 +29,14 @@ import {
 } from "#shared/stock/demand.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { testDate } from "#test-utils/dates.ts";
+import {
+  stockAllocation,
+  stockCapacityLocation,
+  stockDemandItem,
+  stockForecastBooking,
+  stockKitLink,
+} from "#test-utils/stock-fixtures.ts";
 
 type ForecastInput = Parameters<typeof computeStockForecast>[0];
 type ForecastAllocation = ForecastInput["allocations"][number];
@@ -37,9 +44,9 @@ type ForecastBooking = ForecastInput["bookings"][number];
 type ForecastItem = ForecastInput["items"][number];
 
 export const BULK_UNIT_WEIGHT_G = 100;
-const DAY = parseDateStringOrThrow("2026-06-13", "supply model day");
-const NEXT_DAY = parseDateStringOrThrow("2026-06-14", "supply model next day");
-const DAY_AFTER = parseDateStringOrThrow("2026-06-15", "supply model day 3");
+const DAY = testDate("2026-06-13");
+const NEXT_DAY = testDate("2026-06-14");
+const DAY_AFTER = testDate("2026-06-15");
 const DAY_WINDOW = { endDay: NEXT_DAY, startDay: DAY } as const;
 const NEXT_WINDOW = { endDay: DAY_AFTER, startDay: NEXT_DAY } as const;
 
@@ -91,64 +98,46 @@ type SupplyScenario = {
 };
 
 const POOL = { id: 1, name: "Bell Tents" } as const;
-const LOCATION: StockCapacityLocation = {
-  id: 1,
-  innerHeightMm: null,
-  innerLengthMm: null,
-  innerWidthMm: null,
-  maxVolumeCm3: null,
-  maxWeightG: 5000,
-  parentId: null,
-};
+const LOCATION = stockCapacityLocation(1, { maxWeightG: 5000 });
 
 const unit = (
   id: number,
   status: ForecastItem["status"] = "available",
-): ForecastItem => ({
-  id,
-  name: `Tent ${id}`,
-  poolId: POOL.id,
-  quantity: 1,
-  sku: `TENT-${id}`,
-  status,
-  trackingMode: "unit",
-});
+): ForecastItem =>
+  stockDemandItem(id, {
+    name: `Tent ${id}`,
+    poolId: POOL.id,
+    sku: `TENT-${id}`,
+    status,
+  });
 
-const bulk = (quantity = 5): ForecastItem => ({
-  id: 3,
-  name: "Folding Chairs",
-  poolId: null,
-  quantity,
-  sku: "CHAIRS",
-  status: "available",
-  trackingMode: "bulk",
-});
+const bulk = (quantity = 5): ForecastItem =>
+  stockDemandItem(3, {
+    name: "Folding Chairs",
+    quantity,
+    sku: "CHAIRS",
+    trackingMode: "bulk",
+  });
 
 const order = (
   id: number,
   listingId: number,
-  opts: {
-    readonly quantity?: number;
-    readonly refunded?: boolean;
-    readonly window?: ForecastBooking["window"];
-  } = {},
-): ForecastBooking => ({
-  attendeeId: id,
-  attendeeName: `Guest ${id}`,
-  listingAttendeeId: id,
-  listingId,
-  listingName: `Listing ${listingId}`,
-  quantity: opts.quantity ?? 1,
-  refunded: opts.refunded ?? false,
-  window: "window" in opts ? (opts.window ?? null) : DAY_WINDOW,
-});
+  opts?: Partial<Pick<ForecastBooking, "quantity" | "refunded" | "window">>,
+): ForecastBooking =>
+  stockForecastBooking(id, {
+    listingId,
+    listingName: `Listing ${listingId}`,
+    window: DAY_WINDOW,
+    ...opts,
+  });
 
 const alloc = (
   listingAttendeeId: number,
   stockItemId: number,
   quantity = 1,
   status: ForecastAllocation["status"] = "reserved",
-): ForecastAllocation => ({ listingAttendeeId, quantity, status, stockItemId });
+): ForecastAllocation =>
+  stockAllocation(listingAttendeeId, stockItemId, { quantity, status });
 
 const SHARED_LINKS = {
   itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
@@ -235,15 +224,7 @@ const SCENARIOS: readonly SupplyScenario[] = [
     bookings: [order(1, 2)],
     itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
     items: [unit(1, "reserved"), unit(2), bulk(5)],
-    kitLinks: [
-      {
-        accessoryItemId: 3,
-        packedInsideParent: false,
-        parentItemId: 1,
-        quantityRequired: 2,
-        requiredInKit: true,
-      },
-    ],
+    kitLinks: [stockKitLink(1, 3, { quantityRequired: 2 })],
     poolLinks: [],
     targetId: 1,
     targetKind: "item",
@@ -288,11 +269,8 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
     entry.allocations,
     (row) => row.listingAttendeeId,
   );
-  const dayBookings = entry.bookings.filter(
-    (row) =>
-      row.window !== null &&
-      row.window.startDay <= DAY &&
-      row.window.endDay > DAY,
+  const dayBookings = entry.bookings.filter((row) =>
+    windowCoversDay(row.window, DAY),
   );
   const tabTotals = dayBookings.reduce(
     (acc, row) => {

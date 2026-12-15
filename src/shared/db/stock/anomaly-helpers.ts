@@ -1,13 +1,8 @@
 /** Shared SQL predicates and bounded table-spec runners for stock anomaly scans. */
 
-import {
-  type Condition,
-  type Expr,
-  equal,
-  not,
-} from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import { type Condition, type Expr, not } from "#db/select/expression.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
+import type { Node, Query } from "#db/select/shape.ts";
 import {
   type TableHandle,
   type TableName,
@@ -27,59 +22,22 @@ export const STOCK_SCAN_BUDGET = 10_000;
 export const hasRow = <Name extends TableName>(
   table: TableHandle<Name>,
   test: (row: Node<Name>) => Condition | readonly Condition[],
-  alias?: string,
-): Expr<boolean> => {
-  const base = from(table);
-  return (alias === undefined ? base : base.as(alias)).where(test).exists();
-};
-
-export const hasRef = <Name extends TableName>(
-  table: TableHandle<Name>,
-  column: (row: Node<Name>) => Expr<string | number | null>,
-  id: Expr<number>,
-  alias?: string,
-): Expr<boolean> => hasRow(table, (row) => equal(column(row), id), alias);
+): Expr<boolean> => from(table).where(test).exists();
 
 export const missingIn = (
   table: TableHandle<TableWithId>,
-  id: Expr<number>,
-): Expr<boolean> => not(hasRef(table, (row) => row.id, id));
+  id: Expr<number | null>,
+): Expr<boolean> => not(fromWhereEqual(table, (row) => row.id)(id).exists());
 
-export type StockTableSpec<Name extends "stock_items" | "stock_locations"> = {
+export type StockTableSpec = {
   readonly key: SchemaAnomalyKey;
-  readonly prefix: Name extends "stock_items" ? "stock_item" : "stock_location";
-  readonly table: TableHandle<Name>;
-  readonly where: (row: Node<Name>) => Condition | readonly Condition[];
+  readonly prefix: "stock_allocation" | "stock_item" | "stock_location";
+  readonly query: (limit: number) => RowsStatement<IdStatusRow>;
   readonly withStatus?: boolean;
 };
 
-export type AnyStockTableSpec =
-  | StockTableSpec<"stock_items">
-  | StockTableSpec<"stock_locations">;
-
-const specSelect = <Name extends "stock_items" | "stock_locations">(
-  limit: number,
-  spec: StockTableSpec<Name>,
-): RowsStatement<IdStatusRow> =>
-  from(spec.table)
-    .where(spec.where)
-    .orderBy((row) => [(row as Node<"stock_items">).id])
-    .limit(limit)
-    .select((row) => {
-      const r = row as Node<"stock_items">;
-      return { id: r.id, status: r.status };
-    });
-
-export const tableSpecQuery = (
-  limit: number,
-  spec: AnyStockTableSpec,
-): RowsStatement<IdStatusRow> =>
-  spec.prefix === "stock_item"
-    ? specSelect(limit, spec)
-    : specSelect(limit, spec);
-
 export const tableSpecAnomalies = (
-  spec: AnyStockTableSpec,
+  spec: StockTableSpec,
   rows: readonly IdStatusRow[],
 ): SchemaAnomaly[] =>
   rows.map((row) => ({
@@ -89,25 +47,32 @@ export const tableSpecAnomalies = (
   }));
 
 const tableSpecFor =
-  <Name extends "stock_items" | "stock_locations">(
-    prefix: StockTableSpec<Name>["prefix"],
-    table: TableHandle<Name>,
+  <Row extends { readonly id: Expr<number>; readonly status: Expr<string> }>(
+    prefix: StockTableSpec["prefix"],
+    base: Query<Row>,
   ) =>
   (
     key: SchemaAnomalyKey,
-    where: (row: Node<Name>) => Condition | readonly Condition[],
+    where: (row: Row) => Condition | readonly Condition[],
     withStatus?: boolean,
-  ): StockTableSpec<Name> => ({
+  ): StockTableSpec => ({
     key,
     prefix,
-    table,
-    where,
+    query: (limit) =>
+      base
+        .where(where)
+        .orderBy((row) => [row.id])
+        .limit(limit)
+        .select((row) => ({ id: row.id, status: row.status })),
     ...(withStatus === undefined ? {} : { withStatus }),
   });
 
-export const itemSpec = tableSpecFor("stock_item", tables.stock_items);
-
+export const allocationSpec = tableSpecFor(
+  "stock_allocation",
+  from(tables.stock_allocations),
+);
+export const itemSpec = tableSpecFor("stock_item", from(tables.stock_items));
 export const locationSpec = tableSpecFor(
   "stock_location",
-  tables.stock_locations,
+  from(tables.stock_locations),
 );

@@ -1,5 +1,4 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey, slotOfRow } from "#db/attendees/booking-slot.ts";
 import {
   moveLineAnswerHistory,
@@ -8,7 +7,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import {
-  clearTerminalAllocationsForBookingRow,
+  deleteBookingRowWithTerminalAllocations,
   repointMergedAllocations,
 } from "#db/stock/allocation-guards.ts";
 import { insertInto } from "#db/write.ts";
@@ -68,10 +67,9 @@ export const mergeBookingWrites = (
     copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
     rowStatements: [
       moveRemovedLineAnswerHistory(sourceId, targetId),
-      ...replaced.map(({ row }) =>
-        clearTerminalAllocationsForBookingRow(targetId, row),
+      ...replaced.flatMap(({ row }) =>
+        deleteBookingRowWithTerminalAllocations(targetId, row),
       ),
-      ...replaced.map(({ row }) => bookingRowDelete(targetId, row)),
       ...copied.map(({ row }) => bookingInsertStatement(targetId, row)),
       ...(movedSlots.length > 0
         ? [

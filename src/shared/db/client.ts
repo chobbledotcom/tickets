@@ -360,6 +360,26 @@ export const useTransaction = <T>(
 ): Promise<T> =>
   transaction === undefined ? withTransaction(work) : work(transaction);
 
+const runOnTx =
+  <Arg>(
+    direct: (arg: Arg) => Promise<unknown>,
+    onTx: (tx: TxScope, arg: Arg) => Promise<unknown>,
+  ) =>
+  async (arg: Arg, tx?: TxScope): Promise<void> => {
+    await (tx === undefined ? direct(arg) : onTx(tx, arg));
+  };
+
+/** Run one statement on an open transaction when supplied, or directly. */
+export const executeOn = runOnTx(execute, (tx, statement: SqlStatement) =>
+  tx.execute(statement),
+);
+
+/** Run a write batch on an open transaction when supplied, or as its own batch. */
+export const executeBatchOn = runOnTx(
+  executeBatch,
+  (tx, statements: SqlStatement[]) => tx.batch(statements),
+);
+
 /** Run read-only work against one consistent database snapshot. */
 export const withReadSnapshot: TransactionRunner = (work) =>
   retryOnTransientDatabaseError(

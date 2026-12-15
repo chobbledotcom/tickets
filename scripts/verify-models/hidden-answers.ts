@@ -28,8 +28,8 @@ import {
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
-import { installModelOwnerKey } from "#scripts/verify-models/stock-booking-setup.ts";
 import {
+  installModelOwnerKey,
   observeInOrder,
   seedBooking,
   withSubscriptionDb,

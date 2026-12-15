@@ -18,21 +18,21 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
-import {
-  guidedFormPages,
-  recordLinkColumn,
-} from "#templates/admin/resource-pages.tsx";
+import { guidedFormPages } from "#templates/admin/resource-pages.tsx";
 import {
   LinkedListingsSection,
   linkedListingsLinkTable,
+  POOL_HEALTH_COLUMNS,
   poolListingDetachAction,
 } from "#templates/admin/stock/item-listings.tsx";
 import {
   stockItemSummaryColumns,
-  TableOrEmpty,
+  TablePanel,
 } from "#templates/admin/stock/link-section.tsx";
-import { StockRecordSheet } from "#templates/admin/stock/shared.tsx";
-import { Panel } from "#templates/components/dashboard.tsx";
+import {
+  StockRecordSheet,
+  stockNameColumn,
+} from "#templates/admin/stock/shared.tsx";
 import { propertyColumns } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
@@ -43,30 +43,16 @@ export const stockPoolDeletePage = recordDeletePage<StockPool>(
   { name: recordName },
 );
 
-const POOL_COUNT_COLUMNS: readonly (readonly [
-  string,
-  "memberCount" | "outOfServiceCount" | "usableCount",
-])[] = [
-  ["stock.pool.members", "memberCount"],
-  ["stock.pool.usable", "usableCount"],
-  ["stock.pool.out_of_service", "outOfServiceCount"],
-];
-
 const poolColumns = (): TableColumn<StockPoolListRow>[] => [
-  recordLinkColumn(
-    "common.name",
-    "stockPool",
-    (pool) => pool.id,
-    (pool) => pool.name,
-  ),
-  ...propertyColumns<
-    StockPoolListRow,
-    "memberCount" | "outOfServiceCount" | "usableCount"
-  >(POOL_COUNT_COLUMNS),
+  stockNameColumn("stockPool"),
+  ...propertyColumns([
+    ["stock.pool.members", "memberCount"],
+    ...POOL_HEALTH_COLUMNS,
+  ]),
 ];
 
 const poolMemberTable = defineTable<StockPoolItemMember>(
-  stockItemSummaryColumns<StockPoolItemMember>(),
+  stockItemSummaryColumns,
 );
 
 const poolListingsTable = linkedListingsLinkTable<StockPoolListingMember>(
@@ -107,16 +93,12 @@ export const StockPoolOverviewPanel = (
       { label: t("stock.pool.members"), value: overview.members.length },
     ]}
   >
-    <Panel
-      flush={overview.members.length > 0}
-      title={t("stock.pool.members_heading")}
-    >
-      <TableOrEmpty
-        emptyKey="stock.pool.members_none"
-        rows={overview.members}
-        table={poolMemberTable}
-      />
-    </Panel>
+    <TablePanel
+      emptyKey="stock.pool.members_none"
+      rows={overview.members}
+      table={poolMemberTable}
+      titleKey="stock.pool.members_heading"
+    />
     <LinkedListingsSection
       attachAction={adminPath("stockPoolListingAttach", { id: pool.id })}
       attachableListings={overview.attachableListings}

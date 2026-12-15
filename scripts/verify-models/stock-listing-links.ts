@@ -1,7 +1,5 @@
-import {
-  beforeAfterFields,
-  linkTrailModel,
-} from "#scripts/verify-models/stock-link-model.ts";
+import { beforeAfterFields } from "#scripts/verify-models/data.ts";
+import { linkTrailModel } from "#scripts/verify-models/stock-link-model.ts";
 import {
   type LinkCommand,
   type LinkFault,

@@ -12,6 +12,7 @@ import type {
   StockForecast,
 } from "#shared/stock/forecast.ts";
 import { upcomingWeekendRange } from "#shared/stock/forecast-wire.ts";
+import { stockItemLabel } from "#shared/stock/format.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -54,13 +55,10 @@ const FORECAST_COUNT_COLUMNS = [
 const forecastResourceTable = defineTable<ForecastResourceRow>([
   translatedTableColumn("stock.forecast.col_resource", (row) => (
     <a href={resourceHref(row)}>
-      {row.sku ? `${row.sku} — ${row.name}` : row.name}
+      {row.sku ? stockItemLabel({ name: row.name, sku: row.sku }) : row.name}
     </a>
   )),
-  ...propertyColumns<
-    ForecastResourceRow,
-    (typeof FORECAST_COUNT_COLUMNS)[number][1]
-  >(FORECAST_COUNT_COLUMNS),
+  ...propertyColumns(FORECAST_COUNT_COLUMNS),
   translatedTableColumn("stock.item.status", (row) =>
     row.shortage > 0 ? (
       <strong class="danger-text">
@@ -84,20 +82,36 @@ const alertText = (alert: ForecastAlert): string =>
     ...(alert.sku === null ? {} : { sku: alert.sku }),
   });
 
+const AttendeeLinkList = <Item extends { readonly attendeeId: number }>({
+  className,
+  items,
+  textOf,
+}: {
+  readonly className?: string;
+  readonly items: readonly Item[];
+  readonly textOf: (item: Item) => string;
+}): JSX.Element | null =>
+  items.length === 0 ? null : (
+    <ul class={className}>
+      {items.map((item) => (
+        <li>
+          <a href={attendeeStockHref(item.attendeeId)}>{textOf(item)}</a>
+        </li>
+      ))}
+    </ul>
+  );
+
 const ForecastAlertsList = ({
   alerts,
 }: {
   alerts: readonly ForecastAlert[];
-}): JSX.Element | null =>
-  alerts.length > 0 ? (
-    <ul class="forecast-alerts">
-      {alerts.map((alert) => (
-        <li>
-          <a href={attendeeStockHref(alert.attendeeId)}>{alertText(alert)}</a>
-        </li>
-      ))}
-    </ul>
-  ) : null;
+}): JSX.Element | null => (
+  <AttendeeLinkList
+    className="forecast-alerts"
+    items={alerts}
+    textOf={alertText}
+  />
+);
 
 const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
   <Panel title={formatDateLabel(day.date)}>
@@ -108,19 +122,16 @@ const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
     {day.unassignedBookings.length > 0 ? (
       <div>
         <h4>{t("stock.forecast.unassigned_heading")}</h4>
-        <ul>
-          {day.unassignedBookings.map((booking) => (
-            <li>
-              <a href={attendeeStockHref(booking.attendeeId)}>
-                {t("stock.forecast.unassigned_item", {
-                  count: booking.unassignedCount,
-                  customer: booking.attendeeName,
-                  listing: booking.listingName,
-                })}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <AttendeeLinkList
+          items={day.unassignedBookings}
+          textOf={(booking) =>
+            t("stock.forecast.unassigned_item", {
+              count: booking.unassignedCount,
+              customer: booking.attendeeName,
+              listing: booking.listingName,
+            })
+          }
+        />
       </div>
     ) : null}
   </Panel>
@@ -153,6 +164,10 @@ const ForecastFilterBar = ({
     [today, addDays(today, 6), "stock.forecast.preset_7_days"],
     [today, addDays(today, 29), "stock.forecast.preset_30_days"],
   ];
+  const dateFields = [
+    ["from", "stock.forecast.from", from],
+    ["to", "stock.forecast.to", to],
+  ] as const;
   return (
     <form
       action={adminPath("stockForecast", {})}
@@ -161,14 +176,17 @@ const ForecastFilterBar = ({
     >
       <fieldset>
         <legend>{t("stock.filter.apply")}</legend>
-        <label for="forecast-from">
-          {t("stock.forecast.from")}
-          <input id="forecast-from" name="from" type="date" value={from} />
-        </label>
-        <label for="forecast-to">
-          {t("stock.forecast.to")}
-          <input id="forecast-to" name="to" type="date" value={to} />
-        </label>
+        {dateFields.map(([name, labelKey, value]) => (
+          <label for={`forecast-${name}`}>
+            {t(labelKey)}
+            <input
+              id={`forecast-${name}`}
+              name={name}
+              type="date"
+              value={value}
+            />
+          </label>
+        ))}
         <button type="submit">{t("stock.filter.apply")}</button>
         <nav aria-label={t("stock.forecast.presets")} class="actions">
           {presets.map(([start, end, labelKey]) => (
@@ -184,8 +202,9 @@ export const stockForecastPage = (
   view: StockForecastPageView,
   session: AdminSession,
 ): string => {
+  const { forecast } = view;
   const activeDays =
-    view.forecast?.days.filter(
+    forecast?.days.filter(
       (day) => day.resources.length > 0 || day.alerts.length > 0,
     ) ?? [];
 
@@ -195,22 +214,22 @@ export const stockForecastPage = (
         <p>{t("stock.forecast.intro")}</p>
         <ForecastFilterBar from={view.from} to={view.to} today={view.today} />
         {view.error ? <ErrorAlert>{view.error}</ErrorAlert> : null}
-        {view.forecast !== null ? (
+        {forecast !== null ? (
           <>
             <StatStrip
               items={FORECAST_STATS.map(([labelKey, key]) => ({
                 label: t(labelKey),
-                value: (view.forecast as StockForecast)[key],
+                value: forecast[key],
               }))}
             />
-            {view.forecast.undatedActiveAllocations > 0 ? (
+            {forecast.undatedActiveAllocations > 0 ? (
               <p class="small">
                 {t("stock.forecast.undated_note", {
-                  count: view.forecast.undatedActiveAllocations,
+                  count: forecast.undatedActiveAllocations,
                 })}
               </p>
             ) : null}
-            <ForecastAlertsList alerts={view.forecast.undatedAlerts} />
+            <ForecastAlertsList alerts={forecast.undatedAlerts} />
             {activeDays.length === 0 ? (
               <p>{t("stock.forecast.none")}</p>
             ) : (

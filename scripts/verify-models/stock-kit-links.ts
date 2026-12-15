@@ -1,12 +1,10 @@
+import { beforeAfterFields } from "#scripts/verify-models/data.ts";
 import {
   type KitCommand,
   type KitFault,
   observeKitLinks,
 } from "#scripts/verify-models/stock-kit-observed.ts";
-import {
-  beforeAfterFields,
-  linkTrailModel,
-} from "#scripts/verify-models/stock-link-model.ts";
+import { linkTrailModel } from "#scripts/verify-models/stock-link-model.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {

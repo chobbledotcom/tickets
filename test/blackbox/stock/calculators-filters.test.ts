@@ -194,7 +194,7 @@ describeWithEnv(
       ).html;
       expectIncludesAll(shelfHtml, ["Capacity", "14 kg of 20 kg (70%)"]);
       const stockHref = shelfHtml.match(
-        /href="([^"]+)">View stock here<\/a>/,
+        /href="([^"]+)"><span>View stock here<\/span><\/a>/,
       )?.[1];
       if (!stockHref) throw new Error("Expected the shelf stock link.");
       const shelfStock = await room.app.get(stockHref.replaceAll("&amp;", "&"));

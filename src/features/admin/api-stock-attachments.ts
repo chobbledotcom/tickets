@@ -20,7 +20,7 @@ import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { uploadAndCreateImage } from "#shared/records/images.ts";
-import { answerParsed } from "#shared/rest/crud-parsers.ts";
+import { answerParsed, apiRowBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -28,7 +28,6 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
-import { stockRowBodyRoute } from "./api-stock-links.ts";
 import { imageUploadFromJson } from "./image-upload.ts";
 
 const imageAnswer = (
@@ -73,10 +72,9 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
   ): RouteHandlerFn => {
     const ok = (payload: v.InferOutput<ResponseSchema>, status = 200) =>
       jsonResponse(payload, status);
-    return stockRowBodyRoute(
+    return apiRowBodyRoute(
       {
         exists,
-        idParam: metadata.idParam,
         label,
         policy: recordJsonPolicy(`${metadata.singular}${route.section}`),
         schema: route.bodySchema,

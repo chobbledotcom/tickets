@@ -28,7 +28,7 @@ import {
   sum,
   when,
 } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -112,8 +112,7 @@ const listingLines = (listingId: Operand<number>) =>
   bookedLines().where((line) => equal(line.listingId, listingId));
 
 /** The row of the listing itself. */
-const listingRow = (listingId: Operand<number>) =>
-  from(tables.listings).where((listing) => equal(listing.id, listingId));
+const listingRow = fromWhereEqual(tables.listings, (listing) => listing.id);
 
 const dailyListingCount = (
   values: CountValues & { dayRange: CountingDayRange },

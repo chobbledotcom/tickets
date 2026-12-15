@@ -9,17 +9,23 @@
 
 import { resultRows, type TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { equal, inQuery, inStatement, or } from "#db/select/expression.ts";
+import {
+  equal,
+  inQuery,
+  inStatement,
+  type Operand,
+  or,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
 import {
   commitLinkWrite,
-  hasLinksFor,
   itemSummaryQuery,
   type LocationPathRow,
-  multiUnitLinkCheck,
+  linkTableOps,
+  multiUnitLinkQuery,
   pairLinkOps,
   requireAttachPair,
   type StockChoiceItem,
@@ -30,7 +36,7 @@ import {
   checkedOutMapOf,
   checkedOutQuantitiesQuery,
 } from "#db/stock/on-hand.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
 import type { Result } from "#shared/result.ts";
@@ -40,6 +46,7 @@ import {
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
+import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
   type KitRollup,
   kitQuantitiesExceedLimit,
@@ -54,17 +61,15 @@ export type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
 /** One linked item on a stock item Overview. */
 export type StockItemKitMember = StockItemAccessory & StockMemberSummary;
 
-/** Links in either direction for one stock item. */
-export const directKitLinks = (id: number) =>
+/** Links in either direction for one stock item (concrete or correlated id). */
+export const directKitLinks = (id: Operand<number>) =>
   from(linksTable).where((link) =>
     or(equal(link.parentItemId, id), equal(link.accessoryItemId, id)),
   );
 
-export const hasKitLinks = hasLinksFor(directKitLinks);
-
-/** Whether any parent link requires more than 1 unit of this accessory. */
-export const hasMultiUnitAccessoryLink = multiUnitLinkCheck(
-  () => from(linksTable),
+/** Kit links requiring more than 1 unit of an accessory (concrete or correlated id). */
+export const multiUnitAccessoryLinkQuery = multiUnitLinkQuery(
+  from(linksTable),
   (link) => link.accessoryItemId,
 );
 
@@ -84,7 +89,7 @@ export const STOCK_MEASURE_COLUMNS = [
 ] as const;
 
 /** The root and every item that its kit reaches in one direction. */
-const kitIds = (id: number, direction: "parents" | "accessories") => {
+export const kitIds = (id: number, direction: "parents" | "accessories") => {
   const parent = sql`link.parent_item_id`;
   const accessory = sql`link.accessory_item_id`;
   const up = direction === "parents";
@@ -95,6 +100,14 @@ const kitIds = (id: number, direction: "parents" | "accessories") => {
     JOIN kit ON ${up ? accessory : parent} = kit.id
   ) SELECT id FROM kit`;
 };
+
+/** All kit links reachable downward from `rootId` (scoped via recursive CTE). */
+export const kitDescendantLinksQuery = (rootId: number) =>
+  from(linksTable)
+    .where((link) =>
+      inStatement(link.parentItemId, kitIds(rootId, "accessories")),
+    )
+    .everyColumn();
 
 /** The kit rollup needs descendants. The tables also show direct parents.
  *  Only the Attach form needs ancestors to exclude cycles from its choices. */
@@ -134,6 +147,43 @@ export const allKitLinksQuery = () => from(linksTable).everyColumn();
 export const packedKitLinksQuery = () =>
   from(linksTable).where({ packedInsideParent: 1 }).everyColumn();
 
+/** Split loaded kit links into sorted direct accessories and direct parents. */
+const directKitDirections = (
+  links: readonly StockItemAccessory[],
+  itemId: number,
+) => {
+  const ofDirection = (
+    matchKey: "accessoryItemId" | "parentItemId",
+    otherKey: "accessoryItemId" | "parentItemId",
+  ) =>
+    links
+      .filter((link) => link[matchKey] === itemId)
+      .toSorted((a, b) => a[otherKey] - b[otherKey]);
+  return {
+    accessories: ofDirection("parentItemId", "accessoryItemId"),
+    parents: ofDirection("accessoryItemId", "parentItemId"),
+  };
+};
+
+/** Assemble `byId`, checked-out map, and `kitRollup` from `itemKitReads` rows. */
+export const assembleItemKit = <Item extends StockMeasureItem>(
+  itemId: number,
+  items: readonly Item[],
+  links: readonly StockItemAccessory[],
+  checkedOut: Parameters<typeof checkedOutMapOf>[0],
+) => {
+  const itemById = byId(items);
+  const outByItem = checkedOutMapOf(checkedOut);
+  const kitRollup = kitRollupFor(
+    itemId,
+    itemById,
+    links,
+    settingsRead.warehouseReservedReady,
+    outByItem,
+  );
+  return { itemById, kitRollup, outByItem };
+};
+
 /** Assemble both kit tables of `itemId` from the loaded links, items, and
  *  location paths without extra joins. */
 export const kitMembersOf = (
@@ -146,17 +196,12 @@ export const kitMembersOf = (
   readonly parents: StockItemKitMember[];
 } => {
   const toMember = stockMemberResolver(items, locations);
-  const membersFor = (
-    matchKey: "accessoryItemId" | "parentItemId",
-    otherKey: "accessoryItemId" | "parentItemId",
-  ): StockItemKitMember[] =>
-    links
-      .filter((link) => link[matchKey] === itemId)
-      .toSorted((a, b) => a[otherKey] - b[otherKey])
-      .map((link) => toMember(link, link[otherKey]));
+  const { accessories, parents } = directKitDirections(links, itemId);
   return {
-    accessories: membersFor("parentItemId", "accessoryItemId"),
-    parents: membersFor("accessoryItemId", "parentItemId"),
+    accessories: accessories.map((link) =>
+      toMember(link, link.accessoryItemId),
+    ),
+    parents: parents.map((link) => toMember(link, link.parentItemId)),
   };
 };
 
@@ -173,20 +218,8 @@ export const getStockItemKitLinks = async (
     itemKitReads(itemId, false),
   );
   if (items.length === 0) return null;
-  const accessories = links
-    .filter((link) => link.parentItemId === itemId)
-    .toSorted((a, b) => a.accessoryItemId - b.accessoryItemId);
-  const parents = links
-    .filter((link) => link.accessoryItemId === itemId)
-    .toSorted((a, b) => a.parentItemId - b.parentItemId);
-  const kitRollup = kitRollupFor(
-    itemId,
-    byId(items),
-    links,
-    settingsRead.warehouseReservedReady,
-    checkedOutMapOf(checkedOut),
-  );
-  return { accessories, kitRollup, parents };
+  const { kitRollup } = assembleItemKit(itemId, items, links, checkedOut);
+  return { ...directKitDirections(links, itemId), kitRollup };
 };
 
 const plannedLink = (
@@ -302,12 +335,10 @@ export const attachStockItemAccessory = (
           itemSummaryQuery(parentId),
           itemSummaryQuery(input.accessoryItemId),
           sql`SELECT 1 WHERE ${input.accessoryItemId} IN (${kitIds(parentId, "parents")})`,
-          from(linksTable)
-            .where({
-              accessoryItemId: input.accessoryItemId,
-              parentItemId: parentId,
-            })
-            .probe(),
+          linkTableOps.stock_item_accessories.probe(
+            parentId,
+            input.accessoryItemId,
+          ),
         ],
       );
       const pair = requireAttachPair(parents, accessories, "accessory_missing");

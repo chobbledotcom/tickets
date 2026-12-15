@@ -33,11 +33,12 @@ import {
   itemListingLinks,
   type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
-import { listingChoicesQuery } from "#db/stock/items.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
+import {
+  type LinkOptionChoice,
+  type LocationPathRow,
+  locationTreeQuery,
 } from "#db/stock/link-writes.ts";
+import { listingChoicesQuery } from "#db/stock/listing-links.ts";
 import {
   checkedOutMapOf,
   checkedOutQuantitiesQuery,
@@ -185,9 +186,7 @@ const matchingStockItems = (filters: StockItemFilterState) =>
         filters.listingId !== null
           ? inQuery(
               item.id,
-              from(tables.stock_item_listings)
-                .where({ listingId: filters.listingId })
-                .values((link) => link.stockItemId),
+              itemListingLinks.linkedParentIds(filters.listingId),
             )
           : null,
       ]),
@@ -244,9 +243,6 @@ export type FilteredStockItemsResult<Item> = {
   readonly summary: StockCollectionSummary;
 };
 
-const filterLocationsQuery = () =>
-  from(tables.stock_locations).pick("id", "parentId", "path");
-
 const locationChoices = (
   locations: readonly LocationPathRow[],
 ): LocationPathRow[] =>
@@ -258,7 +254,7 @@ export const getStockFilterChoices = async (): Promise<
   Pick<FilteredStockItemsResult<never>, "listings" | "locations">
 > => {
   const [locations, listings] = await readBatch([
-    filterLocationsQuery(),
+    locationTreeQuery(),
     listingChoicesQuery(),
   ]);
   return { listings, locations: locationChoices(locations) };
@@ -280,7 +276,7 @@ const loadFilterInputs = async <Item>(
     readonly needListMeta: boolean;
   },
 ) => {
-  const base = [itemQuery, filterLocationsQuery()] as const;
+  const base = [itemQuery, locationTreeQuery()] as const;
   if (options.needListMeta || options.includeKitReadiness) {
     const choices = options.needListMeta
       ? ([listingChoicesQuery(), itemListingLinks.withNames()] as const)

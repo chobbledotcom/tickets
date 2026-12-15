@@ -9,9 +9,9 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
-import { from } from "#db/select/query.ts";
+import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
+import { recordsOf } from "#db/record-table.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
   readStockSnapshots,
@@ -76,13 +76,26 @@ export type StockLocationWithCapacity = StockLocation & {
  *  A create names none. */
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
-const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
+/** Attach parsed `code` and `parentPath` segments onto a stock location row. */
+export const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
   row: Row,
 ) => ({
   ...row,
   code: codeOf(row.path),
   parentPath: parentPathOf(row.path),
 });
+
+/** Direct child locations under `parentId` (concrete or correlated id). */
+export const locationChildrenQuery = fromWhereEqual(
+  table,
+  (loc) => loc.parentId,
+);
+
+/** Stock items placed directly in `locationId` (concrete or correlated id). */
+export const locationItemsQuery = fromWhereEqual(
+  tables.stock_items,
+  (item) => item.locationId,
+);
 
 const allRows = requestCachedTable(table, "id");
 
@@ -240,9 +253,13 @@ export const stockLocationWrites = revisionWrites({
 });
 
 /** Whether a location holds another location or a stock item. */
-const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
-  (await existsOn(tx, from(table).where({ parentId: id }))) ||
-  existsOn(tx, from(tables.stock_items).where({ locationId: id }));
+const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> => {
+  const [children, items] = await readBatchOn(tx, [
+    locationChildrenQuery(id).probe(),
+    locationItemsQuery(id).probe(),
+  ]);
+  return children.length > 0 || items.length > 0;
+};
 
 /** Apply one status command against the row inside the write transaction. */
 const moveStockLocation = statusCommand({

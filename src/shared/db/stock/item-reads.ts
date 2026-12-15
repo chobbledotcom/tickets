@@ -7,8 +7,8 @@ import { readBatchPrimary } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
+  assembleItemKit,
   itemKitReads,
   kitMembersOf,
   type StockItemKitMember,
@@ -23,16 +23,12 @@ import {
   itemListingLinks,
   type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
-import {
-  itemLinkOptionsQuery,
-  listingChoicesQuery,
-  type StockItem,
-} from "#db/stock/items.ts";
+import { itemLinkOptionsQuery, type StockItem } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { checkedOutMapOf } from "#db/stock/on-hand.ts";
+import { listingChoicesQuery } from "#db/stock/listing-links.ts";
 import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
@@ -43,7 +39,7 @@ import {
   type MovementPlace,
   movementPlace,
 } from "#shared/stock/items.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import type { KitRollup } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemEvent,
@@ -171,8 +167,12 @@ export const stockItemOverviewData = async (
       .pick("id", "name"),
     ...choiceReads,
   ]);
-  const itemById = byId(items);
-  const outByItem = checkedOutMapOf(checkedOut);
+  const { itemById, kitRollup, outByItem } = assembleItemKit(
+    item.id,
+    items,
+    links,
+    checkedOut,
+  );
   const locationId = requiredMapValue(itemById, item.id).locationId;
   const allocations = await withAllocationAttendeeNames(
     recentAllocs,
@@ -190,13 +190,7 @@ export const stockItemOverviewData = async (
       : [],
     attachableListings: attachableListingChoicesFor(listings, linkedListings),
     checkedOutQuantity: outByItem.get(item.id) ?? 0,
-    kitRollup: kitRollupFor(
-      item.id,
-      itemById,
-      links,
-      settingsRead.warehouseReservedReady,
-      outByItem,
-    ),
+    kitRollup,
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),

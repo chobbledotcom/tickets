@@ -6,6 +6,7 @@ const model = {
     "verification/ModelRules.tla",
     "scripts/verify-models/stock-allocations-observed.ts",
     "scripts/verify-models/stock-allocations.ts",
+    "scripts/verify-models/stock-booking-setup.ts",
     "scripts/verify-models/stock-fixtures.ts",
     "scripts/verify-models/stock-link-model.ts",
     "scripts/verify-models/subscriptions/environment.ts",

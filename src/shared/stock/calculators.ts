@@ -26,6 +26,7 @@ import {
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import {
+  MAX_SAFE_BIGINT,
   type TrackingMode,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
@@ -148,8 +149,6 @@ const FOOTPRINT_CM2: SpaceMeasure = {
   unitMeasureOf: ({ lengthMm, widthMm }) =>
     productMmOrNull([lengthMm, widthMm]),
 };
-
-const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 const clampSafeBigInt = (value: bigint): number =>
   value > MAX_SAFE_BIGINT ? Number.MAX_SAFE_INTEGER : Number(value);

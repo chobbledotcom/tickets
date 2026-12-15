@@ -1,10 +1,10 @@
 /** Stock allocation messages for admin pages, run sheets, and the API. */
 
-import type { AllocateStockError } from "#db/stock/allocations.ts";
 import { t } from "#i18n";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocation-wire.ts";
 import {
+  type AllocateStockError,
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
@@ -51,7 +51,7 @@ export const formatAllocationWarnings = (
   warnings: readonly StockAllocationWarning[],
 ): string =>
   warnings
-    .map(({ affected_count, kind, sku }) =>
-      t(`stock.allocation.warning.${kind}`, { count: affected_count, sku }),
+    .map(({ affectedCount, kind, sku }) =>
+      t(`stock.allocation.warning.${kind}`, { count: affectedCount, sku }),
     )
     .join(" ");

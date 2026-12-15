@@ -53,7 +53,7 @@ export type IconName =
   | "x";
 
 /** Visual variants for a button-styled link */
-export type BtnVariant = "primary" | "outline" | "secondary";
+export type BtnVariant = "primary" | "outline" | "secondary" | "danger";
 
 /** Inline SVG icon sized to the current font (1em), tinted with currentColor */
 export const Icon = ({ name }: { name: IconName }): SafeHtml => (

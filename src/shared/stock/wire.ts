@@ -6,6 +6,7 @@ import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import {
   type CamelCasedDeep,
+  camelCaseKeys,
   snakeCaseKeys,
   type WireInput,
 } from "#shared/column-names.ts";
@@ -30,6 +31,7 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
   SkippedAccessoryReasonSchema,
   StockLabelPresetIdSchema,
@@ -41,7 +43,6 @@ import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 
-const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 
 /** Wire shape of one measured aggregate total. */
@@ -97,8 +98,9 @@ export const StockItemSummarySchema = v.object({
 });
 
 /** A wire shape that names one stock item: its name, its SKU, and `extra`. */
-const stockItemRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
-  v.object({ ...stringFields("name", "sku"), ...extra });
+export const stockItemRefSchema = <Extra extends v.ObjectEntries>(
+  extra: Extra,
+) => v.object({ ...stringFields("name", "sku"), ...extra });
 
 /** A wire shape that names one stock item by its id as well. */
 const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
@@ -219,18 +221,19 @@ export const StockItemTransitionBodySchema = v.object({
 /** The status command that the transition body gives. */
 export const StockItemTransitionCommandSchema = v.pipe(
   StockItemTransitionBodySchema,
-  v.transform(({ idempotency_key, ...command }) => ({
-    ...command,
-    idempotencyKey: idempotency_key,
-  })),
+  v.transform(camelCaseKeys),
 );
 
 /** Request body for `POST /api/admin/stock-items/:itemId/move`. */
 export const StockItemMoveBodySchema = v.object({
-  allow_overload: v.optional(v.boolean("allow_overload must be true or false")),
+  allow_overload: v.optional(
+    v.boolean("allow_overload must be true or false"),
+    false,
+  ),
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_accessories: v.optional(
     v.boolean("include_accessories must be true or false"),
+    false,
   ),
   location_id: integerAtLeast(1, "location_id must be a positive whole number"),
   [REVISION_FIELD]: RevisionSchema,
@@ -240,13 +243,7 @@ export const StockItemMoveBodySchema = v.object({
  *  out is off. */
 export const StockItemMoveCommandSchema = v.pipe(
   StockItemMoveBodySchema,
-  v.transform((body) => ({
-    allowOverload: body.allow_overload ?? false,
-    idempotencyKey: body.idempotency_key,
-    includeAccessories: body.include_accessories ?? false,
-    locationId: body.location_id,
-    revision: body.revision,
-  })),
+  v.transform(camelCaseKeys),
 );
 export type MoveStockItemCommand = v.InferOutput<
   typeof StockItemMoveCommandSchema

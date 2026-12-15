@@ -2,17 +2,23 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { addedThrough, addListing, openApi } from "#test/blackbox/seed.ts";
+import {
+  type App,
+  createApp,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
+import { openApi } from "#test/blackbox/seed.ts";
 import { boxText, followed, loggedIn } from "#test/blackbox/settings.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   addPool,
+  batchTransitionFields,
   deliveryRoom,
   linkPoolListing,
   markDone,
+  openDeliveryBase,
   pressStock,
   SAT,
   SHEET,
@@ -22,6 +28,16 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
+
+const postDriverStock = (
+  driver: App,
+  sheet: Page,
+  fields: Record<string, string>,
+) =>
+  driver.postRaw(`${SHEET}/stock`, {
+    csrfToken: boxText(sheet.html, "csrfToken"),
+    ...fields,
+  });
 
 describeWithEnv(
   "blackbox > stock allocations UI and deliveries",
@@ -191,13 +207,11 @@ describeWithEnv(
           "checked_out",
         ],
       ] as const) {
-        const denied = await driver.submitPage(out, action, {
-          allocationId: null,
-          date: day,
-          event,
-          revision: null,
-          target: `${row.id}:${row.revision}`,
-        });
+        const denied = await driver.submitPage(
+          out,
+          action,
+          batchTransitionFields(event, [row], { date: day }),
+        );
         expect((await followed(driver, denied)).html).toContain(
           t(`deliveries.${message}`),
         );
@@ -237,13 +251,16 @@ describeWithEnv(
       // Collection driver cannot check out reserved stock and sees no Check out button.
       const collectSheetBefore = await collectDriver.get(SHEET);
       expect(collectSheetBefore.html).not.toContain('value="check_out"');
-      const wrongCheckout = await collectDriver.postRaw(`${SHEET}/stock`, {
-        allocationId: String(hold.id),
-        csrfToken: boxText(collectSheetBefore.html, "csrfToken"),
-        date,
-        event: "check_out",
-        revision: String(hold.revision),
-      });
+      const wrongCheckout = await postDriverStock(
+        collectDriver,
+        collectSheetBefore,
+        {
+          allocationId: String(hold.id),
+          date,
+          event: "check_out",
+          revision: String(hold.revision),
+        },
+      );
       expect((await followed(collectDriver, wrongCheckout)).html).toContain(
         t("deliveries.not_yours"),
       );
@@ -266,9 +283,8 @@ describeWithEnv(
       const checked = requireValue(checkedOut, "Expected checked_out row");
       const dropSheetAfter = await dropoffDriver.get(SHEET);
       expect(dropSheetAfter.html).not.toContain('value="return"');
-      const wrongReturn = await dropoffDriver.postRaw(`${SHEET}/stock`, {
+      const wrongReturn = await postDriverStock(dropoffDriver, dropSheetAfter, {
         allocationId: String(checked.id),
-        csrfToken: boxText(dropSheetAfter.html, "csrfToken"),
         date,
         event: "return",
         revision: String(checked.revision),
@@ -296,46 +312,21 @@ describeWithEnv(
     it("returns 404 on driver stock transitions when warehouse is off", async () => {
       const app = await loggedIn();
       const api = await openApi(app);
-      await app.submit("/admin/features/logistics", { enabled: "true" });
-      const vanId = await addedThrough(app, "/admin/logistics", () =>
-        app.submit("/admin/logistics", { name: "Van Off" }),
+      const delivery = await openDeliveryBase(
+        app,
+        api,
+        "No Warehouse Delivery",
+        "Van Off",
       );
-      const listing = await addListing(api, {
-        bookable_days: VALID_DAY_NAMES,
-        listing_type: "daily",
-        max_attendees: 5,
-        max_quantity: 5,
-        maximum_days_after: 365,
-        minimum_days_before: 0,
-        name: "No Warehouse Delivery",
-        uses_logistics: true,
-      });
       const date = today();
-      const created = await api.post("/api/admin/attendees", {
-        email: "nowh@example.test",
-        lines: [{ date, durationDays: 1, listingId: listing.id, quantity: 1 }],
-        name: "No Warehouse Customer",
-      });
-      expect(created.status).toBe(201);
-      const attendeeId = (created.body as { attendee: { id: number } }).attendee
-        .id;
-      await app.submit(`/admin/attendees/${attendeeId}/logistics`, {
-        logisticsEnd: String(vanId),
-        logisticsEndTime: "18:00",
-        logisticsStart: String(vanId),
-        logisticsStartTime: "09:00",
-      });
-      const session = await createTestAgentSession({
-        agentIds: [vanId],
-        username: "driver-off",
-      });
-      const driver = createApp(inProcess, session.cookie);
-      const sheet = await driver.get(SHEET);
+      await delivery.assign(
+        await delivery.order("No Warehouse Customer", date),
+      );
+      const sheet = await delivery.driver.get(SHEET);
       expect(sheet.status).toBe(200);
       expect(sheet.html).not.toContain(`${SHEET}/stock`);
-      const offPost = await driver.postRaw(`${SHEET}/stock`, {
+      const offPost = await postDriverStock(delivery.driver, sheet, {
         allocationId: "1",
-        csrfToken: boxText(sheet.html, "csrfToken"),
         date,
         event: "check_out",
         revision: "1",

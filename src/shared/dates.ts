@@ -94,10 +94,14 @@ const dayStartMs = (dateStr: string): number =>
 export const wholeDaysBetween = (from: string, to: string): number =>
   Math.round((dayStartMs(to) - dayStartMs(from)) / DAY_MS);
 
+/** UTC day of week (0 = Sunday .. 6 = Saturday) for a YYYY-MM-DD day. */
+export const utcWeekday = (dateStr: string): number =>
+  new Date(`${dateStr}T00:00:00Z`).getUTCDay();
+
 /** Get the day name for a YYYY-MM-DD date string */
 const getDayName = (dateStr: string): string =>
   requireValue(
-    DAY_NAMES[new Date(`${dateStr}T00:00:00Z`).getUTCDay()],
+    DAY_NAMES[utcWeekday(dateStr)],
     `Invalid date string: ${dateStr}`,
   );
 
@@ -388,15 +392,24 @@ export const intervalBounds = <Item, Bound extends string>(
   };
 };
 
+/** Convert a UTC ISO datetime to a YYYY-MM-DD calendar day in `timezone`. */
+export const zonedCalendarDay = (
+  utcIso: string,
+  timezone: string,
+): DateString =>
+  parseDateStringOrThrow(
+    utcToZoned(utcIso, timezone).toPlainDate().toString(),
+    "a stored listing date",
+  );
+
 /**
- * Convert a UTC ISO datetime to a YYYY-MM-DD calendar date in the given timezone.
+ * Convert a UTC ISO datetime to a YYYY-MM-DD calendar date in the site timezone.
  * Returns null if the input is empty or invalid.
- * Used by the calendar view to map standard listing dates to calendar days.
  */
 export const listingDateToCalendarDate = (utcIso: string): string | null => {
   if (!utcIso) return null;
   try {
-    return utcToZoned(utcIso, settingsRead.timezone).toPlainDate().toString();
+    return zonedCalendarDay(utcIso, settingsRead.timezone);
   } catch {
     return null;
   }

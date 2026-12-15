@@ -1,4 +1,3 @@
-import { mapKeys } from "@std/collections/map-keys";
 import { mapValues } from "@std/collections/map-values";
 import { zip } from "@std/collections/zip";
 import { executeReturningRow } from "#db/client.ts";
@@ -28,23 +27,8 @@ import {
 } from "#scripts/verify-models/stock-fixtures.ts";
 import { linkItemState } from "#scripts/verify-models/stock-listing-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { okResult, type Result, requireSuccess } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
-
-/** Expand state fields into paired `before*` and `after*` TLA schema fields. */
-export const beforeAfterFields = <
-  const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
->(
-  state: State,
-) =>
-  ({
-    ...mapKeys(state, (key) => `before${key}`),
-    ...mapKeys(state, (key) => `after${key}`),
-  }) as {
-    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
-  } & {
-    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
-  };
 
 /** Create one site location and its starting stock items (`A`, `B`, ...) for
  *  a stock relationship model fixture. */
@@ -57,15 +41,8 @@ export const prepareStockItems = async (
 }> => {
   const home = await addLocation("SITE", "");
   const created = await mapSequential(
-    async ([sku, mode]: readonly [string, "bulk" | "unit"]) => {
-      if (mode === "unit") return (await addItem(sku, home.id)).id;
-      return requireSuccess(
-        await stockItemWrites.create({
-          ...itemForm(sku, home.id, null),
-          trackingMode: "bulk",
-        }),
-      ).id;
-    },
+    async ([sku, trackingMode]: readonly [string, "bulk" | "unit"]) =>
+      (await addItem(sku, home.id, { trackingMode })).id,
   )(zip(["A", "B", "C"], modes));
   const items = [0, ...created];
   return {

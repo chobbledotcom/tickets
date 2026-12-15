@@ -5,8 +5,6 @@ import { t } from "#i18n";
 import { stockPoolApi } from "#shared/admin-api-stock-allocations.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
-import type { Api } from "#test/blackbox/api.ts";
 import {
   checkOut,
   deliverPayment,
@@ -15,7 +13,12 @@ import {
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows, recordForms } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn, redirectOf } from "#test/blackbox/settings.ts";
+import {
+  formToken,
+  loggedIn,
+  READ_ONLY_ENV,
+  redirectOf,
+} from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -29,12 +32,15 @@ import {
   addPool,
   allocations,
   bookingLine,
+  FORECAST_API,
+  FORECAST_PAGE,
   hire,
   linkItemListing,
   linkPoolListing,
   listedPools,
   POOLS_LIST,
   POOLS_PATH,
+  readForecast,
   today,
   wireAnswer,
 } from "#test/blackbox/stock-allocations.ts";
@@ -42,11 +48,6 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
-
-const FORECAST_API = "/api/admin/warehouse/forecast";
-const FORECAST_PAGE = "/admin/stock/forecast";
-const forecast = async (api: Api, query = "") =>
-  wireAnswer(await api.get(FORECAST_API + query), StockForecastResponseSchema);
 
 describeWithEnv("blackbox > stock pools", { db: true }, () => {
   it("rejects duplicates and protects pools and listings that are still in use", async () => {
@@ -187,7 +188,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     await room.reserve(await room.book("Undated Order", room.listing), cables);
 
     const range = `?from=${from}&to=${to}`;
-    const body = await forecast(api, range);
+    const body = await readForecast(api, range);
     expect(body).toMatchObject({
       alert_count: 3,
       bookings_needing_stock: 3,
@@ -262,9 +263,9 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       }),
       t("stock.forecast.undated_note", { count: 1 }),
     ]);
-    expect((await forecast(api)).days).toHaveLength(14);
+    expect((await readForecast(api)).days).toHaveLength(14);
     {
-      using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+      using _readOnly = withEnv(READ_ONLY_ENV);
       const readOnlyPage = await app.get(FORECAST_PAGE + range);
       expect(readOnlyPage.status).toBe(200);
       expect(readOnlyPage.html).toContain(`href="${bob.path}"`);
@@ -317,7 +318,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     });
     expect(refund.status).toBe(302);
     expect((await owner.get(`${order}/stock`)).html).not.toContain(progress);
-    const { days } = await forecast(api, range);
+    const { days } = await readForecast(api, range);
     expect(days[0]?.alerts).toEqual([
       {
         attendee_id: buyer.id,
@@ -336,7 +337,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
   it("shows an empty forecast and rejects invalid ranges", async () => {
     const { api, app } = await openWarehouse();
     const range = "?from=2026-12-20&to=2026-12-22";
-    expect((await forecast(api, range)).alert_count).toBe(0);
+    expect((await readForecast(api, range)).alert_count).toBe(0);
     const empty = await app.get(FORECAST_PAGE + range);
     expect(empty.status).toBe(200);
     expect(empty.html).toContain(t("stock.forecast.none"));

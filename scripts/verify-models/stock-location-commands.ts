@@ -10,7 +10,9 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
+import { beforeAfterFields } from "#scripts/verify-models/data.ts";
 import {
+  addItem,
   addLocation,
   atBothAges,
   atCurrentAge,
@@ -32,15 +34,13 @@ import {
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
+  ...beforeAfterFields({
+    Child: "Bool",
+    Revision: "Int",
+    Status: "Str",
+    Stock: "Int",
+  }),
   action: "Str",
-  afterChild: "Bool",
-  afterRevision: "Int",
-  afterStatus: "Str",
-  afterStock: "Int",
-  beforeChild: "Bool",
-  beforeRevision: "Int",
-  beforeStatus: "Str",
-  beforeStock: "Int",
   outcome: "Str",
   requestRevision: "Int",
 } as const;
@@ -156,11 +156,7 @@ const prepare = async (
   if (child) await addLocation("Z", code);
   await observeInOrder(
     Array.from({ length: stock }, (_, index) => index),
-    async (index) =>
-      requireSuccess(
-        await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
-        `The model cannot add stock to ${code}`,
-      ),
+    (index) => addItem(`${code}-${index}`, id),
   );
   await sendInOrder(ROUTES[status], code, async (event) =>
     transitionStockLocation(id, {

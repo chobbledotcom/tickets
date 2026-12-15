@@ -34,6 +34,7 @@ import type {
 } from "#shared/rest/crud-api-types.ts";
 import {
   answerParsed,
+  apiRowBodyRoute,
   parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
@@ -451,21 +452,26 @@ export const recordApi = <
   const updateFromBody = config.updateFromBody;
   const updateHandler: RouteHandlerFn | undefined =
     updateFromBody !== undefined
-      ? (request, params) =>
-          withAuth(request, readPolicy, async (session, body) => {
-            const id = params[paramName] as number;
-            const parsed = parseBody("updateBodySchema", body);
-            if (!parsed.ok) {
-              return (await lookup(id, session)) === null
-                ? apiFailureResponse(singular, { kind: "not-found" })
-                : apiErrorResponse(parsed.error);
-            }
-            return respondToWrite(
-              await updateFromBody(id, parsed.value),
+      ? apiRowBodyRoute(
+          {
+            exists: async (id, session) => (await lookup(id, session)) !== null,
+            label: singular,
+            policy: readPolicy,
+            schema: requireValue(
+              entry.updateBodySchema,
+              `${singular} updateFromBody requires updateBodySchema`,
+            ),
+          },
+          async (id, parsed, _params, session) =>
+            respondToWrite(
+              await updateFromBody(
+                id,
+                parsed as WriteBody<Entry["updateBodySchema"]>,
+              ),
               200,
               session,
-            );
-          })
+            ),
+        )
       : config.toUpdateInput === undefined
         ? undefined
         : handleUpdate(config.toUpdateInput);

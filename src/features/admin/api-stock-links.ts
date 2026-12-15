@@ -18,17 +18,20 @@ import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
+import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import { DeleteBodySchema } from "#shared/admin-api-resources.ts";
+import {
+  adminApiIdParam,
+  DeleteBodySchema,
+} from "#shared/admin-api-resources.ts";
 import { stockItemApi } from "#shared/admin-api-stock.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
   stockItemRecord,
 } from "#shared/records/stock-items.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { apiRowBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,
@@ -48,13 +51,13 @@ const wireStockLink = <Row extends Record<string, unknown>>(
 
 type StockParentSpec = {
   readonly exists: (id: number) => Promise<boolean>;
-  readonly idParam: string;
   readonly label: string;
   readonly policy: ReturnType<typeof recordJsonPolicy>;
 };
 
 /** Parent-scoped child link API builder shared by stock items and stock pools. */
 export const stockParentLinkApi = (parent: StockParentSpec) => {
+  const idParam = adminApiIdParam(parent.label);
   const parentNotFound = (): Response =>
     apiFailureResponse(parent.label, { kind: "not-found" });
 
@@ -97,7 +100,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
     ): RouteHandlerFn =>
     (request, params) =>
       withAuth(request, parent.policy, (_session, body) =>
-        run(params[parent.idParam] as number, params, body),
+        run(params[idParam] as number, params, body),
       );
 
   const childHandlers = <
@@ -125,7 +128,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       parsed: v.InferOutput<UpdateSchema>,
     ) => Promise<Result<Row, Failure>>;
   }) => ({
-    create: stockRowBodyRoute(
+    create: apiRowBodyRoute(
       { ...parent, schema: spec.childSpec.createBodySchema },
       async (parentId, parsed) =>
         childAnswer(
@@ -147,7 +150,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
         ? apiErrorResponse(identifierMismatchMessage(spec.label))
         : childFailure(spec.refusals, detached.error, parentId);
     }),
-    update: stockRowBodyRoute(
+    update: apiRowBodyRoute(
       { ...parent, schema: spec.childSpec.updateBodySchema },
       async (parentId, parsed, params) =>
         childAnswer(
@@ -219,34 +222,8 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
   return { childHandlers, listingRoutes, listRoute };
 };
 
-/** Parse a stock row JSON body under `policy`. Answers 404 when the stock
- *  row is missing on primary so bad input cannot mask a missing row. */
-export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
-  spec: StockParentSpec & { readonly schema: Schema },
-  run: (
-    id: number,
-    parsed: v.InferOutput<Schema>,
-    params: RouteParams,
-    session: AuthSession,
-  ) => Response | Promise<Response>,
-): RouteHandlerFn => {
-  const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
-  return (request, params) =>
-    withAuth(request, spec.policy, async (session, body) => {
-      const id = params[spec.idParam] as number;
-      const parsed = parseApiBody(spec.schema, body);
-      if (!parsed.ok) {
-        return (await spec.exists(id))
-          ? apiErrorResponse(parsed.error)
-          : missing();
-      }
-      return await run(id, parsed.value, params, session);
-    });
-};
-
 const itemLinks = stockParentLinkApi({
   exists: itemExistsPrimary,
-  idParam: "itemId",
   label: stockItemRecord.api.label,
   policy: itemPolicy,
 });

@@ -54,6 +54,22 @@ export const pageGuardRun = (
  * declares. */
 export const authPageAt = (route: string) => authPage(pageGuardAt(route));
 
+/** A GET route at a declared route whose builder returns a full Response. */
+export const authResponsePageAt = (route: string) =>
+  authResponsePage(pageGuardAt(route));
+
+/** A GET route whose builder receives the request's URL search parameters. */
+export const authQueryPageAt =
+  (route: string) =>
+  (
+    build: ResponseHandler<
+      [session: AuthSession, params: URLSearchParams, flash: Flash]
+    >,
+  ): RequestRoute =>
+    authResponsePageAt(route)((session, request, flash) =>
+      build(session, new URL(request.url).searchParams, flash),
+    );
+
 /** What a response page's builder returns from: the session, the request, and
  * the flashed message values. */
 type ResponsePageBuilder = ResponseHandler<
@@ -73,5 +89,5 @@ export const authResponsePageRoute =
   <Pattern extends string>(pattern: Pattern) =>
   (build: ResponsePageBuilder): AuthResponsePageRoutes<Pattern> =>
     ({
-      [`GET ${pattern}`]: authResponsePage(pageGuardAt(pattern))(build),
+      [`GET ${pattern}`]: authResponsePageAt(pattern)(build),
     }) as AuthResponsePageRoutes<Pattern>;

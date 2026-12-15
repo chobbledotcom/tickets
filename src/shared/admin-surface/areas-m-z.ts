@@ -84,6 +84,26 @@ const stockArea = <
   });
 };
 
+const attachDetachWrites = <
+  const Prefix extends string,
+  const Base extends string,
+  const Segment extends string,
+  const Param extends string,
+>(
+  prefix: Prefix,
+  base: Base,
+  segment: Segment,
+  childParam: Param,
+) =>
+  ({
+    [`${prefix}Attach`]: `${base}/:id/${segment}`,
+    [`${prefix}Detach`]: `${base}/:id/${segment}/:${childParam}/detach`,
+  }) as {
+    readonly [K in `${Prefix}Attach`]: `${Base}/:id/${Segment}`;
+  } & {
+    readonly [K in `${Prefix}Detach`]: `${Base}/:id/${Segment}/:${Param}/detach`;
+  };
+
 /** The admin areas from `markdownPreview` through `users`. */
 export const AREAS_M_Z = {
   markdownPreview: {
@@ -276,10 +296,18 @@ export const AREAS_M_Z = {
     {
       stockAllocationMarkLost: "/admin/stock/allocations/:id/mark-lost",
       stockAllocationTransition: "/admin/stock/allocations/transition",
-      stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
-      stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
-      stockItemListingAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings`,
-      stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
+      ...attachDetachWrites(
+        "stockItemAccessory",
+        STOCK_TARGETS.stock_item.basePath,
+        "accessories",
+        "accessoryId",
+      ),
+      ...attachDetachWrites(
+        "stockItemListing",
+        STOCK_TARGETS.stock_item.basePath,
+        "listings",
+        "listingId",
+      ),
     },
   ),
   // Staff manage the places that hold stock. Only an owner deletes one.
@@ -293,11 +321,12 @@ export const AREAS_M_Z = {
     audience: STAFF_ADMIN_LEVELS,
     basePath: "/admin/stock/pools",
     deleteAudience: OWNER_AUDIENCE,
-    extraWrites: {
-      stockPoolListingAttach: "/admin/stock/pools/:id/listings",
-      stockPoolListingDetach:
-        "/admin/stock/pools/:id/listings/:listingId/detach",
-    },
+    extraWrites: attachDetachWrites(
+      "stockPoolListing",
+      "/admin/stock/pools",
+      "listings",
+      "listingId",
+    ),
     feature: "warehouse",
     name: "stockPools",
     saveToRecord: true,

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Stock summary banners, location capacity meters, and kit readiness panels.
  */
@@ -23,8 +24,10 @@ import {
   formatAreaCm2,
   formatVolumeCm3,
   formatWeightG,
+  stockItemLabel,
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
+import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import {
   Panel,
   type StatItem,
@@ -187,16 +190,23 @@ const itemCountStat = (
   value: itemCount,
 });
 
+const footprintStat = (footprint: MeasuredTotal): StatItem => ({
+  label: t("stock.metrics.footprint"),
+  value: formatMeasuredText(footprint, formatAreaCm2),
+});
+
 const measuredStats = (totals: PhysicalTotals): StatItem[] => {
   const parts: readonly (readonly [string, MeasuredTotal, AmountFormat])[] = [
     ["stock.metrics.weight", totals.weightG, formatWeightG],
     ["stock.metrics.volume", totals.volumeCm3, formatVolumeCm3],
-    ["stock.metrics.footprint", totals.footprintCm2, formatAreaCm2],
   ];
-  return parts.map(([labelKey, total, format]) => ({
-    label: t(labelKey),
-    value: formatMeasuredText(total, format),
-  }));
+  return [
+    ...parts.map(([labelKey, total, format]) => ({
+      label: t(labelKey),
+      value: formatMeasuredText(total, format),
+    })),
+    footprintStat(totals.footprintCm2),
+  ];
 };
 
 /** Summary totals for a set of stock items (filtered list or listing tab). */
@@ -225,10 +235,7 @@ export const LocationCapacityPanel = (
           label: t(kind.labelKey),
           value: <CapacityMeter {...props} kind={kind} />,
         })),
-        {
-          label: t("stock.metrics.footprint"),
-          value: formatMeasuredText(props.capacity.footprintCm2, formatAreaCm2),
-        },
+        footprintStat(props.capacity.footprintCm2),
       ]}
     />
   </Panel>
@@ -238,7 +245,7 @@ const kitReadinessLabel = catalogLabel("stock.kit.state");
 
 const blockerDescription = (blocker: KitBlocker): string =>
   blocker.reason === "status"
-    ? t(`stock.item_status.${blocker.status}`)
+    ? itemStatusWord(blocker.status)
     : t("stock.kit.short_quantity", {
         available: blocker.availableQuantity,
         required: blocker.requiredQuantity,
@@ -295,7 +302,7 @@ export const KitSummaryPanel = ({
           {readiness.blocking.map((blocker) => (
             <li>
               <a href={adminPath("stockItem", { id: blocker.itemId })}>
-                {blocker.sku} — {blocker.name}
+                {stockItemLabel(blocker)}
               </a>
               : {blockerDescription(blocker)}
             </li>

@@ -5,15 +5,18 @@
  * quantity per booking. All link checks run inside `withTransaction`.
  */
 
+import { pick } from "@std/collections/pick";
 import { readBatchPrimary } from "#db/read.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { packedKitLinksQuery } from "#db/stock/accessories.ts";
 import {
-  hasLinksFor,
+  packedKitLinksQuery,
+  STOCK_MEASURE_COLUMNS,
+} from "#db/stock/accessories.ts";
+import {
   itemSummaryQuery,
-  multiUnitLinkCheck,
+  multiUnitLinkQuery,
   type StockMemberSummary,
 } from "#db/stock/link-writes.ts";
 import { listingLinkResource } from "#db/stock/listing-links.ts";
@@ -50,14 +53,15 @@ export type StockItemListingMember = StockItemListing & {
 /** One linked stock item shown on a listing's Stock tab. */
 export type ListingStockMember = StockItemListing & StockMemberSummary;
 
-/** Whether a stock item is linked to any listing. */
-export const hasListingLinks = hasLinksFor((stockItemId) =>
-  from(linksTable).where({ stockItemId }),
+/** Listing links for one stock item (concrete or correlated id). */
+export const itemListingLinksQuery = fromWhereEqual(
+  linksTable,
+  (link) => link.stockItemId,
 );
 
-/** Whether any listing link requires more than 1 unit of this stock item. */
-export const hasMultiUnitListingLink = multiUnitLinkCheck(
-  () => from(linksTable),
+/** Listing links requiring more than 1 unit of one stock item. */
+export const multiUnitListingLinkQuery = multiUnitLinkQuery(
+  from(linksTable),
   (link) => link.stockItemId,
 );
 
@@ -65,27 +69,14 @@ const linkedStockItemsQuery = (listingId: number) =>
   from(linksTable, { stockItem: { location: {} } })
     .where({ listingId })
     .sortedBy("stockItemId")
-    .select((link) => {
-      const item = link.stockItem;
-      return {
-        heightMm: item.heightMm,
-        id: link.stockItemId,
-        itemId: link.stockItemId,
-        lengthMm: item.lengthMm,
-        listingId: link.listingId,
-        locationId: item.locationId,
-        locationPath: item.location.path,
-        name: item.name,
-        quantity: item.quantity,
-        quantityRequired: link.quantityRequired,
-        sku: item.sku,
-        status: item.status,
-        stockItemId: link.stockItemId,
-        trackingMode: item.trackingMode,
-        weightG: item.weightG,
-        widthMm: item.widthMm,
-      };
-    });
+    .select((link) => ({
+      ...pick(link.stockItem, STOCK_MEASURE_COLUMNS),
+      itemId: link.stockItemId,
+      listingId: link.listingId,
+      locationPath: link.stockItem.location.path,
+      quantityRequired: link.quantityRequired,
+      stockItemId: link.stockItemId,
+    }));
 
 const attachableStockItemsQuery = (listingId: number) =>
   from(itemsTable)

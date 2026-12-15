@@ -1,3 +1,4 @@
+import { mapKeys } from "@std/collections/map-keys";
 import type * as v from "valibot";
 import { chunk, unique } from "#fp";
 
@@ -33,6 +34,21 @@ export const integerFields = <const Names extends readonly string[]>(
     Names[number],
     "Int"
   >;
+
+/** Expand state fields into paired `before*` and `after*` TLA schema fields. */
+export const beforeAfterFields = <
+  const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
+>(
+  state: State,
+) =>
+  ({
+    ...mapKeys(state, (key) => `before${key}`),
+    ...mapKeys(state, (key) => `after${key}`),
+  }) as {
+    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
+  } & {
+    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
+  };
 
 /** A data source that builds one fixed data module. Every model generator
  *  uses it, so no generator re-declares the curried factory. */

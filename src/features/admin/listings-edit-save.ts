@@ -24,7 +24,7 @@ import {
 } from "#routes/admin/entity-write-tab.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { nextFixedDailyDuration } from "#shared/stock/allocations.ts";
+import { nextFixedDailyDuration } from "#shared/stock/listing-schedule.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";

@@ -5,6 +5,7 @@
 import { pick } from "@std/collections/pick";
 import * as v from "valibot";
 import {
+  addToBigIntTotal,
   addToTotal,
   iterateUntil,
   mapNotNullish,
@@ -12,6 +13,7 @@ import {
   sortedNumbers,
 } from "#fp";
 import { reachableFrom } from "#shared/graph.ts";
+import { ancestorsOf } from "#shared/stock/accessories.ts";
 import {
   onHandQuantityOf,
   type PhysicalTotals,
@@ -19,6 +21,7 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import type { StockItemLabel } from "#shared/stock/format.ts";
 import {
   isStockItemReadyForKit,
   isStockItemReserved,
@@ -26,6 +29,7 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   MAX_KIT_TOTAL_QUANTITY,
+  MAX_SAFE_BIGINT,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 
@@ -35,13 +39,11 @@ export const KitBlockerReasonSchema = v.picklist(["short_quantity", "status"]);
 type KitBlockerReason = v.InferOutput<typeof KitBlockerReasonSchema>;
 
 /** One required accessory blocking a kit from being ready. */
-export type KitBlocker = {
+export type KitBlocker = StockItemLabel & {
   readonly availableQuantity: number;
   readonly itemId: number;
-  readonly name: string;
   readonly reason: KitBlockerReason;
   readonly requiredQuantity: number;
-  readonly sku: string;
   readonly status: StockItemStatus;
 };
 
@@ -87,16 +89,26 @@ export type KitRollup = PhysicalTotals & {
   readonly readiness: KitReadiness;
 };
 
-type DagDemand = {
-  readonly qtyByNode: ReadonlyMap<number, number>;
-  readonly requiredByNode: ReadonlyMap<number, number>;
+type KitQuantityEdge = Pick<
+  StockKitLink,
+  "accessoryItemId" | "parentItemId" | "quantityRequired"
+> &
+  Partial<Pick<StockKitLink, "requiredInKit">>;
+
+type WalkState = {
+  readonly inDegree: Map<number, number>;
+  readonly qtyByNode: Map<number, bigint>;
+  readonly requiredByNode: Map<number, bigint>;
 };
 
-type DagState = {
-  readonly inDegree: Map<number, number>;
-  readonly qtyByNode: Map<number, number>;
-  readonly requiredByNode: Map<number, number>;
-};
+type WalkOutcome =
+  | { readonly overflow: true }
+  | {
+      readonly ids: readonly number[];
+      readonly overflow: false;
+      readonly qtyByNode: ReadonlyMap<number, bigint>;
+      readonly requiredByNode: ReadonlyMap<number, bigint>;
+    };
 
 const groupByAccessory = <Edge extends { readonly accessoryItemId: number }>(
   edges: readonly Edge[],
@@ -152,70 +164,82 @@ export const readKitQuantity = <T>(read: () => T): T | KitQuantityOverflow => {
 };
 
 const propagateEdge = (
-  state: DagState,
-  rootId: number,
-  parentQty: number,
-  parentRequired: number,
-  edge: StockKitLink,
-): number | null => {
+  state: WalkState,
+  parentQty: bigint,
+  parentRequired: bigint,
+  edge: KitQuantityEdge,
+  limit: bigint,
+): { readonly overflow: boolean; readonly ready: number | null } => {
   const target = edge.accessoryItemId;
+  const edgeQty = BigInt(edge.quantityRequired);
   // Required paths are a subset of all paths. All quantities are positive.
-  safeKitQuantity(
-    addToTotal(state.qtyByNode, target, parentQty * edge.quantityRequired),
-    rootId,
-  );
-  if (parentRequired > 0 && edge.requiredInKit) {
-    addToTotal(
-      state.requiredByNode,
-      target,
-      parentRequired * edge.quantityRequired,
-    );
+  if (addToBigIntTotal(state.qtyByNode, target, parentQty * edgeQty) > limit) {
+    return { overflow: true, ready: null };
   }
-  return addToTotal(state.inDegree, target, -1) === 0 ? target : null;
+  if (parentRequired > 0n && edge.requiredInKit) {
+    addToBigIntTotal(state.requiredByNode, target, parentRequired * edgeQty);
+  }
+  return {
+    overflow: false,
+    ready: addToTotal(state.inDegree, target, -1) === 0 ? target : null,
+  };
 };
 
-/** Add up the demand for every accessory of the kit of `rootId`, along every
- *  path, in topological order. An item that is tracked one by one adds up the
- *  same way, so a kit that needs it twice shows as short. */
-const propagateKitDemand = (
+/** Sum accessory demand for `rootId` in topological order with exact BigInt
+ *  math. Stop early if any node exceeds `limit`. */
+const walkKitDemand = (
   rootId: number,
-  descendantIds: ReadonlySet<number>,
-  outgoing: ReadonlyMap<number, readonly StockKitLink[]>,
-): DagDemand => {
+  outgoing: ReadonlyMap<number, readonly KitQuantityEdge[]>,
+  limit: bigint,
+): WalkOutcome => {
+  const descendantIds = reachableAccessories(rootId, outgoing);
   const kitIds = new Set<number>([rootId, ...descendantIds]);
-  const state: DagState = {
+  const state: WalkState = {
     inDegree: buildInDegrees(
       kitIds,
       [...kitIds].flatMap((id) => outgoing.get(id) ?? []),
     ),
-    qtyByNode: new Map<number, number>([[rootId, UNIT_QUANTITY]]),
-    requiredByNode: new Map([[rootId, UNIT_QUANTITY]]),
+    qtyByNode: new Map([[rootId, 1n]]),
+    requiredByNode: new Map([[rootId, 1n]]),
   };
   refuseKitLoop(rootId, requiredMapValue(state.inDegree, rootId) > 0);
-  const visitNode = (nodeId: number): number[] => {
+  const visitNode = (nodeId: number) => {
     const parentQty = requiredMapValue(state.qtyByNode, nodeId);
-    const parentRequired = state.requiredByNode.get(nodeId) ?? 0;
-    return mapNotNullish((edge: StockKitLink) =>
-      propagateEdge(state, rootId, parentQty, parentRequired, edge),
-    )(outgoing.get(nodeId) ?? []);
+    const parentRequired = state.requiredByNode.get(nodeId) ?? 0n;
+    return (outgoing.get(nodeId) ?? []).map((edge) =>
+      propagateEdge(state, parentQty, parentRequired, edge, limit),
+    );
   };
-  const demand = iterateUntil<readonly number[], DagDemand>(
+  const outcome = iterateUntil<readonly number[], WalkOutcome>(
     [rootId],
     (frontier) => {
-      const next = frontier.flatMap(visitNode);
+      const step = frontier.flatMap(visitNode);
+      if (step.some((row) => row.overflow)) {
+        return { done: true, value: { overflow: true } };
+      }
+      const next = mapNotNullish(
+        (row: { readonly ready: number | null }) => row.ready,
+      )(step);
       return next.length === 0
         ? {
             done: true,
-            value: pick(state, ["qtyByNode", "requiredByNode"]),
+            value: {
+              ids: sortedNumbers([...descendantIds]),
+              overflow: false,
+              qtyByNode: state.qtyByNode,
+              requiredByNode: state.requiredByNode,
+            },
           }
         : { done: false, next };
     },
   );
-  refuseKitLoop(
-    rootId,
-    [...state.inDegree.values()].some((degree) => degree > 0),
-  );
-  return demand;
+  if (!outcome.overflow) {
+    refuseKitLoop(
+      rootId,
+      [...state.inDegree.values()].some((degree) => degree > 0),
+    );
+  }
+  return outcome;
 };
 
 type KitMember = {
@@ -295,13 +319,20 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   NO_ACCESSORIES_READINESS,
 );
 
+const toSafeNumbers = (
+  totals: ReadonlyMap<number, bigint>,
+): ReadonlyMap<number, number> =>
+  new Map([...totals.entries()].map(([id, value]) => [id, Number(value)]));
+
 const kitDemandOf = (links: readonly StockKitLink[]) => {
   const outgoing = Map.groupBy(links, (link) => link.parentItemId);
   return (rootId: number) => {
-    const ids = reachableAccessories(rootId, outgoing);
+    const outcome = walkKitDemand(rootId, outgoing, MAX_SAFE_BIGINT);
+    if (outcome.overflow) throw new KitQuantityOverflow(rootId);
     return {
-      ids: sortedNumbers([...ids]),
-      ...propagateKitDemand(rootId, ids, outgoing),
+      ids: outcome.ids,
+      qtyByNode: toSafeNumbers(outcome.qtyByNode),
+      requiredByNode: toSafeNumbers(outcome.requiredByNode),
     };
   };
 };
@@ -364,10 +395,15 @@ export const kitsOf = (
   return { readiness, rollup };
 };
 
+export type RequiredAccessory = {
+  readonly itemId: number;
+  readonly quantityRequired: number;
+};
+
 /** Only paths of required edges add to a reservation. */
 export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
   const demandOf = kitDemandOf(links);
-  return (rootId: number) => {
+  return (rootId: number): readonly RequiredAccessory[] => {
     const { ids, requiredByNode } = demandOf(rootId);
     return mapNotNullish((itemId: number) => {
       const quantityRequired = requiredByNode.get(itemId);
@@ -376,90 +412,6 @@ export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
         : { itemId, quantityRequired };
     })(ids);
   };
-};
-
-type KitQuantityEdge = Pick<
-  StockKitLink,
-  "accessoryItemId" | "parentItemId" | "quantityRequired"
->;
-
-type Delivery = { readonly qty: bigint; readonly target: number };
-
-const sumDeliveryQuantities = (
-  deliveries: readonly Delivery[],
-): ReadonlyMap<number, bigint> =>
-  new Map(
-    [...Map.groupBy(deliveries, (row) => row.target).entries()].map(
-      ([target, group]) => [
-        target,
-        group.reduce((total, row) => total + row.qty, 0n),
-      ],
-    ),
-  );
-
-const rootExceedsLimit = (
-  rootId: number,
-  outgoing: ReadonlyMap<number, readonly KitQuantityEdge[]>,
-  limit: bigint,
-): boolean => {
-  const kitIds = new Set<number>([
-    rootId,
-    ...reachableAccessories(rootId, outgoing),
-  ]);
-  const edges = [...kitIds].flatMap((id) => outgoing.get(id) ?? []);
-  const initialInDegree = buildInDegrees(kitIds, edges);
-  type WaveState = {
-    readonly frontier: readonly number[];
-    readonly inDegree: ReadonlyMap<number, number>;
-    readonly qty: ReadonlyMap<number, bigint>;
-  };
-  return iterateUntil<WaveState, boolean>(
-    {
-      frontier: [rootId],
-      inDegree: initialInDegree,
-      qty: new Map([[rootId, 1n]]),
-    },
-    ({ frontier, inDegree, qty }) => {
-      const deliveries = frontier.flatMap((nodeId) => {
-        const parentQty = requiredMapValue(qty, nodeId);
-        return (outgoing.get(nodeId) ?? []).map((edge) => ({
-          qty: parentQty * BigInt(edge.quantityRequired),
-          target: edge.accessoryItemId,
-        }));
-      });
-      if (deliveries.length === 0) return { done: true, value: false };
-      const addedQty = sumDeliveryQuantities(deliveries);
-      const dropped = Map.groupBy(deliveries, (row) => row.target);
-      const nextQty = new Map(
-        [...new Set([...qty.keys(), ...addedQty.keys()])].map((id) => [
-          id,
-          (qty.get(id) ?? 0n) + (addedQty.get(id) ?? 0n),
-        ]),
-      );
-      for (const id of addedQty.keys()) {
-        if (requiredMapValue(nextQty, id) > limit) {
-          return { done: true, value: true };
-        }
-      }
-      const nextInDegree = new Map(
-        [...inDegree.entries()].map(([id, deg]) => [
-          id,
-          deg - (dropped.get(id)?.length ?? 0),
-        ]),
-      );
-      const nextFrontier = [...dropped.keys()].filter(
-        (id) => requiredMapValue(nextInDegree, id) === 0,
-      );
-      return {
-        done: false,
-        next: {
-          frontier: nextFrontier,
-          inDegree: nextInDegree,
-          qty: nextQty,
-        },
-      };
-    },
-  );
 };
 
 /** Check in exact BigInt arithmetic whether any kit rooted at an ancestor of
@@ -471,17 +423,13 @@ export const kitQuantitiesExceedLimit = (
 ): boolean => {
   const outgoing = Map.groupBy(edges, (edge) => edge.parentItemId);
   const incoming = groupByAccessory(edges);
-  const ancestors = new Set([
-    parentItemId,
-    ...reachableFrom(parentItemId, (id) =>
-      (incoming.get(id) ?? []).map((edge) => edge.parentItemId),
-    ),
-  ]);
-  const roots = [...ancestors].filter(
+  const roots = [...ancestorsOf(edges, parentItemId)].filter(
     (id) => (incoming.get(id)?.length ?? 0) === 0,
   );
   const maxBig = BigInt(limit);
-  return roots.some((rootId) => rootExceedsLimit(rootId, outgoing, maxBig));
+  return roots.some(
+    (rootId) => walkKitDemand(rootId, outgoing, maxBig).overflow,
+  );
 };
 
 /** The rollup of one assembled kit rooted at `rootId`. */

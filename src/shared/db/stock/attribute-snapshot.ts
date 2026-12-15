@@ -1,7 +1,13 @@
 import * as v from "valibot";
 import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
 import { queryAll, type TxScope } from "#db/client.ts";
-import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
+import {
+  type Expr,
+  equal,
+  equalIf,
+  type Operand,
+  valued,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -17,17 +23,25 @@ type StockRowNode = Node<StockTable<StockTargetKind>>;
 
 const OptionIds = v.array(integerAtLeast(1));
 
+/** Selected attribute option links for one stock record, sorted by option id. */
+export const attributeOptionLinksQuery = (
+  kind: StockTargetKind,
+  recordId: Operand<number>,
+) =>
+  from(tables.attribute_option_links)
+    .where((link) => [
+      equal(link.entityType, kind),
+      equal(link.entityId, recordId),
+    ])
+    .sortedBy("optionId");
+
 const optionIdsJson = (kind: StockTargetKind, recordId: Expr<number>) =>
   valued<string>(
-    sql`(SELECT json_group_array(chosen.option_id) FROM (${from(
-      tables.attribute_option_links,
+    sql`(SELECT json_group_array(chosen.option_id) FROM (${attributeOptionLinksQuery(
+      kind,
+      recordId,
     )
       .as("link")
-      .where((link) => [
-        equal(link.entityType, kind),
-        equal(link.entityId, recordId),
-      ])
-      .sortedBy("optionId")
       .select((link) => ({ option_id: link.optionId }))}) AS chosen)`,
   );
 

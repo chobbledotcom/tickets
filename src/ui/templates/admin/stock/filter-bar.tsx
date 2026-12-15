@@ -18,6 +18,7 @@ import {
   selectedAttributeWords,
   toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { pageFaultText, paramLabel } from "#shared/param-faults.ts";
 import {
   STOCK_FILTER_WORDS,
@@ -35,7 +36,7 @@ import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-fi
 import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 import {
-  idOptions,
+  blankThenIdOptions,
   SelectField,
   type SelectOption,
 } from "#templates/components/select-field.tsx";
@@ -97,13 +98,12 @@ const selectSpecs = ({
   locations,
 }: StockFilterBarView): FilterSelectSpec[] => {
   const allLabel = t("stock.filter.all");
-  const allOption: SelectOption = { label: allLabel, value: "" };
   const selectedOf = (value: number | string | null): string =>
     value === null ? "" : String(value);
   return [
     {
       name: "location_id",
-      options: [allOption, ...idOptions(locations, (loc) => loc.path)],
+      options: blankThenIdOptions(allLabel, locations, (loc) => loc.path),
       selected: selectedOf(filters.locationId),
     },
     {
@@ -116,7 +116,11 @@ const selectSpecs = ({
     },
     {
       name: "listing_id",
-      options: [allOption, ...idOptions(listings, (listing) => listing.name)],
+      options: blankThenIdOptions(
+        allLabel,
+        listings,
+        (listing) => listing.name,
+      ),
       selected: selectedOf(filters.listingId),
     },
     ...STOCK_PICKLIST_FILTERS.map((field) => ({
@@ -264,13 +268,12 @@ export const StockFilterBar = ({
       <form action={basePath} method="get">
         <fieldset>
           <legend>{t("stock.filter.apply")}</legend>
-          {[...filters.attributes].map(([attributeId, optionId]) => (
-            <input
-              name={attributeFilterParam(attributeId)}
-              type="hidden"
-              value={String(optionId)}
-            />
-          ))}
+          {hiddenInputs(
+            [...filters.attributes].map(([attributeId, optionId]) => [
+              attributeFilterParam(attributeId),
+              String(optionId),
+            ]),
+          )}
           <FilterField error={errorOf("q")} name="q">
             <input
               name="q"

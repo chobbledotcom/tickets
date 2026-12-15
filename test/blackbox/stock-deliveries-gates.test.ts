@@ -15,6 +15,8 @@ import {
 } from "#test/blackbox/settings.ts";
 import {
   ALLOC_TRANSITION_HTML,
+  batchTransitionFields,
+  bookingLines,
   deliveryRoom,
   linkItemListing,
   markDone,
@@ -81,18 +83,11 @@ describeWithEnv(
           required: 1,
         }),
       ]);
-      const lineIds = [
-        ...multiTab.html.matchAll(
-          /name="listingAttendeeId"[^>]*value="(\d+)"/g,
-        ),
-      ].map((match) => Number(match[1]));
-      expect(lineIds).toHaveLength(2);
-      const collectLine = {
-        listingAttendeeId: requireValue(lineIds[0], "First booking line id"),
-      };
-      const dropLine = {
-        listingAttendeeId: requireValue(lineIds[1], "Second booking line id"),
-      };
+      const lines = bookingLines(multiTab);
+      expect(lines).toHaveLength(2);
+      const collectLine = requireValue(lines[0], "First booking line id");
+      const dropLine = requireValue(lines[1], "Second booking line id");
+      const lineIds = lines.map((line) => line.listingAttendeeId);
       await room.assign({ path: multiPath });
 
       const collectOut = await room.unit("COL-OUT");
@@ -132,12 +127,7 @@ describeWithEnv(
       const batch = await app.submitPage(
         await app.get(`${multiPath}/stock`),
         ALLOC_TRANSITION_HTML,
-        {
-          allocationId: null,
-          event: "check_out",
-          revision: null,
-          target: [take, give].map((row) => `${row.id}:${row.revision}`),
-        },
+        batchTransitionFields("check_out", [take, give]),
       );
       expect(batch.status).toBe(302);
       const history = await getAttendeeActivityLog(multiId);

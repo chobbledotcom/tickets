@@ -14,10 +14,7 @@ import { depthOf } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
-import {
-  guidedFormPages,
-  recordLinkColumn,
-} from "#templates/admin/resource-pages.tsx";
+import { guidedFormPages } from "#templates/admin/resource-pages.tsx";
 import {
   CAPACITY_METERS,
   CapacityMeter,
@@ -25,14 +22,19 @@ import {
   locationStockHref,
 } from "#templates/admin/stock/metrics.tsx";
 import {
+  locationKindWord,
+  locationStatusWord,
   revisionEditPanel,
   StatusPanel,
   StockRecordSheet,
   sectionedFields,
-  wordColumn,
+  stockNameColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  translatedTableColumn,
+  wordColumn,
+} from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getStockLocationForm = fieldsForm(STOCK_SYSTEM.fields.location);
@@ -55,12 +57,7 @@ const locationColumns = (): TableColumn<StockLocationWithCapacity>[] => [
       {location.code}
     </span>
   )),
-  recordLinkColumn(
-    "common.name",
-    "stockLocation",
-    (location) => location.id,
-    (location) => location.name,
-  ),
+  stockNameColumn("stockLocation"),
   wordColumn("stock.location.kind", "stock.location_kind", "kind"),
   wordColumn("stock.location.status", "stock.location_status", "status"),
   translatedTableColumn("stock.location.stock_count", (location) => (
@@ -107,27 +104,25 @@ export const StockLocationOverview = ({
 }): JSX.Element => (
   <StockRecordSheet
     action={
-      <a class="btn" href={locationStockHref(location.id)}>
+      <ActionButton href={locationStockHref(location.id)}>
         {t("stock.location.view_stock")}
-      </a>
+      </ActionButton>
     }
     details={{
       items: [
         { label: t("stock.location.path"), value: location.path },
         {
           label: t("stock.location.kind"),
-          value: t(`stock.location_kind.${location.kind}`),
+          value: locationKindWord(location.kind),
         },
       ],
-      title: t("stock.location.section.details"),
+      titleKey: "stock.location.section.details",
     }}
     name={location.name}
-    stats={[
-      {
-        label: t("stock.location.status"),
-        value: t(`stock.location_status.${location.status}`),
-      },
-    ]}
+    status={{
+      labelKey: "stock.location.status",
+      value: locationStatusWord(location.status),
+    }}
   >
     <LocationCapacityPanel capacity={capacity} locationId={location.id} />
     <StatusPanel kind="location" row={location} />

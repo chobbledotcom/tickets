@@ -94,6 +94,24 @@ export const filterSpec = <Value>(
   fallback: Value,
 ): FilterSpec<Value> => ({ ...spec, fallback });
 
+/** One optional positive integer filter using `blank` when omitted or invalid. */
+export const positiveIdFilter = <Blank extends null | undefined>(
+  blank: Blank,
+): FilterSpec<number | Blank> =>
+  filterSpec(
+    singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, blank),
+    blank,
+  );
+
+/** One optional picklist filter using `blank` when omitted or invalid. */
+export const picklistFilter = <
+  Option extends string,
+  Blank extends null | undefined,
+>(
+  schema: v.PicklistSchema<readonly Option[], undefined>,
+  blank: Blank,
+): FilterSpec<Option | Blank> => filterSpec(picklistOr(schema, blank), blank);
+
 /** One optional filter. A blank value turns the filter off. */
 const optional = <Value>(
   spec: ParamSpec<Value | null, StockFilterErrorCode>,
@@ -101,7 +119,7 @@ const optional = <Value>(
 
 const optionalPicklist = <Option extends string>(
   schema: v.PicklistSchema<readonly Option[], undefined>,
-): FilterSpec<Option | null> => optional(picklistOr(schema, null));
+): FilterSpec<Option | null> => picklistFilter(schema, null);
 
 const StatusesParamSchema = v.pipe(
   v.array(v.string()),
@@ -128,9 +146,7 @@ const CanonicalAttributeKeySchema = v.pipe(
 );
 
 const SublocationsSchema = v.picklist(["0", "1"]);
-const PositiveIdSpec = optional(
-  singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, null),
-);
+const PositiveIdSpec = positiveIdFilter(null);
 const WeightSpec = optional(
   codedAs("weight")(
     singleOr(

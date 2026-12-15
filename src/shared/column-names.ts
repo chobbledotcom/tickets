@@ -51,26 +51,27 @@ export const snakeCaseKeys = <Input extends object>(
 ): SnakeCased<Input> => renamedKeys(input, columnName) as SnakeCased<Input>;
 /* jscpd:ignore-end */
 
+type CamelMapped<Obj> = {
+  readonly [Key in keyof Obj as Key extends string
+    ? CamelWord<Key>
+    : never]: Obj[Key];
+};
+
 /** A wire value with each key, at every depth, as the code names it. */
 export type CamelCasedDeep<Value> = Value extends readonly (infer Item)[]
   ? readonly CamelCasedDeep<Item>[]
   : Value extends object
-    ? {
-        readonly [Key in keyof Value &
-          string as CamelWord<Key>]: CamelCasedDeep<Value[Key]>;
-      }
+    ? CamelMapped<{ readonly [Key in keyof Value]: CamelCasedDeep<Value[Key]> }>
     : Value;
+
+type WireObject<Value> = {
+  readonly [Key in keyof Value]: WireInput<Value[Key]>;
+};
 
 /** A value that a wire serializer takes. Each object, at every depth, names
  *  its keys the way the code does or the way the wire does. */
 export type WireInput<Value> = Value extends readonly (infer Item)[]
   ? readonly WireInput<Item>[]
   : Value extends object
-    ?
-        | { readonly [Key in keyof Value]: WireInput<Value[Key]> }
-        | {
-            readonly [Key in keyof Value & string as CamelWord<Key>]: WireInput<
-              Value[Key]
-            >;
-          }
+    ? WireObject<Value> | CamelMapped<WireObject<Value>>
     : Value;

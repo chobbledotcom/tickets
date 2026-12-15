@@ -5,6 +5,7 @@
 
 import * as v from "valibot";
 import { groupToMap, sortedNumbers } from "#fp";
+import { camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
@@ -14,7 +15,7 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   PositiveWholeNumber,
-  parseAttachLinkBody,
+  parseFormWithSchema,
   quantityExceedsUnit,
   readOptionalQuantityField,
   StockQuantitySchema,
@@ -43,18 +44,6 @@ export type KitLinkOptions = {
   readonly requiredInKit: boolean;
 };
 
-/** Why an accessory link command writes nothing. */
-export type StockAccessoryFailure =
-  | "accessory_already_attached"
-  | "accessory_missing"
-  | "accessory_quantity_unit"
-  | "accessory_retired"
-  | "already_packed"
-  | "kit_cycle"
-  | "kit_quantity_overflow"
-  | "notFound"
-  | "parent_retired";
-
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a kit link command writes nothing. */
 export const STOCK_ACCESSORY_FAILURE_STATUS = {
@@ -67,8 +56,11 @@ export const STOCK_ACCESSORY_FAILURE_STATUS = {
   kit_quantity_overflow: 400,
   notFound: 404,
   parent_retired: 409,
-} as const satisfies Record<StockAccessoryFailure, number>;
+} as const;
 /* jscpd:ignore-end */
+
+/** Why an accessory link command writes nothing. */
+export type StockAccessoryFailure = keyof typeof STOCK_ACCESSORY_FAILURE_STATUS;
 
 /** One kit link as the admin API answers with it. */
 export const StockItemAccessoryRowSchema = v.object({
@@ -121,7 +113,7 @@ export const readAttachAccessoryForm = (
   KitLinkOptions & { readonly accessoryItemId: number },
   "accessory_missing" | "quantity_invalid"
 > => {
-  const parsed = parseAttachLinkBody(
+  const parsed = parseFormWithSchema(
     AttachAccessoryBodySchema,
     {
       accessory_item_id: parseSignedInt(form.getString("accessoryItemId")),
@@ -129,61 +121,65 @@ export const readAttachAccessoryForm = (
       quantity_required: readOptionalQuantityField(form),
       required_in_kit: form.getString("requiredInKit") === "true",
     },
+    { quantity_required: "quantity_invalid" },
     "accessory_missing",
   );
-  return parsed.ok
-    ? okResult({
-        accessoryItemId: parsed.value.accessory_item_id,
-        ...kitOptionsFromWire(parsed.value),
-      })
-    : parsed;
+  return parsed.ok ? okResult(camelCaseKeys(parsed.value)) : parsed;
 };
 
-/** Adjacency list from each accessory id to all of its direct parent ids. */
-const parentsByAccessory = groupToMap<KitEdge, number, number>(
-  (edge) => edge.accessoryItemId,
-  (edge) => edge.parentItemId,
-);
+const reachableKitIds = (
+  edges: readonly KitEdge[],
+  startId: number,
+  fromId: (edge: KitEdge) => number,
+  toId: (edge: KitEdge) => number,
+): ReadonlySet<number> => {
+  const adjacent = groupToMap(fromId, toId)(edges);
+  return reachableFrom(startId, (id) => adjacent.get(id) ?? []);
+};
 
 /** Every item id at or above `startId` in the kit graph (including `startId`).
  *  Uses iterative BFS so cycles in corrupted data cannot blow the stack. */
-const ancestorsOf = (
+export const ancestorsOf = (
   edges: readonly KitEdge[],
   startId: number,
-): ReadonlySet<number> => {
-  const parents = parentsByAccessory(edges);
-  return new Set([
+): ReadonlySet<number> =>
+  new Set([
     startId,
-    ...reachableFrom(startId, (id) => parents.get(id) ?? []),
+    ...reachableKitIds(
+      edges,
+      startId,
+      (edge) => edge.accessoryItemId,
+      (edge) => edge.parentItemId,
+    ),
   ]);
-};
-
-const accessoriesByParent = groupToMap<KitEdge, number, number>(
-  (edge) => edge.parentItemId,
-  (edge) => edge.accessoryItemId,
-);
 
 /** The id of every item below `rootId` in the kit graph, in ascending
  *  order. It leaves out `rootId`. */
 export const kitDescendantIds = (
   edges: readonly KitEdge[],
   rootId: number,
-): number[] => {
-  const accessories = accessoriesByParent(edges);
-  return sortedNumbers([
-    ...reachableFrom(rootId, (id) => accessories.get(id) ?? []),
+): number[] =>
+  sortedNumbers([
+    ...reachableKitIds(
+      edges,
+      rootId,
+      (edge) => edge.parentItemId,
+      (edge) => edge.accessoryItemId,
+    ),
   ]);
-};
 
-/** Why `options` cannot be saved on the link `(parentId, accessory.id)`, or
- *  null when valid. `packedParentId` is the parent that currently packs this
- *  accessory, or null when none does. */
-const linkOptionsRefusalOrNull = (
-  accessory: Pick<KitItemSummary, "trackingMode">,
-  packedParentId: number | null,
-  parentId: number,
-  options: KitLinkOptions,
-): StockAccessoryFailure | null => {
+/** Why updating an existing link is refused, or null when permitted. */
+export const updateAccessoryRefusalOrNull = ({
+  accessory,
+  options,
+  packedParentId,
+  parentId,
+}: {
+  readonly accessory: Pick<KitItemSummary, "trackingMode">;
+  readonly options: KitLinkOptions;
+  readonly packedParentId: number | null;
+  readonly parentId: number;
+}): StockAccessoryFailure | null => {
   if (quantityExceedsUnit(accessory.trackingMode, options.quantityRequired)) {
     return "accessory_quantity_unit";
   }
@@ -211,27 +207,13 @@ export const attachAccessoryRefusalOrNull = (facts: {
   if (facts.alreadyAttached) return "accessory_already_attached";
   if (STOCK_ITEM_MACHINE.deletable(parent)) return "parent_retired";
   if (STOCK_ITEM_MACHINE.deletable(accessory)) return "accessory_retired";
-  return linkOptionsRefusalOrNull(
+  return updateAccessoryRefusalOrNull({
     accessory,
-    packedParentId,
-    parent.id,
     options,
-  );
+    packedParentId,
+    parentId: parent.id,
+  });
 };
-
-/** Why updating an existing link is refused, or null when permitted. */
-export const updateAccessoryRefusalOrNull = (facts: {
-  readonly accessory: Pick<KitItemSummary, "trackingMode">;
-  readonly options: KitLinkOptions;
-  readonly packedParentId: number | null;
-  readonly parentId: number;
-}): StockAccessoryFailure | null =>
-  linkOptionsRefusalOrNull(
-    facts.accessory,
-    facts.packedParentId,
-    facts.parentId,
-    facts.options,
-  );
 
 /** Return one item id from each kit edge that is marked required in the kit. */
 export const requiredKitItemIds = <

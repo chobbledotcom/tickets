@@ -5,9 +5,12 @@ import type { TxScope } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import {
+  among,
+  type Condition,
   type Expr,
   equal,
   equalIf,
+  inStatement,
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -30,12 +33,43 @@ import {
   pairLinkOps,
   readParentLinksOnPrimary,
   requireAttachPair,
+  type StockMemberSummary,
 } from "#db/stock/link-writes.ts";
 import { type ColumnName, insertInto, type NewValues } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 
-/** Forecast and attendee stock reads share this batch. */
+const idNameChoicesQuery =
+  <Row extends { readonly id: Expr<number>; readonly name: Expr<string> }>(
+    base: Query<Row>,
+  ) =>
+  () =>
+    base
+      .orderBy((row) => [row.id])
+      .select((row) => ({
+        id: row.id,
+        name: row.name,
+      }));
+
+/** The id and the name of each listing, for a list of choices. */
+export const listingChoicesQuery = idNameChoicesQuery(from(tables.listings));
+
+/** Query `{ id, name }` for stock pools matching a predicate, sorted by id. */
+export const stockPoolsWhere = (
+  predicate: (pool: Node<"stock_pools">) => Condition,
+) =>
+  from(tables.stock_pools).where(predicate).sortedBy("id").pick("id", "name");
+
+/** Narrow pool id + name choices for pickers and overview queries. */
+export const stockPoolChoicesQuery = idNameChoicesQuery(
+  from(tables.stock_pools),
+);
+
+/** Query stock items whose id appears in a SQL id set statement. */
+export const stockItemsInQuery = (ids: SqlStatement) =>
+  from(tables.stock_items).where((item) => inStatement(item.id, ids));
+
+/** Catalog link and pool tables read together by forecast. */
 export const stockCatalogLinkReads = (): readonly [
   RowsStatement<DecodedRowOf<"stock_pool_listings">>,
   RowsStatement<DecodedRowOf<"stock_item_listings">>,
@@ -45,16 +79,16 @@ export const stockCatalogLinkReads = (): readonly [
   from(tables.stock_pool_listings).everyColumn(),
   from(tables.stock_item_listings).everyColumn(),
   allKitLinksQuery(),
-  from(tables.stock_pools).sortedBy("id").pick("id", "name"),
+  stockPoolChoicesQuery(),
 ];
 
 export const itemsAtLocations = () =>
   from(tables.stock_items, { location: {} });
 
-export type StockAtLocation = StockItemCoreFields & {
-  readonly locationPath: string;
-  readonly poolId: number | null;
-};
+export type StockAtLocation = StockItemCoreFields &
+  Pick<StockMemberSummary, "locationPath"> & {
+    readonly poolId: number | null;
+  };
 
 /* jscpd:ignore-start -- static data, not code */
 export const DEMAND_COLUMNS = [
@@ -106,7 +140,9 @@ type ListingLinkResource<
     Failure | "listing_missing" | "notFound"
   >;
   readonly getLinks: (parentId: number) => Promise<DecodedRowOf<Name>[] | null>;
-  readonly linkedParentIds: (listingId: number) => ValuesStatement<number>;
+  readonly linkedParentIds: (
+    listingIds: number | readonly number[],
+  ) => ValuesStatement<number>;
   readonly ops: PairLinkOps<Name, Stored>;
   readonly update: ListingLinkWrite<
     DecodedRowOf<Name>,
@@ -178,9 +214,15 @@ const bindListingTable = <
   const named = links.join("listing", tables.listings, (link) =>
     equal(link.listingId, link.listing.id),
   );
-  const linkedParentIds = (listingId: number): ValuesStatement<number> =>
+  const linkedParentIds = (
+    listingIds: number | readonly number[],
+  ): ValuesStatement<number> =>
     links
-      .where((link) => equal(link.listingId, listingId))
+      .where((link) =>
+        typeof listingIds === "number"
+          ? equal(link.listingId, listingIds)
+          : among(link.listingId, listingIds),
+      )
       .values((link) => link[parentKey]);
   const forParent = <Row extends Link, First>(
     query: Query<Row, First>,

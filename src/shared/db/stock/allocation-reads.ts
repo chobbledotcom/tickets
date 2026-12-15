@@ -30,13 +30,14 @@ import {
   groupActiveAllocationsByItem,
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
+import { stockPoolsWhere } from "#db/stock/listing-links.ts";
 import {
   demandReads,
   pickerAvailability,
   pickerQuery,
   type StockPicker,
 } from "#db/stock/picker.ts";
-import { stockPoolsWhere } from "#db/stock/pools.ts";
+import { poolListingLinks } from "#db/stock/pools.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
 import {
   byId,
@@ -59,10 +60,12 @@ import {
 } from "#shared/stock/calculators.ts";
 import {
   bookingRequirementsOf,
+  creditableAllocationOf,
   creditBookingAllocations,
   parseResourceKey,
   type StockResourceSummary,
 } from "#shared/stock/demand.ts";
+import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   KitQuantityOverflow,
   readKitQuantity,
@@ -92,6 +95,17 @@ type AllocationSummaryFields = {
   readonly trackingMode: StockItemCoreFields["trackingMode"];
 };
 
+const allocationSummaryColumns = (
+  alloc: NodeOf<ReturnType<typeof allocWithItem>>,
+) => ({
+  ...pick(alloc, ALLOCATION_ROW_COLS),
+  itemName: alloc.stockItem.name,
+  sku: alloc.stockItem.sku,
+  trackingMode: alloc.stockItem.trackingMode,
+});
+
+const allocWithItem = () => from(allocTable, { stockItem: {} });
+
 /** Minimal primary-read details rendered on the `mark_lost` confirmation page. */
 export type StockAllocationConfirmView = AllocationSummaryFields & {
   readonly itemQuantity: number;
@@ -102,14 +116,11 @@ export const getStockAllocationForConfirm = (
   id: number,
 ): Promise<StockAllocationConfirmView | null> =>
   queryOnePrimary(
-    from(allocTable, { stockItem: {} })
+    allocWithItem()
       .where({ id })
       .select((alloc) => ({
-        ...pick(alloc, ALLOCATION_ROW_COLS),
-        itemName: alloc.stockItem.name,
+        ...allocationSummaryColumns(alloc),
         itemQuantity: alloc.stockItem.quantity,
-        sku: alloc.stockItem.sku,
-        trackingMode: alloc.stockItem.trackingMode,
       })),
   );
 
@@ -149,20 +160,11 @@ const bookingAllocations = () =>
 type BookingAllocationRead = ReturnType<typeof bookingAllocations>;
 
 const bookingAllocationColumns = (alloc: NodeOf<BookingAllocationRead>) => ({
-  ...pick(alloc, [
-    "id",
-    "listingAttendeeId",
-    "quantity",
-    "revision",
-    "status",
-    "stockItemId",
-  ]),
-  itemName: alloc.stockItem.name,
+  ...allocationSummaryColumns(alloc),
   itemStatus: alloc.stockItem.status,
+  listingAttendeeId: alloc.listingAttendeeId,
   locationPath: alloc.stockItem.location.path,
   poolId: alloc.stockItem.poolId,
-  sku: alloc.stockItem.sku,
-  trackingMode: alloc.stockItem.trackingMode,
 });
 
 /** Attendee tabs and run sheets need no owner key.
@@ -194,10 +196,12 @@ export const readAttendeeActiveAllocations = (
     : Promise.resolve([]);
 
 /** Active allocations for a specific list of `listing_attendees.id` rows on
- *  `/admin/deliveries`. Zero owner-key PII decrypted. */
+ *  `/admin/deliveries`, when the warehouse feature is enabled. Zero owner-key
+ *  PII decrypted. */
 export const activeAllocationsForBookingRowIds = async (
   listingAttendeeIds: readonly number[],
 ): Promise<ReadonlyMap<number, readonly ActiveBookingAllocation[]>> => {
+  if (!settingsRead.features.warehouse) return new Map();
   const rows = await readRows(
     activeAllocationsQuery(
       bookingAllocations().where({ listingAttendeeId: listingAttendeeIds }),
@@ -342,12 +346,7 @@ export const loadAttendeeStockTabData = async (
         .where({ listingId: lineListingIds })
         .everyColumn(),
       stockPoolsWhere((pool) =>
-        inQuery(
-          pool.id,
-          from(tables.stock_pool_listings)
-            .where({ listingId: lineListingIds })
-            .values((link) => link.poolId),
-        ),
+        inQuery(pool.id, poolListingLinks.linkedParentIds(lineListingIds)),
       ),
       from(tables.logistics_agents).where({ id: agentIds }).pick("id", "name"),
     ]);
@@ -407,18 +406,15 @@ export const loadAttendeeStockTabData = async (
     const assigned = creditBookingAllocations(
       expected,
       activeLineAllocs.flatMap((row) =>
-        isStockItemUsable({
-          status: row.itemStatus,
-          trackingMode: row.trackingMode,
-        })
-          ? [
-              {
-                itemId: row.stockItemId,
-                poolId: row.poolId,
-                quantity: row.quantity,
-              },
-            ]
-          : [],
+        creditableAllocationOf(
+          {
+            id: row.stockItemId,
+            poolId: row.poolId,
+            status: row.itemStatus,
+            trackingMode: row.trackingMode,
+          },
+          row.quantity,
+        ),
       ),
     );
     const requirements = [...expected.entries()].map(([key, required]) => {
@@ -438,7 +434,7 @@ export const loadAttendeeStockTabData = async (
         allocated,
         id,
         kind,
-        name: `${item.sku} — ${item.name}`,
+        name: stockItemLabel(item),
         required,
       };
     });

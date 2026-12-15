@@ -12,6 +12,7 @@ import {
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 import { StockLabelPresetIdSchema } from "#shared/stock/primitives.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   wireWarehouseLabels,
   wireWarehouseScanResult,
@@ -72,15 +73,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
       {
         accessories: [],
         allocated_quantity: 0,
-        allowed_events: [
-          "check_out",
-          "dispatch_transfer",
-          "report_damaged",
-          "report_missing",
-          "reserve",
-          "retire",
-          "start_maintenance",
-        ],
+        allowed_events: STOCK_SYSTEM.machines.item.eventsFrom("available"),
         attributes: [],
         checked_out_quantity: 0,
         item: WAREHOUSE_DOC_FIXTURES.item,

@@ -1,4 +1,3 @@
-import { generateKeyPair } from "#crypto/hybrid.ts";
 import { type StockItemInput, stockItemWrites } from "#db/stock/items.ts";
 import {
   type StockLocationInput,
@@ -13,7 +12,7 @@ import {
   tlaRecords,
 } from "#scripts/verify-models/data.ts";
 import {
-  installPublicKey,
+  installModelOwnerKey,
   observeInOrder,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -68,19 +67,23 @@ export const itemForm = (
   widthMm: null,
 });
 
-export const addItem = async (sku: string, locationId: number) =>
+export const addItem = async (
+  sku: string,
+  locationId: number,
+  overrides?: Partial<StockItemInput>,
+) =>
   requireSuccess(
-    await stockItemWrites.create(itemForm(sku, locationId, null)),
+    await stockItemWrites.create({
+      ...itemForm(sku, locationId, null),
+      ...overrides,
+    }),
     `The model cannot add the item ${sku}`,
   );
-
-const ownerKeyPair = once(generateKeyPair);
 
 /** Run stock writes on an isolated production schema with an owner key. */
 export const withStockDb: typeof withSubscriptionDb = (work) =>
   withSubscriptionDb(async () => {
-    const { publicKey } = await ownerKeyPair();
-    await installPublicKey(publicKey);
+    await installModelOwnerKey();
     return work();
   });
 

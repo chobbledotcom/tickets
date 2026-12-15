@@ -31,6 +31,7 @@ import {
   stockCompactScanCode,
 } from "#shared/stock/targets.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { locationKindWord } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import type { AdminSession } from "#types";
@@ -42,7 +43,7 @@ const RELATED_BUTTON_KEYS: Readonly<Record<StockTargetKind, string>> = {
 
 const labelSubtitle = (label: StockLabel): string =>
   label.kind === "stock_location"
-    ? t(`stock.location_kind.${label.subtitle}`)
+    ? locationKindWord(label.subtitle)
     : label.subtitle;
 
 const presetHref = (

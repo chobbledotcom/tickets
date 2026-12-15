@@ -1,7 +1,8 @@
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
-  formEntriesOrNull,
+  formEntries,
   type Page,
+  readPage,
   type SiteClient,
 } from "#scripts/preview/site-client.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
@@ -13,12 +14,6 @@ const VAN = "Tour Van";
 const VAN_LINK = new RegExp(
   `<a\\b[^>]*\\shref="${AGENTS}/(\\d+)"[^>]*>${VAN}</a>`,
 );
-
-const readPage = async (client: SiteClient, path: string): Promise<string> => {
-  const { html, status } = await client.get(path);
-  if (status !== 200) throw new Error(`Cannot open ${path} (${status}).`);
-  return html;
-};
 
 /** Read the stored values, not the submitted values on an error page. */
 const afterSave = (
@@ -32,9 +27,6 @@ const afterSave = (
   }
   return readPage(client, path);
 };
-
-const inputs = (html: string, action: string) =>
-  requireValue(formEntriesOrNull(html, action), `No form for ${action}.`);
 
 /** The run sheet only shows the vans that the signed-in user drives. */
 const assignOwner = async (
@@ -54,7 +46,7 @@ const assignOwner = async (
     `${path} does not offer the owner as a driver.`,
   );
   const drivers = (page: string) =>
-    new URLSearchParams(inputs(page, action)).getAll("userIds");
+    new URLSearchParams(formEntries(page, action)).getAll("userIds");
   const existing = drivers(html);
   if (existing.includes(ownerId)) return;
   const sent = await client.submitHtml(html, {}, action, ["userIds", ownerId]);
@@ -98,7 +90,7 @@ const deliveryFields = (html: string, path: string) => {
     const agent = requireValue(value, `No choice for ${name} at ${path}.`);
     return [name, agent] as const;
   });
-  return new Map([...inputs(html, path), ...choices]);
+  return new Map([...formEntries(html, path), ...choices]);
 };
 
 export const assignTourVan = async (

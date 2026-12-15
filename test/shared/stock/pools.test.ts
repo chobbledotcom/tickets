@@ -10,6 +10,7 @@ import {
   StockPoolListingRowSchema,
   StockPoolRowSchema,
 } from "#shared/stock/pools.ts";
+import { stockDemandItem } from "#test-utils/stock-fixtures.ts";
 
 describe("stock pool rules", () => {
   it("maps each pool and pool-listing failure to its HTTP status", () => {
@@ -43,62 +44,34 @@ describe("stock pool rules", () => {
 
   it("groups items by pool including standalone items and counts live supply", () => {
     const items = [
-      {
-        id: 1,
-        poolId: 2,
-        quantity: 3,
-        status: "available" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 2,
-        poolId: 2,
-        quantity: 1,
-        status: "reserved" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 3,
-        poolId: 2,
-        quantity: 1,
-        status: "checked_out" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 4,
+      stockDemandItem(1, { poolId: 2, quantity: 3, trackingMode: "bulk" }),
+      stockDemandItem(2, { poolId: 2, status: "reserved" }),
+      stockDemandItem(3, { poolId: 2, status: "checked_out" }),
+      stockDemandItem(4, {
         poolId: 2,
         quantity: 4,
-        status: "maintenance" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 5,
+        status: "maintenance",
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(5, {
         poolId: 2,
         quantity: 2,
-        status: "damaged" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 6,
+        status: "damaged",
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(6, {
         poolId: 2,
         quantity: 5,
-        status: "retired" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 7,
-        poolId: null,
-        quantity: 1,
-        status: "missing" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 8,
+        status: "retired",
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(7, { status: "missing" }),
+      stockDemandItem(8, {
         poolId: 2,
         quantity: 2,
-        status: "reserved" as const,
-        trackingMode: "bulk" as const,
-      },
+        status: "reserved",
+        trackingMode: "bulk",
+      }),
     ];
     const grouped = groupItemsByPool(items);
     expect(grouped.get(2)?.map((item) => item.id)).toEqual([

@@ -3,10 +3,9 @@
 import { pick } from "@std/collections/pick";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import { getStockAllocationForConfirm } from "#db/stock/allocation-reads.ts";
-import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
-import { type StockItem, stockItemChoices } from "#db/stock/items.ts";
+import { stockItemChoices } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -15,38 +14,34 @@ import {
 } from "#db/stock/query.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { adminReturnPath } from "#routes/admin/login-return.ts";
+import {
+  adminReturnPath,
+  returnPathFromQuery,
+} from "#routes/admin/login-return.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import { createIdEntityHandler } from "#routes/entity.ts";
+import { errorRedirect, htmlResponse } from "#routes/response.ts";
+import {
+  authResponsePageAt,
+  formGuardAt,
+  gatedPostAt,
+  pageGuardAt,
+} from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import {
-  formatAllocationWarnings,
-  stockAllocationRefusals,
-} from "#shared/records/stock-allocations.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
   stockItemRecord,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
-import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import type { Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
-import {
-  type AllocationTransitionTarget,
-  readAllocationTransitionForm,
-} from "#shared/stock/allocation-wire.ts";
-import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
-import type { StockAllocationEvent } from "#shared/stock/machines.ts";
+import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { stockAllocationMarkLostPage } from "#templates/admin/stock/allocation-actions.tsx";
@@ -64,9 +59,9 @@ import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
 import {
-  itemLinkActionResponse,
-  type LinkFormError,
-  runLinkAttachForm,
+  applyAllocationTransitionRedirect,
+  parentLinkHandlers,
+  parentListingLinkHandlers,
 } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -148,15 +143,15 @@ const stockItemListContent = async (
   };
 };
 
-const handleStockItemsListGet = (request: Request) =>
-  pageGuardAt("stockItems")(request, async (session) => {
-    const flash = applyFlash(request);
+const handleStockItemsListGet = authResponsePageAt("stockItems")(
+  async (session, request, flash) => {
     const { rows, status, view } = await stockItemListContent(request);
     return htmlResponse(
       stockItemListPage(rows, view, session, flash.success, flash.error),
       status,
     );
-  });
+  },
+);
 
 const pages = recordPages(stockItemRecord, {
   ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
@@ -166,155 +161,48 @@ const pages = recordPages(stockItemRecord, {
     stockItemNewPage(await stockItemChoices())(...args),
 });
 
-/* jscpd:ignore-start -- static data, not code */
-const ITEM_LINK_CONFIG = {
-  accessory: {
-    attachDestination: "stockItemAccessoryAttach",
-    detachDestination: "stockItemAccessoryDetach",
-    param: "accessoryId",
-  },
-  listing: {
-    attachDestination: "stockItemListingAttach",
-    detachDestination: "stockItemListingDetach",
-    param: "listingId",
-  },
-} as const;
-/* jscpd:ignore-end */
-
-const itemLinkHandlers = <
-  Kind extends keyof typeof ITEM_LINK_CONFIG,
-  Input,
-  Failure extends string,
->(
-  kind: Kind,
-  spec: {
-    readonly attach: (
-      id: number,
-      input: Input,
-    ) => Promise<Result<unknown, Failure>>;
-    readonly detach: (
-      id: number,
-      childId: number,
-    ) => Promise<Result<void, Failure>>;
-    readonly detachReturnPath: (
-      item: StockItem,
-      form: Parameters<typeof readAttachAccessoryForm>[0],
-      childId: number,
-    ) => string;
-    readonly detachSuccessKey?: (
-      form: Parameters<typeof readAttachAccessoryForm>[0],
-    ) => string;
-    readonly read: (
-      form: Parameters<typeof readAttachAccessoryForm>[0],
-    ) => Result<Input, LinkFormError>;
-    readonly refusals: RefusalWords<Failure>;
-  },
-) => {
-  const { attachDestination, detachDestination, param } =
-    ITEM_LINK_CONFIG[kind];
-  type Param = (typeof ITEM_LINK_CONFIG)[Kind]["param"];
-  return {
-    attach: createIdEntityHandler(stockItemRecord.load)(
-      formGuardAt(attachDestination),
-    )((item, _session, form) =>
-      runLinkAttachForm({
-        attach: (input) => spec.attach(item.id, input),
-        form,
-        read: spec.read,
-        refusals: spec.refusals,
-        returnPath: adminPath("stockItem", { id: item.id }),
-        successKey: `stock.item.success.${kind}_attached`,
-      }),
-    ),
-    detach: createEntityHandler<
-      { id: number } & Record<Param, number>,
-      StockItem
-    >(({ id }) => stockItemRecord.load(id))(formGuardAt(detachDestination))(
-      async (item, _session, form, _request, params) => {
-        const childId = params[param as Param];
-        return itemLinkActionResponse(
-          spec.refusals,
-          spec.detachReturnPath(item, form, childId),
-          spec.detachSuccessKey?.(form) ??
-            `stock.item.success.${kind}_detached`,
-          await spec.detach(item.id, childId),
-        );
-      },
-    ),
-  };
-};
-
-const readListingLinkForm = readLinkTargetForm("listingId", "listing_missing");
-
-const accessoryHandlers = itemLinkHandlers("accessory", {
+const accessoryHandlers = parentLinkHandlers({
   attach: attachStockItemAccessory,
+  attachDestination: "stockItemAccessoryAttach",
+  attachSuccessKey: "stock.item.success.accessory_attached",
   detach: kitLinkOps.detach,
+  detachDestination: "stockItemAccessoryDetach",
   detachReturnPath: (item, form, accessoryId) =>
     adminPath("stockItem", {
       id: form.getString("from") === "accessory" ? accessoryId : item.id,
     }),
+  detachSuccessKey: () => "stock.item.success.accessory_detached",
+  load: stockItemRecord.load,
+  param: "accessoryId",
+  parentPath: (id) => adminPath("stockItem", { id }),
   read: readAttachAccessoryForm,
   refusals: stockItemAccessoryRefusals,
 });
 
-const listingHandlers = itemLinkHandlers("listing", {
-  attach: (stockItemId, { id, quantityRequired }) =>
-    itemListingLinks.attach(stockItemId, id, quantityRequired),
-  detach: itemListingLinks.ops.detach,
-  detachReturnPath: (item, form, listingId) =>
-    form.getString("from") === "listing"
-      ? adminPath("listingStock", { id: listingId })
-      : adminPath("stockItem", { id: item.id }),
-  detachSuccessKey: (form) =>
-    form.getString("from") === "listing"
-      ? "stock.listing_stock.detached"
-      : "stock.item.success.listing_detached",
-  read: readListingLinkForm,
+const listingHandlers = parentListingLinkHandlers("item", {
+  links: itemListingLinks,
+  load: stockItemRecord.load,
   refusals: stockItemListingRefusals,
 });
 
-const applyAllocationTransition = async (
-  event: StockAllocationEvent,
-  targets: readonly AllocationTransitionTarget[],
-  returnTo: string,
-): Promise<Response> => {
-  const moved = await transitionStockAllocations({ event, targets });
-  if (!moved.ok) {
-    return redirect(
-      returnTo,
-      stockAllocationRefusals.message(moved.error.code),
-      false,
-    );
-  }
-  const warning = formatAllocationWarnings(moved.value.warnings);
-  const base = t(`stock.allocation.success.${event}`);
-  return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
-};
-
 const invalidAllocationRedirect = (returnTo: string): Promise<Response> =>
   Promise.resolve(
-    redirect(returnTo, t("stock.allocation.error.invalid_request"), false),
+    errorRedirect(returnTo, t("stock.allocation.error.invalid_request")),
   );
-
-const markLostReturnTo = (raw: string, stockItemId: number): string =>
-  adminReturnPath(raw) ?? adminPath("stockItem", { id: stockItemId });
 
 /** Handle single or bulk allocation transitions posted from item Overview or
  *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
-const handleAllocationTransition = (request: Request): Promise<Response> =>
-  formGuardAt("stockAllocationTransition")(request, (_session, form) => {
+const handleAllocationTransition = gatedPostAt("stockAllocationTransition")(
+  (_session, form) => {
     const returnTo =
       adminReturnPath(form.getString("returnTo")) ??
       adminPath("stockItems", {});
     const read = readAllocationTransitionForm(form);
     return read.ok
-      ? applyAllocationTransition(
-          read.value.event,
-          read.value.targets,
-          returnTo,
-        )
+      ? applyAllocationTransitionRedirect(read.value, returnTo)
       : invalidAllocationRedirect(returnTo);
-  });
+  },
+);
 
 const allocationMarkLostHandler = createIdEntityHandler(
   getStockAllocationForConfirm,
@@ -324,15 +212,12 @@ const allocationMarkLostHandler = createIdEntityHandler(
 const handleAllocationMarkLostGet = allocationMarkLostHandler(
   pageGuardAt("stockAllocationMarkLost"),
 )((row, session, request) => {
-  const rawReturn = new URL(request.url).searchParams.get("return_url") ?? "";
-  const returnTo = markLostReturnTo(rawReturn, row.stockItemId);
+  const returnTo =
+    returnPathFromQuery(request) ??
+    adminPath("stockItem", { id: row.stockItemId });
   return Promise.resolve(
     row.status !== "checked_out"
-      ? redirect(
-          returnTo,
-          t("stock.allocation.mark_lost_not_checked_out"),
-          false,
-        )
+      ? errorRedirect(returnTo, t("stock.allocation.mark_lost_not_checked_out"))
       : htmlResponse(stockAllocationMarkLostPage(row, session, returnTo)),
   );
 });
@@ -341,16 +226,14 @@ const handleAllocationMarkLostGet = allocationMarkLostHandler(
 const handleAllocationMarkLostPost = allocationMarkLostHandler(
   formGuardAt("stockAllocationMarkLost"),
 )((row, _session, form) => {
-  const returnTo = markLostReturnTo(
-    form.getString("returnUrl"),
-    row.stockItemId,
-  );
+  const returnTo =
+    adminReturnPath(form.getString("returnUrl")) ??
+    adminPath("stockItem", { id: row.stockItemId });
   const revision = formRevisionOrNull(form);
   return revision === null
     ? invalidAllocationRedirect(returnTo)
-    : applyAllocationTransition(
-        "mark_lost",
-        [{ id: row.id, revision }],
+    : applyAllocationTransitionRedirect(
+        { event: "mark_lost", targets: [{ id: row.id, revision }] },
         returnTo,
       );
 });

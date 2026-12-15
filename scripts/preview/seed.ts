@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { compact, map, sameOrder } from "#fp";
+import { compact, sameOrder } from "#fp";
 import { ensureAttendees, ensureHires } from "#scripts/preview/bookings.ts";
 import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
@@ -22,6 +22,10 @@ import {
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import {
+  ensuredIdByKey,
+  field,
+  linesOf,
+  pairEnsured,
   type RootSeeder,
   recordLines,
   rootSeeder,
@@ -144,9 +148,6 @@ const enableFeatures = (
       : errorResult(updateRefusal(feature.slug, sent));
   });
 
-/** The report line of each ensured record. */
-const linesOf = map((found: { line: string }) => found.line);
-
 const itemLinkKey = (item: ItemRef): string =>
   `${item.item_type}:${item.item_id}`;
 
@@ -159,8 +160,8 @@ const ensureImages = async (
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
     "name",
-    ({ images }) => images,
-    ({ image }) => image,
+    field("images"),
+    field("image"),
   ).many(
     PREVIEW_IMAGES.map(({ body }) => ({
       body,
@@ -169,8 +170,8 @@ const ensureImages = async (
     })),
   );
   return mapInOrder(
-    PREVIEW_IMAGES.map((image, index) => ({ found: ensured[index]!, image })),
-    ({ found, image: { body, itemTypes } }) => {
+    pairEnsured(PREVIEW_IMAGES, ensured),
+    ({ ensured: found, spec: { body, itemTypes } }) => {
       const items: ItemRef[] = itemTypes.map((item_type) => ({
         item_id: itemIds[item_type],
         item_type,
@@ -238,8 +239,8 @@ const ensureReviews = async (
     await seed(
       ADMIN_API_RESOURCES.reviews,
       "name",
-      ({ reviews }) => reviews,
-      ({ review }) => review,
+      field("reviews"),
+      field("review"),
     ).many(
       PREVIEW_REVIEWS.map((review) => ({
         body: { ...review, items },
@@ -273,8 +274,8 @@ const seedSignedIn = async (
   const group = await seed(
     ADMIN_API_RESOURCES.groups,
     "name",
-    ({ groups }) => groups,
-    ({ group: created }) => created,
+    field("groups"),
+    field("group"),
   ).one({
     body: PREVIEW_GROUP,
     key: PREVIEW_GROUP.name,
@@ -283,8 +284,8 @@ const seedSignedIn = async (
   const ensuredListings = await seed(
     ADMIN_API_RESOURCES.listings,
     "name",
-    ({ listings }) => listings,
-    ({ listing: created }) => created,
+    field("listings"),
+    field("listing"),
   ).many(
     PREVIEW_LISTINGS.map((spec, index) => ({
       body: index === 0 ? { ...spec, group_ids: [group.id] } : spec,
@@ -292,20 +293,12 @@ const seedSignedIn = async (
       lines: recordLines("Listing", spec.name),
     })),
   );
-  const seededListings = PREVIEW_LISTINGS.map((spec, index) => ({
-    ensured: requireValue(
-      ensuredListings[index],
-      `Missing ensured listing ${spec.name}`,
-    ),
-    spec,
-  }));
+  const seededListings = pairEnsured(PREVIEW_LISTINGS, ensuredListings);
   const listing = requireValue(
     seededListings[0],
     "Missing primary preview listing",
   ).ensured;
-  const listingIdByName = new Map(
-    seededListings.map(({ ensured, spec }) => [spec.name, ensured.id]),
-  );
+  const listingIdByName = ensuredIdByKey(ensuredListings);
   const listingTexts = await mapInOrder(seededListings, ({ ensured, spec }) =>
     ensureListingText(transport, ensured, spec),
   );

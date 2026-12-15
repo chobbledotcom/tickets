@@ -1,4 +1,3 @@
-import { hmacHash } from "#crypto/hashing.ts";
 import {
   createListing,
   getListingWithCountPrimary,
@@ -6,6 +5,7 @@ import {
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
+import { sluggedListingInput } from "#scripts/verify-models/stock-booking-setup.ts";
 import {
   findLinkPair,
   type ItemEndpointAction,
@@ -18,7 +18,6 @@ import { linkDeleteResult } from "#scripts/verify-models/stock-listing-facts.ts"
 import { performListingDelete } from "#shared/listings-actions.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
-import { testListingInput } from "#test-utils/factories.ts";
 
 type Id = 1 | 2;
 
@@ -30,11 +29,7 @@ export type LinkCommand =
   | readonly ["deleteListing", 0, Id, 0];
 
 const newListing = async (slug: string) =>
-  createListing({
-    ...testListingInput({ name: slug }),
-    slug,
-    slugIndex: await hmacHash(slug),
-  });
+  createListing(await sluggedListingInput(slug));
 
 type Fixture = Awaited<ReturnType<typeof prepare>>;
 

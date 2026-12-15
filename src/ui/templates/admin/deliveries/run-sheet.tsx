@@ -12,11 +12,13 @@
  */
 
 import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
@@ -27,7 +29,6 @@ import {
   allocationActions,
   allocationStatusWord,
   type DeliveryActionRow,
-  SelectedDateInput,
 } from "#templates/admin/stock/allocation-actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
@@ -159,16 +160,16 @@ const legMarkForm = (
       class="delivery-mark"
       layout="inline"
     >
-      <input
-        name="attendeeId"
-        type="hidden"
-        value={String(booking.attendeeId)}
-      />
-      <input name="listingId" type="hidden" value={String(booking.listingId)} />
-      <input name="kind" type="hidden" value={leg.kind} />
-      <input name="date" type="hidden" value={leg.date} />
-      <SelectedDateInput selectedDate={selectedDate} />
-      <input name="done" type="hidden" value={leg.done ? "0" : "1"} />
+      {hiddenInputs(
+        compact<readonly [string, string]>([
+          ["attendeeId", String(booking.attendeeId)],
+          ["listingId", String(booking.listingId)],
+          ["kind", leg.kind],
+          ["date", leg.date],
+          selectedDate ? ["selectedDate", selectedDate] : null,
+          ["done", leg.done ? "0" : "1"],
+        ]),
+      )}
       <button type="submit">
         {leg.done ? t("deliveries.mark_not_done") : t("deliveries.mark_done")}
       </button>

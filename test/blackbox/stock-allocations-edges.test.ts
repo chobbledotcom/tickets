@@ -5,11 +5,12 @@ import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Fields } from "#test/blackbox/driver.ts";
 import { addedThrough } from "#test/blackbox/seed.ts";
-import { boxText, followed } from "#test/blackbox/settings.ts";
+import { boxText, followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import { inTurn } from "#test/blackbox/stock/locations.ts";
 import {
   ALLOC_TRANSITION_HTML,
+  batchTransitionFields,
   deliveryRoom,
   hire,
   linkItemListing,
@@ -162,7 +163,7 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
     expect(servicingAlloc.status).toBe(404);
 
     {
-      using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+      using _readOnly = withEnv(READ_ONLY_ENV);
       expect((await app.get(job.path)).html).not.toContain(
         t("stock.allocation.manage_link"),
       );
@@ -192,13 +193,12 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       });
       expect(invalid.location).toMatch(new RegExp(`^${LIST}\\?`));
     }
-    const pair = `${out.id}:${out.revision}`;
     const errors: [Fields, string][] = [
-      [{ allocationId: null, revision: null, target: [pair, pair] }, "stale"],
-      [{ allocationId: "99999", revision: "1" }, "not_found"],
+      [batchTransitionFields("return", [out, out]), "stale"],
+      [{ allocationId: "99999", event: "return", revision: "1" }, "not_found"],
     ];
     for (const [fields, key] of errors) {
-      const result = await submit({ ...fields, event: "return" });
+      const result = await submit(fields);
       expect((await followed(app, result)).html).toContain(
         t(`stock.allocation.error.${key}`),
       );

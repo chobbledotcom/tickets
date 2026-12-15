@@ -9,6 +9,8 @@ import { boxText, followed, redirectOf } from "#test/blackbox/settings.ts";
 import { LIST, PATH } from "#test/blackbox/stock/items.ts";
 import {
   addPool,
+  allocationConflict,
+  FORECAST_PAGE,
   hire,
   linkItemListing,
   linkPoolListing,
@@ -96,6 +98,17 @@ describeWithEnv(
       expect((await app.get(raceSource.path)).status).toBe(200);
       await room.move(raceHold, "cancel");
 
+      const mergeInto = (
+        target: { path: string },
+        source: { ticketToken: string },
+        fields: Record<string, string> = {},
+      ) =>
+        app.submit(
+          `${target.path}/actions?token=${encodeURIComponent(source.ticketToken)}`,
+          fields,
+          `${target.path}/merge`,
+        );
+
       // 2. Move path: source's terminal allocation follows moved booking to target.
       const moveTarget = await room.book("Move Target", listingSkip);
       const moveSource = await room.book("Move Source", listingMove);
@@ -103,12 +116,9 @@ describeWithEnv(
         await room.checkOut(moveSource, uMove),
         "return",
       );
-      const moveMerged = await app.submit(
-        `${moveTarget.path}/actions?token=${encodeURIComponent(moveSource.ticketToken)}`,
-        {},
-        `${moveTarget.path}/merge`,
+      expect(redirectOf(await mergeInto(moveTarget, moveSource))).toContain(
+        moveTarget.path,
       );
-      expect(redirectOf(moveMerged)).toContain(moveTarget.path);
       const afterMove = await room.list(`?stock_item_id=${uMove.id}`);
       expect(afterMove.map((row) => row.id)).toEqual([movedTerm.allocation.id]);
       expect(
@@ -126,11 +136,9 @@ describeWithEnv(
         await room.checkOut(repSource, uRepSrc),
         "return",
       );
-      const repMerged = await app.submit(
-        `${repTarget.path}/actions?token=${encodeURIComponent(repSource.ticketToken)}`,
-        { [`booking${listingReplace.id}:null:0:0`]: "take_source" },
-        `${repTarget.path}/merge`,
-      );
+      const repMerged = await mergeInto(repTarget, repSource, {
+        [`booking${listingReplace.id}:null:0:0`]: "take_source",
+      });
       expect(redirectOf(repMerged)).toContain(repTarget.path);
       expect(await room.list(`?stock_item_id=${uRepTgt.id}`)).toEqual([]);
       const afterRep = await room.list(`?stock_item_id=${uRepSrc.id}`);
@@ -145,11 +153,9 @@ describeWithEnv(
         "return",
       );
       await room.move(await room.reserve(skipSource, uSkipSrc), "cancel");
-      const skipMerged = await app.submit(
-        `${skipTarget.path}/actions?token=${encodeURIComponent(skipSource.ticketToken)}`,
-        { [`booking${listingSkip.id}:null:0:0`]: "keep_target" },
-        `${skipTarget.path}/merge`,
-      );
+      const skipMerged = await mergeInto(skipTarget, skipSource, {
+        [`booking${listingSkip.id}:null:0:0`]: "keep_target",
+      });
       expect(redirectOf(skipMerged)).toContain(skipTarget.path);
       expect(await room.list(`?stock_item_id=${uSkipSrc.id}`)).toEqual([]);
       const afterSkip = await room.list(`?stock_item_id=${uSkipTgt.id}`);
@@ -164,7 +170,8 @@ describeWithEnv(
     it("refuses an unsafe nested kit and leaves its links available for repair", async () => {
       const room = await hire("Old kit");
       const parent = await room.unit("OLD-KIT");
-      const customer = await room.book("Repair", room.listing);
+      await linkItemListing(room.api, parent.id, room.daily.id, 1);
+      const customer = await room.book("Repair", SAT);
       const a = await room.bulk("OLD-A", 5);
       const b = await room.bulk("OLD-B", 5);
       const c = await room.bulk("OLD-C", 5);
@@ -176,11 +183,11 @@ describeWithEnv(
       await runSqlStatements([
         sql`UPDATE stock_item_accessories SET quantity_required = 9999`,
       ]);
-      const result = await room.request(customer, parent, {
-        include_kit: true,
-      });
-      expect(result.status).toBe(409);
-      expect(result.body).toMatchObject({
+      expect(
+        allocationConflict(
+          await room.request(customer, parent, { include_kit: true }),
+        ),
+      ).toMatchObject({
         code: "kit_quantity_overflow",
         item_id: parent.id,
       });
@@ -189,6 +196,20 @@ describeWithEnv(
       expect(overview.status).toBe(200);
       expect(overview.html).toContain("OLD-A");
       expect(overview.html).toContain("Check the quantities");
+      const list = await room.app.get(`${LIST}?kit_state=quantity_overflow`);
+      expect(list.status).toBe(200);
+      expect(list.html).toContain("OLD-KIT");
+      const overflowCopy = t("stock.allocation.error.kit_quantity_overflow", {
+        id: parent.id,
+      });
+      const booking = await room.app.get(`${customer.path}/stock`);
+      expect(booking.status).toBe(200);
+      expect(booking.html).toContain(overflowCopy);
+      const forecast = await room.app.get(
+        `${FORECAST_PAGE}?from=${SAT}&to=${SAT}`,
+      );
+      expect(forecast.status).toBe(400);
+      expect(forecast.html).toContain(overflowCopy);
     });
 
     it("reads legacy pre-cap link quantities over 10,000 while rejecting new writes above the cap", async () => {
@@ -211,15 +232,24 @@ describeWithEnv(
       ]);
 
       // All read APIs and HTML pages succeed with 200 (no Valibot 500 on legacy rows).
-      const accList = await api.get(`${PATH}/${parent.id}/accessories`);
-      expect(accList.status).toBe(200);
-      expect(JSON.stringify(accList.body)).toContain("10001");
-      const itemLinks = await api.get(`${PATH}/${parent.id}/listings`);
-      expect(itemLinks.status).toBe(200);
-      expect(JSON.stringify(itemLinks.body)).toContain("10001");
-      const poolLinks = await api.get(`${POOLS_PATH}/${pool.id}/listings`);
-      expect(poolLinks.status).toBe(200);
-      expect(JSON.stringify(poolLinks.body)).toContain("10001");
+      const linkCollections = [
+        [`${PATH}/${parent.id}/accessories`, acc.id],
+        [`${PATH}/${parent.id}/listings`, daily.id],
+        [`${POOLS_PATH}/${pool.id}/listings`, daily.id],
+      ] as const;
+      for (const [listPath, childId] of linkCollections) {
+        const listed = await api.get(listPath);
+        expect(listed.status).toBe(200);
+        expect(JSON.stringify(listed.body)).toContain("10001");
+        // New writes above STOCK_QUANTITY_MAX (10,000) are still rejected with 400.
+        expect(
+          (
+            await api.put(`${listPath}/${childId}`, {
+              quantity_required: 10_001,
+            })
+          ).status,
+        ).toBe(400);
+      }
       for (const pagePath of [
         `${LIST}/${parent.id}`,
         `${POOLS_LIST}/${pool.id}`,
@@ -229,29 +259,6 @@ describeWithEnv(
         expect(page.status).toBe(200);
         expect(page.html).toContain("10001");
       }
-
-      // New writes above STOCK_QUANTITY_MAX (10,000) are still rejected with 400.
-      expect(
-        (
-          await api.put(`${PATH}/${parent.id}/accessories/${acc.id}`, {
-            quantity_required: 10_001,
-          })
-        ).status,
-      ).toBe(400);
-      expect(
-        (
-          await api.put(`${PATH}/${parent.id}/listings/${daily.id}`, {
-            quantity_required: 10_001,
-          })
-        ).status,
-      ).toBe(400);
-      expect(
-        (
-          await api.put(`${POOLS_PATH}/${pool.id}/listings/${daily.id}`, {
-            quantity_required: 10_001,
-          })
-        ).status,
-      ).toBe(400);
     });
   },
 );

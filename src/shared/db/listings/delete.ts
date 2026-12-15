@@ -1,7 +1,7 @@
 /** Listing deletion and owned-row cleanup. */
 
 import { clearAttributeLinksStatement } from "#db/attributes.ts";
-import { executeBatch, type TxScope } from "#db/client.ts";
+import { executeBatchOn, type TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { equal, or } from "#db/select/expression.ts";
@@ -39,5 +39,5 @@ export const deleteListing = async (
     noteDeleteStatement("listing", sql`${listingId}`),
     deleteFrom(tables.listings).where({ id: listingId }),
   ];
-  await (tx === undefined ? executeBatch(statements) : tx.batch(statements));
+  await executeBatchOn(statements, tx);
 };

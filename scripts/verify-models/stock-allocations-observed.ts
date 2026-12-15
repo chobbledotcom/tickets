@@ -10,25 +10,20 @@ import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { activeAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
-import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { allocateStockToBooking } from "#db/stock/allocations.ts";
-import { stockItemWrites, transitionStockItem } from "#db/stock/items.ts";
+import { transitionStockItem } from "#db/stock/items.ts";
 import {
   bookDailySlot,
   seedDailyStockRoom,
+  transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
-import { itemForm } from "#scripts/verify-models/stock-fixtures.ts";
+import { addItem } from "#scripts/verify-models/stock-fixtures.ts";
 import {
   findLinkPair,
   observeLinkTrail,
 } from "#scripts/verify-models/stock-link-model.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  errorResult,
-  okResult,
-  type Result,
-  requireSuccess,
-} from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 export type AllocItemId = 1 | 2;
 export type AllocSlotId = 1 | 2 | 3;
@@ -66,13 +61,10 @@ const prepare = async () => {
     name: "Hire Tent",
     slug: "hire-tent",
   });
-  const bulk = requireSuccess(
-    await stockItemWrites.create({
-      ...itemForm("CHAIRS", homeId, null),
-      quantity: 2,
-      trackingMode: "bulk",
-    }),
-  );
+  const bulk = await addItem("CHAIRS", homeId, {
+    quantity: 2,
+    trackingMode: "bulk",
+  });
   const bookSlot = async (slot: AllocSlotId, name: string): Promise<number> =>
     (await bookDailySlot(listingId, { ...SLOT_DATES[slot], name })).bookingId;
   const s1 = await bookSlot(1, "alice");
@@ -182,10 +174,7 @@ const sendTransition = async (
     "Missing active allocation",
   );
   return toCodeResult(
-    await transitionStockAllocations({
-      event,
-      targets: [{ id: active.id, revision: active.revision }],
-    }),
+    await transitionOneAllocation(active.id, active.revision, event),
   );
 };
 

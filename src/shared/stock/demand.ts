@@ -1,6 +1,7 @@
 // effects: pure
 /** Shared per-booking stock requirements and allocation-crediting math. */
 
+import * as v from "valibot";
 import {
   mapBy,
   mapNotNullish,
@@ -15,20 +16,30 @@ import type {
   StockKitLink,
 } from "#shared/stock/calculators.ts";
 import {
+  type RequiredAccessory,
   requiredKitAccessories,
   safeKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
 import { groupItemsByPool } from "#shared/stock/pools.ts";
 
+export const StockResourceKindSchema = v.picklist(["item", "pool"]);
+export type StockResourceKind = v.InferOutput<typeof StockResourceKindSchema>;
+
 export type StockResourceSummary = {
   readonly allocated: number;
   readonly id: number;
-  readonly kind: "item" | "pool";
+  readonly kind: StockResourceKind;
   readonly name: string;
 };
 
-export type StockResourceKey = `${StockResourceSummary["kind"]}:${number}`;
+export type StockResourceKey = `${StockResourceKind}:${number}`;
+
+/** Build a `pool:<id>` or `item:<id>` resource key. */
+export const resourceKey = (
+  kind: StockResourceKind,
+  id: number,
+): StockResourceKey => `${kind}:${id}`;
 
 export type StockResourceAmount = {
   readonly key: StockResourceKey;
@@ -92,7 +103,7 @@ export const creditBookingAllocationsByItem = (
     if (first.poolId === null) {
       return { itemId, poolId: null, toDirect: quantity, toPool: 0 };
     }
-    const directNeed = expected.get(`item:${itemId}`);
+    const directNeed = expected.get(resourceKey("item", itemId));
     if (directNeed === undefined) {
       return { itemId, poolId: first.poolId, toDirect: 0, toPool: quantity };
     }
@@ -113,10 +124,10 @@ export const creditsToResourceMap = (
   totalByResource(
     creditedByItem.flatMap(({ itemId, poolId, toDirect, toPool }) => [
       ...(toDirect > 0
-        ? [{ key: `item:${itemId}` as const, quantity: toDirect }]
+        ? [{ key: resourceKey("item", itemId), quantity: toDirect }]
         : []),
       ...(poolId !== null && toPool > 0
-        ? [{ key: `pool:${poolId}` as const, quantity: toPool }]
+        ? [{ key: resourceKey("pool", poolId), quantity: toPool }]
         : []),
     ]),
   );
@@ -143,9 +154,9 @@ const partitionOneItem = (
 ): readonly StockResourceAmount[] => {
   const capacity = input.netCapacityByItem.get(item.id) ?? 0;
   if (capacity === 0) return [];
-  const itemKey: StockResourceKey = `item:${item.id}`;
+  const itemKey = resourceKey("item", item.id);
   if (item.poolId === null) return [{ key: itemKey, quantity: capacity }];
-  const poolKey: StockResourceKey = `pool:${item.poolId}`;
+  const poolKey = resourceKey("pool", item.poolId);
   if (!input.demandedKeys.has(itemKey)) {
     return [{ key: poolKey, quantity: capacity }];
   }
@@ -185,11 +196,6 @@ type RequirementItem = Pick<
   "id" | "poolId" | "status" | "trackingMode"
 >;
 
-type RequiredAccessory = {
-  readonly itemId: number;
-  readonly quantityRequired: number;
-};
-
 const accessoryAmounts = (
   accessories: readonly RequiredAccessory[],
   count: number,
@@ -199,7 +205,7 @@ const accessoryAmounts = (
     items.has(itemId)
       ? [
           {
-            key: `item:${itemId}` as const,
+            key: resourceKey("item", itemId),
             quantity: safeKitQuantity(count * quantityRequired, itemId),
           },
         ]
@@ -245,13 +251,12 @@ const mergeMaxByKey = (
     ]),
   );
 
-export type DemandCatalog<Item extends RequirementItem = DemandItem> =
-  Readonly<{
-    itemLinks: readonly DemandLink<"stockItemId">[];
-    items: readonly Item[];
-    kitLinks: readonly StockKitLink[];
-    poolLinks: readonly DemandLink<"poolId">[];
-  }>;
+export type DemandCatalog<Item extends RequirementItem = DemandItem> = {
+  readonly itemLinks: readonly DemandLink<"stockItemId">[];
+  readonly items: readonly Item[];
+  readonly kitLinks: readonly StockKitLink[];
+  readonly poolLinks: readonly DemandLink<"poolId">[];
+};
 
 /** Listings that share a kit or pool share its expansion. An accessory linked
  *  both directly on the listing and inside a linked kit takes the larger count
@@ -279,7 +284,10 @@ export const bookingRequirementsOf = (
   }): ReadonlyMap<StockResourceKey, number> => {
     if (booking.refunded || booking.quantity <= 0) return new Map();
     const { listingId, quantity } = booking;
-    const poolLinksFor = pools.get(listingId) ?? [];
+    const poolLinksFor = (pools.get(listingId) ?? []).map((link) => ({
+      count: safeKitQuantity(quantity * link.quantityRequired, link.poolId),
+      poolId: link.poolId,
+    }));
     const directLinksFor = (direct.get(listingId) ?? []).flatMap((link) => {
       const root = items.get(link.stockItemId);
       return root
@@ -293,25 +301,21 @@ export const bookingRequirementsOf = (
     });
     const explicit: StockResourceAmount[] = [
       ...poolLinksFor.map(
-        (link): StockResourceAmount => ({
-          key: `pool:${link.poolId}`,
-          quantity: quantity * link.quantityRequired,
+        ({ count, poolId }): StockResourceAmount => ({
+          key: resourceKey("pool", poolId),
+          quantity: count,
         }),
       ),
       ...directLinksFor.map(
         ({ count, root }): StockResourceAmount => ({
-          key: `item:${root.id}`,
+          key: resourceKey("item", root.id),
           quantity: count,
         }),
       ),
     ];
     const kitImplied: StockResourceAmount[] = [
-      ...poolLinksFor.flatMap((link) =>
-        accessoryAmounts(
-          requiredMapValue(poolKits, link.poolId)(),
-          quantity * link.quantityRequired,
-          items,
-        ),
+      ...poolLinksFor.flatMap(({ count, poolId }) =>
+        accessoryAmounts(requiredMapValue(poolKits, poolId)(), count, items),
       ),
       ...directLinksFor.flatMap(({ count, root }) =>
         accessoryAmounts(requiredMapValue(kits, root.id)(), count, items),

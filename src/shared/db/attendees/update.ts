@@ -14,7 +14,8 @@ import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { ticketLinesQuery } from "#db/attendees/ticket-lines.ts";
 import {
   execute,
-  executeBatch,
+  executeBatchOn,
+  executeOn,
   queryAll,
   requireOne,
   resultRows,
@@ -86,9 +87,7 @@ export const updateAttendeePII = async (
   const statements = await attendeePiiWriteStatements(attendeeId, input);
   // Without a caller transaction the batch is its own atomic write. Opening
   // an interactive transaction around it only adds round trips.
-  await (transaction === undefined
-    ? executeBatch(statements)
-    : transaction.batch(statements));
+  await executeBatchOn(statements, transaction);
 };
 
 /**
@@ -111,7 +110,7 @@ export const recomputeListingBookingRanges = async (
     equal(line.listingId, listingId),
     notEqual(line.startAt, null),
   ]);
-  await (tx === undefined ? execute(statement) : tx.execute(statement));
+  await executeOn(statement, tx);
 };
 
 /** A booking's day range as [start, end) YYYY-MM-DD strings (day-aligned —

@@ -2,15 +2,24 @@
 /** Query range parsing, presets, and wire schema for the stock forecast. */
 
 import * as v from "valibot";
-import { addDays, wholeDaysBetween } from "#shared/dates.ts";
+import { addDays, utcWeekday, wholeDaysBetween } from "#shared/dates.ts";
+import {
+  paramSpec,
+  readParam,
+  SingleTextParamSchema,
+} from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
+import { StockResourceKindSchema } from "#shared/stock/demand.ts";
+import { ForecastAlertKindSchema } from "#shared/stock/forecast.ts";
+import {
+  NonNegativeWholeNumber,
+  PositiveWholeNumber,
+} from "#shared/stock/primitives.ts";
 import {
   type DateString,
   IsoDateSchema,
   parseDateString,
 } from "#shared/validation/date-string.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
 
 /** Default forecast horizon in calendar days (Today + 13 days). */
 export const DEFAULT_FORECAST_DAYS = 14;
@@ -24,6 +33,8 @@ export type ForecastRangeFailure =
   | "range_too_long";
 
 type ForecastRange = { readonly from: DateString; readonly to: DateString };
+
+const singleDateParam = paramSpec(SingleTextParamSchema, "");
 
 /** Check the inclusive limit before the loader builds the list of days. */
 export const parseForecastRange = (
@@ -46,9 +57,22 @@ export const parseForecastRange = (
     : okResult({ from, to });
 };
 
+/** Parse `from` and `to` query parameters for the stock forecast, rejecting
+ *  repeated values as an invalid date. */
+export const parseForecastRangeParams = (
+  params: URLSearchParams,
+  today: DateString,
+): Result<ForecastRange, ForecastRangeFailure> => {
+  const fromParam = readParam(params, "from", singleDateParam);
+  const toParam = readParam(params, "to", singleDateParam);
+  return fromParam.ok && toParam.ok
+    ? parseForecastRange(fromParam.value, toParam.value, today)
+    : errorResult("invalid_date");
+};
+
 /** Compute the upcoming weekend `(Saturday, Sunday)` preset from `today`. */
 export const upcomingWeekendRange = (today: DateString): ForecastRange => {
-  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const weekday = utcWeekday(today);
   if (weekday === 0) return { from: today, to: today };
   const daysToSat = 6 - weekday;
   const saturday = addDays(today, daysToSat);
@@ -56,16 +80,10 @@ export const upcomingWeekendRange = (today: DateString): ForecastRange => {
 };
 
 /* jscpd:ignore-start -- static schema declarations */
-const NonNegativeWholeNumber = integerAtLeast(0);
-
 const ForecastAlertSchema = v.object({
   attendee_id: PositiveWholeNumber,
   attendee_name: v.string(),
-  kind: v.picklist([
-    "out_of_service_assigned",
-    "overdue_return",
-    "refunded_with_stock",
-  ]),
+  kind: ForecastAlertKindSchema,
   listing_attendee_id: PositiveWholeNumber,
   sku: v.nullable(v.string()),
   stock_item_id: v.nullable(PositiveWholeNumber),
@@ -83,7 +101,7 @@ export const StockForecastResponseSchema = v.object({
         v.object({
           allocated: NonNegativeWholeNumber,
           id: PositiveWholeNumber,
-          kind: v.picklist(["item", "pool"]),
+          kind: StockResourceKindSchema,
           name: v.string(),
           needed: NonNegativeWholeNumber,
           out_of_service: NonNegativeWholeNumber,

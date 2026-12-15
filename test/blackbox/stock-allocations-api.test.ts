@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import { raced, refusalOf } from "#test/blackbox/stock/locations.ts";
 import {
   ALLOC_PATH,
+  allocationConflict,
   hire,
   SAT,
   SUN,
@@ -23,9 +24,11 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     const status = async () => (await room.current(tent)).status;
     expect(await status()).toBe("reserved");
 
-    const overlap = await room.request(carol, tent, { status: "reserved" });
-    expect(overlap.status).toBe(409);
-    expect(overlap.body).toMatchObject({
+    expect(
+      allocationConflict(
+        await room.request(carol, tent, { status: "reserved" }),
+      ),
+    ).toMatchObject({
       code: "date_conflict",
       conflict_day: SAT,
     });
@@ -73,12 +76,14 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     const sat = await room.book("Sat Crew", SAT);
     const sun = await room.book("Sun Crew", SUN);
     const out = await room.checkOut(sat, cables, 3);
-    const over = await room.request(sat, cables, {
-      quantity: 3,
-      status: "reserved",
-    });
-    expect(over.status).toBe(409);
-    expect(over.body).toMatchObject({
+    expect(
+      allocationConflict(
+        await room.request(sat, cables, {
+          quantity: 3,
+          status: "reserved",
+        }),
+      ),
+    ).toMatchObject({
       available: 2,
       code: "insufficient_quantity",
       requested: 3,
@@ -127,11 +132,13 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       ...kit,
       replayed: true,
     });
-    const changed = await room.request(band, pa, {
-      idempotency_key: options.idempotency_key,
-    });
-    expect(changed.status).toBe(409);
-    expect(changed.body).toMatchObject({ code: "idempotency_conflict" });
+    expect(
+      allocationConflict(
+        await room.request(band, pa, {
+          idempotency_key: options.idempotency_key,
+        }),
+      ).code,
+    ).toBe("idempotency_conflict");
     const rows = await room.list(
       `?listing_attendee_id=${band.listingAttendeeId}`,
     );
@@ -169,12 +176,14 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     });
     const plain = { idempotency_key: "stand-key-2" };
     await room.create(b, stand, plain);
-    const changed = await room.request(b, stand, {
-      ...plain,
-      include_kit: true,
-    });
-    expect(changed.status).toBe(409);
-    expect(changed.body).toMatchObject({ code: "idempotency_conflict" });
+    expect(
+      allocationConflict(
+        await room.request(b, stand, {
+          ...plain,
+          include_kit: true,
+        }),
+      ).code,
+    ).toBe("idempotency_conflict");
     expect(await room.list(`?stock_item_id=${clamp.id}`)).toEqual([]);
   });
 
@@ -195,12 +204,14 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       replayed: true,
     });
     expect((await room.request(b, rig, options)).status).toBe(409);
-    const statusMismatch = await room.request(a, rig, {
-      ...options,
-      status: "checked_out",
-    });
-    expect(statusMismatch.status).toBe(409);
-    expect(statusMismatch.body).toMatchObject({ code: "idempotency_conflict" });
+    expect(
+      allocationConflict(
+        await room.request(a, rig, {
+          ...options,
+          status: "checked_out",
+        }),
+      ).code,
+    ).toBe("idempotency_conflict");
     expect(
       await room.list(`?attendee_id=${a.attendeeId}&status=reserved`),
     ).toEqual([allocation]);

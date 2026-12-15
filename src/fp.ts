@@ -14,7 +14,7 @@ import * as stdMapNotNullish from "@std/collections/map-not-nullish";
 import * as stdPartition from "@std/collections/partition";
 import * as stdSumOf from "@std/collections/sum-of";
 
-export { addToTotal, sumByKey } from "#shared/fp-totals.ts";
+export { addToBigIntTotal, addToTotal, sumByKey } from "#shared/fp-totals.ts";
 
 // Explicit arity overloads let TypeScript thread stage types left-to-right and
 // reject mismatched chains at compile time.

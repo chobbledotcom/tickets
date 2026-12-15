@@ -4,19 +4,17 @@
 
 import * as v from "valibot";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
-import { picklistOr, singleOr } from "#shared/param-faults.ts";
 import { apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   CreateStockAllocationBodySchema,
   StockAllocationConflictSchema,
   StockAllocationRowSchema,
-  type StockAllocationWarning,
   StockAllocationWarningSchema,
 } from "#shared/stock/allocation-wire.ts";
 import {
-  filterSpec,
-  POSITIVE_WHOLE_NUMBER_RULE,
+  picklistFilter,
+  positiveIdFilter,
 } from "#shared/stock/filter-parse.ts";
 import type { StockForecast } from "#shared/stock/forecast.ts";
 import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
@@ -26,7 +24,6 @@ import {
 } from "#shared/stock/item-listings.ts";
 import {
   STOCK_ALLOCATION_MACHINE,
-  type StockAllocationStatus,
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
@@ -36,7 +33,6 @@ import {
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
 
 const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
 
@@ -68,10 +64,7 @@ export const StockAllocationTransitionResponseSchema = v.object({
   warnings: v.array(StockAllocationWarningSchema),
 });
 
-const optionalId = filterSpec(
-  singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, undefined),
-  undefined,
-);
+const optionalId = positiveIdFilter(undefined);
 
 /** Stock allocation Admin API contract. */
 export const stockAllocationApi = {
@@ -95,10 +88,7 @@ export const stockAllocationApi = {
   filters: {
     attendeeId: ["attendee_id", optionalId],
     listingAttendeeId: ["listing_attendee_id", optionalId],
-    status: [
-      "status",
-      filterSpec(picklistOr(StockAllocationStatusSchema, undefined), undefined),
-    ],
+    status: ["status", picklistFilter(StockAllocationStatusSchema, undefined)],
     stockItemId: ["stock_item_id", optionalId],
   },
   serves: { create: true, get: true, list: true },
@@ -110,39 +100,16 @@ export const stockPoolAndAllocationResources = {
   "stock-pools": stockPoolApi,
 } as const;
 
-type StockAllocationWireInput = {
-  readonly created: string;
-  readonly id: number;
-  readonly listingAttendeeId: number;
-  readonly quantity: number;
-  readonly revision: number;
-  readonly status: StockAllocationStatus;
-  readonly stockItemId: number;
-  readonly updatedAt: string;
-};
-
-export const wireStockAllocation = serializeWire<
-  typeof StockAllocationRowSchema,
-  StockAllocationWireInput
->(StockAllocationRowSchema);
+export const wireStockAllocation = serializeWire(StockAllocationRowSchema);
 export const wireStockAllocationConflict = serializeWire(
   stockAllocationApi.createConflictSchema,
 );
-export const wireStockAllocationCreate = serializeWire<
-  typeof StockAllocationCreateResponseSchema,
-  {
-    readonly accessoryAllocations: readonly StockAllocationWireInput[];
-    readonly allocation: StockAllocationWireInput;
-    readonly replayed: boolean;
-  }
->(stockAllocationApi.createResponseSchema);
-export const wireStockAllocationTransition = serializeWire<
-  typeof StockAllocationTransitionResponseSchema,
-  {
-    readonly allocation: StockAllocationWireInput;
-    readonly warnings: readonly StockAllocationWarning[];
-  }
->(stockAllocationApi.custom.transition.responseSchema);
+export const wireStockAllocationCreate = serializeWire(
+  stockAllocationApi.createResponseSchema,
+);
+export const wireStockAllocationTransition = serializeWire(
+  stockAllocationApi.custom.transition.responseSchema,
+);
 export const wireStockForecast = serializeWire<
   typeof StockForecastResponseSchema,
   StockForecast & { readonly from: DateString; readonly to: DateString }

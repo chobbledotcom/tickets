@@ -12,14 +12,16 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
-  PREVIEW_STOCK_ACCESSORIES,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
+  PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { expectWarehouseStatuses, seedLines } from "./seed-lines.ts";

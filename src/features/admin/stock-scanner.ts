@@ -9,13 +9,9 @@ import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import {
-  htmlResponse,
-  notFoundResponse,
-  redirectResponse,
-} from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
-import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
+import { notFoundResponse, redirectResponse } from "#routes/response.ts";
+import { authPageAt, pageGuardAt } from "#routes/route-gates.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {
   STOCK_TARGETS,
@@ -24,39 +20,19 @@ import {
 } from "#shared/stock/targets.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockScannerPage } from "#templates/admin/stock/scanner.tsx";
-import { type AdminSession, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 
-/** Guard a warehouse admin page, answering 404 when warehouse is off. */
-export const warehousePageGuard =
-  <Params = Record<string, never>>(
-    route: AdminDestinationId,
-    render: (
-      request: Request,
-      session: AdminSession,
-      params: Params,
-    ) => Response | Promise<Response>,
-  ) =>
-  (request: Request, params: Params): Promise<Response> =>
-    pageGuardAt(route)(request, (session) => render(request, session, params));
-
-const handleStockScannerGet = warehousePageGuard(
-  "stockScanner",
-  (request, session) =>
-    htmlResponse(
-      stockScannerPage({
-        initialQuery: new URL(request.url).searchParams.get("q") ?? "",
-        session,
-      }),
-    ),
+const handleStockScannerGet = authPageAt("stockScanner")((session, request) =>
+  stockScannerPage({
+    initialQuery: new URL(request.url).searchParams.get("q") ?? "",
+    session,
+  }),
 );
 
-const scanRedirectHandler = (
-  kind: StockTargetKind,
-  route: "stockScanItem" | "stockScanLocation",
-) =>
-  warehousePageGuard<{ readonly token: string }>(
-    route,
-    async (_request, session, params) => {
+const scanRedirectHandler =
+  (kind: StockTargetKind, route: "stockScanItem" | "stockScanLocation") =>
+  (request: Request, params: { readonly token: string }): Promise<Response> =>
+    pageGuardAt(route)(request, async (session) => {
       const token = parseOrNull(StockScanTokenSchema, params.token);
       if (token === null) return notFoundResponse();
       const id = await findStockIdByScanToken(kind, token);
@@ -66,8 +42,7 @@ const scanRedirectHandler = (
       }
       const q = encodeURIComponent(stockCompactScanCode(kind, token));
       return redirectResponse(`${adminPath("stockScanner", {})}?q=${q}`);
-    },
-  );
+    });
 
 export const adminHandlers = defineAdminRoutes({
   ...destinationRoutes({

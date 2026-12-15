@@ -12,13 +12,17 @@ import {
   type StockResourceKey,
 } from "#shared/stock/demand.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { allocationActions } from "#templates/admin/stock/allocation-actions.tsx";
-import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
+import { testDate } from "#test-utils/dates.ts";
+import {
+  stockAllocation,
+  stockDemandItem,
+  stockForecastBooking,
+  stockKitLink,
+} from "#test-utils/stock-fixtures.ts";
 
-const day = (date: string) => parseDateStringOrThrow(date, "test day");
-const SAT = day("2026-06-13");
-const SUN = day("2026-06-14");
+const SAT = testDate("2026-06-13");
+const SUN = testDate("2026-06-14");
 const SAT_WIN = { endDay: SUN, startDay: SAT } as const;
 
 describe("physical supply partitioning and forecast invariants", () => {
@@ -27,42 +31,21 @@ describe("physical supply partitioning and forecast invariants", () => {
     expect(parseResourceKey("item:12")).toEqual({ id: 12, kind: "item" });
 
     const items = [
-      {
-        id: 1,
-        name: "Tent 1",
-        poolId: 10,
-        quantity: 1,
-        sku: "TENT-1",
-        status: "available" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 2,
-        name: "Tent 2",
-        poolId: 10,
-        quantity: 1,
-        sku: "TENT-2",
-        status: "available" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 3,
+      stockDemandItem(1, { name: "Tent 1", poolId: 10, sku: "TENT-1" }),
+      stockDemandItem(2, { name: "Tent 2", poolId: 10, sku: "TENT-2" }),
+      stockDemandItem(3, {
         name: "Chairs",
         poolId: 10,
         quantity: 6,
         sku: "CHAIRS",
-        status: "available" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 4,
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(4, {
         name: "Standalone",
-        poolId: null,
         quantity: 3,
         sku: "SOLO",
-        status: "available" as const,
-        trackingMode: "bulk" as const,
-      },
+        trackingMode: "bulk",
+      }),
     ];
     const netCapacityByItem = new Map([
       [1, 1],
@@ -203,60 +186,27 @@ describe("physical supply partitioning and forecast invariants", () => {
 
   it("computes explicit and shared-pool kit requirements per booking", () => {
     const items = [
-      {
-        id: 1,
-        name: "Deck A",
-        poolId: 10,
-        quantity: 1,
-        sku: "DECK-A",
-        status: "available" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 2,
-        name: "Deck B",
-        poolId: 10,
-        quantity: 1,
-        sku: "DECK-B",
-        status: "available" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 3,
+      stockDemandItem(1, { name: "Deck A", poolId: 10, sku: "DECK-A" }),
+      stockDemandItem(2, { name: "Deck B", poolId: 10, sku: "DECK-B" }),
+      stockDemandItem(3, {
         name: "Broken Deck",
         poolId: 10,
-        quantity: 1,
         sku: "DECK-X",
-        status: "maintenance" as const,
-        trackingMode: "unit" as const,
-      },
-      {
-        id: 4,
+        status: "maintenance",
+      }),
+      stockDemandItem(4, {
         name: "Shared Clamp",
-        poolId: null,
         quantity: 20,
         sku: "CLAMP",
-        status: "available" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 5,
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(5, {
         name: "Deck A Cover",
-        poolId: null,
         quantity: 5,
         sku: "COVER",
-        status: "available" as const,
-        trackingMode: "bulk" as const,
-      },
-      {
-        id: 6,
-        name: "Light A",
-        poolId: 11,
-        quantity: 1,
-        sku: "LIGHT-A",
-        status: "available" as const,
-        trackingMode: "unit" as const,
-      },
+        trackingMode: "bulk",
+      }),
+      stockDemandItem(6, { name: "Light A", poolId: 11, sku: "LIGHT-A" }),
     ];
     const itemMap = new Map(items.map((item) => [item.id, item]));
     const requirements = bookingRequirementsOf(
@@ -303,76 +253,36 @@ describe("physical supply partitioning and forecast invariants", () => {
 
   it("never double-counts a shared pool member and surfaces undated alerts in alertCount", () => {
     const forecast = computeStockForecast({
-      allocations: [
-        {
-          listingAttendeeId: 9,
-          quantity: 1,
-          status: "reserved",
-          stockItemId: 3,
-        },
-      ],
+      allocations: [stockAllocation(9, 3)],
       bookings: [
-        {
-          attendeeId: 1,
+        stockForecastBooking(1, {
           attendeeName: "Alice",
-          listingAttendeeId: 1,
-          listingId: 1,
           listingName: "Pool Hire",
-          quantity: 1,
-          refunded: false,
           window: SAT_WIN,
-        },
-        {
-          attendeeId: 2,
+        }),
+        stockForecastBooking(2, {
           attendeeName: "Bob",
-          listingAttendeeId: 2,
           listingId: 2,
           listingName: "Direct Tent",
-          quantity: 1,
-          refunded: false,
           window: SAT_WIN,
-        },
-        {
-          attendeeId: 9,
+        }),
+        stockForecastBooking(9, {
           attendeeName: "Undated Guest",
-          listingAttendeeId: 9,
           listingId: 2,
           listingName: "Direct Tent",
-          quantity: 1,
           refunded: true,
-          window: null,
-        },
+        }),
       ],
       days: [SAT],
       itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
       items: [
-        {
-          id: 1,
-          name: "Tent 1",
-          poolId: 10,
-          quantity: 1,
-          sku: "TENT-1",
-          status: "available",
-          trackingMode: "unit",
-        },
-        {
-          id: 2,
-          name: "Tent 2",
-          poolId: 10,
-          quantity: 1,
-          sku: "TENT-2",
-          status: "available",
-          trackingMode: "unit",
-        },
-        {
-          id: 3,
+        stockDemandItem(1, { name: "Tent 1", poolId: 10, sku: "TENT-1" }),
+        stockDemandItem(2, { name: "Tent 2", poolId: 10, sku: "TENT-2" }),
+        stockDemandItem(3, {
           name: "Broken Lamp",
-          poolId: null,
-          quantity: 1,
           sku: "LAMP-1",
           status: "maintenance",
-          trackingMode: "unit",
-        },
+        }),
       ],
       kitLinks: [],
       poolLinks: [{ listingId: 1, poolId: 10, quantityRequired: 1 }],

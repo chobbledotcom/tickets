@@ -8,10 +8,10 @@ import type {
   BookingPickerCandidate,
 } from "#db/stock/allocation-reads.ts";
 import type { StockPicker } from "#db/stock/picker.ts";
-import { partition } from "#fp";
+import { compact, partition } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   ALLOCATION_CREATE_STATUSES,
   isAllocationActive,
@@ -25,13 +25,20 @@ import {
   allocationActionsColumn,
   allocationStatusWord,
 } from "#templates/admin/stock/allocation-actions.tsx";
-import { TableOrEmpty } from "#templates/admin/stock/link-section.tsx";
+import {
+  defineWritableActionTable,
+  TableOrEmpty,
+} from "#templates/admin/stock/link-section.tsx";
 import {
   allocationDateText,
   itemStatusWord,
 } from "#templates/admin/stock/shared.tsx";
+import { WritableParagraphLink } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import {
+  AdminGetForm,
+  AdminPostForm,
+} from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
@@ -46,10 +53,7 @@ const activeSummaryTable = defineTable<ActiveBookingAllocation>([
     (row) => row.stockItemId,
     (row) => row.sku,
   ),
-  ...propertyColumns<
-    ActiveBookingAllocation,
-    "itemName" | "locationPath" | "quantity"
-  >([
+  ...propertyColumns([
     ["common.name", "itemName"],
     ["stock.item.location", "locationPath"],
     ["stock.item.quantity", "quantity"],
@@ -80,30 +84,25 @@ export const AttendeeStockSummaryPanel = ({
   return (
     <Panel title={t("stock.allocation.assigned_heading")}>
       {renderTable(activeSummaryTable, allocations)}
-      {!isReadOnly() ? (
-        <p>
-          <a href={adminPath("attendeeStock", { attendeeId })}>
-            {t("stock.allocation.manage_link")}
-          </a>
-        </p>
-      ) : null}
+      <WritableParagraphLink href={adminPath("attendeeStock", { attendeeId })}>
+        {t("stock.allocation.manage_link")}
+      </WritableParagraphLink>
     </Panel>
   );
 };
 
 const formatCandidateLabel = (item: BookingPickerCandidate): string => {
-  const freePart =
+  const details = compact([
+    item.locationPath,
     item.trackingMode === UNIT_TRACKING_MODE
-      ? ""
-      : ` · ${t("stock.allocation.free_qty", { count: item.freeQuantity })}`;
-  const kitPart = item.hasRequiredKit
-    ? ` · ${t("stock.allocation.has_kit")}`
-    : "";
-  const here =
+      ? null
+      : t("stock.allocation.free_qty", { count: item.freeQuantity }),
+    item.hasRequiredKit ? t("stock.allocation.has_kit") : null,
     item.onHand >= item.freeQuantity
-      ? ""
-      : ` · ${t("stock.allocation.on_hand_now", { count: item.onHand })}`;
-  return `${item.sku} — ${item.name} (${item.locationPath}${freePart}${kitPart}${here})`;
+      ? null
+      : t("stock.allocation.on_hand_now", { count: item.onHand }),
+  ]).join(" · ");
+  return `${stockItemLabel(item)} (${details})`;
 };
 
 const LogisticsStrip = ({
@@ -144,20 +143,18 @@ const LogisticsStrip = ({
   );
 };
 
-const CandidateOptGroup = ({
-  items,
-  labelKey,
-}: {
-  items: readonly BookingPickerCandidate[];
-  labelKey: string;
-}): JSX.Element | null =>
-  items.length === 0 ? null : (
-    <optgroup label={t(labelKey)}>
-      {items.map((item) => (
-        <option value={String(item.id)}>{formatCandidateLabel(item)}</option>
-      ))}
-    </optgroup>
-  );
+const candidateOptGroups = (
+  groups: readonly (readonly [string, readonly BookingPickerCandidate[]])[],
+): JSX.Element[] =>
+  groups
+    .filter(([, items]) => items.length > 0)
+    .map(([labelKey, items]) => (
+      <optgroup label={t(labelKey)}>
+        {items.map((item) => (
+          <option value={String(item.id)}>{formatCandidateLabel(item)}</option>
+        ))}
+      </optgroup>
+    ));
 
 const assignmentActions = {
   checked_out: {
@@ -194,14 +191,10 @@ const AllocateForm = ({
         {t("stock.listing_stock.item")}
         <select id={selectId} name="stockItemId" required>
           <option value="">{t("stock.listing_stock.choose_item")}</option>
-          <CandidateOptGroup
-            items={recommended}
-            labelKey="stock.allocation.recommended_group"
-          />
-          <CandidateOptGroup
-            items={others}
-            labelKey="stock.allocation.other_group"
-          />
+          {candidateOptGroups([
+            ["stock.allocation.recommended_group", recommended],
+            ["stock.allocation.other_group", others],
+          ])}
         </select>
       </label>
       <label for={qtyId}>
@@ -286,10 +279,10 @@ const BookingStockLinePanel = ({
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}
-        table={defineTable<ActiveBookingAllocation>([
-          ...activeSummaryTable.columns,
+        table={defineWritableActionTable(
+          activeSummaryTable.columns,
           allocationActionsColumn(returnTo),
-        ])}
+        )}
       />
       <AllocateForm
         action={adminPath("attendeeStockAllocate", { attendeeId })}
@@ -322,7 +315,7 @@ export const AttendeeStockPanel = ({
   return (
     <>
       <Panel title={t("stock.allocation.find_heading")}>
-        <form action={returnTo} class="inline" method="get">
+        <AdminGetForm action={returnTo} layout="inline">
           <label for="stock-sku">{t("stock.allocation.exact_sku")}</label>
           <input id="stock-sku" name="sku" type="search" value={filter.sku} />
           <button type="submit">{t("stock.filter.search")}</button>
@@ -334,7 +327,7 @@ export const AttendeeStockPanel = ({
               {t("stock.allocation.next")}
             </a>
           )}
-        </form>
+        </AdminGetForm>
         {filter.sku !== "" && !found && (
           <p role="status">{t("stock.allocation.not_found")}</p>
         )}

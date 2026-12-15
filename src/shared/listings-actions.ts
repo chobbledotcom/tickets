@@ -33,7 +33,7 @@ import {
   listingActiveAllocationsProbe,
   listingStockEditRefusalTx,
 } from "#db/stock/allocation-guards.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";

@@ -13,11 +13,8 @@ import { adminRedirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import {
-  type RefusalWords,
-  refusalVerdict,
-} from "#shared/rest/record-command.ts";
-import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import type { RefusalWords } from "#shared/rest/record-command.ts";
+import { pageRefusalResponse } from "#shared/rest/record-failure.ts";
 import { errorResult } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 
@@ -74,8 +71,9 @@ export const stockRecordRoutes = <
         true,
       );
     }
-    return pageFailureResponse(
-      refusalVerdict(spec.status.refusals, moved.error),
+    return pageRefusalResponse(
+      spec.status.refusals,
+      moved.error,
       adminPath(page, { id: row.id }),
     );
   });

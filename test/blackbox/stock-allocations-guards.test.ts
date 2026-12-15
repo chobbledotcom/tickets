@@ -11,7 +11,13 @@ import {
   savedItem,
 } from "#test/blackbox/stock/items.ts";
 import { addLocation, refusalOf } from "#test/blackbox/stock/locations.ts";
-import { addPool, hire, SAT, SUN } from "#test/blackbox/stock-allocations.ts";
+import {
+  addPool,
+  allocationConflict,
+  hire,
+  SAT,
+  SUN,
+} from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 
@@ -175,9 +181,11 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
     );
     await room.reserve(sun, unit);
     // Direct checkout while already checked_out reports item_checked_out (not item_unavailable).
-    const clash = await room.request(sat, unit, { status: "checked_out" });
-    expect(clash.status).toBe(409);
-    expect((clash.body as { code: string }).code).toBe("item_checked_out");
+    expect(
+      allocationConflict(
+        await room.request(sat, unit, { status: "checked_out" }),
+      ).code,
+    ).toBe("item_checked_out");
     // Manual check_in breaks the deadlock and restores reserved status.
     expect((await room.itemEvent(unit, "check_in")).status).toBe("reserved");
 

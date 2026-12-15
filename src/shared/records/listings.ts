@@ -14,7 +14,7 @@ import {
 } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   performListingDelete,
@@ -28,7 +28,7 @@ import {
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
-import { nextFixedDailyDuration } from "#shared/stock/allocations.ts";
+import { nextFixedDailyDuration } from "#shared/stock/listing-schedule.ts";
 import type { Listing, ListingWithCount } from "#types";
 
 type ListingRangeState = Pick<

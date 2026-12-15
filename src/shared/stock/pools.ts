@@ -10,7 +10,10 @@ import {
   isStockItemOutOfService,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
+import {
+  listingLinkRowSchema,
+  PositiveWholeNumber,
+} from "#shared/stock/primitives.ts";
 
 /** Why a stock pool save writes nothing. */
 export type StockPoolSaveFailure = "name_taken" | "notFound";
@@ -29,20 +32,18 @@ export const STOCK_POOL_FAILURE_STATUS = {
 } as const satisfies Record<StockPoolFailure, number>;
 /* jscpd:ignore-end */
 
-/** Why a stock pool listing link command writes nothing. */
-export type StockPoolListingFailure =
-  | "listing_already_attached"
-  | "listing_missing"
-  | "notFound";
-
 /* jscpd:ignore-start -- static data, not code */
 /** HTTP status for each stock pool listing link refusal. */
 export const STOCK_POOL_LISTING_FAILURE_STATUS = {
   listing_already_attached: 409,
   listing_missing: 400,
   notFound: 404,
-} as const satisfies Record<StockPoolListingFailure, number>;
+} as const;
 /* jscpd:ignore-end */
+
+/** Why a stock pool listing link command writes nothing. */
+export type StockPoolListingFailure =
+  keyof typeof STOCK_POOL_LISTING_FAILURE_STATUS;
 
 /** One stock pool row as the admin API returns it. */
 export const StockPoolRowSchema = v.object({
@@ -52,11 +53,7 @@ export const StockPoolRowSchema = v.object({
 export type StockPoolRow = v.InferOutput<typeof StockPoolRowSchema>;
 
 /** One pool-to-listing link as the admin API returns it. */
-export const StockPoolListingRowSchema = v.object({
-  listing_id: PositiveWholeNumber,
-  pool_id: PositiveWholeNumber,
-  quantity_required: PositiveWholeNumber,
-});
+export const StockPoolListingRowSchema = listingLinkRowSchema("pool_id");
 
 /** Why linking `listing` to `pool` is refused, or null when permitted. */
 export const attachPoolListingRefusalOrNull = (facts: {

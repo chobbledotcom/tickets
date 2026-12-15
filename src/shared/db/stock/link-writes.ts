@@ -2,15 +2,20 @@
 
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
-import { existsOn } from "#db/record-table.ts";
-import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
+import {
+  and,
+  type Expr,
+  equal,
+  greaterThan,
+  type Operand,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Joins, Matching, Node, Query, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { type ColumnName, deleteFrom, update } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
+import { byId, fieldById, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
@@ -22,33 +27,29 @@ import {
 import type { StatusState } from "#shared/stock/status-machine.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
-export const hasLinksFor =
-  (links: (id: number) => Query<unknown, never>) =>
-  (tx: TxScope, id: number): Promise<boolean> =>
-    existsOn(tx, links(id));
-
-/** A link that needs several units prevents a change to single-unit stock. */
-export const multiUnitLinkCheck = <
-  Row extends { quantityRequired: Expr<number> },
-  First,
->(
-  links: () => Query<Row, First>,
-  itemId: (row: Row) => Expr<number>,
-) =>
-  hasLinksFor((id) =>
-    links().where((row) =>
+/** Query link rows requiring more than 1 unit of `itemId` (concrete or correlated). */
+export const multiUnitLinkQuery =
+  <Row extends { readonly quantityRequired: Expr<number> }, First>(
+    base: Query<Row, First>,
+    itemIdOf: (row: Row) => Expr<number>,
+  ) =>
+  (itemId: Operand<number>) =>
+    base.where((row) =>
       and(
-        equal(itemId(row), id),
+        equal(itemIdOf(row), itemId),
         greaterThan(row.quantityRequired, UNIT_QUANTITY),
       ),
-    ),
-  );
+    );
 
 /** Read the stock item fields that link rules check inside a transaction. */
 export const itemSummaryQuery = (id: number) =>
   from(tables.stock_items)
     .where({ id })
     .pick("id", "name", "status", "trackingMode");
+
+/** Narrow tree columns for location filters and label sheets. */
+export const locationTreeQuery = () =>
+  from(tables.stock_locations).sortedBy("id").pick("id", "parentId", "path");
 
 /** Record an attach, update, or detach link change in the activity log. */
 export const logItemLinkActivity = (
@@ -127,18 +128,11 @@ export type LocationPathRow = { readonly id: number; readonly path: string };
 export type LinkOptionChoice = { readonly id: number; readonly name: string };
 
 /** Minimal stock item row used to build linked-item tables and dropdowns. */
-export type StockChoiceItem = StatusState<StockItemStatus> & {
-  readonly id: number;
-  readonly locationId: number;
-  readonly name: string;
-  readonly sku: string;
-};
-
-/** Index location rows by id to their slash-delimited path. */
-const locationPathsById = (
-  locations: readonly LocationPathRow[],
-): ReadonlyMap<number, string> =>
-  new Map(locations.map((location) => [location.id, location.path]));
+export type StockChoiceItem = StatusState<StockItemStatus> &
+  LinkOptionChoice & {
+    readonly locationId: number;
+    readonly sku: string;
+  };
 
 /** Displayed summary columns of one linked stock item row. */
 export type StockMemberSummary = StatusState<StockItemStatus> & {
@@ -153,8 +147,8 @@ export const stockMemberResolver = (
   items: readonly StockChoiceItem[],
   locations: readonly LocationPathRow[],
 ) => {
-  const itemById = new Map(items.map((item) => [item.id, item]));
-  const pathById = locationPathsById(locations);
+  const itemById = byId(items);
+  const pathById = fieldById("path")(locations);
   return <Link>(link: Link, itemId: number): Link & StockMemberSummary => {
     const item = requiredMapValue(itemById, itemId);
     return {

@@ -6,6 +6,7 @@
  */
 
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export type Send = (request: Request) => Promise<Response>;
 
@@ -100,6 +101,20 @@ export const formEntriesOrNull = (
 ): [string, string][] | null => {
   const form = findFormOrNull(html, action);
   return form === null ? null : inputEntries(form);
+};
+
+/** The entries for the form with `action`, throwing if the page lacks it. */
+export const formEntries = (html: string, action: string): [string, string][] =>
+  requireValue(formEntriesOrNull(html, action), `No form for ${action}.`);
+
+/** Fetch an HTML page and throw unless the site answers 200. */
+export const readPage = async (
+  client: SiteClient,
+  path: string,
+): Promise<string> => {
+  const { html, status } = await client.get(path);
+  if (status !== 200) throw new Error(`Cannot open ${path} (${status}).`);
+  return html;
 };
 
 /** The decoded CSRF token from an input on `html`, or null when absent. */

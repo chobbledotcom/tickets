@@ -12,10 +12,9 @@ import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import { EMPTY_STOCK_FILTERS, stockFilterHref } from "#shared/stock/filters.ts";
-import { defineTable } from "#shared/tables/definition.ts";
+import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   detachLinkColumn,
-  formatStockItemChoice,
   LinkSection,
   type LinkSectionLabels,
   namedLinkColumns,
@@ -26,6 +25,12 @@ import {
 } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import { propertyColumns } from "#templates/components/translated-table-column.ts";
+
+/** Pool health count columns shared by pool lists and listing Stock tabs. */
+export const POOL_HEALTH_COLUMNS = [
+  ["stock.pool.usable", "usableCount"],
+  ["stock.pool.out_of_service", "outOfServiceCount"],
+] as const;
 
 /* jscpd:ignore-start -- static data, not code */
 const LISTING_LINK_LABELS: LinkSectionLabels = {
@@ -72,7 +77,6 @@ export const linkedListingsLinkTable = <
       "listing",
       (row) => row.listingId,
       (row) => row.listingName,
-      (row) => row.quantityRequired,
     ),
     detachLinkColumn<Row>(detachAction),
   );
@@ -121,10 +125,10 @@ const linkedListingsTable = linkedListingsLinkTable<StockItemListingMember>(
   itemListingDetachAction,
 );
 
-const listingStockTable = defineTable<ListingStockMember>([
-  ...stockMemberColumns<ListingStockMember>(),
+const listingStockTable = stockLinkTable<ListingStockMember>(
+  stockMemberColumns,
   detachLinkColumn<ListingStockMember>(itemListingDetachAction, "listing"),
-]);
+);
 
 const listingPoolTable = stockLinkTable<ListingPoolMember>(
   [
@@ -133,12 +137,8 @@ const listingPoolTable = stockLinkTable<ListingPoolMember>(
       "stockPool",
       (row) => row.poolId,
       (row) => row.poolName,
-      (row) => row.quantityRequired,
     ),
-    ...propertyColumns<ListingPoolMember, "outOfServiceCount" | "usableCount">([
-      ["stock.pool.usable", "usableCount"],
-      ["stock.pool.out_of_service", "outOfServiceCount"],
-    ]),
+    ...propertyColumns(POOL_HEALTH_COLUMNS),
   ],
   detachLinkColumn<ListingPoolMember>(poolListingDetachAction, "listing"),
 );
@@ -201,10 +201,10 @@ export const ListingStockPanel = ({
     <LinkSection
       attachAction={adminPath("listingStock", { id: listingId })}
       choices={attachableItems}
-      formatChoice={formatStockItemChoice}
+      formatChoice={stockItemLabel}
       labels={LISTING_STOCK_LABELS}
       rows={linkedItems}
-      table={listingStockTable}
+      table={listingStockTable()}
     />
   </>
 );

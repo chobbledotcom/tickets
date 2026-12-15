@@ -4,7 +4,9 @@
  * missing rows in order.
  */
 
+import { zip } from "@std/collections/zip";
 import type * as v from "valibot";
+import { map } from "#fp";
 import { mapInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
@@ -44,9 +46,31 @@ export const recordLines = (noun: string, key: string): SeedLines => ({
 export type Ensured<Row extends { readonly id: number }> = {
   readonly created: boolean;
   readonly id: number;
+  readonly key: string;
   readonly line: string;
   readonly row: Row;
 };
+
+/** The report line of each ensured record. */
+export const linesOf = map((found: { readonly line: string }) => found.line);
+
+/** Read one named property from an API response envelope. */
+export const field =
+  <Key extends string>(key: Key) =>
+  <Value>(row: Readonly<Record<Key, Value>>): Value =>
+    row[key];
+
+/** Index ensured record ids by their seed keys. */
+export const ensuredIdByKey = (
+  records: readonly { readonly id: number; readonly key: string }[],
+): Map<string, number> => new Map(records.map(({ id, key }) => [key, id]));
+
+/** Pair each input spec with its matching ensured record in seed order. */
+export const pairEnsured = <Spec, Row extends { readonly id: number }>(
+  specs: readonly Spec[],
+  ensured: readonly Ensured<Row>[],
+): readonly { readonly ensured: Ensured<Row>; readonly spec: Spec }[] =>
+  zip(specs, ensured).map(([spec, found]) => ({ ensured: found, spec }));
 
 export type RecordSpec<Row extends { readonly id: number }> = {
   readonly create: () => Promise<Row>;
@@ -91,12 +115,13 @@ export const ensureRecords = async <
         return {
           created: false,
           id: existing.id,
+          key,
           line: lines.kept,
           row: existing,
         };
       }
       const row = await create();
-      return { created: true, id: row.id, line: lines.created, row };
+      return { created: true, id: row.id, key, line: lines.created, row };
     }),
   );
 };

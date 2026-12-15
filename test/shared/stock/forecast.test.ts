@@ -1,13 +1,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AllocationCoreFields } from "#shared/stock/allocations.ts";
+import type { DemandItem } from "#shared/stock/demand.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
-import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
 import { testDate } from "#test-utils/dates.ts";
-
-type ForecastInput = Parameters<typeof computeStockForecast>[0];
-type ForecastBooking = ForecastInput["bookings"][number];
-type ForecastItem = ForecastInput["items"][number];
+import {
+  type StockForecastBooking,
+  stockAllocation,
+  stockDemandItem,
+  stockForecastBooking,
+  stockKitLink,
+} from "#test-utils/stock-fixtures.ts";
 
 const today = testDate("2026-06-12");
 const sat = testDate("2026-06-13");
@@ -18,46 +21,30 @@ const booking = (
   attendeeId: number,
   attendeeName: string,
   listingAttendeeId: number,
-  overrides: Partial<ForecastBooking> = {},
-): ForecastBooking => ({
-  attendeeId,
-  attendeeName,
-  listingAttendeeId,
-  listingId: 1,
-  listingName: "Bell Tent",
-  quantity: 1,
-  refunded: false,
-  window: { endDay: sun, startDay: sat },
-  ...overrides,
-});
+  overrides?: Partial<StockForecastBooking>,
+): StockForecastBooking =>
+  stockForecastBooking(attendeeId, {
+    attendeeName,
+    listingAttendeeId,
+    listingName: "Bell Tent",
+    window: { endDay: sun, startDay: sat },
+    ...overrides,
+  });
 
 const allocation = (
   listingAttendeeId: number,
   stockItemId: number,
   status: AllocationCoreFields["status"],
   quantity = 1,
-): AllocationCoreFields => ({
-  listingAttendeeId,
-  quantity,
-  status,
-  stockItemId,
-});
+): AllocationCoreFields =>
+  stockAllocation(listingAttendeeId, stockItemId, { quantity, status });
 
 const item = (
   id: number,
   name: string,
   sku: string,
-  overrides: Partial<ForecastItem>,
-): ForecastItem => ({
-  id,
-  name,
-  poolId: null,
-  quantity: 1,
-  sku,
-  status: "available",
-  trackingMode: "unit",
-  ...overrides,
-});
+  overrides?: Partial<DemandItem>,
+): DemandItem => stockDemandItem(id, { name, sku, ...overrides });
 
 const itemLink = (
   listingId: number,

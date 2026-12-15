@@ -15,12 +15,11 @@ import type {
 } from "#shared/schema-atlas/types.ts";
 import type { KitEdge } from "#shared/stock/accessories.ts";
 import {
-  bookingWindowOf,
+  type AllocationDateRow,
+  groupAllocationsByItem,
   peakOverlappingQuantity,
-  type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
-import type { StockAllocationStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_LOCATION_RANK,
   UNIT_QUANTITY,
@@ -143,32 +142,20 @@ export const ACCESSORY_CYCLE_RULE: BoundedGraphRule<KitEdge> = {
   prefix: "stock_accessory",
 };
 
-export type ActiveUnitAllocationRow = StockBookingDates & {
-  readonly quantity: number;
-  readonly status: StockAllocationStatus;
-  readonly stockItemId: number;
-};
-
 /** Unit item ids whose active allocations overlap or exceed quantity 1. */
 export const unitAllocationOverlapRule = (
   timezone: string,
-): BoundedGraphRule<ActiveUnitAllocationRow> => ({
+): BoundedGraphRule<AllocationDateRow> => ({
   check: "allocations",
-  findAnomalies: (rows) => {
-    const byItem = Map.groupBy(rows, (row) => row.stockItemId);
-    return sortedNumbers(
-      [...byItem.entries()].flatMap(([itemId, itemRows]) => {
-        const intervals = itemRows.map((row) => ({
-          quantity: row.quantity,
-          status: row.status,
-          window: bookingWindowOf(row, timezone),
-        }));
-        return peakOverlappingQuantity(intervals, null).peak > UNIT_QUANTITY
-          ? [itemId]
-          : [];
-      }),
-    );
-  },
+  findAnomalies: (rows) =>
+    sortedNumbers(
+      [...groupAllocationsByItem(rows, timezone).entries()].flatMap(
+        ([itemId, intervals]) =>
+          peakOverlappingQuantity(intervals, null).peak > UNIT_QUANTITY
+            ? [itemId]
+            : [],
+      ),
+    ),
   key: "stock_allocation_overlap",
   prefix: "stock_item",
 });

@@ -14,7 +14,6 @@ import type {
   StockPoolRowSchema,
 } from "#shared/stock/pools.ts";
 import {
-  childWriteDocs,
   customRouteDoc,
   type DocsView,
   type EndpointDoc,
@@ -23,7 +22,7 @@ import {
   shownFor,
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
-import { WAREHOUSE_DOC_FIXTURES } from "./stock.ts";
+import { stockListingChildDocs, WAREHOUSE_DOC_FIXTURES } from "./stock.ts";
 
 const allocationPath = `/api/admin/${stockAllocationApi.path}`;
 const forecastDay = "2026-06-13";
@@ -113,28 +112,7 @@ export const stockPoolDocs = (view: DocsView): EndpointDoc[] =>
       example: POOL_EXAMPLE,
       updateBody: { name: "3m Bell Tents (Standard)" },
     }),
-    customRouteDoc(stockPoolApi.path)(
-      stockPoolApi.custom.listings,
-      "List listings linked to a stock pool",
-      { listings: [POOL_LISTING_ROW] },
-    ),
-    ...childWriteDocs([stockPoolApi, "listings"], {
-      createBody: {
-        listing_id: POOL_LISTING_ROW.listing_id,
-        quantity_required: POOL_LISTING_ROW.quantity_required,
-      },
-      created: { listing: POOL_LISTING_ROW },
-      deleteBody: {
-        confirm_identifier: "Weekend camping",
-      } satisfies DeleteBody,
-      desc: [
-        "Link a listing to a stock pool",
-        "Update the required quantity of a pool listing link",
-        "Detach a listing link from a stock pool by confirming its current name",
-      ],
-      updateBody: { quantity_required: 3 },
-      updated: { listing: { ...POOL_LISTING_ROW, quantity_required: 3 } },
-    }),
+    ...stockListingChildDocs(stockPoolApi, "stock pool", POOL_LISTING_ROW, 3),
   ]);
 
 export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {

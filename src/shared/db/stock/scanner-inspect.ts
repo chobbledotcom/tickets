@@ -14,12 +14,18 @@ import { among, and, equal, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { itemKitReads, kitMembersOf } from "#db/stock/accessories.ts";
+import {
+  assembleItemKit,
+  itemKitReads,
+  kitMembersOf,
+} from "#db/stock/accessories.ts";
 import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
+import { attributeOptionLinksQuery } from "#db/stock/attribute-snapshot.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import { withPathParts } from "#db/stock/locations.ts";
 import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
 import { capacityReads } from "#db/stock/query.ts";
-import { byId, requiredMapValue, sumOf } from "#fp";
+import { requiredMapValue, sumOf } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
 import {
@@ -27,12 +33,11 @@ import {
   locationCapacities,
   projectOnHandItems,
 } from "#shared/stock/calculators.ts";
-import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
 import {
   allowedItemEventsWithAllocations,
   itemAllocationHold,
 } from "#shared/stock/items.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import type { KitRollup } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_ON_HAND_STATUSES,
   STOCK_LOCATION_MACHINE,
@@ -131,6 +136,7 @@ const inspectStockItem = async (
     })),
   );
   const { accessories } = kitMembersOf(links, kitItems, kitLocations, id);
+  const { kitRollup } = assembleItemKit(id, kitItems, links, checkedOut);
   return {
     accessories: accessories.map((acc) =>
       pick(acc, [
@@ -155,13 +161,7 @@ const inspectStockItem = async (
     checkedOutQuantity: checkedOutQuantityOf(activeAllocRows),
     item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
     kind: "stock_item",
-    kitRollup: kitRollupFor(
-      id,
-      byId(kitItems),
-      links,
-      settingsRead.warehouseReservedReady,
-      checkedOutMapOf(checkedOut),
-    ),
+    kitRollup,
     location: requireValue(location, "Stock item has no location"),
   };
 };
@@ -187,12 +187,7 @@ const inspectStockLocation = async (
         ),
       )
       .pick(...SCANNER_ITEM_COLUMNS),
-    from(tables.attribute_option_links)
-      .where((link) =>
-        and(equal(link.entityType, "stock_location"), equal(link.entityId, id)),
-      )
-      .sortedBy("optionId")
-      .pick("optionId"),
+    attributeOptionLinksQuery("stock_location", id).pick("optionId"),
     ...capacityReads(),
   ]);
   const location = locationRows[0];
@@ -214,10 +209,8 @@ const inspectStockLocation = async (
       .map((item) => ({ ...item, locationPath: location.path })),
     kind: "stock_location",
     location: {
-      ...location,
+      ...withPathParts(location),
       attributeOptionIds: optionRows.map((row) => row.optionId),
-      code: codeOf(location.path),
-      parentPath: parentPathOf(location.path),
     },
   };
 };

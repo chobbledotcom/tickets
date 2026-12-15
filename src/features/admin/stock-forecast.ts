@@ -8,27 +8,17 @@ import {
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { htmlResponse } from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
-import {
-  paramSpec,
-  readParam,
-  SingleTextParamSchema,
-} from "#shared/param-faults.ts";
-import { errorResult } from "#shared/result.ts";
+import { authResponsePageAt } from "#routes/route-gates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { StockForecast } from "#shared/stock/forecast.ts";
-import { parseForecastRange } from "#shared/stock/forecast-wire.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import {
-  type DateString,
-  parseDateStringOrThrow,
-} from "#shared/validation/date-string.ts";
+import { parseForecastRangeParams } from "#shared/stock/forecast-wire.ts";
+import { KitQuantityOverflow } from "#shared/stock/kit-rollup.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 import {
   type StockForecastPageView,
   stockForecastPage,
 } from "#templates/admin/stock/forecast.tsx";
-
-const singleDateParam = paramSpec(SingleTextParamSchema, "");
 
 const RANGE_ERROR_KEYS = {
   invalid_date: "stock.forecast.error.invalid_date",
@@ -43,8 +33,6 @@ type ForecastRequestSuccess = {
   readonly today: DateString;
 };
 
-import { KitQuantityOverflow } from "#shared/stock/kit-rollup.ts";
-
 /** Parse the range and load the forecast. */
 export const respondStockForecast = async (
   request: Request,
@@ -56,24 +44,14 @@ export const respondStockForecast = async (
   },
 ): Promise<Response> => {
   const params = new URL(request.url).searchParams;
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
-  const fromRaw = params.get("from");
-  const toRaw = params.get("to");
-  const fromParam = readParam(params, "from", singleDateParam);
-  const toParam = readParam(params, "to", singleDateParam);
-  const range =
-    fromParam.ok && toParam.ok
-      ? parseForecastRange(fromParam.value, toParam.value, today)
-      : errorResult("invalid_date" as const);
+  const today = todayDateInTz(settingsRead.timezone);
+  const range = parseForecastRangeParams(params, today);
   if (!range.ok) {
     return handlers.onError({
       error: t(RANGE_ERROR_KEYS[range.error]),
       forecast: null,
-      from: fromRaw ?? "",
-      to: toRaw ?? "",
+      from: params.get("from") ?? "",
+      to: params.get("to") ?? "",
       today,
     });
   }
@@ -81,9 +59,6 @@ export const respondStockForecast = async (
   const forecast = await loadStockForecastData({
     ...requestRange,
     privateKey: await requireRequestPrivateKey(),
-  }).catch((error: unknown) => {
-    if (error instanceof KitQuantityOverflow) return error;
-    throw error;
   });
   if (forecast instanceof KitQuantityOverflow) {
     return handlers.onError({
@@ -97,14 +72,14 @@ export const respondStockForecast = async (
   return handlers.onOk({ ...requestRange, forecast });
 };
 
-const handleStockForecastGet = (request: Request): Promise<Response> =>
-  pageGuardAt("stockForecast")(request, (session) =>
+const handleStockForecastGet = authResponsePageAt("stockForecast")(
+  (session, request) =>
     respondStockForecast(request, {
       onError: (loaded) =>
         htmlResponse(stockForecastPage(loaded, session), 400),
       onOk: (loaded) => htmlResponse(stockForecastPage(loaded, session)),
     }),
-  );
+);
 
 export const adminHandlers = defineAdminRoutes(
   destinationRoutes({

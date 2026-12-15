@@ -12,7 +12,10 @@ import {
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
-import type { TlaFact } from "#scripts/verify-models/data.ts";
+import {
+  beforeAfterFields,
+  type TlaFact,
+} from "#scripts/verify-models/data.ts";
 import {
   addItem,
   addLocation,
@@ -34,27 +37,19 @@ import {
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
+  ...beforeAfterFields({
+    Linked: "Bool",
+    Location: "Str",
+    NewestFrom: "Str",
+    NewestFromLocation: "Str",
+    NewestKind: "Str",
+    NewestTo: "Str",
+    NewestToLocation: "Str",
+    Revision: "Int",
+    Rows: "Int",
+    Status: "Str",
+  }),
   action: "Str",
-  afterLinked: "Bool",
-  afterLocation: "Str",
-  afterNewestFrom: "Str",
-  afterNewestFromLocation: "Str",
-  afterNewestKind: "Str",
-  afterNewestTo: "Str",
-  afterNewestToLocation: "Str",
-  afterRevision: "Int",
-  afterRows: "Int",
-  afterStatus: "Str",
-  beforeLinked: "Bool",
-  beforeLocation: "Str",
-  beforeNewestFrom: "Str",
-  beforeNewestFromLocation: "Str",
-  beforeNewestKind: "Str",
-  beforeNewestTo: "Str",
-  beforeNewestToLocation: "Str",
-  beforeRevision: "Int",
-  beforeRows: "Int",
-  beforeStatus: "Str",
   outcome: "Str",
   requestRevision: "Int",
 } as const;
@@ -161,6 +156,14 @@ type Places = {
   readonly other: number;
 };
 
+const attachAccessory = (id: number, accessoryItemId: number) =>
+  attachStockItemAccessory(id, {
+    accessoryItemId,
+    packedInsideParent: false,
+    quantityRequired: 1,
+    requiredInKit: true,
+  });
+
 /** Send one command. `revision` is the revision that the page read. */
 const send = (
   action: Action,
@@ -177,12 +180,7 @@ const send = (
     case "delete":
       return deleteStockItem(id);
     case "attach":
-      return attachStockItemAccessory(id, {
-        accessoryItemId: places.accessoryId,
-        packedInsideParent: false,
-        quantityRequired: 1,
-        requiredInKit: true,
-      });
+      return attachAccessory(id, places.accessoryId);
     case "detach":
       return kitLinkOps.detach(id, places.accessoryId);
     default:
@@ -207,12 +205,7 @@ const prepare = async (at: number, kase: Case) => {
   );
   if (kase.linked === true) {
     requireSuccess(
-      await attachStockItemAccessory(id, {
-        accessoryItemId: accessory.id,
-        packedInsideParent: false,
-        quantityRequired: 1,
-        requiredInKit: true,
-      }),
+      await attachAccessory(id, accessory.id),
       `Setup link for ${sku}`,
     );
   }

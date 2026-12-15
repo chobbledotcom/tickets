@@ -1,5 +1,8 @@
 import * as v from "valibot";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import {
+  defineAdminRoutes,
+  destinationRoutes,
+} from "#routes/admin/route-tables.ts";
 
 /**
  * Delivery run sheet routes.
@@ -28,11 +31,11 @@ import {
   type ActiveBookingAllocation,
   activeAllocationsForBookingRowIds,
 } from "#db/stock/allocation-reads.ts";
-import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
+import { applyAllocationTransitionRedirect } from "#routes/admin/stock-link-actions.ts";
 import { type AuthSession, deliveryPage } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
 import { gatedPostAt } from "#routes/route-gates.ts";
@@ -48,8 +51,7 @@ import {
   type DeliveryAllocationEvent,
   DeliveryAllocationEventSchema,
 } from "#shared/stock/machines.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import {
   type DateString,
   parseDateString,
@@ -199,9 +201,7 @@ const loadLegLookups = async (
       getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
       getAllListings(),
       logisticsAgents.getAll(),
-      settingsRead.features[STOCK_SYSTEM.feature]
-        ? activeAllocationsForBookingRowIds(bookingRowIds(legs))
-        : new Map<number, readonly ActiveBookingAllocation[]>(),
+      activeAllocationsForBookingRowIds(bookingRowIds(legs)),
     ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
   const attendeeById = byId(
@@ -229,11 +229,7 @@ const buildDateNav = async (
   return { availableDates, selected, today, viewMonth };
 };
 
-const deliveryToday = () =>
-  parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+const deliveryToday = () => todayDateInTz(settingsRead.timezone);
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
@@ -312,18 +308,16 @@ const selectedDateFor = (
     ? parseDateString(form.getString("selectedDate"))
     : null;
 
+const deliveriesPath = (selectedDate: DateString | null): string => {
+  const base = adminPath("deliveries", {});
+  return selectedDate === null ? base : `${base}?date=${selectedDate}`;
+};
+
 const deliveriesRedirect = (
   ok: boolean,
   message: string,
   selectedDate: DateString | null,
-): Response => {
-  const base = adminPath("deliveries", {});
-  return redirect(
-    selectedDate === null ? base : `${base}?date=${selectedDate}`,
-    message,
-    ok,
-  );
-};
+): Response => redirect(deliveriesPath(selectedDate), message, ok);
 
 const deliveryPost = (
   route: "deliveriesMark" | "deliveriesStock",
@@ -380,48 +374,41 @@ const handleDeliveriesMark = deliveryPost(
   },
 );
 
-const STOCK_SUCCESS: Record<DeliveryAllocationEvent, string> = {
-  check_out: "deliveries.stock_checked_out",
-  return: "deliveries.stock_returned",
-};
-
 const handleDeliveriesStock = deliveryPost(
   "deliveriesStock",
-  async (session, form, selectedDate) => {
+  (session, form, selectedDate) => {
     const date = parseDateString(form.getString("date"));
     const read = readAllocationTransitionForm(form);
     if (date === null || !markDateAllowed(session, date) || !read.ok) {
-      return deliveriesRedirect(
-        false,
-        t("deliveries.invalid_request"),
-        selectedDate,
+      return Promise.resolve(
+        deliveriesRedirect(
+          false,
+          t("deliveries.invalid_request"),
+          selectedDate,
+        ),
       );
     }
     const { event, targets } = read.value;
     if (!v.is(DeliveryAllocationEventSchema, event)) {
-      return deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate);
+      return Promise.resolve(
+        deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate),
+      );
     }
-    const moved = await transitionStockAllocations({
-      deliveryScope: { date, userId: session.userId },
-      event,
-      targets,
-    });
-    if (moved.ok) {
-      return deliveriesRedirect(true, t(STOCK_SUCCESS[event]), selectedDate);
-    }
-    const { code } = moved.error;
-    return deliveriesRedirect(
-      false,
-      code === "not_yours"
-        ? t("deliveries.not_yours")
-        : stockAllocationRefusals.message(code),
-      selectedDate,
+    return applyAllocationTransitionRedirect(
+      { deliveryScope: { date, userId: session.userId }, event, targets },
+      deliveriesPath(selectedDate),
+      (code) =>
+        code === "not_yours"
+          ? t("deliveries.not_yours")
+          : stockAllocationRefusals.message(code),
     );
   },
 );
 
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/deliveries": handleDeliveriesGet,
-  "POST /admin/deliveries/mark": handleDeliveriesMark,
-  "POST /admin/deliveries/stock": handleDeliveriesStock,
-});
+export const adminHandlers = defineAdminRoutes(
+  destinationRoutes({
+    deliveries: { get: handleDeliveriesGet },
+    deliveriesMark: { post: handleDeliveriesMark },
+    deliveriesStock: { post: handleDeliveriesStock },
+  }),
+);

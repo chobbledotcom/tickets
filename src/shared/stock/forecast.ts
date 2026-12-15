@@ -2,6 +2,7 @@
 /** Stock demand per booking and resource, then per day. */
 
 import { pick } from "@std/collections/pick";
+import * as v from "valibot";
 import {
   byId,
   identity,
@@ -28,7 +29,7 @@ import {
   type DemandItem,
   parseResourceKey,
   partitionPhysicalSupply,
-  type StockResourceKey,
+  resourceKey,
   type StockResourceSummary,
 } from "#shared/stock/demand.ts";
 import {
@@ -42,10 +43,12 @@ import {
 } from "#shared/stock/pools.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-export type ForecastAlertKind =
-  | "out_of_service_assigned"
-  | "overdue_return"
-  | "refunded_with_stock";
+export const ForecastAlertKindSchema = v.picklist([
+  "out_of_service_assigned",
+  "overdue_return",
+  "refunded_with_stock",
+]);
+export type ForecastAlertKind = v.InferOutput<typeof ForecastAlertKindSchema>;
 
 /** @unread-fields external-output: serialized by wireStockForecast. */
 export type ForecastAlert = {
@@ -131,9 +134,8 @@ const supplyOf = ({ itemLinks, items, kitLinks, pools }: ForecastInput) => {
     stock: readonly DemandItem[],
   ) => {
     const { usableCount, outOfServiceCount } = poolSupplyCounts(stock);
-    const key: StockResourceKey = `${kind}:${id}`;
     return {
-      key,
+      key: resourceKey(kind, id),
       stock: {
         id,
         kind,
@@ -222,10 +224,15 @@ const bookingDemand = (
   };
 };
 
-const totalByItem = sumByKey(
-  (row: { readonly itemId: number; readonly quantity: number }) => row.itemId,
-  (row) => row.quantity,
-);
+const sumByItemField = <Key extends string>(field: Key) =>
+  sumByKey(
+    (row: Readonly<{ itemId: number } & Record<Key, number>>) => row.itemId,
+    (row) => row[field],
+  );
+
+const totalByItem = sumByItemField("quantity");
+const totalDirectCredits = sumByItemField("toDirect");
+const totalPoolCredits = sumByItemField("toPool");
 
 const heldByItem = (
   allocations: readonly AllocationCoreFields[],
@@ -236,9 +243,7 @@ const heldByItem = (
     allocations.flatMap((row) => {
       if (!matches(row)) return [];
       const item = items.get(row.stockItemId);
-      return item && isStockItemUsable(item)
-        ? [{ itemId: item.id, quantity: row.quantity }]
-        : [];
+      return item ? creditableAllocationOf(item, row.quantity) : [];
     }),
   );
 
@@ -270,11 +275,22 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     "listingAttendeeId",
     identity<ForecastBooking>,
   )(input.bookings);
-  const overdueAlerts = input.allocations.flatMap((row) => {
-    if (row.status !== "checked_out") return [];
+  const overdueBookingOf = (
+    row: AllocationCoreFields,
+  ): ForecastBooking | null => {
+    if (row.status !== "checked_out") return null;
     const booking = bookingsById.get(row.listingAttendeeId);
-    if (!booking || !isWindowOverdueOn(booking.window, input.today)) return [];
-    return [alertFor(booking, "overdue_return", items.get(row.stockItemId))];
+    return booking && isWindowOverdueOn(booking.window, input.today)
+      ? booking
+      : null;
+  };
+  const isUndatedAllocation = (row: AllocationCoreFields): boolean =>
+    bookingsById.get(row.listingAttendeeId)?.window === null;
+  const overdueAlerts = input.allocations.flatMap((row) => {
+    const booking = overdueBookingOf(row);
+    return booking
+      ? [alertFor(booking, "overdue_return", items.get(row.stockItemId))]
+      : [];
   });
   const overdueAnchorDay: DateString | null = input.days.includes(input.today)
     ? input.today
@@ -284,20 +300,11 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
   const undatedAlerts = bookings.flatMap(({ booking, read }) =>
     booking.window === null ? read().alerts : [],
   );
-  const undatedHeld = heldByItem(
-    input.allocations,
-    items,
-    (row) => bookingsById.get(row.listingAttendeeId)?.window === null,
-  );
+  const undatedHeld = heldByItem(input.allocations, items, isUndatedAllocation);
   const overdueHeld = heldByItem(
     input.allocations,
     items,
-    (row) =>
-      row.status === "checked_out" &&
-      isWindowOverdueOn(
-        bookingsById.get(row.listingAttendeeId)?.window ?? null,
-        input.today,
-      ),
+    (row) => overdueBookingOf(row) !== null,
   );
   const days = input.days.map((date): ForecastDay => {
     const active = mapNotNullish(
@@ -311,15 +318,8 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     const dayCredits: readonly CreditedItemAllocation[] = active.flatMap(
       (row) => row.creditedByItem,
     );
-    const allocatedDirectByItem = totalByItem(
-      dayCredits.map(({ itemId, toDirect }) => ({
-        itemId,
-        quantity: toDirect,
-      })),
-    );
-    const allocatedPoolByItem = totalByItem(
-      dayCredits.map(({ itemId, toPool }) => ({ itemId, quantity: toPool })),
-    );
+    const allocatedDirectByItem = totalDirectCredits(dayCredits);
+    const allocatedPoolByItem = totalPoolCredits(dayCredits);
     const unassignedDirectByItem = totalByItem(
       [...byResource.entries()].flatMap(([key, rows]) => {
         const parsed = parseResourceKey(key);
@@ -384,9 +384,8 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     shortageDays: days.filter((day) =>
       day.resources.some((resource) => resource.shortage > 0),
     ).length,
-    undatedActiveAllocations: input.allocations.filter(
-      (row) => bookingsById.get(row.listingAttendeeId)?.window === null,
-    ).length,
+    undatedActiveAllocations:
+      input.allocations.filter(isUndatedAllocation).length,
     undatedAlerts,
   };
 };

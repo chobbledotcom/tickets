@@ -7,20 +7,18 @@
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { type Condition, inQuery, notInQuery } from "#db/select/expression.ts";
+import { inQuery, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import {
+  listingChoicesQuery,
   listingLinkResource,
   stockItemsWithLocationsQuery,
+  stockPoolsWhere,
 } from "#db/stock/listing-links.ts";
-import {
-  findStockRow,
-  keyedSave,
-  writtenRowOn,
-} from "#db/stock/revision-writes.ts";
+import { findStockRow, keyedSave } from "#db/stock/revision-writes.ts";
+import { writtenRowOn } from "#db/stock/tx-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -65,18 +63,18 @@ export type StockPoolListRow = StockPool &
     readonly memberCount: number;
   };
 
-const POOL_SUPPLY_ITEMS = from(tables.stock_items).pick(
+const POOL_SUPPLY_COLUMNS = [
   "poolId",
   "quantity",
   "status",
   "trackingMode",
-);
+] as const;
 
 /** Every stock pool with live member and supply counts in one batch. */
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
   const [pools, items] = await readBatchPrimary([
     from(table).sortedBy("id").everyColumn(),
-    POOL_SUPPLY_ITEMS,
+    from(tables.stock_items).pick(...POOL_SUPPLY_COLUMNS),
   ]);
   const byPool = groupItemsByPool(items);
   return pools.map((pool) => {
@@ -88,10 +86,6 @@ export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
     };
   });
 };
-
-/** Narrow pool id + name choices for pickers and overview queries. */
-export const stockPoolChoicesQuery = () =>
-  from(table).sortedBy("id").pick("id", "name");
 
 /** One stock pool by id, or null when missing. */
 export const getStockPool = findStockRow(table);
@@ -163,9 +157,7 @@ export const stockPoolOverviewData = async (
   poolId: number,
   writable: boolean,
 ): Promise<StockPoolOverview> => {
-  const extra = writable
-    ? ([from(tables.listings).sortedBy("id").pick("id", "name")] as const)
-    : ([] as const);
+  const extra = writable ? ([listingChoicesQuery()] as const) : ([] as const);
   const [members, linkedListings, allListings] = await readBatchPrimary([
     stockItemsWithLocationsQuery(poolId),
     poolListingLinks.withNames(poolId),
@@ -181,11 +173,6 @@ export const stockPoolOverviewData = async (
     ...poolSupplyCounts(members),
   };
 };
-
-/** Query `{ id, name }` for stock pools matching a predicate, sorted by id. */
-export const stockPoolsWhere = (
-  predicate: (pool: Node<"stock_pools">) => Condition,
-) => from(table).where(predicate).sortedBy("id").pick("id", "name");
 
 /** Pool links for one listing (joined with pool name), plus attachable pools. */
 export const listingPoolReads = (listingId: number) =>
@@ -206,7 +193,7 @@ export const listingPoolReads = (listingId: number) =>
       .where((item) =>
         inQuery(item.poolId, poolListingLinks.linkedParentIds(listingId)),
       )
-      .pick("poolId", "quantity", "status", "trackingMode"),
+      .pick(...POOL_SUPPLY_COLUMNS),
   ] as const;
 
 /** Resolve live usable/out-of-service supply counts onto a listing's linked pools. */

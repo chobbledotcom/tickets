@@ -7,12 +7,15 @@ import {
   StockAllocationTransitionResponseSchema,
 } from "#shared/admin-api-stock-allocations.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   type AllocationTransitionTarget,
   type CreateStockAllocationBodySchema,
+  StockAllocationConflictSchema,
   StockAllocationKitConflictSchema,
   StockAllocationRowSchema,
 } from "#shared/stock/allocation-wire.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import type { StockAllocationEvent } from "#shared/stock/machines.ts";
 import { StockPoolRowSchema } from "#shared/stock/pools.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -30,7 +33,7 @@ import {
   addListing,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
-import { boxText } from "#test/blackbox/settings.ts";
+import { boxText, inputsNamed } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -49,6 +52,8 @@ export const POOLS_PATH = "/api/admin/stock-pools";
 export const POOLS_LIST = "/admin/stock/pools";
 export const ALLOC_PATH = "/api/admin/stock-allocations";
 export const ALLOC_TRANSITION_HTML = "/admin/stock/allocations/transition";
+export const FORECAST_API = "/api/admin/warehouse/forecast";
+export const FORECAST_PAGE = "/admin/stock/forecast";
 export const SHEET = "/admin/deliveries";
 export const SAT = "2026-12-19";
 export const SUN = "2026-12-20";
@@ -65,6 +70,29 @@ export const wireAnswer = <Schema extends v.GenericSchema>(
   expect(answer.body).toEqual(result);
   return result;
 };
+
+export const readForecast = async (api: Api, query = "") =>
+  wireAnswer(await api.get(FORECAST_API + query), StockForecastResponseSchema);
+
+export const allocationConflict = (answer: Answer) =>
+  wireAnswer(answer, StockAllocationConflictSchema, 409);
+
+export const targetPair = ({
+  id,
+  revision,
+}: AllocationTransitionTarget): string => `${id}:${revision}`;
+
+export const batchTransitionFields = (
+  event: StockAllocationEvent,
+  rows: readonly AllocationTransitionTarget[],
+  extra?: Fields,
+): Fields => ({
+  allocationId: null,
+  event,
+  revision: null,
+  target: rows.map(targetPair),
+  ...extra,
+});
 
 // Keep the public keys independent of additions to the production schemas.
 const poolRow = v.strictObject(
@@ -106,12 +134,19 @@ type Options = Omit<
   "listing_attendee_id" | "stock_item_id"
 >;
 
-export const bookingLine = (page: Page): Line => {
+export const bookingLines = (page: Page): Line[] => {
   expect(page.status).toBe(200);
-  const listingAttendeeId = Number(boxText(page.html, "listingAttendeeId"));
-  expect(listingAttendeeId).toBeGreaterThan(0);
-  return { listingAttendeeId };
+  const lines = inputsNamed(page.html, "listingAttendeeId").map((tag) => {
+    const listingAttendeeId = Number(boxText(tag, "listingAttendeeId"));
+    expect(listingAttendeeId).toBeGreaterThan(0);
+    return { listingAttendeeId };
+  });
+  expect(lines.length).toBeGreaterThan(0);
+  return lines;
 };
+
+export const bookingLine = (page: Page): Line =>
+  firstOf(bookingLines(page), "Expected booking line")[0];
 
 const orders = (api: Api, app: App, daily: SeededListing) => {
   const order = async (
@@ -221,12 +256,8 @@ export const allocations = (api: Api) => {
   };
 };
 
-export const hire = async (name: string, logistics = false) => {
-  const room = await stockRoom();
-  const { api, app } = room;
-  if (logistics)
-    await app.submit("/admin/features/logistics", { enabled: "true" });
-  const daily = await addListing(api, {
+const addDailyListing = (api: Api, name: string, logistics: boolean) =>
+  addListing(api, {
     bookable_days: VALID_DAY_NAMES,
     listing_type: "daily",
     max_attendees: 10,
@@ -236,14 +267,34 @@ export const hire = async (name: string, logistics = false) => {
     name,
     ...(logistics ? { uses_logistics: true } : {}),
   });
+
+const stockRoomOps = (
+  room: Awaited<ReturnType<typeof stockRoom>>,
+  daily: SeededListing,
+) => {
+  const { api, app } = room;
   const current = async ({ id }: Item) =>
     savedItem(await api.get(`${PATH}/${id}`));
+  const attachAccessory = (
+    parent: Item,
+    accessory: Item,
+    quantity_required = 1,
+  ) =>
+    api.post(`${PATH}/${parent.id}/accessories`, {
+      accessory_item_id: accessory.id,
+      quantity_required,
+      required_in_kit: true,
+    });
   return {
     ...room,
     ...orders(api, app, daily),
     ...allocations(api),
-    bulk: (sku: string, quantity: number) =>
-      addBulkItem(room, { quantity, sku }),
+    attachAccessory,
+    bulk: (
+      sku: string,
+      quantity: number,
+      extra?: Partial<Pick<Row, "name" | "weight_g">>,
+    ) => addBulkItem(room, { quantity, sku, ...extra }),
     current,
     daily,
     itemEvent: async (item: Item, event: Parameters<typeof moveItem>[2]) => {
@@ -257,23 +308,33 @@ export const hire = async (name: string, logistics = false) => {
       accessory: Item,
       quantity_required = 1,
     ) => {
-      const answer = await api.post(`${PATH}/${parent.id}/accessories`, {
-        accessory_item_id: accessory.id,
+      const answer = await attachAccessory(
+        parent,
+        accessory,
         quantity_required,
-        required_in_kit: true,
-      });
+      );
       expect(answer.status).toBe(201);
     },
     unit: (
       sku: string,
-      extra: Partial<Pick<Row, "name" | "pool_id" | "item_kind">> = {},
+      extra?: Partial<Pick<Row, "name" | "pool_id" | "item_kind">>,
     ) => addItem(api, itemBody(room, { sku, ...extra })),
   };
 };
 
-export const deliveryRoom = async (listing: string, van: string) => {
-  const room = await hire(listing, true);
-  const { app } = room;
+export const hire = async (name: string) => {
+  const room = await stockRoom();
+  return stockRoomOps(room, await addDailyListing(room.api, name, false));
+};
+
+export const openDeliveryBase = async (
+  app: App,
+  api: Api,
+  listing: string,
+  van: string,
+) => {
+  await app.submit("/admin/features/logistics", { enabled: "true" });
+  const daily = await addDailyListing(api, listing, true);
   const addVan = (name: string) =>
     addedThrough(app, "/admin/logistics", () =>
       app.submit("/admin/logistics", { name }),
@@ -297,11 +358,21 @@ export const deliveryRoom = async (listing: string, van: string) => {
     expect(result.status).toBe(302);
   };
   return {
-    ...room,
+    ...orders(api, app, daily),
     addVan,
     assign,
+    daily,
     driver: createApp(inProcess, session.cookie),
     vanId,
+  };
+};
+
+export const deliveryRoom = async (listing: string, van: string) => {
+  const room = await stockRoom();
+  const delivery = await openDeliveryBase(room.app, room.api, listing, van);
+  return {
+    ...stockRoomOps(room, delivery.daily),
+    ...delivery,
   };
 };
 

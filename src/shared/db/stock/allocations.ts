@@ -8,23 +8,26 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
-import { allKitLinksQuery } from "#db/stock/accessories.ts";
+import { kitDescendantLinksQuery } from "#db/stock/accessories.ts";
 import {
-  activeAllocationsForItemsOn,
   customerBookingFields,
   customerBookingRows,
   type LiveAllocationItem,
-  readAllocationItemsOn,
-  updateUnitStatusesBatchOn,
-  writtenBatchOn,
+  readAllocationLiveStateOn,
 } from "#db/stock/allocation-guards.ts";
-import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
+import {
+  commitStockItemMovementsOn,
+  firstRowOn,
+  unitStatusWrite,
+  writtenBatchOn,
+  writtenRowOn,
+} from "#db/stock/tx-writes.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { StockAllocationBlocker } from "#shared/stock/allocation-wire.ts";
 import {
+  type AllocateStockError,
   type AllocationCheckFailure,
   type AllocationCoreFields,
   allocationReplayMatches,
@@ -33,6 +36,7 @@ import {
   checkNewAllocationForItem,
   type PlannedAllocationItem,
   planAllocationItems,
+  type StockAllocationBlocker,
 } from "#shared/stock/allocations.ts";
 import {
   KitQuantityOverflow,
@@ -65,21 +69,6 @@ type AllocateStockSuccess = {
   readonly allocation: StockAllocation;
   readonly replayed: boolean;
 };
-
-export type AllocateStockError =
-  | AllocationCheckFailure
-  | { readonly code: "kit_quantity_overflow"; readonly itemId: number }
-  | {
-      readonly blockers: readonly StockAllocationBlocker[];
-      readonly code: "kit_blocked";
-    }
-  | {
-      readonly code:
-        | "booking_missing"
-        | "booking_no_quantity"
-        | "idempotency_conflict"
-        | "item_missing";
-    };
 
 // API keys cannot contain a colon. The root id keeps separate hires of
 // the same kit distinct even if the operator later changes its contents.
@@ -155,8 +144,8 @@ const accessoryBlocker = (
   failure: AllocationCheckFailure,
 ): StockAllocationBlocker => ({
   ...("available" in failure ? { available: failure.available } : {}),
-  ...("conflictDay" in failure ? { conflict_day: failure.conflictDay } : {}),
-  item_id: item.id,
+  ...("conflictDay" in failure ? { conflictDay: failure.conflictDay } : {}),
+  itemId: item.id,
   name: item.name,
   reason: failure.code,
   requested,
@@ -210,10 +199,13 @@ const validatePlannedAllocationsOn = async (
   >
 > => {
   const itemIds = planned.map((entry) => entry.itemId);
-  const itemsById = await readAllocationItemsOn(tx, itemIds);
+  const { activeByItem, itemsById } = await readAllocationLiveStateOn(
+    tx,
+    itemIds,
+    timezone,
+  );
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
-  const activeByItem = await activeAllocationsForItemsOn(tx, itemIds, timezone);
   const check = (item: LiveAllocationItem, requestedQuantity: number) =>
     checkNewAllocationForItem({
       existingActive: activeByItem.get(item.id) ?? [],
@@ -241,7 +233,7 @@ const validatePlannedAllocationsOn = async (
 
 const allocationPlanOn = async (tx: TxScope, input: AllocateStockInput) => {
   const kitLinks = input.includeKit
-    ? resultRows(await tx.execute(allKitLinksQuery()))
+    ? resultRows(await tx.execute(kitDescendantLinksQuery(input.stockItemId)))
     : [];
   return readKitQuantity(() =>
     planAllocationItems({
@@ -311,13 +303,12 @@ export const allocateStockToBooking = (
         })),
       ),
     );
-    const unitUpdates = mapNotNullish((entry: PlannedAllocationItem) => {
+    const unitWrites = mapNotNullish((entry: PlannedAllocationItem) => {
       const item = requiredMapValue(itemsById, entry.itemId);
       const nextStatus = nextStatusAfterCreate(item, input.status);
-      return nextStatus === null ? null : { item, nextStatus };
+      return nextStatus === null ? null : unitStatusWrite(item, nextStatus);
     })(planned);
-    const { movements } = await updateUnitStatusesBatchOn(tx, unitUpdates, now);
-    if (movements.length > 0) await tx.batch(movements);
+    await commitStockItemMovementsOn(tx, unitWrites, now);
     await logActivity(
       `${STOCK_ALLOCATION_ACTIVITY_NAME} '${rootItem.sku}' (${input.status}, qty ${input.quantity}) on '${booking.listingName}'`,
       booking.listingId,

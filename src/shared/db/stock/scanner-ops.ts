@@ -7,19 +7,21 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { allKitLinksQuery } from "#db/stock/accessories.ts";
-import { commitStockItemMovementOn } from "#db/stock/allocation-guards.ts";
+import { kitDescendantLinksQuery, kitIds } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
+import { stockItemsInQuery } from "#db/stock/listing-links.ts";
 import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
 import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
+import { readLocationSummaryOn } from "#db/stock/revision-writes.ts";
 import {
+  commitStockItemMovementsOn,
   firstRowOn,
-  readLocationSummaryOn,
-} from "#db/stock/revision-writes.ts";
-import { byId, mapSequential, requiredMapValue } from "#fp";
+  type GuardedStockItemWrite,
+} from "#db/stock/tx-writes.ts";
+import { byId, requiredMapValue } from "#fp";
+import { firstOf } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
@@ -105,29 +107,26 @@ const plainMoveOn = async (
     skippedAccessories: [],
   });
 
-const moveRowOn = (
-  tx: TxScope,
+const moveWrite = (
   row: Pick<StockItem, "id" | "locationId" | "revision" | "status">,
   destinationId: number,
   idempotencyKey: string | null,
-): Promise<StockItem> =>
-  commitStockItemMovementOn(
-    tx,
-    row.id,
-    { locationId: destinationId, revision: row.revision + 1 },
-    (live) =>
-      and(
-        equal(live.revision, row.revision),
-        equal(live.locationId, row.locationId),
-      ),
-    {
-      fromLocationId: row.locationId,
-      fromStatus: row.status,
-      idempotencyKey,
-      kind: "move",
-      toLocationId: destinationId,
-    },
-  );
+): GuardedStockItemWrite => ({
+  changes: { locationId: destinationId, revision: row.revision + 1 },
+  guard: (live) =>
+    and(
+      equal(live.revision, row.revision),
+      equal(live.locationId, row.locationId),
+    ),
+  id: row.id,
+  movement: {
+    fromLocationId: row.locationId,
+    fromStatus: row.status,
+    idempotencyKey,
+    kind: "move",
+    toLocationId: destinationId,
+  },
+});
 
 const replayMoveOn = async (
   tx: TxScope,
@@ -161,15 +160,16 @@ const accessoryMovePlanOn = async (
   destination: Pick<StockLocationRow, "id" | "status">,
   checkedOut: ReadonlyMap<number, number>,
 ): Promise<AccessoryMovePlan> => {
-  const [kitLinks, allItems] = await readBatchOn(tx, [
-    allKitLinksQuery(),
-    from(tables.stock_items).pick(...SCANNER_ITEM_COLUMNS),
+  const descendants = kitIds(stored.id, "accessories");
+  const [kitLinks, kitItems] = await readBatchOn(tx, [
+    kitDescendantLinksQuery(stored.id),
+    stockItemsInQuery(descendants).pick(...SCANNER_ITEM_COLUMNS),
   ]);
   return planAccessoryMoves(
     stored.id,
     stored.locationId,
     destination,
-    byId(allItems),
+    byId(kitItems),
     kitLinks,
     checkedOut,
   );
@@ -202,25 +202,18 @@ const applyPlannedMoveOn = async (
     return errorResult({ kind: "overloaded", overload });
   }
 
-  const updated = await moveRowOn(
-    tx,
-    stored,
-    destination.id,
-    command.idempotencyKey ?? null,
+  const [updated, ...movedAccessoryRows] = firstOf(
+    await commitStockItemMovementsOn(tx, [
+      moveWrite(stored, destination.id, command.idempotencyKey ?? null),
+      ...accessoryPlan.toMove.map((acc) =>
+        moveWrite(acc, destination.id, null),
+      ),
+    ]),
+    `Stock move missing updated root item ${stored.id}`,
   );
-  const movedAccessories = await mapSequential(
-    async (
-      acc: AccessoryMovePlan["toMove"][number],
-    ): Promise<MovedAccessory> => {
-      const moved = await moveRowOn(tx, acc, destination.id, null);
-      return {
-        id: moved.id,
-        name: moved.name,
-        revision: moved.revision,
-        sku: moved.sku,
-      };
-    },
-  )(accessoryPlan.toMove);
+  const movedAccessories: MovedAccessory[] = movedAccessoryRows.map(
+    ({ id, name, revision, sku }) => ({ id, name, revision, sku }),
+  );
   await logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
     updated.name,
     `moved to ${destination.path}`,

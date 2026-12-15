@@ -2,6 +2,20 @@
 
 import * as v from "valibot";
 import { requiredMapValue } from "#fp";
+import { hireUnitStatuses } from "#scripts/preview/hires.ts";
+import {
+  type Ensured,
+  ensuredIdByKey,
+  field,
+  type KeyedRow,
+  linesOf,
+  pairEnsured,
+  type RootItem,
+  type RootSeeder,
+  recordLines,
+  warehouseRecordLine,
+} from "#scripts/preview/records.ts";
+import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
@@ -10,17 +24,7 @@ import {
   PREVIEW_STOCK_LOCATIONS,
   PREVIEW_STOCK_POOL_LISTINGS,
   PREVIEW_STOCK_POOLS,
-} from "#scripts/preview/fixtures.ts";
-import { hireUnitStatuses } from "#scripts/preview/hires.ts";
-import {
-  type Ensured,
-  type KeyedRow,
-  type RootItem,
-  type RootSeeder,
-  recordLines,
-  warehouseRecordLine,
-} from "#scripts/preview/records.ts";
-import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+} from "#scripts/preview/warehouse-fixtures.ts";
 import {
   type AdminApiTransport,
   adminApiChildCall,
@@ -89,11 +93,6 @@ export const keptStatusLine = (
     ? `Warning: ${noun} ${key} is retired. Delete the record in the warehouse. The next deploy creates it again.`
     : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`;
 
-const field =
-  <Key extends string>(key: Key) =>
-  <Value>(row: Readonly<Record<Key, Value>>): Value =>
-    row[key];
-
 const matchesStatus = (
   entry: StockResource,
   key: string,
@@ -137,13 +136,10 @@ const stockKindFor =
           };
         }),
       );
-      return specs.map((item, index) => ({
-        ensured: requireValue(
-          ensured[index],
-          `Missing ensured ${noun} ${keyOf(item)}`,
-        ),
-        events: item.events,
-        key: keyOf(item),
+      return pairEnsured(specs, ensured).map(({ ensured: found, spec }) => ({
+        ensured: found,
+        events: spec.events,
+        key: found.key,
       }));
     },
     transition: (
@@ -276,14 +272,6 @@ const ensureStockLinks = async <Link>(
   return groups.flat();
 };
 
-const idByKey = (
-  records: readonly {
-    readonly ensured: { readonly id: number };
-    readonly key: string;
-  }[],
-): Map<string, number> =>
-  new Map(records.map(({ ensured, key }) => [key, ensured.id]));
-
 /** Ensure the stock-scoped preview attribute and its options exist, returning
  *  each option id keyed by text. */
 const ensureStockAttribute = async (
@@ -297,8 +285,8 @@ const ensureStockAttribute = async (
   const ensured = await seed(
     attributes,
     "name",
-    ({ attributes: rows }) => rows,
-    ({ attribute }) => attribute,
+    field("attributes"),
+    field("attribute"),
   ).one({
     body: {
       name: PREVIEW_STOCK_ATTRIBUTE.name,
@@ -377,13 +365,15 @@ export const ensureWarehouse = async ({
       lines: recordLines("Stock pool", pool.name),
     })),
   );
-  const poolIdByName = new Map(pools.map((pool) => [pool.row.name, pool.id]));
+  const poolIdByName = ensuredIdByKey(pools);
   const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,
     ({ path }) => path,
     ({ body }) => body,
   );
-  const locationIdByPath = idByKey(locations);
+  const locationIdByPath = ensuredIdByKey(
+    locations.map(({ ensured }) => ensured),
+  );
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
@@ -405,7 +395,7 @@ export const ensureWarehouse = async ({
   // A retry keeps existing statuses, so finish the moves before any link can fail.
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
-  const itemIdBySku = idByKey(items);
+  const itemIdBySku = ensuredIdByKey(items.map(({ ensured }) => ensured));
   const retiredItemIds = new Set(
     items
       .filter(({ ensured }) => ensured.row.status === "retired")
@@ -464,7 +454,7 @@ export const ensureWarehouse = async ({
     itemIdBySku,
     lines: [
       attribute.line,
-      ...pools.map((pool) => pool.line),
+      ...linesOf(pools),
       ...locationLines,
       ...itemLines,
       ...listingLinkLines,

@@ -4,8 +4,6 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
   PREVIEW_REVIEW,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
   PREVIEW_USAGE,
@@ -14,6 +12,10 @@ import {
 } from "#scripts/preview/run.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import {
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";

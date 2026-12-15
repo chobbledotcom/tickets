@@ -48,12 +48,25 @@ describeWithEnv("warehouse > on hand", { db: true }, () => {
       "<td>CBL</td>",
       "<td>2</td>",
     ]);
+    expect(
+      (await api.get(`${PATH}?location_id=${bin.id}&quantity=on_hand`)).body,
+    ).toMatchObject({
+      "stock-items": expect.arrayContaining([
+        expect.objectContaining({ quantity: 2, sku: "CBL" }),
+      ]),
+    });
+    expect((await app.get(`${LIST}/${cables.id}/edit`)).html).toContain(
+      "2 on hand. 3 checked out.",
+    );
     const second = await room.checkOut(
       await room.book("B", today()),
       cables,
       2,
     );
     await blocked(0);
+    expect((await app.get(`${LIST}/${cables.id}/edit`)).html).toContain(
+      "None of this item is on hand.",
+    );
     expect((await onHand(bin.id)).html).not.toContain("<td>CBL</td>");
     expect((await app.get(LIST)).html).toContain("<td>CBL</td>");
     const move = { location_id: other.id, revision: cables.revision };

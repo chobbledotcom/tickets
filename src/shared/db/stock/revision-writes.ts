@@ -14,7 +14,6 @@ import {
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
-  resultRows,
   type TxScope,
   useTransaction,
   withTransaction,
@@ -29,7 +28,7 @@ import {
   type Expr,
   equal,
 } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
+import { fromWhereEqual } from "#db/select/query.ts";
 import {
   type DecodedRowOf,
   type TableHandle,
@@ -38,16 +37,17 @@ import {
 } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { insertInto } from "#db/write.ts";
+import {
+  firstRowOn,
+  sameRevisionAndStatus,
+  writtenRowOn,
+} from "#db/stock/tx-writes.ts";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import { nowIso } from "#shared/now.ts";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { SavedMovement } from "#shared/stock/items.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import type {
   StatusDeleteFailure,
@@ -72,26 +72,18 @@ export const findStockRow =
   (id: number): Promise<DecodedRowOf<Name> | null> =>
     recordsOf(table).findPrimary(id);
 
-/** Optimistic SQL guard matching a stored row's current revision and status. */
-export const sameRevisionAndStatus =
-  (stored: StoredStatus<string>) =>
-  (live: {
-    readonly revision: Expr<number>;
-    readonly status: Expr<string>;
-  }): Condition =>
-    and(
-      equal(live.revision, stored.revision),
-      equal(live.status, stored.status),
-    );
+const stockLocationById = fromWhereEqual(
+  tables.stock_locations,
+  (location) => location.id,
+);
+
+/** Query a stock location's id, path, and status. */
+export const locationSummaryQuery = (locationId: number) =>
+  stockLocationById(locationId).pick("id", "path", "status");
 
 /** Read a stock location's id, path, and status inside an open transaction. */
 export const readLocationSummaryOn = (tx: TxScope, locationId: number) =>
-  firstRowOn(
-    tx,
-    from(tables.stock_locations)
-      .where({ id: locationId })
-      .pick("id", "path", "status"),
-  );
+  firstRowOn(tx, locationSummaryQuery(locationId));
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -232,16 +224,6 @@ export const revisionWrites = <
   };
 };
 
-/** The first row of a read on an open transaction, or undefined when the
- *  read has no row. A save reads its stored row with it. */
-export const firstRowOn = async <Row>(
-  tx: TxScope,
-  query: RowsStatement<Row>,
-): Promise<Row | undefined> => {
-  const [row] = resultRows(await tx.execute(query));
-  return row;
-};
-
 /** Read a stock row after the open transaction checks its revision. */
 export const readCheckedRowOn =
   <Name extends StockTableName>(table: TableHandle<Name>) =>
@@ -313,20 +295,6 @@ const onStoredStatus = <Status extends string, Value, Failure extends string>(
     return stored === undefined ? errorResult("notFound") : work(tx, stored);
   });
 
-/** The one row that a guarded write gives back. The write runs in the
- *  transaction that read the row, so a write that gives no row is a fault. */
-export const writtenRowOn = async <Row>(
-  tx: TxScope,
-  write: RowsStatement<Row>,
-  id: number,
-): Promise<Row> => {
-  const [row] = firstOf(
-    resultRows(await tx.execute(write)),
-    `Stock row ${id} left its transaction`,
-  );
-  return row;
-};
-
 /** The delete of one stock row. Only a row in a status that its machine
  *  marks as deletable goes. The SQL delete checks the status again, and a
  *  delete that removes no row throws. `rows` is `recordsOf` of the table and
@@ -366,30 +334,6 @@ type StatusCommandRow<Row> = Row & {
   attributeOptionIds: number[];
   replayed: boolean;
 };
-
-/** Build one history insert statement for a stock item write. */
-export const movementInsertStatement = (
-  item: { readonly id: number; readonly status: StockItemStatus },
-  movement: SavedMovement,
-  created = nowIso(),
-): SqlStatement =>
-  insertInto(tables.stock_movements, {
-    created,
-    fromLocationId: movement.fromLocationId,
-    fromStatus: movement.fromStatus,
-    idempotencyKey: movement.idempotencyKey ?? null,
-    kind: movement.kind,
-    stockItemId: item.id,
-    toLocationId: movement.toLocationId,
-    toStatus: item.status,
-  });
-
-/** Add one row to the history of an item, on the transaction of its write. */
-export const recordMovement = (
-  tx: TxScope,
-  item: { readonly id: number; readonly status: StockItemStatus },
-  movement: SavedMovement,
-): Promise<unknown> => tx.execute(movementInsertStatement(item, movement));
 
 /** The status command of one stock record. `replay` answers the row that an
  *  earlier command with the same replay key wrote, or null. `machine.plan`

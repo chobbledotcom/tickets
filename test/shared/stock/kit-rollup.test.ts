@@ -2,15 +2,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
 import {
+  KitQuantityOverflow,
   kitQuantitiesExceedLimit,
   kitRollupFor,
   kitsOf,
+  safeKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
 import { MAX_KIT_TOTAL_QUANTITY } from "#shared/stock/primitives.ts";
-import {
-  stockKitLink,
-  stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+import { stockKitLink, stockMeasureItem } from "#test-utils/stock-fixtures.ts";
 
 describe("stock kit rollup", () => {
   it("rolls up diamond DAG kits: sums the demand along every path, and counts reserved accessories under both settings", () => {
@@ -328,5 +327,9 @@ describe("stock kit rollup", () => {
     expect(kitQuantitiesExceedLimit(diamondOverflow, 1)).toBe(true);
 
     expect(kitQuantitiesExceedLimit([], 1)).toBe(false);
+    expect(safeKitQuantity(42, 7)).toBe(42);
+    expect(() => safeKitQuantity(Number.MAX_SAFE_INTEGER + 1, 7)).toThrow(
+      KitQuantityOverflow,
+    );
   });
 });

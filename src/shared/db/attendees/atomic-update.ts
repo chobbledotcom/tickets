@@ -7,7 +7,6 @@ import type {
 } from "#db/attendee-types.ts";
 import {
   bookingRowAbortGuard,
-  bookingRowDelete,
   inBookingSlot,
   matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
@@ -38,7 +37,7 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import {
-  clearTerminalAllocationsForBookingRow,
+  deleteBookingRowWithTerminalAllocations,
   holdsActiveAllocations,
 } from "#db/stock/allocation-guards.ts";
 import { type Changes, update } from "#db/write.ts";
@@ -311,8 +310,7 @@ const editStatements = (
     ),
     ...removed.flatMap((booking) => [
       removedRowGuard(attendeeId, booking, answers),
-      clearTerminalAllocationsForBookingRow(attendeeId, booking),
-      bookingRowDelete(attendeeId, booking),
+      ...deleteBookingRowWithTerminalAllocations(attendeeId, booking),
     ]),
   ];
   for (const group of existingAndNewLines(lines)) {

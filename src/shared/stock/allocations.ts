@@ -4,7 +4,7 @@
 
 import { sumOf } from "#fp";
 import { sortedByString } from "#fp-strings";
-import { addDays } from "#shared/dates.ts";
+import { addDays, zonedCalendarDay } from "#shared/dates.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type {
   StockItemCoreFields,
@@ -24,16 +24,38 @@ import {
   UNIT_QUANTITY,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
-import { utcToZoned } from "#shared/timezone.ts";
+import { STATUS_TRANSITION_FAILURE_STATUS } from "#shared/stock/status-machine.ts";
 import {
   type DateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import type { ListingType } from "#types";
 
 /* jscpd:ignore-start -- static data, not code */
+/** Simple stock allocation check refusal codes (no extra conflict payload). */
+export const SIMPLE_ALLOCATION_CHECK_CODES = [
+  "item_checked_out",
+  "item_unavailable",
+  "quantity_unit",
+] as const;
+
+/** Simple stock allocation create-only refusal codes (no extra payload). */
+export const SIMPLE_ALLOCATION_CREATE_CODES = [
+  "booking_missing",
+  "booking_no_quantity",
+  "idempotency_conflict",
+  "item_missing",
+] as const;
+
+/** All reasons a single required kit accessory can block a kit allocation. */
+export const ALLOCATION_BLOCKER_REASONS = [
+  "date_conflict",
+  "insufficient_quantity",
+  ...SIMPLE_ALLOCATION_CHECK_CODES,
+] as const;
+
 /** HTTP status for each stock allocation refusal. */
 export const STOCK_ALLOCATION_FAILURE_STATUS = {
+  ...STATUS_TRANSITION_FAILURE_STATUS,
   booking_missing: 400,
   booking_no_quantity: 400,
   date_conflict: 409,
@@ -45,10 +67,7 @@ export const STOCK_ALLOCATION_FAILURE_STATUS = {
   kit_blocked: 409,
   kit_quantity_overflow: 409,
   not_yours: 403,
-  notFound: 404,
   quantity_unit: 400,
-  refused: 409,
-  stale: 409,
 } as const;
 /* jscpd:ignore-end */
 
@@ -93,10 +112,7 @@ export const bookingWindowOf = (
     return { endDay, startDay };
   }
   if (input.listingDate !== "") {
-    const day = parseDateStringOrThrow(
-      utcToZoned(input.listingDate, timezone).toPlainDate().toString(),
-      "a stored listing date",
-    );
+    const day = zonedCalendarDay(input.listingDate, timezone);
     return { endDay: addDays(day, 1), startDay: day };
   }
   return null;
@@ -208,7 +224,7 @@ export const checkedOutQuantityOf = (
   )(allocations);
 
 export type AllocationCheckFailure =
-  | { readonly code: "item_checked_out" | "item_unavailable" | "quantity_unit" }
+  | { readonly code: (typeof SIMPLE_ALLOCATION_CHECK_CODES)[number] }
   | { readonly code: "date_conflict"; readonly conflictDay: DateString | null }
   | {
       readonly available: number;
@@ -216,6 +232,27 @@ export type AllocationCheckFailure =
       readonly conflictDay: DateString | null;
       readonly requested: number;
     };
+
+/** @unread-fields external-output: serialized by wireStockAllocationConflict. */
+export type StockAllocationBlocker = {
+  readonly available?: number | undefined;
+  readonly conflictDay?: DateString | null | undefined;
+  readonly itemId: number;
+  readonly name: string;
+  readonly reason: (typeof ALLOCATION_BLOCKER_REASONS)[number];
+  readonly requested: number;
+  readonly sku: string;
+};
+
+/** Full refusal union returned when creating one stock allocation fails. */
+export type AllocateStockError =
+  | AllocationCheckFailure
+  | { readonly code: "kit_quantity_overflow"; readonly itemId: number }
+  | {
+      readonly blockers: readonly StockAllocationBlocker[];
+      readonly code: "kit_blocked";
+    }
+  | { readonly code: (typeof SIMPLE_ALLOCATION_CREATE_CODES)[number] };
 
 const insufficientQuantityError = (
   item: StockItemCoreFields,
@@ -380,6 +417,21 @@ export const allocationReplayMatches = (
   stored.quantity === command.quantity &&
   stored.initialStatus === command.status;
 
+/** Active allocation row joined with its booking and listing dates. */
+export type AllocationDateRow = StockBookingDates &
+  Pick<AllocationCoreFields, "quantity" | "status" | "stockItemId">;
+
+/** Group active allocation rows with booking dates by `stockItemId` and attach
+ *  each row's effective half-open calendar window in `timezone`. */
+export const groupAllocationsByItem = <Row extends AllocationDateRow>(
+  rows: readonly Row[],
+  timezone: string,
+): ReadonlyMap<number, readonly (Row & { readonly window: BookingWindow })[]> =>
+  Map.groupBy(
+    rows.map((row) => ({ ...row, window: bookingWindowOf(row, timezone) })),
+    (row) => row.stockItemId,
+  );
+
 /** Compact comma-separated SKU list for the delivery run sheet. */
 export const formatRunSheetStockSkus = (
   items: readonly { readonly quantity: number; readonly sku: string }[],
@@ -389,66 +441,3 @@ export const formatRunSheetStockSkus = (
       quantity > UNIT_QUANTITY ? `${sku} ×${quantity}` : sku,
     )
     .join(", ");
-
-type ListingScheduleFields = {
-  readonly customisableDays: boolean;
-  readonly date: string;
-  readonly durationDays: number;
-  readonly listingType: ListingType;
-};
-
-type PartialListingScheduleFields = {
-  readonly [K in keyof ListingScheduleFields]?:
-    | ListingScheduleFields[K]
-    | undefined;
-};
-
-const listingCalendarDay = (
-  date: string,
-  timezone: string,
-): DateString | undefined =>
-  bookingWindowOf({ endAt: null, listingDate: date, startAt: null }, timezone)
-    ?.startDay;
-
-/** Next fixed daily duration when a listing edit rewrites existing dated
- *  booking ranges, or null when existing booking spans stay as stored. */
-export const nextFixedDailyDuration = (
-  stored: Pick<
-    ListingScheduleFields,
-    "customisableDays" | "durationDays" | "listingType"
-  >,
-  input: PartialListingScheduleFields,
-): number | null => {
-  const nextType = input.listingType ?? stored.listingType;
-  const nextCustomisable = input.customisableDays ?? stored.customisableDays;
-  const nextDuration = input.durationDays ?? stored.durationDays;
-  if (
-    stored.listingType !== "daily" ||
-    nextType !== "daily" ||
-    nextCustomisable
-  ) {
-    return null;
-  }
-  return stored.customisableDays || nextDuration !== stored.durationDays
-    ? nextDuration
-    : null;
-};
-
-/** Whether a listing edit changes the effective calendar days of its existing
- *  bookings (standard date day, undated switch move, or fixed daily span). */
-export const listingEditShiftsBookingDates = (
-  stored: ListingScheduleFields,
-  input: PartialListingScheduleFields,
-  movingUndated: boolean,
-  timezone: string,
-): boolean => {
-  if (movingUndated) return true;
-  if (
-    stored.listingType === "standard" &&
-    listingCalendarDay(input.date ?? stored.date, timezone) !==
-      listingCalendarDay(stored.date, timezone)
-  ) {
-    return true;
-  }
-  return nextFixedDailyDuration(stored, input) !== null;
-};

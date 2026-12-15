@@ -5,6 +5,7 @@ const model = {
   context: [
     "verification/ModelRules.tla",
     "verification/StockLinkRules.tla",
+    "scripts/verify-models/stock-booking-setup.ts",
     "scripts/verify-models/stock-fixtures.ts",
     "scripts/verify-models/stock-link-model.ts",
     "scripts/verify-models/stock-listing-facts.ts",

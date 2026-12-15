@@ -17,9 +17,11 @@ import {
   and,
   type Condition,
   type Expr,
+  equal,
   matchesNothing,
   matching,
   matchingNothing,
+  type Operand,
   type ValuesStatement,
   valued,
   whereTail,
@@ -354,6 +356,15 @@ export const from = <Name extends TableName, const Joined extends Spec = None>(
   table: TableHandle<Name>,
   spec: Joins<Name, Joined> = NO_JOINS,
 ): Query<Node<Name, Joined>, Node<Name>> => query(table, spec, bareRead(table));
+
+/** Rows of `table` where `column` equals a literal or correlated operand. */
+export const fromWhereEqual =
+  <Name extends TableName, Value extends InValue>(
+    table: TableHandle<Name>,
+    column: (row: Node<Name>) => Expr<Value>,
+  ) =>
+  (value: Operand<Value> | Expr<Value | null>): Query<Node<Name>, Node<Name>> =>
+    from(table).where((row) => equal(column(row), value));
 
 /** A join of the rows of `table` whose reference `edge` points at the parent. */
 export const via = <

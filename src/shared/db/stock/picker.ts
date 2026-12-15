@@ -13,6 +13,7 @@ import {
   itemsAtLocations,
   type StockAtLocation,
   selectItemAtLocation,
+  stockItemsInQuery,
 } from "#db/stock/listing-links.ts";
 import {
   checkedOutMapOf,
@@ -54,14 +55,11 @@ export const demandReads = (listingIds: readonly number[]) => {
     FROM stock_item_accessories AS link WHERE link.required_in_kit = 1
     AND link.parent_item_id IN (${needed})`;
   return [
-    from(tables.stock_items)
-      .where((item) => inStatement(item.id, needed))
+    stockItemsInQuery(needed)
       .sortedBy("id")
       .pick(...DEMAND_COLUMNS),
     required.everyColumn(),
-    from(tables.stock_items)
-      .where((item) => inStatement(item.id, named))
-      .pick("id", "name", "sku"),
+    stockItemsInQuery(named).pick("id", "name", "sku"),
   ] as const;
 };
 

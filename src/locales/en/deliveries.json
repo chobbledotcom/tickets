@@ -20,7 +20,5 @@
   "deliveries.not_yours": "This job is not on your run for that day. Nothing changed. Check your updated list.",
   "deliveries.invalid_request": "Invalid request",
   "deliveries.edit_template": "Edit template",
-  "deliveries.stock_label": "Stock:",
-  "deliveries.stock_checked_out": "Stock checked out.",
-  "deliveries.stock_returned": "Stock returned."
+  "deliveries.stock_label": "Stock:"
 }

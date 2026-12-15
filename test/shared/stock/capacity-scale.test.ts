@@ -11,7 +11,10 @@ import {
   projectOnHandItems,
   type StockCapacityLocation,
 } from "#shared/stock/calculators.ts";
-import { stockMeasureItem } from "#test/shared/stock/stock-measure-fixtures.ts";
+import {
+  stockCapacityLocation,
+  stockMeasureItem,
+} from "#test-utils/stock-fixtures.ts";
 
 const SITES = 10;
 const BINS_PER_SITE = 9;
@@ -21,12 +24,7 @@ describe("location capacity at scale", () => {
   it("reads the tree and the place of each item one time, and adds each bin into its site", () => {
     const reads = { locationId: 0, parentId: 0 };
     const location = (id: number, parent: number | null) => ({
-      id,
-      innerHeightMm: null,
-      innerLengthMm: null,
-      innerWidthMm: null,
-      maxVolumeCm3: null,
-      maxWeightG: null,
+      ...stockCapacityLocation(id),
       get parentId() {
         // single-assignment-ignore: counts reads of the location's parent
         reads.parentId += 1;
@@ -85,15 +83,7 @@ describe("location capacity at scale", () => {
   });
 
   it("subtracts checked-out bulk stock from on-hand occupancy and caps safe-integer overflows", () => {
-    const loc: StockCapacityLocation = {
-      id: 1,
-      innerHeightMm: null,
-      innerLengthMm: null,
-      innerWidthMm: null,
-      maxVolumeCm3: null,
-      maxWeightG: null,
-      parentId: null,
-    };
+    const loc = stockCapacityLocation(1);
     const bulkPartial = stockMeasureItem(1, {
       locationId: 1,
       quantity: 10,
@@ -152,25 +142,18 @@ describe("location capacity at scale", () => {
     expect(cap.totalQuantity).toBe(7);
     expect(cap.weightG.used).toBe(4000);
 
-    const hugeA = stockMeasureItem(10, {
-      heightMm: 1_000_000,
-      lengthMm: 1_000_000,
-      locationId: 1,
-      quantity: 1_000_000,
-      trackingMode: "bulk",
-      weightG: 100_000_000_000_000,
-      widthMm: 1_000_000,
-    });
-    const hugeB = stockMeasureItem(11, {
-      heightMm: 1_000_000,
-      lengthMm: 1_000_000,
-      locationId: 1,
-      quantity: 1_000_000,
-      trackingMode: "bulk",
-      weightG: 100_000_000_000_000,
-      widthMm: 1_000_000,
-    });
-    const capped = locationCapacities([loc], [hugeA, hugeB], []).get(1)!;
+    const huge = [10, 11].map((id) =>
+      stockMeasureItem(id, {
+        heightMm: 1_000_000,
+        lengthMm: 1_000_000,
+        locationId: 1,
+        quantity: 1_000_000,
+        trackingMode: "bulk",
+        weightG: 100_000_000_000_000,
+        widthMm: 1_000_000,
+      }),
+    );
+    const capped = locationCapacities([loc], huge, []).get(1)!;
     expect(capped.weightG.used).toBe(Number.MAX_SAFE_INTEGER);
     expect(capped.volumeCm3.used).toBe(Number.MAX_SAFE_INTEGER);
     expect(capped.footprintCm2.total).toBe(Number.MAX_SAFE_INTEGER);

@@ -80,12 +80,17 @@ export type StatusDeleteFailure = "notFound" | "not_retired";
 /** The failure codes that every status-driven stock transition answers. */
 export type StatusTransitionFailure = "notFound" | "refused" | "stale";
 
-/** The HTTP status of each failure code that every stock record shares. */
-export const SHARED_STOCK_FAILURE_STATUS = {
-  not_retired: 409,
+/** The HTTP status of each failure code that status transitions share. */
+export const STATUS_TRANSITION_FAILURE_STATUS = {
   notFound: 404,
   refused: 409,
   stale: 409,
+} as const satisfies Record<StatusTransitionFailure, number>;
+
+/** The HTTP status of each failure code that every stock record shares. */
+export const SHARED_STOCK_FAILURE_STATUS = {
+  ...STATUS_TRANSITION_FAILURE_STATUS,
+  not_retired: 409,
 } as const satisfies Record<
   StatusDeleteFailure | StatusTransitionFailure,
   number
