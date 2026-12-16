@@ -1,8 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { requireValue } from "#shared/required-value.ts";
+import {
+  addDailyRig,
+  editLineIndexFor,
+  qtyOf,
+} from "#test/blackbox/bookings/edit-lines.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import { selectedValue } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
@@ -10,21 +13,6 @@ import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
 import { SAT, SUN } from "#test/blackbox/stock/allocations/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withConcurrentAttendeeLineDrift } from "#test-utils/db-fault.ts";
-
-const editLineIndexFor = (html: string, listingId: number): string => {
-  const match = html.match(
-    new RegExp(
-      `name="lineListing(\\d+)"[^>]*value="${listingId}"|value="${listingId}"[^>]*name="lineListing(\\d+)"`,
-    ),
-  );
-  return requireValue(
-    match?.[1] ?? match?.[2],
-    `Expected lineListing input for listing ${listingId}`,
-  );
-};
-
-const qtyOf = (html: string, listingId: number): string =>
-  boxText(html, `qty${editLineIndexFor(html, listingId)}`);
 
 const submitEdits = (
   app: App,
@@ -165,22 +153,9 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
   });
 
   it("reconciles concurrent daily date shifts, additions, and removals", async () => {
-    const dailyFields = {
-      bookable_days: VALID_DAY_NAMES,
-      customisable_days: true,
-      day_prices: { 1: 0, 2: 0, 3: 0 },
-      duration_days: 3,
-      listing_type: "daily",
-      max_attendees: 20,
-      max_quantity: 10,
-      maximum_days_after: 365,
-      minimum_days_before: 0,
-    };
     const { api, app } = await openBareApiShop();
-    const makeDaily = (name: string) =>
-      addListing(api, { ...dailyFields, name });
-    const d1 = await makeDaily("Daily Rig 1");
-    const d2 = await makeDaily("Daily Rig 2");
+    const d1 = await addDailyRig(api, "Daily Rig 1");
+    const d2 = await addDailyRig(api, "Daily Rig 2");
     const s1 = await addListing(api, {
       max_attendees: 20,
       max_quantity: 10,
