@@ -197,8 +197,8 @@ describe("SMS gateway form", () => {
   it("requires a long enough passphrase for a new encryption key", () => {
     expectIncludesAll(smsGateway(), [
       "End-to-end key (passphrase)",
-      `<input autocomplete="off" minlength="${SMS_PASSPHRASE_MIN_LENGTH}" maxlength="${MAX_INPUT_LENGTH}" name="smsGatewayPassphrase" placeholder="At least 12 characters" type="password">`,
-      '<small class="prose">This passphrase is the <strong>only</strong> thing',
+      `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" minlength="${SMS_PASSPHRASE_MIN_LENGTH}" name="smsGatewayPassphrase" placeholder="At least 12 characters" type="password">`,
+      "<small>This passphrase is the <strong>only</strong> thing",
     ]);
   });
 
@@ -210,7 +210,7 @@ describe("SMS gateway form", () => {
     });
 
     expectIncludesAll(html, [
-      `<input autocomplete="off" minlength="${SMS_PASSPHRASE_MIN_LENGTH}" maxlength="${MAX_INPUT_LENGTH}" name="smsGatewayPassphrase" placeholder="At least 12 characters" type="password" value="${MASK_SENTINEL}">`,
+      `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" minlength="${SMS_PASSPHRASE_MIN_LENGTH}" name="smsGatewayPassphrase" placeholder="At least 12 characters" type="password" value="${MASK_SENTINEL}">`,
       `maxlength="${MAX_INPUT_LENGTH}" name="smsGatewayPassword" placeholder="Cloud password from the SMS Gateway app" type="password" value="${MASK_SENTINEL}"`,
       `maxlength="${MAX_INPUT_LENGTH}" name="smsGatewayWebhookSecret" placeholder="For delivery reports + replies" type="password" value="${MASK_SENTINEL}"`,
       "Phone app password",

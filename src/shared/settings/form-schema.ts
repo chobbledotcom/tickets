@@ -19,7 +19,6 @@ export type FormCopyBase = {
 };
 
 export type SingleFormCopy = FormCopyBase & {
-  labelHint?: "formatting";
   submitLabelKey?: string;
   /** Small note under the field: a catalog key, or text built at render time. */
   footerKey?: string;
@@ -41,15 +40,11 @@ export type SingleSettingsFormConfig = SettingsFormIdentity<SingleFormCopy> & {
   field: () => Field;
 };
 
-/** Extra page-state and layout hints a multi-field settings entry can attach
- *  to a `#shared/forms` field. */
+/** Extra page-state metadata a multi-field settings entry can attach to a
+ *  `#shared/forms` field. */
 export type SettingsFieldExtras = {
   /** Page-state flag saying whether a stored secret is configured. */
   configuredStateField?: string;
-  /** Trusted catalog help shown directly inside the label, under the input. */
-  helpHtml?: string;
-  /** Render the label before a select and point it at the select by id. */
-  labelFor?: true;
 };
 
 export type SettingsField = Field & SettingsFieldExtras;
