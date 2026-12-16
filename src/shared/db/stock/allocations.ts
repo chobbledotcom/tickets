@@ -237,21 +237,24 @@ const insertPlannedAllocationsOn = async (
     planned,
     "The allocation plan has no root",
   );
-  const insertEntriesOn = (
+  const insertEntriesOn = async (
     entries: readonly PlannedAllocationItem[],
     keyOf: (entry: PlannedAllocationItem, index: number) => string | null,
   ) =>
-    Promise.all(
-      entries.map(async (entry, index) => ({
-        id: entry.itemId,
-        statement: await allocationInsertStatement(
-          entry,
-          input,
-          now,
-          keyOf(entry, index),
-        ),
-      })),
-    ).then((batch) => writtenBatchOn(tx, batch));
+    writtenBatchOn(
+      tx,
+      await Promise.all(
+        entries.map(async (entry, index) => ({
+          id: entry.itemId,
+          statement: await allocationInsertStatement(
+            entry,
+            input,
+            now,
+            keyOf(entry, index),
+          ),
+        })),
+      ),
+    );
   if (keys !== null && accessories.length > 0) {
     const savedRoot = await writtenRowOn(
       tx,

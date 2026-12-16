@@ -102,10 +102,13 @@ const loadOtherAttendees = async (
     await getOverlappingBookings(entity.attendee.id, start, end)
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];
+  const loadNames = async () =>
+    getAttendeeNamesByIds(
+      unique(rows.map((row) => row.attendee_id)),
+      await requireRequestPrivateKey(),
+    );
   const [names, namesByListing] = await Promise.all([
-    requireRequestPrivateKey().then((key) =>
-      getAttendeeNamesByIds(unique(rows.map((row) => row.attendee_id)), key),
-    ),
+    loadNames(),
     listingNamesByIds(unique(rows.map((row) => row.listing_id))),
   ]);
   return rows.map((row: OverlappingBooking) => ({

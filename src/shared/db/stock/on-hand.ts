@@ -41,7 +41,7 @@ export const checkedOutQuantitiesQuery = (
   from(tables.stock_allocations)
     .where((alloc) => [
       activeAllocation(alloc),
-      // Literal alongside `activeAllocation` lets SQLite use `idx_stock_allocations_active`.
+      // Literal with `activeAllocation` matches `idx_stock_allocations_active`.
       equal(alloc.status, literal("checked_out")),
     ])
     .where((row) =>
