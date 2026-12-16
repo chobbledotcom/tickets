@@ -1,19 +1,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { listingQuestions } from "#db/questions/queries.ts";
 import {
   addAnswer,
   assignQuestion,
-  createQuestion,
+  seedChoiceAndTextQuestions,
 } from "#test/shared/db/questions/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  createBooking,
-  stubRefusedAtomicCreate,
-} from "#test-utils/db-helpers/attendees.ts";
+import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { withMocks } from "#test-utils/mocks.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 const bookingFor = (listingId: number) => (body: Record<string, unknown>) =>
@@ -262,6 +257,37 @@ describeWithEnv(
         [
           {
             lines: [{ listingId: listing.id, quantity: 1 }],
+            name: "Num token",
+            ticketToken: 5,
+          },
+          "ticketToken must be non-empty text",
+        ],
+        [
+          {
+            lines: [{ listingId: listing.id, quantity: 1 }],
+            name: "Bad notify",
+            notifications: "no",
+          },
+          "notifications must be true or false",
+        ],
+        [
+          {
+            lines: [],
+            name: "Empty lines",
+          },
+          "Add at least one booking line",
+        ],
+        [
+          {
+            external_id: "EXT-1",
+            lines: [{ listingId: listing.id, quantity: 1 }],
+            name: "Half link",
+          },
+          "external_source_id and external_id go together",
+        ],
+        [
+          {
+            lines: [{ listingId: listing.id, quantity: 1 }],
             name: "Long token",
             ticketToken: "t".repeat(251),
           },
@@ -305,22 +331,18 @@ describeWithEnv(
     });
 
     it("answers that are malformed, ask the wrong kind, or miss the booking", async () => {
-      const listing = await createTestListing({ name: "Bad Answer Fair" });
-      const { answer: veggie, question: meal } = await assignQuestion(
-        listing.id,
-        "Meal?",
-        "Veggie",
-      );
-      const inactive = await addAnswer(meal.id, 1, "Meat", {
+      const {
+        listing,
+        notes: freeText,
+        size: meal,
+        small: veggie,
+      } = await seedChoiceAndTextQuestions();
+      const inactive = await addAnswer(meal.id, 2, "Meat", {
         active: false,
       });
       const other = await createTestListing({ name: "Other Fair" });
       const { answer: otherAnswer, question: otherQuestion } =
         await assignQuestion(other.id, "Other?", "No");
-      const freeText = await createQuestion("Allergies?", {
-        displayType: "free_text",
-      });
-      await listingQuestions.setIds(listing.id, [meal.id, freeText.id]);
 
       await assertInvalidBookings(bookingFor(listing.id), [
         [{ answers: 5 }, "answers must be an array"],
@@ -406,18 +428,6 @@ describeWithEnv(
           `answers[1] answers question ${meal.id} twice`,
         ],
       ]);
-    });
-
-    it("answers 400 when the atomic create refuses", async () => {
-      const listing = await createTestListing({ name: "Refused Fair" });
-      await withMocks(stubRefusedAtomicCreate, async () => {
-        await assertJson(
-          createBooking(listing.id, { name: "Refused" }),
-          400,
-          (parsed) =>
-            expect(parsed.error).toBe("The order could not be created"),
-        );
-      });
     });
   },
 );

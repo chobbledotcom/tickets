@@ -1,20 +1,17 @@
-import { logActivity } from "#db/activity-log.ts";
 import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
-import { attendeesApi } from "#db/attendees/api.ts";
 import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
-import { creationWorkInOrder } from "#db/attendees/create-batch.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
-import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { t } from "#i18n";
+import { saveAttendeeCreate } from "#routes/admin/attendee-create-save.ts";
 import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
 import {
   ATTENDEE_FORM_ID,
@@ -24,20 +21,10 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { attendeeTaxSavedMessage } from "#routes/admin/attendee-tax.ts";
-import {
-  adminLineSend,
-  anyNoQuantityLineMatches,
-  emailPendingForAdminLines,
-} from "#routes/admin/attendees-route-helpers.ts";
+import { anyNoQuantityLineMatches } from "#routes/admin/attendees-route-helpers.ts";
 import { redirect } from "#routes/response.ts";
-import { createdBookingEntries } from "#shared/booking-lines.ts";
-import {
-  apiCreateLedgerPoster,
-  NO_RECEIPTS,
-} from "#shared/checkout-complete.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { NO_RECEIPTS } from "#shared/checkout-complete.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
-import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
 /** Outcome of an atomic create/edit attempt. */
@@ -79,73 +66,64 @@ const applyLogisticsPlan = (
     ? setLogisticsAssignments(attendeeId, plan.split, plan.perListing)
     : Promise.resolve();
 
-export const applyCreate = async (
-  parsed: ParsedAttendeeForm,
-  logisticsPlan: LogisticsPlan,
-  listingsById: Map<number, ListingWithCount>,
-): Promise<SaveOutcome> => {
-  const input = toCreateInput(parsed);
-  const [firstBooking] = input.bookings;
-  if (firstBooking === undefined) {
-    return { ok: false, saveError: t("attendee_form.error_no_lines") };
-  }
-  // Admin manual add can deliberately overbook (a warning shows, the system
-  // does not block). The poster records the sale legs at the lines' prices in
-  // the same create transaction, so the attendee owes the tax-inclusive total.
-  // Money received later goes through the Ledger tab.
-  const order = toLedgerOrder(parsed);
-  // The form takes no answers, but the record keeps the questions asked.
-  const answerWork = await answersCreationWork(
-    null,
-    input.bookings.map(({ listingId }) => listingId),
-  );
-  const createResult = await attendeesApi.createAttendeeAtomic(
-    {
-      ...input,
-      allowOverbook: true,
-      emailPending: emailPendingForAdminLines(parsed.lines.map(adminLineSend)),
-      remainingBalance: order.tax.total,
-      source: "admin",
-    },
-    creationWorkInOrder(apiCreateLedgerPoster(order, NO_RECEIPTS), answerWork),
-  );
-  if (!createResult.success) {
-    return { ok: false, saveError: t("attendee_form.error_capacity") };
-  }
-  const { attendees } = createResult;
-  const firstListingId = firstBooking.listingId;
-  const newId = requireValue(
-    attendees[0],
-    "Attendee create returned no rows",
-  ).id;
-  await applyLogisticsPlan(newId, logisticsPlan);
-  // An online booking tells the listings' webhooks, and so does a manual add.
-  // Webhooks only: the buyer email waits for the "Re-send notification"
-  // action, which sends the webhooks again too. The activity line below
-  // stays the only create line.
-  queueManualAddWebhooks(createdBookingEntries(attendees, listingsById));
-  await logActivity(
-    `Customer '${parsed.name}' added manually`,
-    firstListingId,
-    newId,
-  );
-  return {
-    ok: true,
-    response: savedRedirect(
-      newId,
-      parsed.returnUrl,
-      t("attendee_form.saved_added", { value: parsed.name }),
-    ),
-  };
-};
-
-const EDIT_SAVE_ERRORS = {
+const SAVE_ERRORS = {
   answers_held: "attendee_form.error_answers_held",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
   subscription_live: "error.subscription_live",
   tax_changed: "attendee_form.tax_changed",
 } as const;
+
+type SaveErrorKey = keyof typeof SAVE_ERRORS;
+
+/** Translate a create or edit outcome into its form response, persisting the
+ *  logistics plan on success. */
+const finishFormSave = async <Saved extends Record<string, unknown>>(
+  outcome: ({ ok: true } & Saved) | { ok: false; reason: SaveErrorKey },
+  logisticsPlan: LogisticsPlan,
+  returnUrl: string,
+  describe: (saved: Saved) => { attendeeId: number; message: string },
+): Promise<SaveOutcome> => {
+  if (!outcome.ok) {
+    return { ok: false, saveError: t(SAVE_ERRORS[outcome.reason]) };
+  }
+  const { attendeeId, message } = describe(outcome);
+  await applyLogisticsPlan(attendeeId, logisticsPlan);
+  return {
+    ok: true,
+    response: savedRedirect(attendeeId, returnUrl, message),
+  };
+};
+
+export const applyCreate = async (
+  parsed: ParsedAttendeeForm,
+  logisticsPlan: LogisticsPlan,
+  listingsById: Map<number, ListingWithCount>,
+): Promise<SaveOutcome> => {
+  const input = toCreateInput(parsed);
+  // The form takes no answers, and the Ledger tab records later payments.
+  // Create records only the sale legs and the questions asked.
+  return finishFormSave(
+    await saveAttendeeCreate({
+      activity: `Customer '${parsed.name}' added manually`,
+      answers: null,
+      bookings: input.bookings,
+      contact: input,
+      extraWork: [],
+      listingsById,
+      notifications: true,
+      order: toLedgerOrder(parsed),
+      receipts: NO_RECEIPTS,
+      statusId: input.statusId,
+    }),
+    logisticsPlan,
+    parsed.returnUrl,
+    ({ attendee }) => ({
+      attendeeId: attendee.id,
+      message: t("attendee_form.saved_added", { value: parsed.name }),
+    }),
+  );
+};
 
 export const applyEdit = async (
   attendeeId: number,
@@ -177,31 +155,27 @@ export const applyEdit = async (
     return { ok: false, saveError: t("attendee_form.error_paid_no_qty") };
   }
 
-  const outcome = await saveAttendeeEdit({
-    activity: `Customer '${parsed.name}' updated`,
-    answers,
-    attendee,
-    contact: parsed,
-    desired,
-    existingByKey,
-    extraWork: [],
-    removedLineAnswers,
-    statusId: parsed.statusId,
-    taxPlan,
-  });
-  if (!outcome.ok) {
-    return { ok: false, saveError: t(EDIT_SAVE_ERRORS[outcome.reason]) };
-  }
-  await applyLogisticsPlan(attendeeId, logisticsPlan);
-  return {
-    ok: true,
-    response: savedRedirect(
+  return finishFormSave(
+    await saveAttendeeEdit({
+      activity: `Customer '${parsed.name}' updated`,
+      answers,
+      attendee,
+      contact: parsed,
+      desired,
+      existingByKey,
+      extraWork: [],
+      removedLineAnswers,
+      statusId: parsed.statusId,
+      taxPlan,
+    }),
+    logisticsPlan,
+    parsed.returnUrl,
+    ({ hasRealLine }) => ({
       attendeeId,
-      parsed.returnUrl,
-      attendeeTaxSavedMessage(parsed.name, {
+      message: attendeeTaxSavedMessage(parsed.name, {
         ...taxPlan.preview,
-        afterBalance: outcome.hasRealLine ? taxPlan.preview.afterBalance : 0,
+        afterBalance: hasRealLine ? taxPlan.preview.afterBalance : 0,
       }),
-    ),
-  };
+    }),
+  );
 };

@@ -9,44 +9,26 @@
  * external id makes a retried create a no-op.
  */
 
-import { logActivity } from "#db/activity-log.ts";
-import type { CreateAttendeeResult } from "#db/attendee-types.ts";
-import { attendeesApi } from "#db/attendees/api.ts";
-import {
-  type AttendeeCreationWork,
-  creationWorkInOrder,
-} from "#db/attendees/create-batch.ts";
+import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
-import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
-import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#shared/attendees/notification-flags.ts";
-import { createdBookingEntries } from "#shared/booking-lines.ts";
-import {
-  apiCreateLedgerPoster,
   type CreateAdjustment,
-  remainingBalanceOf,
   taxableChargeAmounts,
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee } from "#types";
 import {
   type ApiExternalLink,
@@ -54,11 +36,11 @@ import {
 } from "./api-attendees-external.ts";
 import {
   type ApiLine,
-  lineListingIds,
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
 import { logLinkActivity } from "./api-external-sources.ts";
+import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
 /** One attendee booking row as the admin API answers with it: the decrypted
  * roster row minus the sealed PII blob and its blind index. Storage details go
@@ -77,17 +59,6 @@ export const toApiAttendee = ({
   ...attendee
 }: Attendee): Record<string, unknown> =>
   withoutHiddenKeys(ATTENDEE_FEATURE_KEYS, attendee);
-
-/** The owed-email flag a hand-added attendee starts with. It goes up (orange)
- * when a booked line's listing collects an email, because the API create
- * never sends the email itself. Every API line is a booked line. */
-const emailPendingFor = (lines: ApiLine[]): PendingNotificationFlag =>
-  emailPendingForAdminLines(
-    lines.map((line) => ({
-      fields: line.listing.fields,
-      isBooked: true,
-    })),
-  );
 
 /** The gross ledger order for an API-created booking. Every line is at the
  *  listing's list price unless the caller agreed a per-unit price for it. It
@@ -141,52 +112,16 @@ const retriedAttendeeResponse = async ({
 };
 
 /** The link write for one created attendee. It rides the create transaction,
- *  so a failing link rolls the booking back. A body with no external source
- *  adds no work. */
+ *  so a failing link rolls the booking back. */
 const linkCreationWork =
-  (externalLink: ApiExternalLink | undefined): AttendeeCreationWork =>
-  async (tx, attendeeId) => {
-    if (externalLink === undefined) return;
-    await linkNewAttendee(
+  (externalLink: ApiExternalLink): AttendeeCreationWork =>
+  (tx, attendeeId) =>
+    linkNewAttendee(
       tx,
       externalLink.source.id,
       externalLink.externalId,
       attendeeId,
     );
-  };
-
-/** Attempt the atomic create, answering with the winning attendee on a retry race. */
-const createOrRetry = async (
-  parsed: ParsedApiCreate,
-  remainingBalance: number,
-  creationWork: AttendeeCreationWork,
-): Promise<CreateAttendeeResult | Response> => {
-  const { bookings, created, lines, notifications, statusId, ticketToken } =
-    parsed;
-  try {
-    return await attendeesApi.createAttendeeAtomic(
-      {
-        ...pickContactInfo(parsed),
-        allowOverbook: true,
-        bookings,
-        emailPending: notifications
-          ? emailPendingFor(lines)
-          : PENDING_NOTIFICATION.none,
-        orderParentsAnnotated: true,
-        remainingBalance,
-        source: "admin",
-        statusId,
-        ...(ticketToken === undefined ? {} : { ticketToken }),
-        ...(created === undefined ? {} : { created }),
-      },
-      creationWork,
-    );
-  } catch (error) {
-    const retried = await retriedAttendeeResponse(parsed);
-    if (retried !== null) return retried;
-    throw error;
-  }
-};
 
 /** Run the atomic create for a validated body and answer with the attendee.
  *  A concurrent create under the same caller token or external id can win
@@ -194,53 +129,44 @@ const createOrRetry = async (
  *  guarded link insert then refuses the loser, whose idempotent answer is the
  *  booking the winner stored. Any other failure is re-raised. */
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
-  const { adjustments, externalLink, lines, notifications, payments } = parsed;
-  const order = toLedgerOrder(lines, adjustments);
-  const receipts = { adjustments, payments };
-  // Admin manual add can deliberately overbook (a warning shows, the system
-  // does not block). The poster records the sale and VAT legs at the lines'
-  // prices plus the payment and adjustment legs in the same create
-  // transaction. The input carries the projected net as remainingBalance, so
-  // the attendee owes the lines and charges minus what was paid or written
-  // off. The net includes the tax, because the sale total is tax-inclusive.
-  // The order total already holds the taxable adjustments and their tax.
-  const remainingBalance = remainingBalanceOf(order, receipts);
-  // The answers are encrypted and blind-indexed before the transaction opens.
-  // The write itself rides the create work below. An answerless body prepares
-  // no save but still records the questions the booking was asked.
-  const answerWork = await answersCreationWork(
-    parsed.answers,
-    lineListingIds(lines),
+  const {
+    adjustments,
+    answers,
+    bookings,
+    created,
+    externalLink,
+    lines,
+    notifications,
+    payments,
+    statusId,
+    ticketToken,
+  } = parsed;
+  const outcome = await saveAttendeeCreate(
+    {
+      activity: `Customer '${parsed.name}' added via API`,
+      answers,
+      bookings,
+      contact: parsed,
+      extraWork:
+        externalLink === undefined ? [] : [linkCreationWork(externalLink)],
+      listingsById: byId(lines.map((line) => line.listing)),
+      notifications,
+      options: {
+        orderParentsAnnotated: true,
+        ...(created === undefined ? {} : { created }),
+        ...(ticketToken === undefined ? {} : { ticketToken }),
+      },
+      order: toLedgerOrder(lines, adjustments),
+      receipts: { adjustments, payments },
+      statusId,
+    },
+    () => retriedAttendeeResponse(parsed),
   );
-  const creationWork = creationWorkInOrder(
-    linkCreationWork(externalLink),
-    apiCreateLedgerPoster(order, receipts),
-    answerWork,
-  );
-  const result = await createOrRetry(parsed, remainingBalance, creationWork);
-  if (result instanceof Response) return result;
-  if (!result.success) {
-    return apiErrorResponse("The order could not be created");
+  if (!outcome.ok) {
+    return outcome.reason === "recovered"
+      ? outcome.recovered
+      : apiErrorResponse("The order could not be created");
   }
-  const attendee = requireValue(
-    result.attendees[0],
-    "Attendee create returned no rows",
-  );
-  const listingsById = byId(lines.map((line) => line.listing));
-  // Notification behaviour matches a manual admin add: the buyer email waits
-  // for the admin page's Re-send action, and the listings' webhooks fire. An
-  // imported booking (notifications: false) sends no webhook and owes no
-  // email, so neither flag is left up.
-  if (notifications) {
-    queueManualAddWebhooks(
-      createdBookingEntries(result.attendees, listingsById),
-    );
-  }
-  await logActivity(
-    `Customer '${parsed.name}' added via API`,
-    requireValue(lines[0], "API booking has no lines").listing.id,
-    attendee.id,
-  );
   if (externalLink !== undefined) {
     await logLinkActivity(
       "added to",
@@ -248,7 +174,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
       externalLink.source,
     );
   }
-  return jsonResponse({ attendee: toApiAttendee(attendee) }, 201);
+  return jsonResponse({ attendee: toApiAttendee(outcome.attendee) }, 201);
 };
 
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
@@ -266,6 +192,6 @@ export const handleCreateAttendee: RouteHandlerFn = (request) =>
       // exists under it, so nothing is written. The existing attendee is
       // returned.
       const retried = await retriedAttendeeResponse(parsedValue);
-      return retried ?? createFromParsed(parsedValue);
+      return retried !== null ? retried : createFromParsed(parsedValue);
     }),
   );
