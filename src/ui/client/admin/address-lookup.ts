@@ -14,20 +14,28 @@
  * can type or correct the address at any point.
  */
 
-// Type-only: erased at bundle time, so the server module never ships to the
-// browser — the client just shares the endpoint's AddressMatch shape.
-import type { AddressMatch } from "#shared/address-lookup/types.ts";
-import { setButtonBusy } from "#src/ui/client/dom.ts";
+import * as v from "valibot";
+import {
+  type AddressMatch,
+  AddressMatchSchema,
+} from "#shared/address-lookup/types.ts";
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
+import {
+  createElement,
+  setButtonBusy,
+  setValueAndNotify,
+} from "#src/ui/client/dom.ts";
 import { renderAddressDiff } from "./address-diff.ts";
 import { findPinInputs } from "./pin-inputs.ts";
 
 const ENDPOINT = "/address-lookup";
 
-type LookupResponse = {
-  addresses?: string[];
-  matches?: AddressMatch[];
-  error?: string;
-};
+const LookupResponseSchema = v.object({
+  addresses: v.optional(v.array(v.string())),
+  error: v.optional(v.string()),
+  matches: v.optional(v.array(AddressMatchSchema)),
+});
 
 type PanelParts = {
   panel: HTMLElement;
@@ -38,7 +46,7 @@ type PanelParts = {
   status: HTMLElement;
   textarea: HTMLTextAreaElement;
   /** Each shown line's coordinates, remembered from the last search. */
-  coordsByLine: Map<string, AddressMatch>;
+  coordsByLine: StateCell<ReadonlyMap<string, AddressMatch>>;
 };
 
 /** Show a status message under the search box ("" hides it). */
@@ -52,19 +60,15 @@ const panelText = (panel: HTMLElement, key: string): string =>
   panel.dataset[key] ?? "";
 
 /** Build one <option> (textContent assignment keeps the line inert). */
-const addressOption = (line: string): HTMLOptionElement => {
-  const option = document.createElement("option") as HTMLOptionElement;
-  option.value = line;
-  option.textContent = line;
-  return option;
-};
+const addressOption = (line: string): HTMLOptionElement =>
+  createElement("option", { textContent: line, value: line });
 
 /** The disabled "Select an address…" placeholder heading the options. */
-const placeholderOption = (panel: HTMLElement): HTMLOptionElement => {
-  const option = addressOption(panelText(panel, "placeholder"));
-  option.value = "";
-  return option;
-};
+const placeholderOption = (panel: HTMLElement): HTMLOptionElement =>
+  createElement("option", {
+    textContent: panelText(panel, "placeholder"),
+    value: "",
+  });
 
 /** Render a completed search: options into the select, or a "none found"
  *  status when the provider had no addresses for the search. */
@@ -74,10 +78,9 @@ const showResults = (
   matches: AddressMatch[] | undefined,
 ): void => {
   const { panel, resultsLabel, select, status } = parts;
-  parts.coordsByLine.clear();
-  for (const match of matches ?? []) {
-    parts.coordsByLine.set(match.line, match);
-  }
+  parts.coordsByLine.write(
+    new Map((matches ?? []).map((match) => [match.line, match])),
+  );
   if (addresses.length === 0) {
     setStatus(status, panelText(panel, "noResults"));
     return;
@@ -103,9 +106,9 @@ const search = async (parts: PanelParts): Promise<void> => {
       `${ENDPOINT}?search=${encodeURIComponent(query)}`,
       { credentials: "same-origin" },
     );
-    const data = (await response.json()) as LookupResponse;
-    if (!response.ok || !data.addresses) {
-      setStatus(status, data.error || panelText(panel, "error"));
+    const data = parseOrNull(LookupResponseSchema, await response.json());
+    if (!response.ok || !data?.addresses) {
+      setStatus(status, data?.error || panelText(panel, "error"));
       return;
     }
     showResults(parts, data.addresses, data.matches);
@@ -116,13 +119,6 @@ const search = async (parts: PanelParts): Promise<void> => {
   }
 };
 
-/** Set an input's value and fire an input event so dependent enhancements
- * (the map, char counters) react straight away. */
-const fillInput = (input: HTMLInputElement, value: string): void => {
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-};
-
 /** Update the page's lat/lng pin inputs for the chosen address. Sets the
  * match coordinates when present and clears them otherwise, so an old pin
  * never saves against a new address. Pages without the inputs are untouched. */
@@ -131,19 +127,18 @@ const fillCoordinates = (match: AddressMatch | undefined): void => {
   if (!inputs) return;
   const [lat, lng] =
     match?.lat && match.lng ? [match.lat, match.lng] : ["", ""];
-  fillInput(inputs.latInput, lat);
-  fillInput(inputs.lngInput, lng);
+  setValueAndNotify(inputs.latInput, lat);
+  setValueAndNotify(inputs.lngInput, lng);
 };
 
 const chooseAddress = (parts: PanelParts): void => {
   const { resultsLabel, select, textarea } = parts;
   if (!select.value) return;
   const typed = textarea.value;
-  textarea.value = select.value;
   resultsLabel.hidden = true;
-  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  setValueAndNotify(textarea, select.value);
   renderAddressDiff(typed, select.value);
-  fillCoordinates(parts.coordsByLine.get(select.value));
+  fillCoordinates(parts.coordsByLine.get().get(select.value));
 };
 
 /** Find the panel's controls and its form's address textarea. */
@@ -169,7 +164,7 @@ const collectParts = (panel: HTMLElement): PanelParts | null => {
   }
   if (!textarea) return null;
   return {
-    coordsByLine: new Map(),
+    coordsByLine: stateCell<ReadonlyMap<string, AddressMatch>>(new Map()),
     findButton,
     panel,
     resultsLabel,

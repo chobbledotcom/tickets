@@ -10,7 +10,12 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  tryResultAsync,
+} from "#shared/result.ts";
 import { ADDRESS_LOOKUP_PROVIDER_META } from "./meta.ts";
 import type { AddressLookupProviderDefinition, AddressMatch } from "./types.ts";
 
@@ -47,6 +52,29 @@ const entryMatch = (entry: EasypostcodesEntry): AddressMatch | undefined => {
   return { ...coords, line };
 };
 
+const requestEntries = async (
+  search: string,
+  apiKey: string,
+): Promise<Result<EasypostcodesEntry[]>> => {
+  const client = defineApiClient({
+    baseUrl: API_BASE,
+    headers: () => ({ Key: apiKey }),
+    unreadableError: (label) => `${label} returned an unexpected response`,
+  });
+  const response = await tryResultAsync(() =>
+    client.request(
+      encodeURIComponent(search) + GEO_QUERY,
+      {},
+      EasypostcodesResponseSchema,
+      "EasyPostcodes lookup",
+      { notFound: [] },
+    ),
+  );
+  return response.ok
+    ? response.value
+    : errorResult(`EasyPostcodes lookup failed: ${String(response.error)}`);
+};
+
 /** Look up a normalised postcode against the EasyPostcodes API. An
  * unknown-but-well-formed postcode answers 404. That is a normal "no matches"
  * outcome, not a provider failure, so it reads (and caches) as the empty
@@ -55,23 +83,7 @@ export const fetchEasypostcodesAddresses = async (
   search: string,
   apiKey: string,
 ): Promise<Result<AddressMatch[]>> => {
-  const client = defineApiClient({
-    baseUrl: API_BASE,
-    headers: () => ({ Key: apiKey }),
-    unreadableError: (label) => `${label} returned an unexpected response`,
-  });
-  let found: Result<EasypostcodesEntry[]>;
-  try {
-    found = await client.request(
-      encodeURIComponent(search) + GEO_QUERY,
-      {},
-      EasypostcodesResponseSchema,
-      "EasyPostcodes lookup",
-      { notFound: [] },
-    );
-  } catch (error) {
-    return errorResult(`EasyPostcodes lookup failed: ${String(error)}`);
-  }
+  const found = await requestEntries(search, apiKey);
   return found.ok ? okResult(mapNotNullish(entryMatch)(found.value)) : found;
 };
 

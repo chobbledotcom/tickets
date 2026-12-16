@@ -236,6 +236,16 @@ describe("admin api client", () => {
     );
     // Two rejected fields read as one sentence joined by a semicolon.
     assertStringIncludes((failure as Error).message, "; attributes.1.id");
+
+    const rootFailure = await adminApiList(
+      stubTransport("not-an-object").transport,
+      ADMIN_API_RESOURCES.attributes,
+    ).catch((error: unknown) => error);
+    expect(rootFailure).toBeInstanceOf(AdminApiSchemaError);
+    assertStringIncludes(
+      (rootFailure as Error).message,
+      "admin api attributes response failed validation: :",
+    );
   });
 
   it("an informational status is refused like any non-2xx answer", async () => {

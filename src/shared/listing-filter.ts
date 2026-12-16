@@ -6,20 +6,23 @@
  * drive the same controls with their own link targets.
  */
 
+import * as v from "valibot";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
+import { guardFor } from "#shared/validation/guard.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingType, NamedRecord } from "#types";
 
 /** Filter values: "all" plus the three listing categories. */
-export const LISTING_FILTERS = [
+const ListingFilterSchema = v.picklist([
   "all",
   "standard",
   "daily",
   "purchase-only",
-] as const;
+]);
 
-export type ListingFilter = (typeof LISTING_FILTERS)[number];
+export const LISTING_FILTERS = ListingFilterSchema.options;
+export type ListingFilter = v.InferOutput<typeof ListingFilterSchema>;
 
 const LISTING_FILTER_LABEL_KEYS: Record<ListingFilter, string> = {
   all: "listings_table.filter.all",
@@ -34,8 +37,7 @@ export const listingFilterLabel = (f: ListingFilter): string =>
   t(LISTING_FILTER_LABEL_KEYS[f]);
 
 /** Type guard for a raw `?filter=`/`?type=` value. */
-export const isListingFilter = (s: string | null): s is ListingFilter =>
-  s !== null && (LISTING_FILTERS as readonly string[]).includes(s);
+export const isListingFilter = guardFor(ListingFilterSchema);
 
 /** Parse the ?type= listing-category filter from a request URL, defaulting to
  * "all". Shared by the dashboard, the listings CSV export, and the attendees

@@ -34,18 +34,19 @@ export const packageStandIns = (
   packages: readonly StandInPackage[],
   childIdsOfMember: (memberListingId: number) => readonly number[],
 ): PackageStandIns => {
-  const byGroupId = new Map<number, string>();
-  const byListingId = new Map<number, string>();
-  for (const pkg of packages) {
-    if (!pkg.hideListings) continue;
-    byGroupId.set(pkg.groupId, pkg.name);
-    for (const memberId of pkg.memberListingIds) {
-      byListingId.set(memberId, pkg.name);
-      for (const childId of childIdsOfMember(memberId)) {
-        byListingId.set(childId, pkg.name);
-      }
-    }
-  }
+  const hidden = packages.filter((pkg) => pkg.hideListings);
+  const byGroupId = new Map(hidden.map((pkg) => [pkg.groupId, pkg.name]));
+  const byListingId = new Map(
+    hidden.flatMap((pkg) =>
+      pkg.memberListingIds.flatMap((memberId): [number, string][] => [
+        [memberId, pkg.name],
+        ...childIdsOfMember(memberId).map((childId): [number, string] => [
+          childId,
+          pkg.name,
+        ]),
+      ]),
+    ),
+  );
   return { byGroupId, byListingId };
 };
 

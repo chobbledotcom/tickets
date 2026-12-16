@@ -176,7 +176,7 @@ describe("fp caches and resources", () => {
   describe("ttlCache", () => {
     it("stores and retrieves values within TTL", () => {
       const { cache } = timedTtl(1000);
-      cache.set("a", 1);
+      cache.put("a", 1);
       expect(cache.get("a")).toBe(1);
     });
 
@@ -186,7 +186,7 @@ describe("fp caches and resources", () => {
 
     it("expires entries after TTL", () => {
       const { cache, setTime } = timedTtl(100);
-      cache.set("a", 1);
+      cache.put("a", 1);
       setTime(50);
       expect(cache.get("a")).toBe(1);
       setTime(100);
@@ -196,42 +196,42 @@ describe("fp caches and resources", () => {
       expect(cache.size()).toBe(0);
     });
 
-    it("clear empties the cache", () => {
+    it("invalidate empties the cache", () => {
       const { cache } = timedTtl(1000);
-      cache.set("x", 10);
-      cache.set("y", 20);
-      cache.clear();
+      cache.put("x", 10);
+      cache.put("y", 20);
+      cache.invalidate();
       expect(cache.get("x")).toBe(undefined);
       expect(cache.get("y")).toBe(undefined);
     });
 
     it("each entry has independent TTL", () => {
       const { cache, setTime } = timedTtl(100);
-      cache.set("early", 1);
+      cache.put("early", 1);
       setTime(60);
-      cache.set("late", 2);
+      cache.put("late", 2);
       setTime(101);
       expect(cache.get("early")).toBe(undefined);
       expect(cache.get("late")).toBe(2);
     });
 
-    it("size tracks entries and clear", () => {
+    it("size tracks entries and invalidate", () => {
       const { cache } = timedTtl(1000);
       expect(cache.size()).toBe(0);
-      cache.set("p", 1);
+      cache.put("p", 1);
       expect(cache.size()).toBe(1);
-      cache.set("q", 2);
+      cache.put("q", 2);
       expect(cache.size()).toBe(2);
       expect(cache.get("q")).toBe(2);
-      cache.clear();
+      cache.invalidate();
       expect(cache.size()).toBe(0);
     });
 
     it("drops the oldest entry when a new key arrives at the cap", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
-      cache.set("first", 1);
-      cache.set("second", 2);
-      cache.set("third", 3);
+      cache.put("first", 1);
+      cache.put("second", 2);
+      cache.put("third", 3);
       expect(cache.size()).toBe(2);
       expect(cache.get("first")).toBe(undefined);
       expect(cache.get("second")).toBe(2);
@@ -240,9 +240,9 @@ describe("fp caches and resources", () => {
 
     it("re-storing a known key at the cap evicts nothing", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
-      cache.set("keep", 1);
-      cache.set("update", 2);
-      cache.set("update", 20);
+      cache.put("keep", 1);
+      cache.put("update", 2);
+      cache.put("update", 20);
       expect(cache.size()).toBe(2);
       expect(cache.get("keep")).toBe(1);
       expect(cache.get("update")).toBe(20);
@@ -250,12 +250,12 @@ describe("fp caches and resources", () => {
 
     it("a refreshed entry is not the one evicted at the cap", () => {
       const cache = ttlCache<string, number>(1000, () => 0, 2);
-      cache.set("refreshed", 1);
-      cache.set("stale", 2);
+      cache.put("refreshed", 1);
+      cache.put("stale", 2);
       // Storing an existing key again makes it the newest entry, so the next
       // eviction takes the other one.
-      cache.set("refreshed", 10);
-      cache.set("new", 3);
+      cache.put("refreshed", 10);
+      cache.put("new", 3);
       expect(cache.get("stale")).toBe(undefined);
       expect(cache.get("refreshed")).toBe(10);
       expect(cache.get("new")).toBe(3);
@@ -264,7 +264,7 @@ describe("fp caches and resources", () => {
     it("grows without limit when no cap is given", () => {
       const cache = ttlCache<number, number>(1000, () => 0);
       for (let i = 0; i < 1010; i++) {
-        cache.set(i, i);
+        cache.put(i, i);
       }
       expect(cache.size()).toBe(1010);
       expect(cache.get(0)).toBe(0);

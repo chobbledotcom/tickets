@@ -8,6 +8,7 @@
  */
 
 import type { FormParams } from "#shared/form-data.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { splitPrefixedPair } from "#shared/split.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
@@ -81,17 +82,13 @@ const mergeChildEntries = (entries: readonly RawChildEntry[]): ChildChoice => {
 };
 
 /** Group entries by key and fold each bucket into its map value. */
-const groupMap = <T, K, V>(
-  items: readonly T[],
-  keyOf: (item: T) => K,
-  buildValue: (group: readonly T[]) => V,
-): Map<K, V> =>
-  new Map(
-    [...Map.groupBy(items, (item) => keyOf(item))].map(([key, group]) => [
-      key,
-      buildValue(group),
-    ]),
-  );
+const groupMap =
+  <T, K, V>(keyOf: (item: T) => K, buildValue: (group: readonly T[]) => V) =>
+  (items: readonly T[]): Map<K, V> =>
+    mapMapValues(
+      Map.groupBy(items, (item) => keyOf(item)),
+      buildValue,
+    );
 
 /** Parse every `childQty*` and `childPrice*` field from a submitted form. */
 export const childChoicesFromForm = (form: FormParams): ChildChoices => {
@@ -100,9 +97,7 @@ export const childChoicesFromForm = (form: FormParams): ChildChoices => {
     return entry === null ? [] : [entry];
   });
   return groupMap(
-    entries,
-    (entry) => entry.parentId,
-    (parentEntries) =>
-      groupMap(parentEntries, (entry) => entry.childId, mergeChildEntries),
-  );
+    (entry: RawChildEntry) => entry.parentId,
+    groupMap((entry: RawChildEntry) => entry.childId, mergeChildEntries),
+  )(entries);
 };

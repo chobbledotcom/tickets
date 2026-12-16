@@ -347,4 +347,4 @@ export const updateExternalSourceLink = (
 
 export const deleteExternalSourceLink = (
   link: ExternalSourceLink,
-): Promise<void> => records.external_source_links.delete(link.id);
+): Promise<void> => records.external_source_links.remove(link.id);

@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 import * as v from "valibot";
 import { collectPages } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import {
   StoredListSchema,
@@ -9,6 +10,7 @@ import {
   TicketCachePageSchema,
 } from "#shared/ticket-cache.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { parseOrNull, parseOrThrow } from "#shared/validation/parse.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import { fetchOrNetworkError } from "./dom.ts";
 import {
@@ -43,8 +45,8 @@ export const readTicketCacheOrNull = (scanPath: string): StoredList | null => {
   const key = TICKETS_KEY_PREFIX + scanPath;
   const raw = readStoredOrNull(key);
   if (raw === null) return null;
-  const parsed = v.safeParse(StoredListSchema, parseJsonOrNull(raw));
-  if (parsed.success) return parsed.output;
+  const parsed = parseOrNull(StoredListSchema, parseJsonOrNull(raw));
+  if (parsed !== null) return parsed;
   localStorage.removeItem(key);
   return null;
 };
@@ -172,13 +174,14 @@ export class UnreadableQueueError extends Error {}
 export const readQueue = (): QueuedCheckIn[] => {
   const raw = readStoredOrNull(QUEUE_KEY);
   if (raw === null) return [];
-  const parsed = v.safeParse(StoredQueueSchema, parseJsonOrNull(raw));
-  if (!parsed.success) {
-    throw new UnreadableQueueError(
-      "The stored check-in queue is not in this build's shape",
-    );
-  }
-  return parsed.output;
+  return parseOrThrow(
+    StoredQueueSchema,
+    parseJsonOrNull(raw),
+    () =>
+      new UnreadableQueueError(
+        "The stored check-in queue is not in this build's shape",
+      ),
+  );
 };
 
 export const writeQueue = (queue: QueuedCheckIn[]): void =>
@@ -259,10 +262,10 @@ export const dropFromQueue = (item: QueuedCheckIn): void =>
 
 /** Whether a sync is running. The camera loop holds its scans while the
  * queue settles, so one overlay asks one question at a time. */
-const sync = { running: false };
+const syncRunning = stateCell(false);
 
-export const isSyncing = (): boolean => sync.running;
+export const isSyncing = (): boolean => syncRunning.get();
 
 export const setSyncing = (value: boolean): void => {
-  sync.running = value;
+  syncRunning.write(value);
 };

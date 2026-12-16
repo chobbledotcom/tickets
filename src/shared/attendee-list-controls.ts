@@ -38,7 +38,9 @@ export const isAttendeeSort = guardFor(AttendeeSortSchema);
 /* jscpd:ignore-end */
 
 /** The check-in filter: everyone, checked in only, or not checked in only. */
-export type AttendeeFilter = "all" | "in" | "out";
+const AttendeeFilterSchema = v.picklist(["all", "in", "out"]);
+export type AttendeeFilter = v.InferOutput<typeof AttendeeFilterSchema>;
+const isAttendeeFilter = guardFor(AttendeeFilterSchema);
 
 /** One day the date dropdown offers. The value is the branded date the list
  *  state reads back. */
@@ -96,7 +98,7 @@ export type AttendeeListState<
 };
 
 const readCheckin = (raw: string | null): AttendeeFilter =>
-  raw === "in" || raw === "out" ? raw : "all";
+  isAttendeeFilter(raw) ? raw : "all";
 
 /**
  * Read the visitor's choices from a request query string. Each control is read

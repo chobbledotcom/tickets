@@ -1,5 +1,8 @@
 // effects: pure
 import type { Client, InStatement } from "@libsql/client";
+import { runningReduce } from "@std/collections/running-reduce";
+import { zip } from "@std/collections/zip";
+import { parenDelta } from "#shared/top-level-commas.ts";
 
 const SQL_PARTS =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[()]|[\w$\u0080-\uffff]+/g;
@@ -13,16 +16,17 @@ export const writeSqlOf = (statement: string): string => {
   if (!/^\s*WITH\b/i.test(sql)) return sql;
   // The SDK has no SQL parser. Ignore quoted text and comments, and count
   // parentheses so a nested SELECT cannot hide the final write command.
-  let depth = 0;
-  for (const part of sql.matchAll(SQL_PARTS)) {
-    const word = part[0];
-    if (word === "(") depth++;
-    else if (word === ")") depth--;
-    else if (depth === 0 && (READ.test(word) || WRITE.test(word))) {
-      return sql.slice(part.index);
-    }
-  }
-  return sql;
+  const parts = [...sql.matchAll(SQL_PARTS)];
+  const depths = runningReduce(
+    parts,
+    (depth, part) => depth + parenDelta(part[0]),
+    0,
+  );
+  const found = zip(parts, depths).find(
+    ([part, depth]) =>
+      depth === 0 && (READ.test(part[0]) || WRITE.test(part[0])),
+  );
+  return found ? sql.slice(found[0].index) : sql;
 };
 
 export const sqlOf = (

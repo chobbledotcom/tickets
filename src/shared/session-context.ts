@@ -6,7 +6,7 @@
 import type { AuthKind, AuthSession } from "#routes/auth.ts";
 import {
   currentRequestStore,
-  withRequestStore,
+  writeRequestField,
 } from "#shared/request-context.ts";
 
 /** The slot stays empty until the first credential check. */
@@ -24,7 +24,4 @@ export const getCachedSession = (
 export const setCachedSession = (
   session: AuthSession | null,
   kind: AuthKind = "cookie",
-): void =>
-  withRequestStore((store) => {
-    store.session = { kind, value: session };
-  });
+): void => writeRequestField("session", { kind, value: session });

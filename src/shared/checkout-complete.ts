@@ -35,9 +35,9 @@ import {
   owedOrderForLedger,
 } from "#shared/checkout-ledger.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
+import { replaceMatching } from "#shared/fp-records.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { taxedChargeReferenceParts } from "#shared/tax/charges.ts";
 import { postInitialTaxAssessmentTx } from "#shared/tax/store.ts";
 
@@ -140,20 +140,14 @@ export const remainingBalanceOf = (
 const adjustmentsAfterTax = (
   adjustments: readonly CreateAdjustment[],
   charges: readonly { gross: number }[],
-): CreateAdjustment[] => {
-  let next = 0;
-  return adjustments.map((adjustment) =>
-    adjustment.taxable === true
-      ? {
-          ...adjustment,
-          amount: requireValue(
-            charges[next++],
-            "Missing tax assessment for taxable charge",
-          ).gross,
-        }
-      : adjustment,
+): CreateAdjustment[] =>
+  replaceMatching(
+    adjustments,
+    (adjustment) => adjustment.taxable === true,
+    charges,
+    (adjustment, charge) => ({ ...adjustment, amount: charge.gross }),
+    "Missing tax assessment for taxable charge",
   );
-};
 
 /** The money an API create records beyond the priced lines: payments already
  * received, and named one-off adjustments. */

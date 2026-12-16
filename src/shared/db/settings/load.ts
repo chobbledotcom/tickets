@@ -13,6 +13,7 @@ import {
   currentVersion,
   getCacheState,
   invalidateVersionProbe,
+  mergeCacheEntries,
   resetCache,
   settingsReadRefill,
 } from "#db/settings/cache.ts";
@@ -46,9 +47,12 @@ export const loadKeys = async (keys: readonly string[]): Promise<void> => {
       sql`SELECT key, value FROM settings WHERE key IN (${sqlList(missing)})`,
     ),
   );
-  for (const row of rows) s.values.set(row.key, row.value);
-  await applyKeys(missing, s.values);
-  for (const key of missing) s.loaded.add(key);
+  const entries = rows.map((row): readonly [string, string] => [
+    row.key,
+    row.value,
+  ]);
+  await applyKeys(missing, new Map([...s.values, ...entries]));
+  mergeCacheEntries(entries, missing);
 };
 
 /** Full invalidation — clears raw cache AND resets snapshot to defaults. */

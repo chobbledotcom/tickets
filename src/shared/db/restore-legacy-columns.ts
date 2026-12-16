@@ -12,9 +12,10 @@
  * unknown column is corruption, so nothing is re-added and the INSERT throws.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
-import { mapNotNullish } from "#fp";
+import { mapNotNullish, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 /** The `INSERT INTO "table" ("col", …) VALUES` prefix exportTable emits. */
@@ -51,13 +52,14 @@ const currentSchemaColumns = (): Map<string, Set<string>> =>
  *  token is not a plain quoted identifier. Hand-edited dumps then stay for the
  *  INSERT itself to reject. */
 const parseColumnList = (list: string): string[] | null => {
-  const names: string[] = [];
-  for (const token of list.split(", ")) {
+  const tokens = list.split(", ");
+  const names = mapNotNullish((token: string) => {
     const match = token.match(QUOTED_IDENTIFIER);
-    if (!match) return null;
-    names.push(requireValue(match[1], "Quoted column identifier missing"));
-  }
-  return names;
+    return match
+      ? requireValue(match[1], "Quoted column identifier missing")
+      : null;
+  })(tokens);
+  return names.length === tokens.length ? names : null;
 };
 
 /** A migration id as a quoted SQL literal, for example
@@ -110,9 +112,11 @@ export const dumpMigrationState = (
 ): DumpMigrationState => {
   const recorded = recordedMigrationIds(statements);
   const known = new Set(knownIds);
-  const newestKnownDate = knownIds.reduce(
-    (newest, id) => (migrationDate(id) > newest ? migrationDate(id) : newest),
-    "",
+  const newestKnownDate = migrationDate(
+    requireValue(
+      maxBy(["", ...knownIds], migrationDate),
+      "Migration date list unexpectedly empty",
+    ),
   );
   const hasPending = knownIds.some((id) => !recorded.has(id));
   const isFromNewerBuild = (id: string): boolean => {
@@ -135,20 +139,19 @@ export const dumpMigrationState = (
  */
 export const legacyColumnRestores = (statements: string[]): SqlStatement[] => {
   const declaredColumns = currentSchemaColumns();
-  const restores: SqlStatement[] = [];
-  const restored = new Set<string>();
-  for (const insert of dumpInserts(statements)) {
+  const missingPairs = dumpInserts(statements).flatMap((insert) => {
     const declared = declaredColumns.get(insert.table);
     const columns = declared ? parseColumnList(insert.columnList) : null;
-    if (!declared || !columns) continue;
-    for (const column of columns) {
-      const key = `${insert.table}.${column}`;
-      if (declared.has(column) || restored.has(key)) continue;
-      restored.add(key);
-      restores.push(
-        sql`ALTER TABLE "${sqlName(insert.table)}" ADD COLUMN "${sqlName(column)}"`,
-      );
-    }
-  }
-  return restores;
+    if (!declared || !columns) return [];
+    return columns
+      .filter((column) => !declared.has(column))
+      .map((column) => ({ column, table: insert.table }));
+  });
+  return uniqueBy(
+    ({ column, table }: { column: string; table: string }) =>
+      `${table}.${column}`,
+  )(missingPairs).map(
+    ({ column, table }) =>
+      sql`ALTER TABLE "${sqlName(table)}" ADD COLUMN "${sqlName(column)}"`,
+  );
 };

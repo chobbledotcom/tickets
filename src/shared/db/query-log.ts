@@ -15,30 +15,30 @@ import { isReadSql } from "#db/sql-text.ts";
 import { addToTotal, lazyRef } from "#fp";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import { shouldSuppressDebugLogs } from "#shared/log-settings.ts";
-import { requestSlot, withRequestSlot } from "#shared/request-context.ts";
+import {
+  patchRequestSlot,
+  requestSlot,
+  requestSlotAction,
+} from "#shared/request-context.ts";
 import type { PromiseTask } from "#shared/request-scoped.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,
 } from "#shared/subrequest-budget.ts";
 
-/** Mutate this request's state, allocated on first use. */
-const withQueryLogState = (use: (state: QueryLogState) => void): void =>
-  withRequestSlot(QUERY_LOG_SLOT, use);
-
 /** Enable query logging and clear previous entries */
-export const enableQueryLog = (): void =>
-  withQueryLogState((state) => {
-    state.enabled = true;
-    state.entries = [];
-    state.startTime = performance.now();
+export const enableQueryLog = (): void => {
+  patchRequestSlot(QUERY_LOG_SLOT)({
+    enabled: true,
+    entries: [],
+    startTime: performance.now(),
   });
+};
 
 /** Allow the admin debug footer to render the captured queries (staff-only). */
-export const enableFooterDebug = (): void =>
-  withQueryLogState((state) => {
-    state.footerVisible = true;
-  });
+export const enableFooterDebug = requestSlotAction(QUERY_LOG_SLOT, {
+  footerVisible: true,
+});
 
 /**
  * Max times one parameterized read can run as a separate round-trip within a
@@ -80,6 +80,7 @@ export const countDatabaseRoundTrip = (
   countSubrequest("database", operation, enforceBudget);
   const state = requestSlot(QUERY_LOG_SLOT);
   if (!state) return;
+  // single-assignment-ignore: increments request database round-trip counter
   state.databaseRoundTrips += 1;
   if (state.databaseRoundTrips <= BUNNY_SUBREQUEST_LIMIT) return;
   throw new Error(
@@ -194,6 +195,7 @@ export const trackSql = async <T>(
   const result = await fn();
   const durationMs = performance.now() - start;
   if (state?.enabled) {
+    // single-assignment-ignore: appends completed query entries to request log
     state.entries.push(
       ...sqls.map((sql) => ({ durationMs, sql, startedAtMs: start })),
     );

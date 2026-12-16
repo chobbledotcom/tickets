@@ -144,7 +144,7 @@ describeWithEnv("db link-table", { db: true }, () => {
   it("clear removes every row for the key", async () => {
     await byUser.setIds(1, [4, 5]);
     await byUser.setIds(2, [4]);
-    await byAgent.clear(4);
+    await byAgent.removeAll(4);
     expect(await byUser.getIds(1)).toEqual([5]);
     expect(await byUser.getIds(2)).toEqual([]);
   });
@@ -251,8 +251,7 @@ describeWithEnv("db link-table", { db: true }, () => {
 
     const writes: [string, () => Promise<unknown>, number[], number[]][] = [
       ["replaces", () => byListing.setIds(1, [4]), [4], []],
-      // single-assignment-ignore: a link side clear, not a Map
-      ["clears", () => byListing.clear(1), [], []],
+      ["clears", () => byListing.removeAll(1), [], []],
       [
         "copies",
         () =>

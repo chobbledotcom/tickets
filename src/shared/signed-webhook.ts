@@ -13,6 +13,8 @@ import {
   hmacToHex,
   secureCompare,
 } from "#shared/payment-crypto.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 /** How a sender writes its HMAC-SHA256 digest. */
 type DigestEncoding = "base64" | "hex";
@@ -107,11 +109,8 @@ const readParts = (
   }
   if (timestamp === null) return malformed("missing timestamp");
   if (signatures.length === 0) return malformed("missing signature");
-  if (!/^\d+$/u.test(timestamp)) return malformed("invalid timestamp");
-  const seconds = Number(timestamp);
-  if (!Number.isSafeInteger(seconds) || seconds === 0) {
-    return malformed("invalid timestamp");
-  }
+  const seconds = parseOrNull(PositiveIntSchema, timestamp);
+  if (seconds === null) return malformed("invalid timestamp");
   return { kind: "read", signatures, time: { seconds, text: timestamp } };
 };
 

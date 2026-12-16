@@ -19,10 +19,10 @@ import { requireValue } from "#shared/required-value.ts";
 export type FillableRead = {
   readonly statement: SqlStatement;
   /** Put this answer into the read's request cache. */
-  readonly fill: (result: ResultSet) => Promise<void> | void;
+  readonly prime: (result: ResultSet) => Promise<void> | void;
 };
 
-/** Answer every read in one round trip, then fill each one's cache. */
+/** Answer every read in one round trip, then prime each one's cache. */
 export const fillTogether = async (
   reads: readonly FillableRead[],
 ): Promise<void> => {
@@ -30,7 +30,7 @@ export const fillTogether = async (
   const results = await queryBatch(reads.map(({ statement }) => statement));
   await Promise.all(
     reads.map((read, index) =>
-      read.fill(
+      read.prime(
         requireValue(results[index], `Batched read ${index} went unanswered`),
       ),
     ),

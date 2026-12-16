@@ -7,53 +7,84 @@
  * into any client entry point.
  */
 
-export const onFormEdit = (form: HTMLFormElement, update: () => void): void => {
-  form.addEventListener("input", update);
-  form.addEventListener("change", update);
+/** Apply typed properties to an existing DOM element and return it. */
+export const setDomProps = <TElement extends Element>(
+  element: TElement,
+  props: Partial<TElement>,
+): TElement => Object.assign(element, props);
+
+/** Create an HTML element with optional initial properties. */
+export const createElement = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  props: Partial<HTMLElementTagNameMap[Tag]> = {},
+): HTMLElementTagNameMap[Tag] =>
+  setDomProps(document.createElement(tag), props);
+
+/** Create an HTML element carrying text and an optional CSS class. */
+export const textElement = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  textContent: string,
+  className?: string,
+): HTMLElementTagNameMap[Tag] => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = textContent;
+  return element;
+};
+
+/** Form controls and options that accept a string `.value`. */
+type ValueControl =
+  | HTMLInputElement
+  | HTMLOptionElement
+  | HTMLSelectElement
+  | HTMLTextAreaElement;
+
+/** Set the string value of a form control or option element. */
+export const setValue = (control: ValueControl, value: string): void => {
+  setDomProps(control, { value });
+};
+
+/** Set a form control's value and dispatch a bubbling event so listeners sync. */
+export const setValueAndNotify = (
+  control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+  value: string,
+  eventType: "change" | "input" = "input",
+): void => {
+  setValue(control, value);
+  control.dispatchEvent(new Event(eventType, { bubbles: true }));
+};
+
+/** Navigate the current window to `href`. */
+export const navigateTo = (href: string): void => {
+  // single-assignment-ignore: browser navigation sets location.href
+  location.href = href;
 };
 
 /** Create a `<button type="button">` with the given class, ready to fill in. */
-export const createButton = (className: string): HTMLButtonElement => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  return button;
-};
+export const createButton = (className: string): HTMLButtonElement =>
+  createElement("button", { className, type: "button" });
 
 /** Create a `<button type="button">` showing `label`. */
 export const labeledButton = (
   label: string,
   className = "",
-): HTMLButtonElement => {
-  const button = createButton(className);
-  // single-assignment-ignore: fresh DOM button label
-  button.textContent = label;
-  return button;
-};
+): HTMLButtonElement =>
+  createElement("button", { className, textContent: label, type: "button" });
 
 /** Create a hidden form input carrying its name and value. */
 export const createHiddenInput = (
   name: string,
   value: string,
-): HTMLInputElement => {
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = name;
-  input.value = value;
-  return input;
-};
+): HTMLInputElement => createElement("input", { name, type: "hidden", value });
 
 /** Create a thumbnail picture, with its loading hint and no alt text. */
 export const createThumbnail = (
   src: string,
   loading: "eager" | "lazy",
-): HTMLImageElement => {
-  const image = document.createElement("img");
-  image.alt = "";
-  image.loading = loading;
-  image.src = src;
-  return image;
-};
+): HTMLImageElement => createElement("img", { alt: "", loading, src });
+
+/** Callback run for each element that matches a CSS selector. */
+type ElementCallback<TElement extends Element> = (element: TElement) => void;
 
 /** Build an initializer that runs a handler when a click lands on or inside an
  *  element that matches `selector`. The handler stops the click's own action
@@ -61,7 +92,7 @@ export const createThumbnail = (
 export const clickDelegate =
   <TElement extends Element>(
     selector: string,
-    handler: (element: TElement) => void,
+    handler: ElementCallback<TElement>,
   ) =>
   (): void => {
     document.addEventListener("click", (event) => {
@@ -79,6 +110,10 @@ export const csrfTokenFor = (element: Element): string =>
   element
     .closest("form")
     ?.querySelector<HTMLInputElement>('input[name="csrfToken"]')?.value ?? "";
+
+/** Read the page-level CSRF token from `<meta name="csrf-token">`. */
+export const metaCsrfToken = (): string =>
+  requiredChild<HTMLMetaElement>(document, 'meta[name="csrf-token"]').content;
 
 /** The request never reached the server: the device has no connection. */
 export class NetworkError extends Error {}
@@ -210,9 +245,18 @@ export const setButtonBusy = (
  *  enhance each one. */
 export const forEachMatch = <TElement extends Element>(
   selector: string,
-  setUp: (element: TElement) => void,
+  setUp: ElementCallback<TElement>,
 ): void => {
   for (const element of document.querySelectorAll<TElement>(selector)) {
     setUp(element);
   }
 };
+
+/** Build an initializer that enhances every element matching `selector`. */
+export const enhanceAll =
+  <TElement extends Element>(
+    selector: string,
+    setUp: ElementCallback<TElement>,
+  ) =>
+  (): void =>
+    forEachMatch(selector, setUp);

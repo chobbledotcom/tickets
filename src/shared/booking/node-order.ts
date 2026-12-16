@@ -1,5 +1,6 @@
 // effects: pure
 import type { BookingNode, BookingTree } from "#booking/tree.ts";
+import { unfold } from "#shared/fp-cells.ts";
 
 /**
  * Every node in the tree with the deepest children first and the top-level
@@ -9,15 +10,14 @@ import type { BookingNode, BookingTree } from "#booking/tree.ts";
  * the price-rule map relies on. Callers that do not care about order
  * (unique keys) can walk it just to reach every node once.
  */
-export const nodesDeepestFirst = (tree: BookingTree): BookingNode[] => {
-  const byDepth: BookingNode[][] = [];
-  const collect = (nodes: readonly BookingNode[], depth: number): void => {
-    const atDepth = byDepth[depth] ?? [];
-    byDepth[depth] = atDepth;
-    atDepth.push(...nodes);
-    // recursion-ignore: bounded by booking tree nesting depth
-    for (const node of nodes) collect(node.children, depth + 1);
-  };
-  collect(tree.nodes, 0);
-  return byDepth.reverse().flat();
-};
+export const nodesDeepestFirst = (tree: BookingTree): BookingNode[] =>
+  unfold(tree.nodes, (level) =>
+    level.length === 0
+      ? null
+      : {
+          next: level.flatMap((node) => node.children),
+          value: level,
+        },
+  )
+    .toReversed()
+    .flat();

@@ -42,7 +42,8 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import { filter, reduce, requiredMapValue, unique } from "#fp";
+import { filter, mapFields, mapNotNullish, unique } from "#fp";
+import { mapGroupedRows, mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
@@ -115,11 +116,6 @@ type SelectedAttributeRow = JoinedAttributeRow & {
   listing_id: number;
 };
 
-type CollectedAttributeRows = {
-  attributes: Map<number, Attribute>;
-  options: Map<number, AttributeOption>;
-};
-
 const rowOption = (row: JoinedAttributeRow): AttributeOption | null =>
   row.option_id === null
     ? null
@@ -136,64 +132,25 @@ const rowOption = (row: JoinedAttributeRow): AttributeOption | null =>
         text: requireValue(row.option_text, "Attribute option text missing"),
       };
 
-const collectUniqueAttributes = (
-  acc: Map<number, Attribute>,
-  row: JoinedAttributeRow,
-): Map<number, Attribute> =>
-  acc.has(row.attribute_id)
-    ? acc
-    : acc.set(row.attribute_id, {
-        id: row.attribute_id,
-        name: row.attribute_name,
-        scope: row.attribute_scope,
-        sortOrder: row.attribute_sort_order,
-      });
-
-const collectUniqueOptions = (
-  acc: Map<number, AttributeOption>,
-  row: JoinedAttributeRow,
-): Map<number, AttributeOption> => {
-  const option = rowOption(row);
-  return option && !acc.has(option.id) ? acc.set(option.id, option) : acc;
-};
-
-/** Each attribute and each option of the rows, by id. */
-const collectAttributeRows = (
-  rows: JoinedAttributeRow[],
-): CollectedAttributeRows => ({
-  attributes: reduce(
-    collectUniqueAttributes,
-    new Map<number, Attribute>(),
-  )(rows),
-  options: reduce(
-    collectUniqueOptions,
-    new Map<number, AttributeOption>(),
-  )(rows),
-});
-
-const buildAttributeGroups = (
-  rows: JoinedAttributeRow[],
-  collected: CollectedAttributeRows,
-): AttributeWithOptions[] => [
-  ...reduce(
-    (acc: Map<number, AttributeWithOptions>, row: JoinedAttributeRow) => {
-      const group = acc.get(row.attribute_id) ?? {
-        ...requiredMapValue(collected.attributes, row.attribute_id),
-        options: [],
-      };
-      if (row.option_id !== null) {
-        group.options.push(requiredMapValue(collected.options, row.option_id));
-      }
-      return acc.set(row.attribute_id, group);
-    },
-    new Map<number, AttributeWithOptions>(),
-  )(rows).values(),
-];
+const attributeFromRow = (row: JoinedAttributeRow): Attribute =>
+  mapFields(row, {
+    id: "attribute_id",
+    name: "attribute_name",
+    scope: "attribute_scope",
+    sortOrder: "attribute_sort_order",
+  });
 
 const groupAttributeRows = (
-  rows: JoinedAttributeRow[],
+  rows: readonly JoinedAttributeRow[],
 ): AttributeWithOptions[] =>
-  buildAttributeGroups(rows, collectAttributeRows(rows));
+  mapGroupedRows(
+    rows,
+    (row) => row.attribute_id,
+    (_id, first, groupRows) => ({
+      ...attributeFromRow(first),
+      options: mapNotNullish(rowOption)(groupRows),
+    }),
+  );
 
 const attributeJoinedSql = (id?: number): SqlStatement =>
   from(tables.attributes, {
@@ -341,13 +298,9 @@ export const getSelectedAttributesForTargets = async (
   entityIds: number[],
 ): Promise<ListingAttributesById> => {
   const rows = await selectedOptionRows(kind, unique(entityIds));
-  const collected = collectAttributeRows(rows);
-  const rowsByRecord = Map.groupBy(rows, (row) => row.listing_id);
-  return new Map(
-    Array.from(rowsByRecord, ([id, recordRows]) => [
-      id,
-      buildAttributeGroups(recordRows, collected),
-    ]),
+  return mapMapValues(
+    Map.groupBy(rows, (row) => row.listing_id),
+    groupAttributeRows,
   );
 };
 

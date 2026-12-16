@@ -9,15 +9,18 @@
  * plus unsubscribe footer.
  */
 
+import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
 import type { ImageUrls } from "#db/image-urls.ts";
 import {
+  compact,
   filter,
   flatMap,
   map,
   mapNotNullish,
+  mapSequential,
   pipe,
   sort,
   sum,
@@ -28,7 +31,7 @@ import {
 import { loadTargetPiiBlobs } from "#shared/bulk-email-targets/registry.ts";
 import {
   type BulkEmailTarget,
-  isBulkEmailTarget,
+  BulkEmailTargetSchema,
   type TargetReader,
 } from "#shared/bulk-email-targets/types.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
@@ -48,8 +51,8 @@ import { rewriteImageDestinations } from "#shared/markdown.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import { parseEmail } from "#shared/validation/email.ts";
-import { isRecord } from "#types";
+import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 // ── Recipient resolution ────────────────────────────────────────────
 
@@ -92,23 +95,20 @@ export type BulkEmailDraft = {
   readonly target: BulkEmailTarget;
 };
 
-const isBulkEmailDraft = (val: unknown): val is BulkEmailDraft =>
-  isRecord(val) &&
-  typeof val.subject === "string" &&
-  typeof val.body === "string" &&
-  typeof val.marketing === "boolean" &&
-  isBulkEmailTarget(val.target);
+const BulkEmailDraftSchema = v.object({
+  body: v.string(),
+  marketing: v.boolean(),
+  subject: v.string(),
+  target: BulkEmailTargetSchema,
+});
 
 /** Serialize a draft for storage in settings. */
 export const serializeDraft = (draft: BulkEmailDraft): string =>
   JSON.stringify(draft);
 
 /** Parse a stored draft, returning null for missing or malformed values. */
-export const parseDraft = (raw: string): BulkEmailDraft | null => {
-  if (!raw) return null;
-  const parsed = parseJsonOrNull(raw);
-  return isBulkEmailDraft(parsed) ? parsed : null;
-};
+export const parseDraft = (raw: string): BulkEmailDraft | null =>
+  raw ? parseOrNull(BulkEmailDraftSchema, parseJsonOrNull(raw)) : null;
 
 type DraftValidation =
   | { valid: true; draft: BulkEmailDraft }
@@ -245,12 +245,16 @@ export const buildBulkPayload = async (params: {
       text: params.bodyText,
     };
   }
-  const recipients: BulkRecipient[] = [];
-  for (const to of validRecipients) {
-    const hash = await hashEmail(to);
-    if (params.unsubscribed.has(hash)) continue;
-    recipients.push({ to, unsubscribeUrl: unsubscribeUrl(hash) });
-  }
+  const recipients = compact(
+    await mapSequential(
+      async (to: ValidEmail): Promise<BulkRecipient | null> => {
+        const hash = await hashEmail(to);
+        return params.unsubscribed.has(hash)
+          ? null
+          : { to, unsubscribeUrl: unsubscribeUrl(hash) };
+      },
+    )(validRecipients),
+  );
   return {
     html: params.bodyHtml + marketingFooterHtml(BULK_UNSUBSCRIBE_PLACEHOLDER),
     recipients,
@@ -358,21 +362,16 @@ export const buildMailtoLink = (
   body: string,
   businessEmail = "",
 ): string => {
-  const parts: string[] = [];
-  let to = "";
   const [first, second] = emails;
-  if (second !== undefined) {
-    to = businessEmail;
-    parts.push(`bcc=${emails.map((e) => encodeURIComponent(e)).join(",")}`);
-  } else if (first !== undefined) {
-    to = first;
-  }
-  if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
-  if (body) {
+  const to = second !== undefined ? businessEmail : (first ?? "");
+  const parts = compact([
+    second !== undefined
+      ? `bcc=${emails.map((e) => encodeURIComponent(e)).join(",")}`
+      : null,
+    subject ? `subject=${encodeURIComponent(subject)}` : null,
     // Normalise CRLF/CR to LF first so each line break encodes to %0A instead
     // of %0D%0A. Some mail clients render %0D%0A as a stray ^M.
-    const normalizedBody = body.replace(/\r\n?/g, "\n");
-    parts.push(`body=${encodeURIComponent(normalizedBody)}`);
-  }
+    body ? `body=${encodeURIComponent(body.replace(/\r\n?/g, "\n"))}` : null,
+  ]);
   return `mailto:${encodeURIComponent(to)}?${parts.join("&")}`;
 };

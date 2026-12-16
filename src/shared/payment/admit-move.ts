@@ -152,7 +152,7 @@ export const rowWorkMirrorSql = (
  *  the fields happen to be written in. */
 const WORST_FIRST: readonly LiveWorkEntry[] = Object.values(
   PAYMENT_ROW_LIFECYCLE,
-).sort((one, other) => one.saidFirst - other.saidFirst);
+).toSorted((one, other) => one.saidFirst - other.saidFirst);
 
 const firstLiveWork = (
   states: readonly PaymentRowState[],

@@ -6,6 +6,9 @@
  * transition functions (throwing transitions are omitted). The `/admin/schema`
  * page folds over these, so the map updates itself whenever the code changes. */
 
+import { uniqueBy } from "#fp";
+import { tryOrNull } from "#shared/validation/succeeds.ts";
+
 export type AtlasActor = "owner" | "provider" | "system";
 
 export type SchemaAnomalyKey =
@@ -80,26 +83,13 @@ export type AtlasTrigger<State> = {
 export const attemptTransition = <State>(
   run: (state: State) => State,
   from: State,
-): State | null => {
-  try {
-    return run(from);
-  } catch {
-    return null;
-  }
-};
+): State | null => tryOrNull(() => run(from));
 
 /** The distinct edges of one state. A transition tried against several
  * representative states (keyed and keyless) can produce the same target twice,
  * so duplicates collapse to one edge per label. */
-export const dedupeEdges = (edges: readonly AtlasEdge[]): AtlasEdge[] => {
-  const seen = new Set<string>();
-  return edges.filter((edge) => {
-    const key = `${edge.labelKey}->${edge.to}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
+export const dedupeEdges = (edges: readonly AtlasEdge[]): AtlasEdge[] =>
+  uniqueBy((edge: AtlasEdge) => `${edge.labelKey}->${edge.to}`)([...edges]);
 
 export const edgesFromTriggers = <State>(
   triggers: readonly AtlasTrigger<State>[],

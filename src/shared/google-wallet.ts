@@ -12,9 +12,10 @@
 
 import { importRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { toBase64Url } from "#crypto/utils.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import type { WalletPassData } from "#routes/tickets/token-utils.ts";
-import { getDecimalPlaces } from "#shared/currency.ts";
+import { currencyFormat } from "#shared/currency-format.ts";
 import { startOfHour } from "#shared/dates.ts";
 
 /** Google Wallet credentials from service account */
@@ -71,33 +72,29 @@ export const buildListingTicketClass: WalletPartBuilder = (data, creds) => ({
 
 /** Build the ListingTicketObject for inline JWT creation */
 export const buildListingTicketObject: WalletPartBuilder = (data, creds) => {
-  const textModules: Record<string, unknown>[] = [];
-
-  if (data.attendeeDate) {
-    textModules.push({
-      body: data.attendeeDate,
-      header: t("fields.wallet.google.booking_date_label"),
-      id: "booking-date",
-    });
-  }
-
-  if (data.quantity > 1) {
-    textModules.push({
-      body: String(data.quantity),
-      header: t("fields.wallet.google.qty_label"),
-      id: "qty",
-    });
-  }
-
-  if (data.pricePaid > 0) {
-    const majorUnits =
-      data.pricePaid / 10 ** getDecimalPlaces(data.currencyCode);
-    textModules.push({
-      body: `${majorUnits} ${data.currencyCode}`,
-      header: t("fields.wallet.google.price_label"),
-      id: "price",
-    });
-  }
+  const textModules = compact<Record<string, unknown>>([
+    data.attendeeDate
+      ? {
+          body: data.attendeeDate,
+          header: t("fields.wallet.google.booking_date_label"),
+          id: "booking-date",
+        }
+      : null,
+    data.quantity > 1
+      ? {
+          body: String(data.quantity),
+          header: t("fields.wallet.google.qty_label"),
+          id: "qty",
+        }
+      : null,
+    data.pricePaid > 0
+      ? {
+          body: `${data.pricePaid / currencyFormat(data.currencyCode).divisor} ${data.currencyCode}`,
+          header: t("fields.wallet.google.price_label"),
+          id: "price",
+        }
+      : null,
+  ]);
 
   return {
     barcode: {

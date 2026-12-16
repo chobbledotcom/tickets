@@ -5,10 +5,9 @@
  *  other renders disabled with the refusal that explains the boundary. The
  *  server-side save keeps its refusal as the authority. This is the affordance
  *  that turns it into an obvious hint before the operator submits. */
+import { forEachMatch, textElement } from "#src/ui/client/dom.ts";
+
 export const initPairedControls = (): void => {
-  const controls = document.querySelectorAll<HTMLInputElement>(
-    "input[data-exclusive-with]",
-  );
   const counterpartOf = (control: HTMLInputElement) => {
     // The map selector guarantees the attribute, so the name is always text.
     const matches = document.getElementsByName(
@@ -23,9 +22,11 @@ export const initPairedControls = (): void => {
     if (existing !== null && existing !== undefined) {
       return existing as HTMLElement;
     }
-    const holder = document.createElement("small");
-    holder.className = "exclusive-why";
-    holder.textContent = control.dataset.exclusiveWhy ?? "";
+    const holder = textElement(
+      "small",
+      control.dataset.exclusiveWhy ?? "",
+      "exclusive-why",
+    );
     label?.append(holder);
     return holder;
   };
@@ -46,5 +47,5 @@ export const initPairedControls = (): void => {
     control.addEventListener("change", () => updatePair(control, counterpart));
     updatePair(control, counterpart);
   };
-  for (const control of controls) wire(control);
+  forEachMatch<HTMLInputElement>("input[data-exclusive-with]", wire);
 };

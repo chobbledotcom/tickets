@@ -6,7 +6,7 @@
  * replays the body and credentials, so it must stay on the same origin.
  */
 
-import { range } from "#fp";
+import { iterateUntilAsync } from "#fp";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 
 const REDIRECT_STATUSES = [301, 302, 303, 307, 308] as const;
@@ -33,22 +33,28 @@ const manualRedirectInit = (init?: RequestInit): RequestInit => ({
  * same-origin redirects only. That policy reads only the scheme and the host, so
  * a hop on the same origin passes it too.
  */
-export const fetchTextFollowingSafeRedirects = async (
+export const fetchTextFollowingSafeRedirects = (
   url: string,
   init?: RequestInit,
   fetchImpl: typeof fetchText = fetchText,
-): Promise<FetchResult> => {
-  let currentUrl = url;
+): Promise<FetchResult> =>
+  iterateUntilAsync(
+    { currentUrl: url, hop: 0 },
+    async ({ currentUrl, hop }) => {
+      // One fetch for the original URL plus one per allowed redirect hop.
+      if (hop > MAX_SAFE_REDIRECTS) throw new Error("Too many redirects");
+      const result = await fetchImpl(currentUrl, manualRedirectInit(init));
+      if (!isRedirect(result.status)) return { done: true, value: result };
 
-  // One fetch for the original URL plus one per allowed redirect hop.
-  for (const _hop of range(0, MAX_SAFE_REDIRECTS + 1)) {
-    const result = await fetchImpl(currentUrl, manualRedirectInit(init));
-    if (!isRedirect(result.status)) return result;
+      const location = result.headers.get("location");
+      if (!location) return { done: true, value: result };
 
-    const location = result.headers.get("location");
-    if (!location) return result;
-
-    currentUrl = resolveRedirectUrl(location, currentUrl);
-  }
-  throw new Error("Too many redirects");
-};
+      return {
+        done: false,
+        next: {
+          currentUrl: resolveRedirectUrl(location, currentUrl),
+          hop: hop + 1,
+        },
+      };
+    },
+  );

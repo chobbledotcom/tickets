@@ -8,55 +8,64 @@
  *
  * Fails open: if anything unexpected happens the form is allowed through and
  * the server-side validation handles it. */
+import { sumOf } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
+import { enhanceAll, textElement } from "#src/ui/client/dom.ts";
+
 type QuantityInput = HTMLSelectElement | HTMLInputElement;
 
 /** A listing quantity or a package count: `quantity<id>` or
  *  `packageQuantity<groupId>`. */
 const TICKET_QUANTITY_NAME = /^(quantity|packageQuantity)\d+$/;
 
-const selectedTicketQuantity = (inputs: QuantityInput[]): number => {
-  let total = 0;
-  for (const input of inputs) {
-    const raw = input.value.trim();
-    const value = /^\d+$/.test(raw) ? Number(raw) : 0;
-    if (Number.isSafeInteger(value) && value > 0) total += value;
-  }
-  return total;
+const selectedTicketQuantity = sumOf(
+  (input: QuantityInput) => parsePositiveInt(input.value) ?? 0,
+);
+
+const buildErrorBanner = (form: HTMLFormElement): HTMLDivElement => {
+  const errorEl = textElement(
+    "div",
+    "Please select at least one ticket",
+    "error",
+  );
+  errorEl.setAttribute("role", "alert");
+  form.insertBefore(errorEl, form.firstChild);
+  return errorEl;
 };
 
-export const initTicketQuantityRequired = (): void => {
-  const forms = document.querySelectorAll<HTMLFormElement>(
-    "form[data-ticket-order]",
-  );
-  for (const form of forms) {
+export const initTicketQuantityRequired = enhanceAll<HTMLFormElement>(
+  "form[data-ticket-order]",
+  (form) => {
     const qtyInputs = [
       ...form.querySelectorAll<QuantityInput>(
         '[name^="quantity"], [name^="packageQuantity"]',
       ),
     ].filter((input) => TICKET_QUANTITY_NAME.test(input.name));
-    if (qtyInputs.length === 0) continue;
+    if (qtyInputs.length === 0) return;
 
-    let errorEl: HTMLDivElement | null = null;
+    const errorEl = stateCell<HTMLDivElement | null>(null);
+
+    const ensureBanner = (): HTMLDivElement => {
+      const current = errorEl.get();
+      if (current !== null) return current;
+      const created = buildErrorBanner(form);
+      errorEl.write(created);
+      return created;
+    };
 
     form.addEventListener("submit", (listing) => {
       if (selectedTicketQuantity(qtyInputs) > 0) return;
 
       listing.preventDefault();
-      if (!errorEl) {
-        errorEl = document.createElement("div");
-        errorEl.className = "error";
-        errorEl.setAttribute("role", "alert");
-        errorEl.textContent = "Please select at least one ticket";
-        form.insertBefore(errorEl, form.firstChild);
-      }
-      errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      ensureBanner().scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
     for (const input of qtyInputs) {
       input.addEventListener("change", () => {
-        if (errorEl) errorEl.remove();
-        errorEl = null;
+        errorEl.get()?.remove();
+        errorEl.write(null);
       });
     }
-  }
-};
+  },
+);

@@ -27,21 +27,26 @@ interface SumupScanRow {
   readonly sumup_id: string;
 }
 
+const sumupAnomalyKey = (row: SumupScanRow): SchemaAnomalyKey => {
+  if (!v.is(SumupRecoveryStateSchema, row.recovery_state)) {
+    return "sumup_unknown_state";
+  }
+  return recoveryCheckoutIdAgrees({
+    recoveryState: row.recovery_state,
+    sumupId: row.sumup_id,
+  })
+    ? "sumup_check_time_mismatch"
+    : "sumup_checkout_id_mismatch";
+};
+
 /** Which rule a returned SumUp row broke. The query only returns rows that
  * broke one, so a row whose word and checkout id agree is here for its
  * check time. */
-const sumupAnomaly = (row: SumupScanRow): SchemaAnomaly => {
-  let key: SchemaAnomalyKey = "sumup_unknown_state";
-  if (v.is(SumupRecoveryStateSchema, row.recovery_state)) {
-    key = recoveryCheckoutIdAgrees({
-      recoveryState: row.recovery_state,
-      sumupId: row.sumup_id,
-    })
-      ? "sumup_check_time_mismatch"
-      : "sumup_checkout_id_mismatch";
-  }
-  return { key, recordId: row.record_id, state: row.recovery_state };
-};
+const sumupAnomaly = (row: SumupScanRow): SchemaAnomaly => ({
+  key: sumupAnomalyKey(row),
+  recordId: row.record_id,
+  state: row.recovery_state,
+});
 
 // The operator sees `reference_index`, a one-way code this database cannot
 // turn back into the buyer's reference. `sumup_id` only picks which fault

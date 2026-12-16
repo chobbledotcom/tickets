@@ -135,7 +135,9 @@ describe("the admin modal shell's close hooks", () => {
 
     // A second copy of the module reads the same state and sees both windows.
     expect([
-      ...requireValue(lifecycleOf(window), "the shared state").shells.keys(),
+      ...requireValue(lifecycleOf(window), "the shared state")
+        .get()
+        .shells.keys(),
     ]).toEqual(["first", "second"]);
   });
 

@@ -40,14 +40,17 @@ const cacheSlot = <S>() => {
     inScope: (): boolean => cacheMap() !== undefined,
     invalidate: (cause: CacheInvalidation = "manual"): void => {
       primaryRefill.afterInvalidation(cause === "write");
+      // single-assignment-ignore: Evicts invalidated slot from request cache.
       cacheMap()?.delete(key);
     },
     primaryRefill,
     read: (): S | undefined => cacheMap()?.get(key) as S | undefined,
     remove: (): void => {
+      // single-assignment-ignore: Removes slot entry from request cache.
       cacheMap()?.delete(key);
     },
     write: (value: S): void => {
+      // single-assignment-ignore: Stores slot value in request cache.
       cacheMap()?.set(key, value);
     },
   };
@@ -83,12 +86,7 @@ export const requestCache = <T>(
       const cached = slot.read();
       if (cached) return cached;
 
-      let resolve!: (items: T[]) => void;
-      let reject!: (error: unknown) => void;
-      const promise: Promise<T[]> = new Promise((res, rej) => {
-        resolve = res;
-        reject = rej;
-      });
+      const { promise, reject, resolve } = Promise.withResolvers<T[]>();
       ignoreUnobserved(promise);
       slot.write(promise);
       try {
@@ -169,8 +167,10 @@ export const requestBatchCache = <T>(
       // several ids. Without this handler, a caller reading only a subset
       // leaves other rejections unobserved and kills the isolate.
       value.catch(() => {
+        // single-assignment-ignore: Removes rejected fetch from batch cache.
         if (values.get(id) === value) values.delete(id);
       });
+      // single-assignment-ignore: Stores in-flight promise in batch cache.
       values.set(id, value);
     }
   };

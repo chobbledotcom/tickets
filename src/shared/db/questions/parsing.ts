@@ -10,11 +10,17 @@
 
 import type {
   Answer,
-  BookingAnswers,
   ParsedQuestionAnswers,
   QuestionWithAnswers,
+  TextAnswer,
 } from "#db/question-types.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 export const findAnswerById = (
@@ -50,58 +56,59 @@ export const readQuestionAnswer = (
   return { answerId, status: "ok" };
 };
 
-/** Validate one question's submitted answer, recording any valid answer into
- * `parsed` and returning an error message (or null when valid, or skippable
- * because `optional`). */
+/** A single parsed question answer. */
+type ParsedAnswer =
+  | { kind: "choice"; answerId: number }
+  | { kind: "text"; answer: TextAnswer };
+
+/** Validate one question's submitted answer, returning the parsed answer, null
+ * when skippable because `optional`, or an error message. */
 type AnswerParser = (
   form: URLSearchParams,
   question: QuestionWithAnswers,
-  parsed: BookingAnswers,
   optional: boolean,
-) => string | null;
+) => Result<ParsedAnswer | null>;
 
-const parseFreeTextAnswer: AnswerParser = (
-  form,
-  question,
-  parsed,
-  optional,
-) => {
+const parseFreeTextAnswer: AnswerParser = (form, question, optional) => {
   const text = (form.get(`question${question.id}`) ?? "").trim();
   // Cap free-text length so an unauthenticated booking cannot submit an
   // arbitrarily large value (expensive to encrypt, large blob to retain). The
   // public input mirrors this with a maxlength. Optional means a blank answer
   // can be omitted. It never makes supplied invalid text acceptable.
   if (text.length > MAX_TEXTAREA_LENGTH) {
-    return `Answer is too long: ${question.text}`;
+    return errorResult(`Answer is too long: ${question.text}`);
   }
   if (text) {
-    parsed.textAnswers.push({ questionId: question.id, text });
-    return null;
+    return okResult({
+      answer: { questionId: question.id, text },
+      kind: "text",
+    });
   }
-  return optional ? null : `Please answer: ${question.text}`;
+  return optional
+    ? okResult(null)
+    : errorResult(`Please answer: ${question.text}`);
 };
 
-const parseChoiceAnswer: AnswerParser = (form, question, parsed, optional) => {
+const parseChoiceAnswer: AnswerParser = (form, question, optional) => {
   // Public submissions can only pick an active answer. The admin edit form
   // can re-save a deactivated answer the attendee already chose.
   const answer = readQuestionAnswer(form, question, !optional);
   if (answer.status === "ok") {
-    parsed.answerIds.push(answer.answerId);
-    return null;
+    return okResult({ answerId: answer.answerId, kind: "choice" });
   }
-  if (optional) return null;
+  if (optional) return okResult(null);
   // A choice question with no active answers has nothing selectable (it is
   // hidden on the form), so it cannot block the booking.
-  if (!question.answers.some((a) => a.active)) return null;
+  if (!question.answers.some((a) => a.active)) return okResult(null);
   const lead =
     answer.status === "missing" ? "Please answer" : "Invalid answer for";
-  return `${lead}: ${question.text}`;
+  return errorResult(`${lead}: ${question.text}`);
 };
 
-const parseQuestionAnswer: AnswerParser = (form, question, parsed, optional) =>
+const parseQuestionAnswer: AnswerParser = (form, question, optional) =>
   question.displayType === "free_text"
-    ? parseFreeTextAnswer(form, question, parsed, optional)
-    : parseChoiceAnswer(form, question, parsed, optional);
+    ? parseFreeTextAnswer(form, question, optional)
+    : parseChoiceAnswer(form, question, optional);
 
 type QuestionAnswersParser = (
   form: URLSearchParams,
@@ -124,14 +131,18 @@ export const parseQuestionAnswers =
     form: URLSearchParams,
     questions: QuestionWithAnswers[],
   ): ParsedQuestionAnswers => {
-    const parsed: { ok: true } & BookingAnswers = {
-      answerIds: [],
+    const parsed = parseEach((question: QuestionWithAnswers) =>
+      parseQuestionAnswer(form, question, opts.optional),
+    )(questions);
+    if (!parsed.ok) return parsed;
+    const answers = parsed.value.filter((item) => item !== null);
+    return {
+      answerIds: answers.flatMap((item) =>
+        item.kind === "choice" ? [item.answerId] : [],
+      ),
       ok: true,
-      textAnswers: [],
+      textAnswers: answers.flatMap((item) =>
+        item.kind === "text" ? [item.answer] : [],
+      ),
     };
-    for (const question of questions) {
-      const error = parseQuestionAnswer(form, question, parsed, opts.optional);
-      if (error) return { error, ok: false };
-    }
-    return parsed;
   };

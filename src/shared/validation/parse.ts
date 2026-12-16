@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 /**
  * Run a valibot schema and give back its parsed value, or `null` when the input
@@ -43,6 +44,18 @@ export const parseOrThrow = <TSchema extends v.GenericSchema>(
   const result = v.safeParse(schema, input);
   if (!result.success) throw invalid(result.issues);
   return result.output;
+};
+
+/** Parse with a schema and return a `Result` carrying the first issue message
+ *  on failure. */
+export const parseResult = <TSchema extends v.GenericSchema>(
+  schema: TSchema,
+  input: unknown,
+): Result<v.InferOutput<TSchema>> => {
+  const result = v.safeParse(schema, input, { abortPipeEarly: true });
+  return result.success
+    ? okResult(result.output)
+    : errorResult(result.issues[0].message);
 };
 
 /** Read a JSON document's text and check it against the schema — for response

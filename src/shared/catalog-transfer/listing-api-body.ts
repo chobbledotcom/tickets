@@ -42,19 +42,18 @@ const wireBody = (
   input: Readonly<Record<string, unknown>>,
   knownKeys: ReadonlySet<string>,
   what: string,
-): Record<string, unknown> => {
-  const body: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (!knownKeys.has(key)) {
-      throw new Error(
-        `${key} is not a ${what}; add it to the table or omit it`,
-      );
-    }
-    if (value === undefined) continue;
-    body[columnName(key)] = Array.isArray(value) ? [...value] : value;
-  }
-  return body;
-};
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(input).flatMap(([key, value]) => {
+      if (!knownKeys.has(key)) {
+        throw new Error(
+          `${key} is not a ${what}; add it to the table or omit it`,
+        );
+      }
+      if (value === undefined) return [];
+      return [[columnName(key), Array.isArray(value) ? [...value] : value]];
+    }),
+  );
 
 /** Map one listing's transfer data and link ids to the admin API body. */
 export const listingApiBody = (

@@ -6,7 +6,6 @@
 
 import * as v from "valibot";
 import {
-  type AttendeeStatus,
   attendeeStatuses,
   publicDefaultStatusOf,
 } from "#db/attendee-statuses.ts";
@@ -69,10 +68,6 @@ export type ApiLine = {
   quantity: number;
 };
 
-/** The ids of the listings the lines book, in line order. */
-export const lineListingIds = (lines: ApiLine[]): number[] =>
-  lines.map((line) => line.listing.id);
-
 /** The validated create body. It holds the contact PII, the resolved status,
  * the optional retry token, and at least one booking line. It also holds the
  * payments received now, the named one-off adjustments, and the answers. */
@@ -101,6 +96,7 @@ const LINE_SCHEMA = v.object({
     v.pipe(integerAtLeast(1), v.maxValue(MAX_DURATION_DAYS)),
   ),
   listingId: integerAtLeast(1),
+  price: v.optional(v.unknown()),
   quantity: integerAtLeast(1),
 });
 
@@ -175,11 +171,6 @@ const parseLine = (
   index: number,
 ): Result<ApiLine> => {
   const at = `lines[${index}]`;
-  const price = parseLinePrice(
-    (raw as Record<string, unknown> | null)?.price,
-    at,
-  );
-  if (!price.ok) return price;
   const parsed = v.safeParse(LINE_SCHEMA, raw);
   if (!parsed.success) {
     return errorResult(
@@ -187,6 +178,8 @@ const parseLine = (
     );
   }
   const line = parsed.output;
+  const price = parseLinePrice(line.price, at);
+  if (!price.ok) return price;
   const listing = listingsById.get(line.listingId);
   if (!listing) return errorResult(`${at} references an unknown listing`);
   if (quantityOverCap(line.quantity, listing.maxQuantity)) {
@@ -208,17 +201,26 @@ const parseLine = (
   });
 };
 
+/** Parse an optional field: absent keeps `undefined`, present runs `parse`. */
+const optionalField =
+  <T>(parse: (raw: unknown) => Result<T>) =>
+  (raw: unknown): Result<T | undefined> =>
+    raw === undefined ? okResult(undefined) : parse(raw);
+
+/** Validate a non-empty text field, or refuse it with `error`. */
+const nonEmptyText = (raw: unknown, error: string): Result<string> =>
+  typeof raw === "string" && raw !== "" ? okResult(raw) : errorResult(error);
+
 /** The business time the booking happened, when the caller stamps a
  *  historical one. An absent value keeps the create-time clock. A supplied
  *  instant is normalised to the canonical UTC millisecond form the clock
  *  writes, so every stored `created` sorts the same way in date-ordered
  *  lists. */
-const parseCreated = (raw: unknown): Result<string | undefined> => {
-  if (raw === undefined) return okResult(undefined);
-  return typeof raw === "string" && isInstant(raw)
+const parseCreated = optionalField((raw) =>
+  typeof raw === "string" && isInstant(raw)
     ? okResult(epochMsToIso(instantToEpochMs(raw)))
-    : errorResult("created must be a valid instant as 2026-09-01T09:00:00Z");
-};
+    : errorResult("created must be a valid instant as 2026-09-01T09:00:00Z"),
+);
 
 /** A true-or-false field. An absent value keeps `fallback`. Only a real
  *  boolean is accepted, so a typo never flips a choice by accident. */
@@ -233,28 +235,41 @@ export const parseFlag =
  *  typo never silences a booking. */
 const parseNotifications = parseFlag("notifications", true);
 
-/** The status a create body asks for. A named status resolves by name. When
- * the body names none, the attendee takes the public default, the same
- * coercion the manual-add form makes. A site with no public default is a
- * broken setup and fails loudly, never a silent status-less booking. */
-export const resolveStatusId = (
-  name: string | undefined,
-  statuses: AttendeeStatus[],
-): Result<number> => {
-  if (name !== undefined) {
-    const status = statuses.find((candidate) => candidate.name === name);
-    return status === undefined
-      ? errorResult(`Unknown status '${name}'`)
-      : okResult(status.id);
-  }
-  return okResult(publicDefaultStatusOf(statuses).id);
+/** Resolve a status from a JSON body. When absent, call `fallback`. Create
+ *  takes the public default. Update keeps the stored status. */
+export const resolveStatusId = async <Fallback extends number | null>(
+  raw: unknown,
+  fallback: () => Fallback | Promise<Fallback>,
+): Promise<Result<number | Fallback>> => {
+  if (raw === undefined) return okResult(await fallback());
+  const name = nonEmptyText(raw, "status must be text");
+  if (!name.ok) return name;
+  const statuses = await attendeeStatuses.getAll();
+  const status = statuses.find((candidate) => candidate.name === name.value);
+  return status === undefined
+    ? errorResult(`Unknown status '${name.value}'`)
+    : okResult(status.id);
 };
+
+/** Validate an optional caller retry token. */
+const parseTicketToken = optionalField((raw) => {
+  const token = nonEmptyText(raw, "ticketToken must be non-empty text");
+  if (!token.ok) return token;
+  // The token names the buyer's ticket page and sits inside the encrypted
+  // PII blob. It shares the length cap every other create-body text field
+  // carries, so it stays bounded.
+  const tooLong = tooLongErrorOrNull([
+    { label: "ticketToken", max: MAX_INPUT_LENGTH, text: token.value },
+  ]);
+  return tooLong === null ? token : errorResult(tooLong);
+});
 
 /** One JSON body read: the parsed value, or the field refusal. */
 type BodyRead<Parsed> = (body: AttendeeBody) => Promise<Result<Parsed>>;
 
 /** The status, retry token, and notification choice a body asks for, or the
- *  refusal. */
+ *  refusal. When the body names no status, the attendee takes the public
+ *  default, matching the manual-add form. */
 const parseStatusAndToken: BodyRead<{
   notifications: boolean;
   statusId: number;
@@ -262,34 +277,17 @@ const parseStatusAndToken: BodyRead<{
 }> = async (body) => {
   const notifications = parseNotifications(body.notifications);
   if (!notifications.ok) return notifications;
-  const status = body.status;
-  if (status !== undefined && (typeof status !== "string" || status === "")) {
-    return errorResult("status must be text");
-  }
-  const ticketToken = body.ticketToken;
-  if (
-    ticketToken !== undefined &&
-    !v.is(v.pipe(v.string(), v.minLength(1)), ticketToken)
-  ) {
-    return errorResult("ticketToken must be non-empty text");
-  }
-  // The token names the buyer's ticket page and sits inside the encrypted
-  // PII blob. It shares the length cap every other create-body text field
-  // carries, so it stays bounded.
-  const tooLong =
-    typeof ticketToken === "string"
-      ? tooLongErrorOrNull([
-          { label: "ticketToken", max: MAX_INPUT_LENGTH, text: ticketToken },
-        ])
-      : null;
-  if (tooLong !== null) return errorResult(tooLong);
-  const statuses = await attendeeStatuses.getAll();
-  const statusId = resolveStatusId(status as string | undefined, statuses);
+  const ticketToken = parseTicketToken(body.ticketToken);
+  if (!ticketToken.ok) return ticketToken;
+  const statusId = await resolveStatusId(
+    body.status,
+    async () => publicDefaultStatusOf(await attendeeStatuses.getAll()).id,
+  );
   if (!statusId.ok) return statusId;
   return okResult({
     notifications: notifications.value,
     statusId: statusId.value,
-    ticketToken: ticketToken as string | undefined,
+    ticketToken: ticketToken.value,
   });
 };
 
@@ -297,9 +295,9 @@ const parseStatusAndToken: BodyRead<{
  * from the database once and shared across the lines. */
 const parseLines = async (linesRaw: unknown[]): Promise<Result<ApiLine[]>> => {
   const listingsById = await getListingsById();
-  return parseArray("lines", (rawLine, index) =>
-    parseLine(rawLine, listingsById, index),
-  )(linesRaw);
+  return parseEach((rawLine, index) => parseLine(rawLine, listingsById, index))(
+    linesRaw,
+  );
 };
 
 /** The raw lines of a body, or the refusal for a `lines` value that is not a

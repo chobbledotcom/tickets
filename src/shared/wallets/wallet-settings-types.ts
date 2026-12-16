@@ -1,6 +1,7 @@
 // effects: pure
 /** Shared types and helpers for wallet settings factories. */
 
+import { mapValues } from "@std/collections/map-values";
 import { getEnv } from "#shared/env.ts";
 import {
   createHostConfigOverride,
@@ -73,11 +74,11 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
 }) => {
   const keys = Object.keys(opts.fields) as K[];
 
-  const hostOverride = createHostConfigOverride<T>(() => {
-    const vals = {} as Record<K, string | undefined>;
-    for (const k of keys) vals[k] = getEnv(opts.fields[k].envKey);
-    return opts.build(vals);
-  });
+  const hostOverride = createHostConfigOverride<T>(() =>
+    opts.build(
+      mapValues(opts.fields, (field: WalletFieldDef) => getEnv(field.envKey)),
+    ),
+  );
 
   const createReadSettings = (snap: SnapFn): WalletReadSettings<T, K> => {
     const obj = {} as Record<string, unknown>;
@@ -91,9 +92,9 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
       dbConfig: {
         enumerable: true,
         get(): T | null {
-          const vals = {} as Record<K, string>;
-          for (const k of keys) vals[k] = this[k] as string;
-          return opts.build(vals);
+          return opts.build(
+            mapValues(opts.fields, (_field, k) => this[k] as string),
+          );
         },
       },
       hasDbConfig: {
@@ -109,11 +110,8 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
 
   const createUpdateSettings = (
     encryptedUpdate: EncryptedUpdateFn,
-  ): Record<K, (v: string) => Promise<void>> => {
-    const obj = {} as Record<K, (v: string) => Promise<void>>;
-    for (const k of keys) obj[k] = encryptedUpdate(opts.fields[k].dbKey);
-    return obj;
-  };
+  ): Record<K, (v: string) => Promise<void>> =>
+    mapValues(opts.fields, (field) => encryptedUpdate(field.dbKey));
 
   return {
     createReadSettings,

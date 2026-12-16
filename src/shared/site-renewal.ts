@@ -10,7 +10,7 @@ import {
   updateBuiltSiteIfUnchanged,
   updateBuiltSiteRenewalState,
 } from "#db/built-sites.ts";
-import { range } from "#fp";
+import { compact, range } from "#fp";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
@@ -58,13 +58,14 @@ const pushSiteSecrets = async (
   secrets: RenewalSecrets,
 ): Promise<Outcome> => {
   if (!site.hostingId) return { error: "No hostingId", ok: false };
-  const pairs: [string, string][] = [];
-  if (secrets.renewalUrl !== undefined) {
-    pairs.push(["RENEWAL_URL", secrets.renewalUrl]);
-  }
-  if (secrets.readOnlyFrom !== undefined) {
-    pairs.push(["READ_ONLY_FROM", secrets.readOnlyFrom]);
-  }
+  const pairs = compact<[string, string]>([
+    secrets.renewalUrl !== undefined
+      ? ["RENEWAL_URL", secrets.renewalUrl]
+      : null,
+    secrets.readOnlyFrom !== undefined
+      ? ["READ_ONLY_FROM", secrets.readOnlyFrom]
+      : null,
+  ]);
   return resolveHostingProvider(site.hostingProvider).setSecrets(
     site.hostingId,
     pairs,

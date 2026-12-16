@@ -13,6 +13,7 @@ import {
   builderApi,
   type RetainPreparedSite,
 } from "#shared/builder.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 
 /** Retain a prepared build site row and return the inserted row. */
 export const retainPreparedSite = (
@@ -46,14 +47,14 @@ export const buildRetainedSite = async (
 ): Promise<RetainedBuild> => {
   validateBootChecks();
   await initDb();
-  let retainedId = 0;
+  const retainedId = stateCell(0);
   const result = await builderApi.buildSite(input, async (site) => {
     const row = await retainPreparedSite(name, site);
-    retainedId = row.id;
-    return row.id;
+    return retainedId.write(row.id);
   });
-  if (result.ok && retainedId === 0) {
+  const id = retainedId.get();
+  if (result.ok && id === 0) {
     throw new Error("Built site was not retained");
   }
-  return { result, retainedId };
+  return { result, retainedId: id };
 };

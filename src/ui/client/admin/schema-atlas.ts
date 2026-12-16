@@ -7,27 +7,39 @@
  * carries the same facts, so the page is complete without this script.
  */
 
+import * as v from "valibot";
+import { identity, mapBy } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
-type PayloadEdge = {
-  actor: string;
-  label: string;
-  to: string;
-  toLabel: string;
-};
-type PayloadState = {
-  detail: string;
-  edges: PayloadEdge[];
-  id: string;
-  label: string;
-  layout: { x: number; y: number };
-  start: boolean;
-};
-type PayloadMachine = {
-  id: string;
-  states: PayloadState[];
-  title: string;
-};
+/* jscpd:ignore-start -- static data, not code */
+const PayloadEdgeSchema = v.object({
+  actor: v.string(),
+  label: v.string(),
+  to: v.string(),
+  toLabel: v.string(),
+});
+const PayloadStateSchema = v.object({
+  detail: v.string(),
+  edges: v.array(PayloadEdgeSchema),
+  id: v.string(),
+  label: v.string(),
+  layout: v.object({ x: v.number(), y: v.number() }),
+  start: v.boolean(),
+});
+const PayloadMachineSchema = v.object({
+  id: v.string(),
+  states: v.array(PayloadStateSchema),
+  title: v.optional(v.string(), ""),
+});
+const AtlasPayloadSchema = v.object({
+  machines: v.array(PayloadMachineSchema),
+});
+/* jscpd:ignore-end */
+
+type PayloadEdge = v.InferOutput<typeof PayloadEdgeSchema>;
+type PayloadState = v.InferOutput<typeof PayloadStateSchema>;
+type PayloadMachine = v.InferOutput<typeof PayloadMachineSchema>;
 
 const NODE_W = 176;
 const NODE_H = 58;
@@ -77,6 +89,60 @@ const edgePath = (
   };
 };
 
+const buildEdge = (
+  machineId: string,
+  state: PayloadState,
+  target: PayloadState,
+  edge: PayloadEdge,
+): Element => {
+  const path = svgTag("path");
+  path.setAttribute(
+    "class",
+    `schema-edge ${ACTOR_CLASS[edge.actor] ?? "schema-edge-system"}`,
+  );
+  path.setAttribute("d", edgePath(state, target).d);
+  path.setAttribute("data-schema-from", state.id);
+  path.setAttribute("data-schema-to", edge.to);
+  path.setAttribute("marker-end", `url(#schema-arrow-${machineId})`);
+  const title = svgTag("title");
+  title.textContent = `${edge.label} → ${edge.toLabel}`;
+  path.appendChild(title);
+  return path;
+};
+
+const buildNode = (state: PayloadState): Element => {
+  const group = svgTag("g");
+  group.setAttribute("class", "schema-node");
+  group.setAttribute("data-schema-node", state.id);
+  group.setAttribute("tabindex", "0");
+  const rect = svgTag("rect");
+  rect.setAttribute("x", String(state.layout.x));
+  rect.setAttribute("y", String(state.layout.y));
+  rect.setAttribute("width", String(NODE_W));
+  rect.setAttribute("height", String(NODE_H));
+  rect.setAttribute("rx", "10");
+  group.appendChild(rect);
+  const text = svgTag("text");
+  text.setAttribute("x", String(state.layout.x + NODE_W / 2));
+  text.setAttribute("y", String(state.layout.y + NODE_H / 2 + 4));
+  text.setAttribute("text-anchor", "middle");
+  text.textContent = state.label;
+  group.appendChild(text);
+  if (state.start) {
+    const badge = svgTag("text");
+    badge.setAttribute("class", "schema-node-start");
+    badge.setAttribute("x", String(state.layout.x + NODE_W / 2));
+    badge.setAttribute("y", String(state.layout.y - 8));
+    badge.setAttribute("text-anchor", "middle");
+    badge.textContent = "▸";
+    group.appendChild(badge);
+  }
+  const detail = svgTag("title");
+  detail.textContent = state.detail;
+  group.appendChild(detail);
+  return group;
+};
+
 const buildMachine = (machine: PayloadMachine): Element => {
   /** The far edge of the diagram along one axis, plus room for labels. */
   const extent = (along: (state: PayloadState) => number): number =>
@@ -110,62 +176,23 @@ const buildMachine = (machine: PayloadMachine): Element => {
 
   const edgesLayer = svgTag("g");
   edgesLayer.setAttribute("data-schema-edges", "");
-  svg.appendChild(edgesLayer);
-
+  const stateById = mapBy<PayloadState, "id", PayloadState>(
+    "id",
+    identity,
+  )(machine.states);
   // Every edge first (they sit under the nodes), one group per source state
   // so selecting a state can highlight exactly its own arrows.
-  for (const state of machine.states) {
-    for (const edge of state.edges) {
-      const target = machine.states.find((other) => other.id === edge.to);
-      if (target === undefined) continue;
-      const path = svgTag("path");
-      path.setAttribute(
-        "class",
-        `schema-edge ${ACTOR_CLASS[edge.actor] ?? "schema-edge-system"}`,
-      );
-      path.setAttribute("d", edgePath(state, target).d);
-      path.setAttribute("data-schema-from", state.id);
-      path.setAttribute("data-schema-to", edge.to);
-      path.setAttribute("marker-end", `url(#schema-arrow-${machine.id})`);
-      const title = svgTag("title");
-      title.textContent = `${edge.label} → ${edge.toLabel}`;
-      path.appendChild(title);
-      edgesLayer.appendChild(path);
-    }
-  }
-
-  for (const state of machine.states) {
-    const group = svgTag("g");
-    group.setAttribute("class", "schema-node");
-    group.setAttribute("data-schema-node", state.id);
-    group.setAttribute("tabindex", "0");
-    const rect = svgTag("rect");
-    rect.setAttribute("x", String(state.layout.x));
-    rect.setAttribute("y", String(state.layout.y));
-    rect.setAttribute("width", String(NODE_W));
-    rect.setAttribute("height", String(NODE_H));
-    rect.setAttribute("rx", "10");
-    group.appendChild(rect);
-    const text = svgTag("text");
-    text.setAttribute("x", String(state.layout.x + NODE_W / 2));
-    text.setAttribute("y", String(state.layout.y + NODE_H / 2 + 4));
-    text.setAttribute("text-anchor", "middle");
-    text.textContent = state.label;
-    group.appendChild(text);
-    if (state.start) {
-      const badge = svgTag("text");
-      badge.setAttribute("class", "schema-node-start");
-      badge.setAttribute("x", String(state.layout.x + NODE_W / 2));
-      badge.setAttribute("y", String(state.layout.y - 8));
-      badge.setAttribute("text-anchor", "middle");
-      badge.textContent = "▸";
-      group.appendChild(badge);
-    }
-    const detail = svgTag("title");
-    detail.textContent = state.detail;
-    group.appendChild(detail);
-    svg.append(group);
-  }
+  edgesLayer.append(
+    ...machine.states.flatMap((state) =>
+      state.edges.flatMap((edge) => {
+        const target = stateById.get(edge.to);
+        return target === undefined
+          ? []
+          : [buildEdge(machine.id, state, target, edge)];
+      }),
+    ),
+  );
+  svg.append(edgesLayer, ...machine.states.map(buildNode));
   return svg;
 };
 
@@ -231,9 +258,10 @@ const mountMachine = (machine: PayloadMachine): void => {
 export const initSchemaAtlas = (): void => {
   const data = document.querySelector("#schema-atlas-data");
   if (data === null) return;
-  const parsed = parseJsonOrNull(String(data.textContent)) as {
-    machines?: PayloadMachine[];
-  } | null;
-  if (!parsed?.machines) return;
+  const parsed = parseOrNull(
+    AtlasPayloadSchema,
+    parseJsonOrNull(String(data.textContent)),
+  );
+  if (parsed === null) return;
   for (const machine of parsed.machines) mountMachine(machine);
 };

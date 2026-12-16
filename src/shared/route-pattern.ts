@@ -1,4 +1,7 @@
 // effects: pure
+import { escapeRegExp } from "#shared/regexp.ts";
+import { requireValue } from "#shared/required-value.ts";
+
 export type RouteParamNames<Path extends string> =
   Path extends `${string}:${infer Param}/${infer Rest}`
     ? Param | RouteParamNames<`/${Rest}`>
@@ -39,15 +42,15 @@ const routeParamPattern = (name: string): string => {
 export const compileRoutePathPattern = (
   pattern: string,
 ): { regex: RegExp; paramNames: string[]; numericParams: Set<string> } => {
-  const paramNames: string[] = [];
-  const numericParams = new Set<string>();
-  const regex = pattern
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/:(\w+)/g, (_, name: string) => {
-      paramNames.push(name);
-      if (isNumericRouteParam(name)) numericParams.add(name);
-      return `(${routeParamPattern(name)})`;
-    });
+  const escaped = escapeRegExp(pattern);
+  const paramNames = Array.from(escaped.matchAll(/:(\w+)/g), (match) =>
+    requireValue(match[1], "Route param name missing"),
+  );
+  const numericParams = new Set(paramNames.filter(isNumericRouteParam));
+  const regex = escaped.replace(
+    /:(\w+)/g,
+    (_, name: string) => `(${routeParamPattern(name)})`,
+  );
   return { numericParams, paramNames, regex: new RegExp(`^${regex}$`) };
 };
 

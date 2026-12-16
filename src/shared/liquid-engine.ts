@@ -32,6 +32,7 @@ export const createBaseLiquidEngine = (
   );
   if (escaping.outputEscape) {
     // `raw` hands the value through unescaped, undoing the escape mode.
+    // single-assignment-ignore: Removes Liquid built-in raw filter in place.
     delete engine.filters.raw;
   }
   return engine;

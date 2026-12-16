@@ -8,6 +8,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { mapSequential } from "#fp";
 import { refundTax, type TaxState } from "#shared/tax/transitions.ts";
 import type { TaxAssessment } from "#shared/tax/types.ts";
 
@@ -128,24 +129,22 @@ export const postInitialTaxAssessmentTx = async (
 export const taxRefundStatements = async (
   latest: readonly StoredTaxAssessment[],
   occurredAt: string,
-): Promise<SqlStatement[]> => {
-  const statements: SqlStatement[] = [];
-  for (const record of latest) {
-    if (record.state.kind === "refunded") continue;
-    const state = refundTax(record.state, record.state.revision);
-    statements.push(
-      taxAssessmentGuard(
-        taxRevisionFence(
-          record.bookingGroup,
-          record.state.revision,
-          record.attendeeId,
+): Promise<SqlStatement[]> =>
+  (
+    await mapSequential(async (record: StoredTaxAssessment) => {
+      const state = refundTax(record.state, record.state.revision);
+      return [
+        taxAssessmentGuard(
+          taxRevisionFence(
+            record.bookingGroup,
+            record.state.revision,
+            record.attendeeId,
+          ),
         ),
-      ),
-      await taxRevisionInsert(record, state, occurredAt),
-    );
-  }
-  return statements;
-};
+        await taxRevisionInsert(record, state, occurredAt),
+      ];
+    })(latest.filter((record) => record.state.kind !== "refunded"))
+  ).flat();
 
 export const isTaxAssessmentConflict = notNullGuardFailureAt(
   "booking_tax_assessments.booking_group",

@@ -4,7 +4,6 @@
  * `ticketToken` and `created` name the booking, so an update refuses both.
  * Pure data-in/data-out. The route owns the writes. */
 
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
   type ExistingLine,
@@ -51,19 +50,6 @@ export type ParsedApiUpdate = {
 /** The fields that name the booking. An update never changes them. */
 const FIXED_FIELDS = ["created", "ticketToken"] as const;
 
-/** The status the attendee holds after the update: the named one, or the
- *  stored one when the body names none. */
-const parseStatusId = async (
-  status: unknown,
-  attendee: Attendee,
-): Promise<Result<number | null>> => {
-  if (status === undefined) return okResult(attendee.status_id);
-  if (typeof status !== "string" || status === "") {
-    return errorResult("status must be text");
-  }
-  return resolveStatusId(status, await attendeeStatuses.getAll());
-};
-
 /** The lines the attendee holds after the update, or the refusal. */
 const parseDesiredLines = async (
   raw: unknown,
@@ -86,7 +72,7 @@ export const parseUpdateBody = async (
   if (fixed !== undefined) return errorResult(`${fixed} cannot be changed`);
   const contact = parseContact({ ...attendee, ...body });
   if (!contact.ok) return contact;
-  const statusId = await parseStatusId(body.status, attendee);
+  const statusId = await resolveStatusId(body.status, () => attendee.status_id);
   if (!statusId.ok) return statusId;
   const received = parseReceipts(body.payments, body.adjustments);
   if (!received.ok) return received;

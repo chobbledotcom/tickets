@@ -44,6 +44,7 @@ const computedLimit = (
   label: string,
   unit: string,
 ): number => {
+  // single-assignment-ignore: Registers tunable limit in module debug table.
   REGISTRY.push({ current, defaultValue, envKey, label, unit });
   return current;
 };

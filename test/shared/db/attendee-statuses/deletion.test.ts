@@ -79,7 +79,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
         reservationAmount: "0",
       }),
     ).rejects.toThrow("Customer status 99999 does not exist");
-    await expect(attendeeStatusWrites.delete(99_999)).rejects.toThrow(
+    await expect(attendeeStatusWrites.remove(99_999)).rejects.toThrow(
       "Customer status 99999 does not exist",
     );
   });
@@ -97,8 +97,8 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     const spare = await addStatus("Spare");
 
     const results = await Promise.all([
-      attendeeStatusWrites.delete(seed.id),
-      attendeeStatusWrites.delete(spare.id),
+      attendeeStatusWrites.remove(seed.id),
+      attendeeStatusWrites.remove(spare.id),
     ]);
 
     expect(results).toEqual([
@@ -114,7 +114,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
   it("an attendee assignment queued after deletion cannot use the deleted status", async () => {
     const { attendeeId, seedId, spareId } = await setUpAssignmentRace();
 
-    const deletion = attendeeStatusWrites.delete(spareId);
+    const deletion = attendeeStatusWrites.remove(spareId);
     const assignment = assignStatus(attendeeId, spareId);
 
     expect(await deletion).toEqual({ ok: true, value: undefined });
@@ -126,7 +126,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     const { attendeeId, spareId } = await setUpAssignmentRace();
 
     const assignment = assignStatus(attendeeId, spareId);
-    const deletion = attendeeStatusWrites.delete(spareId);
+    const deletion = attendeeStatusWrites.remove(spareId);
 
     await assignment;
     expect(await deletion).toEqual({ error: "status_in_use", ok: false });
@@ -137,7 +137,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     const seed = await seedStatus();
     const spare = await addStatus("Free To Go");
 
-    expect(await attendeeStatusWrites.delete(spare.id)).toEqual({
+    expect(await attendeeStatusWrites.remove(spare.id)).toEqual({
       ok: true,
       value: undefined,
     });
@@ -150,7 +150,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     const other = await addStatus("Landing");
     const attendeeId = await createAttendeeWithStatus(busy.id);
 
-    expect(await attendeeStatusWrites.delete(busy.id, other.id)).toEqual({
+    expect(await attendeeStatusWrites.remove(busy.id, other.id)).toEqual({
       ok: true,
       value: undefined,
     });
@@ -163,7 +163,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     const busy = await addStatus("Stuck");
     const attendeeId = await createAttendeeWithStatus(busy.id);
 
-    expect(await attendeeStatusWrites.delete(busy.id, 999_999)).toEqual({
+    expect(await attendeeStatusWrites.remove(busy.id, 999_999)).toEqual({
       error: "status_in_use",
       ok: false,
     });

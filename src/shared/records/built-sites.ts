@@ -49,7 +49,7 @@ const builtSiteWrites = {
   create: (input: BuiltSiteFormInput) => saveBuiltSite(null, input, "created"),
   remove: deleteCommand(
     findBuiltSiteById,
-    (site) => records.built_sites.delete(site.id),
+    (site) => records.built_sites.remove(site.id),
     (site) => logBuiltSite(site.name, "deleted"),
   ),
   update: (id: number, input: BuiltSiteFormInput) =>

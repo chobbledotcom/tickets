@@ -6,6 +6,7 @@ import {
 } from "#db/client.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { logDebug } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -84,14 +85,13 @@ export const snapshotLiveSchema = async (): Promise<LiveSchema> => {
     sql`SELECT name FROM sqlite_master WHERE type = 'trigger'`,
   ]);
 
-  const tables = new Map<string, Set<string>>();
-  for (const row of requireValue(columns, "live table columns query failed")
-    .rows) {
-    const tbl = String(row.tbl);
-    const cols = tables.get(tbl) ?? new Set<string>();
-    cols.add(String(row.col));
-    tables.set(tbl, cols);
-  }
+  const tables = mapMapValues(
+    Map.groupBy(
+      requireValue(columns, "live table columns query failed").rows,
+      (row) => String(row.tbl),
+    ),
+    (tableRows) => new Set(tableRows.map((row) => String(row.col))),
+  );
 
   const indexes = stringColumnSet(
     requireValue(indexRows, "live index names query failed").rows,

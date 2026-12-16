@@ -145,6 +145,7 @@ export const storeSlot = <K extends SlotField>(
   // so the field's own type is restored here.
   read: (store) => store[field] as NonNullable<RequestStore[K]> | undefined,
   write: (store, state) => {
+    // single-assignment-ignore: Writes lazily initialized slot on request store.
     store[field] = state;
   },
 });
@@ -179,6 +180,42 @@ export const withRequestStore = (use: (store: RequestStore) => void): void => {
   const store = currentRequestStore();
   if (store) use(store);
 };
+
+/** Write one field on the live request's store. A no-op outside a request. */
+export const writeRequestField = <K extends keyof RequestStore>(
+  field: K,
+  value: NonNullable<RequestStore[K]>,
+): void =>
+  withRequestStore((store) => {
+    // single-assignment-ignore: Writes one field on the live request store.
+    store[field] = value;
+  });
+
+/** Update one slot on the live request's store, allocating it first if absent.
+ * Returns true when inside a request, false outside one. */
+export const updateRequestSlot = <S>(
+  slot: RequestSlot<S>,
+  update: (current: S) => S,
+): boolean => {
+  const store = currentRequestStore();
+  if (!store) return false;
+  const current = slot.read(store) ?? slot.fresh();
+  slot.write(store, update(current));
+  return true;
+};
+
+/** Build a patcher that merges fields into one request-scoped object slot. */
+export const patchRequestSlot =
+  <S extends object>(slot: RequestSlot<S>) =>
+  (patch: Partial<S>): boolean =>
+    updateRequestSlot(slot, (existing) => ({ ...existing, ...patch }));
+
+/** Build a zero-argument action that merges `patch` into a request-scoped slot. */
+export const requestSlotAction =
+  <S extends object>(slot: RequestSlot<S>, patch: Partial<S>): (() => void) =>
+  () => {
+    patchRequestSlot(slot)(patch);
+  };
 
 /** A reader for one field of the live request's store. Outside a request it
  *  gives the fallback. The reader names the field, so the unread-field check
@@ -227,10 +264,8 @@ export const getRequestEffectiveDomain = (): string | undefined => {
 /** Write the live request's effective domain. A no-op outside a request, so
  *  out-of-request work cannot seed a domain into the ambient fallback for
  *  renderers to pick up. */
-export const setRequestEffectiveDomain = (domain: string): void => {
-  const store = currentRequestStore();
-  if (store) store.effectiveDomain = domain;
-};
+export const setRequestEffectiveDomain = (domain: string): void =>
+  writeRequestField("effectiveDomain", domain);
 
 /** The shared empty table reads get before a loader writes. */
 const noPageImageUrls: ReadonlyMap<number, string> = new Map();
@@ -243,10 +278,8 @@ export const getPageImageUrls = (): ReadonlyMap<number, string> =>
 
 /** Detect iframe mode from a request URL and store it for the current request.
  * A no-op outside a request, so a direct render cannot set the ambient mode. */
-export const detectIframeMode = (url: URL): void => {
-  const store = currentRequestStore();
-  if (store) store.iframe = url.searchParams.get("iframe") === "true";
-};
+export const detectIframeMode = (url: URL): void =>
+  writeRequestField("iframe", url.searchParams.get("iframe") === "true");
 
 /** Append iframe=true query param to a URL when in iframe mode */
 export const appendIframeParam = (url: string): string => {

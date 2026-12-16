@@ -3,11 +3,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import * as v from "valibot";
 import {
   AUDIENCES,
   BULK_COMPOSE_COPY,
+  BulkEmailTargetSchema,
   fixedControl,
-  isBulkEmailTarget,
   rawFieldReaders,
 } from "#shared/bulk-email-targets/types.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -68,23 +69,25 @@ describe("the bulk-email target types module", () => {
     );
   });
 
-  it("the target guard names each kind a target can have", () => {
+  it("the target schema names each kind a target can have", () => {
     // A blanked kind literal widens the variant: a target of that kind no
     // longer parses, so a stored draft would read as invalid.
-    expect(isBulkEmailTarget({ audience: "active", kind: "audience" })).toBe(
+    expect(
+      v.is(BulkEmailTargetSchema, { audience: "active", kind: "audience" }),
+    ).toBe(true);
+    expect(v.is(BulkEmailTargetSchema, { kind: "listing", listingId: 1 })).toBe(
       true,
     );
-    expect(isBulkEmailTarget({ kind: "listing", listingId: 1 })).toBe(true);
     expect(
-      isBulkEmailTarget({
+      v.is(BulkEmailTargetSchema, {
         day: "2026-01-01",
         kind: "listing-day",
         listingId: 1,
       }),
     ).toBe(true);
-    expect(isBulkEmailTarget({ kind: "attendee", token: "token-1" })).toBe(
-      true,
-    );
-    expect(isBulkEmailTarget({ kind: "" })).toBe(false);
+    expect(
+      v.is(BulkEmailTargetSchema, { kind: "attendee", token: "token-1" }),
+    ).toBe(true);
+    expect(v.is(BulkEmailTargetSchema, { kind: "" })).toBe(false);
   });
 });

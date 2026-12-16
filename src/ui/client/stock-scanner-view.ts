@@ -23,7 +23,11 @@ import type {
   WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
 } from "#shared/stock/wire.ts";
-import { labeledButton } from "#src/ui/client/dom.ts";
+import {
+  createElement,
+  labeledButton,
+  textElement,
+} from "#src/ui/client/dom.ts";
 
 /**
  * @unread-fields schema-driven: Valibot response shape parsed from
@@ -58,23 +62,6 @@ type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
  */
 export type AuditWireItem = InspectWireLocation["expected_items"][number];
 export type StockWording = ReturnType<typeof stockScannerWording>;
-
-const el = <Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag,
-  text?: string,
-  className?: string,
-): HTMLElementTagNameMap[Tag] => {
-  const node = document.createElement(tag);
-  if (text !== undefined) {
-    // single-assignment-ignore: fresh DOM element construction
-    node.textContent = text;
-  }
-  if (className !== undefined) {
-    // single-assignment-ignore: fresh DOM element construction
-    node.className = className;
-  }
-  return node;
-};
 
 /** One button that the page's click delegate reads through `attrs`. */
 export const actionButton = (
@@ -166,28 +153,34 @@ export const renderAmbiguousChoices = (
   matches: ScanWireConflict["matches"],
   wording: StockWording,
 ): void => {
-  const group = el("div", undefined, "btn-group");
-  for (const match of matches) {
-    group.append(
+  const group = createElement("div", { className: "btn-group" });
+  group.append(
+    ...matches.map((match) =>
       actionButton(
         `${wording.word(KIND_LABEL_WORDS[match.kind])}: ${stockOptionLabel(match)}`,
         {
           "data-pick-scan": stockCompactScanCode(match.kind, match.scan_token),
         },
       ),
-    );
-  }
-  container.replaceChildren(el("p", wording.word("ambiguousPick")), group);
+    ),
+  );
+  container.replaceChildren(
+    textElement("p", wording.word("ambiguousPick")),
+    group,
+  );
   container.classList.remove("hidden");
 };
 
 type DetailRow = readonly [label: string, value: string];
 
 const detailList = (rows: readonly DetailRow[]): HTMLElement => {
-  const dl = el("dl");
-  for (const [label, value] of rows) {
-    dl.append(el("dt", label), el("dd", value));
-  }
+  const dl = createElement("dl");
+  dl.append(
+    ...rows.flatMap(([label, value]) => [
+      textElement("dt", label),
+      textElement("dd", value),
+    ]),
+  );
   return dl;
 };
 
@@ -294,16 +287,19 @@ export const renderInspected = (
     data.kind === "stock_item"
       ? itemCard(data, options.wording)
       : locationCard(data, options.wording);
-  const actions = el("div", undefined, "btn-group");
+  const actions = createElement("div", { className: "btn-group" });
   actions.append(...card.buttons);
   if (options.canEdit) {
-    const link = el("a", options.wording.word("editRecord"), "btn outline");
-    // single-assignment-ignore: fresh DOM link element
-    link.href = `${STOCK_TARGETS[data.kind].basePath}/${card.id}`;
-    actions.append(link);
+    actions.append(
+      createElement("a", {
+        className: "btn outline",
+        href: `${STOCK_TARGETS[data.kind].basePath}/${card.id}`,
+        textContent: options.wording.word("editRecord"),
+      }),
+    );
   }
   panel.replaceChildren(
-    el("h2", card.title),
+    textElement("h2", card.title),
     detailList(compact(card.rows)),
     ...(actions.childElementCount > 0 ? [actions] : []),
   );
@@ -315,21 +311,23 @@ const auditSection = (
   wording: StockWording,
   buildAction?: (item: AuditWireItem) => HTMLButtonElement,
 ): HTMLElement => {
-  const section = el("section");
-  section.append(el("h3", heading));
+  const section = createElement("section");
+  section.append(textElement("h3", heading));
   if (items.length === 0) {
-    section.append(el("p", wording.word("auditNone")));
+    section.append(textElement("p", wording.word("auditNone")));
     return section;
   }
-  const list = el("ul");
-  for (const item of items) {
-    const li = el(
-      "li",
-      `${stockOptionLabel({ code: item.sku, name: item.name })} (${item.location_path}, ${wording.word(`itemStatus_${item.status}`)}) `,
-    );
-    if (buildAction !== undefined) li.append(buildAction(item));
-    list.append(li);
-  }
+  const list = createElement("ul");
+  list.append(
+    ...items.map((item) => {
+      const li = textElement(
+        "li",
+        `${stockOptionLabel({ code: item.sku, name: item.name })} (${item.location_path}, ${wording.word(`itemStatus_${item.status}`)}) `,
+      );
+      if (buildAction !== undefined) li.append(buildAction(item));
+      return li;
+    }),
+  );
   section.append(list);
   return section;
 };
@@ -360,7 +358,7 @@ export const renderAuditPanel = (
     items: readonly AuditWireItem[],
   ): string => wording.format(word, { count: items.length });
   panel.replaceChildren(
-    el("h2", wording.format("auditHeading", { path: locationPath })),
+    textElement("h2", wording.format("auditHeading", { path: locationPath })),
     auditSection(
       heading("auditMatchedHeading", diff.matched),
       diff.matched,

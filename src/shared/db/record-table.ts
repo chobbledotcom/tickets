@@ -294,7 +294,6 @@ type RowUpdate<Name extends TableWithId, Result> = (
 export interface Records<Name extends TableWithId> {
   /** The read of the row with this id, or of the rows with these ids. */
   readonly byId: (ids: Ids) => Query<Node<Name>>;
-  readonly delete: (id: number) => Promise<void>;
   /** The row with this id, or null when there is none. */
   readonly find: (id: number) => Promise<DecodedRowOf<Name> | null>;
   /** The row with this id, read on the primary. A write that reads its own
@@ -309,6 +308,8 @@ export interface Records<Name extends TableWithId> {
   readonly insert: RowInsert<Name, DecodedRowOf<Name>>;
   /** The insert of one row that gives back the row it wrote. */
   readonly insertStatement: RowInsert<Name, RowsStatement<DecodedRowOf<Name>>>;
+  /** Remove the row with this id from the table. */
+  readonly remove: (id: number) => Promise<void>;
   /** Change the row with this id, and give back the row that the table now
    *  holds. Null when there is no such row. `guard` must hold too. */
   readonly update: RowUpdate<Name, DecodedRowOf<Name> | null>;
@@ -322,7 +323,6 @@ export const recordsOf = <Name extends TableWithId>(
   table: TableHandle<Name>,
 ): Records<Name> => ({
   byId: (ids) => rowsById(table, ids),
-  delete: (id) => deleteRow(table, id),
   find: (id) => findRow(table, id),
   findPrimary: (id) => findRowPrimary(table, id),
   findWhere: (where) => findRowWhere(table, where),
@@ -330,6 +330,7 @@ export const recordsOf = <Name extends TableWithId>(
   insert: (values, options) => insertRow(table, values, options),
   insertStatement: (values, options) =>
     insertRowStatement(table, values, options),
+  remove: (id) => deleteRow(table, id),
   update: (id, changes, guard) => updateRow(table, id, changes, guard),
   updateStatement: (id, changes, guard) =>
     updateRowStatement(table, id, changes, guard),

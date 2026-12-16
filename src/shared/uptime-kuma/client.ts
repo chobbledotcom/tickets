@@ -94,9 +94,8 @@ const socketPath = (url: URL): string => {
 };
 
 const socketUrl = (url: URL): string => {
-  const socket = new URL(url.origin);
-  socket.protocol = url.protocol === "https:" ? "wss" : "ws";
-  socket.pathname = `${socketPath(url)}/`;
+  const protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new URL(`${protocol}//${url.host}${socketPath(url)}/`);
   socket.searchParams.set("EIO", "4");
   socket.searchParams.set("transport", "websocket");
   return socket.href;

@@ -9,8 +9,10 @@
  * lists only the extra ones an area serves without a page of its own.
  */
 
+import { associateBy } from "@std/collections/associate-by";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
 export interface AdminSurfaceContext {
@@ -182,54 +184,83 @@ export type FoldedAdminSurface = {
   readonly destinations: Readonly<Record<string, AdminDestinationDef>>;
 };
 
+const foldArea = (
+  areaId: string,
+  area: AdminAreaSpec,
+): {
+  destinations: AdminDestinationDef[];
+  segments: readonly string[];
+} => {
+  const declaredSegments = area.segments ?? [];
+  if (!("audience" in area)) {
+    return { destinations: [], segments: declaredSegments };
+  }
+  const areaDestinations = [
+    ...groupDestinations(areaId, area.audience, "view", area.view),
+    ...groupDestinations(areaId, area.audience, "write-form", area.write),
+  ];
+  return {
+    destinations: areaDestinations,
+    segments: [
+      ...new Set([
+        ...areaDestinations.map((one) => adminPathSegment(one.pattern)),
+        ...declaredSegments,
+      ]),
+    ],
+  };
+};
+
+const assertUniqueDestinations = (
+  allDestinations: readonly AdminDestinationDef[],
+): void => {
+  // Two areas that claim one id leave the loser unreachable and point every
+  // link at the winner.
+  const duplicateId = firstDuplicateOrNull(
+    allDestinations,
+    (destination) => destination.id,
+  );
+  if (duplicateId !== null) {
+    throw new Error(
+      `Admin route "${duplicateId.item.id}" is declared by both ` +
+        `"${duplicateId.first.area}" and "${duplicateId.item.area}"`,
+    );
+  }
+  // Two ids at one path give the page two audiences, and path lookups pick
+  // whichever was declared second.
+  const duplicatePattern = firstDuplicateOrNull(
+    allDestinations,
+    (destination) => destination.pattern,
+  );
+  if (duplicatePattern !== null) {
+    throw new Error(
+      `Admin path "${duplicatePattern.item.pattern}" is declared by both ` +
+        `"${duplicatePattern.first.id}" and "${duplicatePattern.item.id}"`,
+    );
+  }
+};
+
 /**
  * Fold the declaration into the flat maps consumers read: every destination by
  * id, and every area's segments. Runs once at module load over pure data.
  */
 export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
-  const areas: Record<string, readonly string[]> = {};
-  const byPattern: Record<string, AdminDestinationDef> = {};
-  const destinations: Record<string, AdminDestinationDef> = {};
+  const folded = Object.entries(spec).map(
+    ([areaId, area]) => [areaId, foldArea(areaId, area)] as const,
+  );
+  const allDestinations = folded.flatMap(([, area]) => area.destinations);
+  assertUniqueDestinations(allDestinations);
 
-  for (const [areaId, area] of Object.entries(spec)) {
-    const declaredSegments = area.segments ?? [];
-    if (!("audience" in area)) {
-      areas[areaId] = declaredSegments;
-      continue;
-    }
-    const areaDestinations = [
-      ...groupDestinations(areaId, area.audience, "view", area.view),
-      ...groupDestinations(areaId, area.audience, "write-form", area.write),
-    ];
-    for (const destination of areaDestinations) {
-      // Allowing two areas to claim one id leaves the loser silently
-      // unreachable and points every link at the winner.
-      const claimed = destinations[destination.id];
-      if (claimed) {
-        throw new Error(
-          `Admin route "${destination.id}" is declared by both ` +
-            `"${claimed.area}" and "${destination.area}"`,
-        );
-      }
-      // Allowing two ids at one path gives the page two audiences, and path
-      // lookups pick whichever was declared second.
-      const sharing = byPattern[destination.pattern];
-      if (sharing) {
-        throw new Error(
-          `Admin path "${destination.pattern}" is declared by both ` +
-            `"${sharing.id}" and "${destination.id}"`,
-        );
-      }
-      destinations[destination.id] = destination;
-      byPattern[destination.pattern] = destination;
-    }
-    areas[areaId] = [
-      ...new Set([
-        ...areaDestinations.map((one) => adminPathSegment(one.pattern)),
-        ...declaredSegments,
-      ]),
-    ];
-  }
+  const areas = Object.fromEntries(
+    folded.map(([areaId, area]) => [areaId, area.segments]),
+  );
+  const destinations = associateBy(
+    allDestinations,
+    (destination) => destination.id,
+  );
+  const byPattern = associateBy(
+    allDestinations,
+    (destination) => destination.pattern,
+  );
 
   validateAfterSave(destinations);
   return { areas, byPattern, destinations };

@@ -1,3 +1,4 @@
+import { zip } from "@std/collections/zip";
 import type {
   BatchAvailabilityItem,
   LineBooking,
@@ -5,11 +6,9 @@ import type {
 } from "#db/attendee-types.ts";
 import { buildCapacityCondition, capacityConditionFor } from "#db/capacity.ts";
 import {
-  addDemandToBucket,
   buildCartCapacitySql,
-  type CapacityBucket,
+  buildCartDemand,
   type CartDemand,
-  getOrCreateBucket,
 } from "#db/capacity-batch.ts";
 import { queryAll, requireOne } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -26,7 +25,7 @@ import {
   sqlName,
 } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import { identity, map, mapById, requiredMapValue, unique } from "#fp";
+import { byId, keepAndTake, map, requiredMapValue, unique } from "#fp";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
@@ -127,7 +126,10 @@ export const unfitListingIds: LinesCheck<number[]> = async (
 ) => {
   const fits = await checkLinesCapacity(bookings, excludeAttendeeId);
   return unique(
-    bookings.filter((_, index) => !fits[index]).map((line) => line.listingId),
+    keepAndTake(
+      ([, ok]: [LineBooking, boolean]) => !ok,
+      ([line]) => line.listingId,
+    )(zip(bookings, fits)),
   );
 };
 
@@ -145,30 +147,6 @@ export const checkListingAvailability = async (
     { date: checkDate, durationDays, listingId, quantity },
   ]);
   return requireValue(available, "Availability check returned no result");
-};
-
-interface BatchAvailabilityContext {
-  date: string | null | undefined;
-  items: BatchAvailabilityItem[];
-  listingsById: Map<number, ListingCapacityRow>;
-}
-
-const aggregateDemand = (
-  context: BatchAvailabilityContext,
-  keysFor: (
-    listing: ListingCapacityRow,
-    item: BatchAvailabilityItem,
-  ) => number[],
-): Map<number, CapacityBucket> => {
-  const { items, listingsById, date } = context;
-  const buckets = new Map<number, CapacityBucket>();
-  for (const item of items) {
-    const listing = requiredMapValue(listingsById, item.listingId);
-    for (const key of keysFor(listing, item)) {
-      addDemandToBucket(getOrCreateBucket(buckets, key), listing, item, date);
-    }
-  }
-  return buckets;
 };
 
 /** Check a whole booking batch in one preflight query. Every read pins to
@@ -193,19 +171,24 @@ export const checkBatchAvailabilityImpl = async (
        FROM listings AS listing
       WHERE listing.id IN (${sqlList(listingIds)})`,
     );
-    const listingsById = mapById(identity<ListingCapacityRow>)(listingRows);
+    const listingsById = byId(listingRows);
     const missingListingId = listingIds.find((id) => !listingsById.has(id));
     if (missingListingId !== undefined) {
       throw new Error(`Listing not found: ${missingListingId}`);
     }
 
     const membership = await listingGroups.getIdsByKeys(listingIds);
-    const context: BatchAvailabilityContext = { date, items, listingsById };
-    const listingDemand = aggregateDemand(context, (listing) => [listing.id]);
-    const groupDemand = aggregateDemand(context, (_listing, item) =>
-      listingGroups.idsFor(membership, item.listingId),
+    const demand = buildCartDemand(
+      items.map((item) => ({
+        date,
+        durationDays: item.durationDays,
+        groupIds: listingGroups.idsFor(membership, item.listingId),
+        listingId: item.listingId,
+        listingType: requiredMapValue(listingsById, item.listingId).listingType,
+        quantity: item.quantity,
+      })),
     );
-    return await fitsThrough(requireOne)({ groupDemand, listingDemand });
+    return await fitsThrough(requireOne)(demand);
   });
 
 /** Ask one cart demand's fit through one required-row read. The checkout
