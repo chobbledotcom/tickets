@@ -1,7 +1,7 @@
 import type { BuildOptions } from "esbuild";
-import { once } from "#fp";
+import { groupToMap, once } from "#fp";
 import { runCleanups } from "#scripts/cleanup.ts";
-import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
+import { stateCell } from "#scripts/fp.ts";
 
 export interface StaticBundle {
   label: string;
@@ -43,15 +43,15 @@ export interface StaticAssetFiles {
 export const deferStaticAssetBuild = (
   build: () => Promise<StaticAssetBuild>,
 ): StaticAssetBuild => {
-  const asked = { value: false };
+  const asked = stateCell(false);
   const started = once(async (): Promise<StaticAssetBuild> => {
-    asked.value = true;
+    asked.write(true);
     return await build();
   });
   return {
     affected: async (file) => (await started()).affected(file),
     dispose: async () => {
-      if (asked.value) await (await started()).dispose();
+      if (asked.get()) await (await started()).dispose();
     },
     rebuild: async (bundles) => (await started()).rebuild(bundles),
     restore: async (bundles) => (await started()).restore(bundles),
@@ -74,16 +74,6 @@ export const buildOrReuseStaticAssets = async (
 ): Promise<StaticAssetBuild> =>
   upToDate ? deferStaticAssetBuild(buildLater) : await build();
 
-export const fileExists = async (file: string): Promise<boolean> => {
-  try {
-    await Deno.stat(file);
-    return true;
-  } catch (error) {
-    rethrowUnlessNotFound(error);
-    return false;
-  }
-};
-
 export const disposeStaticBundleContexts = (
   bundles: StaticBundleContext[],
 ): Promise<void> =>
@@ -97,12 +87,9 @@ export const disposeStaticBundleContexts = (
 
 export const settleAll = async (tasks: Promise<unknown>[]): Promise<void> => {
   const results = await Promise.allSettled(tasks);
-  const failures: Array<() => Promise<never>> = [];
-  for (const result of results) {
-    if (result.status === "rejected") {
-      failures.push(() => Promise.reject(result.reason));
-    }
-  }
+  const failures = results.flatMap((result) =>
+    result.status === "rejected" ? [() => Promise.reject(result.reason)] : [],
+  );
   await runCleanups(failures);
 };
 
@@ -126,18 +113,18 @@ const builtBundle = (
 const buildGraph = (
   bundles: BuiltStaticBundle[],
   resolve: (file: string) => string,
-): Map<string, StaticBundle[]> => {
-  const graph = new Map<string, StaticBundle[]>();
-  for (const built of bundles) {
-    for (const input of built.inputs) {
-      const file = resolve(input);
-      const affected = graph.get(file);
-      if (affected) affected.push(built.bundle);
-      else graph.set(file, [built.bundle]);
-    }
-  }
-  return graph;
-};
+): Map<string, StaticBundle[]> =>
+  groupToMap(
+    (entry: { bundle: StaticBundle; file: string }) => entry.file,
+    (entry) => entry.bundle,
+  )(
+    bundles.flatMap((built) =>
+      built.inputs.map((input) => ({
+        bundle: built.bundle,
+        file: resolve(input),
+      })),
+    ),
+  );
 
 export const createStaticAssetBuild = (
   bundles: BuiltStaticBundle[],

@@ -9,7 +9,11 @@
  * that no longer exists.
  */
 
+import { maxBy } from "@std/collections/max-by";
+import type { PerFileFinding } from "#scripts/check-runner.ts";
+import { lineAt, lineColumnAt } from "#scripts/line-column.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** How much comment a file is allowed to carry in one place. */
 export interface CommentLimits {
@@ -17,32 +21,27 @@ export interface CommentLimits {
   maxLines: number;
 }
 
-/** One comment that breaks a limit. */
-export interface CommentIssue {
-  fix: string;
-  line: number;
-  problem: string;
-  rule: string;
-}
-
 /**
  * Comments a tool reads rather than a person. Deleting one changes what the
  * build does, so no limit may apply to them.
  */
-const DIRECTIVE =
-  /jscpd:ignore|<reference|biome-ignore|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-self-types|deno-fmt-ignore|test-groups:|sourceMappingURL/;
+const DIRECTIVE_TOKENS = [
+  "jscpd:ignore",
+  "<reference",
+  "biome-ignore",
+  "@ts-expect-error",
+  "@ts-ignore",
+  "@ts-nocheck",
+  "@ts-self-types",
+  "deno-fmt-ignore",
+  "test-groups:",
+  "sourceMappingURL",
+].join("|");
 
-/** How many newlines `content` holds between `from` and `to`. */
-const newlinesBetween = (content: string, from: number, to: number): number => {
-  let count = 0;
-  for (let index = from; index < to; index += 1) {
-    if (content.charAt(index) === "\n") count += 1;
-  }
-  return count;
-};
+const DIRECTIVE = new RegExp(DIRECTIVE_TOKENS);
 
 /** One comment as written, with where on the page it opens and closes. */
-interface SourceComment {
+export interface SourceComment {
   /** How many characters precede it on its own line. */
   column: number;
   /** The offset just past the comment's last character. */
@@ -53,19 +52,13 @@ interface SourceComment {
   text: string;
 }
 
-/** How far `offset` sits from the start of its line. */
-const columnOf = (content: string, offset: number): number => {
-  let index = offset;
-  while (index > 0 && content.charAt(index - 1) !== "\n") index -= 1;
-  return offset - index;
-};
-
 /**
  * The same directive tokens, anchored where the text a language check reads
  * starts: a comment that only mentions a directive is prose.
  */
-const DIRECTIVE_AT_START =
-  /^(?:\s|\*|\/\*)*(jscpd:ignore|<reference|biome-ignore|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-self-types|deno-fmt-ignore|test-groups:|sourceMappingURL)/;
+const DIRECTIVE_AT_START = new RegExp(
+  `^(?:\\s|\\*|\\/\\*)*(${DIRECTIVE_TOKENS})`,
+);
 
 /** How a caller wants directive comments: dropped (the length checks) or
  * kept (a check that reads the human explanation after the directive). */
@@ -73,33 +66,26 @@ interface CommentOptions {
   keepDirectives?: boolean;
 }
 
-/**
- * Every comment in a file, directives dropped, in source order. Spans arrive in
- * order, so the line number advances by counting newlines since the last one
- * rather than re-scanning from the top for each.
- */
+/** Every comment in a file, in source order, with directives dropped unless
+ * requested. */
 export const readComments = (
   content: string,
   { keepDirectives = false }: CommentOptions = {},
-): SourceComment[] => {
-  const comments: SourceComment[] = [];
-  let scanned = 0;
-  let line = 1;
-  for (const span of commentSpans(content)) {
-    line += newlinesBetween(content, scanned, span.start);
-    scanned = span.start;
+): SourceComment[] =>
+  [...commentSpans(content)].flatMap((span) => {
     const text = content.slice(span.start, span.end);
-    if (!keepDirectives && DIRECTIVE.test(text)) continue;
-    comments.push({
-      column: columnOf(content, span.start),
-      end: span.end,
-      line,
-      start: span.start,
-      text,
-    });
-  }
-  return comments;
-};
+    if (!keepDirectives && DIRECTIVE.test(text)) return [];
+    const { column, line } = lineColumnAt(content, span.start);
+    return [
+      {
+        column: column - 1,
+        end: span.end,
+        line,
+        start: span.start,
+        text,
+      },
+    ];
+  });
 
 /** The directives whose reason follows the token without punctuation: a
  * TypeScript suppression states its human reason in the same words. */
@@ -121,7 +107,7 @@ export const blankDirective = (text: string): string => {
 const tooLong = (
   comment: SourceComment,
   limits: CommentLimits,
-): CommentIssue | null => {
+): PerFileFinding | null => {
   const lines = comment.text.split("\n").length;
   if (lines <= limits.maxLines) return null;
   return {
@@ -136,23 +122,19 @@ const tooLong = (
  * The widest line of a comment, with its offset from the comment's own start,
  * so a wide line deep inside a block reports its own line rather than line one.
  */
-const widestLine = (text: string): { offset: number; width: number } => {
-  const lines = text.split("\n");
-  let offset = 0;
-  let width = 0;
-  lines.forEach((line, index) => {
-    if (line.length > width) {
-      width = line.length;
-      offset = index;
-    }
-  });
-  return { offset, width };
-};
+const widestLine = (text: string): { offset: number; width: number } =>
+  requireValue(
+    maxBy(
+      text.split("\n").map((line, offset) => ({ offset, width: line.length })),
+      ({ width }) => width,
+    ),
+    "split always yields at least one line",
+  );
 
 const tooWide = (
   comment: SourceComment,
   limits: CommentLimits,
-): CommentIssue | null => {
+): PerFileFinding | null => {
   const { offset, width } = widestLine(comment.text);
   // Only the opening line sits at a column; later lines carry their own indent.
   const columns = offset === 0 ? width + comment.column : width;
@@ -185,13 +167,13 @@ export const namesMentioned = (content: string): Set<string> =>
 export type CommentCheck<Config> = (
   content: string,
   config: Config,
-) => CommentIssue[];
+) => PerFileFinding[];
 
 /** Turn a rule about one comment into a rule about a whole file, so every check
  *  walks the comments the same way and reports them in source order. */
 const eachComment =
   <Config>(
-    check: (comment: SourceComment, config: Config) => CommentIssue[],
+    check: (comment: SourceComment, config: Config) => PerFileFinding[],
   ): CommentCheck<Config> =>
   (content, config) =>
     readComments(content).flatMap((comment) => check(comment, config));
@@ -209,7 +191,7 @@ export const findDeadLinks: CommentCheck<ReadonlySet<string>> = eachComment(
       .map((match) => ({
         fix: "Point it at the name the code uses now, or drop the link.",
         // A link deep in a block reports its own line, as a wide line does.
-        line: comment.line + newlinesBetween(comment.text, 0, match.index),
+        line: comment.line + lineAt(comment.text, match.index) - 1,
         problem: `{@link ${match[1]}} names nothing in the tree`,
         rule: "comment-dead-link",
       })),
@@ -219,7 +201,7 @@ export const findDeadLinks: CommentCheck<ReadonlySet<string>> = eachComment(
 export const findCommentIssues: CommentCheck<CommentLimits> = eachComment(
   (comment, limits) =>
     [tooLong(comment, limits), tooWide(comment, limits)].filter(
-      (issue): issue is CommentIssue => issue !== null,
+      (issue): issue is PerFileFinding => issue !== null,
     ),
 );
 
@@ -259,7 +241,7 @@ const creditsTheTool = (
 export const findGateCitations = (
   file: string,
   content: string,
-): CommentIssue[] => {
+): PerFileFinding[] => {
   // The path shape varies by caller: `src/...` from the gate, absolute from a
   // test or another root, so the scope check looks for the src segment.
   if (!/(?:^|\/)src\//.test(file)) return [];
@@ -283,5 +265,5 @@ export const findGateCitations = (
 };
 
 /** One issue as a reader-friendly line. */
-export const formatIssue = (file: string, issue: CommentIssue): string =>
+export const formatIssue = (file: string, issue: PerFileFinding): string =>
   `${file}:${issue.line}  ${issue.problem}\n    ${issue.fix}`;

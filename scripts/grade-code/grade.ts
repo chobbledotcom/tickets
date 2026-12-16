@@ -4,6 +4,8 @@
  * a dependency, so tests drive this without the network or the repository.
  */
 
+import { associateBy } from "@std/collections/associate-by";
+import { mapValues } from "@std/collections/map-values";
 import { activeChecks, type GradeContext, runMechanical } from "./checks.ts";
 import { type CodeFacts, codeKind, extractCode } from "./extract.ts";
 import {
@@ -60,12 +62,15 @@ export const gradeCode = async (
     const facts = file.endsWith(".tla")
       ? await extractTla(deps, file, content)
       : extractCode(file, content);
-    const results: Record<string, ReportRow> =
+    const mechanical: Record<string, ReportRow> =
       facts.language === "tla"
         ? runTlaMechanical(facts)
         : runMechanical(facts, call.ctx);
     const jevOutcome = await askJev(deps, call.jev, facts);
-    Object.assign(results, jevOutcome.results);
+    const results: Record<string, ReportRow> = {
+      ...mechanical,
+      ...jevOutcome.results,
+    };
     const { counts, letter, score } = summarise(results);
     return {
       checks: results,
@@ -123,8 +128,9 @@ const askJev = async (
     {
       apiKey: settings.apiKey,
       model: settings.model,
-      questions: Object.fromEntries(
-        jevChecks.map((check) => [check.id, check.question]),
+      questions: mapValues(
+        associateBy(jevChecks, (check) => check.id),
+        (check) => check.question,
       ),
       session: sessionFor(facts.file),
       state:

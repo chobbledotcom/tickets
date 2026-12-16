@@ -1,4 +1,5 @@
 import { decode } from "@jridgewell/sourcemap-codec";
+import { addToTotal } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
 
 export interface BundleSourceMap {
@@ -43,8 +44,7 @@ const addBytes = (
   bytes: number,
 ): void => {
   if (bytes === 0) return;
-  const current = totals.get(key);
-  totals.set(key, current === undefined ? bytes : current + bytes);
+  addToTotal(totals, key, bytes);
 };
 
 type MappingLines = ReturnType<typeof decode>;

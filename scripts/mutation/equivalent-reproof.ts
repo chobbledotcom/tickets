@@ -10,9 +10,11 @@
  * exactly as proved as it was, by the reason a person wrote beside it.
  */
 
+import { compact, mapSequential } from "#fp";
 import { rel } from "#scripts/project-root.ts";
+import { remembered } from "#shared/remembered.ts";
 import type { ReproveOutcome } from "./equivalent-audit.ts";
-import { type ResolvedEntry, registryEntryId } from "./equivalent-registry.ts";
+import { type ResolvedEntry, summarizeEntries } from "./equivalent-registry.ts";
 import type { FileMutationPlan, MutantEvaluation } from "./evaluate.ts";
 import type { TestRunConfig } from "./execution.ts";
 import type { Mutant } from "./generate.ts";
@@ -62,28 +64,24 @@ const runConfigFor = (
 /** The file's original-text run, taken once per file. A suite that already
  * fails distinguishes nothing, so a red baseline stops the sweep: pruning on
  * it would record a kill the mutant did not cause. */
-const baselineFor = async (
-  plan: FileMutationPlan,
-  baselines: Map<string, MutantEvaluation>,
+const requireBaseline = (
   deps: ReproveDeps,
   signal: AbortSignal,
-): Promise<MutantEvaluation> => {
-  const known = baselines.get(plan.file);
-  if (known) return known;
-  const baseline = await deps.evaluateBaseline(
-    plan,
-    runConfigFor(plan, deps),
-    signal,
-  );
-  baselines.set(plan.file, baseline);
-  if (baseline.status === "cancelled") signal.throwIfAborted();
-  if (baseline.status !== "survived") {
-    throw new Error(
-      `Unmutated ${rel(plan.file)} does not pass its direct tests, so they cannot distinguish anything.`,
+): ((plan: FileMutationPlan) => Promise<MutantEvaluation>) =>
+  remembered(async (plan: FileMutationPlan): Promise<MutantEvaluation> => {
+    const baseline = await deps.evaluateBaseline(
+      plan,
+      runConfigFor(plan, deps),
+      signal,
     );
-  }
-  return baseline;
-};
+    if (baseline.status === "cancelled") signal.throwIfAborted();
+    if (baseline.status !== "survived") {
+      throw new Error(
+        `Unmutated ${rel(plan.file)} does not pass its direct tests, so they cannot distinguish anything.`,
+      );
+    }
+    return baseline;
+  });
 
 /**
  * Run the distinguishing attempt for every entry, in the order the registry
@@ -97,39 +95,47 @@ export const reproveEntries = async (
 ): Promise<ReproveOutcome> => {
   const files = [...new Set(entries.map((entry) => entry.file))];
   const direct = await deps.directTestFiles(files);
-  const plans = new Map<string, FileMutationPlan>();
-  for (const file of files) {
-    const testFiles = direct.get(file) ?? [];
-    if (testFiles.length === 0) continue;
-    plans.set(file, await deps.createPlan(file, testFiles));
-  }
+  const plans = new Map(
+    compact(
+      await mapSequential(
+        async (file: string): Promise<[string, FileMutationPlan] | null> => {
+          const testFiles = direct.get(file) ?? [];
+          if (testFiles.length === 0) return null;
+          return [file, await deps.createPlan(file, testFiles)];
+        },
+      )(files),
+    ),
+  );
 
-  const outcome: ReproveOutcome = {
-    killedChunks: new Set(),
-    killedLines: [],
-    untested: [],
-  };
-  const baselines = new Map<string, MutantEvaluation>();
-  for (const entry of entries) {
+  const checkBaseline = requireBaseline(deps, signal);
+  const verdicts = await mapSequential(async (entry: ResolvedEntry) => {
     signal.throwIfAborted();
     const plan = plans.get(entry.file);
-    if (!plan) {
-      outcome.untested.push(entry.line);
-      continue;
-    }
-    await baselineFor(plan, baselines, deps, signal);
+    if (!plan) return { entry, kind: "untested" as const };
+    await checkBaseline(plan);
     const evaluation = await deps.evaluate(
       plan,
       entry.mutant,
       runConfigFor(plan, deps),
       signal,
     );
-    if (evaluation.status !== "killed") continue;
-    outcome.killedChunks.add(registryEntryId(entry));
-    outcome.killedLines.push(entry.line);
-  }
+    return evaluation.status === "killed"
+      ? { entry, kind: "killed" as const }
+      : { entry, kind: "survived" as const };
+  })(entries);
   // An abort that lands on the last entry must not read as a clean run: the
   // caller prunes on this outcome, and a partial prune survives the copy-back.
   signal.throwIfAborted();
-  return outcome;
+  const { chunks: killedChunks, lines: killedLines } = summarizeEntries(
+    verdicts.flatMap((verdict) =>
+      verdict.kind === "killed" ? [verdict.entry] : [],
+    ),
+  );
+  return {
+    killedChunks,
+    killedLines,
+    untested: verdicts.flatMap((verdict) =>
+      verdict.kind === "untested" ? [verdict.entry.line] : [],
+    ),
+  };
 };

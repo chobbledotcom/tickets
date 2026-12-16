@@ -9,6 +9,7 @@
  */
 
 import { toFileUrl } from "@std/path";
+import { stub } from "@std/testing/mock";
 import {
   BENCHMARK_ROBOTS_BODY,
   BENCHMARK_ROBOTS_CONTENT_TYPE,
@@ -44,6 +45,26 @@ export const benchmarkRobotsCheck: BootResponseCheck = (
   return null;
 };
 
+const measureFirstRequest = async (
+  module: { bunnyServeHandler: (request: Request) => Promise<Response> },
+  check: BootResponseCheck,
+): Promise<number> => {
+  const requestStart = performance.now();
+  const response: Response = await module.bunnyServeHandler(
+    new Request("http://localhost/robots.txt", {
+      headers: { "x-real-ip": "127.0.0.1" },
+    }),
+  );
+  const body = await response.text();
+  const firstRequestMs = performance.now() - requestStart;
+  const failure = check(response, body);
+  if (failure !== null) {
+    console.error(failure);
+    Deno.exit(1);
+  }
+  return firstRequestMs;
+};
+
 export const bootBundle = async (
   target: string,
   mode: "import" | "request",
@@ -51,34 +72,12 @@ export const bootBundle = async (
 ): Promise<BootTimings> => {
   // The bundle logs its own startup lines (console.log/debug both go to
   // stdout); keep stdout clean for the JSON result the driver parses.
-  const realLog = console.log.bind(console);
-  const realDebug = console.debug.bind(console);
-  console.log = () => {};
-  console.debug = () => {};
-  try {
-    const importStart = performance.now();
-    const module = await import(toFileUrl(await Deno.realPath(target)).href);
-    const importMs = performance.now() - importStart;
-
-    let firstRequestMs: number | null = null;
-    if (mode === "request") {
-      const requestStart = performance.now();
-      const response: Response = await module.bunnyServeHandler(
-        new Request("http://localhost/robots.txt", {
-          headers: { "x-real-ip": "127.0.0.1" },
-        }),
-      );
-      const body = await response.text();
-      firstRequestMs = performance.now() - requestStart;
-      const failure = check(response, body);
-      if (failure !== null) {
-        console.error(failure);
-        Deno.exit(1);
-      }
-    }
-    return { firstRequestMs, importMs };
-  } finally {
-    console.log = realLog;
-    console.debug = realDebug;
-  }
+  using _log = stub(console, "log", () => {});
+  using _debug = stub(console, "debug", () => {});
+  const importStart = performance.now();
+  const module = await import(toFileUrl(await Deno.realPath(target)).href);
+  const importMs = performance.now() - importStart;
+  const firstRequestMs =
+    mode === "request" ? await measureFirstRequest(module, check) : null;
+  return { firstRequestMs, importMs };
 };

@@ -5,6 +5,7 @@
  * be tested without a browser.
  */
 
+import { keepAndTake } from "#fp";
 import type { GuideRect, GuideTimelineEvent } from "./timeline.ts";
 
 const IDENTITY_ZOOM = 1;
@@ -89,24 +90,24 @@ const cameraKeyframe = (
   transitionMs: number,
 ): CameraKeyframe => ({ atMs, state, transitionMs });
 
-const CAMERA_FIELDS = [
-  "vignette",
-  "x",
-  "y",
-  "zoom",
-] as const satisfies Readonly<Array<keyof GuideCameraState>>;
+const lerpPoint = (
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  progress: number,
+): { x: number; y: number } => ({
+  x: lerp(from.x, to.x, progress),
+  y: lerp(from.y, to.y, progress),
+});
 
 const lerpCamera = (
   from: GuideCameraState,
   to: GuideCameraState,
   progress: number,
-): GuideCameraState => {
-  const state = { ...from };
-  for (const field of CAMERA_FIELDS) {
-    state[field] = lerp(from[field], to[field], progress);
-  }
-  return state;
-};
+): GuideCameraState => ({
+  ...lerpPoint(from, to, progress),
+  vignette: lerp(from.vignette, to.vignette, progress),
+  zoom: lerp(from.zoom, to.zoom, progress),
+});
 
 /** The camera state at a time. Focus and blur transitions do not overlap in a
  * well-formed storyboard, so the previous keyframe's target is the start. */
@@ -115,25 +116,31 @@ export const cameraStateAt = (
   viewport: { height: number; width: number },
   atMs: number,
 ): GuideCameraState => {
-  const keyframes: CameraKeyframe[] = [cameraKeyframe(0, identityCamera, 0)];
-  for (const event of events) {
-    if (event.kind !== "focus" && event.kind !== "blur") continue;
-    keyframes.push(
-      cameraKeyframe(
-        event.atMs,
-        stateAtKeyframe(event, viewport),
-        event.transitionMs,
-      ),
-    );
-  }
+  const keyframes: CameraKeyframe[] = [
+    cameraKeyframe(0, identityCamera, 0),
+    ...events.flatMap((event) =>
+      event.kind === "focus" || event.kind === "blur"
+        ? [
+            cameraKeyframe(
+              event.atMs,
+              stateAtKeyframe(event, viewport),
+              event.transitionMs,
+            ),
+          ]
+        : [],
+    ),
+  ];
 
-  let previous = keyframes[0]!;
-  let current = previous;
-  for (const keyframe of keyframes) {
-    if (keyframe.atMs > atMs) break;
-    previous = current;
-    current = keyframe;
-  }
+  const { current, previous } = keyframes.reduce<{
+    current: CameraKeyframe;
+    previous: CameraKeyframe;
+  }>(
+    (acc, keyframe) =>
+      keyframe.atMs <= atMs
+        ? { current: keyframe, previous: acc.current }
+        : acc,
+    { current: keyframes[0]!, previous: keyframes[0]! },
+  );
   if (current.transitionMs === 0) return current.state;
   const progress = easeInOutCubic(
     clamp((atMs - current.atMs) / current.transitionMs, 0, 1),
@@ -146,14 +153,12 @@ export const cameraStateAt = (
 export const focusRectAt = (
   events: readonly GuideTimelineEvent[],
   atMs: number,
-): GuideRect | null => {
-  let rect: GuideRect | null = null;
-  for (const event of events) {
-    if (event.atMs > atMs) break;
-    if (event.kind === "focus") rect = event.rect;
-  }
-  return rect;
-};
+): GuideRect | null =>
+  events.reduce<GuideRect | null>(
+    (rect, event) =>
+      event.kind === "focus" && event.atMs <= atMs ? event.rect : rect,
+    null,
+  );
 
 /** A page point in output pixels, after the camera has zoomed. */
 export const pageToScreen = (
@@ -182,14 +187,6 @@ const cursorPoints = (events: readonly GuideTimelineEvent[]): CursorPoint[] =>
       : [],
   );
 
-const clickTimes = (events: readonly GuideTimelineEvent[]): number[] => {
-  const times: number[] = [];
-  for (const event of events) {
-    if (event.kind === "click") times.push(event.atMs);
-  }
-  return times;
-};
-
 /** Where the pointer is, and how bright its click ring is. The pointer eases
  * into the next action, so it arrives at a button exactly as that button is
  * pressed. */
@@ -199,11 +196,10 @@ export const cursorStateAt = (
 ): GuideCursorState => {
   const points = cursorPoints(events);
   if (points.length === 0) return { pulse: 0, visible: false, x: 0, y: 0 };
-  let currentIndex = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    if (points[index]!.atMs > atMs) break;
-    currentIndex = index;
-  }
+  const currentIndex = points.reduce(
+    (best, point, index) => (point.atMs <= atMs ? index : best),
+    0,
+  );
   const current = points[currentIndex]!;
   const next = points[currentIndex + 1];
   const to = next ?? current;
@@ -212,17 +208,17 @@ export const cursorStateAt = (
   const progress = easeInOutCubic(
     next ? clamp((atMs - moveStart) / CURSOR_MOVE_MS, 0, 1) : 1,
   );
-  const lastClick = clickTimes(events)
-    .filter((time) => time <= atMs)
-    .at(-1);
+  const lastClick = keepAndTake(
+    (event: GuideTimelineEvent) => event.kind === "click" && event.atMs <= atMs,
+    (event: GuideTimelineEvent) => event.atMs,
+  )(events).at(-1);
   const pulse =
     lastClick === undefined
       ? 0
       : 1 - clamp((atMs - lastClick) / CLICK_PULSE_MS, 0, 1);
   return {
+    ...lerpPoint(from, to, progress),
     pulse,
     visible: atMs >= points[0]!.atMs,
-    x: lerp(from.x, to.x, progress),
-    y: lerp(from.y, to.y, progress),
   };
 };

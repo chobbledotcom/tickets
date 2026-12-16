@@ -1,9 +1,11 @@
 import * as v from "valibot";
 import type { FetchText } from "#scripts/fetch-text.ts";
+import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { edgeScriptSchema } from "#shared/bunny-answers.ts";
 import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 
 export type BunnyIo = { accessKey: string; fetchText: FetchText };
 
@@ -18,24 +20,27 @@ export const parsePositiveScriptId = (
 
 // The script fetch returns no headers. The Bunny client reads only status and text.
 const NO_HEADERS = new Headers();
-const ErrorBody = v.pipe(
-  v.string(),
-  v.parseJson(),
-  v.object({ Message: v.pipe(v.string(), v.trim(), v.nonEmpty()) }),
-);
+const BunnyErrorSchema = v.object({
+  Message: RequiredTextSchema,
+});
+
+/** Extract the trimmed Bunny error `Message` from JSON response text, or null. */
+export const parseBunnyErrorMessage = (text: string): string | null =>
+  parseJsonSchemaOrNull(BunnyErrorSchema, text)?.Message ?? null;
 
 export const clientFor = (io: BunnyIo) =>
   bunnyClientFor(io.accessKey, async (url, buildInit) => {
     const response = await io.fetchText(url, buildInit());
     if (response.ok) return { ...response, headers: NO_HEADERS };
     // An unexpected error body can contain zone secrets. Never log it.
-    const error = v.safeParse(ErrorBody, response.text);
+    const message = parseBunnyErrorMessage(response.text);
     return {
       ...response,
       headers: NO_HEADERS,
-      text: error.success
-        ? JSON.stringify({ Message: error.output.Message })
-        : "No Bunny error message.",
+      text:
+        message !== null
+          ? JSON.stringify({ Message: message })
+          : "No Bunny error message.",
     };
   });
 

@@ -139,7 +139,7 @@ describe("listing form contact fields setting", () => {
 
   it("warns that buyers won't be emailed their order confirmation without email collection", () => {
     const fieldsField = ownerFields().find((f) => f.name === "fields")!;
-    expectIncludesAll(fieldsField.hintHtml, [
+    expectIncludesAll(fieldsField.hintHtml ?? "", [
       "<strong>",
       "emailed their order confirmation",
     ]);

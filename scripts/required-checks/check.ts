@@ -6,9 +6,9 @@
  * `deno task check:required-checks` (issue #2671).
  */
 
-import * as v from "valibot";
 import { consoleOutput } from "#scripts/check-report.ts";
 import { captureStdoutOrThrow } from "#scripts/process.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import { manifestSchema, runRequiredChecksCheck } from "./run.ts";
 
 const MANIFEST_PATH = "scripts/required-checks/checks.json";
@@ -25,9 +25,6 @@ const readRulesWithGh = (): Promise<string> =>
     `gh api ${RULES_PATH}`,
   );
 
-const expected = v.parse(
-  manifestSchema,
-  JSON.parse(await Deno.readTextFile(MANIFEST_PATH)),
-);
+const expected = await readParsedJson(MANIFEST_PATH, manifestSchema);
 const rules: unknown = JSON.parse(await readRulesWithGh());
 Deno.exit(runRequiredChecksCheck({ expected, output: consoleOutput, rules }));

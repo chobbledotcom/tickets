@@ -18,16 +18,13 @@
  * they locate the slow area without losing either signal — so no test slower
  * than the threshold is ever dropped.
  */
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { filter, mapNotNullish, pipe, sort } from "#fp";
-import { toDisplayPath } from "./project-root.ts";
-
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = join(SCRIPT_DIR, "..");
+import { projectRoot, toDisplayPath } from "./project-root.ts";
+import { decodeXmlEntities } from "./tap-summary.ts";
 
 /** Path both runners agree on for the JUnit XML emitted by `deno test`. */
-export const JUNIT_PATH = join(PROJECT_ROOT, ".test-junit.xml");
+export const JUNIT_PATH = join(projectRoot, ".test-junit.xml");
 
 /** A test is "slow" once it exceeds this many milliseconds. */
 export const SLOW_TEST_THRESHOLD_MS = 500;
@@ -42,23 +39,13 @@ export type TestDuration = {
 
 const TESTCASE_RE = /<testcase\b([^>]*)>/g;
 
-/* jscpd:ignore-start -- XML entity unescape chain matching unrelated replaceAll chain */
-const unescapeXml = (value: string): string =>
-  value
-    .replaceAll("&gt;", ">")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&amp;", "&");
-/* jscpd:ignore-end */
-
-const parseAttrs = (attrs: string): Record<string, string> => {
-  const map: Record<string, string> = {};
-  for (const match of attrs.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) {
-    map[match[1]!] = unescapeXml(match[2]!);
-  }
-  return map;
-};
+const parseAttrs = (attrs: string): Record<string, string> =>
+  Object.fromEntries(
+    Array.from(attrs.matchAll(/(\w+)\s*=\s*"([^"]*)"/g), (match) => [
+      match[1]!,
+      decodeXmlEntities(match[2]!),
+    ]),
+  );
 
 const toDurationMs = (time: string | undefined): number | undefined => {
   if (time === undefined) return;
@@ -79,7 +66,7 @@ export const parseJunitDurations = (xml: string): TestDuration[] =>
     const classname = attrs.classname;
     const file =
       classname && isUserFile(classname)
-        ? toDisplayPath(PROJECT_ROOT, classname)
+        ? toDisplayPath(projectRoot, classname)
         : "";
     const lineText = attrs.line;
     const line = lineText ? Number(lineText) : undefined;

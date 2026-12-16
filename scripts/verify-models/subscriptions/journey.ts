@@ -14,7 +14,7 @@ import { stripeApi } from "#shared/stripe.ts";
 import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
-import { checkoutCase } from "./cancellation-checkout.ts";
+import { observeCheckoutCase } from "./cancellation-checkout.ts";
 import {
   checkoutPublicKey,
   checkoutReference,
@@ -25,7 +25,11 @@ import { providerSubscription, seedBooking } from "./environment.ts";
 import { recordPlanObservation } from "./records-facts.ts";
 import type { RenewalCase, RenewalPass } from "./renewal-cases.ts";
 import type { RenewalFacts } from "./renewal-facts.ts";
-import { observePass } from "./renewal-observations.ts";
+import {
+  combinePassFacts,
+  observePass,
+  type PassFacts,
+} from "./renewal-observations.ts";
 
 /** The stored rows of one provider subscription, and the one the join needs. */
 const subscribedRowOf = async (
@@ -72,7 +76,9 @@ const storedRowFacts = (row: SubscribedRow) => {
 };
 
 /** This joins component contracts. It does not execute the HTTP completion route. */
-export const observeJourney = async (facts: RenewalFacts): Promise<void> => {
+export const observeJourney = async (): Promise<
+  PassFacts & Pick<RenewalFacts, "expected" | "journeys" | "scenarios">
+> => {
   const example = requireValue(
     checkoutCases().find(
       (item) =>
@@ -114,12 +120,15 @@ export const observeJourney = async (facts: RenewalFacts): Promise<void> => {
   const capture = async (
     phase: string,
     cancelReturned = false,
-  ): Promise<SubscribedRow> => {
+  ): Promise<{
+    journey: RenewalFacts["journeys"][number];
+    row: SubscribedRow;
+  }> => {
     const { row, rows } = await subscribedRowOf(
       observed.start.id,
       "The joined subscription row is absent",
     );
-    const joined: RenewalFacts["journeys"][number] = {
+    const journey: RenewalFacts["journeys"][number] = {
       ...storedRowFacts(row),
       ...observedPlanFacts(observed.start),
       attendeeAccount: `attendee:${attendee}`,
@@ -140,10 +149,9 @@ export const observeJourney = async (facts: RenewalFacts): Promise<void> => {
       requestedSubscription: request.subscriptionRead,
       trialAt: request.trialEnd,
     };
-    facts.journeys.push(joined);
-    return row;
+    return { journey, row };
   };
-  const first = await capture("stored");
+  const stored = await capture("stored");
   await execute(
     sql`UPDATE listings SET recurring_price = 9999, recurring_interval = 'year' WHERE id = ${listing}`,
   );
@@ -151,7 +159,7 @@ export const observeJourney = async (facts: RenewalFacts): Promise<void> => {
     mode: "calculate_from_total",
     rateBasisPoints: 5000,
   });
-  await capture("edited");
+  const edited = await capture("edited");
   const cycle = {
     amount: example.start.amount,
     id: "a",
@@ -180,31 +188,48 @@ export const observeJourney = async (facts: RenewalFacts): Promise<void> => {
   const scenario: RenewalCase = {
     name: "joined",
     passes: [firstPass, lastPass],
-    price: first.recurringPrice,
-    tax: first.recurringTax,
+    price: stored.row.recurringPrice,
+    tax: stored.row.recurringTax,
   };
-  facts.scenarios.push({
-    initialStatus: first.subscriptionStatus,
-    scenario: scenario.name,
-    steps: 2,
-  });
-  facts.expected.push(
-    { attempt: "joined:0", scenario: "joined" },
-    { attempt: "joined:1", scenario: "joined" },
-  );
-  await observePass(facts, scenario, first, firstPass, 0);
-  const active = await capture("renewed");
-  let cancelled = false;
+  const firstPassFacts = await observePass(scenario, stored.row, firstPass, 0);
+  const renewed = await capture("renewed");
   using _cancel = stub(stripeApi, "cancelSubscription", () =>
     Promise.resolve({
       resource: providerSubscription({ ...observed.start, status: "canceled" }),
       status: "found" as const,
     }),
   );
-  await observePass(facts, scenario, active, lastPass, 1, async () => {
-    cancelled = (await cancelOwnerSubscription(active)) === "cancelled";
-  });
-  await capture("cancelled", cancelled);
+  const lastPassFacts = await observePass(
+    scenario,
+    renewed.row,
+    lastPass,
+    1,
+    () => cancelOwnerSubscription(renewed.row),
+  );
+  const cancelled = await capture(
+    "cancelled",
+    lastPassFacts.value === "cancelled",
+  );
+  return {
+    ...combinePassFacts([firstPassFacts, lastPassFacts]),
+    expected: [
+      { attempt: "joined:0", scenario: "joined" },
+      { attempt: "joined:1", scenario: "joined" },
+    ],
+    journeys: [
+      stored.journey,
+      edited.journey,
+      renewed.journey,
+      cancelled.journey,
+    ],
+    scenarios: [
+      {
+        initialStatus: stored.row.subscriptionStatus,
+        scenario: scenario.name,
+        steps: 2,
+      },
+    ],
+  };
 };
 
 /** A real rejected-session retry consumes the plan and charge read from one
@@ -229,8 +254,7 @@ export const failedJourneyFacts = async (): Promise<
       ],
     },
   });
-  const facts: RenewalFacts["failedJoins"] = [];
-  await checkoutCase(
+  return observeCheckoutCase(
     {
       observedReference: observed.paymentReference,
       observedStart: observed.start,
@@ -246,15 +270,14 @@ export const failedJourneyFacts = async (): Promise<
       );
       assert(rows.length === 1, "The failed join has duplicate retained plans");
       const { price, ...stored } = storedRowFacts(row);
-      facts.push({
+      return {
         ...stored,
         ...observedPlanFacts(observed.start),
         ...pick(attempt, ATTEMPT_FIELDS),
         amount: price,
         consumedReference: attempt.refundReference,
         observedReference: observed.paymentReference,
-      });
+      };
     },
   );
-  return facts;
 };

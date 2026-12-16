@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
@@ -48,14 +48,18 @@ export const readCounters = async (
   stderr: ReadableStream<Uint8Array>,
 ): Promise<Counters | null> => {
   const decoder = new TextDecoder();
-  const [partial, retain] = lazyRef(() => "");
-  const [scan, save] = lazyRef<Scan>(() => ({ phase: "waiting", values: {} }));
+  const partial = stateCell("");
+  const scan = stateCell<Scan>({ phase: "waiting", values: {} });
   for await (const chunk of streamChunks(stderr)) {
-    const text = partial() + decoder.decode(chunk, { stream: true });
+    const text = partial.get() + decoder.decode(chunk, { stream: true });
     const end = text.lastIndexOf("\n");
-    if (end >= 0) save(text.slice(0, end).split("\n").reduce(readLine, scan()));
-    retain(text.slice(end + 1));
+    if (end >= 0) {
+      scan.update((current) =>
+        text.slice(0, end).split("\n").reduce(readLine, current),
+      );
+    }
+    partial.write(text.slice(end + 1));
   }
-  const result = readLine(scan(), partial() + decoder.decode());
+  const result = readLine(scan.get(), partial.get() + decoder.decode());
   return parseOrNull(CountersSchema, result.values);
 };

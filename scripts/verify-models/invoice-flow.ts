@@ -11,6 +11,7 @@ import {
 } from "#db/invoices.ts";
 import { literal } from "#db/select/expression.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { mapSequential } from "#fp";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -84,11 +85,11 @@ const invoiceRow = (
 /** A fresh copy of the scenario: the production schema, then the rows the
  *  scenario names. */
 const seededClient = async (statuses: Scenario): Promise<Client> => {
-  const rows: SqlStatement[] = [];
-  for (const slot of SLOTS) {
-    const status = storedStatus(statusMap(statuses), slot);
-    if (status !== ABSENT) rows.push(invoiceRow(slot, status));
-  }
+  const bySlot = statusMap(statuses);
+  const rows = SLOTS.flatMap((slot) => {
+    const status = storedStatus(bySlot, slot);
+    return status === ABSENT ? [] : [invoiceRow(slot, status)];
+  });
   return schemaClientWith(rows);
 };
 
@@ -271,18 +272,15 @@ const slotFacts = async (
   scope: SlotScope,
 ): Promise<readonly InvoiceAttempt[]> => {
   const status = storedStatus(statusMap(scope.statuses), scope.slot);
-  const facts: InvoiceAttempt[] = [
-    await attemptFact(
-      inputFor(scope, status === ABSENT ? "create" : "cancel"),
-      scope.deps,
-    ),
-  ];
-  if (
-    status !== ABSENT &&
-    (status === "new" || !scope.statuses.includes("new"))
-  )
-    facts.push(...(await settleFacts(scope)));
-  return facts;
+  const primary = await attemptFact(
+    inputFor(scope, status === ABSENT ? "create" : "cancel"),
+    scope.deps,
+  );
+  const settles =
+    status !== ABSENT && (status === "new" || !scope.statuses.includes("new"))
+      ? await settleFacts(scope)
+      : [];
+  return [primary, ...settles];
 };
 
 /** The scenarios: the open invoice on either number, each closed status, and a
@@ -301,11 +299,10 @@ const SCENARIOS: readonly Scenario[] = [
 export const invoiceFlowFacts = async (
   deps: InvoiceFlowDeps = DEFAULT_DEPS,
 ): Promise<readonly InvoiceAttempt[]> => {
-  const attempts: InvoiceAttempt[] = [];
-  for (const statuses of SCENARIOS)
-    for (const slot of SLOTS)
-      attempts.push(...(await slotFacts({ deps, slot, statuses })));
-  return attempts;
+  const scopes = SCENARIOS.flatMap((statuses) =>
+    SLOTS.map((slot) => ({ deps, slot, statuses })),
+  );
+  return (await mapSequential(slotFacts)(scopes)).flat();
 };
 
 /* jscpd:ignore-start -- static TLA record field type table, not code */

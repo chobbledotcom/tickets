@@ -1,3 +1,4 @@
+import { takeWhile } from "@std/collections/take-while";
 import {
   commandValue,
   type RunCommand,
@@ -12,14 +13,7 @@ export const getOriginUrl = (run: RunCommand): Promise<string | undefined> =>
 
 export const parseMergeTreeConflictedPaths = (stdout: string): string[] => {
   const lines = stdout.split(/\r?\n/);
-  const paths: string[] = [];
-
-  for (const line of lines.slice(1)) {
-    if (line === "") break;
-    paths.push(line);
-  }
-
-  return Array.from(new Set(paths));
+  return Array.from(new Set(takeWhile(lines.slice(1), (line) => line !== "")));
 };
 
 export const getMergeConflictWarning = (

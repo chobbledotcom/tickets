@@ -1,4 +1,5 @@
 /** Synthetic provider replies and persisted readback, not an orchestration copy. */
+import { stub } from "@std/testing/mock";
 import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { generateKeyPair } from "#crypto/hybrid.ts";
@@ -15,6 +16,7 @@ import { once } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import type { CancellationFacts } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
   type CancellationProbe,
@@ -22,13 +24,13 @@ import {
   cancellationLedgerSummary,
   cancellationProbe,
   observeCancellationRead,
-  restoreCancellationProvider,
-  withRestoredProvider,
+  withWrongReadTarget,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   installPublicKey,
   MODEL_TIME,
   providerSubscription,
+  readStoredBookings,
   seedBooking,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { signPrice } from "#shared/payment-signature.ts";
@@ -75,9 +77,13 @@ export const checkoutMetadata = (
     name: "Synthetic subscriber",
     tax_policy: JSON.stringify({ mode: "none" }),
   });
-  metadata.price_proof = `600.${signPrice(metadata, 600)}`;
-  if (shape === "foreign") metadata.price_proof = `600.${"A".repeat(44)}`;
-  return metadata;
+  return {
+    ...metadata,
+    price_proof:
+      shape === "foreign"
+        ? `600.${"A".repeat(44)}`
+        : `600.${signPrice(metadata, 600)}`,
+  };
 };
 
 /** Record the sale for the synthetic checkout used by the replay models. */
@@ -112,11 +118,12 @@ export const seedHonouredCheckout = async (
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 
-export type CheckoutProbe = CancellationProbe & {
+export type CheckoutProbeState = CancellationProbe & {
   observedStatus: SubscriptionStart["status"];
   providerStatus: SubscriptionStart["status"];
   cancelRefused: boolean;
   readRefused: boolean;
+  refundRefused: boolean;
   refusal: ProviderRead<never>;
   confirmed: boolean;
   refunds: number;
@@ -129,12 +136,14 @@ export type CheckoutProbe = CancellationProbe & {
   refundReference: string;
 };
 
+export type CheckoutProbe = RecordCell<CheckoutProbeState>;
+
 /** Provider calls are observed here. The supplied answers are assumptions. */
 export const withCheckoutProvider: CancellationProvider<
   SubscriptionStart,
   CheckoutProbe
 > = async (start, fault, run) => {
-  const probe: CheckoutProbe = {
+  const probe = recordCell<CheckoutProbeState>({
     ...cancellationProbe(),
     cancelRefused: false,
     confirmed: SUBSCRIPTION_NODE_OF[start.status] === "ended",
@@ -148,17 +157,25 @@ export const withCheckoutProvider: CancellationProvider<
     refundBeforeEnd: 0,
     refundOrder: 0,
     refundReference: "",
+    refundRefused: false,
     refunds: 0,
     refusal: { reason: "rejected_request", status: "invalid" },
-  };
-  const restoreProvider = restoreCancellationProvider();
+  });
   const answer = (id: string) => {
-    const status = probe.observedStatus;
-    probe.providerStatus = status;
-    if (SUBSCRIPTION_NODE_OF[status] === "ended" && !probe.confirmed) {
-      probe.confirmed = true;
-      probe.endOrder = ++probe.order;
-    }
+    const current = probe.get();
+    const status = current.observedStatus;
+    const endedNow =
+      SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;
+    probe.patch(
+      endedNow
+        ? {
+            confirmed: true,
+            endOrder: current.order + 1,
+            order: current.order + 1,
+            providerStatus: status,
+          }
+        : { providerStatus: status },
+    );
     return {
       resource: providerSubscription({
         ...start,
@@ -168,17 +185,21 @@ export const withCheckoutProvider: CancellationProvider<
       status: "found" as const,
     };
   };
-  stripeApi.cancelSubscription = async (id) => {
-    probe.order++;
-    probe.cancels++;
-    probe.requestId = id;
+  const cancelSubscription: typeof stripeApi.cancelSubscription = async (
+    id,
+  ) => {
     const held = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
-    probe.heldAtCancel = held.held === null ? 0 : 1;
-    probe.planAtCancel = (
-      await queryAll(
-        sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
-      )
-    ).length;
+    const planRows = await queryAll(
+      sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
+    );
+    const current = probe.get();
+    const updated = probe.patch({
+      cancels: current.cancels + 1,
+      heldAtCancel: held.held === null ? 0 : 1,
+      order: current.order + 1,
+      planAtCancel: planRows.length,
+      requestId: id,
+    });
     if (fault === "refund-before-confirmed-end") {
       // Inject the missing ordering guard at the provider boundary. This sends
       // through the real durable refund authority before cancellation answers.
@@ -189,43 +210,60 @@ export const withCheckoutProvider: CancellationProvider<
         reference: checkoutReference,
       });
     }
-    return probe.cancelRefused ? probe.refusal : answer(id);
+    return updated.cancelRefused ? updated.refusal : answer(id);
   };
   const readSubscription: typeof stripeApi.readSubscription = (id) => {
-    probe.order++;
+    const updated = probe.patch({ order: probe.get().order + 1 });
     observeCancellationRead(probe, "subscription", id, start.id);
-    return Promise.resolve(probe.readRefused ? probe.refusal : answer(id));
+    return Promise.resolve(updated.readRefused ? updated.refusal : answer(id));
   };
-  stripeApi.readSubscription = (id) =>
-    readSubscription(
-      fault === "wrong-checkout-subscription-read" ? "sub_wrong" : id,
-    );
-  stripeApi.readPaymentIntent = (id) =>
-    Promise.resolve({
-      resource: {
-        id,
-        latest_charge: {
-          amount_captured: 600,
-          amount_refunded: 600 * Math.min(probe.refunds, 1),
-          captured: true,
-          currency: "gbp",
-          paid: true,
-          status: "succeeded" as const,
-        },
-      },
-      status: "found" as const,
+  const refundCharge: typeof stripeApi.refundCharge = (request) => {
+    const current = probe.get();
+    if (current.refundRefused) {
+      return Promise.resolve({ kind: "not_sent", reason: "not_configured" });
+    }
+    const order = current.order + 1;
+    probe.patch({
+      order,
+      refundBeforeEnd: current.confirmed
+        ? current.refundBeforeEnd
+        : current.refundBeforeEnd + 1,
+      refundOrder: order,
+      refundReference: request.paymentReference,
+      refunds: current.refunds + 1,
     });
-  stripeApi.refundCharge = (request) => {
-    probe.refunds++;
-    probe.refundReference = request.paymentReference;
-    probe.refundOrder = ++probe.order;
-    if (!probe.confirmed) probe.refundBeforeEnd++;
     return Promise.resolve({
       amount: request.charge.captured,
       kind: "completed" as const,
     });
   };
-  return withRestoredProvider(restoreProvider, probe, run);
+  using _cancel = stub(stripeApi, "cancelSubscription", cancelSubscription);
+  using _paymentIntent = stub(stripeApi, "readPaymentIntent", (id) =>
+    Promise.resolve({
+      resource: {
+        id,
+        latest_charge: {
+          amount_captured: 600,
+          amount_refunded: 600 * Math.min(probe.get().refunds, 1),
+          captured: true,
+          currency: "gbp",
+          paid: true,
+          status: "succeeded",
+        },
+      },
+      status: "found",
+    }),
+  );
+  using _read = stub(
+    stripeApi,
+    "readSubscription",
+    withWrongReadTarget(
+      fault === "wrong-checkout-subscription-read",
+      readSubscription,
+    ),
+  );
+  using _refund = stub(stripeApi, "refundCharge", refundCharge);
+  return await run(probe);
 };
 
 type Readback = Pick<
@@ -251,19 +289,7 @@ type Readback = Pick<
 export const checkoutReadback = async (
   start: SubscriptionStart,
 ): Promise<Readback> => {
-  const plans = await queryAll<{
-    id: number;
-    attendee_id: number;
-    listing_id: number;
-    subscription_id: string;
-    subscription_status: string;
-    quantity: number;
-    recurring_price: number;
-    recurring_tax: number;
-    recurring_interval: string;
-  }>(
-    sql`SELECT id, attendee_id, listing_id, subscription_id, subscription_status, quantity, recurring_price, recurring_tax, recurring_interval FROM listing_attendees WHERE subscription_id != ''`,
-  );
+  const plans = await readStoredBookings(sql`subscription_id != ''`);
   const plan = plans[0];
   const anchors = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
   const authority = await loadRefundAuthorityByReference(
@@ -281,8 +307,8 @@ export const checkoutReadback = async (
     callback === null ? null : await parseSessionFailure(callback.failureData);
   const refund = cancellationLedgerSummary(legs, "refund_cash");
   return {
-    after: plan?.subscription_status ?? "absent",
-    attendeeId: plan?.attendee_id ?? -1,
+    after: plan?.subscriptionStatus ?? "absent",
+    attendeeId: plan?.attendeeId ?? -1,
     authorityLocal:
       authority?.state.kind === "completed"
         ? authority.state.local.kind
@@ -293,14 +319,14 @@ export const checkoutReadback = async (
     durableRefunded: failure?.refunded === true,
     failureStored: failure !== null,
     held: anchors.held === null ? 0 : 1,
-    listingId: plan?.listing_id ?? -1,
+    listingId: plan?.listingId ?? -1,
     paymentLegs: legs.filter((leg) => leg.kind === "payment").length,
     planKept:
       plan !== undefined &&
-      plan.subscription_id === start.id &&
-      plan.recurring_price === start.amount &&
-      plan.recurring_tax === 0 &&
-      plan.recurring_interval === start.interval,
+      plan.subscriptionId === start.id &&
+      plan.recurringPrice === start.amount &&
+      plan.recurringTax === 0 &&
+      plan.recurringInterval === start.interval,
     planRows: plans.length,
     quantity: plan?.quantity ?? -1,
     refundCash: refund.cash,

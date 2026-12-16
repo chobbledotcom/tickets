@@ -12,10 +12,10 @@ import { tables } from "#db/select/tables.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { insertInto } from "#db/write.ts";
+import { mapSequential } from "#fp";
 import { corruptOneFact, type TlaFact } from "#scripts/verify-models/data.ts";
 import {
   moveClockTo,
-  observeInOrder,
   withModelClock,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import type { FetchResult } from "#shared/fetch.ts";
@@ -178,7 +178,7 @@ export const observePaidAnswerCleanup = (
       ...orderSamples,
       ...textSamples(linkedAt, endedAt),
     ].toSorted((first, second) => first.time - second.time);
-    const observed = await observeInOrder(samples, async (sample) => {
+    const observed = await mapSequential(async (sample: Sample) => {
       moveClockTo(clock, sample.time);
       await runDatabasePruning();
       const bundle = await openCheckoutBundle(token);
@@ -189,7 +189,7 @@ export const observePaidAnswerCleanup = (
         sample,
         textKept: await rowExists("checkout_pending_answers", RELEASED_SESSION),
       };
-    });
+    })(samples);
     return {
       orders: observed
         .filter(({ sample }) => sample.kind === "orders")

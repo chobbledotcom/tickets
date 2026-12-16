@@ -13,6 +13,7 @@
 import { fromFileUrl } from "@std/path";
 import * as v from "valibot";
 import { requiredMapValue } from "#fp";
+import { walkReachable } from "#scripts/fp.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
@@ -121,22 +122,15 @@ const reachableModules = (
   const bySpecifier = new Map(
     graph.modules.map((module) => [module.specifier, module]),
   );
-  const seen = new Set<string>();
-  const queue = [...graph.roots];
-
-  while (queue.length > 0) {
-    const specifier = queue.shift();
-    if (!specifier || seen.has(specifier) || !bySpecifier.has(specifier)) {
-      continue;
-    }
-    seen.add(specifier);
-    const module = requiredMapValue(bySpecifier, specifier);
-    const runtimeImports = codeSpecifiers(module.dependencies, followDynamic);
-    for (const resolved of runtimeImports) {
-      if (!seen.has(resolved)) queue.push(resolved);
-    }
-  }
-  return seen;
+  const inGraph = (specifier: string): boolean => bySpecifier.has(specifier);
+  return new Set(
+    walkReachable(graph.roots.filter(inGraph), (specifier) =>
+      codeSpecifiers(
+        requiredMapValue(bySpecifier, specifier).dependencies,
+        followDynamic,
+      ).filter(inGraph),
+    ),
+  );
 };
 
 /**
@@ -147,14 +141,13 @@ const reachableModules = (
  */
 export const staticImportsBySpecifier = (
   graph: ModuleGraph,
-): Map<string, readonly string[]> => {
-  const bySpecifier = new Map<string, readonly string[]>();
-  for (const module of graph.modules) {
-    const staticImports = staticCodeSpecifiers(module.dependencies);
-    bySpecifier.set(module.specifier, staticImports);
-  }
-  return bySpecifier;
-};
+): Map<string, readonly string[]> =>
+  new Map(
+    graph.modules.map((module) => [
+      module.specifier,
+      staticCodeSpecifiers(module.dependencies),
+    ]),
+  );
 
 /** The entry's reachable modules: with or without dynamic imports. */
 const reachableSpecifiers =

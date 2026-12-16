@@ -19,9 +19,10 @@ import type {
 } from "npm:oxc-parser@0.132.0";
 import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { isFunctionExpression } from "#scripts/node-rule.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
-import { type ProgramNode, walkNodes } from "#scripts/walk-nodes.ts";
+import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
 /** An empty catch the source says nothing about. */
 export interface EmptyCatchIssue extends PerFileFinding {
@@ -51,7 +52,7 @@ const issueAt = (
 ): EmptyCatchIssue => ({
   caught,
   fix: "recover, re-raise, or comment the fallback you chose",
-  line: lineColumnAt(source, start).line,
+  line: lineAt(source, start),
   problem: `"${caught} {}" holds no statement and no comment`,
   rule: "empty-catch",
 });
@@ -80,11 +81,7 @@ const promiseCatches = (
       : member === "then"
         ? call.arguments[1]
         : undefined;
-  if (callback === undefined) return [];
-  const isCallbackBody =
-    callback.type === "ArrowFunctionExpression" ||
-    callback.type === "FunctionExpression";
-  if (!isCallbackBody) return [];
+  if (callback === undefined || !isFunctionExpression(callback)) return [];
   const body = callback.body;
   if (body === null || body.type !== "BlockStatement") return [];
   if (body.body.length > 0) return [];
@@ -137,11 +134,7 @@ const catchesInNode = (
 };
 
 /** Every empty catch whose body holds no statement and no comment. */
-export const findIssues = (file: string, source: string): EmptyCatchIssue[] => {
-  const program = parseProgram(file, source);
-  const issues: EmptyCatchIssue[] = [];
-  walkNodes(program, (node) => {
-    issues.push(...catchesInNode(source, node));
-  });
-  return issues.sort(byLine);
-};
+export const findIssues = (file: string, source: string): EmptyCatchIssue[] =>
+  nodesOf(parseProgram(file, source))
+    .flatMap((node) => catchesInNode(source, node))
+    .toSorted(byLine);

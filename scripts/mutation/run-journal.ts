@@ -18,6 +18,7 @@ import { commandValue, runCommand } from "#scripts/precommit/git.ts";
 import { underPath } from "#scripts/project-root.ts";
 import { readJsonOrNull } from "#scripts/read-json.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import {
   MUTATION_RUN_ROOT_ENV,
   type MutationRunRecord,
@@ -122,7 +123,7 @@ export const readJournal = async (
 ): Promise<MutationJournalEntry[]> => {
   const text = await Deno.readTextFile(join(root, MUTATION_JOURNAL_PATH));
   return nonBlankLines(text).map((line) =>
-    v.parse(MutationJournalEntrySchema, JSON.parse(line)),
+    parseJson(MutationJournalEntrySchema, line),
   );
 };
 

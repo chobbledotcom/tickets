@@ -6,9 +6,16 @@
  * nothing. So the run stops here, before any mutant is tested.
  */
 
+import { compact, mapSequential, uniqueBy } from "#fp";
+import { mapConcurrent } from "#shared/concurrency.ts";
 import type { TestRunConfig, TestRunResult } from "./execution.ts";
-import { inParallel } from "./parallel.ts";
-import { planFor, runName, type TimedTest, timeLimit } from "./plan.ts";
+import {
+  type PlannedRun,
+  planFor,
+  runName,
+  type TimedTest,
+  timeLimit,
+} from "./plan.ts";
 
 /** How long one file may take in the baseline. A file that needs longer on its
  *  own is stuck, not slow. */
@@ -73,27 +80,23 @@ export const timeTestFiles = async (
     Math.max(1, options.batchJobs),
     Math.max(1, files.length),
   );
-  const outcomes = await inParallel(
-    files,
-    Array.from({ length: jobs }, (_, index) => index),
-    async (file) => {
-      const fileStartedAt = performance.now();
-      const result = await deps.runTest(
-        {
-          batchJobs: 1,
-          env: options.env,
-          limitMs: BASELINE_FILE_LIMIT_MS,
-          testFiles: [file],
-        },
-        options.signal,
-      );
-      return {
-        failure: failureOf(result, `Unmutated ${file}`),
-        file,
-        ms: performance.now() - fileStartedAt,
-      };
-    },
-  );
+  const outcomes = await mapConcurrent(jobs, async (file: string) => {
+    const fileStartedAt = performance.now();
+    const result = await deps.runTest(
+      {
+        batchJobs: 1,
+        env: options.env,
+        limitMs: BASELINE_FILE_LIMIT_MS,
+        testFiles: [file],
+      },
+      options.signal,
+    );
+    return {
+      failure: failureOf(result, `Unmutated ${file}`),
+      file,
+      ms: performance.now() - fileStartedAt,
+    };
+  })(files);
   const failed = outcomes.find((outcome) => outcome.failure !== null);
   if (failed?.failure) return { failure: failed.failure, status: "failed" };
   return {
@@ -116,29 +119,22 @@ export const verifyGroupedRuns = async (
   options: BaselineOptions,
   deps: BaselineDeps,
 ): Promise<BaselineFailure[]> => {
-  const checked = new Set<string>();
-  const failures: BaselineFailure[] = [];
-  for (const testFiles of testSets) {
-    for (const run of planFor(testFiles, timings)) {
-      if (run.files.length < 2) continue;
-      const key = [...run.files].sort().join("\n");
-      if (checked.has(key)) continue;
-      checked.add(key);
-      const result = await deps.runTest(
-        {
-          batchJobs: options.batchJobs,
-          env: options.env,
-          limitMs: timeLimit(run),
-          testFiles: [...run.files],
-        },
-        options.signal,
-      );
-      const failure = failureOf(
-        result,
-        `Unmutated run of ${runName(run.files)} together`,
-      );
-      if (failure !== null) failures.push(failure);
-    }
-  }
-  return failures;
+  const runs = uniqueBy((run: PlannedRun) => run.files.toSorted().join("\n"))(
+    testSets
+      .flatMap((testFiles) => planFor(testFiles, timings))
+      .filter((run) => run.files.length >= 2),
+  );
+  const outcomes = await mapSequential(async (run: PlannedRun) => {
+    const result = await deps.runTest(
+      {
+        batchJobs: options.batchJobs,
+        env: options.env,
+        limitMs: timeLimit(run),
+        testFiles: [...run.files],
+      },
+      options.signal,
+    );
+    return failureOf(result, `Unmutated run of ${runName(run.files)} together`);
+  })(runs);
+  return compact(outcomes);
 };

@@ -9,6 +9,7 @@
  */
 
 import {
+  isFunctionExpression,
   isNestedFunction,
   memberPropertyName,
   patternNames,
@@ -57,11 +58,7 @@ const reduceCallbackOf = (node: ProgramNode): ProgramNode | null => {
     method === "reduceRight";
   if (!isReduceCall) return null;
   const firstArg = (node.arguments as ProgramNode[])[0];
-  return firstArg &&
-    (firstArg.type === "ArrowFunctionExpression" ||
-      firstArg.type === "FunctionExpression")
-    ? firstArg
-    : null;
+  return firstArg && isFunctionExpression(firstArg) ? firstArg : null;
 };
 
 const isTracked = (

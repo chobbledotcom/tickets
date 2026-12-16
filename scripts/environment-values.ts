@@ -1,3 +1,5 @@
+import { associateWith } from "@std/collections/associate-with";
+import { omit } from "@std/collections/omit";
 import { withCleanup } from "#scripts/cleanup.ts";
 
 export interface WritableEnvironment {
@@ -17,10 +19,12 @@ export const denoEnvironment: WritableEnvironment = Deno.env;
 
 export const processEnvironment: WritableEnvironment = {
   delete: (key) => {
+    // single-assignment-ignore: removes key from process environment
     delete process.env[key];
   },
   get: (key) => process.env[key],
   set: (key, value) => {
+    // single-assignment-ignore: writes key to process environment
     process.env[key] = value;
   },
 };
@@ -30,8 +34,13 @@ export const setEnvironmentValue = (
   key: string,
   value: string | undefined,
 ): void => {
-  if (value === undefined) environment.delete(key);
-  else environment.set(key, value);
+  if (value === undefined) {
+    // single-assignment-ignore: removes key from platform environment
+    environment.delete(key);
+  } else {
+    // single-assignment-ignore: writes key to platform environment
+    environment.set(key, value);
+  }
 };
 
 export const applyEnvironment = (
@@ -43,12 +52,22 @@ export const applyEnvironment = (
   }
 };
 
+export const setDenoEnv = (key: string, value: string | undefined): void =>
+  setEnvironmentValue(denoEnvironment, key, value);
+
+export const applyDenoEnv = (values: EnvironmentValues): void =>
+  applyEnvironment(denoEnvironment, values);
+
+export const denoEnvWithout = (
+  ...keys: readonly string[]
+): Record<string, string> => omit(Deno.env.toObject(), keys);
+
 export const environmentTasks =
   (environment: WritableEnvironment): RunWithEnvironment =>
   (values, task) => {
     if (!values) return task();
-    const previous = Object.fromEntries(
-      Object.keys(values).map((key) => [key, environment.get(key)]),
+    const previous = associateWith(Object.keys(values), (key) =>
+      environment.get(key),
     );
     return withCleanup(async () => {
       applyEnvironment(environment, values);

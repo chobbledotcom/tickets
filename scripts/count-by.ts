@@ -5,11 +5,10 @@
  * like any other word instead of meeting a built-in object property. */
 export const countBy =
   <Item>(keyOf: (item: Item) => string) =>
-  (items: readonly Item[]): Record<string, number> => {
-    const counts = new Map<string, number>();
-    for (const item of items) {
-      const key = keyOf(item);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return Object.fromEntries(counts);
-  };
+  (items: readonly Item[]): Record<string, number> =>
+    Object.fromEntries(
+      Array.from(
+        Map.groupBy(items, (item) => keyOf(item)),
+        ([key, group]) => [key, group.length] as const,
+      ),
+    );

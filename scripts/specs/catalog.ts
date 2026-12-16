@@ -2,6 +2,8 @@ import { isAbsolute, join } from "node:path";
 import * as v from "valibot";
 import { relativeToProject } from "#scripts/path.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
+import { directoryEntries } from "#scripts/walk-files.ts";
 import { isFeaturePath } from "./paths.ts";
 import { validateSpecSources } from "./profile.ts";
 import {
@@ -33,13 +35,15 @@ const OwnerFileSchema = v.pick(SpecRegistrySchema, ["owners"]);
 const featurePathsUnder = async (path: string): Promise<string[]> => {
   const stat = await Deno.stat(path);
   if (stat.isFile) return isFeaturePath(path) ? [path] : [];
-  const paths: string[] = [];
-  for await (const entry of Deno.readDir(path)) {
-    const child = join(path, entry.name);
-    if (entry.isDirectory) paths.push(...(await featurePathsUnder(child)));
-    else if (entry.isFile && isFeaturePath(child)) paths.push(child);
-  }
-  return paths;
+  const entries = await directoryEntries(path);
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const child = join(path, entry.name);
+      if (entry.isDirectory) return featurePathsUnder(child);
+      return entry.isFile && isFeaturePath(child) ? [child] : [];
+    }),
+  );
+  return nested.flat();
 };
 
 export const collectFeaturePaths = async (
@@ -52,7 +56,7 @@ export const collectFeaturePaths = async (
       ),
     )
   ).flat();
-  return [...new Set(collected)].sort();
+  return [...new Set(collected)].toSorted();
 };
 
 export const parseSpecOwners = (input: unknown): string[] =>
@@ -61,7 +65,7 @@ export const parseSpecOwners = (input: unknown): string[] =>
 const loadRegistry = async (): Promise<SpecRegistry> =>
   v.parse(SpecRegistrySchema, {
     ...BASE_REGISTRY,
-    owners: parseSpecOwners(JSON.parse(await Deno.readTextFile(OWNER_PATH))),
+    owners: (await readParsedJson(OWNER_PATH, OwnerFileSchema)).owners,
   });
 
 const sourceFromPath = async (path: string): Promise<SpecSource> => ({

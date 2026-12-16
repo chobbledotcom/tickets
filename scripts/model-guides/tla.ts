@@ -1,3 +1,4 @@
+import { iterateUntil, range } from "#fp";
 import { readTlaSource } from "#scripts/tla/source.ts";
 import type { TlaToken } from "#scripts/tla-cpd/lex.ts";
 
@@ -27,15 +28,15 @@ type DefinitionStart = {
 
 const afterParameters = (tokens: readonly TlaToken[], from: number): number => {
   if (tokens[from]?.text !== "(") return from;
-  let depth = 0;
-  for (let cursor = from; cursor < tokens.length; cursor++) {
-    const text = tokens[cursor]!.text;
-    if (text === "(") depth++;
-    if (text !== ")") continue;
-    depth--;
-    if (depth === 0) return cursor + 1;
-  }
-  return from;
+  return iterateUntil({ cursor: from, depth: 0 }, ({ cursor, depth }) => {
+    const token = tokens[cursor];
+    if (token === undefined) return { done: true, value: from };
+    const nextDepth =
+      token.text === "(" ? depth + 1 : token.text === ")" ? depth - 1 : depth;
+    return nextDepth === 0
+      ? { done: true, value: cursor + 1 }
+      : { done: false, next: { cursor: cursor + 1, depth: nextDepth } };
+  });
 };
 
 const equalityIndex = (
@@ -48,38 +49,45 @@ const equalityIndex = (
   return tokens[cursor]?.text === "==" ? cursor : undefined;
 };
 
-const definitionStarts = (tokens: readonly TlaToken[]): DefinitionStart[] => {
-  const starts: DefinitionStart[] = [];
-  for (let index = 0; index + 1 < tokens.length; index++) {
+const definitionStarts = (tokens: readonly TlaToken[]): DefinitionStart[] =>
+  range(0, tokens.length - 1).flatMap((index) => {
     const equality = equalityIndex(tokens, index);
-    if (equality !== undefined) {
-      starts.push({ equalityIndex: equality, nameIndex: index });
-    }
-  }
-  return starts;
-};
+    return equality === undefined
+      ? []
+      : [{ equalityIndex: equality, nameIndex: index }];
+  });
 
 const referencesBetween = (
   tokens: readonly TlaToken[],
   from: number,
   end: number,
 ): string[] => {
-  const references: string[] = [];
-  for (let cursor = from; cursor < tokens.length; cursor++) {
-    const current = tokens[cursor]!;
-    if (current.start.position >= end) break;
-    if (current.kind === "identifier") references.push(current.text);
-  }
-  return references;
+  const stop = tokens.findIndex(
+    (token, index) => index >= from && token.start.position >= end,
+  );
+  return tokens
+    .slice(from, stop)
+    .filter((token) => token.kind === "identifier")
+    .map((token) => token.text);
+};
+
+const trimTrailingLines = (
+  lines: readonly string[],
+  drop: (line: string) => boolean,
+): readonly string[] => {
+  const lastKept = lines.findLastIndex((line) => !drop(line));
+  return lines.slice(0, lastKept + 1);
 };
 
 const withoutTrailingNotes = (text: string): string => {
   const lines = text.split("\n");
-  let body = lines.length;
-  while (body > 0 && /^\s*(?:\\\*|\(\*|\*\))/.test(lines[body - 1]!)) body--;
-  if (body === lines.length) return text;
-  while (body > 0 && lines[body - 1]!.trim() === "") body--;
-  return lines.slice(0, body).join("\n");
+  const withoutComments = trimTrailingLines(lines, (line) =>
+    /^\s*(?:\\\*|\(\*|\*\))/.test(line),
+  );
+  if (withoutComments.length === lines.length) return text;
+  return trimTrailingLines(withoutComments, (line) => line.trim() === "").join(
+    "\n",
+  );
 };
 
 /** Read the top-level operators and the EXTENDS names of one module.
@@ -91,25 +99,29 @@ export const readTlaModule = (file: string, content: string): TlaModule => {
   const tokens = source.tokens;
   const starts = definitionStarts(tokens);
   const endMarker = tokens.at(-1)!;
-  const definitions = new Map<string, TlaDefinition>();
-  starts.forEach((start, position) => {
-    const token = tokens[start.nameIndex]!;
-    const next = starts[position + 1];
-    const end =
-      next === undefined
-        ? endMarker.start.position
-        : tokens[next.nameIndex]!.start.position;
-    definitions.set(token.text, {
-      end,
-      line: token.start.line,
-      name: token.text,
-      references: referencesBetween(tokens, start.equalityIndex + 1, end),
-      start: token.start.position,
-      text: withoutTrailingNotes(
-        content.slice(token.start.position, end).trimEnd(),
-      ),
-    });
-  });
+  const definitions = new Map(
+    starts.map((start, position): readonly [string, TlaDefinition] => {
+      const token = tokens[start.nameIndex]!;
+      const next = starts[position + 1];
+      const end =
+        next === undefined
+          ? endMarker.start.position
+          : tokens[next.nameIndex]!.start.position;
+      return [
+        token.text,
+        {
+          end,
+          line: token.start.line,
+          name: token.text,
+          references: referencesBetween(tokens, start.equalityIndex + 1, end),
+          start: token.start.position,
+          text: withoutTrailingNotes(
+            content.slice(token.start.position, end).trimEnd(),
+          ),
+        },
+      ];
+    }),
+  );
   return {
     content,
     definitions,
@@ -119,18 +131,16 @@ export const readTlaModule = (file: string, content: string): TlaModule => {
 };
 
 const extendsNames = (file: string, content: string): string[] => {
-  const names: string[] = [];
-  for (const match of content.matchAll(/^EXTENDS(?:[ \t]+(.*))?$/gm)) {
-    const line = (match[1] ?? "").trim();
-    if (line === "") continue;
-    if (line.endsWith(",")) {
-      throw new Error(`${file}: A multi-line EXTENDS is not supported.`);
-    }
-    for (const name of line.split(",")) {
-      const trimmed = name.trim();
-      if (trimmed !== "") names.push(trimmed);
-    }
-  }
+  const names = [...content.matchAll(/^EXTENDS(?:[ \t]+(.*))?$/gm)].flatMap(
+    (match) => {
+      const line = (match[1] ?? "").trim();
+      if (line === "") return [];
+      if (line.endsWith(",")) {
+        throw new Error(`${file}: A multi-line EXTENDS is not supported.`);
+      }
+      return line.split(/\s*,\s*/).filter((name) => name !== "");
+    },
+  );
   return [...new Set(names)];
 };
 
@@ -139,15 +149,8 @@ const extendsNames = (file: string, content: string): string[] => {
 export const definitionIndex = (
   model: TlaModule,
   helpers: readonly TlaModule[],
-): ReadonlyMap<string, TlaDefinition> => {
-  const index = new Map<string, TlaDefinition>();
-  for (const helper of helpers) {
-    for (const [name, definition] of helper.definitions) {
-      if (!index.has(name)) index.set(name, definition);
-    }
-  }
-  for (const [name, definition] of model.definitions) {
-    index.set(name, definition);
-  }
-  return index;
-};
+): ReadonlyMap<string, TlaDefinition> =>
+  new Map([
+    ...helpers.toReversed().flatMap((helper) => [...helper.definitions]),
+    ...model.definitions,
+  ]);

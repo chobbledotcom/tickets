@@ -5,6 +5,7 @@ import type {
   Scenario,
   Step,
 } from "@cucumber/messages";
+import { compact } from "#fp";
 import type { SpecCatalog, SpecRule, SpecStory } from "#scripts/specs/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -32,55 +33,72 @@ interface AstIndex {
   steps: Map<string, Step>;
 }
 
-const recordLine = (
-  node: { id: string; location: { line: number } },
-  index: AstIndex,
-): void => {
-  index.lines.set(node.id, node.location.line);
-};
+interface AstEntries {
+  lines: Array<readonly [string, number]>;
+  steps: Array<readonly [string, Step]>;
+}
 
-const addStepContainer = (
+const lineEntry = (node: {
+  id: string;
+  location: { line: number };
+}): readonly [string, number] => [node.id, node.location.line];
+
+const stepContainerEntries = (
   node: Pick<Background, "id" | "location" | "steps">,
-  index: AstIndex,
-): void => {
-  recordLine(node, index);
-  for (const step of node.steps) index.steps.set(step.id, step);
-};
+): AstEntries => ({
+  lines: [lineEntry(node)],
+  steps: node.steps.map((step) => [step.id, step] as const),
+});
 
-const addScenario = (scenario: Scenario, index: AstIndex): void => {
-  addStepContainer(scenario, index);
-  for (const examples of scenario.examples) {
-    recordLine(examples, index);
-    if (examples.tableHeader) recordLine(examples.tableHeader, index);
-    for (const row of examples.tableBody) recordLine(row, index);
-  }
+const scenarioEntries = (scenario: Scenario): AstEntries => {
+  const base = stepContainerEntries(scenario);
+  return {
+    lines: [
+      ...base.lines,
+      ...scenario.examples.flatMap((examples) =>
+        compact([examples, examples.tableHeader, ...examples.tableBody]).map(
+          lineEntry,
+        ),
+      ),
+    ],
+    steps: base.steps,
+  };
 };
 
 type FeatureChild = NonNullable<GherkinDocument["feature"]>["children"][number];
 type StoryRule = NonNullable<FeatureChild["rule"]>;
 type ScenarioChild = Pick<FeatureChild, "background" | "scenario">;
 
-const addScenarioChild = (child: ScenarioChild, index: AstIndex): void => {
-  if (child.background) addStepContainer(child.background, index);
-  if (child.scenario) addScenario(child.scenario, index);
-};
+const mergeEntries = (parts: readonly AstEntries[]): AstEntries => ({
+  lines: parts.flatMap((part) => part.lines),
+  steps: parts.flatMap((part) => part.steps),
+});
 
-const addRule = (rule: StoryRule, index: AstIndex): void => {
-  recordLine(rule, index);
-  for (const child of rule.children) addScenarioChild(child, index);
-};
+const scenarioChildEntries = (child: ScenarioChild): AstEntries =>
+  mergeEntries([
+    ...compact([child.background]).map(stepContainerEntries),
+    ...compact([child.scenario]).map(scenarioEntries),
+  ]);
 
-const addFeatureChild = (child: FeatureChild, index: AstIndex): void => {
-  addScenarioChild(child, index);
-  if (child.rule) addRule(child.rule, index);
-};
+const ruleEntries = (rule: StoryRule): AstEntries =>
+  mergeEntries([
+    { lines: [lineEntry(rule)], steps: [] },
+    ...rule.children.map(scenarioChildEntries),
+  ]);
+
+const featureChildEntries = (child: FeatureChild): AstEntries =>
+  mergeEntries([
+    scenarioChildEntries(child),
+    ...compact([child.rule]).map(ruleEntries),
+  ]);
 
 const astIndex = (document: GherkinDocument): AstIndex => {
   const feature = document.feature;
   if (!feature) throw new Error("Evidence Gherkin document has no Feature");
-  const index: AstIndex = { lines: new Map(), steps: new Map() };
-  for (const child of feature.children) addFeatureChild(child, index);
-  return index;
+  const { lines, steps } = mergeEntries(
+    feature.children.map(featureChildEntries),
+  );
+  return { lines: new Map(lines), steps: new Map(steps) };
 };
 
 interface CatalogMatch {

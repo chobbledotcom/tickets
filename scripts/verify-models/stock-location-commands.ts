@@ -10,6 +10,7 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
+import { mapSequential, range } from "#fp";
 import {
   addLocation,
   atBothAges,
@@ -20,7 +21,6 @@ import {
   movedTo,
   sendInOrder,
 } from "#scripts/verify-models/stock-fixtures.ts";
-import { observeInOrder } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import {
@@ -154,14 +154,12 @@ const prepare = async (
 ): Promise<number> => {
   const { id } = await addLocation(code, "");
   if (child) await addLocation("Z", code);
-  await observeInOrder(
-    Array.from({ length: stock }, (_, index) => index),
-    async (index) =>
-      requireSuccess(
-        await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
-        `The model cannot add stock to ${code}`,
-      ),
-  );
+  await mapSequential(async (index: number) =>
+    requireSuccess(
+      await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
+      `The model cannot add stock to ${code}`,
+    ),
+  )(range(0, stock));
   await sendInOrder(ROUTES[status], code, async (event) =>
     transitionStockLocation(id, {
       event,

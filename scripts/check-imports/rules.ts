@@ -1,7 +1,7 @@
 import { mapNotNullish } from "#fp";
 import { byLine } from "#scripts/check-report.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
-import { parseProgram } from "#scripts/parse-program.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
 
 export interface Alias {
@@ -54,15 +54,11 @@ const bestFromAliases = <T>(
   aliases: Alias[],
   answerFrom: (alias: Alias) => T | null,
   beats: (answer: T, best: T) => boolean,
-): T | null => {
-  let best: T | null = null;
-  for (const alias of aliases) {
-    const answer = answerFrom(alias);
-    if (answer === null) continue;
-    if (best === null || beats(answer, best)) best = answer;
-  }
-  return best;
-};
+): T | null =>
+  mapNotNullish(answerFrom)(aliases).reduce<T | null>(
+    (best, answer) => (best === null || beats(answer, best) ? answer : best),
+    null,
+  );
 
 /** Resolve a specifier through its longest matching alias. */
 export const resolveSpecifier = (
@@ -90,11 +86,9 @@ export const bestSpelling = (aliases: Alias[], path: string): string | null =>
       (spelling.length === best.length && spelling < best),
   );
 
-type ProgramStatement = ReturnType<typeof parseProgram>["body"][number];
-
 const moduleLineFrom = (
   content: string,
-  statement: ProgramStatement,
+  statement: ParsedStatement,
 ): ImportLine | null => {
   if (statement.type === "ImportDeclaration") {
     const beforeSource = blankSpans(
@@ -102,7 +96,7 @@ const moduleLineFrom = (
       true,
     );
     return {
-      line: lineColumnAt(content, statement.start).line,
+      line: lineAt(content, statement.start),
       namesOnly:
         /\bfrom\s*$/.test(beforeSource) &&
         statement.specifiers.every(({ type }) => type === "ImportSpecifier"),
@@ -126,7 +120,7 @@ const moduleLineFrom = (
   }
   if (statement.source === null) return null;
   return {
-    line: lineColumnAt(content, statement.start).line,
+    line: lineAt(content, statement.start),
     namesOnly: false,
     reExport: true,
     specifier: statement.source.value,
@@ -139,47 +133,42 @@ const moduleLineFrom = (
 };
 
 export const topLevelImports = (file: string, content: string): ImportLine[] =>
-  mapNotNullish((statement: ProgramStatement) =>
+  mapNotNullish((statement: ParsedStatement) =>
     moduleLineFrom(content, statement),
   )(parseProgram(file, content).body);
 
 /** Find named imports that can merge. Namespace imports remain separate. */
 const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
-  const bySpecifier = new Map<string, ImportLine[]>();
-  for (const entry of imports) {
-    if (entry.reExport) continue;
-    const found = bySpecifier.get(entry.specifier);
-    if (found) found.push(entry);
-    else bySpecifier.set(entry.specifier, [entry]);
-  }
-  const issues: ImportIssue[] = [];
-  for (const [specifier, group] of bySpecifier) {
-    if (group.length < 2 || !group.every((entry) => entry.namesOnly)) continue;
-    issues.push({
-      line: group[1]!.line,
-      message: `imports "${specifier}" again — merge into one statement, marking the type-only names with an inline \`type\``,
-    });
-  }
-  return issues;
+  const bySpecifier = Map.groupBy(
+    imports.filter((entry) => !entry.reExport),
+    (entry) => entry.specifier,
+  );
+  return [...bySpecifier].flatMap(([specifier, group]) =>
+    group.length < 2 || !group.every((entry) => entry.namesOnly)
+      ? []
+      : [
+          {
+            line: group[1]!.line,
+            message: `imports "${specifier}" again — merge into one statement, marking the type-only names with an inline \`type\``,
+          },
+        ],
+  );
 };
 
 const findLongSpellings = (
   aliases: Alias[],
   imports: ImportLine[],
-): ImportIssue[] => {
-  const issues: ImportIssue[] = [];
-  for (const entry of imports) {
+): ImportIssue[] =>
+  mapNotNullish((entry: ImportLine): ImportIssue | null => {
     const path = resolveSpecifier(aliases, entry.specifier);
-    if (path === null) continue;
+    if (path === null) return null;
     const best = bestSpelling(aliases, path);
-    if (best === null || best === entry.specifier) continue;
-    issues.push({
+    if (best === null || best === entry.specifier) return null;
+    return {
       line: entry.line,
       message: `imports "${entry.specifier}" — write "${best}" instead`,
-    });
-  }
-  return issues;
-};
+    };
+  })(imports);
 
 export const findImportIssues = (
   file: string,
@@ -190,7 +179,7 @@ export const findImportIssues = (
   return [
     ...findSplitImports(imports),
     ...findLongSpellings(aliases, imports),
-  ].sort(byLine);
+  ].toSorted(byLine);
 };
 
 export const formatIssue = (file: string, issue: ImportIssue): string =>

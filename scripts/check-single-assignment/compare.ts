@@ -8,7 +8,11 @@
 
 import { sortStrings, sum } from "#fp";
 import { formatFinding } from "#scripts/check-report.ts";
-import type { Counts } from "#scripts/check-runner.ts";
+import {
+  type Counts,
+  fileFindingLines,
+  type PerFileFinding,
+} from "#scripts/check-runner.ts";
 import type { MarkerProblem } from "#scripts/ignore-markers.ts";
 import {
   REGISTRIES,
@@ -66,16 +70,15 @@ const assertKnownTrees = (
 
 /** The finding of one site. A new file words the problem for a new file. */
 const siteFinding = (
-  file: string,
   { kind, line }: Site,
   suffix: string,
   rule: string,
-): string =>
-  formatFinding(`${file}:${line}`, {
-    fix: MUTATIONS[kind].fix,
-    problem: `${MUTATIONS[kind].problem}${suffix}`,
-    rule,
-  });
+): PerFileFinding => ({
+  fix: MUTATIONS[kind].fix,
+  line,
+  problem: `${MUTATIONS[kind].problem}${suffix}`,
+  rule,
+});
 
 /** The sites of every file in `files` that the branch changed. */
 const changedSiteFindings = (
@@ -87,7 +90,10 @@ const changedSiteFindings = (
       ({ file }) => comparison.changed.has(file) && !comparison.added.has(file),
     )
     .flatMap(({ file, sites }) =>
-      sites.map((site) => siteFinding(file, site, "", site.kind)),
+      fileFindingLines(
+        file,
+        sites.map((site) => siteFinding(site, "", site.kind)),
+      ),
     );
 
 /** The finding of one tree against its record, with the sites to fix when the
@@ -122,14 +128,13 @@ const treeFinding = (
 const fileFindings = (
   { added }: TreeComparison,
   { file, markerProblems, sites }: FileScan,
-): string[] => [
-  ...(added.has(file)
-    ? sites.map((site) => siteFinding(file, site, " in a new file", "new-file"))
-    : []),
-  ...markerProblems.map((problem) =>
-    formatFinding(`${file}:${problem.line}`, problem),
-  ),
-];
+): string[] =>
+  fileFindingLines(file, [
+    ...(added.has(file)
+      ? sites.map((site) => siteFinding(site, " in a new file", "new-file"))
+      : []),
+    ...markerProblems,
+  ]);
 
 /** Every finding of one comparison, sorted. A record that misses a tree or
  * holds another tree throws. */

@@ -17,7 +17,9 @@
  */
 
 import { encodeBase64 } from "jsr:@std/encoding@^1.0.0/base64";
-import { emptyListsFor } from "#fp";
+import { groupToMap, identity, mapSequential, range } from "#fp";
+import { removeTree } from "#scripts/process.ts";
+import { withEnvironment } from "#scripts/test-environment.ts";
 import { prepareBootDatabase } from "./prepare-db.ts";
 import { serveAndDrain } from "./serve-request.ts";
 import { spawnChildJson } from "./spawn-child.ts";
@@ -282,39 +284,47 @@ const main = async (): Promise<void> => {
     DB_ENCRYPTION_KEY: encodeBase64(crypto.getRandomValues(new Uint8Array(32))),
     DB_URL: `file:${dir}/bench.db`,
   };
-  for (const [key, value] of Object.entries(env)) Deno.env.set(key, value);
   // Prep runs in this process: drop shell variables that would fail boot
   // checks or add network calls (children get a clean env separately).
-  for (const key of ["MAIN_INSTANCE_KEY", "SENTRY_URL"]) Deno.env.delete(key);
+  const prepEnv = {
+    ...env,
+    MAIN_INSTANCE_KEY: undefined,
+    SENTRY_URL: undefined,
+  };
 
   try {
-    log("Preparing migrated, setup-complete database file...");
-    await prepareDatabase();
+    await withEnvironment(prepEnv, async () => {
+      log("Preparing migrated, setup-complete database file...");
+      await prepareDatabase();
 
-    const samples = emptyListsFor<number, ChildReport>(LATENCIES_MS);
-    const runs: ChildReport[][] = [];
-    // Balanced rotation: every latency occupies every position twice.
-    for (let run = 0; run < RUNS; run++) {
-      const reportsByLatency = new Map<number, ChildReport>();
-      for (const latency of balancedRotation(LATENCIES_MS, run)) {
-        const report = await runChild(latency, env);
-        samplesFor(samples, latency).push(report);
-        reportsByLatency.set(latency, report);
-      }
-      runs.push(
-        LATENCIES_MS.map((latency) => {
+      // Balanced rotation: every latency occupies every position twice.
+      const runs = await mapSequential(async (run: number) => {
+        const entries = await mapSequential(
+          async (latency: number): Promise<readonly [number, ChildReport]> => [
+            latency,
+            await runChild(latency, env),
+          ],
+        )(balancedRotation(LATENCIES_MS, run));
+        const reportsByLatency = new Map(entries);
+        return LATENCIES_MS.map((latency) => {
           const report = reportsByLatency.get(latency);
           if (!report) throw new Error(`Report missing for ${latency}ms`);
           return report;
-        }),
+        });
+      })(range(0, RUNS));
+      const samples = groupToMap(
+        (report: ChildReport) => report.latencyMs,
+        identity,
+      )(runs.flat());
+      printReport(
+        LATENCIES_MS.map((latency) =>
+          medianReport(samplesFor(samples, latency)),
+        ),
+        runs,
       );
-    }
-    printReport(
-      LATENCIES_MS.map((latency) => medianReport(samplesFor(samples, latency))),
-      runs,
-    );
+    });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await removeTree(dir);
   }
 };
 

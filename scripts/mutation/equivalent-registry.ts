@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve, SEPARATOR } from "@std/path";
-import { requiredMapValue } from "#fp";
+import { compact, mapSequential, requiredMapValue, unique } from "#fp";
 import { readTextFileOrNull } from "#scripts/not-found.ts";
+import { seenBefore } from "#shared/seen-before.ts";
 import { generateMutants, type Mutant } from "./generate.ts";
 import {
   mutantKeyForPath,
@@ -50,6 +51,14 @@ export interface RegistryScope {
 export const registryEntryId = ({ registry, index }: PhysicalEntry): string =>
   `${registry}:${index}`;
 
+/** Registry chunk ids and verbatim lines for a set of entries. */
+export const summarizeEntries = (
+  entries: readonly PhysicalEntry[],
+): { chunks: Set<string>; lines: string[] } => ({
+  chunks: new Set(entries.map(registryEntryId)),
+  lines: entries.map(({ line }) => line),
+});
+
 export const whyPathUnusable = (
   sourcePath: string,
   root: string,
@@ -86,39 +95,52 @@ const readRegistryFile = async (
 };
 
 const readPhysicalEntries = (registries: RegistryFile[]): PhysicalEntry[] => {
-  const seen = new Set<string>();
-  const entries: PhysicalEntry[] = [];
-  for (const [registry, { chunks }] of registries.entries()) {
-    for (const [index, chunk] of chunks.entries()) {
+  const isDuplicate = seenBefore();
+  return registries.flatMap(({ chunks }, registry) =>
+    chunks.flatMap((chunk, index) => {
       const line = chunk.replace(/\r?\n$/, "");
-      if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+      if (line.trim() === "" || line.trimStart().startsWith("#")) return [];
       const parsed = parseIgnoreLine(line);
       if (!parsed) {
         throw new Error(`Malformed equivalent-mutant entry: ${line}`);
       }
-      if (seen.has(parsed.key)) {
+      if (isDuplicate(parsed.key)) {
         throw new Error(`Duplicate equivalent-mutant entry: ${parsed.key}`);
       }
-      seen.add(parsed.key);
-      entries.push({ ...parsed, chunk, index, line, registry });
-    }
-  }
-  return entries;
+      return [{ ...parsed, chunk, index, line, registry }];
+    }),
+  );
 };
 
-export const readSourceMutants = async (
+const readSourceMutants = async (
   root: string,
   sourcePath: string,
 ): Promise<SourceMutants | null> => {
   const file = resolve(root, sourcePath);
   const original = await readTextFileOrNull(file);
   if (original === null) return null;
-  const mutants = new Map<string, Mutant>();
-  for (const mutant of generateMutants(original, file, true)) {
-    mutants.set(mutantKeyForPath(sourcePath, mutant), mutant);
-  }
+  const mutants = new Map(
+    generateMutants(original, file, true).map((mutant) => [
+      mutantKeyForPath(sourcePath, mutant),
+      mutant,
+    ]),
+  );
   return { file, mutants, original };
 };
+
+/** Read each distinct source path once and index its exhaustive mutants. */
+export const readSourceMutantsByPath = async (
+  root: string,
+  sourcePaths: readonly string[],
+): Promise<Map<string, SourceMutants | null>> =>
+  new Map(
+    await mapSequential(
+      async (sourcePath: string): Promise<[string, SourceMutants | null]> => [
+        sourcePath,
+        await readSourceMutants(root, sourcePath),
+      ],
+    )(unique([...sourcePaths])),
+  );
 
 /** Load every registry line, but only read source files in scope. */
 export const readEquivalentRegistry = async ({
@@ -134,38 +156,41 @@ export const readEquivalentRegistry = async ({
   const entries = readPhysicalEntries(registries).filter(
     (entry) => scope.size === 0 || scope.has(entry.sourcePath),
   );
-  const bySource = new Map<string, SourceMutants | null>();
-  for (const { sourcePath } of entries) {
-    if (bySource.has(sourcePath)) continue;
-    requireSourcePath(sourcePath, root);
-    bySource.set(sourcePath, await readSourceMutants(root, sourcePath));
-  }
-  const resolved: ResolvedEntry[] = [];
-  const missing: PhysicalEntry[] = [];
-  for (const entry of entries) {
+  const sourcePaths = unique(entries.map(({ sourcePath }) => sourcePath));
+  for (const sourcePath of sourcePaths) requireSourcePath(sourcePath, root);
+  const bySource = await readSourceMutantsByPath(root, sourcePaths);
+  const classified = entries.map((entry) => {
     const source = requiredMapValue(bySource, entry.sourcePath);
     const mutant = source?.mutants.get(entry.key);
-    if (source === null || mutant === undefined) {
-      missing.push(entry);
-    } else {
-      const { file, original } = source;
-      resolved.push({ ...entry, file, mutant, original });
-    }
-  }
-  return { missing, registries, resolved };
+    return source === null || mutant === undefined
+      ? { entry, resolved: null }
+      : {
+          entry,
+          resolved: {
+            ...entry,
+            file: source.file,
+            mutant,
+            original: source.original,
+          },
+        };
+  });
+  return {
+    missing: classified.flatMap((item) =>
+      item.resolved === null ? [item.entry] : [],
+    ),
+    registries,
+    resolved: compact(classified.map((item) => item.resolved)),
+  };
 };
 
 /** Keep all text outside the selected lines verbatim. */
 export const registryRewrites = (
   registries: RegistryFile[],
   replacements: ReadonlyMap<string, string>,
-): WrittenFile[] => {
-  const changes: WrittenFile[] = [];
-  for (const [registry, { before, chunks, file }] of registries.entries()) {
+): WrittenFile[] =>
+  registries.flatMap(({ before, chunks, file }, registry) => {
     const after = chunks
       .map((chunk, index) => replacements.get(`${registry}:${index}`) ?? chunk)
       .join("");
-    if (after !== before) changes.push({ after, before, file });
-  }
-  return changes;
-};
+    return after === before ? [] : [{ after, before, file }];
+  });

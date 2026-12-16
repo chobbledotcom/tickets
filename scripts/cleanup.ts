@@ -1,4 +1,6 @@
+import { mapSequential } from "#fp";
 import { rethrowUnlessNotFound } from "./not-found.ts";
+import { removeTree } from "./process.ts";
 
 export type CleanupTask = () => void | Promise<void>;
 
@@ -11,17 +13,17 @@ export const throwCollectedErrors = (errors: unknown[]): void => {
 
 const collectCleanupErrors = async (
   cleanups: readonly CleanupTask[],
-): Promise<unknown[]> => {
-  const errors: unknown[] = [];
-  for (const cleanup of cleanups) {
-    try {
-      await cleanup();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  return errors;
-};
+): Promise<unknown[]> =>
+  (
+    await mapSequential(async (cleanup: CleanupTask): Promise<unknown[]> => {
+      try {
+        await cleanup();
+        return [];
+      } catch (error) {
+        return [error];
+      }
+    })(cleanups)
+  ).flat();
 
 /** Run every cleanup in order, then surface every failure. */
 export const runCleanups = async (
@@ -39,25 +41,27 @@ export const removeIfPresent = async (
   await remove(path).catch(rethrowUnlessNotFound);
 };
 
+/** Remove a directory tree while accepting that it is already absent. */
+export const removeTreeIfPresent = (path: string): Promise<void> =>
+  removeIfPresent(path, removeTree);
+
+type Settled<T> = { value: T } | { error: unknown };
+
+const settlePromise = <T>(promise: Promise<T>): Promise<Settled<T>> =>
+  promise.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+
 /** Run a task and all cleanup work without letting either hide another error. */
 export const withCleanup = async <T>(
   task: () => Promise<T>,
   cleanups: readonly CleanupTask[],
 ): Promise<T> => {
-  let outcome:
-    | { succeeded: true; value: T }
-    | {
-        error: unknown;
-        succeeded: false;
-      };
-  try {
-    outcome = { succeeded: true, value: await task() };
-  } catch (error) {
-    outcome = { error, succeeded: false };
-  }
+  const outcome = await settlePromise(Promise.resolve().then(task));
 
   const cleanupErrors = await collectCleanupErrors(cleanups);
-  if (!outcome.succeeded) {
+  if ("error" in outcome) {
     if (cleanupErrors.length === 0) throw outcome.error;
     throw new AggregateError(
       [outcome.error, ...cleanupErrors],
@@ -89,14 +93,11 @@ export const releaseWhenStarted = <T>(
 ): CleanupTask => {
   // Claim the outcome now: without this, a start that fails while the caller is
   // still busy elsewhere is reported as an unhandled rejection.
-  const settled = starting.then(
-    (started) => ({ started }),
-    (error: unknown) => ({ error }),
-  );
+  const settled = settlePromise(starting);
   return async () => {
     const outcome = await settled;
     if ("error" in outcome) throw outcome.error;
-    await release(outcome.started);
+    await release(outcome.value);
   };
 };
 

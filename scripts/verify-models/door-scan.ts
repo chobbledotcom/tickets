@@ -5,14 +5,10 @@
  *  reject the derived facts. The model does not prove the database write
  *  or the walk's booking order. */
 
+import { sumOf } from "#fp";
 import { decideScan } from "#routes/admin/scan-decision.ts";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
-import {
-  type ModelDataSource,
-  type TlaFact,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
+import * as modelData from "#scripts/verify-models/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -26,7 +22,7 @@ const admitFields = {
   purchaseOnly: "Bool",
   refunded: "Bool",
 } as const;
-export type AdmitFact = TlaFact<typeof admitFields>;
+export type AdmitFact = modelData.TlaFact<typeof admitFields>;
 /* jscpd:ignore-end */
 
 /** The booking row fields the door decision reads. The attendee and listing
@@ -121,13 +117,10 @@ const factsOf = (
   });
   /** The places this booking already holds on one listing, across all the
    *  rows the scan names on it. */
-  const heldBefore = (listingId: number): number => {
-    let held = 0;
-    for (const entry of entries) {
-      if (entry.listing.id === listingId) held += entry.attendee.checked_in;
-    }
-    return held;
-  };
+  const heldBefore = (listingId: number): number =>
+    sumOf((entry: TokenEntry) => entry.attendee.checked_in)(
+      entries.filter((entry) => entry.listing.id === listingId),
+    );
   /** The facts for the rows a non-admit decision names: each keeps its
    *  count. */
   const keptFacts = (named: readonly TokenEntry[]): AdmitFact[] =>
@@ -243,13 +236,13 @@ export const admitFacts = (): AdmitFact[] => [
 export const corruptOneFact = (
   match: (fact: AdmitFact) => boolean,
   after: number,
-): AdmitFact[] => {
-  const facts = admitFacts();
-  if (!facts.some(match)) {
-    throw new Error("The corrupted control matches no admission fact.");
-  }
-  return facts.map((fact) => (match(fact) ? { ...fact, after } : fact));
-};
+): readonly AdmitFact[] =>
+  modelData.corruptOneFact(
+    admitFacts(),
+    match,
+    "The corrupted control matches no admission fact.",
+    (fact) => ({ ...fact, after }),
+  );
 
 /** The walk fact that admits the place after `before` checked-in places. */
 const walkFactAt =
@@ -260,42 +253,42 @@ const walkFactAt =
     fact.after === before + 1;
 
 /** One over-pick fact changed to admit past the listing's quantity. */
-export const corruptOneAdmission = (): AdmitFact[] =>
+export const corruptOneAdmission = (): readonly AdmitFact[] =>
   corruptOneFact(walkFactAt(2), partyListing.quantity + 1);
 
 /** One walk fact changed to take a place back. */
-export const corruptOneTakeBack = (): AdmitFact[] =>
+export const corruptOneTakeBack = (): readonly AdmitFact[] =>
   corruptOneFact(walkFactAt(1), 0);
 
 /** The refunded row's fact changed to admit a place. */
-export const corruptOneRefundedAdmission = (): AdmitFact[] =>
+export const corruptOneRefundedAdmission = (): readonly AdmitFact[] =>
   corruptOneFact((fact) => fact.refunded, 1);
 
 const moduleFor = (facts: readonly AdmitFact[]): string =>
-  tlaModule("DoorScanData", [
+  modelData.tlaModule("DoorScanData", [
     ...representatives.map(
       (representative) =>
         `Quantity${representative.name.charAt(0).toUpperCase()}${representative.name.slice(1)} == ${representative.quantity}`,
     ),
-    tlaRecords("AdmitFacts", admitFields, facts),
+    modelData.tlaRecords("AdmitFacts", admitFields, facts),
   ]);
 
 /* jscpd:ignore-start -- thin ModelDataSource entry exports */
-export const doorScanModelData: ModelDataSource = async () =>
+export const doorScanModelData: modelData.ModelDataSource = async () =>
   moduleFor(admitFacts());
 
 /** The DoorScan data module with one admission past the listing's quantity,
  *  which the checker must reject. */
-export const corruptDoorScanData: ModelDataSource = async () =>
+export const corruptDoorScanData: modelData.ModelDataSource = async () =>
   moduleFor(corruptOneAdmission());
 
 /** The DoorScan data module with one scan taking a place back, which the
  *  checker must reject. */
-export const takeBackDoorScanData: ModelDataSource = async () =>
+export const takeBackDoorScanData: modelData.ModelDataSource = async () =>
   moduleFor(corruptOneTakeBack());
 
 /** The DoorScan data module with one refunded row admitting a place, which
  *  the checker must reject. */
-export const refundedAdmissionDoorScanData: ModelDataSource = async () =>
-  moduleFor(corruptOneRefundedAdmission());
+export const refundedAdmissionDoorScanData: modelData.ModelDataSource =
+  async () => moduleFor(corruptOneRefundedAdmission());
 /* jscpd:ignore-end */

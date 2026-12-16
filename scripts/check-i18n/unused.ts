@@ -16,6 +16,7 @@
  * a live one. It never reports a key that the source spells out.
  */
 
+import { mapNotNullish, uniqueBy } from "#fp";
 import { escapeRegExp } from "#shared/regexp.ts";
 
 /** One quoted string that holds only key characters. */
@@ -69,23 +70,21 @@ const templateEnding = (template: string): string | null => {
 
 /** Collect the references that the given source texts hold. */
 export const keyReferences = (sources: readonly string[]): KeyReferences => {
-  const quoted = new Set<string>();
-  const parents = new Set<string>();
-  const endings = new Set<string>();
-  const templates = new Map<string, RegExp>();
   // No pattern matches over a line break, so the join adds no match.
   const text = sources.join("\n");
-  for (const match of text.matchAll(QUOTED)) {
-    quoted.add(match[1]!);
-    if (match[1]!.includes(".")) parents.add(match[1]!.replace(/\.$/, ""));
-  }
-  for (const match of text.matchAll(TEMPLATE)) {
-    const pattern = templatePattern(match[1]!);
-    if (pattern !== null) templates.set(pattern.source, pattern);
-    const ending = templateEnding(match[1]!);
-    if (ending !== null) endings.add(ending);
-  }
-  return { endings, parents, quoted, templates: [...templates.values()] };
+  const quotedValues = [...text.matchAll(QUOTED)].map((match) => match[1]!);
+  const templateValues = [...text.matchAll(TEMPLATE)].map((match) => match[1]!);
+  const patterns = mapNotNullish(templatePattern)(templateValues);
+  return {
+    endings: new Set(mapNotNullish(templateEnding)(templateValues)),
+    parents: new Set(
+      quotedValues
+        .filter((value) => value.includes("."))
+        .map((value) => value.replace(/\.$/, "")),
+    ),
+    quoted: new Set(quotedValues),
+    templates: uniqueBy((pattern: RegExp) => pattern.source)(patterns),
+  };
 };
 
 /** Each dotted parent of the key, shortest first. */

@@ -4,6 +4,7 @@
  * skips each cost already listed in its recorded-costs section.
  */
 
+import { mapSequential } from "#fp";
 import {
   createdServicingIdOrNull,
   hasRecordedCost,
@@ -19,7 +20,6 @@ import {
   servicingLine,
 } from "#scripts/preview/servicing-plan.ts";
 import type { Page, SiteClient } from "#scripts/preview/site-client.ts";
-import { mapInOrder } from "#scripts/preview/steps.ts";
 
 const FORM_ACCEPTED = 302;
 const PAGE_OK = 200;
@@ -64,7 +64,7 @@ const ensureServicingCosts = async (
   const readEventPage = async (): Promise<Page> =>
     requirePageOk(await client.get(path), `Reading service event ${eventId}`);
   const page = await readEventPage();
-  return mapInOrder(costs, async (cost) => {
+  return mapSequential(async (cost: PreviewServicingCost) => {
     if (hasRecordedCost(page.html, cost.memo)) {
       return servicingLine("cost", cost.memo, false);
     }
@@ -83,7 +83,7 @@ const ensureServicingCosts = async (
       throw new Error(`Recording service cost ${cost.memo} was refused.`);
     }
     return servicingLine("cost", cost.memo, true);
-  });
+  })(costs);
 };
 
 /** Ensure every preview service event and its example costs exist. */
@@ -99,7 +99,7 @@ export const ensureServicing = async ({
     "Reading service events",
   );
   const existingIds = servicingIdsByName(listPage.html);
-  const groups = await mapInOrder(PREVIEW_SERVICING_EVENTS, async (spec) => {
+  const groups = await mapSequential(async (spec: PreviewServicingEvent) => {
     const ensured = await ensureServicingEvent(
       client,
       existingIds,
@@ -113,6 +113,6 @@ export const ensureServicing = async ({
       spec.costs,
     );
     return [ensured.line, ...costLines];
-  });
+  })(PREVIEW_SERVICING_EVENTS);
   return groups.flat();
 };

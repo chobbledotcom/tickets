@@ -3,10 +3,10 @@
 import { join } from "node:path";
 import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { executeBatch, setDb } from "#db/client.ts";
+import { executeBatch, queryAll, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -39,20 +39,6 @@ export const withModelClock = <T>(
 export const moveClockTo = (clock: FakeTime, time: number): void => {
   clock.tick(time - clock.now);
 };
-
-/** Observe each item in turn. An observation can move the clock and change
- * the database that the next observation reads. */
-export const observeInOrder = <Item, Fact>(
-  items: readonly Item[],
-  observe: (item: Item) => Promise<Fact>,
-): Promise<Fact[]> =>
-  items.reduce(
-    async (earlier: Promise<Fact[]>, item) => [
-      ...(await earlier),
-      await observe(item),
-    ],
-    Promise.resolve<Fact[]>([]),
-  );
 
 /** A fixed synthetic key keeps local account references stable. */
 const MODEL_KEY = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
@@ -131,6 +117,33 @@ export const seedBooking = async (seed: BookingSeed): Promise<void> => {
             VALUES (${seed.id}, ${seed.attendeeId}, ${seed.listingId}, ${seed.quantity}, ${plan?.recurringPrice ?? 0}, ${plan?.recurringTax ?? 0}, ${plan?.recurringInterval ?? ""}, ${plan?.subscriptionId ?? ""}, ${plan?.subscriptionStatus ?? ""})`,
   ]);
 };
+
+export type StoredBooking = {
+  id: number;
+  attendeeId: number;
+  listingId: number;
+  quantity: number;
+  recurringPrice: number;
+  recurringTax: number;
+  recurringInterval: string;
+  subscriptionId: string;
+  subscriptionStatus: string;
+};
+
+/** Read stored `listing_attendees` plan columns in id order. */
+export const readStoredBookings = (
+  where?: SqlStatement,
+): Promise<StoredBooking[]> =>
+  queryAll<StoredBooking>(
+    sql`SELECT id, attendee_id AS attendeeId, listing_id AS listingId,
+               quantity, recurring_price AS recurringPrice,
+               recurring_tax AS recurringTax,
+               recurring_interval AS recurringInterval,
+               subscription_id AS subscriptionId,
+               subscription_status AS subscriptionStatus
+          FROM listing_attendees ${where === undefined ? sql`` : sql`WHERE ${where}`}
+          ORDER BY id`,
+  );
 
 /** The supplied provider object is an assumption, not a real Stripe observation. */
 export const providerSubscription = (

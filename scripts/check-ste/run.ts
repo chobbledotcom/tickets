@@ -40,7 +40,7 @@ export const markdownFilesIn = async (directory: string): Promise<string[]> =>
   (await directoryEntries(directory))
     .filter((entry) => !entry.isDirectory && entry.name.endsWith(".md"))
     .map((entry) => join(directory, entry.name))
-    .sort();
+    .toSorted();
 
 /** Whether a walked path is Markdown the check reads: ending in `.md`, not
  * inside a hidden folder or a package folder. */
@@ -65,7 +65,7 @@ export const readDocuments = async (
   const paths = [
     ...(await markdownFilesIn(root)),
     ...(await Promise.all(trees.map(markdownFilesUnder))).flat(),
-  ].sort();
+  ].toSorted();
   return Promise.all(
     paths.map(async (path) => ({
       content: await Deno.readTextFile(path),
@@ -103,9 +103,9 @@ export const runSteCheck = (
     RECORDS_PATH,
     "delete the entry",
   );
-  const findings = [...documents]
+  const findings = documents
     .filter((file) => records[file.path] === undefined)
-    .sort(byPath)
+    .toSorted(byPath)
     .flatMap(findingsIn);
   return reportCheck({
     ...output,

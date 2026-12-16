@@ -1,3 +1,4 @@
+import { lazyRef } from "#fp";
 import { stopProcess } from "#scripts/process.ts";
 import {
   CHECK_PHASES,
@@ -28,14 +29,18 @@ export const outputOf = async (
     stdout: "piped",
   }).spawn();
   const output = child.output();
-  let stopping: Promise<void> | undefined;
+  const [getStopping, setStopping] = lazyRef<Promise<void> | undefined>(
+    () => undefined,
+  );
   const deadline = Promise.withResolvers<Deno.CommandOutput>();
   const timer = setTimeout(() => {
-    stopping = stopProcess(child, 5_000);
+    const stopping = stopProcess(child, 5_000);
+    setStopping(stopping);
     stopping.then(() => output).then(deadline.resolve, deadline.reject);
   }, timeoutMs);
   try {
     const result = await Promise.race([output, deadline.promise]);
+    const stopping = getStopping();
     await stopping;
     const decoder = new TextDecoder();
     const text = `${decoder.decode(result.stdout)}${decoder.decode(result.stderr)}`;
@@ -103,15 +108,15 @@ export const runPool = async <Item>(
   task: (item: Item) => Promise<void>,
 ): Promise<void> => {
   const pending = items.values();
-  let stopped = false;
+  const [isStopped, setStopped] = lazyRef(() => false);
   const worker = async (): Promise<void> => {
-    while (!stopped) {
+    while (!isStopped()) {
       const next = pending.next();
       if (next.done) return;
       try {
         await task(next.value);
       } catch (error) {
-        stopped = true;
+        setStopped(true);
         throw error;
       }
     }

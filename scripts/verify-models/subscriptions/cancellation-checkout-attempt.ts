@@ -23,6 +23,7 @@ import {
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
   MODEL_TIME,
+  outcomeOf,
   providerSubscription,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -31,7 +32,7 @@ import type {
   SubscriptionStart,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
-import { outcomeOf } from "./environment.ts";
+import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 export type CheckoutCase = {
   scenario: string;
@@ -76,10 +77,12 @@ export const configureCheckoutAttempt = (
   const firstRefusal =
     attempt === 1 &&
     (sample.retry || sample.placeholder || sample.protected === "anchorless");
-  probe.cancelRefused = firstRefusal || (sample.cancelRefused ?? false);
-  probe.readRefused = firstRefusal || (sample.readRefused ?? false);
-  probe.observedStatus = sample.end ?? "canceled";
-  if (sample.refusal !== undefined) probe.refusal = sample.refusal;
+  probe.patch({
+    cancelRefused: firstRefusal || (sample.cancelRefused ?? false),
+    observedStatus: sample.end ?? "canceled",
+    readRefused: firstRefusal || (sample.readRefused ?? false),
+    ...(sample.refusal !== undefined ? { refusal: sample.refusal } : {}),
+  });
 };
 
 /** Only exact production refusals become facts. Unexpected errors escape. */
@@ -101,17 +104,20 @@ const expectedCheckoutFailure = (
   };
   const errors = new Set([
     `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(refused)}`,
+    ...(sample.end !== undefined
+      ? [
+          `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(observed)}`,
+        ]
+      : []),
+    ...(sample.interruption
+      ? [`Money for session ${CHECKOUT_SESSION} could not be recorded`]
+      : []),
+    ...(sample.protected === "anchorless"
+      ? [
+          `Failed subscription checkout ${CHECKOUT_SESSION} names a paid charge that has no refund claim`,
+        ]
+      : []),
   ]);
-  if (sample.end !== undefined)
-    errors.add(
-      `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(observed)}`,
-    );
-  if (sample.interruption)
-    errors.add(`Money for session ${CHECKOUT_SESSION} could not be recorded`);
-  if (sample.protected === "anchorless")
-    errors.add(
-      `Failed subscription checkout ${CHECKOUT_SESSION} names a paid charge that has no refund claim`,
-    );
   return error instanceof Error && errors.has(error.message);
 };
 
@@ -174,21 +180,16 @@ const invokeCheckout = async (
   ]);
 
 /** A returned refund with failed ledger insertion leaves held recoverable work. */
-export const executeCheckoutAttempt = async (
+export const executeCheckoutAttempt = (
   sample: CheckoutCase,
   attempt: number,
   rejection: MalformedRejection,
   entrypoint: string,
 ): Promise<CheckoutAttemptResult> => {
-  const interrupted = sample.interruption && attempt === 1;
-  if (interrupted)
-    await execute(sql`CREATE TRIGGER model_checkout_fault BEFORE INSERT ON transfers
-    WHEN NEW.kind = 'refund_cash' BEGIN SELECT RAISE(ABORT, 'model_checkout_ledger_fault'); END`);
-  try {
-    return await invokeCheckout(sample, rejection, entrypoint);
-  } finally {
-    if (interrupted) await execute(sql`DROP TRIGGER model_checkout_fault`);
-  }
+  const run = () => invokeCheckout(sample, rejection, entrypoint);
+  return sample.interruption && attempt === 1
+    ? withRefundLedgerFault(run)
+    : run();
 };
 
 /** Simulate faulty persisted output before extraction, not edited TLA text. */

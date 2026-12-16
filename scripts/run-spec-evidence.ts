@@ -1,4 +1,5 @@
 #!/usr/bin/env -S deno run --allow-all
+import { setDenoEnv } from "#scripts/environment-values.ts";
 import { runEvidenceSpecs } from "./specs/evidence/run.ts";
 import { EVIDENCE_THEMES_ENV } from "./specs/evidence/themes.ts";
 import { withTestHarness } from "./test-harness.ts";
@@ -19,7 +20,7 @@ const themesDirectory = (args: readonly string[]): string | undefined => {
 
 if (import.meta.main) {
   const directory = themesDirectory(Deno.args);
-  if (directory) Deno.env.set(EVIDENCE_THEMES_ENV, directory);
+  if (directory) setDenoEnv(EVIDENCE_THEMES_ENV, directory);
   const result = await withTestHarness(runEvidenceSpecs);
   Deno.exit(result.success ? 0 : 1);
 }

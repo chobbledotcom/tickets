@@ -1,3 +1,4 @@
+import { mapSequential } from "#fp";
 import type { ApifyRunOptions } from "#scripts/importers/apify.ts";
 import { attempt, type CommandDeps } from "#scripts/importers/command.ts";
 import {
@@ -165,28 +166,33 @@ const update = async (
   return { reviewId, status: "updated" };
 };
 
-const importRows = async (
+const importRows = (
   pending: readonly WorkRow[],
   context: WriteContext,
-): Promise<RowReport[]> => {
-  const rows: RowReport[] = [];
-  for (const { externalId, fields, items, linked, note, row } of pending) {
-    const outcome = await attempt(() =>
-      linked === undefined
-        ? create(externalId, fields, items, context)
-        : update(linked, fields, items, context),
-    );
-    const report: RowOutcome =
-      "error" in outcome
-        ? { note: outcome.error, status: "error" }
-        : outcome.value;
-    const urlNote =
-      note !== undefined && report.note === undefined ? { note } : {};
-    // single-assignment-ignore: Keep reports in the actor's row order.
-    rows.push({ ...report, ...urlNote, externalId, row });
-  }
-  return rows;
-};
+): Promise<RowReport[]> =>
+  mapSequential(
+    async ({
+      externalId,
+      fields,
+      items,
+      linked,
+      note,
+      row,
+    }: WorkRow): Promise<RowReport> => {
+      const outcome = await attempt(() =>
+        linked === undefined
+          ? create(externalId, fields, items, context)
+          : update(linked, fields, items, context),
+      );
+      const report: RowOutcome =
+        "error" in outcome
+          ? { note: outcome.error, status: "error" }
+          : outcome.value;
+      const urlNote =
+        note !== undefined && report.note === undefined ? { note } : {};
+      return { ...report, ...urlNote, externalId, row };
+    },
+  )(pending);
 
 const sourceStatus = (
   existing: SiteSource | null,

@@ -1,4 +1,5 @@
 import { join } from "@std/path";
+import { iterateUntilAsync } from "#fp";
 import {
   readSnapshotRequest,
   type SnapshotProgressWriter,
@@ -142,6 +143,18 @@ const deleteIncompleteDatabase = async (
   throw uploadError;
 };
 
+const removeTempDirError = async (
+  deps: Pick<TursoMigrationDeps, "removeTempDir">,
+  tempDirectory: string,
+): Promise<unknown | null> => {
+  try {
+    await deps.removeTempDir(tempDirectory);
+    return null;
+  } catch (error) {
+    return error;
+  }
+};
+
 /** Copy one database into a brand new Turso database, through a temporary file. */
 const migrateSnapshot = async (
   deps: TursoMigrationDeps,
@@ -151,60 +164,57 @@ const migrateSnapshot = async (
   name: string,
 ): Promise<MigrationOutcome> => {
   const tempDirectory = await deps.makeTempDir();
-  let credentials: TursoDatabaseCredentials;
-  try {
-    deps.signal.throwIfAborted();
-    deps.stdout("Downloading the source database...");
-    const path = await deps.createSnapshot(
-      { ...source, outputPath: join(tempDirectory, "database.sqlite") },
-      deps.stdout,
-      deps.signal,
-    );
-    deps.signal.throwIfAborted();
-    deps.stdout("Checking the SQLite file for Turso...");
-    await deps.verifyUploadFile(path, deps.signal);
-    deps.signal.throwIfAborted();
-    deps.stdout("Creating the Turso database...");
-    credentials = requireSuccess(
-      await api.createDatabase({
-        group: target.group,
-        name,
-        organization: target.organization,
-        seed: "database_upload",
-      }),
-    );
-    deps.stdout("Uploading the SQLite file...");
+  const upload = async (): Promise<TursoDatabaseCredentials> => {
     try {
       deps.signal.throwIfAborted();
-      await deps.uploadDatabaseFile(path, credentials, deps.signal);
+      deps.stdout("Downloading the source database...");
+      const path = await deps.createSnapshot(
+        { ...source, outputPath: join(tempDirectory, "database.sqlite") },
+        deps.stdout,
+        deps.signal,
+      );
       deps.signal.throwIfAborted();
+      deps.stdout("Checking the SQLite file for Turso...");
+      await deps.verifyUploadFile(path, deps.signal);
+      deps.signal.throwIfAborted();
+      deps.stdout("Creating the Turso database...");
+      const credentials = requireSuccess(
+        await api.createDatabase({
+          group: target.group,
+          name,
+          organization: target.organization,
+          seed: "database_upload",
+        }),
+      );
+      deps.stdout("Uploading the SQLite file...");
+      try {
+        deps.signal.throwIfAborted();
+        await deps.uploadDatabaseFile(path, credentials, deps.signal);
+        deps.signal.throwIfAborted();
+      } catch (error) {
+        return await deleteIncompleteDatabase(
+          api,
+          target.organization,
+          credentials,
+          error,
+        );
+      }
+      return credentials;
     } catch (error) {
-      return await deleteIncompleteDatabase(
-        api,
-        target.organization,
-        credentials,
-        error,
-      );
+      try {
+        await deps.removeTempDir(tempDirectory);
+      } catch (cleanupError) {
+        throw new Error(
+          `${errorMessage(error)}. Temporary files could not be removed: ${errorMessage(
+            cleanupError,
+          )}. Remove this directory: ${tempDirectory}`,
+        );
+      }
+      throw error;
     }
-  } catch (error) {
-    try {
-      await deps.removeTempDir(tempDirectory);
-    } catch (cleanupError) {
-      throw new Error(
-        `${errorMessage(error)}. Temporary files could not be removed: ${errorMessage(
-          cleanupError,
-        )}. Remove this directory: ${tempDirectory}`,
-      );
-    }
-    throw error;
-  }
-
-  let cleanupError: unknown | null = null;
-  try {
-    await deps.removeTempDir(tempDirectory);
-  } catch (error) {
-    cleanupError = error;
-  }
+  };
+  const credentials = await upload();
+  const cleanupError = await removeTempDirError(deps, tempDirectory);
   return { cleanupError, credentials, tempDirectory };
 };
 
@@ -213,25 +223,26 @@ const migrateSnapshot = async (
  * the person running this can settle, so they are asked for another one rather
  * than the migration guessing or stopping.
  */
-const freeDatabaseName = async (
+const freeDatabaseName = (
   deps: TursoMigrationDeps,
   api: TursoApi,
   organization: string,
   wanted: string,
-): Promise<string> => {
-  let name = wanted;
-  while (requireSuccess(await api.databaseExists(organization, name))) {
+): Promise<string> =>
+  iterateUntilAsync<string, string>(wanted, async (name) => {
+    if (!requireSuccess(await api.databaseExists(organization, name))) {
+      return { done: true, value: name };
+    }
     deps.stdout(`Turso database already exists: ${organization}/${name}`);
-    name = tursoDatabaseSlug(
+    const next = tursoDatabaseSlug(
       requiredAnswer(
         deps.prompt("Choose another Turso database name:"),
         "Turso database name",
       ),
     );
     deps.signal.throwIfAborted();
-  }
-  return name;
-};
+    return { done: false, next };
+  });
 
 /** Where a database is being copied from. */
 export interface MigrationSource {

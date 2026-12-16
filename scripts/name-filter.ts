@@ -8,6 +8,7 @@
  * test/test-utils/test-name-filter.ts for the child side).
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import { TEST_NAME_FILTER_ENV } from "#test-utils/test-name-filter.ts";
 import { splitFlagValues } from "./flag-values.ts";
 import { hasReporterArg } from "./tap-estimate.ts";
@@ -33,10 +34,11 @@ export const extractNameFilter = (
       : [arg],
   );
   const { rest, values } = splitFlagValues(separate, "--filter");
-  if (values.includes(undefined)) {
-    throw new Error("--filter needs a name or a /regular-expression/");
-  }
-  const nameFilter = (values as string[]).at(-1);
+  const nameFilter = values
+    .map((value) =>
+      requireValue(value, "--filter needs a name or a /regular-expression/"),
+    )
+    .at(-1);
   return nameFilter === undefined ? { args: rest } : { args: rest, nameFilter };
 };
 

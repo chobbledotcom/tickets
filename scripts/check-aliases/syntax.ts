@@ -1,5 +1,9 @@
-import type { Node, Program, TSTypeAnnotation } from "npm:oxc-parser@0.132.0";
-import { spelling } from "#scripts/check-aliases/bindings.ts";
+import type { Node, Program } from "npm:oxc-parser@0.132.0";
+import {
+  patternTypeAnnotation,
+  spelling,
+} from "#scripts/check-aliases/bindings.ts";
+import { unwrapExportDeclaration } from "#scripts/parse-program.ts";
 
 export interface SyntaxAlias {
   alias: string;
@@ -40,10 +44,7 @@ const syntaxAlias = (
 
 const topDeclarations = (program: Program): Node[] =>
   program.body.flatMap((statement) => {
-    const declaration =
-      statement.type === "ExportNamedDeclaration"
-        ? statement.declaration
-        : statement;
+    const declaration = unwrapExportDeclaration(statement);
     return declaration === null ? [] : [declaration];
   });
 
@@ -163,10 +164,7 @@ const declarationAliases = (
       ) {
         return [];
       }
-      // Oxc's pattern types omit the TypeScript annotation that its parser emits.
-      const pattern: { typeAnnotation?: TSTypeAnnotation | null } =
-        declarator.id;
-      const annotation = pattern.typeAnnotation?.typeAnnotation ?? null;
+      const annotation = patternTypeAnnotation(declarator.id);
       if (!repeatsIdentifierType(annotation, declarator.init.name)) return [];
       const alias = declarator.id.name;
       const target = declarator.init.name;

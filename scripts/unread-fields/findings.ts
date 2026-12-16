@@ -43,7 +43,7 @@ export const verdictFor = (readers: readonly string[]): Verdict => {
 export const worthReporting = (findings: readonly Finding[]): Finding[] =>
   findings
     .filter((finding) => finding.verdict !== "read")
-    .sort((left, right) =>
+    .toSorted((left, right) =>
       left.file === right.file
         ? compareFindingIdentities(left, right)
         : compareText(left.file, right.file),
@@ -57,17 +57,15 @@ export const reportLines = (findings: readonly Finding[]): string[] => {
     return [`Every exported field of the ${findings.length} scanned is read.`];
   }
   const neverRead = worth.filter((f) => f.verdict === "never read").length;
-  const lines = [
+  return [
     `${worth.length} of ${findings.length} exported fields are never read` +
       ` in production: ${neverRead} read by nothing,` +
       ` ${worth.length - neverRead} read only by tests.`,
     "",
-  ];
-  for (const finding of worth) {
-    lines.push(
-      `  ${finding.verdict.padEnd(19)} ${findingPath(finding)}` +
+    ...worth.map(
+      (finding) =>
+        `  ${finding.verdict.padEnd(19)} ${findingPath(finding)}` +
         `  ${finding.file}`,
-    );
-  }
-  return lines;
+    ),
+  ];
 };

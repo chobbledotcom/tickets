@@ -5,7 +5,7 @@
 
 import * as v from "valibot";
 import { guardFor } from "#shared/validation/guard.ts";
-import { removeTree } from "./guides/remove-tree.ts";
+import { removeTreeIfPresent } from "./cleanup.ts";
 import { namesInDirectory } from "./not-found.ts";
 
 /* jscpd:ignore-start -- static volatile cache filenames, not code */
@@ -115,7 +115,7 @@ const main = async (): Promise<void> => {
     normalizeRemoteFile(path),
   );
   await Promise.all(
-    VOLATILE_ENTRIES.map((name) => removeTree(`${cacheDir}/${name}`)),
+    VOLATILE_ENTRIES.map((name) => removeTreeIfPresent(`${cacheDir}/${name}`)),
   );
 };
 

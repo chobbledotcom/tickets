@@ -5,7 +5,8 @@
  */
 
 import type * as v from "valibot";
-import { mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+import { mapSequential } from "#fp";
+import { namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
   adminApiList,
@@ -64,7 +65,7 @@ export const ensureRecords = async <
   const byKey = new Map<string, Row>(
     (await list()).map((row) => [row[keyField], row]),
   );
-  return mapInOrder(specs, ({ create, key, lines }) =>
+  return mapSequential(({ create, key, lines }: RecordSpec<Row>) =>
     namedStep(key, async () => {
       const existing = byKey.get(key);
       if (existing !== undefined) {
@@ -78,7 +79,7 @@ export const ensureRecords = async <
       const row = await create();
       return { created: true, id: row.id, line: lines.created, row };
     }),
-  );
+  )(specs);
 };
 
 /** Ensure one or many keyed records on a root admin API resource. */

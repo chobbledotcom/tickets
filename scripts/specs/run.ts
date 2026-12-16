@@ -1,9 +1,11 @@
 import { join } from "node:path";
 import type { Envelope } from "@cucumber/messages";
+import { removeTreeIfPresent } from "#scripts/cleanup.ts";
 import {
   environmentTasks,
   processEnvironment,
 } from "#scripts/environment-values.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readSpecCatalog } from "./catalog.ts";
 import {
@@ -96,11 +98,7 @@ const cucumberConfiguration = async (
 };
 
 const prepareReports = async (reportDir: string): Promise<void> => {
-  try {
-    await Deno.remove(reportDir, { recursive: true });
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
-  }
+  await removeTreeIfPresent(reportDir);
   await Deno.mkdir(reportDir, { recursive: true });
 };
 
@@ -140,14 +138,14 @@ export const runSpecs = async (
         ? NO_MATCHING_CASE_TAG
         : "",
   };
-  const messages: Envelope[] = [];
-  const result = await withProcessEnvironment(
-    runEnvironment(environment, controls),
-    async () =>
-      runCucumber(
-        await cucumberConfiguration(complete, environment),
-        { cwd: projectRoot },
-        (message) => messages.push(message),
+  const { items: messages, result } = await collectItemsAsync(
+    (emit: (message: Envelope) => void) =>
+      withProcessEnvironment(runEnvironment(environment, controls), async () =>
+        runCucumber(
+          await cucumberConfiguration(complete, environment),
+          { cwd: projectRoot },
+          emit,
+        ),
       ),
   );
   const issues = messageIssues(messages, complete.enforceUnused);

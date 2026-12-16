@@ -2,11 +2,8 @@
  * timeline.ts, so the browser renderer never pulls in filesystem code. */
 
 import { join } from "@std/path";
-import { type GuideTimeline, parseGuideTimeline } from "./timeline.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
+import { type GuideTimeline, TimelineSchema } from "./timeline.ts";
 
-export const readGuideTimeline = async (
-  sessionDir: string,
-): Promise<GuideTimeline> =>
-  parseGuideTimeline(
-    JSON.parse(await Deno.readTextFile(join(sessionDir, "timeline.json"))),
-  );
+export const readGuideTimeline = (sessionDir: string): Promise<GuideTimeline> =>
+  readParsedJson(join(sessionDir, "timeline.json"), TimelineSchema);

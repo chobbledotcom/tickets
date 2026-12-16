@@ -3,9 +3,9 @@
  * Pure validators and small field builders shared across the form-field modules.
  *
  * Everything here is data-in/data-out: no settings reads, no HTTP. The few
- * field builders (`getUsernameFieldBase`, `buildDescriptionField`,
- * `buildHiddenField`) are shared because more than one form needs the same
- * field, and a builder keeps them from drifting.
+ * field builders (`getUsernameFieldBase`, `slugFieldBase`) are shared because
+ * more than one form needs the same field, and a builder keeps them from
+ * drifting.
  */
 
 import * as v from "valibot";
@@ -13,12 +13,7 @@ import { isUpdateTier } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import type { ContactInfoKey } from "#shared/contact-info.ts";
 import { isValidDayName, VALID_DAY_NAMES } from "#shared/day-names.ts";
-import type {
-  ChoiceField,
-  Field,
-  InputField,
-  TextareaField,
-} from "#shared/forms/field.ts";
+import type { Field, InputField } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
@@ -205,44 +200,11 @@ export const validateDescription = atMostLong(
   "fields.validation.description_max",
 );
 
-export const buildDescriptionField = (
-  hint: string,
-  hintHtml?: string,
-): TextareaField<"description"> => ({
-  hint,
-  hintFirst: true,
-  ...(hintHtml !== undefined && { hintHtml }),
-  label: t("fields.listing.description"),
-  markdown: true,
-  maxlength: MAX_TEXTAREA_LENGTH,
-  name: "description",
-  placeholder: t("fields.listing.description_placeholder"),
-  type: "textarea",
-  validate: validateDescription,
-});
-
 /** Validate a datetime value is parseable */
 export const validateDatetime = matchedBy(
   isValidDatetime,
   "fields.validation.datetime",
 );
-
-/** Build a "hidden" visibility checkbox field for a listing or group. */
-export const buildHiddenField = (
-  kind: "Listing" | "Group",
-): ChoiceField<"checkbox-group", "1", "hidden"> => ({
-  hint:
-    kind === "Listing"
-      ? t("fields.listing.hidden_hint")
-      : t("fields.listing.hidden_hint_group"),
-  label:
-    kind === "Listing"
-      ? t("fields.listing.hidden")
-      : t("fields.listing.hidden_group"),
-  name: "hidden",
-  options: [{ label: t("fields.listing.hidden_label"), value: "1" }],
-  type: "checkbox-group",
-});
 
 /** Validate date format (YYYY-MM-DD) */
 export const validateDate = matchedBy(isIsoDate, "fields.validation.date");

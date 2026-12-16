@@ -12,7 +12,14 @@ import {
   quotedInBrackets,
 } from "#scripts/unread-fields/writes.ts";
 import { type FieldName, fieldNameText, isFieldName } from "./names.ts";
-import { isShape, type NamedShape, type Shape, shapeBody } from "./shapes.ts";
+import {
+  isShape,
+  type NamedShape,
+  type Shape,
+  shapeBody,
+  standsFor,
+} from "./shapes.ts";
+import type { IsExportedTarget } from "./walk-state.ts";
 
 const keepsItToItself = carriesAModifier(
   ts.ModifierFlags.Private | ts.ModifierFlags.Protected,
@@ -127,3 +134,22 @@ export const underAHeldClass: PathFromNode<readonly Step[] | undefined> = (
 
 export const shapeAround = (node: ts.Node): NamedShape | undefined =>
   ts.findAncestor(node, isShape);
+
+/** Whether `node` sits inside a different exported shape than `rootTarget`. */
+export const belongsToAnotherExport = (
+  context: {
+    checker: ts.TypeChecker;
+    isExportedTarget: IsExportedTarget;
+  },
+  rootTarget: ts.Symbol,
+  node: ts.Node,
+): boolean => {
+  const holder = shapeAround(node);
+  if (!holder) return false;
+  const located = context.checker.getSymbolAtLocation(holder.name);
+  const holderTarget = standsFor(
+    context.checker,
+    answered(located, `shape ${holder.name.text}`),
+  );
+  return holderTarget !== rootTarget && context.isExportedTarget(holderTarget);
+};

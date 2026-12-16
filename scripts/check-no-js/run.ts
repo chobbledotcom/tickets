@@ -4,17 +4,8 @@
  */
 
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
-import { type RunCommand, runGit } from "#scripts/precommit/git.ts";
+import { gitNullPaths, type RunCommand } from "#scripts/precommit/git.ts";
 import { javascriptFindings } from "./rules.ts";
-
-/** Every path git tracks, relative to the repository root. */
-const trackedPaths = async (run: RunCommand): Promise<string[]> => {
-  const listing = await runGit(run, ["ls-files", "-z"]);
-  if (listing.code !== 0) {
-    throw new Error(`git ls-files failed: ${listing.stderr.trim()}`);
-  }
-  return listing.stdout.split("\0").filter((path) => path !== "");
-};
 
 /** Check that git tracks no JavaScript file. */
 export const runNoJsCheck = async (
@@ -23,7 +14,7 @@ export const runNoJsCheck = async (
 ): Promise<number> =>
   reportCheck({
     ...output,
-    found: javascriptFindings(await trackedPaths(run)),
+    found: javascriptFindings(await gitNullPaths(run, ["ls-files", "-z"])),
     guide: '"Runtime Environment" in AGENTS.md',
     noun: "JavaScript file",
     success: "Every tracked source file is TypeScript.",

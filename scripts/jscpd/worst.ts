@@ -6,7 +6,8 @@
  */
 
 import * as v from "valibot";
-import { groupToMap, map, pipe, reduce, sort } from "#fp";
+import { groupToMap, map, pipe, sort } from "#fp";
+import { follow, unfold } from "#scripts/fp.ts";
 
 const ReportPlaceSchema = v.object({
   end: v.number(),
@@ -72,17 +73,10 @@ const placeKey = ({ end, file, start }: Place): string =>
   `${file}:${start}-${end}`;
 /** Follows the links from a place to the place that leads its family. A place
  * with no link leads its own family. */
-const familyLeader = (leaders: Map<string, string>, key: string): string => {
-  let current = key;
-  for (
-    let next = leaders.get(current);
-    next !== undefined;
-    next = leaders.get(current)
-  ) {
-    current = next;
-  }
-  return current;
-};
+const familyLeader = (
+  leaders: ReadonlyMap<string, string>,
+  key: string,
+): string => follow(key, (current) => leaders.get(current));
 
 /** Puts both places of each pair in one family. */
 const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
@@ -90,7 +84,10 @@ const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
   for (const { first, second } of pairs) {
     const firstLeader = familyLeader(leaders, placeKey(first));
     const secondLeader = familyLeader(leaders, placeKey(second));
-    if (firstLeader !== secondLeader) leaders.set(firstLeader, secondLeader);
+    if (firstLeader !== secondLeader) {
+      // single-assignment-ignore: links union-find roots in O(1)
+      leaders.set(firstLeader, secondLeader);
+    }
   }
   return leaders;
 };
@@ -98,20 +95,36 @@ const linkPairs = (pairs: ClonePair[]): Map<string, string> => {
 const byFileThenStart = (a: Place, b: Place): number =>
   a.file.localeCompare(b.file) || a.start - b.start;
 
-/** Counts overlapping windows over one stretch of a file as one place. */
-const joinOverlaps = (places: Place[]): Place[] =>
-  pipe(
-    sort(byFileThenStart),
-    reduce((joined: Place[], place: Place) => {
-      const last = joined.at(-1);
-      if (last?.file === place.file && place.start <= last.end) {
-        last.end = Math.max(last.end, place.end);
-      } else {
-        joined.push({ ...place });
+/** Merge one run of overlapping windows starting at `initial`. */
+const extendRun = (
+  sorted: readonly Place[],
+  startIndex: number,
+  initial: Place,
+): { merged: Place; nextIndex: number } =>
+  follow(
+    { merged: initial, nextIndex: startIndex },
+    ({ merged, nextIndex }) => {
+      const next = sorted[nextIndex];
+      if (next?.file === merged.file && next.start <= merged.end) {
+        return {
+          merged: { ...merged, end: Math.max(merged.end, next.end) },
+          nextIndex: nextIndex + 1,
+        };
       }
-      return joined;
-    }, []),
-  )(places);
+      return;
+    },
+  );
+
+/** Counts overlapping windows over one stretch of a file as one place. */
+const joinOverlaps = (places: Place[]): Place[] => {
+  const sorted = sort(byFileThenStart)(places);
+  return unfold(0, (index) => {
+    const first = sorted[index];
+    if (first === undefined) return null;
+    const { merged, nextIndex } = extendRun(sorted, index + 1, first);
+    return { next: nextIndex, value: merged };
+  });
+};
 
 const familyOf = (pairs: ClonePair[]): CloneFamily => ({
   places: joinOverlaps(pairs.flatMap(({ first, second }) => [first, second])),

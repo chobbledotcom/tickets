@@ -8,6 +8,7 @@ import {
   liveBookingOfAttendees,
   liveListingRefusal,
 } from "#db/subscriptions.ts";
+import { readStoredBookings, type StoredBooking } from "./environment.ts";
 import {
   liveStatus,
   type RecordFacts,
@@ -20,17 +21,6 @@ export type RecordStageOutcome = {
   applyRan: boolean;
   validationAccepted: boolean;
   validationUnchanged: boolean;
-};
-type StoredBooking = {
-  id: number;
-  attendeeId: number;
-  listingId: number;
-  quantity: number;
-  subscriptionId: string;
-  recurringPrice: number;
-  recurringTax: number;
-  recurringInterval: string;
-  subscriptionStatus: string;
 };
 type RecordBefore = {
   protectedAttendee: number;
@@ -197,14 +187,7 @@ export const readRecordOutcome = async (
   stage: RecordStageOutcome,
   deletePreview = "",
 ): Promise<RecordFacts["operations"][number]> => {
-  const rows = await queryAll<StoredBooking>(
-    sql`SELECT id, attendee_id AS attendeeId, listing_id AS listingId,
-               quantity, subscription_id AS subscriptionId,
-               recurring_price AS recurringPrice, recurring_tax AS recurringTax,
-               recurring_interval AS recurringInterval,
-               subscription_status AS subscriptionStatus
-          FROM listing_attendees ORDER BY id`,
-  );
+  const rows = await readStoredBookings();
   const expected = expectedShape(input, before.protectedAttendee);
   const observed = protectedRow(rows, input, expected.expectedAttendee);
   const afterMoney = await readMoney();

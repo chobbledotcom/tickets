@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  type CommentIssue,
   type CommentLimits,
   findCommentIssues,
   findDeadLinks,
@@ -10,6 +9,7 @@ import {
   namesMentioned,
   readComments,
 } from "#scripts/check-comments/rules.ts";
+import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { testCases } from "#test-utils/test-cases.ts";
 
 const LIMITS: CommentLimits = { maxColumns: 40, maxLines: 3 };
@@ -21,7 +21,7 @@ const rules = (source: string, limits: CommentLimits = LIMITS): string[] =>
 const onlyIssue = (
   source: string,
   limits: CommentLimits = LIMITS,
-): CommentIssue => {
+): PerFileFinding => {
   const [issue] = findCommentIssues(source, limits);
   if (!issue) throw new Error(`expected an issue for: ${source}`);
   return issue;
@@ -229,7 +229,7 @@ describe("namesMentioned", () => {
 
 describe("comment-dead-link rule", () => {
   const known = new Set(["helper"]);
-  const links = (source: string): CommentIssue[] =>
+  const links = (source: string): PerFileFinding[] =>
     findDeadLinks(source, known);
 
   it("flags a link to a name nothing defines", () => {
@@ -273,7 +273,7 @@ describe("comment-dead-link rule", () => {
 });
 
 describe("comment-gate-citation rule", () => {
-  const citations = (file: string, source: string): CommentIssue[] =>
+  const citations = (file: string, source: string): PerFileFinding[] =>
     findGateCitations(file, source);
 
   it("flags a comment that vouches for a check", () => {

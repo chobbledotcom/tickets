@@ -109,23 +109,21 @@ type RestoreColour = Exclude<PendingNotificationFlag, 0>;
 /** The claim facts one recovery meets: every pair of before-values the
  *  representative can hold, for both recoveries. A side is captured exactly
  *  when its value is outstanding, the claim's own rule. */
-export const claimFacts = (): ClaimFact[] => {
-  const facts: ClaimFact[] = [];
-  for (const worker of WORKERS) {
-    for (const beforeEmail of beforeValues("email")) {
-      for (const beforeWebhooks of beforeValues("webhooks")) {
-        facts.push({
+export const claimFacts = (): ClaimFact[] =>
+  parsedFacts(
+    ClaimFactSchema,
+    WORKERS.flatMap((worker) =>
+      beforeValues("email").flatMap((beforeEmail) =>
+        beforeValues("webhooks").map((beforeWebhooks) => ({
           beforeEmail,
           beforeWebhooks,
           claimsEmail: beforeEmail > PENDING_NOTIFICATION.none,
           claimsWebhooks: beforeWebhooks > PENDING_NOTIFICATION.none,
           worker,
-        });
-      }
-    }
-  }
-  return parsedFacts(ClaimFactSchema, facts);
-};
+        })),
+      ),
+    ),
+  );
 
 /** The colour the production restore statement writes back for one side.
  *  The claim captured it, and the restore returns it. */

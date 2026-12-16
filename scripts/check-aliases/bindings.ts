@@ -1,4 +1,5 @@
 import type { Node, Program, TSTypeAnnotation } from "npm:oxc-parser@0.132.0";
+import { unwrapExportDeclaration } from "#scripts/parse-program.ts";
 
 type Space = "type" | "value";
 
@@ -99,17 +100,19 @@ const patternNames = (node: Node): Reference[] => {
   return plainName(node, "");
 };
 
+// Oxc's pattern types omit the TypeScript annotation that its parser emits.
+export const patternTypeAnnotation = (pattern: {
+  typeAnnotation?: TSTypeAnnotation | null;
+}): Node | null => pattern.typeAnnotation?.typeAnnotation ?? null;
+
 const declaredBindings = (node: Node, content: string): NamedBinding[] => {
   if (node.type === "VariableDeclaration") {
     return node.declarations.flatMap((declaration) => {
-      // Oxc's pattern types omit the TypeScript annotation that its parser emits.
-      const pattern: { typeAnnotation?: TSTypeAnnotation | null } =
-        declaration.id;
       const reference =
         node.kind === "const" ? referenceOf(declaration.init, content) : null;
       return patternNames(declaration.id).map((bound) => ({
         binding: {
-          annotation: pattern.typeAnnotation?.typeAnnotation ?? null,
+          annotation: patternTypeAnnotation(declaration.id),
           kind: "alias",
           path: bound.path,
           reference,
@@ -199,14 +202,13 @@ const statementSummary = (
   statement: Program["body"][number],
   content: string,
 ): { entries: BindingEntry[]; exports: FileExport[] } => {
-  const named = statement.type === "ExportNamedDeclaration";
-  const declaration = named ? statement.declaration : statement;
+  const declaration = unwrapExportDeclaration(statement);
   const declared =
     declaration === null ? [] : declaredBindings(declaration, content);
   const entries: BindingEntry[] = declared.map(
     ({ binding, name, space }) => [space, name, binding] as const,
   );
-  if (named) {
+  if (statement.type === "ExportNamedDeclaration") {
     return {
       entries,
       exports: [

@@ -14,8 +14,9 @@
 import { TEST_NAME_FILTER_ENV } from "#test-utils/test-name-filter.ts";
 import { TEST_STATE_DIR_ENV } from "#test-utils/test-state-env.ts";
 import {
-  failAfterCleanups,
   releaseWhenStarted,
+  removeIfPresent,
+  removeTreeIfPresent,
   withCleanup,
 } from "./cleanup.ts";
 import { runCompactDenoTest } from "./compact-test-reporter.ts";
@@ -25,7 +26,7 @@ import {
 } from "./coverage-output.ts";
 import { junitPathInArgs, junitReportForRun } from "./junit-report-path.ts";
 import { extractNameFilter, rejectReporterWithFilter } from "./name-filter.ts";
-import { rethrowUnlessNotFound } from "./not-found.ts";
+import { denoCommand, INHERIT_STDIO } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
 import { prepareStaticAssets } from "./static-assets/prepare.ts";
 import type { StaticAssetBuild } from "./static-assets/session.ts";
@@ -55,40 +56,37 @@ const buildDenoTestArgs = (
   useCoverage: boolean,
   reporter?: "tap",
   junitPath?: string,
-): string[] => {
-  const args = [
-    "test",
-    "--no-check",
-    "--allow-net",
-    "--allow-env",
-    "--allow-read",
-    "--allow-write",
-    "--allow-run",
-    "--allow-sys",
-    "--allow-ffi",
-    "--parallel",
-    // Install shared test state in every isolate before test-module imports:
-    // the fast typed-array equality tester and the full locale catalog used
-    // by direct template tests that do not enter through a production route
-    // loader.
-    "--preload",
-    "./test/test-utils/preload.ts",
-    // Expose `globalThis.gc` so the test DB layer can reclaim libsql's
-    // file-descriptor leak (a fresh client per test + every interactive
-    // transaction leaks an fd that close() never releases — only GC does). Under
-    // high --parallel worker counts these outrun GC and exhaust the process fd
-    // limit ("Too many open files"), which surfaces as flaky, moving failures.
-    // See maybeReclaimLeakedFds in test/test-utils/db.ts.
-    "--v8-flags=--expose-gc",
-  ];
-  if (reporter) args.push("--reporter", reporter);
-  if (useCoverage) {
-    args.push(`--coverage=${COVERAGE_OUTPUT_DIR}`, "--coverage-raw-data-only");
-  }
-  if (junitPath) args.push("--junit-path", junitPath);
-  args.push(...extraArgs);
-  return args;
-};
+): string[] => [
+  "test",
+  "--no-check",
+  "--allow-net",
+  "--allow-env",
+  "--allow-read",
+  "--allow-write",
+  "--allow-run",
+  "--allow-sys",
+  "--allow-ffi",
+  "--parallel",
+  // Install shared test state in every isolate before test-module imports:
+  // the fast typed-array equality tester and the full locale catalog used
+  // by direct template tests that do not enter through a production route
+  // loader.
+  "--preload",
+  "./test/test-utils/preload.ts",
+  // Expose `globalThis.gc` so the test DB layer can reclaim libsql's
+  // file-descriptor leak (a fresh client per test + every interactive
+  // transaction leaks an fd that close() never releases — only GC does). Under
+  // high --parallel worker counts these outrun GC and exhaust the process fd
+  // limit ("Too many open files"), which surfaces as flaky, moving failures.
+  // See maybeReclaimLeakedFds in test/test-utils/db.ts.
+  "--v8-flags=--expose-gc",
+  ...(reporter ? ["--reporter", reporter] : []),
+  ...(useCoverage
+    ? [`--coverage=${COVERAGE_OUTPUT_DIR}`, "--coverage-raw-data-only"]
+    : []),
+  ...(junitPath ? ["--junit-path", junitPath] : []),
+  ...extraArgs,
+];
 
 /** The environment a test child runs in: this process's environment, the
  * stripe mock endpoints, and the `--filter` value the child prunes by. */
@@ -144,9 +142,7 @@ const runFocusedTest = async (
     );
   } finally {
     if (report.dir !== undefined) {
-      await Deno.remove(report.dir, { recursive: true }).catch(
-        rethrowUnlessNotFound,
-      );
+      await removeTreeIfPresent(report.dir);
     }
   }
 };
@@ -162,14 +158,14 @@ const runPlainTest = async ({
   junitPath,
 }: TestRunRequest): Promise<number> => {
   console.log("Running tests...");
-  const testCmd = new Deno.Command(Deno.execPath(), {
-    args: buildDenoTestArgs(extraArgs, useCoverage, undefined, junitPath),
-    cwd: projectRoot,
-    env: testChildEnv(nameFilter),
-    stderr: "inherit",
-    stdin: "inherit",
-    stdout: "inherit",
-  });
+  const testCmd = denoCommand(
+    buildDenoTestArgs(extraArgs, useCoverage, undefined, junitPath),
+    {
+      cwd: projectRoot,
+      env: testChildEnv(nameFilter),
+      ...INHERIT_STDIO,
+    },
+  );
   const result = await testCmd.output();
   return result.code;
 };
@@ -210,31 +206,25 @@ export const runTests = async (
 /**
  * Build the run-wide test state (golden DB + captured setup ceremony) that
  * every test isolate seeds itself from instead of rebuilding — see
- * test/test-utils/test-state.ts. Returns a cleanup function. When the env var
- * is already set (a nested harness, e.g. a mutation run's child), the existing
- * state is reused and left in place. The import is dynamic so the harness only
- * loads the app graph when it actually builds state.
+ * test/test-utils/test-state.ts — and run `body` with it exported. When the
+ * env var is already set (a nested harness, e.g. a mutation run's child), the
+ * existing state is reused and left in place. The import is dynamic so the
+ * harness only loads the app graph when it actually builds state.
  */
-const setupTestState = async (): Promise<() => Promise<void>> => {
-  if (Deno.env.get(TEST_STATE_DIR_ENV)) return async () => {};
+const withTestState = async <T>(body: () => Promise<T>): Promise<T> => {
+  if (Deno.env.get(TEST_STATE_DIR_ENV)) return await body();
   const { writeTestState } = await import("#test-utils/test-state.ts");
 
   const dir = await Deno.makeTempDir({ prefix: "tickets-test-state-" });
-  try {
+  return await withCleanup(async () => {
     await writeTestState(dir);
-  } catch (error) {
-    return failAfterCleanups(error, [
-      () => Deno.remove(dir, { recursive: true }).catch(rethrowUnlessNotFound),
-    ]);
-  }
-  Deno.env.set(TEST_STATE_DIR_ENV, dir);
-  harnessLog("test state prebuilt in", dir);
-  return async () => {
-    Deno.env.delete(TEST_STATE_DIR_ENV);
+    harnessLog("test state prebuilt in", dir);
+    return await withEnvironment({ [TEST_STATE_DIR_ENV]: dir }, body);
+  }, [
     // Only an already-gone dir is expected; anything else (e.g. permissions)
     // must surface rather than silently leave run state on disk.
-    await Deno.remove(dir, { recursive: true }).catch(rethrowUnlessNotFound);
-  };
+    () => removeTreeIfPresent(dir),
+  ]);
 };
 
 /**
@@ -254,7 +244,7 @@ const setupTestState = async (): Promise<() => Promise<void>> => {
  * STRIPE_MOCK_HOST/PORT afresh every time it is built, so setting them once the
  * mock is up is still in time for the first test.
  */
-export const withTestHarness = async <T>(
+export const withTestHarness = <T>(
   task: (resources: TestHarnessResources) => Promise<T>,
 ): Promise<T> => {
   const startingStripeMock = startStripeMock();
@@ -263,29 +253,58 @@ export const withTestHarness = async <T>(
     return mock.stop();
   });
 
-  let staticAssets: StaticAssetBuild | null = null;
-  let cleanupTestState: (() => Promise<void>) | null = null;
-
   return withCleanup(async () => {
-    const assets = await prepareStaticAssets({ quiet: true });
-    staticAssets = assets;
-    cleanupTestState = await setupTestState();
-    const mockEnv = stripeMockEnv((await startingStripeMock).port);
-    harnessLog("stripe-mock running on port", mockEnv.STRIPE_MOCK_PORT);
-    return withEnvironment(
-      {
-        STRIPE_MOCK_HOST: mockEnv.STRIPE_MOCK_HOST,
-        STRIPE_MOCK_PORT: mockEnv.STRIPE_MOCK_PORT,
-      },
-      () => task({ staticAssets: assets }),
+    const staticAssets = await prepareStaticAssets({ quiet: true });
+    return await withCleanup(
+      () =>
+        withTestState(async () => {
+          const mockEnv = stripeMockEnv((await startingStripeMock).port);
+          harnessLog("stripe-mock running on port", mockEnv.STRIPE_MOCK_PORT);
+          return await withEnvironment(
+            {
+              STRIPE_MOCK_HOST: mockEnv.STRIPE_MOCK_HOST,
+              STRIPE_MOCK_PORT: mockEnv.STRIPE_MOCK_PORT,
+            },
+            () => task({ staticAssets }),
+          );
+        }),
+      [() => staticAssets.dispose()],
     );
-  }, [
-    stopStripeMock,
-    async () => {
-      if (cleanupTestState) await cleanupTestState();
-    },
-    () => staticAssets?.dispose(),
-  ]);
+  }, [stopStripeMock]);
+};
+
+const coverageJobsEnv = async (
+  useCoverage: boolean,
+): Promise<Record<string, string> | undefined> => {
+  if (!useCoverage) return;
+  const { coverageDenoJobs } = await import("./workers.ts");
+  const jobs = coverageDenoJobs(
+    Deno.env.get("DENO_JOBS"),
+    navigator.hardwareConcurrency,
+  );
+  return jobs === undefined ? undefined : { DENO_JOBS: String(jobs) };
+};
+
+const runDirectTests = async (
+  filterArgs: string[],
+  useCoverage: boolean,
+  shard?: TestShard,
+): Promise<number> => {
+  if (Deno.env.get("TICKETS_TEST_UNGROUPED") === "1") {
+    return await runTests(["test/", ...filterArgs], useCoverage, JUNIT_PATH);
+  }
+  const { writeTestGroups } = await import("./test-groups.ts");
+  const groups = await writeTestGroups(projectRoot, undefined, shard);
+  try {
+    return await runTests(
+      [...groups.runArgs, ...filterArgs],
+      useCoverage,
+      JUNIT_PATH,
+      groups.testFiles,
+    );
+  } finally {
+    await groups.cleanup();
+  }
 };
 
 /**
@@ -307,56 +326,34 @@ export const runSuiteWithHarness = async (
 ): Promise<number> => {
   // Only a missing file is expected here; a real removal failure (e.g.
   // permissions) must surface rather than leave a stale JUnit file behind.
-  await Deno.remove(JUNIT_PATH).catch(rethrowUnlessNotFound);
+  await removeIfPresent(JUNIT_PATH);
   // The coverage gate's workers run concurrently, and each one's memory grows
   // with the files its group holds. Without an explicit count, cap the
   // workers so the gate's total memory stays inside the runner's budget; the
   // group count rises with the file count, so every isolate stays small.
-  if (useCoverage) {
-    const { coverageDenoJobs } = await import("./workers.ts");
-    const jobs = coverageDenoJobs(
-      Deno.env.get("DENO_JOBS"),
-      navigator.hardwareConcurrency,
-    );
-    if (jobs !== undefined) Deno.env.set("DENO_JOBS", String(jobs));
-  }
-  return withTestHarness(async () => {
-    // The filter travels in the arguments and `runTests` — the single place
-    // that strips it and sets the child's env — picks it up there.
-    const filterArgs = nameFilter === undefined ? [] : ["--filter", nameFilter];
-    let testCode: number;
-    if (Deno.env.get("TICKETS_TEST_UNGROUPED") === "1") {
-      testCode = await runTests(
-        ["test/", ...filterArgs],
-        useCoverage,
-        JUNIT_PATH,
-      );
-    } else {
-      const { writeTestGroups } = await import("./test-groups.ts");
-      const groups = await writeTestGroups(projectRoot, undefined, shard);
-      try {
-        testCode = await runTests(
-          [...groups.runArgs, ...filterArgs],
-          useCoverage,
-          JUNIT_PATH,
-          groups.testFiles,
-        );
-      } finally {
-        await groups.cleanup();
+  const jobsEnv = await coverageJobsEnv(useCoverage);
+  return withEnvironment(jobsEnv, () =>
+    withTestHarness(async () => {
+      // The filter travels in the arguments and `runTests` — the single place
+      // that strips it and sets the child's env — picks it up there.
+      const filterArgs =
+        nameFilter === undefined ? [] : ["--filter", nameFilter];
+      const testCode = await runDirectTests(filterArgs, useCoverage, shard);
+      if (testCode !== 0) return testCode;
+      // A name filter selects direct Deno tests; the acceptance stories are
+      // Cucumber features with no test name to match, so a filtered run skips
+      // them instead of running the whole suite behind a one-test request.
+      // Callers can also skip specs when a parallel job runs them separately,
+      // or when running one shard of the direct suite.
+      if (nameFilter !== undefined || skipSpecs || shard !== undefined) {
+        return 0;
       }
-    }
-    if (testCode !== 0) return testCode;
-    // A name filter selects direct Deno tests; the acceptance stories are
-    // Cucumber features with no test name to match, so a filtered run skips
-    // them instead of running the whole suite behind a one-test request.
-    // Callers can also skip specs when a parallel job runs them separately,
-    // or when running one shard of the direct suite.
-    if (nameFilter !== undefined || skipSpecs || shard !== undefined) return 0;
 
-    // Acceptance stories run in this harness process after direct Deno tests.
-    // Their behavior is required, but their execution never fills a gap in the
-    // direct suite's separately-enforced 100% coverage.
-    const { runSpecs } = await import("./specs/run.ts");
-    return (await runSpecs()).success ? 0 : 1;
-  });
+      // Acceptance stories run in this harness process after direct Deno tests.
+      // Their behavior is required, but their execution never fills a gap in the
+      // direct suite's separately-enforced 100% coverage.
+      const { runSpecs } = await import("./specs/run.ts");
+      return (await runSpecs()).success ? 0 : 1;
+    }),
+  );
 };

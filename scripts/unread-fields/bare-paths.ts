@@ -7,7 +7,17 @@
  * packages and repository files. A remote jsr or https module cannot be
  * mapped usefully, and `cachedPathOf` says why.
  */
+import { associateBy } from "@std/collections/associate-by";
+import * as v from "valibot";
+import { uniqueBy } from "#fp";
 import { captureStdoutOrThrow } from "#scripts/process.ts";
+import { parseJson } from "#shared/validation/parse.ts";
+import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import {
+  OptionalNullableStringSchema,
+  OptionalStringSchema,
+  stringFields,
+} from "#shared/validation/string.ts";
 
 import { answered, pathIs } from "./host.ts";
 
@@ -16,32 +26,48 @@ import { answered, pathIs } from "./host.ts";
  * no map, so its subpaths are plain files of the package folder. */
 export type ExportsOf = (folder: string) => unknown;
 
+const DependencyTargetSchema = v.object({
+  specifier: OptionalStringSchema,
+});
+
+const InfoDependencySchema = v.object({
+  code: v.optional(DependencyTargetSchema),
+  specifier: OptionalStringSchema,
+  type: v.optional(DependencyTargetSchema),
+});
+
+const InfoModuleSchema = v.object({
+  dependencies: v.optional(v.array(InfoDependencySchema)),
+  local: OptionalNullableStringSchema,
+  npmPackage: OptionalStringSchema,
+  specifier: v.string(),
+});
+
+const InfoJsonSchema = v.object({
+  modules: v.optional(v.array(InfoModuleSchema)),
+  npmCache: OptionalStringSchema,
+  npmPackages: v.optional(
+    v.record(
+      v.string(),
+      v.object(stringFields("name", "registryUrl", "version")),
+    ),
+  ),
+  redirects: v.optional(stringRecordSchema),
+});
+
+const PackageManifestSchema = v.object({
+  exports: v.optional(v.unknown()),
+});
+
 /** One dependency of a graph module, with the fields the mapping reads. */
-export interface InfoDependency {
-  code?: { specifier?: string };
-  specifier?: string;
-  type?: { specifier?: string };
-}
+export type InfoDependency = v.InferOutput<typeof InfoDependencySchema>;
 
 /** One module of a `deno info --json` graph, with the fields the mapping
  * reads. */
-export interface InfoModule {
-  dependencies?: readonly InfoDependency[];
-  local: string | null;
-  npmPackage?: string;
-  specifier: string;
-}
+export type InfoModule = v.InferOutput<typeof InfoModuleSchema>;
 
 /** The parts of `deno info --json` the mapping reads. */
-export interface InfoJson {
-  modules?: readonly InfoModule[];
-  npmCache?: string;
-  npmPackages?: Record<
-    string,
-    { name: string; version: string; registryUrl: string }
-  >;
-  redirects?: Record<string, string>;
-}
+export type InfoJson = v.InferOutput<typeof InfoJsonSchema>;
 
 /** Where one cached npm package of this version sits. The folder layout is
  * `<npmCache>/<registry host>/<name>/<version>`. */
@@ -216,7 +242,7 @@ const exportsTargetOf = (
   if (exact !== undefined) {
     return conditionTargetOf(exact[1], { folder, key });
   }
-  const patterns = coveredPatterns(entries, key).sort(byDeepestStar);
+  const patterns = coveredPatterns(entries, key).toSorted(byDeepestStar);
   if (patterns[0] === undefined) {
     throw new Error(`The package at ${folder} exports no ${key}`);
   }
@@ -320,25 +346,25 @@ export const pathsFromInfo = (
   holdsFolder: (path: string) => boolean = pathIs("isDirectory"),
 ): Record<string, string[]> => {
   const sources = { exportsOf, holds, holdsFolder, info, npmCache };
-  const moduleBySpecifier: Record<string, InfoModule> = Object.fromEntries(
-    info.modules?.map((module) => [module.specifier, module]) ?? [],
-  );
+  const modules = info.modules ?? [];
+  const moduleBySpecifier = associateBy(modules, (module) => module.specifier);
   const redirects = info.redirects ?? {};
-  const paths: Record<string, string[]> = {};
-  for (const module of info.modules ?? []) {
-    for (const dependency of module.dependencies ?? []) {
+  const answers = modules
+    .flatMap((module) => module.dependencies ?? [])
+    .flatMap((dependency) => {
       const answer = resolveDependency(
         dependency,
         moduleBySpecifier,
         redirects,
         sources,
       );
-      if (answer === undefined) continue;
-      const [written, target] = answer;
-      paths[written] ??= [target];
-    }
-  }
-  return paths;
+      return answer === undefined ? [] : [answer];
+    });
+  return Object.fromEntries(
+    uniqueBy(([written]: readonly [string, string]) => written)(answers).map(
+      ([written, target]) => [written, [target]],
+    ),
+  );
 };
 
 /** Ask `deno info` with the runtime that runs the scan. `Deno.execPath()`
@@ -353,7 +379,7 @@ const runInfo = (root: string, args: readonly string[]): Promise<InfoJson> =>
       stdout: "piped",
     }),
     `deno info ${args.join(" ")}`,
-  ).then((stdout) => JSON.parse(stdout) as InfoJson);
+  ).then((stdout) => parseJson(InfoJsonSchema, stdout));
 
 /** The value of one settled spawn. A rejected spawn raises its reason, so the
  * scan says why the graph cannot be read. */
@@ -367,10 +393,11 @@ const settledValue = <T>(settled: PromiseSettledResult<T>): T => {
  * missing or broken one is a broken cache, and the error says where. A
  * package that names no map answers nothing, and its subpaths are plain
  * files of the package folder. */
-const exportsOf = (folder: string): unknown => {
-  const manifest = JSON.parse(Deno.readTextFileSync(`${folder}/package.json`));
-  return manifest.exports;
-};
+const exportsOf = (folder: string): unknown =>
+  parseJson(
+    PackageManifestSchema,
+    Deno.readTextFileSync(`${folder}/package.json`),
+  ).exports;
 
 /** The bare-specifier paths for the scan's compiler, from the module graph of
  * the repository's entry. A repository without its entry file has no graph to

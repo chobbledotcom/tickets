@@ -136,17 +136,15 @@ const legTimeout = (): {
   signal: AbortSignal;
 } => {
   const controller = new AbortController();
-  const timer = { id: 0 };
-  const expired = new Promise<never>((_, reject) => {
-    timer.id = setTimeout(() => {
-      // Cancel the request still in flight, so a stalled provider leaves
-      // nothing running once its leg has reported.
-      controller.abort();
-      reject(new Error(`leg timed out after ${LEG_TIMEOUT_MS / 1000}s`));
-    }, LEG_TIMEOUT_MS);
-  });
+  const { promise: expired, reject } = Promise.withResolvers<never>();
+  const timerId = setTimeout(() => {
+    // Cancel the request still in flight, so a stalled provider leaves
+    // nothing running once its leg has reported.
+    controller.abort();
+    reject(new Error(`leg timed out after ${LEG_TIMEOUT_MS / 1000}s`));
+  }, LEG_TIMEOUT_MS);
   return {
-    cancel: () => clearTimeout(timer.id),
+    cancel: () => clearTimeout(timerId),
     expired,
     signal: controller.signal,
   };

@@ -1,4 +1,4 @@
-import { filter, map, pipe, requiredMapValue, unique } from "#fp";
+import { compact, filter, map, pipe, requiredMapValue, unique } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import { refundLifecycleFor } from "#payment/refund-authority-lifecycle.ts";
 import type {
@@ -103,66 +103,62 @@ const inWindowOf = (
   return next.armedAt <= state.request.replayUntil;
 };
 
-const appendRefundMoves = (
+const movesForRepresentative = (
   node: string,
   state: RefundAuthorityState,
-  authorityMoves: AuthorityMove[],
-  moneyEventIds: string[],
-  sendAuthorityNames: string[],
-): void => {
-  for (const event of REFUND_EVENTS) {
+): readonly {
+  readonly move: AuthorityMove;
+  readonly sendAuthorityName: string | null;
+}[] =>
+  REFUND_EVENTS.flatMap((event) => {
     const next = attemptTransition(event.run, state);
-    if (next === null) continue;
-    authorityMoves.push({
-      armed: !event.movesMoney || next.kind === "send_armed",
-      eventId: event.id,
-      inWindow: inWindowOf(state, next),
-      keyed: state.request.capability === "keyed",
-      movesMoney: event.movesMoney,
-      replay: event.id === "replay",
-      requestKept:
-        !event.movesMoney || sameRequest(state.request, next.request),
-      sourceState: node,
-      targetState: refundNodeOf(next),
-    });
-    if (event.movesMoney) {
-      moneyEventIds.push(event.id);
-      sendAuthorityNames.push(next.kind);
-    }
-  }
-};
+    if (next === null) return [];
+    return [
+      {
+        move: {
+          armed: !event.movesMoney || next.kind === "send_armed",
+          eventId: event.id,
+          inWindow: inWindowOf(state, next),
+          keyed: state.request.capability === "keyed",
+          movesMoney: event.movesMoney,
+          replay: event.id === "replay",
+          requestKept:
+            !event.movesMoney || sameRequest(state.request, next.request),
+          sourceState: node,
+          targetState: refundNodeOf(next),
+        },
+        sendAuthorityName: event.movesMoney ? next.kind : null,
+      },
+    ];
+  });
 
 const refundMoves = (start: string) => {
-  const authorityMoves: AuthorityMove[] = [
-    {
-      armed: true,
-      eventId: "charge_created",
-      inWindow: true,
-      keyed: false,
-      movesMoney: false,
-      replay: false,
-      requestKept: true,
-      sourceState: "absent",
-      targetState: start,
-    },
-  ];
-  const sendAuthorityNames: string[] = [];
-  const moneyEventIds: string[] = [];
-  for (const node of REFUND_NODES) {
-    for (const rep of node.reps) {
-      appendRefundMoves(
-        node.id,
-        rep.state,
-        authorityMoves,
-        moneyEventIds,
-        sendAuthorityNames,
-      );
-    }
-  }
+  const observed = REFUND_NODES.flatMap((node) =>
+    node.reps.flatMap((rep) => movesForRepresentative(node.id, rep.state)),
+  );
   return {
-    authorityMoves,
-    moneyEventIds: unique(moneyEventIds),
-    sendAuthorityNames: unique(sendAuthorityNames),
+    authorityMoves: [
+      {
+        armed: true,
+        eventId: "charge_created",
+        inWindow: true,
+        keyed: false,
+        movesMoney: false,
+        replay: false,
+        requestKept: true,
+        sourceState: "absent",
+        targetState: start,
+      },
+      ...observed.map((entry) => entry.move),
+    ],
+    moneyEventIds: unique(
+      observed
+        .filter((entry) => entry.move.movesMoney)
+        .map((entry) => entry.move.eventId),
+    ),
+    sendAuthorityNames: unique(
+      compact(observed.map((entry) => entry.sendAuthorityName)),
+    ),
   };
 };
 
