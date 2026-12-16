@@ -29,3 +29,9 @@ export const aroundRowCheck = <Name extends TableWithId>(
   const rowCheck = recordsOf(table).byId(id).probe().sql;
   return aroundDbRead((statement) => statement === rowCheck, around);
 };
+
+/** Force every database transaction opened in scope to throw `message`. */
+export const failDbTransactions = (message: string) =>
+  stub(getDb(), "transaction", () => {
+    throw new Error(message);
+  });

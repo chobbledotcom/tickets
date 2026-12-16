@@ -7,16 +7,19 @@ import {
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
-import { costListingId, loadCostRow } from "#db/attendees/service-cost-legs.ts";
 import {
-  matchingServiceCostReplayId,
+  assertPositiveCostAmount,
+  type CostEditResult,
+  planServiceCost,
+  type RecordServiceCostInput,
+  type ServiceCostReceipt,
+} from "#db/attendees/service-cost-rules.ts";
+import {
   postServiceCostAdjustment,
   postServiceCostRecord,
-  serviceCostTransfer,
 } from "#db/attendees/service-cost-store.ts";
 import {
   assertServicingEditInput,
@@ -29,7 +32,6 @@ import {
   normalizedCreateInput,
   servicingPii,
 } from "#db/attendees/servicing-rules.ts";
-import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
@@ -40,7 +42,6 @@ import {
   type AttendeeAnswerSet,
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
-import { sql } from "#db/sql.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee } from "#types";
@@ -58,6 +59,7 @@ export type ServicingEventInput = {
 };
 
 export type ServicingEvent = {
+  date: string | null;
   id: number;
   name: string;
   ticketToken: string;
@@ -136,6 +138,7 @@ const rowsToServicingEvent = async (
           start_at: row.date ? `${row.date}T00:00:00Z` : null,
         }),
       ),
+    date: rows.find((row) => row.date)?.date ?? null,
     id: attendee.id,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
@@ -313,86 +316,29 @@ export const duplicateServicingEvent = async (
   return createServicingEvent(buildDuplicateServicingInput(original));
 };
 
-export type RecordServiceCostInput = {
-  servicingId: number;
-  listingId: number;
-  amount: number;
-  occurredAt: string;
-  memo: string;
-  reference?: string | undefined;
-};
-
-/** True when the servicing event holds a booking for `listingId`. */
-export const servicingHoldsListing = async (
-  servicingId: number,
-  listingId: number,
-): Promise<boolean> => {
-  const row = await queryOne<{ one: number }>(
-    sql`SELECT 1 AS one
-       FROM attendees AS attendee
-       JOIN listing_attendees AS booking ON booking.attendee_id = attendee.id
-      WHERE attendee.id = ${servicingId}
-        AND attendee.kind = ${SERVICING_KIND}
-        AND booking.listing_id = ${listingId}
-      LIMIT 1`,
-  );
-  return row !== null;
-};
-
-const assertServicingHoldsListing = async (
-  servicingId: number,
-  listingId: number,
-): Promise<void> => {
-  if (!(await servicingHoldsListing(servicingId, listingId))) {
-    throw new Error("service cost must target a held listing");
-  }
-};
-
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
-): Promise<number> => {
-  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
-    throw new Error("service cost amount must be a positive integer");
-  }
-  await assertServicingHoldsListing(input.servicingId, input.listingId);
-  const transfer = await serviceCostTransfer(input);
-  const priorId = await matchingServiceCostReplayId(input, transfer.reference);
-  if (priorId !== null) return priorId;
-  return postServiceCostRecord(
-    input,
-    transfer,
-    requireValue(transfer.memo, "Service cost transfer missing encrypted memo"),
-  );
-};
-
-/** True when `costId` belongs to `servicingId` in `service_costs`. */
-export const costBelongsToServicing = async (
-  costId: number,
-  servicingId: number,
-): Promise<boolean> => {
-  const row = await queryOne<{ n: number }>(
-    sql`SELECT 1 AS n FROM service_costs WHERE transfer_id = ${costId} AND servicing_attendee_id = ${servicingId}`,
-  );
-  return row !== null;
-};
+): Promise<ServiceCostReceipt> =>
+  postServiceCostRecord(input, planServiceCost(input));
 
 export const editServiceCost = async (
   costId: number,
-  update: { amount: number },
-  servicingId?: number,
-): Promise<void> => {
-  if (!Number.isSafeInteger(update.amount) || update.amount <= 0) {
-    throw new Error("service cost amount must be a positive integer");
-  }
-  const original = await loadCostRow(costId);
-  const listingId = costListingId(original);
-  if (servicingId !== undefined) {
-    await assertServicingHoldsListing(servicingId, listingId);
-  }
-  await postServiceCostAdjustment(
+  costUpdate: { amount: number; revision: number | null },
+  servicingId: number,
+): Promise<CostEditResult> => {
+  assertPositiveCostAmount(costUpdate.amount);
+  return postServiceCostAdjustment(
+    servicingId,
     costId,
-    listingId,
-    original.amount,
-    update.amount,
+    costUpdate.amount,
+    costUpdate.revision,
   );
 };
+
+/** Reverse an active service cost to zero while keeping its original ledger leg. */
+export const reverseServiceCost = (
+  costId: number,
+  revision: number | null,
+  servicingId: number,
+): Promise<CostEditResult> =>
+  postServiceCostAdjustment(servicingId, costId, 0, revision);

@@ -5,19 +5,14 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { buildCreateListingResource } from "#routes/admin/listings-form.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
-import { createListing, listingForm, updateListing } from "./helpers.ts";
+import { createListing, tryCreateListing, updateListing } from "./helpers.ts";
 
 describeWithEnv("listings form closed boxes", { db: true }, () => {
   it("the use-defaults tick is saved while the site holds defaults, and refused while its box is hidden", async () => {
-    const hidden = await buildCreateListingResource(
-      listingForm({ useDefaults: "1" }),
-      listingFormView("owner"),
-    ).create(listingForm({ useDefaults: "1" }));
+    const hidden = await tryCreateListing({ useDefaults: "1" });
     await settings.update.listingDefaults({ hidden: true });
     const on = await createListing({ useDefaults: "1" });
     const off = await createListing({ name: "Own values" });

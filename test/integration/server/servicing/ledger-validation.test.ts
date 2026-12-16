@@ -19,6 +19,21 @@ import {
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
+  it("refuses a cost without an amount and a correction on the event form", async () => {
+    const { id } = await createServicingHold();
+    for (const servicingFormKind of ["cost", "correction"]) {
+      const { response } = await adminFormPost(`/admin/servicing/${id}`, {
+        memo: "Air filters",
+        servicingFormKind,
+        targetListingId: "business_cost",
+      });
+      expect(response.status).toBe(422);
+      const body = await response.text();
+      expect(body).toContain("Enter a valid positive cost amount.");
+      if (servicingFormKind === "cost") expect(body).toContain("Air filters");
+    }
+  });
+
   it("invalid create cost amounts write no service_cost transfer (form error, not 500)", async () => {
     const { id, listing } = await createServicingHold();
     const before = (await allTransfers()).length;
@@ -28,7 +43,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: String(listing.id),
       });
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "create");
     }
     expect(await listingCostOf(listing.id)).toBe(0);
   });
@@ -42,7 +57,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: target,
       });
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "create");
     }
     const other = await createTestListing({ maxAttendees: 10, name: "Other" });
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
@@ -50,7 +65,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
       memo: "Bad",
       targetListingId: String(other.id),
     });
-    await expectCostFormError(response, id, before);
+    await expectCostFormError(response, id, before, "create");
     expect(await listingCostOf(listing.id)).toBe(0);
   });
 
@@ -61,9 +76,9 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     for (const amount of ["", "-5", "abc", "0"]) {
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/cost/${costId}`,
-        { amount },
+        { amount, costRevision: String(costId) },
       );
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "edit");
     }
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
@@ -93,10 +108,13 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
       name: "Other",
     });
     const costId = await recordBoilerCost(id, listing.id);
-    await expectRejects(
-      editServiceCost(costId, { amount: 6000 }, other.id),
-      /held listing/,
-    );
+    expect(
+      await editServiceCost(
+        costId,
+        { amount: 6000, revision: costId },
+        other.id,
+      ),
+    ).toEqual({ kind: "not_found" });
   });
 
   it("recording a cost rejects non-positive and non-integer amounts", async () => {
@@ -116,10 +134,10 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
   });
 
   it("editing a missing service cost reports not found", async () => {
-    await expectRejects(
-      editServiceCost(999_999, { amount: 1000 }),
-      /not found/,
-    );
+    const { id } = await createServicingHold();
+    expect(
+      await editServiceCost(999_999, { amount: 1000, revision: 1 }, id),
+    ).toEqual({ kind: "not_found" });
   });
 
   it("editServiceCost rejects non-positive and non-integer target amounts (defence-in-depth)", async () => {
@@ -127,7 +145,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
     const costId = await recordBoilerCost(id, listing.id);
     for (const amount of [0, -1, 1.5]) {
       await expectRejects(
-        editServiceCost(costId, { amount }),
+        editServiceCost(costId, { amount, revision: costId }, id),
         /positive integer/,
       );
     }

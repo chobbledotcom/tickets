@@ -2,7 +2,11 @@ import * as v from "valibot";
 import type { FetchText } from "#scripts/fetch-text.ts";
 import { nullableOr, parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { edgeScriptSchema } from "#shared/bunny-answers.ts";
-import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
+import {
+  bunnyClientFor,
+  bunnyInit,
+  plainBunnyResult,
+} from "#shared/bunny-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { RequiredTextSchema } from "#shared/validation/string.ts";
@@ -44,44 +48,16 @@ export const clientFor = (io: BunnyIo) =>
     };
   });
 
-/** One request whose JSON answer must match a schema. */
-export const read = async <T>(
+/** One GET request whose JSON answer must match a schema. */
+const read = async <T>(
   io: BunnyIo,
   label: string,
-  method: string,
   path: string,
   schema: v.GenericSchema<unknown, T>,
-  body?: unknown,
-): Promise<Result<T>> => {
-  const answer = await clientFor(io).request(
-    path,
-    bunnyInit(method, body === undefined ? undefined : JSON.stringify(body)),
-    schema,
-    label,
+): Promise<Result<T>> =>
+  plainBunnyResult(
+    await clientFor(io).request(path, bunnyInit("GET"), schema, label),
   );
-  return answer.ok ? okResult(answer.value) : errorResult(answer.error.error);
-};
-
-/** A missing resource counts as a successful delete. */
-export const act = async (
-  io: BunnyIo,
-  label: string,
-  method: string,
-  path: string,
-  options: { body?: unknown; missingIsDone?: boolean } = {},
-): Promise<Result<void>> => {
-  const init = bunnyInit(
-    method,
-    options.body === undefined ? undefined : JSON.stringify(options.body),
-  );
-  const answer = await clientFor(io).send(
-    path,
-    init,
-    label,
-    options.missingIsDone ? { notFound: undefined } : undefined,
-  );
-  return answer.ok ? okResult(undefined) : errorResult(answer.error.error);
-};
 
 const PullZoneIdSchema = v.pipe(integerAtLeast(1), v.brand("PullZoneId"));
 export type PullZoneId = v.InferOutput<typeof PullZoneIdSchema>;
@@ -115,7 +91,6 @@ export const getScript = async (io: BunnyIo, id: number) => {
   const script = await read(
     io,
     "Get script",
-    "GET",
     `/compute/script/${id}`,
     ScriptSchema,
   );

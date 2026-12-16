@@ -101,6 +101,31 @@ export const VERIFICATION_MODULES = [
     data: "vatModelData",
     module: "VatLedger",
   }),
+  modelFrom(() => import("#scripts/verify-models/service-cost.ts"), {
+    context: [
+      "verification/ModelRules.tla",
+      "scripts/verify-models/service-cost.ts",
+      "src/shared/db/attendees/service-cost-machine-spec.ts",
+      "src/shared/db/attendees/service-cost-rules.ts",
+      "src/shared/db/attendees/service-cost-store.ts",
+      "src/shared/db/attendees/service-cost-legs.ts",
+      "src/shared/accounting/accounts.ts",
+      "src/shared/accounting/signed-leg.ts",
+    ],
+    controls: [
+      ["a short original charge", "initial", "shortOriginal"],
+      ["a short correction", "step", "shortCorrection"],
+      ["a correction on the edit date", "step", "lateCorrection"],
+      ["a reversal on a different account", "step", "movedReversal"],
+      ["a correction without a new revision", "step", "oldRevision"],
+      ["an old form after the amount returns", "step", "staleCorrection"],
+      ["a new charge after reversal", "step", "reopenedCost"],
+      ["a replay after event deletion", "step", "deletedReplay"],
+      ["the original amount after reversal", "step", "originalReplay"],
+    ],
+    data: "serviceCostData",
+    module: "ServiceCostLifecycle",
+  }),
   hiddenAnswersVerification,
   modelFrom(() => import("#scripts/verify-models/square.ts"), {
     context: [

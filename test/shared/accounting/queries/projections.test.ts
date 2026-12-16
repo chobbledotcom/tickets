@@ -26,6 +26,7 @@ const revenue2 = account("revenue", 2);
 /** Seeded adjustment magnitudes (facts of the seed, asserted against). */
 const WRITE_UP = 400;
 const WRITE_DOWN = 150;
+const BUSINESS_EXPENSE = 650;
 
 /** A mixed ledger: a refunded fully-paid booking with a fee, an unpaid
  *  sale on a second listing, owner-entered income, and both directions of
@@ -138,6 +139,14 @@ const seedMixedLedger = async (): Promise<void> => {
       reference: "third-cost",
       source: account("cost", 3),
     }),
+    tx({
+      amount: BUSINESS_EXPENSE,
+      destination: world,
+      eventGroup: "evt-cost",
+      kind: KIND.serviceCost,
+      reference: "insurance",
+      source: account("business_cost", 1),
+    }),
   ]);
 };
 
@@ -165,17 +174,8 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
         WRITE_UP -
         WRITE_DOWN,
     );
-    // The all-scope service costs are the cost-account legs' net: the fold
-    // is pure, and it reconciles with the per-listing sums below.
-    const serviceCostLegs = (leg: Transfer) => leg.kind === KIND.serviceCost;
-    expect(totals.servicingCosts).toBe(
-      sumLegs((leg) => serviceCostLegs(leg) && leg.source.type === "cost")(
-        all,
-      ) -
-        sumLegs(
-          (leg) => serviceCostLegs(leg) && leg.destination.type === "cost",
-        )(all),
-    );
+    const costs = all.filter((leg: Transfer) => leg.kind === KIND.serviceCost);
+    expect(totals.servicingCosts).toBe(balanceOf(world)(costs));
     // And none of the figures are accidentally zero-on-zero matches.
     expect(totals.refunded).toBeGreaterThan(0);
     expect(totals.due).toBeGreaterThan(0);
@@ -212,14 +212,15 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
     expect(one.recognisedIncome + two.recognisedIncome).toBe(totals.income);
   });
 
-  it("the all-scope service costs are the per-listing costs summed", async () => {
+  it("service costs include every listing and other business costs once", async () => {
     await seedMixedLedger();
     const totals = await ledgerTotals(emptyRange);
     const breakdowns = await Promise.all(
       [1, 2, 3].map((listingId) => listingMoneyTotals(emptyRange, [listingId])),
     );
     expect(totals.servicingCosts).toBe(
-      breakdowns.reduce((sum, one) => sum + one.servicingCosts, 0),
+      breakdowns.reduce((sum, one) => sum + one.servicingCosts, 0) +
+        BUSINESS_EXPENSE,
     );
   });
 });

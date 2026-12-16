@@ -204,17 +204,21 @@ export const contentTables = declaredTables([
   [
     // First-class service-cost records: one row per `recordServiceCost` call,
     // linking the cost's ledger leg to the servicing event that recorded it.
-    // The transfers ledger is append-only and carries no servicing-event id on
-    // its legs, so this table is what scopes `/admin/servicing/:id`'s cost list
-    // to one event. `transfer_id` is the original `service_cost` leg. Edits post
-    // adjustment legs keyed to it by memo. `getServicingCosts` sums the leg and
-    // its adjustments for each record's current amount.
+    // `listing_id` is NULL when the cost targets `business_cost:<servicingId>`
+    // instead of a listing. `transfer_id` is the original `service_cost` leg.
+    // Edits post adjustment legs keyed to it by memo. `getServicingCosts` sums
+    // the leg and its adjustments for each record's current amount.
     "service_costs",
     {
       columns: [
         ["id", rowId],
         ["servicing_attendee_id", wholeNumber],
-        ["listing_id", wholeNumber],
+        [
+          "listing_id",
+          checked(sql`listing_id IS NULL OR listing_id > 0`)(
+            wholeNumberStartingAtNull,
+          ),
+        ],
         ["transfer_id", wholeNumber],
         ["occurred_at", text],
         ["memo", textStartingBlank],

@@ -4,7 +4,6 @@
  * events.
  */
 
-import { KIND } from "#accounting/kinds.ts";
 import type {
   AttendeeInput,
   AttendeePii,
@@ -16,7 +15,6 @@ import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import type {
-  RecordServiceCostInput,
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
@@ -186,17 +184,4 @@ export const buildDuplicateServicingInput = (
   name: event.name,
 });
 
-/** Deterministic reference parts for a recorded service cost transfer. */
-export const costReferenceParts = (input: RecordServiceCostInput) =>
-  [
-    KIND.serviceCost,
-    input.reference ?? input.servicingId,
-    input.listingId,
-    input.occurredAt,
-    input.amount,
-  ] as const;
-
-/** Error message thrown when an idempotency key is reused with changed data. */
-export const COST_REPLAY_MISMATCH =
-  "A different service cost was already recorded for this request. " +
-  "Reload the page and re-enter the cost.";
+export const SERVICING_NOT_FOUND = "servicing event not found";

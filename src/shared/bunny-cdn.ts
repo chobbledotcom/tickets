@@ -2,7 +2,7 @@
  *  (pull zone, DNS, edge script) behind the stubbable `bunnyCdnApi` seam that
  *  tests stub. It also exposes the hosting provider and entry points. */
 
-import type { BunnyApiResult } from "#shared/bunny-api.ts";
+import { type BunnyApiResult, bunnyVoidResult } from "#shared/bunny-api.ts";
 import {
   checkSubdomainAvailableImpl,
   type DomainResult,
@@ -33,9 +33,6 @@ import {
   okResult,
   type Result,
 } from "#shared/result.ts";
-
-const bunnyVoidResult = (result: BunnyApiResult): Result<void> =>
-  result.ok ? okResult(undefined) : errorResult(result.error);
 
 /** The edge-script read the derived pull-zone lookups go through: a replaced
  *  bunnyCdnApi.getEdgeScript is the one they use. The return type is concrete

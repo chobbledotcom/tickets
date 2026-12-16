@@ -10,6 +10,7 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
 import { names, transfer } from "./helpers.ts";
 
@@ -166,5 +167,13 @@ describe("adminLedgerPage", () => {
     assertStringIncludes(shown, "Showing the 500 most recent money changes.");
     const all = adminLedgerPage(pageData({ truncated: false }), OWNER_SESSION);
     assert(!all.includes("Showing the 500 most recent money changes."));
+  });
+
+  it("offers a direct link to record a business cost only when writable", () => {
+    const writable = adminLedgerPage(pageData(), OWNER_SESSION);
+    assertStringIncludes(writable, 'href="/admin/servicing/new"');
+    using _readOnly = withEnv({ READ_ONLY_FROM: "2000-01-01T00:00:00Z" });
+    const readOnly = adminLedgerPage(pageData(), OWNER_SESSION);
+    assert(!readOnly.includes('href="/admin/servicing/new"'));
   });
 });

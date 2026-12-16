@@ -3,11 +3,26 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { PostResetError, restoreFromSql } from "#db/backup.ts";
+import {
+  createBackupZip,
+  inspectBackupZip,
+  PostResetError,
+  restoreFromSql,
+  restoreFromZip,
+} from "#db/backup.ts";
 import { getDb, queryAll, queryOne } from "#db/client.ts";
 import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { unzipSync, zipSync } from "#shared/zip.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
+import {
+  createServiceEvent,
+  LEDGER_PATH,
+  recordCost,
+  SERVICING_PATH,
+} from "#test/blackbox/servicing/cost-forms.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("backup import batches", { db: true }, () => {
@@ -79,7 +94,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
     ].join("\n");
     const { midRestoreRevisions, sizes } = await restoreAndInspectImport(dump);
 
-    expect(sizes).toEqual([50, 6]);
+    expect(sizes).toEqual([50, 7]);
     expect(midRestoreRevisions).toEqual([null, null]);
     const finalRev = await queryOne<{ value: string }>(
       sql`SELECT value FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
@@ -98,7 +113,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
       settingsDump(["a".repeat(300_000), "b".repeat(300_000)]),
     );
 
-    expect(sizes).toEqual([5, 2]);
+    expect(sizes).toEqual([5, 3]);
   });
 
   it("keeps data checks while deferring derived database work", async () => {
@@ -136,5 +151,208 @@ describeWithEnv("backup import batches", { db: true }, () => {
       ),
     ).toEqual([{ count: 0 }]);
     await verifyCurrentAppSchema();
+  });
+});
+
+describeWithEnv("restored record ids", { db: true }, () => {
+  const withSequences = (zip: Uint8Array, sequences: unknown): Uint8Array => {
+    const { manifest } = inspectBackupZip(zip);
+    const json = JSON.stringify({ ...manifest, sequences });
+    return zipSync({
+      ...unzipSync(zip),
+      "manifest.json": new TextEncoder().encode(json),
+    });
+  };
+
+  const deletedRoofRepairBackup = async () => {
+    const { app, api } = await openShop();
+    const hall = await addListing(api, { max_attendees: 5, name: "Hall" });
+    const { id } = await createServiceEvent(app, {
+      name: "Roof repair",
+      [`quantity${hall.id}`]: "1",
+      startDate: "2099-07-21",
+    });
+    const recorded = await recordCost(app, id, {
+      amount: "35.00",
+      memo: "New tiles",
+      targetListingId: "business_cost",
+    });
+    const path = `${SERVICING_PATH}/${id}`;
+    await app.submitPage(recorded, `${path}/delete`);
+    expect((await app.get(path)).status).toBe(404);
+    return { app, hall, id, zip: await createBackupZip() };
+  };
+
+  for (const format of ["current", "legacy"]) {
+    it(`keeps a deleted service event's costs separate after a ${format} zip restore`, async () => {
+      const { app, id, hall, zip } = await deletedRoofRepairBackup();
+      await restoreFromSql("");
+      await restoreFromZip(
+        format === "legacy" ? withSequences(zip, undefined) : zip,
+      );
+
+      const name = "Boiler inspection";
+      const next = await createServiceEvent(app, {
+        name,
+        startDate: "2099-08-01",
+        [`quantity${hall.id}`]: "1",
+      });
+      expect(next.id).toBeGreaterThan(id);
+      const ledger = (await app.get(LEDGER_PATH)).html;
+      const fallback = `Service event #${id}`;
+      expectIncludesAll(ledger, [fallback, "−£35"]);
+      expect(ledger).not.toContain(`href="${SERVICING_PATH}/${next.id}"`);
+      const statements = `${LEDGER_PATH}/business_cost`;
+      const old = (await app.get(`${statements}/${id}`)).html;
+      expectIncludesAll(old, [fallback, "Total service event costs: £35"]);
+      expect(old).not.toContain(name);
+      const fresh = (await app.get(`${statements}/${next.id}`)).html;
+      expectIncludesAll(fresh, [name, "Total service event costs: £0"]);
+      expect(fresh).not.toContain("£35");
+    });
+  }
+
+  it("reserves both sides of old transfers and never lowers a restored id", async () => {
+    const transfers = `INSERT INTO transfers
+      (source_type, source_id, dest_type, dest_id, amount, occurred_at, recorded_at, reference, event_group) VALUES
+      ('attendee', '12', 'revenue', '9', 100, 1, 1, 'a', 'a'),
+      ('attendee', '9', 'modifier', '24', 100, 2, 2, 'b', 'b'),
+      ('cost', '18', 'external', 'world', 100, 3, 3, 'c', 'c');`;
+    const reserved = sql`SELECT name, seq FROM sqlite_sequence
+      WHERE name IN ('attendees', 'listings', 'modifiers') ORDER BY name`;
+    const { "manifest.json": _manifest, ...files } = unzipSync(
+      await createBackupZip(),
+    );
+    await restoreFromSql(transfers);
+    expect(await queryAll(reserved)).toEqual([
+      { name: "attendees", seq: 12 },
+      { name: "listings", seq: 18 },
+      { name: "modifiers", seq: 24 },
+    ]);
+
+    const encoder = new TextEncoder();
+    await restoreFromZip(
+      zipSync({
+        ...files,
+        "attendees.sql": encoder.encode(
+          "INSERT INTO attendees (id, created) VALUES (23, '2026-01-01');",
+        ),
+        "transfers.sql": encoder.encode(`${transfers}
+          INSERT INTO transfers
+          (source_type, source_id, dest_type, dest_id, amount, occurred_at, recorded_at, reference, event_group)
+          VALUES ('attendee', '9', 'revenue', '39', 100, 4, 4, 'd', 'd');`),
+      }),
+    );
+    expect(await queryAll(reserved)).toEqual([
+      { name: "attendees", seq: 23 },
+      { name: "listings", seq: 39 },
+      { name: "modifiers", seq: 24 },
+    ]);
+  });
+
+  it("keeps deleted ids without ledger entries and one sequence per table", async () => {
+    const holiday = sql`INSERT INTO holidays (name, start_date, end_date)
+      VALUES ('Day off', '2099-07-21', '2099-07-21')`;
+    const db = getDb();
+    await db.batch(
+      [holiday, holiday, sql`DELETE FROM holidays WHERE id = 2`],
+      "write",
+    );
+    const zip = await createBackupZip();
+    await restoreFromZip(zip);
+    const sequence = sql`SELECT seq FROM sqlite_sequence WHERE name = 'holidays'`;
+    expect(await queryAll(sequence)).toEqual([{ seq: 2 }]);
+    expect((await db.execute(holiday)).lastInsertRowid).toBe(3n);
+
+    await restoreFromSql("");
+    await restoreFromZip(withSequences(zip, { holidays: 0 }));
+    expect(await queryAll(sequence)).toEqual([{ seq: 1 }]);
+  });
+
+  it("rejects invalid sequence metadata before the wipe", async () => {
+    const zip = await createBackupZip();
+    await getDb().execute(sql`INSERT INTO listings (created, max_attendees)
+      VALUES ('2026-01-01', 10)`);
+    for (const bad of [
+      { unknown: 1 },
+      { settings: 1 },
+      { attendees: -1 },
+      { attendees: 1.5 },
+      { attendees: Number.MAX_SAFE_INTEGER + 1 },
+      { attendees: "1" },
+      null,
+    ]) {
+      await expect(restoreFromZip(withSequences(zip, bad))).rejects.toThrow(
+        "Backup manifest is invalid",
+      );
+    }
+    expect(await queryAll(sql`SELECT max_attendees FROM listings`)).toEqual([
+      { max_attendees: 10 },
+    ]);
+  });
+
+  it("keeps ledger ids reserved when manifest sequences lag behind transfers or are empty", async () => {
+    const { id, zip } = await deletedRoofRepairBackup();
+
+    for (const stale of [{}, { attendees: 0 }]) {
+      await restoreFromSql("");
+      await restoreFromZip(withSequences(zip, stale));
+      expect(
+        await queryOne<{ seq: number }>(
+          sql`SELECT seq FROM sqlite_sequence WHERE name = 'attendees'`,
+        ),
+      ).toEqual({ seq: id });
+    }
+  });
+
+  it("reports a newer build when a newer backup adds an empty autoincrement table", async () => {
+    const zip = await createBackupZip();
+    const { manifest } = inspectBackupZip(zip);
+    const files = unzipSync(zip);
+    const encoder = new TextEncoder();
+    const migrations = new TextDecoder().decode(files["schema_migrations.sql"]);
+    const newerMigration =
+      'INSERT INTO "schema_migrations" ("id", "description", "applied_at") VALUES (\'2099-01-01_future_items\', \'Future\', \'2099-01-01T00:00:00.000Z\');';
+    const newerZip = zipSync({
+      ...files,
+      "future_items.sql": encoder.encode(""),
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          ...manifest,
+          sequences: { ...manifest?.sequences, future_items: 4 },
+          tables: { ...manifest?.tables, future_items: 0 },
+        }),
+      ),
+      "schema_migrations.sql": encoder.encode(
+        `${migrations}\n${newerMigration}`,
+      ),
+    });
+
+    await expect(restoreFromZip(newerZip)).rejects.toThrow(
+      "Backup is from a newer version of the app",
+    );
+  });
+
+  it("ignores sequences for dropped legacy tables recorded in manifest.tables", async () => {
+    const zip = await createBackupZip();
+    const { manifest } = inspectBackupZip(zip);
+    const files = unzipSync(zip);
+    const legacyZip = zipSync({
+      ...files,
+      "manifest.json": new TextEncoder().encode(
+        JSON.stringify({
+          ...manifest,
+          sequences: { ...manifest?.sequences, retired_records: 7 },
+          tables: { ...manifest?.tables, retired_records: 0 },
+        }),
+      ),
+    });
+
+    await restoreFromZip(legacyZip);
+    expect(
+      await queryOne(
+        sql`SELECT seq FROM sqlite_sequence WHERE name = 'retired_records'`,
+      ),
+    ).toBeNull();
   });
 });

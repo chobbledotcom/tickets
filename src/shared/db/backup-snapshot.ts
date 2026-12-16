@@ -1,4 +1,5 @@
 import type { Row } from "@libsql/client";
+import { SEQUENCE_TABLES } from "#db/backup-sequences.ts";
 import {
   queryBatch,
   resultRows,
@@ -8,17 +9,22 @@ import {
 import { LEGACY_LISTING_ATTRIBUTE_LINKS } from "#db/migrations/attribute-option-link-copy.ts";
 import { SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
 import { stringColumnSet } from "#db/query.ts";
-import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { chunk, collectPages, mapSequential, sumOf } from "#fp";
 import { readLimit } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** A single table's backup: table name, the SQL to repopulate it, and row count */
-export type TableBackup = {
+type TableBackup = {
   table: string;
   sql: string;
   rowCount: number;
 };
+
+export interface DatabaseBackup {
+  sequences: Record<string, number>;
+  tables: TableBackup[];
+}
 
 /** A deployment can back up a site before its link table migration. */
 export const BACKUP_TABLE_NAMES = [
@@ -186,16 +192,18 @@ export const backupDumpDatabaseCalls = (
  *  table is read from one database snapshot, so a write mid-dump cannot mix
  *  states. Skips tables that do not exist yet (for example, new tables about
  *  to be created by a migration). */
-export const createBackup = async (): Promise<TableBackup[]> =>
+export const createBackup = async (): Promise<DatabaseBackup> =>
   withReadSnapshot(async (snapshot) => {
     const tables = await existingSchemaTables(snapshot);
     const pageSize = readLimit("BACKUP_PAGE_SIZE", DEFAULT_BACKUP_PAGE_SIZE);
-    const firstPages = await snapshot.batch(
-      tables.map((table) => tablePageStatement(table, 0, pageSize)),
-    );
+    const [sequenceResult, ...firstPages] = await snapshot.batch([
+      sql`SELECT name, seq FROM sqlite_sequence WHERE name IN (${sqlList(SEQUENCE_TABLES)})`,
+      ...tables.map((table) => tablePageStatement(table, 0, pageSize)),
+    ]);
+    const sequences = resultRows<{ name: string; seq: number }>(sequenceResult);
     const read = snapshotReader(snapshot);
     // The snapshot is one stream: its statements run one at a time.
-    return mapSequential(
+    const backups = await mapSequential(
       async ([index, table]: readonly [
         number,
         string,
@@ -211,4 +219,10 @@ export const createBackup = async (): Promise<TableBackup[]> =>
         )),
       }),
     )([...tables.entries()]);
+    return {
+      sequences: Object.fromEntries(
+        sequences.map(({ name, seq }) => [name, seq]),
+      ),
+      tables: backups,
+    };
   });

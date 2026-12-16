@@ -108,7 +108,7 @@ src/shared/db/refund-all-candidates.ts::refundCandidateCtes~1unwmuv  payment.→
 
 # backup dump (shared/db/backup-snapshot.ts) — exportTable internals whose
 # intermediate values are type-guaranteed before any read.
-src/shared/db/backup-snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:19espvv # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
+src/shared/db/backup-snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:0x655xv # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
 
 # settings/payment-provider.ts — `changePaymentProvider` binds `chosen` for all
 # four kinds, but only three of them can read it. The guard above it throws

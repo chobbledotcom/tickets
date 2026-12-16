@@ -1,5 +1,6 @@
 import {
   ATTENDEE,
+  BUSINESS_COST,
   COST,
   MODIFIER,
   REVENUE,
@@ -11,14 +12,14 @@ import { loadAttendeeAndListingRefs } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
   type LedgerNames,
-  ledgerNamesForAccountType,
+  ledgerNameOrNull,
 } from "#templates/admin/ledger.tsx";
 
 export const hasLedgerName = (
   type: RowAccountType,
   id: string,
   names: LedgerNames,
-): boolean => ledgerNamesForAccountType(type, names).has(Number(id));
+): boolean => ledgerNameOrNull(type, Number(id), names) !== null;
 
 const referencedAccountIds = (
   accounts: AccountRef[],
@@ -36,16 +37,17 @@ export const accountsOf = (transfers: Transfer[]): AccountRef[] =>
 export const loadLedgerNamesForAccounts = async (
   accounts: AccountRef[],
 ): Promise<LedgerNames> => {
+  const attendeeIds = unique([
+    ...referencedAccountIds(accounts, ATTENDEE),
+    ...referencedAccountIds(accounts, BUSINESS_COST),
+  ]);
   const listingIds = unique([
     ...referencedAccountIds(accounts, REVENUE),
     ...referencedAccountIds(accounts, COST),
   ]);
   const modifierIds = referencedAccountIds(accounts, MODIFIER);
   const [named, modifiers] = await Promise.all([
-    loadAttendeeAndListingRefs(
-      referencedAccountIds(accounts, ATTENDEE),
-      listingIds,
-    ),
+    loadAttendeeAndListingRefs(attendeeIds, listingIds),
     getModifierNamesByIds(modifierIds),
   ]);
   return { ...named, modifiers };

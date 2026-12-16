@@ -91,6 +91,8 @@ export const attendeeTables = declaredTables([
         // can be matched back to the attendee. The number is never stored
         // in the clear.
         ["phone_index", textStartingBlank],
+        // The job date must survive the loss of a dated hold.
+        ["service_date", textStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_attendees_kind", "kind"),
