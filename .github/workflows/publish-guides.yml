@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       # GitHub expands a matrix after it evaluates a job-level `if`. Choose the

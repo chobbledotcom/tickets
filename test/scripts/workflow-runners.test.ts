@@ -5,6 +5,7 @@ import {
   codeLines,
   jobBlocks,
   jobName,
+  matchingLines,
   workflowFiles,
   type YamlFile,
 } from "./workflow-yaml.ts";
@@ -12,9 +13,9 @@ import {
 /** Standard GitHub-hosted runner label (Ubuntu, macOS, or Windows). */
 const GITHUB_HOSTED_RUNNER = /^(?:ubuntu|macos|windows)-[a-z0-9.-]+$/;
 
-/** Ubicloud opt-in expression that falls back to ubuntu-latest on forks. */
-const UBICLOUD_FALLBACK =
-  /^\$\{\{ vars\.USE_UBICLOUD == 'true' && (?:'ubicloud-standard-\d+'|matrix\.runner) \|\| 'ubuntu-latest' \}\}$/;
+/** Runner variable expression that falls back to ubuntu-latest on forks. */
+const RUNNER_VAR_FALLBACK =
+  /^\$\{\{ vars(?:\.RUNNER_\d+|\[matrix\.runner\]) \|\| 'ubuntu-latest' \}\}$/;
 
 /** A GitHub expression, built without a template placeholder in the source. */
 const githubValue = (expression: string): string =>
@@ -27,10 +28,11 @@ const isAllowedRunner = (
   workflowHasUbicloud: boolean,
 ): boolean =>
   GITHUB_HOSTED_RUNNER.test(value) ||
-  UBICLOUD_FALLBACK.test(value) ||
+  RUNNER_VAR_FALLBACK.test(value) ||
   (value === MATRIX_OS && !workflowHasUbicloud);
 
-/** Names each job whose `runs-on:` cannot run on a fork without Ubicloud. */
+/** Names each job whose `runs-on:` cannot run on a fork without custom
+ *  runners. */
 const runnerProblems = ({ path, text }: YamlFile): string[] => {
   const workflowHasUbicloud = /ubicloud/i.test(codeLines(text).join("\n"));
   return jobBlocks(text).flatMap((job) => {
@@ -48,12 +50,12 @@ const FIXTURE = `jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo ok
-  ubicloud-guarded:
-    runs-on: \${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+  runner-var:
+    runs-on: \${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     steps:
       - run: echo ok
-  matrix-guarded:
-    runs-on: \${{ vars.USE_UBICLOUD == 'true' && matrix.runner || 'ubuntu-latest' }}
+  matrix-var:
+    runs-on: \${{ vars[matrix.runner] || 'ubuntu-latest' }}
     steps:
       - run: echo ok
   reusable-call:
@@ -67,11 +69,11 @@ const FIXTURE = `jobs:
     steps:
       - run: echo bad
   missing-fallback:
-    runs-on: \${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' }}
+    runs-on: \${{ vars.RUNNER_4 }}
     steps:
       - run: echo bad
-  loose-var:
-    runs-on: \${{ vars.USE_UBICLOUD && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+  wrong-var:
+    runs-on: \${{ vars.CUSTOM_RUNNER || 'ubuntu-latest' }}
     steps:
       - run: echo bad
   multiline:
@@ -101,20 +103,24 @@ const OS_MATRIX_GITHUB_HOSTED = `jobs:
       - run: echo ok`;
 
 describe("workflow runners", () => {
-  // Forks do not inherit repository variables or Ubicloud access, so every
-  // Ubicloud job must fall back to ubuntu-latest unless USE_UBICLOUD is true.
-  it("every workflow job falls back to a GitHub-hosted runner on forks", () => {
+  // Forks do not inherit repository variables or paid runners, so every job
+  // must run on a GitHub-hosted runner or fall back to ubuntu-latest.
+  it("every workflow job uses a GitHub-hosted runner or a RUNNER_* fallback", () => {
     const files = workflowFiles();
     expect(files.length).toBeGreaterThan(0);
     expect(flatMap(runnerProblems)(files)).toEqual([]);
+  });
+
+  it("no workflow hardcodes a Ubicloud runner label", () => {
+    expect(matchingLines(/ubicloud/i)(workflowFiles())).toEqual([]);
   });
 
   it("the scan flags bare Ubicloud runners, unguarded matrices, and malformed fallbacks", () => {
     expect(runnerProblems({ path: "example.yml", text: FIXTURE })).toEqual([
       "example.yml: bare-ubicloud uses ubicloud-standard-4",
       `example.yml: bare-matrix uses ${githubValue("matrix.runner")}`,
-      `example.yml: missing-fallback uses ${githubValue("vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4'")}`,
-      `example.yml: loose-var uses ${githubValue("vars.USE_UBICLOUD && 'ubicloud-standard-4' || 'ubuntu-latest'")}`,
+      `example.yml: missing-fallback uses ${githubValue("vars.RUNNER_4")}`,
+      `example.yml: wrong-var uses ${githubValue("vars.CUSTOM_RUNNER || 'ubuntu-latest'")}`,
       "example.yml: multiline uses (multiline)",
     ]);
   });

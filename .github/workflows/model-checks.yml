@@ -22,7 +22,7 @@ permissions:
 # longer than most checks.
 jobs:
   plan:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-2' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -50,7 +50,7 @@ jobs:
   model-checks:
     needs: plan
     name: model-checks (${{ matrix.model }})
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && matrix.runner || 'ubuntu-latest' }}
+    runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
     # A wedged checker must fail loudly, so the job has a hard limit.
     timeout-minutes: 30
     defaults:

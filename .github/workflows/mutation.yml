@@ -46,7 +46,7 @@ defaults:
 
 jobs:
   mutation:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-30' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_30 || 'ubuntu-latest' }}
 
     steps:
       - name: Checkout repository

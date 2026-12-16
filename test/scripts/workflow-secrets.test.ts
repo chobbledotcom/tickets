@@ -5,6 +5,7 @@ import {
   codeLines,
   jobBlocks,
   jobName,
+  matchingLines,
   workflowFiles,
   type YamlFile,
   yamlFile,
@@ -296,12 +297,8 @@ describe("workflow secrets", () => {
   // log line and a step output both reach that public, and no job needs the
   // name to do its work.
   it("no workflow or action carries a site name", () => {
-    const found = flatMap(({ path, text }: YamlFile) =>
-      codeLines(text)
-        .filter((line) => /site_name/i.test(line))
-        .map((line) => `${path}: ${line.trim()}`),
-    )([...workflowFiles(), ...actionFiles()]);
-
-    expect(found).toEqual([]);
+    expect(
+      matchingLines(/site_name/i)([...workflowFiles(), ...actionFiles()]),
+    ).toEqual([]);
   });
 });

@@ -57,7 +57,7 @@ defaults:
 # (issue #2761). The lockfile job checks the action pins.
 jobs:
   static:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -167,7 +167,7 @@ jobs:
 
   typecheck-cost:
     if: github.event_name == 'push'
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 15
     continue-on-error: true
     steps:
@@ -186,7 +186,7 @@ jobs:
         run: deno task typecheck:cost >> "$GITHUB_STEP_SUMMARY"
 
   model-plan:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-2' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -212,7 +212,7 @@ jobs:
   model-checks:
     needs: model-plan
     name: model-checks (${{ matrix.model }})
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && matrix.runner || 'ubuntu-latest' }}
+    runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
     # A wedged checker must fail loudly, so the job has a hard limit.
     timeout-minutes: 30
     defaults:
@@ -253,7 +253,7 @@ jobs:
   checks:
     needs: [static, model-plan, model-checks]
     if: ${{ always() }}
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-2' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
       run:
@@ -273,7 +273,7 @@ jobs:
 
   test-shards:
     name: test (${{ matrix.shard }}/4)
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     # A wedged test can hold a runner for hours with no failure text (issue
     # #2225), so each shard gives up loudly instead.
     timeout-minutes: 15
@@ -333,7 +333,7 @@ jobs:
   test:
     needs: [test-shards]
     if: ${{ always() }}
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-2' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
@@ -391,7 +391,7 @@ jobs:
   # `test:screenshot-contract`. This is the one place a broken or flaky
   # journey on a served page goes red (issue #2743).
   browser-contracts:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-8' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     # The browser profile carries Chromium, whose path the contracts read
@@ -424,7 +424,7 @@ jobs:
         run: deno task test:screenshot-contract
 
   specs:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-8' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
     # The whole journey suite runs in seconds on a developer machine. A wedged
     # scenario can hold a runner for hours with no failure text (issue #2225),
     # so the job gives up loudly instead.

@@ -28,3 +28,13 @@ export const jobBlocks = (text: string): string[] => {
 };
 
 export const jobName = (job: string): string => job.slice(0, job.indexOf(":"));
+
+/** Code lines of `files` that match `pattern`, formatted as "path: line". */
+export const matchingLines =
+  (pattern: RegExp) =>
+  (files: readonly YamlFile[]): string[] =>
+    files.flatMap(({ path, text }) =>
+      codeLines(text)
+        .filter((line) => pattern.test(line))
+        .map((line) => `${path}: ${line.trim()}`),
+    );

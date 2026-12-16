@@ -250,9 +250,9 @@ The pull request workflow runs one `model-checks` job for each model, with a
 30-minute limit. A `model-plan` job lists the models
 from the registry. The required `checks` job runs last. It fails unless the
 `static` job and every model job passed.
-Each model job runs on a runner that `scripts/verify-models/runners.ts` names.
-A model that the file does not name runs on `ubicloud-standard-2`.
-When the repository variable `USE_UBICLOUD` is not `true`, every workflow job runs on `ubuntu-latest` instead.
+Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
+When that variable is unset, the job runs on `ubuntu-latest`.
+A model that the file does not name uses `RUNNER_2`.
 A runner costs per minute in proportion to its cores. A larger runner pays only
 when the model finishes at least twice as fast. Timing runs showed that only
 `ModalFocus`, `SubscriptionRenewals`, and `SubscriptionLifecycle` pay.

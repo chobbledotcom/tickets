@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     # The secrets this job reads live in this environment, which only main can use.
     environment: staging
     # Step conditions cannot read the secrets context, so the key's presence

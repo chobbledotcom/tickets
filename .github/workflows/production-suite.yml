@@ -31,7 +31,7 @@ defaults:
 
 jobs:
   production-suite:
-    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-8' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
     # The suite runs a curated slice of the integration suite plus a bundle
     # build and boot. A wedged leg can hold a runner for hours with no
     # failure text (issue #2225), so the job gives up loudly instead.
