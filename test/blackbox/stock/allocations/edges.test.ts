@@ -56,6 +56,12 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
     const saved = await app.get(path);
     expect(boxText(saved.html, field)).toBe("1");
     expect(boxText(saved.html, "name")).toBe("Inspect");
+    const reviewed = await app.submitPage(stale, path, {});
+    expect(reviewed.status).toBe(302);
+    const confirmed = await app.get(path);
+    expect(boxText(confirmed.html, "startDate")).toBe(later);
+    expect(boxText(confirmed.html, field)).toBe("2");
+    expect(boxText(confirmed.html, "name")).toBe("Deep clean");
   });
 
   it("finds a full SKU beyond the first page and checks the booking dates", async () => {

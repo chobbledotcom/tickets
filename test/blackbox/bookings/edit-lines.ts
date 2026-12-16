@@ -3,18 +3,13 @@ import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { boxText } from "#test/blackbox/settings.ts";
+import { attendeeLineIndex } from "#test-utils/assertions.ts";
 
-export const editLineIndexFor = (html: string, listingId: number): string => {
-  const match = html.match(
-    new RegExp(
-      `name="lineListing(\\d+)"[^>]*value="${listingId}"|value="${listingId}"[^>]*name="lineListing(\\d+)"`,
-    ),
-  );
-  return requireValue(
-    match?.[1] ?? match?.[2],
+export const editLineIndexFor = (html: string, listingId: number): string =>
+  requireValue(
+    attendeeLineIndex(html, listingId),
     `Expected lineListing input for listing ${listingId}`,
   );
-};
 
 export const qtyOf = (html: string, listingId: number): string =>
   boxText(html, `qty${editLineIndexFor(html, listingId)}`);
