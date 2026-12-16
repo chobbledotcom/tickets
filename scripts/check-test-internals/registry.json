@@ -15,7 +15,6 @@
   "test/features/admin/api-attendees.test.ts": 4,
   "test/features/admin/api-attendees/answers.test.ts": 4,
   "test/features/admin/api-attendees/created.test.ts": 1,
-  "test/features/admin/api-attendees/malformed-body.test.ts": 1,
   "test/features/admin/api-attendees/tax.test.ts": 4,
   "test/features/admin/api-attendees/update.test.ts": 4,
   "test/features/admin/api-external-sources.test.ts": 2,

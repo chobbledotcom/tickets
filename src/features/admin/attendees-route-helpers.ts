@@ -16,7 +16,6 @@ import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
 import {
   type AttendeeFormLine,
-  isBookedLine,
   isNoQuantityLine,
 } from "#routes/admin/attendee-form-model.ts";
 import { verifyOrRedirect } from "#routes/admin/confirmation.ts";
@@ -73,13 +72,6 @@ export type AttendeeWithListing = {
   attendee: Attendee;
   listing: ListingWithCount;
 };
-
-/** One form line's raw listing fields plus whether the line is booked — the
- * input {@link emailPendingForAdminLines} reads. */
-export const adminLineSend = (l: AttendeeFormLine) => ({
-  fields: l.listing?.fields,
-  isBooked: isBookedLine(l),
-});
 
 /** The owed-email flag a hand-added attendee starts with. It is up (orange)
  * when a booked line's listing collects an email, because the add never
