@@ -43,8 +43,8 @@ const CREATE_SOURCE_BODY = {
 } satisfies AdminApiCreateExternalSourceBody;
 
 const UPDATE_SOURCE_BODY = {
-  name: "Stripe invoices",
-  url_pattern: "https://dashboard.stripe.com/invoices/{external_id}",
+  name: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE.name,
+  url_pattern: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE.url_pattern,
 } satisfies Partial<AdminApiCreateExternalSourceBody>;
 
 const CREATE_LINK_BODY = {
@@ -54,9 +54,8 @@ const CREATE_LINK_BODY = {
 } satisfies AdminApiCreateExternalLinkBody;
 
 const UPDATE_LINK_BODY = {
+  ...CREATE_LINK_BODY,
   external_id: "in_4Qb2Lm",
-  link_id: 7,
-  link_type: "attendee",
 } satisfies AdminApiCreateExternalLinkBody;
 
 const LINKS_BASE = childDocBase(
@@ -83,9 +82,6 @@ const SOURCE_LINK_ANSWER = json({
 export const EXTERNAL_SOURCE_ENDPOINTS: EndpointDoc[] = [
   ...crudDocs({
     createBody: CREATE_SOURCE_BODY,
-    deleteBody: {
-      confirm_identifier: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE.name,
-    },
     desc: [
       "List every external source with its URL pattern",
       "Get one external source by ID",

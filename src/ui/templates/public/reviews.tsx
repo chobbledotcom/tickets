@@ -5,12 +5,7 @@ import { t } from "#i18n";
 import type { Review } from "#shared/reviews/types.ts";
 import { reviewLabels } from "./review-labels.ts";
 import { reviewsBody } from "./reviews-body.tsx";
-import {
-  MarkdownProse,
-  type PublicNavProps,
-  publicPage,
-  titleWithSiteName,
-} from "./shared.tsx";
+import { type PublicNavProps, publicIntroPage } from "./shared.tsx";
 
 export const reviewsPage = (
   reviews: readonly Review[],
@@ -18,13 +13,9 @@ export const reviewsPage = (
   websiteTitle: string,
   introText?: string | null,
 ): string =>
-  publicPage(
-    titleWithSiteName(t("nav.public.reviews"), websiteTitle),
+  publicIntroPage(
+    t("nav.public.reviews"),
     websiteTitle,
     nav,
-  )(
-    <>
-      {introText ? <MarkdownProse markdown={introText} /> : null}
-      {reviewsBody(reviews, reviewLabels())}
-    </>,
-  );
+    introText,
+  )(reviewsBody(reviews, reviewLabels()));

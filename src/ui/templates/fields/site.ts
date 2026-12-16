@@ -1,5 +1,5 @@
 // effects: pure
-/** Site page editor form fields (home, listings, contact, order intro, reviews). */
+/** Site page editor form fields (home, listings, news, contact, order, reviews). */
 
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
@@ -74,6 +74,14 @@ export const SITE_PAGE_FORMS = {
       adminPattern("siteListings"),
       "listingsIntroText",
       "site.listings.text",
+    ),
+  },
+  news: {
+    page: adminPattern("news"),
+    text: sitePageText(
+      adminPattern("siteNewsIntro"),
+      "newsIntroText",
+      "site.news.text",
     ),
   },
   order: {

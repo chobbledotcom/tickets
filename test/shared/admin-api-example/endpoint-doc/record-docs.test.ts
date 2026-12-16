@@ -5,7 +5,7 @@ import { describe, it } from "@std/testing/bdd";
 import { recordDocsFor } from "#shared/admin-api-example/endpoint-doc.ts";
 import { OPEN_ACCESS } from "#test/shared/admin-api-example/helpers.ts";
 
-const PARTS = { createBody: {}, deleteBody: {}, example: {}, updateBody: {} };
+const PARTS = { createBody: {}, example: { name: "Item" }, updateBody: {} };
 
 const descriptionsOf = (
   ...args: Parameters<ReturnType<typeof recordDocsFor>>

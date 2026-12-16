@@ -27,7 +27,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       const html = siteHomeForm.render();
       expectIncludesAll(html, [
         "Website title",
-        `Displayed as the main heading on all public pages (max ${MAX_INPUT_LENGTH} characters).`,
+        `Used in browser tab titles and feeds (max ${MAX_INPUT_LENGTH} characters).`,
       ]);
       assertStringIncludes(
         inputNamed(html, "websiteTitle"),
@@ -111,6 +111,10 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
 
       expect(settings.websiteTitle).toBe("My Site");
       expect(settings.homepageText).toBe("Welcome!");
+      assertStringIncludes(
+        await (await adminGet("/admin/log")).text(),
+        "Homepage updated",
+      );
     });
 
     it("saving Site content does not publish Site", async () => {

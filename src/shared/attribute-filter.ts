@@ -1,7 +1,11 @@
 // effects: pure
+import * as v from "valibot";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { byId, filter, flatMap, map, pipe, reduce } from "#fp";
+import { t } from "#i18n";
+import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 type SortableById = {
   id: number;
@@ -21,10 +25,44 @@ export type SelectedAttributeFilters = Map<number, number>;
  *  One map holds records of one kind. */
 type AttributesByRecord = ReadonlyMap<number, AttributeWithOptions[]>;
 
-/* jscpd:ignore-start -- one-line template string coincidences across unrelated keys */
+/** The prefix of every attribute filter query parameter. */
+export const ATTRIBUTE_PREFIX = "attribute_";
+
+/** The query-param name for one attribute id. */
 export const attributeFilterParam = (attributeId: number): string =>
-  `attribute_${attributeId}`;
-/* jscpd:ignore-end */
+  `${ATTRIBUTE_PREFIX}${attributeId}`;
+
+/** Parse `attribute_<id>` strictly in canonical decimal form so keys like
+ *  `attribute_01` cannot alias `attribute_1`. */
+const CanonicalAttributeKeySchema = v.pipe(
+  v.string(),
+  v.regex(/^attribute_[1-9]\d*$/),
+  v.transform((key) => Number(key.slice(ATTRIBUTE_PREFIX.length))),
+  v.safeInteger(),
+);
+
+/** The attribute id a canonical `attribute_<id>` key names, or null when the
+ *  key is not one. */
+export const attributeIdFromKey = (key: string): number | null =>
+  parseOrNull(CanonicalAttributeKeySchema, key);
+
+/** The options of one attribute bar: "All" plus each option of the group. */
+export const attributeFilterBarOptions = (
+  filterGroup: AttributeFilterGroup,
+  activeFilters: SelectedAttributeFilters,
+  hrefFor: (attributeId: number, optionId: number | null) => string,
+): FilterBarOption[] => [
+  {
+    active: !activeFilters.has(filterGroup.id),
+    href: hrefFor(filterGroup.id, null),
+    label: t("attributes.filter.all"),
+  },
+  ...filterGroup.options.map((option) => ({
+    active: activeFilters.get(filterGroup.id) === option.id,
+    href: hrefFor(filterGroup.id, option.id),
+    label: option.text,
+  })),
+];
 
 /** Query entries for a set of selected attribute filters, sorted by attribute id. */
 export const attributeFilterParams = (

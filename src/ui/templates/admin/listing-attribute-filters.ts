@@ -1,13 +1,12 @@
 // effects: pure
 import type { ListingAttributesById } from "#db/attributes.ts";
 import { compact } from "#fp";
-import { t } from "#i18n";
 import {
   type AttributeFilterGroup,
   attributeFilterParams,
   type SelectedAttributeFilters,
+  toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
-import { renderFilterBar } from "#shared/filter-bar.ts";
 import type { ListingFilter } from "#shared/listing-filter.ts";
 
 export type ListingAttributeFilterView = {
@@ -57,15 +56,18 @@ export const typeFilterHref =
 
 export const attributeFilterHref =
   (path: string, filters: ListingLinkFilters) =>
-  (attributeId: number, optionId: number | null): string => {
-    const activeAttributes: SelectedAttributeFilters =
-      optionId === null
-        ? new Map(
-            [...filters.activeAttributes].filter(([id]) => id !== attributeId),
-          )
-        : new Map([...filters.activeAttributes, [attributeId, optionId]]);
-    return hrefWithParams(path, filterParams({ ...filters, activeAttributes }));
-  };
+  (attributeId: number, optionId: number | null): string =>
+    hrefWithParams(
+      path,
+      filterParams({
+        ...filters,
+        activeAttributes: toggleAttributeFilter(
+          filters.activeAttributes,
+          attributeId,
+          optionId,
+        ),
+      }),
+    );
 
 /** Link targets for the group filter bar: each keeps the current type and
  *  attribute filters and changes only the group. */
@@ -79,25 +81,3 @@ export const groupFilterHref =
  *  filtered table. */
 export const csvExportHref = (filters: ListingLinkFilters): string =>
   hrefWithParams("/admin/listings/csv", filterParams(filters));
-
-export const renderAttributeFilterBars = (
-  filters: AttributeFilterGroup[],
-  activeFilters: SelectedAttributeFilters,
-  hrefFor: (attributeId: number, optionId: number | null) => string,
-): string =>
-  filters
-    .map((filterGroup) =>
-      renderFilterBar(filterGroup.name, [
-        {
-          active: !activeFilters.has(filterGroup.id),
-          href: hrefFor(filterGroup.id, null),
-          label: t("attributes.filter.all"),
-        },
-        ...filterGroup.options.map((option) => ({
-          active: activeFilters.get(filterGroup.id) === option.id,
-          href: hrefFor(filterGroup.id, option.id),
-          label: option.text,
-        })),
-      ]),
-    )
-    .join("");

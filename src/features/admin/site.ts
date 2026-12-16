@@ -48,6 +48,7 @@ import { adminSiteListingsPage } from "#templates/admin/site-listings.tsx";
 import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
+  type SitePageName,
   type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
@@ -130,37 +131,47 @@ const handleSiteHomePost = createAuthedFormRoute({
   },
 });
 
-/** The words of each Site editor page's writes. `text` names the text box in
- *  its length error, and `toggle` names the switch in the activity log. The
- *  contact text also masks the saved text with demo samples. */
+type SiteTextRoutePageName = Exclude<SitePageName, "listings">;
+
+/** The words of each Site editor page's text write. `text` names the text box
+ *  in its length error. The contact text also masks the saved text with demo
+ *  samples. */
 /* jscpd:ignore-start -- static data, not code */
-const SITE_PAGE_WORDS: Record<
-  SiteTogglePageName,
-  { demo?: DemoFieldMap; log: string; text: string; toggle: string }
+const SITE_TEXT_WORDS: Record<
+  SiteTextRoutePageName,
+  { demo?: DemoFieldMap; log: string; text: string }
 > = {
   contact: {
     demo: SITE_CONTACT_DEMO_FIELDS,
     log: "Contact page updated",
     text: "Contact page text",
-    toggle: "Contact form",
+  },
+  news: {
+    log: "News page updated",
+    text: "News intro",
   },
   order: {
     log: "Order page updated",
     text: "Order intro",
-    toggle: "Order page",
   },
   reviews: {
     log: "Reviews page updated",
     text: "Reviews intro",
-    toggle: "Reviews page",
   },
+};
+
+/** The activity-log label of each Site editor page's public-page switch. */
+const SITE_TOGGLE_LABELS: Record<SiteTogglePageName, string> = {
+  contact: "Contact form",
+  order: "Order page",
+  reviews: "Reviews page",
 };
 /* jscpd:ignore-end */
 
 /** One Site editor page's Markdown text write. It returns to the editor. */
-const siteTextHandler = (name: SiteTogglePageName): RequestRoute => {
+const siteTextHandler = (name: SiteTextRoutePageName): RequestRoute => {
   const { page, text } = SITE_PAGE_FORMS[name];
-  const words = SITE_PAGE_WORDS[name];
+  const words = SITE_TEXT_WORDS[name];
   return settingsHandler({
     auth: SITE_FORM,
     extract: (form) => {
@@ -180,7 +191,7 @@ const siteToggleHandler = (name: SiteTogglePageName): RequestRoute => {
   return settingsToggle({
     auth: SITE_FORM,
     field: toggle.field,
-    label: SITE_PAGE_WORDS[name].toggle,
+    label: SITE_TOGGLE_LABELS[name],
     redirectTo: page,
     save: settings.update[toggle.field],
   });
@@ -246,16 +257,34 @@ const handleSiteListingsPost = settingsHandler<{
   },
 });
 
-type SiteToggleForm = (typeof SITE_PAGE_FORMS)[SiteTogglePageName];
-type SitePageRoute = `POST ${SiteToggleForm["text" | "toggle"]["action"]}`;
+const postRouteEntries = <Name extends string>(
+  table: Record<Name, unknown>,
+  actionOf: (name: Name) => string,
+  handlerOf: (name: Name) => RequestRoute,
+): [string, RequestRoute][] =>
+  (Object.keys(table) as Name[]).map((name) => [
+    `POST ${actionOf(name)}`,
+    handlerOf(name),
+  ]);
+
+type SiteTextRoute =
+  `POST ${(typeof SITE_PAGE_FORMS)[SiteTextRoutePageName]["text"]["action"]}`;
+type SiteToggleRoute =
+  `POST ${(typeof SITE_PAGE_FORMS)[SiteTogglePageName]["toggle"]["action"]}`;
 
 /** The text and switch POST routes, generated from the Site page table. */
-const sitePageRoutes = Object.fromEntries(
-  (Object.keys(SITE_PAGE_WORDS) as SiteTogglePageName[]).flatMap((name) => [
-    [`POST ${SITE_PAGE_FORMS[name].text.action}`, siteTextHandler(name)],
-    [`POST ${SITE_PAGE_FORMS[name].toggle.action}`, siteToggleHandler(name)],
-  ]),
-) as { [Route in SitePageRoute]: RequestRoute };
+const sitePageRoutes = Object.fromEntries([
+  ...postRouteEntries(
+    SITE_TEXT_WORDS,
+    (name) => SITE_PAGE_FORMS[name].text.action,
+    siteTextHandler,
+  ),
+  ...postRouteEntries(
+    SITE_TOGGLE_LABELS,
+    (name) => SITE_PAGE_FORMS[name].toggle.action,
+    siteToggleHandler,
+  ),
+]) as Record<SiteTextRoute | SiteToggleRoute, RequestRoute>;
 
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to

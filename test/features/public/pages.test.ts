@@ -49,7 +49,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   });
 
   describe("the empty page", () => {
-    it("says there is nothing, under the site's name, with no way in", async () => {
+    it("says there is nothing, titled with the site's name, with no way in", async () => {
       // The login footer is a homepage-only affordance (#69), so /listings
       // never carries it.
       await enablePublicSite();
@@ -57,9 +57,9 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
       const html = await assertPublicHtml(
         "/listings",
         "No listings listed.",
-        "My Listings",
+        "<title>Listings - My Listings</title>",
       );
-      expectOmitsAll(html, ['href="/admin/login"']);
+      expectOmitsAll(html, ['href="/admin/login"', "<h1>My Listings</h1>"]);
     });
   });
 

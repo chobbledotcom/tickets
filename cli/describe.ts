@@ -59,6 +59,8 @@ const fieldDoc = (
     case "number":
     case "string":
       return { name, required, type: shape.kind };
+    case "whole_number":
+      return { name, required, type: "number" };
     case "picklist":
     case "unknown":
       return { name, required, type: "unknown" };

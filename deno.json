@@ -47,7 +47,7 @@
     "typecheck": "deno check --v8-flags=--max-old-space-size=8192 -q src test cli scripts && deno check -q --config=e2e-payments/deno.json e2e-payments/src",
     "typecheck:cost": "env -u LD_LIBRARY_PATH deno run --allow-read --allow-write --allow-env --allow-run=git,deno scripts/typecheck-cost.ts",
     "unread-fields": "deno run -A scripts/unread-fields.ts",
-    "cpd": "deno run -A scripts/cpd.ts --config cfg/jscpd.json && deno run -A scripts/cpd.ts --config cfg/jscpd.test.json && deno run -A scripts/cpd.ts --config cfg/jscpd.specs.json --focus-tree test/specs/support && deno run -A scripts/cpd.ts --config cfg/jscpd.helpers.json --focus-tree test/test-utils && deno run -A scripts/cpd.ts --config cfg/jscpd.support.json && deno run -A scripts/cpd.ts --config cfg/jscpd.css.json && deno run -A scripts/cpd.ts --config cfg/jscpd.renamed.json && deno task cpd:tla",
+    "cpd": "deno run -A scripts/cpd.ts --all",
     "cpd:renamed": "deno run -A scripts/cpd.ts --config cfg/jscpd.renamed.json",
     "cpd:specs": "deno run -A scripts/cpd.ts --config cfg/jscpd.specs.json --focus-tree test/specs/support",
     "cpd:tla": "deno run -A scripts/tla-cpd.ts",

@@ -21,12 +21,10 @@ import { listingAttributesHtml } from "./listing-attributes.ts";
 import { listingPriceHtml } from "./listing-price.ts";
 import {
   compareGroupsByName,
-  MarkdownProse,
   PackagesSection,
   type PublicNavProps,
-  publicPage,
+  publicIntroPage,
   renderListingImage,
-  titleWithSiteName,
 } from "./shared.tsx";
 
 /**
@@ -197,7 +195,6 @@ export const orderGalleryPage = (
   introText?: string | null,
   attributesByListing: ListingAttributesById = new Map(),
 ): string => {
-  const title = titleWithSiteName(t("nav.public.order"), websiteTitle);
   const cards = pipe(
     map(renderOrderCard(states, attributesByListing)),
     (rows) => rows.join(""),
@@ -206,53 +203,51 @@ export const orderGalleryPage = (
     rows.join(""),
   )(packages.toSorted((a, b) => compareGroupsByName(a.group, b.group)));
 
-  return publicPage(
-    title,
+  return publicIntroPage(
+    t("nav.public.order"),
     websiteTitle,
     nav,
+    introText,
   )(
-    <>
-      <MarkdownProse markdown={introText ?? ""} />
-      {listings.length === 0 && packages.length === 0 ? (
-        <p>
-          <em>{t("public.order.empty")}</em>
-        </p>
-      ) : (
-        <form
-          action="/order"
-          class="order-gallery"
-          data-order-gallery
-          method="get"
-        >
-          {states.anyNeedsDate && <Raw html={renderDateField()} />}
-          <input name={ORDER_FIELD} type="hidden" value="" />
-          {packages.length > 0 && (
-            <PackagesSection groups={packages.map((pkg) => pkg.group)}>
-              <fieldset class={`${CARD_GRID_CLASS} order-grid`}>
-                <legend class="visually-hidden">{t("public.packages")}</legend>
-                <Raw html={packageCards} />
-              </fieldset>
-            </PackagesSection>
-          )}
-          {listings.length > 0 && (
+    listings.length === 0 && packages.length === 0 ? (
+      <p>
+        <em>{t("public.order.empty")}</em>
+      </p>
+    ) : (
+      <form
+        action="/order"
+        class="order-gallery"
+        data-order-gallery
+        method="get"
+      >
+        {states.anyNeedsDate && <Raw html={renderDateField()} />}
+        <input name={ORDER_FIELD} type="hidden" value="" />
+        {packages.length > 0 && (
+          <PackagesSection groups={packages.map((pkg) => pkg.group)}>
             <fieldset class={`${CARD_GRID_CLASS} order-grid`}>
-              <legend class="visually-hidden">
-                {t("public.select_items_to_order")}
-              </legend>
-              <Raw html={cards} />
+              <legend class="visually-hidden">{t("public.packages")}</legend>
+              <Raw html={packageCards} />
             </fieldset>
-          )}
-          <button class="order-continue" type="submit">
-            {t("public.order.continue")}
-          </button>
-          <button class="order-cart" type="submit">
-            <OrderCartButtonBody
-              icon="shopping-cart"
-              label={t("public.order.view_order")}
-            />
-          </button>
-        </form>
-      )}
-    </>,
+          </PackagesSection>
+        )}
+        {listings.length > 0 && (
+          <fieldset class={`${CARD_GRID_CLASS} order-grid`}>
+            <legend class="visually-hidden">
+              {t("public.select_items_to_order")}
+            </legend>
+            <Raw html={cards} />
+          </fieldset>
+        )}
+        <button class="order-continue" type="submit">
+          {t("public.order.continue")}
+        </button>
+        <button class="order-cart" type="submit">
+          <OrderCartButtonBody
+            icon="shopping-cart"
+            label={t("public.order.view_order")}
+          />
+        </button>
+      </form>
+    ),
   );
 };

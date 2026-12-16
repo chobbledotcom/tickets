@@ -105,7 +105,9 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       });
       await expectFlashRedirect(
         "/admin/site/contact",
-        expect.stringContaining(`${MAX_TEXTAREA_LENGTH} characters or fewer`),
+        expect.stringContaining(
+          `Contact page text must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+        ),
         false,
       )(response);
     });

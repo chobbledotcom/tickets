@@ -21,7 +21,6 @@ import {
   ListingsPageWithoutCategoriesBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
-import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 
@@ -50,10 +49,6 @@ const CREATE_SITE_PAGE_BODY: CreateSitePageBody = exampleFields;
 
 const UPDATE_SITE_PAGE_BODY: UpdateSitePageBody = {
   hidden: true,
-};
-
-const SITE_PAGE_DELETE_BODY: DeleteBody = {
-  confirm_identifier: ADMIN_API_EXAMPLE_SITE_PAGE.name,
 };
 
 /** The content a fixed-page read or update answers with. The home, contact,
@@ -151,7 +146,6 @@ const fixedPageDoc =
 
 const CONTENT_PAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
   createBody: CREATE_SITE_PAGE_BODY,
-  deleteBody: SITE_PAGE_DELETE_BODY,
   desc: [
     "List all site pages with their parent page (owners and editors)",
     "Get a single site page by ID (owners and editors)",

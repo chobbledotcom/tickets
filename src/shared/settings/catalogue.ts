@@ -193,6 +193,7 @@ export const SETTING_CATALOGUE = [
   accessorSetting("encrypted", "homepageText", "homepage_text"),
   accessorSetting("encrypted", "contactPageText", "contact_page_text"),
   accessorSetting("encrypted", "listingsIntroText", "listings_intro_text"),
+  accessorSetting("encrypted", "newsIntroText", "news_intro_text"),
   accessorSetting("encrypted", "orderIntroText", "order_intro_text"),
   accessorSetting("encrypted", "reviewsIntroText", "reviews_intro_text"),
   accessorSetting("encrypted", "siteFooter", "site_footer"),

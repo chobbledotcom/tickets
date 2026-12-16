@@ -1,15 +1,26 @@
 import { join, relative, resolve } from "node:path";
 import { sumOf } from "#fp";
+import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import { collectTlaSources } from "#scripts/tla/files.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
+import { jscpdEnv } from "./jscpd/scans.ts";
 import {
   type PreparedSource,
   prepareSource,
   translateReport,
 } from "./tla-cpd/prepare.ts";
 
-export const checkTla = async (inputs: readonly string[]): Promise<number> => {
+export interface CheckTlaOptions {
+  readonly binaryPath?: string;
+  readonly output?: CheckOutput;
+}
+
+export const checkTla = async (
+  inputs: readonly string[],
+  options: CheckTlaOptions = {},
+): Promise<number> => {
+  const out = options.output ?? consoleOutput;
   const files = await collectTlaSources(inputs);
   const work = await makeScratchDir("tla-cpd-");
   try {
@@ -49,8 +60,10 @@ export const checkTla = async (inputs: readonly string[]): Promise<number> => {
         threshold: 0,
       }),
     );
-    const result = await new Deno.Command(await ensureJscpd(), {
+    const binary = options.binaryPath ?? (await ensureJscpd());
+    const result = await new Deno.Command(binary, {
       args: ["--config", config, preparedDirectory],
+      env: jscpdEnv(Deno.env.toObject()),
       stderr: "piped",
       stdout: "piped",
     }).output();
@@ -64,21 +77,21 @@ export const checkTla = async (inputs: readonly string[]): Promise<number> => {
       "jscpd-report.json",
     );
     await Deno.writeTextFile(publishedPath, JSON.stringify(report, null, 2));
-    console.log(`TLA CPD report: ${publishedPath}`);
+    out.log(`TLA CPD report: ${publishedPath}`);
     const duplicates = report.duplicates;
     if (!Array.isArray(duplicates))
       throw new Error("Missing translated clones");
     for (const clone of duplicates) {
       const { firstFile, secondFile } = clone;
-      console.error(
+      out.logError(
         `TLA clone: ${firstFile.name}:${firstFile.startLoc.line}:${firstFile.startLoc.column}-${firstFile.endLoc.line}:${firstFile.endLoc.column}`,
       );
-      console.error(
+      out.logError(
         `       and ${secondFile.name}:${secondFile.startLoc.line}:${secondFile.startLoc.column}-${secondFile.endLoc.line}:${secondFile.endLoc.column}`,
       );
     }
     if (duplicates.length > 0) {
-      console.error(
+      out.logError(
         "TLA duplication exceeds the non-negotiable 0% threshold. Extract a shared rule; do not rename, reorder, exclude sources or add ignore tags to hide duplication.",
       );
       return 1;
@@ -88,7 +101,7 @@ export const checkTla = async (inputs: readonly string[]): Promise<number> => {
         `jscpd failed (${result.code}): ${new TextDecoder().decode(result.stderr)}${new TextDecoder().decode(result.stdout)}`,
       );
     }
-    console.log(
+    out.log(
       `TLA CPD: ${files.length} sources, ${tokenCount} tokens, no clones`,
     );
     return 0;
