@@ -1,6 +1,7 @@
 // effects: pure
 /** The booking rows of an attendee: on one listing, and in one slot. */
 
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import type {
   BookingSlotColumns,
   BookingSlotValues,
@@ -31,18 +32,15 @@ export const inBookingSlot =
     equal(row.startAt, booking.start_at),
   ];
 
-/** The test that keeps a booking row only while its slot, end date, and
- *  quantity still match the snapshot the edit reviewed. */
+export type BookingRowPin = BookingSlotColumns &
+  Pick<StoredBooking, "id" | "end_at" | "quantity">;
+
+/** Updates and deletes must find the same row, slot, end date and quantity. */
 export const inBookingSnapshot =
-  (
-    attendeeId: number,
-    booking: BookingSlotColumns & {
-      readonly end_at: string | null;
-      readonly quantity: number;
-    },
-  ): BookingTest =>
+  (attendeeId: number, booking: BookingRowPin): BookingTest =>
   (row) => [
     ...inBookingSlot(attendeeId, booking)(row),
+    equal(row.id, booking.id),
     equal(row.endAt, booking.end_at),
     equal(row.quantity, booking.quantity),
   ];

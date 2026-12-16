@@ -4,10 +4,11 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import { WarehouseInspectResponseSchema } from "#shared/admin-api-stock.ts";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { READ_ONLY_ENV } from "#test/blackbox/settings.ts";
+import { followTo, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
 import {
   ALLOC_PATH,
   allocationConflict,
@@ -19,6 +20,7 @@ import {
   SUN,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { expectStockReplay } from "#test/blackbox/stock/allocations/replay.ts";
 import { moveItem, PATH } from "#test/blackbox/stock/items.ts";
 import { raced } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -371,17 +373,33 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
     expect((await room.current(heldBulk)).status).toBe("reserved");
 
     // Confirm valid bulk transfer via HTML -> bulk becomes available + allocation reserved.
-    const confirmed = await pressStock(
+    const transfer = () =>
+      pressStock(
+        room.app,
+        confirmPage,
+        t("stock.allocation.transfer_hold_confirm"),
+        { quantity: "2" },
+      );
+    await followTo(
       room.app,
-      confirmPage,
-      t("stock.allocation.transfer_hold_confirm"),
-      { quantity: "2" },
+      await transfer(),
+      `/admin/stock/items/${cables.id}`,
+      t("stock.allocation.success.transferred"),
     );
-    expect(confirmed.status).toBe(302);
     expect((await room.current(cables)).status).toBe("available");
-    expect(await room.list(`?stock_item_id=${cables.id}`)).toMatchObject([
-      { quantity: 2, status: "reserved" },
-    ]);
+    const transferred = await room.list(`?stock_item_id=${cables.id}`);
+    expect(transferred).toMatchObject([{ quantity: 2, status: "reserved" }]);
+    await room.move(
+      requireValue(transferred[0], "Expected the transferred hold"),
+      "cancel",
+    );
+    const released = await room.current(cables);
+    await expectStockReplay(
+      room,
+      transfer,
+      "This hold was transferred earlier. Current status on the order: Cancelled.",
+    );
+    expect(await room.current(cables)).toEqual(released);
 
     // Opening transfer on a missing item, non-held item, or missing booking is handled cleanly.
     expect(

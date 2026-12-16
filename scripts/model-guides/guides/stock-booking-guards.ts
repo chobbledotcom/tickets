@@ -27,7 +27,7 @@ export const stockBookingGuards: ModelGuide = {
     "Every booking, reviewed form, listing, line-replacement, delete, and merge guard returns the exact verdict, keeps orphanAllocs at zero, preserves newer quantity and end_at facts against stale writes, replays retries once, and repoints terminal allocations cleanly on merge.",
   limits: [
     "The trail observes one daily listing, one unit item, and two attendees across adjacent Friday, Saturday, and Sunday bookings.",
-    "Concurrent stale edits and stale forms are modelled by replaying a pre-read snapshot against the updated database state.",
+    "The observer runs each transaction in order. It checks the form decisions, not the HTML or the contact fields.",
   ],
   module: "StockBookingGuards",
   safety:
@@ -84,6 +84,26 @@ export const stockBookingGuards: ModelGuide = {
     {
       code: [
         {
+          path: "src/shared/db/attendees/booking-review.ts",
+          symbol: "reviewForDisplay",
+        },
+        {
+          path: "src/shared/db/attendees/booking-review.ts",
+          symbol: "bookingEditDecision",
+        },
+      ],
+      rules: ["GuardVerdict"],
+      title: "Keep the review through a name error and reject a replacement",
+      values: [
+        { name: "staleQty after the error", value: "1" },
+        { name: "a1Qty after correction", value: "2" },
+        { name: "sameRow, sameSlot after replacement", value: "FALSE, TRUE" },
+      ],
+      what: "Alice saw one tent. A colleague saved two. The error form must keep one as the comparison quantity. A name correction must preserve two. A new row at the same time must not accept an edit or removal of the old row.",
+    },
+    {
+      code: [
+        {
           path: "src/shared/db/attendees/atomic-update.ts",
           symbol: "buildAttendeeEditBatch",
         },
@@ -93,7 +113,7 @@ export const stockBookingGuards: ModelGuide = {
         },
         { path: "src/shared/db/attendees/delete.ts", symbol: "deleteAttendee" },
       ],
-      rules: ["GuardVerdict", "GuardExpected"],
+      rules: ["GuardExpected"],
       title:
         "Pin stale end_at and removals, replace lines cleanly, and repoint merges",
       what: "Once active stock clears, stretching duration to 2 days rejects stale quantity, date, and removal edits. Replacing Attendee 1's slot clears terminal rows with zero orphans, and merging after return repoints ownership onto Attendee 2.",
@@ -101,9 +121,8 @@ export const stockBookingGuards: ModelGuide = {
     {
       code: [{ path: producer, symbol: "stockBookingGuardsModel" }],
       rules: ["GuardStepPasses", "ApplyGuardCommand", "Next", "Safety"],
-      title:
-        "Verify every step inductively and reject all eight negative controls",
-      what: "The checker proves every transition inductively and confirms eight controls fail: dropping the quantity comparison, accepting a stale form, bypassing a listing shift, clobbering a moved end_at, bypassing an active delete, orphaning a merge allocation, allowing a hidden assignment while Warehouse is off, and starting from an invalid state.",
+      title: "Check each step from any safe state",
+      what: "The controls include a lost review on the error form and an edit of a replacement. Each must fail even if the slot still matches.",
     },
   ],
   title:

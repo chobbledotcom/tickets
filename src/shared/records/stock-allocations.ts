@@ -9,6 +9,7 @@ import type { ReturnLocationOverload } from "#shared/stock/allocations/return-ov
 import {
   type AllocateStockError,
   type BookingWindow,
+  type ReturnDestinationConflict,
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
 } from "#shared/stock/allocations/rules.ts";
@@ -24,15 +25,6 @@ const reviewedDatesLabel = (window: BookingWindow): string =>
   window === null
     ? t("stock.allocation.undated")
     : formatDateRangeLabel(window.startDay, window.endDay);
-
-/** @unread-fields external-output: serialized by wireStockAllocationConflict. */
-export type ReturnDestinationConflict = {
-  readonly code: "return_destination_changed";
-  readonly currentLocationId: number;
-  readonly currentLocationPath: string;
-  readonly expectedLocationId: number;
-  readonly sku: string;
-};
 
 /** Format a refusal message for an allocate or transition error. */
 export const formatAllocateError = (

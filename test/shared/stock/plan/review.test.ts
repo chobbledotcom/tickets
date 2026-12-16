@@ -30,6 +30,7 @@ import {
   JUNE_SAT,
   JUNE_SUN,
   juneDay,
+  stockAllocation,
   stockDemandItem,
   stockKitLink,
   stockPlanBooking,
@@ -269,6 +270,37 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
       error: "capacity_conflict",
       ok: false,
     });
+  });
+
+  it("counts a required accessory in the same pool once and preserves fixed credits", () => {
+    const kit = {
+      ...catalog(),
+      itemLinks: [],
+      items: [1, 2, 3].map((id) => stockDemandItem(id, { poolId: 10 })),
+      kitLinks: [stockKitLink(2, 1)],
+    };
+    const verify = (ids: number[], fixed: number[]) =>
+      verifyGroupPlan({
+        allocations: fixed.map((id) => ({
+          ...stockAllocation(1, id),
+          window: JUNE_SAT,
+        })),
+        bookings: [stockPlanBooking(1, 1)],
+        catalog: kit,
+        picks: ids.map((stockItemId) => ({
+          listingAttendeeId: 1,
+          quantity: 1,
+          stockItemId,
+        })),
+        today: THU,
+      });
+    expect(verify([1, 2], []).ok).toBe(true);
+    expect(verify([1], [2]).ok).toBe(true);
+    expect(verify([3, 1], [2])).toEqual({
+      error: "extra_or_mismatch_pick",
+      ok: false,
+    });
+    expect(verify([1, 2, 3], []).ok).toBe(false);
   });
 
   it("diffs added, removed, and changed review facts and intersects multi-day deficits", () => {

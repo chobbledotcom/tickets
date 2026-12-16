@@ -23,6 +23,7 @@ import {
   readForecast,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const THU = parseDateStringOrThrow("2026-12-17", "thu");
@@ -269,6 +270,37 @@ describeWithEnv("blackbox > stock cross-order planner", { db: true }, () => {
         freshGroup.result.kind === "suggested" ? freshGroup.result.picks : [],
       review: freshGroup.review,
     };
+    const approvals = async (id: number) =>
+      (await getAttendeeActivityLog(id)).filter((entry) =>
+        entry.message.startsWith("Approved warehouse plan"),
+      );
+    const onlyAlice = {
+      ...approveBody,
+      booking_ids: [alice.listingAttendeeId],
+      picks: approveBody.picks.filter(
+        (pick) => pick.listing_attendee_id === alice.listingAttendeeId,
+      ),
+    };
+    const invalidScope = async (changes: Partial<typeof approveBody>) =>
+      wireAnswer(
+        await room.api.post(APPROVE_API, { ...approveBody, ...changes }),
+        ApproveStockPlanConflictSchema,
+        409,
+      ).code;
+    expect(await invalidScope(onlyAlice)).toBe("invalid_plan");
+    expect(
+      await invalidScope({
+        ...onlyAlice,
+        review: {
+          ...approveBody.review!,
+          bookings: approveBody.review!.bookings.slice(0, 1),
+        },
+      }),
+    ).toBe("plan_changed");
+    const duplicate = [alice.listingAttendeeId, alice.listingAttendeeId];
+    expect(await invalidScope({ booking_ids: duplicate })).toBe("invalid_plan");
+    expect(await approvals(alice.attendeeId)).toEqual([]);
+    expect(await room.list()).toEqual([]);
     expect(
       wireAnswer(
         await room.api.post(APPROVE_API, {
@@ -320,6 +352,12 @@ describeWithEnv("blackbox > stock cross-order planner", { db: true }, () => {
       409,
     );
     expect(conflictReplay.code).toBe("idempotency_conflict");
+    expect(await invalidScope({ booking_ids: onlyAlice.booking_ids })).toBe(
+      "idempotency_conflict",
+    );
+    for (const { attendeeId } of [alice, bob]) {
+      expect(await approvals(attendeeId)).toHaveLength(1);
+    }
 
     // After approval, Forecast has no outstanding plan groups left.
     const afterFc = await readForecast(room.api, `?from=${SAT}&to=${SAT}`);

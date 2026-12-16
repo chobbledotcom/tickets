@@ -204,7 +204,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
     const cases = [
       ["allocationId=5&revision=2", "check_out", [first]],
       ["target=5:1", "check_out", [{ id: 5, revision: 1 }]],
-      ["target=5:2&target=6:1", "return", [first, { id: 6, revision: 1 }]],
+      ["target=5:2&target=6:1", "check_out", [first, { id: 6, revision: 1 }]],
     ] as const;
     for (const [fields, event, targets] of cases) {
       expect(read(`event=${event}&${fields}`)).toEqual({
@@ -233,7 +233,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
         (_, i) => `target=${i + 1}:1`,
       ).join("&"),
     ]) {
-      expect(read(`event=return&${fields}`)).toEqual({
+      expect(read(`event=check_out&${fields}`)).toEqual({
         error: "invalid_targets",
         ok: false,
       });

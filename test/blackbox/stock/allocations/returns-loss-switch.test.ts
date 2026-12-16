@@ -4,16 +4,25 @@ import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
 import { expectJson } from "#test/blackbox/api.ts";
+import type { App, Page } from "#test/blackbox/driver.ts";
 import { boxText, followTo } from "#test/blackbox/settings.ts";
 import {
+  deliveryRoom,
   hire,
   pressStock,
   SAT,
+  SHEET,
   SUN,
 } from "#test/blackbox/stock/allocations/helpers.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
+import {
+  addLocation,
+  addMovableShelf,
+  changeLocation,
+} from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { selectForm } from "#test-utils/test-browser/pressing.ts";
 
 const moveTo = (
   api: Awaited<ReturnType<typeof hire>>["api"],
@@ -30,6 +39,91 @@ describeWithEnv(
   "blackbox > stock returns, loss impact, and warehouse switch",
   { db: true },
   () => {
+    it("requires a new Return review after a shelf moves or its code changes", async () => {
+      using _clock = new FakeTime("2026-12-19T10:00:00.000Z");
+      const room = await deliveryRoom("Shelf hire", "Shelf van");
+      const { api, app, driver } = room;
+      const { bin, moveShelf } = await addMovableShelf(api);
+      const unit = await room.unit("SCREEN", { location_id: bin.id });
+      const job = await room.book("Screen hire", SAT);
+      await room.assign(job);
+      const out = await room.checkOut(job, unit);
+      const overview = `${LIST}/${unit.id}`;
+      const stock = `${job.path}/stock`;
+      const single = t("stock.allocation.event.return");
+      const bulk = t("stock.allocation.return_all", { count: 2 });
+      type Review = { client: App; label: string; page: Page; path: string };
+      const pages = (page: string, label: string) => {
+        const clients = [
+          [app, page],
+          [driver, SHEET],
+        ] as const;
+        return Promise.all(
+          clients.map(
+            async ([client, path]): Promise<Review> => ({
+              client,
+              label,
+              page: await client.get(path),
+              path,
+            }),
+          ),
+        );
+      };
+      const refuseStale = async (
+        forms: readonly Review[],
+        before: string,
+        after: string,
+      ) => {
+        for (const { client, label, page, path } of forms) {
+          expect(selectForm(page, label, []).form.textContent).toContain(
+            before,
+          );
+          const refused = await pressStock(client, page, label);
+          const review = await followTo(
+            client,
+            refused,
+            path,
+            t("stock.allocation.error.return_destination_changed_detail", {
+              path: after,
+              sku: unit.sku,
+            }),
+            "error",
+          );
+          expect(selectForm(review, label, []).form.textContent).toContain(
+            after,
+          );
+        }
+      };
+      const first = await pages(overview, single);
+      const moved = await moveShelf();
+      await refuseStale(first, bin.path, "WEST/S/B2");
+      expect(await room.list()).toEqual([out]);
+
+      const spare = await room.unit("STAND");
+      await room.checkOut(job, spare);
+      const bothOut = await room.list();
+      const second = await pages(stock, bulk);
+      expect(
+        (
+          await changeLocation(api, moved.id, {
+            code: "NEW",
+            revision: moved.revision,
+          })
+        ).status,
+      ).toBe(200);
+      await refuseStale(second, "WEST/S/B2", "WEST/NEW/B2");
+      expect(await room.list()).toEqual(bothOut);
+      expect(await room.current(unit)).toMatchObject({
+        location_id: bin.id,
+        status: "checked_out",
+      });
+      await pressStock(driver, await driver.get(SHEET), bulk);
+      expect((await room.list()).map(({ status }) => status)).toEqual([
+        "returned",
+        "returned",
+      ]);
+    });
+
     it("separates bin on-hand, future picker availability, and edit total; reviews destination bin and flags return overloads", async () => {
       using _clock = new FakeTime("2026-12-16T10:00:00.000Z");
       const room = await hire("Cable Hire");

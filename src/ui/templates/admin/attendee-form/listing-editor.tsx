@@ -1,8 +1,14 @@
+import {
+  bookingSnapshot,
+  reviewForDisplay,
+} from "#db/attendees/booking-review.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   LINE_EXPECTED_END_PREFIX,
+  LINE_EXPECTED_ID_PREFIX,
   LINE_EXPECTED_QTY_PREFIX,
+  LINE_EXPECTED_START_PREFIX,
   LINE_KEY_PREFIX,
   LINE_LISTING_PREFIX,
   LINE_PACKAGE_PREFIX,
@@ -17,6 +23,7 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -116,6 +123,12 @@ const listingDatesCell = listingCell((listing) => (
 
 const listingQuantityCell = listingCell((listing, line, _data, index) => {
   const paymentLocked = isPaymentLockedLine(line);
+  const review = reviewForDisplay(
+    line.reviewed ?? null,
+    line.existingBooking === null
+      ? null
+      : bookingSnapshot(line.existingBooking),
+  );
   return (
     <>
       <input
@@ -151,20 +164,14 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
         type="hidden"
         value={line.key}
       />
-      {line.existingBooking !== null ? (
-        <>
-          <input
-            name={`${LINE_EXPECTED_QTY_PREFIX}${index}`}
-            type="hidden"
-            value={String(line.existingBooking.quantity)}
-          />
-          <input
-            name={`${LINE_EXPECTED_END_PREFIX}${index}`}
-            type="hidden"
-            value={line.existingBooking.end_at ?? ""}
-          />
-        </>
-      ) : null}
+      {review === null
+        ? null
+        : hiddenInputs([
+            [`${LINE_EXPECTED_ID_PREFIX}${index}`, String(review.id)],
+            [`${LINE_EXPECTED_START_PREFIX}${index}`, review.startAt ?? ""],
+            [`${LINE_EXPECTED_QTY_PREFIX}${index}`, String(review.quantity)],
+            [`${LINE_EXPECTED_END_PREFIX}${index}`, review.endAt ?? ""],
+          ])}
       {line.packageGroupId > 0 ? (
         <input
           name={`${LINE_PACKAGE_PREFIX}${index}`}

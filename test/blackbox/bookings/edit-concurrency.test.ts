@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
+import { selectedValue } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
 import { SAT, SUN } from "#test/blackbox/stock/allocations/helpers.ts";
@@ -43,6 +44,44 @@ const submitEdits = (
   });
 
 describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
+  it("keeps the original review through a name error, for both a no-op and a deliberate change", async () => {
+    const { api, app } = await openBareApiShop();
+    const listing = await addListing(api, {
+      max_attendees: 10,
+      max_quantity: 5,
+      name: "Art Class",
+    });
+    const id = await addBooking(api, listing, { name: "Bob", quantity: 1 });
+    const path = `/admin/attendees/${id}`;
+    const edit = () => app.get(`${path}/edit`);
+    const old = await edit();
+    expect(
+      (await submitEdits(app, await edit(), path, [[listing.id, "2"]])).status,
+    ).toBe(302);
+
+    const refused = await app.submitPage(old, path, { name: "   " });
+    expect(refused.html).toContain(t("error.name_required"));
+    expect(qtyOf(refused.html, listing.id)).toBe("1");
+    expect(
+      (await app.submitPage(refused, path, { name: "Robert" })).status,
+    ).toBe(302);
+    const saved = await edit();
+    expect(boxText(saved.html, "name")).toBe("Robert");
+    expect(qtyOf(saved.html, listing.id)).toBe("2");
+
+    const proposal = await submitEdits(app, old, path, [[listing.id, "3"]], {
+      name: " ",
+    });
+    expect(proposal.html).toContain(t("error.name_required"));
+    const conflict = await app.submitPage(proposal, path, { name: "Bobby" });
+    expect(conflict.status).toBe(409);
+    expect(conflict.html).toContain(
+      t("attendee_form.line_changed_quantity", { current: 2, reviewed: 1 }),
+    );
+    expect(qtyOf(conflict.html, listing.id)).toBe("3");
+    expect(qtyOf((await edit()).html, listing.id)).toBe("2");
+  });
+
   it("protects concurrent quantity edits, no-ops, and removals with Warehouse off", async () => {
     const { api, app } = await openBareApiShop();
     const listingA = await addListing(api, {
@@ -126,17 +165,20 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
   });
 
   it("reconciles concurrent daily date shifts, additions, and removals", async () => {
+    const dailyFields = {
+      bookable_days: VALID_DAY_NAMES,
+      customisable_days: true,
+      day_prices: { 1: 0, 2: 0, 3: 0 },
+      duration_days: 3,
+      listing_type: "daily",
+      max_attendees: 20,
+      max_quantity: 10,
+      maximum_days_after: 365,
+      minimum_days_before: 0,
+    };
     const { api, app } = await openBareApiShop();
     const makeDaily = (name: string) =>
-      addListing(api, {
-        bookable_days: VALID_DAY_NAMES,
-        listing_type: "daily",
-        max_attendees: 20,
-        max_quantity: 10,
-        maximum_days_after: 365,
-        minimum_days_before: 0,
-        name,
-      });
+      addListing(api, { ...dailyFields, name });
     const d1 = await makeDaily("Daily Rig 1");
     const d2 = await makeDaily("Daily Rig 2");
     const s1 = await addListing(api, {
@@ -165,12 +207,52 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
         })
       ).status,
     ).toBe(302);
+    const original = await app.get(editUrl);
     for (const qty of ["0", "1"]) {
       const page = await app.get(editUrl);
       expect(
         (await submitEdits(app, page, orderPath, [[s1.id, qty]])).status,
       ).toBe(302);
     }
+    const pending = await submitEdits(
+      app,
+      original,
+      orderPath,
+      [[s1.id, "3"]],
+      { name: "   " },
+    );
+    expect(pending.html).toContain(t("error.name_required"));
+    const retried = await app.submitPage(pending, orderPath, { name: "Retry" });
+    expect(retried.status).toBe(409);
+    expect(retried.html).toContain(
+      t("attendee_form.line_replaced", { current: 1 }),
+    );
+    for (const quantity of ["0", "3"]) {
+      const conflict = await submitEdits(app, original, orderPath, [
+        [s1.id, quantity],
+      ]);
+      expect(conflict.status).toBe(409);
+      expect(conflict.html).toContain(
+        t("attendee_form.line_replaced", { current: 1 }),
+      );
+      expect(qtyOf(conflict.html, s1.id)).toBe(quantity);
+      expect(qtyOf((await app.get(editUrl)).html, s1.id)).toBe("1");
+    }
+    const incomplete = await app.submitPage(original, orderPath, {
+      [`lineExpectedId${editLineIndexFor(original.html, s1.id)}`]: null,
+    });
+    expect(incomplete.status).toBe(409);
+    const missingSlot = await app.submitPage(original, orderPath, {
+      [`lineKey${editLineIndexFor(original.html, s1.id)}`]: null,
+    });
+    expect(missingSlot.status).toBe(409);
+    expect(
+      (
+        await app.submitPage(original, orderPath, {
+          name: "Same line untouched",
+        })
+      ).status,
+    ).toBe(302);
 
     // Concurrent unseen addition: Staff 1 adds D2 while Staff 2 edits S1 -> both survive.
     const add1 = await app.get(editUrl);
@@ -208,12 +290,20 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(rmConflict.html).toContain(
       t("attendee_form.line_removed_elsewhere"),
     );
+    expect(
+      (await app.submitPage(rm2, orderPath, { name: "After removal" })).status,
+    ).toBe(302);
+    expect(qtyOf((await app.get(editUrl)).html, s2.id)).toBe("0");
 
-    // Concurrent duration extension (same start_at, changed end_at) + clean S1/S2 edits.
+    // Both tabs change the same standard line. Only the first extends the hire.
     const dur1 = await app.get(editUrl);
     const dur2 = await app.get(editUrl);
     expect(
-      (await app.submitPage(dur1, orderPath, { dayCount: "2" })).status,
+      (
+        await submitEdits(app, dur1, orderPath, [[s1.id, "3"]], {
+          dayCount: "2",
+        })
+      ).status,
     ).toBe(302);
     const durConflict = await submitEdits(app, dur2, orderPath, [
       [d1.id, "3"],
@@ -224,6 +314,21 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(qtyOf(durConflict.html, d1.id)).toBe("3");
     expect(qtyOf(durConflict.html, s1.id)).toBe("4");
     expect(qtyOf(durConflict.html, s2.id)).toBe("1");
+    const unrelated = await submitEdits(app, dur2, orderPath, [[s1.id, "5"]]);
+    expect(unrelated.status).toBe(409);
+    expect(selectedValue(unrelated, "dayCount")).toBe("2");
+    expect((await app.submitPage(unrelated, orderPath, {})).status).toBe(302);
+    const resolved = await app.get(editUrl);
+    expect(qtyOf(resolved.html, s1.id)).toBe("5");
+    expect(selectedValue(resolved, "dayCount")).toBe("2");
+
+    const dateConflict = await app.submitPage(dur2, orderPath, {
+      dayCount: "3",
+    });
+    expect(dateConflict.status).toBe(409);
+    expect(selectedValue(dateConflict, "dayCount")).toBe("3");
+    expect(qtyOf(dateConflict.html, s1.id)).toBe("5");
+    expect(selectedValue(await app.get(editUrl), "dayCount")).toBe("2");
 
     // Concurrent startDate shift (SAT -> SUN changes keys): datesShifted refreshes range.
     const mv1 = await app.get(editUrl);

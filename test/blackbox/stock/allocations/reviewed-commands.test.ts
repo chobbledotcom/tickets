@@ -4,13 +4,14 @@ import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { addListing, type SeededListing } from "#test/blackbox/seed.ts";
-import { activityLog, boxText, boxTicked } from "#test/blackbox/settings.ts";
+import { boxText, boxTicked, followTo } from "#test/blackbox/settings.ts";
 import {
   hire,
   pressStock,
   SAT,
   SUN,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { expectStockReplay } from "#test/blackbox/stock/allocations/replay.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -181,26 +182,28 @@ describeWithEnv(
       const reserve = t("stock.allocation.reserve_action");
 
       const tab = await app.get(`${alice.path}/stock`);
-      const first = await pressStock(app, tab, reserve, {
-        quantity: "2",
-        stockItemId: String(cables.id),
-      });
-      expect(first.status).toBe(302);
-
-      // Re-submitting the exact same form (lost response retry) assigns exactly 2 once
-      // and writes no second activity log entry.
-      const logAfterFirst =
-        (await activityLog(app)).split("CBL-DUP").length - 1;
-      const second = await pressStock(app, tab, reserve, {
-        quantity: "2",
-        stockItemId: String(cables.id),
-      });
-      expect(second.status).toBe(302);
+      const submit = () =>
+        pressStock(app, tab, reserve, {
+          quantity: "2",
+          stockItemId: String(cables.id),
+        });
+      await followTo(
+        app,
+        await submit(),
+        `${alice.path}/stock`,
+        t("stock.allocation.success.reserved"),
+      );
+      await expectStockReplay(
+        room,
+        submit,
+        "This reservation was made earlier. Current status: Reserved.",
+      );
       const aliceAllocs = await room.list(`?attendee_id=${alice.attendeeId}`);
       expect(aliceAllocs).toHaveLength(1);
       expect(aliceAllocs[0]?.quantity).toBe(2);
-      expect((await activityLog(app)).split("CBL-DUP").length - 1).toBe(
-        logAfterFirst,
+      const original = requireValue(
+        aliceAllocs[0],
+        "Expected the first reservation",
       );
 
       // Same key with a different quantity or item is refused as an idempotency conflict.
@@ -243,6 +246,12 @@ describeWithEnv(
       expect(await room.list(`?attendee_id=${alice.attendeeId}`)).toHaveLength(
         2,
       );
+      await room.move(original, "cancel");
+      await expectStockReplay(
+        room,
+        submit,
+        "This reservation was made earlier. Current status: Cancelled.",
+      );
 
       // After form validity expires (>1h), submitting an old form is refused.
       const expiringTab = await app.get(`${alice.path}/stock`);
@@ -253,6 +262,35 @@ describeWithEnv(
       });
       expect(expired.status).toBe(403);
       expect(await room.list(`?stock_item_id=${spare.id}`)).toEqual([]);
+    });
+
+    it("reports a returned item separately from its checked-out accessory on retry", async () => {
+      using _time = new FakeTime("2026-12-19T10:00:00Z");
+      const room = await hire("Camera hire");
+      const camera = await room.unit("CAMERA");
+      const lens = await room.unit("LENS", { item_kind: "accessory" });
+      await room.requireAccessory(camera, lens);
+      const order = await room.book("Rowan", SAT);
+      const path = `${order.path}/stock`;
+      const tab = await room.app.get(path);
+      const checkOut = () =>
+        pressStock(room.app, tab, t("stock.allocation.checkout_now_action"), {
+          includeKit: "1",
+          stockItemId: String(camera.id),
+        });
+      await followTo(
+        room.app,
+        await checkOut(),
+        path,
+        t("stock.allocation.success.checked_out"),
+      );
+      const [loan] = await room.list(`?stock_item_id=${camera.id}`);
+      await room.move(requireValue(loan, "Expected the camera loan"), "return");
+      await expectStockReplay(
+        room,
+        checkOut,
+        "This item was checked out earlier. Current status: Returned. Accessory assignments: Checked out (1).",
+      );
     });
   },
 );

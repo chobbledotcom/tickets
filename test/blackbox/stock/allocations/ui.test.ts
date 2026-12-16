@@ -211,7 +211,13 @@ describeWithEnv(
         const denied = await driver.submitPage(
           out,
           action,
-          batchTransitionFields(event, [row], { date: day }),
+          batchTransitionFields(event, [row], {
+            date: day,
+            targetLocation:
+              event === "return"
+                ? JSON.stringify([row.id, room.bin.id, room.bin.path])
+                : null,
+          }),
         );
         expect((await followed(driver, denied)).html).toContain(
           t(`deliveries.${message}`),
@@ -288,6 +294,8 @@ describeWithEnv(
         allocationId: String(checked.id),
         date,
         event: "return",
+        expectedLocationId: String(room.bin.id),
+        expectedLocationPath: room.bin.path,
         revision: String(checked.revision),
       });
       expect((await followed(dropoffDriver, wrongReturn)).html).toContain(

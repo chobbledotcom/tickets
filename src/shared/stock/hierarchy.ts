@@ -52,6 +52,16 @@ export type Placement = {
 
 const SEPARATOR = "/";
 
+/** A change to a parent can change the full path without a new bin ID. */
+export const destinationChanged = (
+  expectedId: number,
+  expectedPath: string | undefined,
+  currentId: number,
+  currentPath: string,
+): boolean =>
+  expectedId !== currentId ||
+  (expectedPath !== undefined && expectedPath !== currentPath);
+
 /** A typed path as the tree keeps it. */
 export const locationPathKey = (text: string): string =>
   text.split(SEPARATOR).map(stockKeyText).join(SEPARATOR);

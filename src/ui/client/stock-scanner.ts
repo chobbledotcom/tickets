@@ -135,6 +135,12 @@ const wireDelegatedActions = (
             path: moved.current_location_path,
           });
           if (moved.item.location_id === loc.id) {
+            if (loc.path !== updated.location_path) {
+              // single-assignment-ignore: refresh the audit bin after a parent move
+              ctx.state.auditLocation = { ...loc, path: updated.location_path };
+              // single-assignment-ignore: display the current audit bin
+              ctx.auditTargetEl.textContent = updated.location_path;
+            }
             // single-assignment-ignore: reconcile audit expected list after explicit move
             ctx.state.auditExpected = upsertById(
               ctx.state.auditExpected,

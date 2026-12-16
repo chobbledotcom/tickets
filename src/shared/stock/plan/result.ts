@@ -18,8 +18,8 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
-  StockQuantitySchema,
   type TrackingMode,
   TrackingModeSchema,
 } from "#shared/stock/primitives.ts";
@@ -111,7 +111,7 @@ export const PlanReviewSnapshotSchema = v.strictObject({
     v.strictObject({
       id: PositiveWholeNumber,
       pool_id: v.nullable(PositiveWholeNumber),
-      quantity: StockQuantitySchema,
+      quantity: NonNegativeWholeNumber,
       revision: RevisionSchema,
       status: StockItemStatusSchema,
       tracking_mode: TrackingModeSchema,

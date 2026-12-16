@@ -1,17 +1,14 @@
-/**
- * Pure production-function observer for `verification/StockSupplyConservation.tla`.
- * Runs `computeStockForecast`, `bookingRequirementsOf`, `creditBookingAllocations`,
- * `checkNewAllocationForItem`, and `locationCapacities` across twelve warehouse
- * scenarios and emits TLA+ facts plus five regression negative controls.
- */
+/** Pure warehouse projections and approval decisions for the supply model. */
 
 import { pick } from "@std/collections/pick";
 import { byId, requiredMapValue, sumOf } from "#fp";
 import {
   modelDataFor,
   type TlaFact,
-  tlaFactModuleFor,
+  tlaModule,
+  tlaRecords,
 } from "#scripts/verify-models/data.ts";
+import { approvalTable } from "#scripts/verify-models/stock/approval.ts";
 import {
   BULK_UNIT_WEIGHT_G,
   type ForecastAllocation,
@@ -406,16 +403,19 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
   };
 };
 
-/** Production facts for all twelve scenarios, in scenario order. */
+/** Keep the declared scenario order for the controls. */
 const SUPPLY_FACTS: readonly SupplyFact[] =
   SUPPLY_SCENARIOS.map(observeScenario);
 
-const moduleFor = tlaFactModuleFor(
-  "StockSupplyConservationData",
-  "SupplyFacts",
-  supplyFields,
-  () => [`BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`],
-);
+const moduleFor = (
+  facts: readonly SupplyFact[],
+  fault?: "partial" | "surplus",
+) =>
+  tlaModule("StockSupplyConservationData", [
+    `BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`,
+    tlaRecords("SupplyFacts", supplyFields, facts),
+    approvalTable(fault),
+  ]);
 
 const supplyControl = (name: string, patch: Partial<SupplyFact>) =>
   modelDataFor(() => {
@@ -429,6 +429,13 @@ const supplyControl = (name: string, patch: Partial<SupplyFact>) =>
 
 export const stockSupplyConservationModelData = modelDataFor(() =>
   moduleFor(SUPPLY_FACTS),
+);
+
+export const acceptPartialGroup = modelDataFor(() =>
+  moduleFor(SUPPLY_FACTS, "partial"),
+);
+export const acceptSurplusUnit = modelDataFor(() =>
+  moduleFor(SUPPLY_FACTS, "surplus"),
 );
 
 /** Control 1 (P1.1): double-count a pool member across direct and pool rows. */

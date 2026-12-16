@@ -1,4 +1,5 @@
 // effects: pure
+import { BookingReviewSchema } from "#db/attendees/booking-review.ts";
 import { mapNotNullish, uniqueBy } from "#fp";
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -6,6 +7,7 @@ import {
   parseNonNegativeInt,
   parsePositiveInt,
 } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** Per-line hidden field carrying the line's listing id: `lineListing<i>`.
@@ -18,6 +20,8 @@ export const QTY_PREFIX = "qty";
 export const NO_QUANTITY_PREFIX = "noqty";
 /** Per-line hidden field carrying an existing booking row's stable key. */
 export const LINE_KEY_PREFIX = "lineKey";
+export const LINE_EXPECTED_ID_PREFIX = "lineExpectedId";
+export const LINE_EXPECTED_START_PREFIX = "lineExpectedStart";
 /** Per-line hidden field carrying the reviewed quantity of an existing row. */
 export const LINE_EXPECTED_QTY_PREFIX = "lineExpectedQty";
 /** Per-line hidden field carrying the reviewed end timestamp of an existing row. */
@@ -78,9 +82,26 @@ const submittedLines = (form: FormParams): SubmittedLine[] => {
   )(uniqueBy((entry: { index: number; raw: string }) => entry.index)(indexed));
 };
 
+const submittedReview = (
+  form: FormParams,
+  indexes: ReadonlySet<string>,
+  index: number,
+  key: string,
+) => {
+  if (key === "") return indexes.has(String(index)) ? null : undefined;
+  if (indexes.size === 0) return;
+  return parseOrNull(BookingReviewSchema, {
+    endAt: form.get(`${LINE_EXPECTED_END_PREFIX}${index}`),
+    id: form.get(`${LINE_EXPECTED_ID_PREFIX}${index}`),
+    quantity: form.get(`${LINE_EXPECTED_QTY_PREFIX}${index}`),
+    startAt: form.get(`${LINE_EXPECTED_START_PREFIX}${index}`),
+  });
+};
+
 /** Resolve one submitted line and read the rest of its indexed fields. */
 const parseLine = (
   form: FormParams,
+  reviewIndexes: ReadonlySet<string>,
   { index, listingId }: SubmittedLine,
   resolve: LineResolver,
   packagesByListingId: PackagePricesByListingId,
@@ -95,17 +116,6 @@ const parseLine = (
       listingId,
       packagesByListingId,
     );
-  const expectedQty = parseNonNegativeInt(
-    form.getString(`${LINE_EXPECTED_QTY_PREFIX}${index}`),
-  );
-  const expectedEndField = `${LINE_EXPECTED_END_PREFIX}${index}`;
-  const reviewed =
-    key !== "" && expectedQty !== null
-      ? {
-          endAt: form.getString(expectedEndField) || null,
-          quantity: expectedQty,
-        }
-      : null;
   return {
     error: null,
     key,
@@ -121,7 +131,7 @@ const parseLine = (
     quantity: noQuantity
       ? 0
       : parseNonNegativeInt(form.getString(`${QTY_PREFIX}${index}`)),
-    reviewed,
+    reviewed: submittedReview(form, reviewIndexes, index, key),
     ...resolved,
   };
 };
@@ -133,7 +143,14 @@ export const parseLines = (
   form: FormParams,
   resolve: LineResolver,
   packagesByListingId: PackagePricesByListingId,
-): AttendeeFormLine[] =>
-  submittedLines(form).map((line) =>
-    parseLine(form, line, resolve, packagesByListingId),
+): AttendeeFormLine[] => {
+  // A direct post has no review fields. Never downgrade a partial review.
+  const reviewIndexes = new Set(
+    mapNotNullish(
+      (name: string) => /^lineExpected[A-Za-z]+(\d+)$/.exec(name)?.[1],
+    )(form.keys()),
   );
+  return submittedLines(form).map((line) =>
+    parseLine(form, reviewIndexes, line, resolve, packagesByListingId),
+  );
+};

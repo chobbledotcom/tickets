@@ -12,26 +12,32 @@
 \* their stored receipt even after a later move changes live location.
 EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 
-\* stockAllocationsModel in scripts/verify-models/stock-allocations.ts supplies
+\* stockAllocationsModel in scripts/verify-models/stock/allocations.ts supplies
 \* AllocFacts. It runs allocateStockToBooking, commitReviewedStockAssignment,
 \* transitionStockAllocations, transitionStockItem, and moveStockItem against a
 \* real database with one unit item (linked to one missing required accessory),
-\* one bulk item of quantity two, three locations (home, b2, b3), and three
+\* one bulk item of quantity two, bins B2 and B3, and three
 \* dated order slots: slot 1 (Saturday, tracking two distinct bulk claim IDs),
 \* slot 2 (Saturday to Sunday), and slot 3 (Sunday).
-\* Observed: the outcome and the stored item, location, replay-key, move-receipt,
-\* and slot states before and after each command. The expected result below uses
-\* no production guard.
-\* Assumed: each transaction finishes before the next command starts.
+\* stockLocationWrites moves SHELF from SITE to DEPOT. Bin B2 keeps its ID.
+\* Observed: the stored bin path, stock movement count for the unit, receipt,
+\* allocation rows and item states on both sides of each command. moveStockItem
+\* returns the original receipt and live path. stockCommandOutcome gives the
+\* reservation result after cancellation. No production guard sets the laws.
+\* Assumed: each transaction finishes before the next command starts. The pure
+\* plan report takes the cancelled Saturday row and live Sunday row as one
+\* plan. It checks the report, not plan membership or the approval transaction.
 \* The model covers one unit item, one missing required accessory, one bulk
 \* item, quantity one per allocation, two bulk claims on slot 1, competing
-\* terminal events on a lost claim ID, one ordinary replay key, one transfer
-\* replay key on slot 1, one keyed scanner move across three bins, and three
-\* fixed date slots. It does not check HTTP responses, database locks, or
+\* terminal events on a lost claim ID, a reviewed reservation, an ordinary
+\* key and a transfer key on slot 1, one keyed scanner move and three fixed
+\* date slots. It does not check page text, HTTP responses, database locks, or
 \* eventual progress.
 VARIABLES
-  \* Stored snapshot of unit/bulk status, unit loc, bulk qty, active claims, and replay keys.
-  \* @typeAlias: allocState = { us: Str, ul: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str, mr: Str };
+  \* ul is the current bin ID. path is B2's live path. mr identifies the
+  \* stored receipt. reviewed is the reviewed reservation's current status.
+  \* movements counts all history rows for the unit, not just keyed moves.
+  \* @typeAlias: allocState = { us: Str, ul: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str, mr: Str, path: Str, reviewed: Str, movements: Int };
   \* @type: $allocState;
   state,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -44,7 +50,8 @@ BulkStatuses == {"available", "reserved", "maintenance"}
 SlotStates == {"none", "reserved", "checked_out"}
 KeyInitStates == {"none", "reserved"}
 TransferKeyStates == {"none", "transferred"}
-MoveReceipts == {"none", "b2_m0_p0_snot_movable"}
+MoveReceipts == {"none", "b2_SITE/SHELF/B2_m0_p0_snot_movable"}
+BinPaths == {"SITE/SHELF/B2", "DEPOT/SHELF/B2"}
 Slots == {1, 2, 3}
 Items == {1, 2}
 
@@ -52,23 +59,27 @@ StateSpace ==
   [us : UnitStatuses, ul : UnitLocs, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
    bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b1b : SlotStates,
    b2 : SlotStates, b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates,
-   mr : MoveReceipts]
+   mr : MoveReceipts, path : BinPaths, reviewed : {"none", "reserved", "cancelled"},
+   movements : 1..32]
 
-\* @type: (Str, Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str, Str) => $allocState;
-Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mr) ==
+\* @type: (Str, Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str, Str, Str, Str, Int) => $allocState;
+Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mr, path, reviewed, movements) ==
   [us |-> us, ul |-> ul, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
-   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti, mr |-> mr]
+   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti, mr |-> mr,
+   path |-> path, reviewed |-> reviewed, movements |-> movements]
 
 \* @type: ($allocFactsFact) => $allocState;
 Before(f) == Snapshot(f.beforeUnitStatus, f.beforeUnitLoc, f.beforeU1, f.beforeU2,
                       f.beforeU3, f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1,
                       f.beforeB1b, f.beforeB2, f.beforeB3, f.beforeKeyInit,
-                      f.beforeTransferKey, f.beforeMoveReceipt)
+                      f.beforeTransferKey, f.beforeMoveReceipt, f.beforeBinPath,
+                      f.beforeReviewed, f.beforeUnitMovements)
 \* @type: ($allocFactsFact) => $allocState;
 After(f) == Snapshot(f.afterUnitStatus, f.afterUnitLoc, f.afterU1, f.afterU2,
                      f.afterU3, f.afterBulkStatus, f.afterBulkQty, f.afterB1,
                      f.afterB1b, f.afterB2, f.afterB3, f.afterKeyInit,
-                     f.afterTransferKey, f.afterMoveReceipt)
+                     f.afterTransferKey, f.afterMoveReceipt, f.afterBinPath,
+                     f.afterReviewed, f.afterUnitMovements)
 
 \* @type: (Str) => Bool;
 IsActive(st) == st /= "none"
@@ -165,11 +176,14 @@ CommandInScope(f) ==
     [] f.action \in {"startMaint", "finishMaint", "manualReserve", "manualRelease"} ->
          f.item \in Items /\ f.slot = 0
     [] f.action \in {"manualCheckout", "manualCheckIn", "moveKey", "moveLater",
-                     "replayMove", "replayMoveConflict"} ->
+                     "moveShelf", "planReplayReport", "replayMove", "replayMoveConflict"} ->
          f.item = 1 /\ f.slot = 0
     [] f.action \in {"reserveKey", "replayReserved", "replayCheckedOut",
+                     "reserveReviewed", "replayReviewed",
                      "transferHoldFailKit", "transferHoldKey", "replayTransfer"} ->
          f.item = 1 /\ f.slot = 1
+    [] f.action = "returnReviewed" ->
+         f.item = 1 /\ f.slot = 1 /\ f.expectedPath \in BinPaths
     [] f.action \in {"staleMarkLost", "returnAfterLost"} ->
          f.item = 2 /\ f.slot = 1
     [] OTHER -> FALSE
@@ -202,7 +216,7 @@ UnitCheckoutVerdict(s, onReady) ==
 
 \* @type: (Str, Str) => Str;
 TerminalVerdict(cur, action) ==
-  CASE action \in {"returnAlloc", "markLost"} ->
+  CASE action \in {"returnAlloc", "returnReviewed", "markLost"} ->
          IF cur = "checked_out" THEN "written" ELSE "refused"
     [] action = "cancelAlloc" ->
          IF cur = "reserved" THEN "written" ELSE "refused"
@@ -261,15 +275,33 @@ MaintVerdict(status, outCount, action) ==
 UnitMoveVerdict(s) ==
   IF s.us \notin {"available", "reserved"} THEN "not_movable" ELSE "written"
 
+\* The receipt must retain the old path and skipped peg. The live path
+\* must follow the shelf even before staff move the tent to another bin.
+\* @type: ($allocState) => Str;
+MoveReplayVerdict(s) ==
+  IF s.mr = "none" THEN "not_movable"
+  ELSE IF s.ul = "b2" /\ s.path = "DEPOT/SHELF/B2"
+       THEN "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_DEPOT/SHELF/B2"
+       ELSE "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE/B3"
+
 \* @type: ($allocState, $allocFactsFact) => Str;
 UnitVerdict(s, f) ==
   LET cur == UnitSlot(s, f.slot)
-  IN CASE f.action \in {"reserve", "reserveKey"} ->
+  IN CASE f.action \in {"reserve", "reserveKey", "reserveReviewed"} ->
             IF f.action = "reserveKey" /\ s.ki /= "none" THEN "idempotency_conflict"
             ELSE IF UnitManualHold(s) THEN "manual_hold"
             ELSE IF s.us \notin {"available", "reserved", "checked_out"} THEN "item_unavailable"
             ELSE UnitOverlapVerdict(s, f.slot, FALSE)
        [] f.action = "replayReserved" -> ReplayVerdict(s, "reserved")
+       [] f.action = "replayReviewed" ->
+            IF s.reviewed = "cancelled" THEN "replayed_reserved_cancelled"
+            ELSE "replayed_reserved_reserved"
+       [] f.action = "planReplayReport" ->
+            IF s.reviewed = "cancelled" /\ s.u3 = "reserved"
+            THEN "replayed_plan_cancelled:1,reserved:1" ELSE "refused"
+       [] f.action = "returnReviewed" ->
+            IF s.ul /= "b2" \/ s.path /= f.expectedPath THEN "return_destination_changed"
+            ELSE TerminalVerdict(cur, f.action)
        [] f.action = "replayCheckedOut" -> ReplayVerdict(s, "checked_out")
        [] f.action = "checkoutNow" ->
             IF UnitManualHold(s) THEN "manual_hold"
@@ -295,9 +327,8 @@ UnitVerdict(s, f) ==
             IF s.mr /= "none" THEN "idempotency_conflict"
             ELSE UnitMoveVerdict(s)
        [] f.action = "moveLater" -> UnitMoveVerdict(s)
-       [] f.action = "replayMove" ->
-            IF s.mr = "b2_m0_p0_snot_movable" THEN "replayed_b2_m0_p0_snot_movable"
-            ELSE "not_movable"
+       [] f.action = "moveShelf" -> "written"
+       [] f.action = "replayMove" -> MoveReplayVerdict(s)
        [] f.action = "replayMoveConflict" ->
             IF s.mr /= "none" THEN "idempotency_conflict" ELSE "written"
        [] OTHER -> TerminalVerdict(cur, f.action)
@@ -332,9 +363,9 @@ Verdict(s, f) == IF f.item = 1 THEN UnitVerdict(s, f) ELSE BulkVerdict(s, f)
 
 \* @type: (Str, Str) => Str;
 NextSlotState(cur, action) ==
-  CASE action \in {"reserve", "reserveKey", "transferHold", "transferHoldKey"} -> "reserved"
+  CASE action \in {"reserve", "reserveKey", "reserveReviewed", "transferHold", "transferHoldKey"} -> "reserved"
     [] action \in {"checkoutNow", "checkOut"} -> "checked_out"
-    [] action \in {"returnAlloc", "cancelAlloc", "markLost"} -> "none"
+    [] action \in {"returnAlloc", "returnReviewed", "cancelAlloc", "markLost"} -> "none"
     [] OTHER -> cur
 
 \* @type: ($allocState, $allocFactsFact, Int) => Str;
@@ -367,12 +398,12 @@ WrittenBulkB1b(s, f) ==
 WrittenUnitStatus(s, f, n1, n2, n3) ==
   LET anyRes == CountReserved(n1) + CountReserved(n2) + CountReserved(n3) > 0
   IN IF f.item /= 1 THEN s.us
-     ELSE CASE f.action \in {"reserve", "reserveKey"} ->
+     ELSE CASE f.action \in {"reserve", "reserveKey", "reserveReviewed"} ->
                  IF s.us = "available" THEN "reserved" ELSE s.us
             [] f.action \in {"transferHold", "transferHoldKey", "manualReserve"} -> "reserved"
             [] f.action \in {"checkoutNow", "checkOut", "manualCheckout"} -> "checked_out"
             [] f.action = "manualRelease" -> "available"
-            [] f.action \in {"returnAlloc", "finishMaint", "manualCheckIn"} ->
+            [] f.action \in {"returnAlloc", "returnReviewed", "finishMaint", "manualCheckIn"} ->
                  IF anyRes THEN "reserved" ELSE "available"
             [] f.action = "cancelAlloc" -> IF s.us = "reserved" /\ ~anyRes THEN "available" ELSE s.us
             [] f.action = "markLost" -> "missing"
@@ -387,6 +418,16 @@ WrittenBulkStatus(s, f) ==
          [] f.action \in {"finishMaint", "manualRelease", "transferHold"} -> "available"
          [] OTHER -> s.bs
 
+\* A move or change of status adds one history row. A return or a repair
+\* can put the unit back on the shelf and then reserve it for the next order.
+\* That adds two rows. A replay never enters this rule.
+\* @type: ($allocState, $allocFactsFact, Str, Str) => Int;
+WrittenMovements(s, f, status, loc) ==
+  s.movements + OneIf(status /= s.us \/ loc /= s.ul)
+    + OneIf(f.item = 1 /\ status = "reserved" /\
+            f.action \in {"returnAlloc", "returnReviewed", "finishMaint", "manualCheckIn"})
+
+\* No refusal or replay can change any stored value, even the history count.
 \* @type: ($allocState, $allocFactsFact, Str) => $allocState;
 Expected(s, f, verdict) ==
   IF verdict /= "written" THEN s
@@ -399,15 +440,21 @@ Expected(s, f, verdict) ==
            nul == IF f.item = 1 /\ f.action = "moveKey" THEN "b2"
                   ELSE IF f.item = 1 /\ f.action = "moveLater" THEN "b3"
                   ELSE s.ul
-           nmr == IF f.item = 1 /\ f.action = "moveKey" THEN "b2_m0_p0_snot_movable" ELSE s.mr
-       IN Snapshot(WrittenUnitStatus(s, f, n1, n2, n3), nul, n1, n2, n3,
+           nmr == IF f.action = "moveKey" THEN "b2_SITE/SHELF/B2_m0_p0_snot_movable" ELSE s.mr
+           newPath == IF f.action = "moveShelf" THEN "DEPOT/SHELF/B2" ELSE s.path
+           newReview == IF f.action = "reserveReviewed" THEN "reserved"
+                        ELSE IF f.item = 1 /\ f.slot = 1 /\ f.action = "cancelAlloc" /\ s.reviewed = "reserved"
+                             THEN "cancelled" ELSE s.reviewed
+           nus == WrittenUnitStatus(s, f, n1, n2, n3)
+       IN Snapshot(nus, nul, n1, n2, n3,
                    WrittenBulkStatus(s, f), nbq,
                    WrittenBulkSlot(s, f, 1), WrittenBulkB1b(s, f),
                    WrittenBulkSlot(s, f, 2), WrittenBulkSlot(s, f, 3),
-                   nki, nti, nmr)
+                   nki, nti, nmr, newPath, newReview, WrittenMovements(s, f, nus, nul))
 
+\* The first history row records receipt of the unit at SITE.
 Init ==
-  /\ state := Snapshot("available", "home", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none", "none", "none")
+  /\ state := Snapshot("available", "home", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none", "none", "none", "SITE/SHELF/B2", "none", 1)
   /\ safeSoFar := TRUE
 
 \* @type: ($allocState, $allocFactsFact, $allocState, Bool) => Bool;
@@ -415,6 +462,7 @@ StepPasses(before, fact, after, previousSafe) ==
   LET want == Verdict(before, fact)
   IN ObservedStepMatches(previousSafe, fact.outcome, want, after, Expected(before, fact, want))
 
+\* Any fact can supply a step from its recorded start. A prime marks the result.
 ApplyCommand ==
   \E index \in AllocFactsIndices :
     LET fact == AllocFactsAt(index)
@@ -423,6 +471,8 @@ ApplyCommand ==
        /\ state' := post
        /\ safeSoFar' := StepPasses(state, fact, post, safeSoFar)
 
+\* Check the initial state and every step from a safe state. A command
+\* must preserve the laws. The model also permits a step without a change.
 Safety ==
   /\ safeSoFar = TRUE
   /\ ValidAllocations(state)

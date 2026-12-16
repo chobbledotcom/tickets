@@ -37,7 +37,7 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "The live warehouse bin of the unit item (`home`, `b2`, or `b3`) and the immutable move receipt recorded on the keyed scanner move (`none` or `b2_m0_p0_snot_movable`).",
+        "The bin of the unit and the stored move receipt. The receipt must still name SITE/SHELF/B2 after SHELF moves to DEPOT.",
       term: "unitLoc and moveReceipt",
     },
     {
@@ -49,9 +49,10 @@ export const stockAllocations: ModelGuide = {
   claim:
     "For each observed command, the result must return the exact verdict and update only the affected item status, location, bulk quantity, replay keys, move receipt, and slot state.",
   limits: [
-    "The observations cover one unit item with one missing required accessory, one bulk item starting at quantity 2, allocation quantity 1, one ordinary replay key and one transfer replay key on slot 1, one keyed scanner move across three bins, and three fixed date slots.",
+    "The observations cover one unit with one missing peg, two bulk units and three fixed date slots. Each allocation takes one unit. Slot 1 has separate keys for a direct reservation, a reviewed reservation and a transfer. One scanner key records the move to B2.",
     "The model does not cover HTTP routing, stale revision conflicts, or database lock contention.",
     "Each transaction finishes before the next command starts.",
+    "The plan report assumes that two stored reservations belong to one plan. It does not test the approval transaction.",
   ],
   module: "StockAllocations",
   safety:
@@ -76,6 +77,7 @@ export const stockAllocations: ModelGuide = {
         "KeyInitStates",
         "TransferKeyStates",
         "MoveReceipts",
+        "BinPaths",
         "Slots",
         "Items",
         "StateSpace",
@@ -92,6 +94,7 @@ export const stockAllocations: ModelGuide = {
         { name: "unitLoc", value: "home" },
         { name: "bulkQty", value: "2" },
         { name: "keyInit, transferKey, moveReceipt", value: "none" },
+        { name: "UnitMovements", value: "1" },
       ],
       what: "Both items start available at home, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations, move receipt, or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
     },
@@ -189,6 +192,30 @@ export const stockAllocations: ModelGuide = {
       what: "Only transferHold replaces a manual hold with an order reservation in one step; a kit blocker keeps the hold intact, and cancelling a transferred unit lands on available (or reserved when another order holds it) without recreating the manual hold. Manual check-out keeps manual check-in available. Maintenance blocks allocations until finished, and loss lowers bulkQty.",
     },
     {
+      code: [
+        {
+          path: "src/shared/db/stock/locations.ts",
+          symbol: "stockLocationWrites",
+        },
+        {
+          path: "src/shared/stock/allocations/outcome.ts",
+          symbol: "stockCommandOutcome",
+        },
+        {
+          path: "src/shared/db/stock/tx-writes.ts",
+          symbol: "movementStatementsFor",
+        },
+      ],
+      rules: ["MoveReplayVerdict", "WrittenMovements"],
+      title: "Check the old receipt against the current bin and order",
+      values: [
+        { name: "Receipt path", value: "SITE/SHELF/B2" },
+        { name: "Current path", value: "DEPOT/SHELF/B2" },
+        { name: "Movement count before and after the retry", value: "5" },
+      ],
+      what: "Staff move SHELF while the tent is out. Return must refuse the old path and accept the new one. A scanner retry must show both paths without another movement. A reservation retry must report the cancellation. The plan report must count one cancelled reservation and one that still holds.",
+    },
+    {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],
       rules: ["Expected", "StepPasses", "ApplyCommand", "Next"],
       title: "Compare every command outcome and post-state",
@@ -202,8 +229,8 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all ten negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Ten controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a competing mark-lost applying loss twice, a spoofed replay after transition, a replayed move that drops its stored skipped accessories, a bulk reservation during maintenance, and a start outside the domain.",
+      title: "Check safety and require a trace for each fault",
+      what: "The checker starts at Init and checks a step from any safe state. The controls include a return to a changed path, a second movement on a retry and a false report that a cancelled reservation still holds.",
     },
   ],
   title:

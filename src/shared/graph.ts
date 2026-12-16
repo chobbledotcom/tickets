@@ -66,7 +66,8 @@ const visitChildren = <Node>(
   }
 };
 
-const finishOrder = <Node>(
+/** Parents before descendants for an acyclic graph. */
+export const finishOrder = <Node>(
   nodes: Iterable<Node>,
   outgoing: Neighbours<Node>,
 ): Node[] => {

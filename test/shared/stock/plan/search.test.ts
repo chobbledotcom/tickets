@@ -165,32 +165,27 @@ describe("cross-order stock feasibility planner", () => {
   });
 
   it("enforces exact node budget limits across sibling branches", () => {
-    const catalog = twoSpeakerCatalog(2, { cablesA: 4, cablesB: 2 });
-    const bookings = [stockPlanBooking(1, 1)];
-    expect(
+    const search = (nodeBudget: number) =>
       planForecastGroups({
         allocations: [],
-        bookings,
-        catalog,
+        bookings: [stockPlanBooking(1, 1)],
+        catalog: twoSpeakerCatalog(2, { cablesA: 4, cablesB: 2 }),
         displayDays: [SAT],
-        nodeBudget: 4,
+        nodeBudget,
         today: THU,
-      })[0]?.result.kind,
-    ).toBe("suggested");
+      })[0]?.result;
 
-    // Exhausted during second leaf (budget 3) and directly before second sibling (budget 2).
-    for (const nodeBudget of [2, 3]) {
-      expect(
-        planForecastGroups({
-          allocations: [],
-          bookings,
-          catalog,
-          displayDays: [SAT],
-          nodeBudget,
-          today: THU,
-        })[0]?.result,
-      ).toEqual({ kind: "not_verified" });
+    // One slot, two members, three quantities (A1, A0, B1) and two checks.
+    for (const budget of [3, 4, 5, 6, 7]) {
+      expect(search(budget)).toEqual({ kind: "not_verified" });
     }
+    expect(search(8)).toEqual({
+      kind: "suggested",
+      picks: [
+        { listingAttendeeId: 1, quantity: 1, stockItemId: 2 },
+        { listingAttendeeId: 1, quantity: 2, stockItemId: 3 },
+      ],
+    });
   });
 
   it("handles multi-day groups, bulk pool members, tie-breakers, manual holds, and fixed commitments", () => {

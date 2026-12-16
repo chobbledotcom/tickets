@@ -47,6 +47,7 @@ export const wouldBeStaySpanDays = (input: ListingInput): number => {
 /** One undated booking of a listing: its row key and the places it holds. */
 export interface UndatedBooking {
   attendeeId: number;
+  id: number;
   packageGroupId: number;
   parentListingId: number;
   quantity: number;
@@ -80,7 +81,7 @@ const undatedSelect = (
       WHERE listing_id = ${listingId} AND start_at IS NULL AND quantity > 0`;
 
 const undatedRowsSql = bindFirst(undatedSelect)(
-  sql`attendee_id AS "attendeeId",
+  sql`id, attendee_id AS "attendeeId",
             package_group_id AS "packageGroupId",
             parent_listing_id AS "parentListingId",
             quantity`,
@@ -139,11 +140,13 @@ const moveStatement = (
     line,
     row.attendeeId,
     {
-      endAt: null,
-      packageGroupId: row.packageGroupId,
-      parentListingId: row.parentListingId,
+      end_at: null,
+      id: row.id,
+      listing_id: listingId,
+      package_group_id: row.packageGroupId,
+      parent_listing_id: row.parentListingId,
       quantity: row.quantity,
-      startAt: null,
+      start_at: null,
     },
     false,
   );

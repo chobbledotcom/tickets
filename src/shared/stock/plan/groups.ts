@@ -4,8 +4,10 @@
 
 import { byId, requiredMapValue, sumByKey } from "#fp";
 import { strongComponents } from "#shared/graph.ts";
-import { firstOf } from "#shared/required-value.ts";
-import { windowsOverlap } from "#shared/stock/allocations/rules.ts";
+import {
+  type BookingWindow,
+  windowsOverlap,
+} from "#shared/stock/allocations/rules.ts";
 import {
   lazyKitLookup,
   resourceKey,
@@ -22,6 +24,7 @@ import type {
   StockPlanResult,
 } from "#shared/stock/plan/result.ts";
 import {
+  activeBookingsOf,
   creditAndExpandBooking,
   explicitResourceMap,
   groupByBooking,
@@ -31,9 +34,19 @@ import {
   type PlanAllocation,
   type PlanBooking,
   type PlanSnapshotInput,
+  type RevisionedAllocation,
 } from "#shared/stock/plan/verify.ts";
 import { groupItemsByPool } from "#shared/stock/pools.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+
+export const allocationsWithWindows = (
+  allocations: readonly RevisionedAllocation[],
+  windowOf: (bookingId: number) => BookingWindow,
+): readonly PlanAllocation[] =>
+  allocations.map((row) => ({
+    ...row,
+    window: windowOf(row.listingAttendeeId),
+  }));
 
 /** Build the indexed planner context shared by forecast search and approval. */
 export const createPlannerContext = (
@@ -104,19 +117,22 @@ export const analyzeBooking = (
   };
 };
 
-/** Analyze every dated booking against `ctx.allocations`. */
-export const analyzeBookingsInContext = (
+/** Search and approval must use the same outstanding orders. */
+export const outstandingGroups = (
   ctx: PlannerContext,
   bookings: readonly PlanBooking[],
-): readonly AnalyzedBooking[] => {
+) => {
   const fixedByBooking = groupByBooking(ctx.allocations);
-  return bookings.map((booking) =>
-    analyzeBooking(
-      ctx,
-      booking,
-      fixedByBooking.get(booking.listingAttendeeId) ?? [],
-    ),
-  );
+  const outstanding = activeBookingsOf(bookings)
+    .map((booking) =>
+      analyzeBooking(
+        ctx,
+        booking,
+        fixedByBooking.get(booking.listingAttendeeId) ?? [],
+      ),
+    )
+    .filter((row) => row.hasOutstanding);
+  return connectedComponentsOf(outstanding);
 };
 
 /** Partition outstanding bookings into independent connected components whose
@@ -125,35 +141,37 @@ export const analyzeBookingsInContext = (
 export const connectedComponentsOf = (
   outstanding: readonly AnalyzedBooking[],
 ): readonly (readonly AnalyzedBooking[])[] => {
-  if (outstanding.length === 0) return [];
-  const byBookingId = new Map(
-    outstanding.map((row) => [row.booking.listingAttendeeId, row] as const),
+  const sorted = outstanding.toSorted(
+    (a, b) => a.booking.listingAttendeeId - b.booking.listingAttendeeId,
   );
-  const ids = [...byBookingId.keys()].toSorted((a, b) => a - b);
-  const neighbors = (id: number): readonly number[] => {
-    const row = requiredMapValue(byBookingId, id);
-    return ids.filter((otherId) => {
-      if (otherId === id) return false;
-      const other = requiredMapValue(byBookingId, otherId);
-      if (!windowsOverlap(row.booking.window, other.booking.window)) {
-        return false;
+  const edges = new Map(sorted.map((row) => [row, new Set<AnalyzedBooking>()]));
+  // For each resource, the booking with the latest end connects every
+  // overlap in start order. A full pairwise scan adds no new members.
+  const latest = new Map<string, AnalyzedBooking>();
+  const byStart = outstanding.toSorted((a, b) =>
+    a.booking.window.startDay.localeCompare(b.booking.window.startDay),
+  );
+  for (const row of byStart) {
+    for (const token of row.touchTokens) {
+      const prior = latest.get(token);
+      if (prior && windowsOverlap(prior.booking.window, row.booking.window)) {
+        // single-assignment-ignore: build both directions once per neighbour
+        requiredMapValue(edges, row).add(prior);
+        // single-assignment-ignore: build both directions once per neighbour
+        requiredMapValue(edges, prior).add(row);
+        if (prior.booking.window.endDay >= row.booking.window.endDay) continue;
       }
-      return [...row.touchTokens].some((token) => other.touchTokens.has(token));
-    });
-  };
-  const compIds = strongComponents(ids, neighbors, neighbors);
-  const grouped = Map.groupBy(ids, (id) => requiredMapValue(compIds, id));
-  return [...grouped.values()]
-    .map((groupIds) =>
-      groupIds
-        .toSorted((a, b) => a - b)
-        .map((id) => requiredMapValue(byBookingId, id)),
-    )
-    .toSorted(
-      (a, b) =>
-        firstOf(a, "Empty component")[0].booking.listingAttendeeId -
-        firstOf(b, "Empty component")[0].booking.listingAttendeeId,
-    );
+      // single-assignment-ignore: retain one live interval per resource
+      latest.set(token, row);
+    }
+  }
+  const neighbours = (row: AnalyzedBooking) => [
+    ...requiredMapValue(edges, row),
+  ];
+  const components = strongComponents(sorted, neighbours, neighbours);
+  return [
+    ...Map.groupBy(sorted, (row) => requiredMapValue(components, row)).values(),
+  ];
 };
 
 /** Compute exact resource requirements (keeping pool keys unapproved while

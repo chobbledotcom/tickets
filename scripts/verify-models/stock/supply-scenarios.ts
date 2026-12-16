@@ -324,7 +324,7 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
       stockKitLink(1, 3, { quantityRequired: 4 }),
       stockKitLink(2, 3, { quantityRequired: 2 }),
     ],
-    nodeBudget: 3,
+    nodeBudget: 7,
     observedDay: DAY,
     targetId: SUPPLY_POOL.id,
     targetKind: "pool",

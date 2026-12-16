@@ -20,9 +20,6 @@ import {
   manualReservationOf,
 } from "#shared/stock/allocations/rules.ts";
 import {
-  type CreditedItemAllocation,
-  creditableAllocationOf,
-  creditBookingAllocationsByItem,
   type DemandCatalog,
   type DemandItem,
   lazyKitLookup,
@@ -33,6 +30,11 @@ import {
   subtractItemCounts,
   usableQuantityByItem,
 } from "#shared/stock/forecast/demand.ts";
+import {
+  type KitNeeds,
+  kitTotals,
+  poolKitCredits,
+} from "#shared/stock/forecast/pool-credits.ts";
 import {
   type RequiredAccessory,
   safeKitQuantity,
@@ -149,27 +151,24 @@ export const bookingExplicitNeeds = (
 
 /** Compute exact total quantity required per physical item on one booking
  *  given its direct needs and chosen pool-member root quantities. */
-export const exactItemRequirementsForBooking = (input: {
-  readonly directNeeds: ReadonlyMap<number, number>;
-  readonly poolMemberRoots: ReadonlyMap<number, number>;
-  readonly requiredFor: (itemId: number) => readonly RequiredAccessory[];
-}): ReadonlyMap<number, number> => {
+export const exactItemRequirementsForBooking = (
+  input: KitNeeds & { readonly poolMemberRoots: ReadonlyMap<number, number> },
+): ReadonlyMap<number, number> => {
   const rootCounts = mergeItemCounts(input.directNeeds, input.poolMemberRoots);
-  for (const [id, count] of rootCounts) safeKitQuantity(count, id);
-  const kitImplied = sumByKey(
-    (entry: { readonly itemId: number; readonly qty: number }) => entry.itemId,
-    (entry) => entry.qty,
-  )(
-    [...rootCounts.entries()].flatMap(([rootId, count]) =>
-      input.requiredFor(rootId).map(({ itemId, quantityRequired }) => ({
-        itemId,
-        qty: safeKitQuantity(count * quantityRequired, itemId),
-      })),
-    ),
+  return exactTotals(
+    input.directNeeds,
+    input.poolMemberRoots,
+    kitTotals(rootCounts, input.requiredFor),
   );
-  for (const [id, total] of kitImplied) safeKitQuantity(total, id);
-  const directOrKit = mergeMaxByKey(input.directNeeds, kitImplied);
-  const totals = mergeItemCounts(input.poolMemberRoots, directOrKit);
+};
+
+const exactTotals = (
+  direct: ReadonlyMap<number, number>,
+  poolMemberRoots: ReadonlyMap<number, number>,
+  implied: ReadonlyMap<number, number>,
+) => {
+  const directOrKit = mergeMaxByKey(direct, implied);
+  const totals = mergeItemCounts(poolMemberRoots, directOrKit);
   for (const [id, total] of totals) safeKitQuantity(total, id);
   return totals;
 };
@@ -218,44 +217,20 @@ export const creditAndExpandBooking = (
 ) => {
   const { direct, pools } = bookingExplicitNeeds(input.catalog, input.booking);
   const fixedByItem = usableQuantityByItem(input.fixedRows, input.itemsById);
-  const usableByItem =
-    input.pickByItem === undefined
-      ? fixedByItem
-      : mergeItemCounts(fixedByItem, input.pickByItem);
-  const usable = [...usableByItem.entries()].flatMap(([id, qty]) =>
-    creditableAllocationOf(requiredMapValue(input.itemsById, id), qty),
-  );
-  const credited = creditBookingAllocationsByItem(
-    explicitResourceMap(direct, pools),
-    usable,
-  );
-  const directCredited = sumByKey(
-    (row: CreditedItemAllocation) => row.itemId,
-    (row) => row.toDirect,
-  )(credited);
-  const poolRows = credited.flatMap((row) =>
-    row.poolId === null || row.toPool === 0
-      ? []
-      : [{ itemId: row.itemId, poolId: row.poolId, toPool: row.toPool }],
-  );
-  const poolCredited = sumByKey(
-    (row: (typeof poolRows)[number]) => row.poolId,
-    (row) => row.toPool,
-  )(poolRows);
-  const poolMemberRoots = new Map(
-    poolRows
-      .filter((row) => pools.has(row.poolId))
-      .map((row) => [row.itemId, row.toPool] as const),
-  );
-  const exact = exactItemRequirementsForBooking({
+  const { implied, poolCredited, poolMemberRoots } = poolKitCredits({
     directNeeds: direct,
-    poolMemberRoots,
+    fixedByItem,
+    itemsById: input.itemsById,
+    pickByItem: input.pickByItem,
+    pools,
     requiredFor: input.requiredFor,
   });
   return {
     direct,
-    directCredited,
-    exact,
+    directCredited: input.pickByItem
+      ? mergeItemCounts(fixedByItem, input.pickByItem)
+      : fixedByItem,
+    exact: exactTotals(direct, poolMemberRoots, implied),
     fixedByItem,
     poolCredited,
     poolMemberRoots,

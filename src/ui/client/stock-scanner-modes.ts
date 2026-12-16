@@ -132,8 +132,14 @@ const handlePutawayScan = locationFirstMode({
         locationPath: target.path,
       },
       (moved) => {
-        // single-assignment-ignore: refresh locked bin capacity meter
-        ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
+        if (moved.item.location_id !== target.id) return;
+        const path = moved.current_location_path;
+        if (path !== target.path) {
+          // single-assignment-ignore: refresh the locked bin after a parent move
+          ctx.state.putawayTarget = { id: target.id, path };
+        }
+        // single-assignment-ignore: refresh the bin label and capacity together
+        ctx.putawayTargetEl.textContent = `${path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
       },
     );
   },

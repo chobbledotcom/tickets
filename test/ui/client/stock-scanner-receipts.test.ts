@@ -6,6 +6,7 @@ import {
   CAP,
   drain,
   ITEM_INSPECT,
+  LOC_INSPECT,
   pageHtml,
   routeFetch,
   SCAN_B2,
@@ -25,6 +26,74 @@ import {
 describe("ui > client > stock-scanner move receipts", () => {
   const dom: DomInstaller = createDomInstaller(["Element"]);
   afterEach(() => dom.cleanup());
+
+  it("shows the receipt and offers inspection when the same bin has a new path", async () => {
+    dom.installDom(pageHtml("", true));
+    // The scanner starts on import and needs the page first.
+    const mod = await import("#src/ui/client/stock-scanner.ts");
+    const current = ITEM_INSPECT({
+      item: { ...ITEM_INSPECT().item, location_id: 2, revision: 3 },
+      location: { id: 2, name: "Bin B2", path: "WEST/S/B2", status: "active" },
+    });
+    const locked = LOC_INSPECT();
+    using _fetch = stubFetch(
+      routeFetch([
+        ["/warehouse/scan?q=B2", () => Response.json(SCAN_B2)],
+        [
+          "/warehouse/inspect?kind=stock_location&id=2",
+          () =>
+            Response.json({
+              ...locked,
+              expected_items: [],
+              location: { ...locked.location, path: "EAST/S/B2" },
+            }),
+        ],
+        ...baseScannerRoutes(current, current),
+        [
+          "/move",
+          () =>
+            Response.json(
+              RECORDED_MOVE_RESPONSE({
+                currentLocationPath: current.location.path,
+                destinationPath: "EAST/S/B2",
+                replayed: true,
+              }),
+            ),
+        ],
+      ]),
+    );
+    mod.initStockScanner();
+    document
+      .querySelector<HTMLButtonElement>('[data-scan-mode="putaway"]')!
+      .click();
+    await submitCode("B2");
+    await submitCode("SPK-1");
+    expect(document.getElementById("stock-scanner-status")!.textContent).toBe(
+      "movedReplayed:EAST/S/B2,SPK-1 movedNowAt:WEST/S/B2",
+    );
+    expect(
+      document.getElementById("stock-scanner-putaway-target")!.textContent,
+    ).toContain("WEST/S/B2");
+    document
+      .querySelector<HTMLButtonElement>('[data-inspect-item="10"]')!
+      .click();
+    await drain();
+    expect(
+      document.getElementById("stock-scanner-panel")!.textContent,
+    ).toContain("WEST/S/B2");
+    document
+      .querySelector<HTMLButtonElement>('[data-scan-mode="audit"]')!
+      .click();
+    await submitCode("B2");
+    await submitCode("SPK-1");
+    document
+      .querySelector<HTMLButtonElement>('[data-audit-move="10"]')!
+      .click();
+    await drain();
+    expect(
+      document.getElementById("stock-scanner-audit-target")!.textContent,
+    ).toBe("WEST/S/B2");
+  });
 
   it("renders recorded replay counts, distinguishes live location now, handles legacy_unknown without fake zeroes, and offers fresh inspect", async () => {
     dom.installDom(pageHtml("", true));

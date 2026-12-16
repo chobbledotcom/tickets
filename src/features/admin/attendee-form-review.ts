@@ -7,10 +7,20 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import {
+  type BookingSnapshot,
+  bookingEditDecision,
+  bookingSnapshot,
+  type StoredBooking,
+} from "#db/attendees/booking-review.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { t } from "#i18n";
-import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
+import {
+  bookingDurationDays,
+  resolveSharedDates,
+  type SharedDates,
+} from "#routes/admin/attendee-form-dates.ts";
 import {
   type AttendeeFormLine,
   desiredLineFor,
@@ -39,11 +49,22 @@ const nonEmptyLineKeys = (
 ): ReadonlySet<string> =>
   new Set(lines.filter((line) => line.key !== "").map((line) => line.key));
 
-const reviewedSnapshot = (line: AttendeeFormLine, live: ListingAttendeeRow) =>
-  line.reviewed ?? { endAt: live.end_at, quantity: live.quantity };
+/** The controls represent the original shared range, even when rows now differ. */
+const editedDates = (
+  form: ParsedAttendeeForm,
+  original: SharedDates,
+): boolean =>
+  form.startDate !== original.startDate || form.dayCount !== original.dayCount;
+
+const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
+  resolveSharedDates(
+    form.lines.flatMap(({ reviewed }) =>
+      reviewed ? [{ end_at: reviewed.endAt, start_at: reviewed.startAt }] : [],
+    ),
+  );
 
 type ReviewContext = {
-  readonly existingByKey: ReadonlyMap<string, ListingAttendeeRow>;
+  readonly existingByKey: ReadonlyMap<string, StoredBooking>;
   readonly hasReviewed: boolean;
   readonly parsed: ParsedAttendeeForm;
   readonly preserveStoredDates: boolean;
@@ -59,42 +80,47 @@ type LineClassification =
   | { readonly existing: ExistingLine; readonly kind: "remove" }
   | { readonly kind: "skip" };
 
+const proposedValues = (
+  wanted: DesiredListingLine | null,
+  reviewed: BookingSnapshot,
+  preserveStoredDates: boolean,
+) => {
+  if (wanted === null) return null;
+  const dates = preserveStoredDates
+    ? reviewed
+    : dateToStartEnd(wanted.date, wanted.durationDays);
+  return { ...dates, quantity: wanted.quantity };
+};
+
 const classifyExistingLine = (
   line: AttendeeFormLine,
   ctx: ReviewContext,
 ): LineClassification => {
   const live = ctx.existingByKey.get(line.key);
-  if (live === undefined || live.listing_id !== line.listingId) {
+  if (live !== undefined && live.listing_id !== line.listingId) {
     return { kind: "conflict" };
   }
-  const reviewed = reviewedSnapshot(line, live);
-  const drifted =
-    live.quantity !== reviewed.quantity || live.end_at !== reviewed.endAt;
-  const pinned: ExistingLine = {
-    booking: { ...live, end_at: reviewed.endAt, quantity: reviewed.quantity },
-    key: line.key,
+  const current = live === undefined ? null : bookingSnapshot(live);
+  const reviewed = line.reviewed ?? current;
+  if (reviewed === null) return { kind: "conflict" };
+  const wanted = isRetainedLine(line)
+    ? desiredLineFor(line, ctx.parsed, ctx.preserveStoredDates)
+    : null;
+  const decision = bookingEditDecision(
+    reviewed,
+    current,
+    proposedValues(wanted, reviewed, ctx.preserveStoredDates),
+  );
+  if (decision === "conflict") return { kind: "conflict" };
+  // A move leaves the old slot empty. The new slot stays in the unseen rows.
+  if (live === undefined) return { kind: "skip" };
+  const existing = { booking: live, key: line.key };
+  if (wanted === null) return { existing, kind: "remove" };
+  return {
+    desired: decision === "preserve" ? liveDesiredLine(line.key, live) : wanted,
+    existing,
+    kind: "keep",
   };
-  if (!isRetainedLine(line)) {
-    return drifted
-      ? { kind: "conflict" }
-      : { existing: pinned, kind: "remove" };
-  }
-  const wanted = desiredLineFor(line, ctx.parsed, ctx.preserveStoredDates);
-  const range = dateToStartEnd(wanted.date, wanted.durationDays);
-  const unchangedFromReview =
-    live.start_at === range.startAt &&
-    reviewed.endAt === range.endAt &&
-    reviewed.quantity === wanted.quantity;
-  if (unchangedFromReview) {
-    return {
-      desired: liveDesiredLine(line.key, live),
-      existing: { booking: live, key: line.key },
-      kind: "keep",
-    };
-  }
-  return drifted
-    ? { kind: "conflict" }
-    : { desired: wanted, existing: pinned, kind: "keep" };
 };
 
 const classifyBlankLine = (
@@ -136,10 +162,13 @@ export type ReconciledEditLines =
  *  stale quantities or dates. */
 export const reconcileEditLines = (
   parsed: ParsedAttendeeForm,
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
-  preserveStoredDates: boolean,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+  sharedDates: SharedDates,
 ): ReconciledEditLines => {
   const hasReviewed = parsed.lines.some((line) => Boolean(line.reviewed));
+  const preserveStoredDates = hasReviewed
+    ? !editedDates(parsed, reviewedDates(parsed))
+    : sharedDates.hasMixedTimings && !editedDates(parsed, sharedDates);
   const ctx: ReviewContext = {
     existingByKey,
     hasReviewed,
@@ -232,54 +261,51 @@ const withSubmittedQty = (
 });
 
 const matchedLineError = (
-  live: ListingAttendeeRow,
-  reviewedQty: number,
-  reviewedEndAt: string | null,
+  live: StoredBooking,
+  reviewed: BookingSnapshot,
 ): string | null => {
-  if (live.end_at !== reviewedEndAt) return datesChangedError(live);
-  if (live.quantity !== reviewedQty) {
+  if (live.id !== reviewed.id) {
+    return t("attendee_form.line_replaced", { current: live.quantity });
+  }
+  if (live.start_at !== reviewed.startAt || live.end_at !== reviewed.endAt) {
+    return datesChangedError(live);
+  }
+  if (live.quantity !== reviewed.quantity) {
     return t("attendee_form.line_changed_quantity", {
       current: live.quantity,
-      reviewed: reviewedQty,
+      reviewed: reviewed.quantity,
     });
   }
   return null;
 };
 
-const mergeMatchedLine = (
+const conflictMessage = (
   freshLine: AttendeeFormLine,
-  live: ListingAttendeeRow,
   sub: AttendeeFormLine,
-): AttendeeFormLine => {
-  const reviewed = reviewedSnapshot(sub, live);
-  const proposedChanged =
-    !isRetainedLine(sub) ||
-    sub.quantity !== reviewed.quantity ||
-    sub.noQuantity !== (reviewed.quantity === 0);
-  if (!proposedChanged) return freshLine;
-  return withSubmittedQty(
-    freshLine,
-    sub,
-    matchedLineError(live, reviewed.quantity, reviewed.endAt),
-  );
+): string | null => {
+  const live = freshLine.existingBooking;
+  if (live === null) {
+    return sub.key === "" ? null : t("attendee_form.line_removed_elsewhere");
+  }
+  if (sub.key !== freshLine.key) return datesChangedError(live);
+  return sub.reviewed ? matchedLineError(live, sub.reviewed) : null;
 };
 
 const mergeConflictLine = (
   freshLine: AttendeeFormLine,
   sub: AttendeeFormLine | null,
+  changedDates: boolean,
 ): AttendeeFormLine => {
-  if (sub === null) return freshLine;
-  const live = freshLine.existingBooking;
-  if (live !== null && sub.key === freshLine.key) {
-    return mergeMatchedLine(freshLine, live, sub);
-  }
-  const error =
-    live !== null
-      ? datesChangedError(live)
-      : sub.key !== ""
-        ? t("attendee_form.line_removed_elsewhere")
-        : null;
-  return withSubmittedQty(freshLine, sub, error);
+  if (sub === null || sub.reviewed === null) return freshLine;
+  const reviewed = sub.reviewed;
+  const proposedQty =
+    !reviewed || !isRetainedLine(sub) || sub.quantity !== reviewed.quantity;
+  if (!proposedQty && !(changedDates && reviewed.startAt !== null))
+    return freshLine;
+  const error = conflictMessage(freshLine, sub);
+  return proposedQty
+    ? withSubmittedQty(freshLine, sub, error)
+    : { ...freshLine, error };
 };
 
 /** Rebuild the Edit form after a concurrent change. Refreshes live hidden
@@ -289,18 +315,22 @@ export const buildConflictEditForm = (
   fresh: ParsedAttendeeForm,
 ): ParsedAttendeeForm => {
   const freshKeys = nonEmptyLineKeys(fresh.lines);
-  const datesShifted = submitted.lines.some(isStaleLineKey(freshKeys));
+  const changedDates =
+    !submitted.lines.some((line) => line.reviewed === null) &&
+    editedDates(submitted, reviewedDates(submitted));
+  const dates = changedDates ? submitted : fresh;
   return {
     ...pickContactInfo(submitted),
-    dayCount: datesShifted ? fresh.dayCount : submitted.dayCount,
+    dayCount: dates.dayCount,
     lines: fresh.lines.map((line) =>
       mergeConflictLine(
         line,
         matchSubmittedLine(line, submitted.lines, freshKeys),
+        changedDates,
       ),
     ),
     returnUrl: submitted.returnUrl,
-    startDate: datesShifted ? fresh.startDate : submitted.startDate,
+    startDate: dates.startDate,
     statusId: submitted.statusId,
   };
 };

@@ -8,11 +8,11 @@
  */
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
   loadExistingLines,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
@@ -118,7 +118,7 @@ export const handleAttendeeNewGet: TypedRouteHandler<
 /** Everything the submit handler needs about an attendee being edited. */
 type EditContext = SelectedQuestionAnswers & {
   attendee: Attendee | null;
-  existingByKey: Map<string, ListingAttendeeRow>;
+  existingByKey: Map<string, StoredBooking>;
 };
 
 const EMPTY_EDIT_CONTEXT: EditContext = {
@@ -218,15 +218,7 @@ const submitEdit = async (
   );
   if (!bookingAnswers.ok)
     return showErrors({ formError: bookingAnswers.error });
-  const preserveStoredDates =
-    sharedDates.hasMixedTimings &&
-    sharedDates.startDate === parsed.startDate &&
-    sharedDates.dayCount === parsed.dayCount;
-  const reconciled = reconcileEditLines(
-    parsed,
-    existingByKey,
-    preserveStoredDates,
-  );
+  const reconciled = reconcileEditLines(parsed, existingByKey, sharedDates);
   if (!reconciled.ok) {
     return renderBookingConflict(attendee, parsed, showErrors);
   }
@@ -349,6 +341,12 @@ const handleSubmitInner = async (
       ),
       override?.status,
     );
+  if (
+    attendee !== null &&
+    parsed.lines.some((line) => line.reviewed === null)
+  ) {
+    return renderBookingConflict(attendee, parsed, showErrors);
+  }
   if (!result.valid) {
     return showErrors({
       attendeeError: result.attendeeError,

@@ -2,7 +2,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { queryAllPrimary } from "#db/client.ts";
 import { createListing } from "#db/listings/records.ts";
@@ -104,10 +104,8 @@ export const transitionOneAllocation = (
     targets: [{ id, revision }],
   });
 
-export type LiveBookingRow = ListingAttendeeRow & { readonly id: number };
-
 export const liveBookingRows = (attendeeId: number) =>
-  queryAllPrimary<LiveBookingRow>(
+  queryAllPrimary<StoredBooking>(
     sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS} FROM listing_attendees WHERE attendee_id = ${attendeeId}`,
   );
 

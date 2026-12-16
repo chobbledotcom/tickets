@@ -98,6 +98,7 @@ import {
   handleAllocationMarkLostGet,
   handleAllocationMarkLostPost,
 } from "./mark-lost.ts";
+import { stockCommandRedirect } from "./outcome.ts";
 import { stockRecordExtras } from "./record-extras.ts";
 import { stockRecordRoutes } from "./status.ts";
 
@@ -412,7 +413,10 @@ const handleItemTransferHoldPost = createIdEntityHandler(
         : reviewPath;
     return errorRedirect(target, formatAllocateError(result.error));
   }
-  return redirect(returnTo, t("stock.allocation.success.transferred"), true);
+  return stockCommandRedirect(returnTo, {
+    kind: parsed.value.kind,
+    result: result.value,
+  });
 });
 
 export const adminHandlers = defineAdminRoutes({

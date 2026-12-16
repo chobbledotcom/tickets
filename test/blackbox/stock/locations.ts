@@ -161,6 +161,25 @@ export const changeLocation = (
   body: Record<string, unknown>,
 ): Promise<Answer> => api.put(`${PATH}/${id}`, body);
 
+/** The bin keeps its ID when the shelf moves from EAST to WEST. */
+export const addMovableShelf = async (api: Api) => {
+  await addLocations(api, [
+    ["site", "EAST"],
+    ["site", "WEST"],
+  ]);
+  const shelf = await addLocation(api, ["shelf", "S", "EAST"]);
+  const bin = await addLocation(api, ["bin", "B2", shelf.path]);
+  const moveShelf = async () => {
+    const answer = await changeLocation(api, shelf.id, {
+      parent_path: "WEST",
+      revision: shelf.revision,
+    });
+    expect(answer.status).toBe(200);
+    return savedRow(answer);
+  };
+  return { bin, moveShelf };
+};
+
 /** Delete one location with the name that confirms it. */
 export const removeLocation = (
   api: Api,

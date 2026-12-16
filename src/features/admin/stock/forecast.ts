@@ -14,7 +14,7 @@ import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import { authResponsePageAt, gatedPostAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
@@ -35,6 +35,7 @@ import {
   stockForecastPage,
 } from "#templates/admin/stock/forecast.tsx";
 import type { AdminSession } from "#types";
+import { stockCommandRedirect } from "./outcome.ts";
 
 const RANGE_ERROR_KEYS = {
   invalid_date: "stock.forecast.error.invalid_date",
@@ -157,7 +158,10 @@ const handleStockForecastApprove = gatedPostAt("stockForecastApprove")(
       approveStockPlanCommandFromWire(parsed.output),
     );
     if (saved.ok) {
-      return redirect(returnTo, t("stock.plan.success.approved"), true);
+      return stockCommandRedirect(returnTo, {
+        kind: "approve",
+        result: saved.value,
+      });
     }
     if (saved.error.code === "plan_changed") {
       const params = new URLSearchParams(

@@ -15,9 +15,9 @@ import { commitReviewedStockAssignment } from "#db/stock/allocations/writes.ts";
 import { t } from "#i18n";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { renderAttendeeStockPanel } from "#routes/admin/attendee-stock-panel.ts";
+import { stockCommandRedirect } from "#routes/admin/stock/outcome.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { createEntityHandler } from "#routes/entity.ts";
-import { redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -94,20 +94,19 @@ export const handleAttendeeStockAllocate = createEntityHandler<
         400,
       );
     }
-    const created = await commitReviewedStockAssignment(parsed.value);
-    if (!created.ok) {
+    const saved = await commitReviewedStockAssignment(parsed.value);
+    if (!saved.ok) {
       return renderStockRefusal(
         session,
         attendeeId,
         form,
-        formatAllocateError(created.error),
-        stockAllocationRefusals.status(created.error.code),
+        formatAllocateError(saved.error),
+        stockAllocationRefusals.status(saved.error.code),
       );
     }
-    const successKey =
-      parsed.value.status === "checked_out"
-        ? "stock.allocation.success.checked_out"
-        : "stock.allocation.success.reserved";
-    return redirect(returnPath, t(successKey), true);
+    return stockCommandRedirect(returnPath, {
+      kind: parsed.value.kind,
+      result: saved.value,
+    });
   },
 );

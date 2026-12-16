@@ -1,8 +1,19 @@
 /** Keyed scanner-move commands and receipt projection for `StockAllocations`. */
 
 import * as v from "valibot";
+import { stockLocationWrites } from "#db/stock/locations.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { requiredMapValue } from "#fp";
+import {
+  addLocation,
+  locationForm,
+} from "#scripts/verify-models/stock/fixtures.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  requireSuccess,
+} from "#shared/result.ts";
 import { parseStoredMoveReceipt } from "#shared/stock/move-receipt.ts";
 
 export const MOVE_KEY = "tla-unit-move-b2";
@@ -20,6 +31,37 @@ export type MoveFixture = {
   readonly unitId: number;
 };
 
+export const prepareBins = async (homeId: number) => {
+  await addLocation("DEPOT", "");
+  const shelf = await addLocation("SHELF", "SITE");
+  const binB2 = requireSuccess(
+    await stockLocationWrites.create({
+      ...locationForm("B2", shelf.path, null),
+      kind: "bin",
+    }),
+  );
+  const binB3 = await addLocation("B3", "SITE");
+  const locTags = new Map<number, string>([
+    [homeId, "home"],
+    [binB2.id, "b2"],
+    [binB3.id, "b3"],
+  ]);
+  return {
+    binB2Id: binB2.id,
+    binB3Id: binB3.id,
+    locTag: (id: number) => requiredMapValue(locTags, id),
+    moveShelf: async () =>
+      okResult(
+        requireSuccess(
+          await stockLocationWrites.update(
+            shelf.id,
+            locationForm(shelf.code, "DEPOT", shelf.revision),
+          ),
+        ),
+      ),
+  };
+};
+
 const MoveFailureErrorSchema = v.object({
   failure: v.string(),
   kind: v.literal("failure"),
@@ -27,6 +69,7 @@ const MoveFailureErrorSchema = v.object({
 
 const RecordedOutcomeReceiptSchema = v.object({
   destinationId: v.number(),
+  destinationPath: v.string(),
   kind: v.literal("recorded"),
   movedAccessories: v.array(v.unknown()),
   partialMoves: v.array(v.unknown()),
@@ -35,6 +78,7 @@ const RecordedOutcomeReceiptSchema = v.object({
 
 type ReceiptSummaryInput = {
   readonly destinationId: number;
+  readonly destinationPath: string;
   readonly movedAccessories: readonly unknown[];
   readonly partialMoves: readonly unknown[];
   readonly skippedAccessories: readonly { readonly reason: string }[];
@@ -47,7 +91,7 @@ const receiptTag = (
   const skipReasons = receipt.skippedAccessories
     .map((entry) => entry.reason)
     .join(",");
-  return `${locTag(receipt.destinationId)}_m${receipt.movedAccessories.length}_p${receipt.partialMoves.length}_s${skipReasons}`;
+  return `${locTag(receipt.destinationId)}_${receipt.destinationPath}_m${receipt.movedAccessories.length}_p${receipt.partialMoves.length}_s${skipReasons}`;
 };
 
 /** Summarize the stored `receipt_json` on `MOVE_KEY` (or `"none"`). */
@@ -105,7 +149,9 @@ export const sendObservedMove = async (
   }
   if (!res.value.replayed) return okResult(res.value);
   const receipt = v.parse(RecordedOutcomeReceiptSchema, res.value.receipt);
-  return errorResult(`replayed_${receiptTag(receipt, fixture.locTag)}`);
+  return errorResult(
+    `replayed_${receiptTag(receipt, fixture.locTag)}_now_${res.value.currentLocationPath}`,
+  );
 };
 
 export const isMoveAction = (action: string): action is MoveAction =>

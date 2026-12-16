@@ -5,9 +5,10 @@ import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import {
+  type BookingRowPin,
   bookingRowAbortGuard,
-  inBookingSlot,
   inBookingSnapshot,
   matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
@@ -97,7 +98,7 @@ export type UpdateAttendeeAtomicResult =
 /** A pre-fetched existing booking row plus its line key. */
 export type ExistingLine = {
   key: string;
-  booking: ListingAttendeeRow;
+  booking: StoredBooking;
 };
 
 /** The distinct listing ids an attendee's existing lines book, in line order. */
@@ -113,8 +114,8 @@ export type AttendeeEditWork = {
 export const loadExistingLines = async (
   attendeeId: number,
 ): Promise<ExistingLine[]> => {
-  const rows = await queryAllPrimary<ListingAttendeeRow>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
+  const rows = await queryAllPrimary<StoredBooking>(
+    sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS}
      FROM listing_attendees WHERE attendee_id = ${attendeeId}
      ORDER BY start_at, listing_id`,
   );
@@ -132,7 +133,7 @@ type PlannedLine = {
   line: DesiredListingLine;
   guarded: boolean;
   change: {
-    booking: ListingAttendeeRow;
+    booking: StoredBooking;
     moved: boolean;
     range: { startAt: string | null; endAt: string | null };
     stockGuard: ListingAttendeeRow | null;
@@ -141,10 +142,7 @@ type PlannedLine = {
 };
 
 /** A positive quantity change needs capacity but can keep its stock. */
-const bookingChange = (
-  line: DesiredListingLine,
-  booking: ListingAttendeeRow,
-) => {
+const bookingChange = (line: DesiredListingLine, booking: StoredBooking) => {
   const range = dateToStartEnd(line.date, line.durationDays);
   const moved =
     booking.start_at !== range.startAt || booking.end_at !== range.endAt;
@@ -159,7 +157,7 @@ const bookingChange = (
 
 export const isUnchangedLine = (
   line: DesiredListingLine,
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
 ): boolean => {
   const booking = existingByKey.get(line.key);
   return booking !== undefined && bookingChange(line, booking).unchanged;
@@ -167,7 +165,7 @@ export const isUnchangedLine = (
 
 const planLine = (
   line: DesiredListingLine,
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
   allowOverbook: boolean,
 ): PlannedLine => {
   const change = line.exists
@@ -188,7 +186,7 @@ const stockChanges = mapNotNullish(
 
 const planLines = (
   desired: readonly DesiredListingLine[],
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
   allowOverbook: boolean,
 ): EditPlan => {
   const lines = desired.map((line) =>
@@ -200,13 +198,7 @@ const planLines = (
 export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
-  oldPin: {
-    endAt: string | null;
-    quantity: number;
-    startAt: string | null;
-    parentListingId: number;
-    packageGroupId: number;
-  },
+  booking: BookingRowPin,
   skipCapacityGuard: boolean,
   { startAt, endAt } = dateToStartEnd(line.date, line.durationDays),
   writeDates = true,
@@ -220,16 +212,9 @@ export const updateStatementFor = (
     quantity: line.quantity,
     ...noQuantityResetColumns(line.quantity),
   }));
-  const slot = inBookingSlot(attendeeId, {
-    listing_id: line.listingId,
-    package_group_id: oldPin.packageGroupId,
-    parent_listing_id: oldPin.parentListingId,
-    start_at: oldPin.startAt,
-  });
+  const matches = inBookingSnapshot(attendeeId, booking);
   return changes.where((row) => [
-    ...slot(row),
-    equal(row.endAt, oldPin.endAt),
-    equal(row.quantity, oldPin.quantity),
+    ...matches(row),
     skipCapacityGuard ? true : capacityConditionFor(line, attendeeId),
   ]);
 };
@@ -242,20 +227,13 @@ const writeLine = (
     return buildCapacityCheckedInsert(lineBooking(line), attendeeId, !guarded);
   }
   const { booking, moved, range } = change;
-  const pin = {
-    endAt: booking.end_at,
-    packageGroupId: booking.package_group_id,
-    parentListingId: booking.parent_listing_id,
-    quantity: booking.quantity,
-    startAt: booking.start_at,
-  };
-  return updateStatementFor(line, attendeeId, pin, !guarded, range, moved);
+  return updateStatementFor(line, attendeeId, booking, !guarded, range, moved);
 };
 
 export const lineStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
   allowOverbook: boolean,
 ) => {
   const edit = planLine(line, existingByKey, allowOverbook);
@@ -265,10 +243,10 @@ export const lineStatementFor = (
 /** The stored rows the desired line set no longer names. */
 const removedLines = (
   desired: readonly DesiredListingLine[],
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
-): ListingAttendeeRow[] => {
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+): StoredBooking[] => {
   const desiredKeys = new Set(desired.map((line) => line.key));
-  return mapNotNullish(([key, row]: [string, ListingAttendeeRow]) =>
+  return mapNotNullish(([key, row]: [string, StoredBooking]) =>
     desiredKeys.has(key) ? null : row,
   )(existingByKey);
 };
@@ -309,7 +287,7 @@ const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
  *  changed, or added row must affect a row or abort the batch. */
 const editStatements = (
   attendeeId: number,
-  removed: readonly ListingAttendeeRow[],
+  removed: readonly StoredBooking[],
   { lines, stock }: EditPlan,
   answers: RemovedLineAnswers,
 ): SqlStatement[] => {
@@ -337,7 +315,7 @@ const editStatements = (
 export const buildAttendeeEditBatch = (
   attendeeId: number,
   desired: readonly DesiredListingLine[],
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
   { allowOverbook, removedLineAnswers }: EditRules,
 ): SqlStatement[] =>
   editStatements(

@@ -139,9 +139,9 @@ type StoredTransitionTarget =
     : never;
 
 type ValidTransitionTarget = {
-  readonly expectedLocationId?: number | undefined;
   readonly next: StoredStatus<StockAllocation["status"]>;
   readonly stored: StoredTransitionTarget;
+  readonly target: AllocationTransitionTarget;
 };
 
 const planOneTarget = (
@@ -178,9 +178,9 @@ const planOneTarget = (
     );
   }
   return okResult({
-    expectedLocationId: target.expectedLocationId,
     next: plan.value,
     stored,
+    target,
   });
 };
 
@@ -268,10 +268,14 @@ const transitionStockAllocationsOn = async (
   const validTargets = targetsResult.value;
   const quantitiesByItem = transitionQuantitiesByItem(validTargets);
   const expectedLocations = mapNotNullish(
-    ({ expectedLocationId, stored }: ValidTransitionTarget) =>
-      expectedLocationId === undefined
+    ({ stored, target }: ValidTransitionTarget) =>
+      target.expectedLocationId === undefined
         ? null
-        : { expectedLocationId, stockItemId: stored.stockItemId },
+        : {
+            expectedLocationId: target.expectedLocationId,
+            expectedLocationPath: target.expectedLocationPath,
+            stockItemId: stored.stockItemId,
+          },
   )(validTargets);
   const syncsResult = await planItemSyncsOn(tx, {
     event: input.event,

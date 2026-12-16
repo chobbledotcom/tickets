@@ -34,7 +34,6 @@ import { camelCaseKeys, type SnakeWord } from "#shared/column-names.ts";
 import { apiFaultText } from "#shared/param-faults.ts";
 import {
   formatAllocateError,
-  type ReturnDestinationConflict,
   stockAllocationRefusals,
 } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -48,7 +47,10 @@ import {
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiRefusalResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import type { AllocateStockError } from "#shared/stock/allocations/rules.ts";
+import type {
+  AllocateStockError,
+  ReturnDestinationConflict,
+} from "#shared/stock/allocations/rules.ts";
 import {
   transferHoldCommandFromWire,
   wireBookingWindow,

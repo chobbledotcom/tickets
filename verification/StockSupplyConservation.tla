@@ -7,7 +7,7 @@
 \* checked-out bulk stock, and undated active alerts must stay counted.
 EXTENDS Apalache, Integers, StockSupplyConservationData
 
-\* scripts/verify-models/stock-supply-conservation.ts produces SupplyFacts by
+\* scripts/verify-models/stock/supply-conservation.ts produces SupplyFacts by
 \* running computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
 \* checkNewAllocationForItem, locationCapacities, and an independent small-domain
 \* enumerator across eighteen scenarios: shared pool/direct demand, held direct
@@ -85,6 +85,18 @@ PlanMatchesEnumeration(f) ==
          /\ f.provenShort = 0)
     /\ (~f.budgetLimited => (f.planOutcome = "suggested" <=> f.enumFeasible))
 
+\* In approval.ts, two orders each need one of three free speakers.
+\* They share a date and a pool. The first order is always in the request.
+\* The second must appear in both the review and the target list.
+\* Picks count requested units. Units count the batch that decidePlanApproval
+\* permits, not SQL writes. A refusal must leave both orders alone.
+\* @type: ($approvalFactsFact) => Bool;
+CompleteApproval(f) ==
+  /\ (f.accepted <=> (f.reviewSecond /\ f.targetSecond /\
+                      f.firstPicks = 1 /\ f.secondPicks = 1))
+  /\ f.firstUnits = (IF f.accepted THEN 1 ELSE 0)
+  /\ f.secondUnits = (IF f.accepted THEN 1 ELSE 0)
+
 \* Physical on-hand bulk occupancy subtracts checked-out units only.
 \* @type: ($supplyFactsFact) => Bool;
 BulkShelfConserved(f) ==
@@ -111,6 +123,8 @@ CursorInBounds == scenarioCursor \in 0..SupplyFactsCount
 Safety ==
   /\ CursorInBounds
   /\ SupplyFactsCount > 0
+  /\ ApprovalFactsCount = 5
+  /\ \A f \in ApprovalFacts : CompleteApproval(f)
   /\ \A f \in SupplyFacts : ScenarioHolds(f)
 
 Init == scenarioCursor := 0

@@ -7,15 +7,49 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { ScannerMoveResponseSchema } from "#shared/stock/move-receipt.ts";
+import { expectJson } from "#test/blackbox/api.ts";
 import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
 import { PATH } from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
+import {
+  addLocation,
+  addMovableShelf,
+} from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv(
   "blackbox > warehouse move replay receipts",
   { db: true },
   () => {
+    it("keeps the original move path after a shelf changes site", async () => {
+      const room = await hire("Shelf move");
+      const { api } = room;
+      const { bin, moveShelf } = await addMovableShelf(api);
+      const unit = await room.unit("SHELF-1");
+      const send = async () =>
+        expectJson(
+          await api.post(`${PATH}/${unit.id}/move`, {
+            idempotency_key: "move-shelf-1",
+            location_id: bin.id,
+            revision: unit.revision,
+          }),
+          200,
+          ScannerMoveResponseSchema,
+        );
+      const original = await send();
+      expect(original.receipt).toMatchObject({
+        destination_id: bin.id,
+        destination_path: "EAST/S/B2",
+        kind: "recorded",
+      });
+      await moveShelf();
+      const replay = await send();
+      expect(replay.replayed).toBe(true);
+      expect(replay.receipt).toEqual(original.receipt);
+      expect(replay.item).toEqual(original.item);
+      expect(replay.current_location_path).toBe("WEST/S/B2");
+    });
+
     it("preserves partial counts, moved accessories, and skip reasons on retry even after a later move", async () => {
       using _clock = new FakeTime("2026-12-16T10:00:00.000Z");
       const room = await hire("Receipt Hire");

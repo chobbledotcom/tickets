@@ -20,7 +20,6 @@ import {
   unitStatusWrite,
 } from "#db/stock/tx-writes.ts";
 import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
-import type { ReturnDestinationConflict } from "#shared/records/stock-allocations.ts";
 import {
   errorResult,
   okResult,
@@ -35,7 +34,10 @@ import {
 import {
   type ActiveAllocationInterval,
   type AllocationCheckFailure,
+  type ExpectedReturnLocation,
   groupAllocationsByItem,
+  type ReturnDestinationConflict,
+  returnDestinationConflictOrNull,
 } from "#shared/stock/allocations/rules.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocations/wire.ts";
 import type {
@@ -220,35 +222,6 @@ const readItemSyncBatchOn = <ItemRow, ActiveRow>(
   activeQuery: RowsStatement<ActiveRow>,
 ) => readBatchOn(tx, [itemsQuery, activeQuery]);
 
-const checkExpectedReturnLocations = (
-  expectedLocations: readonly {
-    readonly expectedLocationId: number;
-    readonly stockItemId: number;
-  }[],
-  itemsById: ReadonlyMap<
-    number,
-    {
-      readonly locationId: number;
-      readonly locationPath: string;
-      readonly sku: string;
-    }
-  >,
-): ReturnDestinationConflict | null => {
-  for (const expected of expectedLocations) {
-    const item = requiredMapValue(itemsById, expected.stockItemId);
-    if (item.locationId !== expected.expectedLocationId) {
-      return {
-        code: "return_destination_changed",
-        currentLocationId: item.locationId,
-        currentLocationPath: item.locationPath,
-        expectedLocationId: expected.expectedLocationId,
-        sku: item.sku,
-      };
-    }
-  }
-  return null;
-};
-
 /** Validate checkout capacity, return destinations, or loss preview tokens and
  *  compute item status/quantity sync writes in one batched read round trip. */
 type ItemSyncBaseInput = {
@@ -310,10 +283,9 @@ export const planItemSyncsOn = async (
   tx: TxScope,
   input: ItemSyncBaseInput & {
     readonly event: StockAllocationEvent;
-    readonly expectedLocations: readonly {
-      readonly expectedLocationId: number;
+    readonly expectedLocations: readonly (ExpectedReturnLocation & {
       readonly stockItemId: number;
-    }[];
+    })[];
   },
 ): Promise<Result<PlanItemSyncsSuccess, PlanItemSyncsError>> => {
   const { event, expectedLocations, quantitiesByItem, transitioningIds } =
@@ -348,9 +320,13 @@ export const planItemSyncsOn = async (
       "stockItemId",
     ),
   );
-  if (event === "return") {
-    const drift = checkExpectedReturnLocations(expectedLocations, byId(items));
-    if (drift !== null) return errorResult(drift);
+  if (event === "return" && expectedLocations.length > 0) {
+    const itemsById = byId(items);
+    for (const expected of expectedLocations) {
+      const item = requiredMapValue(itemsById, expected.stockItemId);
+      const drift = returnDestinationConflictOrNull(expected, item);
+      if (drift !== null) return errorResult(drift);
+    }
   }
   const activeByItem = Map.groupBy(activeRows, (row) => row.stockItemId);
   return okResult({

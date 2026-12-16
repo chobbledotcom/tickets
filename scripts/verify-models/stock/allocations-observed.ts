@@ -11,27 +11,32 @@ import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { attachStockItemAccessory } from "#db/stock/accessories.ts";
-import {
-  allocateStockToBooking,
-  commitReviewedStockAssignment,
-} from "#db/stock/allocations/writes.ts";
+import { transitionStockAllocations } from "#db/stock/allocations/transitions.ts";
+import { allocateStockToBooking } from "#db/stock/allocations/writes.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
-import { lazyRef, requiredMapValue } from "#fp";
+import { lazyRef } from "#fp";
 import {
   isMoveAction,
   MOVE_KEY,
   type MoveAction,
+  prepareBins,
   sendObservedMove,
   storedMoveReceiptTag,
 } from "#scripts/verify-models/stock/allocations-moves.ts";
 import {
-  bookDailySlot,
+  type AllocSlotId,
+  bookOrderSlots,
+  REVIEWED_KEY,
+  reportedOutcome,
+  sendReviewed,
+  TRANSFER_KEY,
+} from "#scripts/verify-models/stock/allocations-review.ts";
+import {
   seedDailyStockRoom,
   transitionOneAllocation,
 } from "#scripts/verify-models/stock/booking-setup.ts";
 import {
   addItem,
-  addLocation,
   keyedWriteOutcome,
 } from "#scripts/verify-models/stock/fixtures.ts";
 import {
@@ -49,10 +54,8 @@ import {
   isAllocationActive,
   type StockItemEvent,
 } from "#shared/stock/machines.ts";
-import { parseDateString } from "#shared/validation/date-string.ts";
 
 type AllocItemId = 1 | 2;
-type AllocSlotId = 1 | 2 | 3;
 
 export type AllocCommand =
   | readonly [
@@ -73,11 +76,19 @@ export type AllocCommand =
       AllocItemId,
       0,
     ]
-  | readonly ["manualCheckout" | "manualCheckIn" | MoveAction, 1, 0]
+  | readonly [
+      "manualCheckout" | "manualCheckIn" | "moveShelf" | MoveAction,
+      1,
+      0,
+    ]
+  | readonly ["returnReviewed", 1, 1, string]
+  | readonly ["planReplayReport", 1, 0]
   | readonly ["staleMarkLost" | "returnAfterLost", 2, 1]
   | readonly [
       (
         | "reserveKey"
+        | "reserveReviewed"
+        | "replayReviewed"
         | "replayReserved"
         | "replayCheckedOut"
         | "transferHoldFailKit"
@@ -89,34 +100,7 @@ export type AllocCommand =
     ];
 
 const REPLAY_KEY = "tla-slot-1-reserve";
-const TRANSFER_KEY = "tla-slot-1-transfer";
 const STORED_TRANSFER_KEY = `transfer:${TRANSFER_KEY}`;
-
-const SLOT_DATES: Readonly<
-  Record<
-    AllocSlotId,
-    {
-      readonly date: string;
-      readonly durationDays: number;
-      readonly endDay: string;
-    }
-  >
-> = {
-  1: { date: "2026-06-13", durationDays: 1, endDay: "2026-06-14" },
-  2: { date: "2026-06-13", durationDays: 2, endDay: "2026-06-15" },
-  3: { date: "2026-06-14", durationDays: 1, endDay: "2026-06-15" },
-};
-
-const slotExpectedDates = (slot: AllocSlotId) => ({
-  endDay: requireValue(
-    parseDateString(SLOT_DATES[slot].endDay),
-    "Valid endDay",
-  ),
-  startDay: requireValue(
-    parseDateString(SLOT_DATES[slot].date),
-    "Valid startDay",
-  ),
-});
 
 const prepare = async () => {
   const { homeId, listingId, unitId } = await seedDailyStockRoom({
@@ -141,34 +125,20 @@ const prepare = async () => {
     }),
   );
 
-  const binB2 = await addLocation("B2", "SITE");
-  const binB3 = await addLocation("B3", "SITE");
-  const locTags = new Map<number, string>([
-    [homeId, "home"],
-    [binB2.id, "b2"],
-    [binB3.id, "b3"],
-  ]);
+  const bins = await prepareBins(homeId);
   const bulk = await addItem("CHAIRS", homeId, {
     quantity: 2,
     trackingMode: "bulk",
   });
-  const bookSlot = (slot: AllocSlotId, name: string) =>
-    bookDailySlot(listingId, { ...SLOT_DATES[slot], name });
-  const s1 = await bookSlot(1, "alice");
-  const s2 = await bookSlot(2, "carol");
-  const s3 = await bookSlot(3, "dave");
   const [getB1State, setB1State] = lazyRef<
     readonly [number, number, number, number]
   >(() => [0, 0, 0, 0]);
   return {
-    attendees: [0, s1.attendeeId, s2.attendeeId, s3.attendeeId] as const,
-    binB2Id: binB2.id,
-    binB3Id: binB3.id,
+    ...bins,
+    ...(await bookOrderSlots(listingId)),
     bulkId: bulk.id,
     getB1State,
-    locTag: (id: number) => requiredMapValue(locTags, id),
     setB1State,
-    slots: [0, s1.bookingId, s2.bookingId, s3.bookingId] as const,
     unitId,
   };
 };
@@ -178,7 +148,7 @@ type Fixture = Awaited<ReturnType<typeof prepare>>;
 const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
 const stored = async (fixture: Fixture) => {
-  const [items, allAllocs, moveRows] = await readBatchPrimary([
+  const [items, allAllocs, moveRows, bins] = await readBatchPrimary([
     from(tables.stock_items).pick(
       "id",
       "locationId",
@@ -196,8 +166,9 @@ const stored = async (fixture: Fixture) => {
       "stockItemId",
     ),
     from(tables.stock_movements)
-      .where({ idempotencyKey: MOVE_KEY })
-      .pick("receiptJson"),
+      .where({ stockItemId: fixture.unitId })
+      .pick("idempotencyKey", "receiptJson"),
+    from(tables.stock_locations).where({ id: fixture.binB2Id }).pick("path"),
   ]);
   const allocs = allAllocs.filter(isAllocationActive);
   const keyRow = allAllocs.find((row) => row.idempotencyKey === REPLAY_KEY);
@@ -219,11 +190,13 @@ const stored = async (fixture: Fixture) => {
   const statusById = (id: number): string =>
     allocs.find((row) => row.id === id)?.status ?? "none";
   const moveReceipt = storedMoveReceiptTag(
-    moveRows[0]?.receiptJson,
+    moveRows.find((row) => row.idempotencyKey === MOVE_KEY)?.receiptJson,
     fixture.locTag,
   );
+  const reviewed = allAllocs.find((row) => row.idempotencyKey === REVIEWED_KEY);
   return {
     allocs,
+    reviewed,
     revision: (id: AllocItemId) =>
       id === 1 ? unitRow.revision : bulkRow.revision,
     state: {
@@ -231,15 +204,18 @@ const stored = async (fixture: Fixture) => {
       B1b: statusById(b1bId),
       B2: slotStatus(fixture.bulkId, 2),
       B3: slotStatus(fixture.bulkId, 3),
+      BinPath: requireValue(bins[0], "Missing bin B2").path,
       BulkQty: bulkRow.quantity,
       BulkStatus: bulkRow.status,
       KeyInit: keyRow?.initialStatus ?? "none",
       MoveReceipt: moveReceipt,
+      Reviewed: reviewed?.status ?? "none",
       TransferKey: transferKeyRow === undefined ? "none" : "transferred",
       U1: slotStatus(fixture.unitId, 1),
       U2: slotStatus(fixture.unitId, 2),
       U3: slotStatus(fixture.unitId, 3),
       UnitLoc: fixture.locTag(unitRow.locationId),
+      UnitMovements: moveRows.length,
       UnitStatus: unitRow.status,
     },
   };
@@ -261,6 +237,7 @@ const ALLOCATION_EVENTS: Readonly<
   checkOut: "check_out",
   markLost: "mark_lost",
   returnAlloc: "return",
+  returnReviewed: "return",
 };
 
 const ITEM_EVENTS: Readonly<Partial<Record<AllocCommand[0], StockItemEvent>>> =
@@ -291,31 +268,10 @@ const sendKeyedAlloc = async (
     }),
   );
 
-const sendTransfer = async (
-  fixture: Fixture,
-  item: AllocItemId,
-  slot: AllocSlotId,
-  revision: number,
-  options: { readonly idempotencyKey: string; readonly includeKit: boolean },
-): Promise<Result<unknown, string>> =>
-  keyedWriteOutcome(
-    await commitReviewedStockAssignment({
-      attendeeId: fixture.attendees[slot],
-      expectedDates: slotExpectedDates(slot),
-      expectedOrderQuantity: 1,
-      idempotencyKey: options.idempotencyKey,
-      includeKit: options.includeKit,
-      kind: "transfer_hold",
-      listingAttendeeId: fixture.slots[slot],
-      quantity: 1,
-      revision,
-      stockItemId: itemIdFor(fixture, item),
-    }),
-  );
-
 type ActiveTransitionTarget = {
   readonly allocs: StoredSnapshot["allocs"];
   readonly event: "cancel" | "check_out" | "mark_lost" | "return";
+  readonly expectedPath: string | undefined;
   readonly fixture: Fixture;
   readonly itemId: number;
   readonly listingAttendeeId: number;
@@ -348,11 +304,19 @@ const sendTransition = async (
   target: ActiveTransitionTarget,
 ): Promise<Result<unknown, string>> => {
   const active = targetActiveAllocation(target);
-  const res = await transitionOneAllocation(
-    active.id,
-    active.revision,
-    target.event,
-  );
+  const pin = { id: active.id, revision: active.revision };
+  const res = await transitionStockAllocations({
+    event: target.event,
+    targets: [
+      target.expectedPath === undefined
+        ? pin
+        : {
+            ...pin,
+            expectedLocationId: target.fixture.binB2Id,
+            expectedLocationPath: target.expectedPath,
+          },
+    ],
+  });
   if (
     res.ok &&
     target.event === "mark_lost" &&
@@ -419,7 +383,12 @@ const sendNewAllocation = async (
 
 const sendSlotCommand = (
   fixture: Fixture,
-  [action, item, slot]: readonly [AllocCommand[0], AllocItemId, AllocSlotId],
+  [action, item, slot, expectedPath]: readonly [
+    AllocCommand[0],
+    AllocItemId,
+    AllocSlotId,
+    string | undefined,
+  ],
   { allocs, revision }: StoredSnapshot,
 ): Promise<Result<unknown, string>> => {
   const itemId = itemIdFor(fixture, item);
@@ -428,11 +397,15 @@ const sendSlotCommand = (
   if (keyedStatus !== undefined) {
     return sendKeyedAlloc(itemId, listingAttendeeId, keyedStatus);
   }
+  if (action === "reserveReviewed" || action === "replayReviewed") {
+    return sendReviewed(fixture, itemId, slot, { kind: "assign" });
+  }
   const transfer = TRANSFER_CONFIG[action];
   if (transfer !== undefined) {
-    return sendTransfer(fixture, item, slot, revision(item), {
-      idempotencyKey: transfer.keyed ? TRANSFER_KEY : crypto.randomUUID(),
-      includeKit: transfer.includeKit,
+    return sendReviewed(fixture, itemId, slot, {
+      ...transfer,
+      kind: "transfer_hold",
+      revision: revision(item),
     });
   }
   const allocEvent = ALLOCATION_EVENTS[action];
@@ -440,6 +413,7 @@ const sendSlotCommand = (
     return sendTransition({
       allocs,
       event: allocEvent,
+      expectedPath,
       fixture,
       itemId,
       listingAttendeeId,
@@ -459,7 +433,25 @@ const send = async (
   command: AllocCommand,
   snapshot: StoredSnapshot,
 ): Promise<Result<unknown, string>> => {
-  const [action, item, slot] = command;
+  const [action, item, slot, expectedPath] = command;
+  if (action === "moveShelf") return fixture.moveShelf();
+  if (action === "planReplayReport") {
+    // The pure report assumes these two stored rows belong to one plan.
+    const sunday = findLinkPair(
+      snapshot.allocs,
+      ...ALLOCATION_KEYS,
+      fixture.unitId,
+      fixture.slots[3],
+    );
+    const allocations = [
+      requireValue(snapshot.reviewed, "Missing reviewed reservation"),
+      requireValue(sunday, "Missing Sunday reservation"),
+    ];
+    return reportedOutcome({
+      kind: "approve",
+      result: { allocations, replayed: true },
+    });
+  }
   if (isMoveAction(action)) {
     return sendObservedMove(fixture, action, snapshot.revision(1));
   }
@@ -479,11 +471,16 @@ const send = async (
       ),
     );
   }
-  return sendSlotCommand(fixture, [action, item, slot], snapshot);
+  return sendSlotCommand(fixture, [action, item, slot, expectedPath], snapshot);
 };
 
 const observeRaw = observeLinkTrail({
-  fieldsOf: ([action, item, slot]: AllocCommand) => ({ action, item, slot }),
+  fieldsOf: ([action, item, slot, expectedPath = ""]: AllocCommand) => ({
+    action,
+    expectedPath,
+    item,
+    slot,
+  }),
   prepare,
   send,
   stored,

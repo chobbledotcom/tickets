@@ -9,6 +9,7 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { lineKeyFromBooking } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { sql } from "#db/sql.ts";
 import { schemaClientWith } from "#scripts/verify-models/schema-client.ts";
@@ -66,10 +67,10 @@ export const bookingRow = (line: DesiredListingLine): ListingAttendeeRow => ({
 /** The existing rows keyed the way production keys them. */
 export const existingKeyMap = (
   scenario: Scenario,
-): ReadonlyMap<string, ListingAttendeeRow> =>
+): ReadonlyMap<string, StoredBooking> =>
   new Map(
-    scenario.existing.map((row) => {
-      const booking = bookingRow(row);
+    scenario.existing.map((row, index) => {
+      const booking = { ...bookingRow(row), id: index + 1 };
       return [lineKeyFromBooking(booking), booking] as const;
     }),
   );
@@ -83,11 +84,11 @@ export const seededClient = async (scenario: Scenario): Promise<Client> => {
   for (const slot of ["one", "two"] as const) {
     await client.execute(sql`INSERT INTO listings (id, max_attendees, booked_quantity, active, created)
             VALUES (${SLOT_IDS[slot]}, ${scenario.caps[slot]}, ${scenario.booked[slot] - quantityOn(scenario.existing, slot)}, ${scenario.active[slot] ? 1 : 0}, '2026-01-01T00:00:00.000Z')`);
-    for (const row of scenario.existing) {
+    for (const [index, row] of scenario.existing.entries()) {
       if (row.listingId !== SLOT_IDS[slot]) continue;
       await client.execute(sql`INSERT INTO listing_attendees
-              (listing_id, attendee_id, quantity, package_group_id)
-              VALUES (${SLOT_IDS[slot]}, ${ATTENDEE_ID}, ${row.quantity}, ${row.packageGroupId ?? 0})`);
+              (id, listing_id, attendee_id, quantity, package_group_id)
+              VALUES (${index + 1}, ${SLOT_IDS[slot]}, ${ATTENDEE_ID}, ${row.quantity}, ${row.packageGroupId ?? 0})`);
     }
   }
   return client;

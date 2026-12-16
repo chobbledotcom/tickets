@@ -71,7 +71,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.approveForecast,
-      "Atomically approve a suggested cross-order plan from the forecast. Rechecks all reviewed facts and feasibility in one transaction; returns 201 on new commit, 200 on matching replay, or 409 with plan_changed diffs when orders or stock changed",
+      "Approve one complete suggestion. Send the booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks all orders and stock together. It returns 201 on approval or 200 on replay. A 409 response reports invalid_plan for an incomplete or excess request, or plan_changed with differences if the facts changed.",
       APPROVE_PLAN_RESPONSE_EXAMPLE,
       APPROVE_PLAN_BODY_EXAMPLE,
     ),

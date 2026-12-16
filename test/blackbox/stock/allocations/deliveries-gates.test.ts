@@ -161,6 +161,8 @@ describeWithEnv(
           allocationId: String(staffHold.id),
           date: future,
           event: "return",
+          expectedLocationId: String(room.bin.id),
+          expectedLocationPath: room.bin.path,
           revision: String(staffHold.revision + 9),
           selectedDate: future,
         },

@@ -1,0 +1,63 @@
+// effects: pure
+/** The slot locates the control. The database id identifies the row in it. */
+import * as v from "valibot";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { sameOn } from "#fp";
+import { isUtcInstantOfRealDay } from "#shared/validation/date-string.ts";
+import {
+  NonNegativeIntSchema,
+  PositiveIntSchema,
+} from "#shared/validation/number.ts";
+import { blankOr } from "#shared/validation/string.ts";
+
+/** The AUTOINCREMENT id survives a date change but never a delete and re-add. */
+export type StoredBooking = ListingAttendeeRow & { readonly id: number };
+
+const reviewDate = blankOr(
+  v.pipe(v.string(), v.check(isUtcInstantOfRealDay)),
+  null,
+);
+
+export const BookingReviewSchema = v.object({
+  endAt: reviewDate,
+  id: PositiveIntSchema,
+  quantity: NonNegativeIntSchema,
+  startAt: reviewDate,
+});
+
+export type BookingSnapshot = Readonly<
+  v.InferOutput<typeof BookingReviewSchema>
+>;
+
+export const bookingSnapshot = (
+  row: Pick<StoredBooking, "id" | "start_at" | "end_at" | "quantity">,
+): BookingSnapshot => ({
+  endAt: row.end_at,
+  id: row.id,
+  quantity: row.quantity,
+  startAt: row.start_at,
+});
+
+/** A validation error keeps the original review, even if the row disappeared. */
+export const reviewForDisplay = (
+  submitted: BookingSnapshot | null,
+  live: BookingSnapshot | null,
+): BookingSnapshot | null => submitted ?? live;
+
+const sameValues = sameOn<Omit<BookingSnapshot, "id">>(
+  "quantity",
+  "startAt",
+  "endAt",
+);
+
+/** Null requests removal. Only an intentional edit needs the exact reviewed row. */
+export const bookingEditDecision = (
+  reviewed: BookingSnapshot,
+  live: BookingSnapshot | null,
+  wanted: Omit<BookingSnapshot, "id"> | null,
+): "preserve" | "apply" | "conflict" => {
+  if (wanted !== null && sameValues(reviewed, wanted)) return "preserve";
+  return live !== null && reviewed.id === live.id && sameValues(reviewed, live)
+    ? "apply"
+    : "conflict";
+};

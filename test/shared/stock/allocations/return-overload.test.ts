@@ -174,51 +174,57 @@ describe("findReturnLocationOverloads", () => {
 });
 
 describe("Slice E wire, warning, and feature formatting helpers", () => {
-  it("parses expectedLocationId and targetLocation fields strictly", () => {
-    const badSingle = readAllocationTransitionForm(
-      new FormParams(
-        new URLSearchParams({
-          allocationId: "1",
-          event: "return",
-          expectedLocationId: "abc",
-          revision: "2",
-        }),
-      ),
-    );
-    expect(badSingle).toEqual({ error: "invalid_targets", ok: false });
-
-    const badBulk = readAllocationTransitionForm(
-      new FormParams(
-        new URLSearchParams([
-          ["event", "return"],
-          ["target", "1:2"],
-          ["target", "3:4"],
-          ["targetLocation", "bad"],
-        ]),
-      ),
-    );
-    expect(badBulk).toEqual({ error: "invalid_targets", ok: false });
-
-    const goodBulk = readAllocationTransitionForm(
-      new FormParams(
-        new URLSearchParams([
-          ["event", "return"],
-          ["target", "1:2"],
-          ["target", "3:4"],
-          ["targetLocation", "1:10"],
-        ]),
-      ),
-    );
-    expect(goodBulk).toEqual({
+  it("requires an exact destination for each Return target, including paths with punctuation", () => {
+    const single = "event=return&allocationId=1&revision=2";
+    const batch = "event=return&target=1:2&target=3:4";
+    const first = {
+      expectedLocationId: 10,
+      expectedLocationPath: "WH/A:1",
+      id: 1,
+      revision: 2,
+    };
+    const read = (query: string) =>
+      readAllocationTransitionForm(new FormParams(query));
+    const location = (id: number, bin: number, path: string) =>
+      `&targetLocation=${encodeURIComponent(JSON.stringify([id, bin, path]))}`;
+    const a = location(1, 10, "WH/A:1");
+    const b = location(3, 11, "WH/B");
+    expect(
+      read(`${single}&expectedLocationId=10&expectedLocationPath=WH/A:1`),
+    ).toEqual({
+      ok: true,
+      value: { event: "return", targets: [first] },
+    });
+    expect(read(batch + a + b)).toEqual({
       ok: true,
       value: {
         event: "return",
         targets: [
-          { expectedLocationId: 10, id: 1, revision: 2 },
-          { id: 3, revision: 4 },
+          first,
+          {
+            expectedLocationId: 11,
+            expectedLocationPath: "WH/B",
+            id: 3,
+            revision: 4,
+          },
         ],
       },
     });
+    for (const fields of [
+      single,
+      `${single}&expectedLocationId=10`,
+      `${single}&expectedLocationId=abc&expectedLocationPath=WH/A`,
+      `${single}&expectedLocationId=10&expectedLocationPath=WH/A&expectedLocationPath=WH/B`,
+      batch,
+      batch + a,
+      batch + a + a,
+      batch + a + b + a,
+      batch + a + location(3, 0, "WH/B"),
+      batch + a + location(3, 11, ""),
+      `${batch + a}&targetLocation=3:11`,
+    ]) {
+      expect(read(fields)).toEqual({ error: "invalid_targets", ok: false });
+    }
   });
 
   it("formats return overloads (weight, volume, unmeasured) and allocation errors", () => {

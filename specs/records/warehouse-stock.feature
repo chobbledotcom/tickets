@@ -244,6 +244,24 @@ Feature: The owner keeps stock in the warehouse
     multi-day hires, Forecast proposes a feasible assignment without modifying
     orders until approval, proves real shortages, and refuses stale approvals.
 
+    @case:warehouse.saturday-plan-includes-monday
+    Scenario: The owner approves three orders from Saturday because Sunday connects them
+      Given the site date is "2026-12-17"
+      And the owner creates a stock pool named "Tents"
+      And the owner adds stock named "Tent A" with SKU "TENT-A" to "B1" in pool "Tents"
+      And the owner adds stock named "Tent B" with SKU "TENT-B" to "B1" in pool "Tents"
+      And the owner adds a "2"-day hire listing named "Two days"
+      And the owner adds a daily hire listing named "One day"
+      And the owner links pool "Tents" to listing "Two days" with needed quantity "1"
+      And the owner links pool "Tents" to listing "One day" with needed quantity "1"
+      And the owner records a daily booking on "Two days" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "Two days" for "Bob" on "2026-12-20"
+      And the owner records a daily booking on "One day" for "Carol" on "2026-12-21"
+      When the owner opens the suggested stock plan on "2026-12-19"
+      Then the plan includes "Alice", "Bob" and "Carol"
+      When the owner submits the previously opened stock plan approval
+      Then "Alice", "Bob" and "Carol" each have one reservation from "Tents"
+
     @case:warehouse.cross-order-five-cable-plan-and-drift
     Scenario: Five cables allow a suggested plan across competing speakers, and breaking B before approval reserves neither
       Given the site date is "2026-12-17"

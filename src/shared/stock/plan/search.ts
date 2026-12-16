@@ -3,27 +3,30 @@
  *  searches pool-member assignments under a bounded node budget, and verifies
  *  every candidate through the shared feasibility checker. */
 
-import { groupToMap, sumOf } from "#fp";
+import { groupToMap, type IterateStep, iterateUntil, sumOf } from "#fp";
 import { addDays, dateRange } from "#shared/dates.ts";
-import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ActiveAllocationInterval } from "#shared/stock/allocations/rules.ts";
 import { mergeItemCounts } from "#shared/stock/forecast/demand.ts";
+import {
+  choosePoolSlot,
+  expandPoolChoice,
+  firstPoolChoice,
+  type PoolChoice,
+  type PoolDecisionSlot,
+} from "#shared/stock/plan/candidates.ts";
 import {
   type AnalyzedBooking,
   type DayExcessByItem,
   explainGroupNotes,
-  freeQuantityOnWindow,
   intersectDeficits,
   leafOverflows,
   type PlannerContext,
   provenLeafDeficit,
   provenRootDeficit,
-  usablePoolMembers,
 } from "#shared/stock/plan/explain.ts";
 import {
-  analyzeBookingsInContext,
-  connectedComponentsOf,
   createPlannerContext,
+  outstandingGroups,
 } from "#shared/stock/plan/groups.ts";
 import {
   type ForecastPlanGroup,
@@ -34,25 +37,15 @@ import {
 } from "#shared/stock/plan/result.ts";
 import { buildGroupReviewFacts } from "#shared/stock/plan/review.ts";
 import {
-  activeBookingsOf,
   bookingWindowsDates,
   exactItemRequirementsForBooking,
   type PlanSnapshotInput,
   verifyGroupPlan,
 } from "#shared/stock/plan/verify.ts";
-import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** Default search node ceiling for one connected planning group. */
 export const DEFAULT_PLANNER_NODE_BUDGET = 2000;
-
-type PoolDecisionSlot = {
-  readonly booking: AnalyzedBooking;
-  readonly needed: number;
-  readonly poolId: number;
-};
-
-type PoolCombo = readonly (readonly [itemId: number, quantity: number])[];
 
 type ChosenPoolMap = ReadonlyMap<number, ReadonlyMap<number, number>>;
 
@@ -62,49 +55,26 @@ type SearchTarget = {
   readonly group: readonly AnalyzedBooking[];
 };
 
+type SearchBranch = {
+  readonly chosen: ChosenPoolMap;
+  readonly slots: readonly PoolDecisionSlot[];
+  readonly choice: PoolChoice | null;
+  readonly retry: SearchBranch | null;
+};
+
 type SearchProgress = {
+  readonly branch: SearchBranch | null;
   readonly evaluatedLeaves: number;
   readonly leafDeficits: DayExcessByItem | null;
-  readonly nodesUsed: number;
+  readonly remaining: number;
 };
 
-type SearchOutcome =
-  | {
-      readonly kind: "suggested";
-      readonly nodesUsed: number;
-      readonly picks: readonly ProposedPick[];
-    }
-  | { readonly kind: "not_verified"; readonly nodesUsed: number }
-  | ({ readonly kind: "no_solution" } & SearchProgress);
-
-const enumerateCombos = (
-  options: readonly { readonly itemId: number; readonly maxTake: number }[],
-  needed: number,
-  index: number,
-  limit: number,
-): readonly PoolCombo[] => {
-  if (needed === 0) return [[]];
-  if (index >= options.length || limit <= 0) return [];
-  const current = requireValue(options[index], "Missing pool combo option");
-  const maxHere = Math.min(needed, current.maxTake);
-  const suffixMax = sumOf((opt: (typeof options)[number]) => opt.maxTake)(
-    options.slice(index + 1),
-  );
-  const minHere = Math.max(0, needed - suffixMax);
-  const takes = Array.from(
-    { length: Math.max(0, maxHere - minHere + 1) },
-    (_, offset) => maxHere - offset,
-  );
-  return takes
-    .flatMap((qty) => {
-      // recursion-ignore: bounded by pool member count and remaining node budget
-      const tails = enumerateCombos(options, needed - qty, index + 1, limit);
-      return qty === 0
-        ? tails
-        : tails.map((tail) => [[current.itemId, qty] as const, ...tail]);
-    })
-    .slice(0, limit);
-};
+type SearchStep = IterateStep<SearchProgress, StockPlanResult>;
+type BranchStep = (
+  target: SearchTarget,
+  branch: SearchBranch,
+  state: SearchProgress,
+) => SearchStep;
 
 const tentativeIntervalsFor = (
   group: readonly AnalyzedBooking[],
@@ -129,12 +99,6 @@ const tentativeIntervalsFor = (
     (entry) => entry.row,
   )(entries);
 };
-
-const withBookingChoice = (
-  chosenByBooking: ChosenPoolMap,
-  bookingId: number,
-  merged: ReadonlyMap<number, number>,
-): ChosenPoolMap => new Map([...chosenByBooking, [bookingId, merged]]);
 
 const buildLeafPicks = (
   ctx: PlannerContext,
@@ -166,58 +130,41 @@ const buildLeafPicks = (
     }),
   );
 
-const slotCandidates = (
-  ctx: PlannerContext,
-  slot: PoolDecisionSlot,
-  tentative: ReadonlyMap<number, readonly ActiveAllocationInterval[]>,
-  limit: number,
-): readonly PoolCombo[] => {
-  const options = usablePoolMembers(ctx, slot.poolId)
-    .map((item) => {
-      const free = freeQuantityOnWindow(
-        item,
-        ctx.activeByItem.get(item.id) ?? [],
-        tentative.get(item.id) ?? [],
-        slot.booking.booking.window,
-        ctx.today,
-      );
-      return {
-        itemId: item.id,
-        maxTake:
-          item.trackingMode === UNIT_TRACKING_MODE
-            ? Math.min(UNIT_QUANTITY, free)
-            : free,
-      };
-    })
-    .filter((opt) => opt.maxTake > 0);
-  return enumerateCombos(options, slot.needed, 0, limit);
+/** Keep only the next alternative at each depth. Branches share their prior choices. */
+const expandBranch = (
+  branch: SearchBranch,
+  choice: PoolChoice,
+): SearchBranch => {
+  const { alternative, items, next } = expandPoolChoice(choice);
+  const retry =
+    alternative === null ? branch.retry : { ...branch, choice: alternative };
+  if (next !== null) return { ...branch, choice: next, retry };
+  const prior = branch.chosen.get(choice.bookingId) ?? [];
+  const merged = new Map([...prior, ...items]);
+  return {
+    choice: null,
+    chosen: new Map([...branch.chosen, [choice.bookingId, merged]]),
+    retry,
+    slots: branch.slots,
+  };
 };
 
-const chooseMrvSlot = (
-  ctx: PlannerContext,
-  slots: readonly PoolDecisionSlot[],
-  tentative: ReadonlyMap<number, readonly ActiveAllocationInterval[]>,
-  budgetLeft: number,
-) =>
-  firstOf(
-    slots
-      .map((slot, index) => ({
-        combos: slotCandidates(ctx, slot, tentative, budgetLeft + 1),
-        index,
-        slot,
-      }))
-      .toSorted(
-        (a, b) =>
-          a.combos.length - b.combos.length ||
-          a.slot.booking.booking.window.startDay.localeCompare(
-            b.slot.booking.booking.window.startDay,
-          ) ||
-          a.slot.booking.booking.listingAttendeeId -
-            b.slot.booking.booking.listingAttendeeId ||
-          a.slot.poolId - b.slot.poolId,
-      ),
-    "Missing MRV decision slot",
-  )[0];
+const startSlot: BranchStep = ({ ctx, group }, branch, state) => {
+  const selected = choosePoolSlot(ctx, branch.slots, state.remaining);
+  if (selected === null) return { done: true, value: { kind: "not_verified" } };
+  const { slot, remaining } = selected;
+  const tentative = tentativeIntervalsFor(group, branch.chosen);
+  const choice = firstPoolChoice(ctx, slot, tentative);
+  const next =
+    choice === null
+      ? branch.retry
+      : {
+          ...branch,
+          choice,
+          slots: branch.slots.filter((other) => other !== slot),
+        };
+  return { done: false, next: { ...state, branch: next, remaining } };
+};
 
 const snapshotForGroup = (
   ctx: PlannerContext,
@@ -229,103 +176,93 @@ const snapshotForGroup = (
   today: ctx.today,
 });
 
-const evaluateLeaf = (
-  { ctx, days, group }: SearchTarget,
-  chosenByBooking: ChosenPoolMap,
-  state: SearchProgress,
-): SearchOutcome => {
-  const nextNodes = state.nodesUsed + 1;
-  const picks = buildLeafPicks(ctx, group, chosenByBooking);
+const evaluateLeaf: BranchStep = ({ ctx, days, group }, branch, state) => {
+  const picks = buildLeafPicks(ctx, group, branch.chosen);
   const verified = verifyGroupPlan({ ...snapshotForGroup(ctx, group), picks });
   if (verified.ok) {
-    return { kind: "suggested", nodesUsed: nextNodes, picks };
+    return { done: true, value: { kind: "suggested", picks } };
   }
   return {
-    evaluatedLeaves: state.evaluatedLeaves + 1,
-    kind: "no_solution",
-    leafDeficits: intersectDeficits(
-      state.leafDeficits,
-      leafOverflows({ ctx, group, picks }, days),
-    ),
-    nodesUsed: nextNodes,
+    done: false,
+    next: {
+      branch: branch.retry,
+      evaluatedLeaves: state.evaluatedLeaves + 1,
+      leafDeficits: intersectDeficits(
+        state.leafDeficits,
+        leafOverflows({ ctx, group, picks }, days),
+      ),
+      remaining: state.remaining - 1,
+    },
   };
 };
 
-const searchSlots = (
+const searchStep = (
   target: SearchTarget,
-  slots: readonly PoolDecisionSlot[],
-  chosenByBooking: ChosenPoolMap,
   state: SearchProgress,
-): SearchOutcome => {
-  const { ctx, group } = target;
-  if (state.nodesUsed >= ctx.nodeBudget) {
-    return { kind: "not_verified", nodesUsed: state.nodesUsed };
+): SearchStep => {
+  const { branch, remaining } = state;
+  if (branch === null) {
+    const { ctx, days, group } = target;
+    const value = provenRootDeficit(ctx, group, days) ??
+      provenLeafDeficit(state.evaluatedLeaves, state.leafDeficits) ?? {
+        kind: "incompatible" as const,
+      };
+    return { done: true, value };
   }
-  if (slots.length === 0) return evaluateLeaf(target, chosenByBooking, state);
-  const tentative = tentativeIntervalsFor(group, chosenByBooking);
-  const picked = chooseMrvSlot(
-    ctx,
-    slots,
-    tentative,
-    ctx.nodeBudget - state.nodesUsed,
-  );
-  if (picked.combos.length === 0) {
-    return { kind: "no_solution", ...state };
+  if (remaining <= 0) return { done: true, value: { kind: "not_verified" } };
+  if (branch.choice === null) {
+    return branch.slots.length === 0
+      ? evaluateLeaf(target, branch, state)
+      : startSlot(target, branch, state);
   }
-  const rest = slots.filter((_, index) => index !== picked.index);
-  const bookingId = picked.slot.booking.booking.listingAttendeeId;
-  const priorForBooking = chosenByBooking.get(bookingId) ?? new Map();
-  return picked.combos.reduce<SearchOutcome>(
-    (acc, combo) => {
-      if (acc.kind !== "no_solution") return acc;
-      if (acc.nodesUsed >= ctx.nodeBudget) {
-        return { kind: "not_verified", nodesUsed: acc.nodesUsed };
-      }
-      const nextChosen = withBookingChoice(
-        chosenByBooking,
-        bookingId,
-        new Map([...priorForBooking, ...combo]),
-      );
-      // recursion-ignore: bounded by fixed group decision depth and node budget
-      return searchSlots(target, rest, nextChosen, {
-        evaluatedLeaves: acc.evaluatedLeaves,
-        leafDeficits: acc.leafDeficits,
-        nodesUsed: acc.nodesUsed + 1,
-      });
+  return {
+    done: false,
+    next: {
+      ...state,
+      branch: expandBranch(branch, branch.choice),
+      remaining: remaining - 1,
     },
-    { kind: "no_solution", ...state },
-  );
+  };
 };
 
-const solveComponent = (
-  ctx: PlannerContext,
-  group: readonly AnalyzedBooking[],
-): ForecastPlanGroup => {
-  const bookingIds = group
-    .map((row) => row.booking.listingAttendeeId)
-    .toSorted((a, b) => a - b);
-  const dates = bookingWindowsDates(group.map((row) => row.booking.window));
-  const slots: readonly PoolDecisionSlot[] = group.flatMap((row) =>
+const searchSlots = (target: SearchTarget): StockPlanResult => {
+  const count = sumOf((row: AnalyzedBooking) => row.remPools.size)(
+    target.group,
+  );
+  if (count > target.ctx.nodeBudget) return { kind: "not_verified" };
+  const slots: readonly PoolDecisionSlot[] = target.group.flatMap((row) =>
     [...row.remPools.entries()].map(([poolId, needed]) => ({
       booking: row,
       needed,
       poolId,
     })),
   );
-  const outcome = searchSlots({ ctx, days: dates, group }, slots, new Map(), {
-    evaluatedLeaves: 0,
-    leafDeficits: null,
-    nodesUsed: 0,
-  });
-  const result: StockPlanResult =
-    outcome.kind === "suggested"
-      ? { kind: "suggested", picks: outcome.picks }
-      : outcome.kind === "not_verified"
-        ? { kind: "not_verified" }
-        : (provenRootDeficit(ctx, group, dates) ??
-          provenLeafDeficit(outcome.evaluatedLeaves, outcome.leafDeficits) ?? {
-            kind: "incompatible",
-          });
+  return iterateUntil<SearchProgress, StockPlanResult>(
+    {
+      branch: { choice: null, chosen: new Map(), retry: null, slots },
+      evaluatedLeaves: 0,
+      leafDeficits: null,
+      remaining: target.ctx.nodeBudget,
+    },
+    (state) => searchStep(target, state),
+  );
+};
+
+const solveComponent = (
+  ctx: PlannerContext,
+  group: readonly AnalyzedBooking[],
+  incompleteBookingIds: ReadonlySet<number> | undefined,
+): ForecastPlanGroup => {
+  const bookingIds = group
+    .map((row) => row.booking.listingAttendeeId)
+    .toSorted((a, b) => a - b);
+  const dates = bookingWindowsDates(group.map((row) => row.booking.window));
+  const incomplete =
+    incompleteBookingIds !== undefined &&
+    bookingIds.some((id) => incompleteBookingIds.has(id));
+  const result: StockPlanResult = incomplete
+    ? { kind: "not_verified" }
+    : searchSlots({ ctx, days: dates, group });
   const notes =
     result.kind === "suggested"
       ? explainGroupNotes({ ctx, group, picks: result.picks })
@@ -350,6 +287,7 @@ const solveComponent = (
 export const planForecastGroups = (
   input: PlanSnapshotInput & {
     readonly displayDays: readonly DateString[];
+    readonly incompleteBookingIds?: ReadonlySet<number> | undefined;
     readonly nodeBudget?: number;
   },
 ): readonly ForecastPlanGroup[] => {
@@ -357,12 +295,8 @@ export const planForecastGroups = (
     input,
     input.nodeBudget ?? DEFAULT_PLANNER_NODE_BUDGET,
   );
-  const outstanding = analyzeBookingsInContext(
-    ctx,
-    activeBookingsOf(input.bookings),
-  ).filter((row) => row.hasOutstanding);
   const displayDaySet = new Set(input.displayDays);
-  const components = connectedComponentsOf(outstanding).filter((group) =>
+  const components = outstandingGroups(ctx, input.bookings).filter((group) =>
     group.some((row) =>
       dateRange(
         row.booking.window.startDay,
@@ -370,5 +304,7 @@ export const planForecastGroups = (
       ).some((day) => displayDaySet.has(day)),
     ),
   );
-  return components.map((group) => solveComponent(ctx, group));
+  return components.map((group) =>
+    solveComponent(ctx, group, input.incompleteBookingIds),
+  );
 };

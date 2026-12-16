@@ -11,11 +11,11 @@ import {
   type AttendeeStatus,
   publicDefaultStatusOf,
 } from "#db/attendee-statuses.ts";
+import type { DesiredListingLine, ListingBooking } from "#db/attendee-types.ts";
 import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-  ListingBooking,
-} from "#db/attendee-types.ts";
+  BookingSnapshot,
+  StoredBooking,
+} from "#db/attendees/booking-review.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
@@ -55,12 +55,6 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 // Domain types
 // ---------------------------------------------------------------------------
 
-/** Reviewed snapshot of an existing booking line carried across edit submit. */
-export type ReviewedLineSnapshot = {
-  readonly endAt: string | null;
-  readonly quantity: number;
-};
-
 /** One row of the listing editor, and its quantity. The row is one booking
  * PATH of a listing: its own standalone row, one package's row, or an
  * existing folded-child row. */
@@ -89,11 +83,11 @@ export type AttendeeFormLine = {
   /** Resolved listing reference (null when the id is unknown). */
   listing: ListingWithCount | null;
   /** Existing booking row, when the attendee already books this listing. */
-  existingBooking: ListingAttendeeRow | null;
-  /** Stable key of the existing row (`${listingId}|${startAt}`). Empty when new. */
+  existingBooking: StoredBooking | null;
+  /** Slot of the control, not proof that the row in the slot is unchanged. */
   key: string;
-  /** Reviewed snapshot of an existing row read from hidden form fields on edit submit. */
-  reviewed?: ReviewedLineSnapshot | null | undefined;
+  /** Absent on a fresh form or a direct post. Null means an incomplete review. */
+  reviewed?: BookingSnapshot | null | undefined;
   /** Line-level validation error (set by validateParsedForm). */
   error: string | null;
 };
@@ -166,7 +160,7 @@ export const resolveStatusId = (
 export const parseAttendeeForm = (
   form: FormParams,
   listingsById: Map<number, ListingWithCount>,
-  existingByKey: Map<string, ListingAttendeeRow> = new Map(),
+  existingByKey: Map<string, StoredBooking> = new Map(),
   packagesByListingId: PackagePricesByListingId = new Map(),
 ): ParsedAttendeeForm => {
   const statusIdRaw = form.getOptionalInt(STATUS_FIELD);

@@ -194,9 +194,24 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       });
       expect(invalid.location).toMatch(new RegExp(`^${LIST}\\?`));
     }
+    const destination = JSON.stringify([out.id, room.bin.id, room.bin.path]);
     const errors: [Fields, string][] = [
-      [batchTransitionFields("return", [out, out]), "stale"],
-      [{ allocationId: "99999", event: "return", revision: "1" }, "not_found"],
+      [
+        batchTransitionFields("return", [out, out], {
+          targetLocation: [destination, destination],
+        }),
+        "stale",
+      ],
+      [
+        {
+          allocationId: "99999",
+          event: "return",
+          expectedLocationId: String(room.bin.id),
+          expectedLocationPath: room.bin.path,
+          revision: "1",
+        },
+        "not_found",
+      ],
     ];
     for (const [fields, key] of errors) {
       const result = await submit(fields);

@@ -5,8 +5,6 @@ import { pick } from "@std/collections/pick";
 import * as v from "valibot";
 import {
   byId,
-  identity,
-  mapBy,
   mapNotNullish,
   once,
   partition,
@@ -45,6 +43,7 @@ import {
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
 import {
+  allocationsWithWindows,
   provenShortagesByDay,
   suggestedExpectedByBooking,
 } from "#shared/stock/plan/groups.ts";
@@ -54,6 +53,7 @@ import {
   datedBookingsOf,
   groupByBooking,
   groupByStockItem,
+  indexByBookingId,
   manualHoldItemIdsOf,
   type PlanAllocation,
   type PlanItem,
@@ -126,13 +126,26 @@ type ForecastBooking = {
 
 type ForecastInput = DemandCatalog<PlanItem> &
   Readonly<{
-    allocations: readonly RevisionedAllocation[];
     bookings: readonly ForecastBooking[];
     days: readonly DateString[];
     nodeBudget?: number | undefined;
     pools: readonly StockPoolRow[];
     today: DateString;
-  }>;
+  }> &
+  (
+    | {
+        readonly allocations: readonly RevisionedAllocation[];
+        readonly bookingsById?: never;
+        readonly incompleteBookingIds?: never;
+        readonly planningBookingIds?: never;
+      }
+    | {
+        readonly allocations: readonly PlanAllocation[];
+        readonly bookingsById: ReadonlyMap<number, ForecastBooking>;
+        readonly incompleteBookingIds: ReadonlySet<number>;
+        readonly planningBookingIds: ReadonlySet<number>;
+      }
+  );
 
 const unassignedTotal = sumOf((row: { unassigned: number }) => row.unassigned);
 
@@ -264,22 +277,28 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
   const items = byId(input.items);
   const membersByPool = groupItemsByPool(input.items);
   const supply = supplyOf(input, membersByPool);
-  const bookingsById = mapBy(
-    "listingAttendeeId",
-    identity<ForecastBooking>,
-  )(input.bookings);
-  const planAllocations: readonly PlanAllocation[] = input.allocations.map(
-    (row) => ({
-      ...row,
-      window: bookingsById.get(row.listingAttendeeId)?.window ?? null,
-    }),
+  const bookingsById = input.bookingsById ?? indexByBookingId(input.bookings);
+  const planningIds = input.planningBookingIds;
+  const planAllocations =
+    input.planningBookingIds === undefined
+      ? allocationsWithWindows(
+          input.allocations,
+          (id) => bookingsById.get(id)?.window ?? null,
+        )
+      : input.allocations;
+  const datedPlanBookings = datedBookingsOf(
+    planningIds === undefined
+      ? input.bookings
+      : input.bookings.filter((booking) =>
+          planningIds.has(booking.listingAttendeeId),
+        ),
   );
-  const datedPlanBookings = datedBookingsOf(input.bookings);
   const planGroups = planForecastGroups({
     allocations: planAllocations,
     bookings: datedPlanBookings,
     catalog: input,
     displayDays: input.days,
+    incompleteBookingIds: input.incompleteBookingIds,
     ...(input.nodeBudget === undefined ? {} : { nodeBudget: input.nodeBudget }),
     today: input.today,
   });

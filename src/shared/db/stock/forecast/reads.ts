@@ -2,12 +2,13 @@
 
 import { decryptAttendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
-import { type TxScope, withReadSnapshot } from "#db/client.ts";
+import { resultRows, type TxScope, withReadSnapshot } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import {
   among,
   and,
   atLeast,
+  atMost,
   type Condition,
   type Expr,
   equal,
@@ -30,9 +31,18 @@ import {
   stockCatalogLinkReads,
   toStockBooking,
 } from "#db/stock/forecast/catalog-reads.ts";
-import { fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
+import {
+  fieldById,
+  iterateUntilAsync,
+  requiredMapValue,
+  unique,
+  uniqueBy,
+} from "#fp";
 import { addDays, dateRange } from "#shared/dates.ts";
-import { bookingWindowOf } from "#shared/stock/allocations/rules.ts";
+import {
+  type BookingWindow,
+  windowCoversDay,
+} from "#shared/stock/allocations/rules.ts";
 import {
   computeStockForecast,
   type StockForecast,
@@ -42,7 +52,13 @@ import {
   KitQuantityOverflow,
   readKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
+import {
+  type DiscoveryScope,
+  groupDiscovery,
+} from "#shared/stock/plan/discovery.ts";
+import { allocationsWithWindows } from "#shared/stock/plan/groups.ts";
 import type { ForecastPlanGroup } from "#shared/stock/plan/result.ts";
+import { datedBookingsOf } from "#shared/stock/plan/verify.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 const poolLinksForListing = fromWhereEqual(
@@ -70,22 +86,44 @@ const stockLinkedStandardListings = () =>
     ])
     .pick("date", "id");
 
-/** Read forecast bookings in one batch of four indexed queries.
- *  Covers active rows by ID, matching standard rows, and single-day or
- *  multi-day daily rows via `idx_listing_attendees_listing_end_start`. */
+/** The interval is half-open. On each extension, exclude all dates from
+ *  the previous read, including hires that straddle its boundary. */
 const readForecastBookings = async (
   tx: TxScope,
   params: {
     readonly activeBookingRowIds: readonly number[];
-    readonly from: DateString;
+    readonly bounds: BookingWindow;
+    readonly covered: BookingWindow;
     readonly matchingStandardIds: readonly number[];
     readonly standardDateById: ReadonlyMap<number, string>;
     readonly stockLinkedListingIds: readonly number[];
-    readonly to: DateString;
   },
 ) => {
-  const minStart = `${params.from}T00:00:00Z`;
-  const maxEndExclusive = `${addDays(params.to, 1)}T00:00:00Z`;
+  const { activeBookingRowIds, bounds, covered } = params;
+  const activeRead = () =>
+    customerStockLinesQuery()
+      .leftJoin("listing", tables.listings, (line) =>
+        and(equal(line.listingId, line.listing.id), equal(line.startAt, null)),
+      )
+      .where((line) => among(line.id, activeBookingRowIds))
+      .select(customerStockLineWithDateSelect);
+  if (bounds === null) {
+    return resultRows(await tx.execute(activeRead()));
+  }
+  const midnight = (day: DateString) => `${day}T00:00:00Z`;
+  const minStart = midnight(bounds.startDay);
+  const maxEndExclusive = midnight(bounds.endDay);
+  const outsidePreviousRange = (
+    line: Node<"listing_attendees">,
+    singleDay: boolean,
+  ) => {
+    if (covered === null) return true;
+    const start = midnight(covered.startDay);
+    return or(
+      singleDay ? lessThan(line.startAt, start) : atMost(line.endAt, start),
+      atLeast(line.startAt, midnight(covered.endDay)),
+    );
+  };
   const forecastLinesWhere = (
     predicate: (line: Node<"listing_attendees">) => readonly Condition[],
   ) =>
@@ -98,17 +136,8 @@ const readForecastBookings = async (
       ...extra(line),
       lessThan(line.startAt, maxEndExclusive),
     ]);
-  const [activeRows, standardRows, singleDayRows, multiDayRows] =
+  const [standardRows, singleDayRows, multiDayRows, ...byIdRows] =
     await readBatchOn(tx, [
-      customerStockLinesQuery()
-        .leftJoin("listing", tables.listings, (line) =>
-          and(
-            equal(line.listingId, line.listing.id),
-            equal(line.startAt, null),
-          ),
-        )
-        .where((line) => among(line.id, params.activeBookingRowIds))
-        .select(customerStockLineWithDateSelect),
       forecastLinesWhere((line) => [
         among(line.listingId, params.matchingStandardIds),
         equal(line.startAt, null),
@@ -116,15 +145,20 @@ const readForecastBookings = async (
       dailyLinesWhere((line) => [
         equal(line.endAt, null),
         atLeast(line.startAt, minStart),
+        outsidePreviousRange(line, true),
       ]),
-      dailyLinesWhere((line) => [greaterThan(line.endAt, minStart)]),
+      dailyLinesWhere((line) => [
+        greaterThan(line.endAt, minStart),
+        outsidePreviousRange(line, false),
+      ]),
+      ...(activeBookingRowIds.length === 0 ? [] : [activeRead()]),
     ]);
   const withNullDate = <Row extends object>(row: Row) => ({
     ...row,
     listingDate: null as string | null,
   });
   const rows = [
-    ...activeRows,
+    ...byIdRows.flat(),
     ...standardRows.map((row) => ({
       ...row,
       listingDate: requiredMapValue(params.standardDateById, row.listingId),
@@ -151,8 +185,7 @@ const planGroupBookingIds = (
 
 const visibleAttendees = (
   forecast: StockForecast,
-  planBookingIds: readonly number[],
-  attendeeIdByBooking: ReadonlyMap<number, number>,
+  planBookings: readonly { readonly attendeeId: number }[],
 ) =>
   unique([
     ...forecast.undatedAlerts.map((alert) => alert.attendeeId),
@@ -160,7 +193,7 @@ const visibleAttendees = (
       ...day.alerts.map((alert) => alert.attendeeId),
       ...day.unassignedBookings.map((booking) => booking.attendeeId),
     ]),
-    ...planBookingIds.map((id) => requiredMapValue(attendeeIdByBooking, id)),
+    ...planBookings.map((booking) => booking.attendeeId),
   ]);
 
 /** Display labels for rendering plan groups on the HTML Forecast page. */
@@ -171,7 +204,7 @@ export type ForecastPlanMeta = {
       readonly attendeeId: number;
       readonly attendeeName: string;
       readonly listingName: string;
-      readonly window: ReturnType<typeof bookingWindowOf>;
+      readonly window: BookingWindow;
     }
   >;
   readonly itemsById: ReadonlyMap<
@@ -190,7 +223,7 @@ const hydrateForecastNames = (
   forecast: StockForecast,
   names: ReadonlyMap<number, string>,
   listingNames: ReadonlyMap<number, string>,
-  listingIdByBooking: ReadonlyMap<number, number>,
+  bookingsById: ReadonlyMap<number, { readonly listingId: number }>,
 ): StockForecast => {
   const withName = withAttendeeName(names);
   return {
@@ -202,7 +235,7 @@ const hydrateForecastNames = (
         ...withName(booking),
         listingName: requiredMapValue(
           listingNames,
-          requiredMapValue(listingIdByBooking, booking.listingAttendeeId),
+          requiredMapValue(bookingsById, booking.listingAttendeeId).listingId,
         ),
       })),
     })),
@@ -212,11 +245,10 @@ const hydrateForecastNames = (
 
 export const readForecastSnapshotOn = async (
   tx: TxScope,
-  input: {
-    readonly extraBookingIds?: readonly number[] | undefined;
-    readonly from: DateString;
-    readonly to: DateString;
-  },
+  input: { readonly today: DateString } & (
+    | { readonly extraBookingIds: readonly number[] }
+    | { readonly from: DateString; readonly to: DateString }
+  ),
 ) => {
   const [
     items,
@@ -224,7 +256,7 @@ export const readForecastSnapshotOn = async (
     itemLinks,
     kitLinks,
     pools,
-    allocations,
+    activeRows,
     standardListings,
   ] = await readBatchOn(tx, [
     sortedStockSupplyItemsQuery().pick(...STOCK_SUPPLY_COLUMNS, "revision"),
@@ -240,58 +272,92 @@ export const readForecastSnapshotOn = async (
     stockLinkedStandardListings(),
   ]);
   const timezone = settingsRead.timezone;
-  const standardIdsIn = (fromDay: DateString, toDay: DateString) =>
-    standardListings
-      .filter((listing) => {
-        const day = listingCalendarDay(listing.date, timezone);
-        return day !== undefined && day >= fromDay && day <= toDay;
-      })
-      .map((listing) => listing.id);
+  const display =
+    "from" in input
+      ? { endDay: addDays(input.to, 1), startDay: input.from }
+      : null;
+  const targets = "extraBookingIds" in input ? input.extraBookingIds : [];
+  const standardDays = standardListings.map(({ date, id }) => ({
+    day: listingCalendarDay(date, timezone),
+    id,
+  }));
   const stockLinkedListingIds = unique([
     ...poolLinks.map((link) => link.listingId),
     ...itemLinks.map((link) => link.listingId),
   ]);
   const standardDateById = fieldById("date")(standardListings);
-  const initialRows = await readForecastBookings(tx, {
-    activeBookingRowIds: unique([
-      ...allocations.map((alloc) => alloc.listingAttendeeId),
-      ...(input.extraBookingIds ?? []),
-    ]),
-    from: input.from,
-    matchingStandardIds: standardIdsIn(input.from, input.to),
-    standardDateById,
-    stockLinkedListingIds,
-    to: input.to,
-  });
-  // Expand once when multi-day hires cross outside `[from, to]` so competing
-  // orders on overlapping dates beyond the displayed range enter the planner.
-  const bounds = initialRows.reduce(
-    (acc, row) => {
-      const window = bookingWindowOf(row, timezone);
-      if (window === null) return acc;
-      const lastDay = addDays(window.endDay, -1);
+  const readRows = (
+    bounds: BookingWindow,
+    covered: BookingWindow,
+    activeBookingRowIds: readonly number[],
+  ) =>
+    readForecastBookings(tx, {
+      activeBookingRowIds,
+      bounds,
+      covered,
+      matchingStandardIds: standardDays.flatMap(({ day, id }) =>
+        day !== undefined &&
+        windowCoversDay(bounds, day) &&
+        !windowCoversDay(covered, day)
+          ? [id]
+          : [],
+      ),
+      standardDateById,
+      stockLinkedListingIds,
+    });
+  const initialRows = await readRows(
+    display,
+    null,
+    unique([...activeRows.map((row) => row.listingAttendeeId), ...targets]),
+  );
+  const catalog = { itemLinks, items, kitLinks, poolLinks, pools };
+  const toBooking = (row: (typeof initialRows)[number]) =>
+    toStockBooking(row, timezone);
+  const bookings = initialRows.map(toBooking);
+  const bookingsById = new Map(
+    bookings.map((booking) => [booking.listingAttendeeId, booking]),
+  );
+  const allocations = allocationsWithWindows(
+    activeRows,
+    (id) => requiredMapValue(bookingsById, id).window,
+  );
+  const { advance, initial } = groupDiscovery(
+    {
+      allocations,
+      catalog,
+      today: input.today,
+    },
+    display,
+    targets,
+  );
+  const start = { batch: datedBookingsOf(bookings), step: initial };
+  const scope = await iterateUntilAsync<typeof start, DiscoveryScope>(
+    start,
+    async ({ batch, step }) => {
+      const result = advance(step, batch);
+      if (result.done) return result;
+      const rows = await readRows(result.next.covered, step.covered, []);
+      const added = rows.map(toBooking);
+      for (const booking of added) {
+        // single-assignment-ignore: the ID read can include later windows
+        bookingsById.set(booking.listingAttendeeId, booking);
+      }
       return {
-        from: window.startDay < acc.from ? window.startDay : acc.from,
-        to: lastDay > acc.to ? lastDay : acc.to,
+        done: false,
+        next: {
+          batch: datedBookingsOf(added),
+          step: result.next,
+        },
       };
     },
-    { from: input.from, to: input.to },
   );
-  const rows =
-    bounds.from < input.from || bounds.to > input.to
-      ? uniqueBy((row: (typeof initialRows)[number]) => row.id)([
-          ...initialRows,
-          ...(await readForecastBookings(tx, {
-            activeBookingRowIds: [],
-            from: bounds.from,
-            matchingStandardIds: standardIdsIn(bounds.from, bounds.to),
-            standardDateById,
-            stockLinkedListingIds,
-            to: bounds.to,
-          })),
-        ])
-      : initialRows;
-  return { allocations, itemLinks, items, kitLinks, poolLinks, pools, rows };
+  return {
+    ...catalog,
+    ...scope,
+    allocations,
+    bookings: [...bookingsById.values()],
+    bookingsById,
+  };
 };
 
 type ForecastRequest = {
@@ -302,17 +368,16 @@ type ForecastRequest = {
 };
 
 const forecastOn = async (tx: TxScope, input: ForecastRequest) => {
-  const { rows, ...stock } = await readForecastSnapshotOn(tx, input);
-  const timezone = settingsRead.timezone;
-  const bookings = rows.map((row) => toStockBooking(row, timezone));
-  const forecast = readKitQuantity(() =>
-    computeStockForecast({
-      ...stock,
-      bookings,
-      days: dateRange(input.from, input.to),
-      today: input.today,
-    }),
-  );
+  const stock = await readForecastSnapshotOn(tx, input);
+  const forecast =
+    stock.discoveryOverflow ??
+    readKitQuantity(() =>
+      computeStockForecast({
+        ...stock,
+        days: dateRange(input.from, input.to),
+        today: input.today,
+      }),
+    );
   if (forecast instanceof KitQuantityOverflow) {
     return { forecast, ready: false as const };
   }
@@ -320,9 +385,10 @@ const forecastOn = async (tx: TxScope, input: ForecastRequest) => {
     stock.items.map((item) => [item.id, { name: item.name, sku: item.sku }]),
   );
   const poolsById = fieldById("name")(stock.pools);
-  const attendeeIdByBooking = fieldById("attendeeId")(rows);
-  const planBookingIds = planGroupBookingIds(forecast.planGroups);
-  const ids = visibleAttendees(forecast, planBookingIds, attendeeIdByBooking);
+  const planBookings = planGroupBookingIds(forecast.planGroups).map((id) =>
+    requiredMapValue(stock.bookingsById, id),
+  );
+  const ids = visibleAttendees(forecast, planBookings);
   if (ids.length === 0) {
     return {
       loaded: {
@@ -332,27 +398,25 @@ const forecastOn = async (tx: TxScope, input: ForecastRequest) => {
       ready: "empty" as const,
     };
   }
-  const listingIdByBooking = fieldById("listingId")(rows);
   const neededListingIds = unique([
     ...forecast.days.flatMap((day) =>
-      day.unassignedBookings.map((booking) =>
-        requiredMapValue(listingIdByBooking, booking.listingAttendeeId),
+      day.unassignedBookings.map(
+        (booking) =>
+          requiredMapValue(stock.bookingsById, booking.listingAttendeeId)
+            .listingId,
       ),
     ),
-    ...planBookingIds.map((id) => requiredMapValue(listingIdByBooking, id)),
+    ...planBookings.map((booking) => booking.listingId),
   ]);
   const [contacts, listings] = await readBatchOn(tx, [
     sealedContactsOf(ids),
     from(tables.listings).where({ id: neededListingIds }).pick("id", "name"),
   ]);
-  const planBookings = bookings.filter((b) =>
-    planBookingIds.includes(b.listingAttendeeId),
-  );
   return {
+    bookingsById: stock.bookingsById,
     contacts,
     forecast,
     itemsById,
-    listingIdByBooking,
     listingNames: fieldById("name")(listings),
     planBookings,
     poolsById,
@@ -374,7 +438,7 @@ export const loadStockForecastData = async (
     result.forecast,
     names,
     result.listingNames,
-    result.listingIdByBooking,
+    result.bookingsById,
   );
   const bookingsById = new Map(
     result.planBookings.map((b) => [

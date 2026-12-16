@@ -15,18 +15,22 @@ const fields = {
     B1b: "Str",
     B2: "Str",
     B3: "Str",
+    BinPath: "Str",
     BulkQty: "Int",
     BulkStatus: "Str",
     KeyInit: "Str",
     MoveReceipt: "Str",
+    Reviewed: "Str",
     TransferKey: "Str",
     U1: "Str",
     U2: "Str",
     U3: "Str",
     UnitLoc: "Str",
+    UnitMovements: "Int",
     UnitStatus: "Str",
   }),
   action: "Str",
+  expectedPath: "Str",
   item: "Int",
   outcome: "Str",
   slot: "Int",
@@ -41,6 +45,15 @@ const staleMarkLostCommand: AllocCommand = ["staleMarkLost", 2, 1];
 const replaySpoofCommand: AllocCommand = ["replayCheckedOut", 1, 1];
 const bulkMaintReserveCommand: AllocCommand = ["reserve", 2, 1];
 const replayMoveCommand: AllocCommand = ["replayMove", 1, 0];
+const staleReturnCommand: AllocCommand = [
+  "returnReviewed",
+  1,
+  1,
+  "SITE/SHELF/B2",
+];
+const replayAtSameBin: AllocCommand = ["replayMove", 1, 0];
+const replayAfterCancel: AllocCommand = ["replayReviewed", 1, 1];
+const planReplayReport: AllocCommand = ["planReplayReport", 1, 0];
 
 /** Reachable manual-hold, transfer, weekend-planning, replay, maintenance,
  *  scanner-move receipt, and handover trail across unit and bulk items. */
@@ -49,12 +62,18 @@ const trail: readonly AllocCommand[] = [
   ["checkoutNow", 1, 1],
   ["manualCheckIn", 1, 0],
   ["moveKey", 1, 0],
+  ["checkoutNow", 1, 1],
+  ["moveShelf", 1, 0],
+  replayAtSameBin,
+  staleReturnCommand,
+  ["returnReviewed", 1, 1, "DEPOT/SHELF/B2"],
   ["moveLater", 1, 0],
   replayMoveCommand,
   ["replayMoveConflict", 1, 0],
   ["transferHold", 1, 1],
   ["manualReserve", 1, 0],
   ["reserve", 1, 1],
+  ["reserveReviewed", 1, 1],
   ["checkoutNow", 1, 1],
   failedKitTransferCommand,
   ["transferHoldKey", 1, 1],
@@ -62,10 +81,14 @@ const trail: readonly AllocCommand[] = [
   ["transferHold", 1, 3],
   ["cancelAlloc", 1, 1],
   ["replayTransfer", 1, 1],
+  ["reserveReviewed", 1, 1],
+  ["cancelAlloc", 1, 1],
+  replayAfterCancel,
   ["manualReserve", 1, 0],
   ["transferHold", 1, 1],
   ["reserve", 1, 3],
   ["cancelAlloc", 1, 1],
+  planReplayReport,
   ["cancelAlloc", 1, 3],
   ["manualReserve", 2, 0],
   ["manualRelease", 2, 0],
@@ -130,7 +153,7 @@ const patches = {
   }),
   changeReplayReceipt: [
     replayMoveCommand,
-    { outcome: "replayed_b2_m0_p0_s" },
+    { outcome: "replayed_b2_SITE/SHELF/B2_m0_p0_s_now_SITE/B3" },
   ] as const,
   doubleCheckout: writtenPatch(doubleCheckoutCommand, {
     afterU3: "checked_out",
@@ -148,7 +171,21 @@ const patches = {
     failedKitTransferCommand,
     { afterUnitStatus: "available" },
   ] as const,
+  repeatMovement: [replayAtSameBin, { afterUnitMovements: 6 }] as const,
+  replayAsReserved: [
+    replayAfterCancel,
+    { outcome: "replayed_reserved_reserved" },
+  ] as const,
   replayStatusSpoof: [replaySpoofCommand, { outcome: "replayed" }] as const,
+  reportEndedPlanClaim: [
+    planReplayReport,
+    { outcome: "replayed_plan_reserved:2" },
+  ] as const,
+  returnToChangedPath: writtenPatch(staleReturnCommand, {
+    afterU1: "none",
+    afterUnitMovements: 6,
+    afterUnitStatus: "available",
+  }),
 };
 /* jscpd:ignore-end */
 

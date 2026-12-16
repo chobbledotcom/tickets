@@ -119,6 +119,23 @@ export const stockSupplyConservation: ModelGuide = {
     },
     {
       code: [
+        {
+          path: "src/shared/stock/plan/approval.ts",
+          symbol: "decidePlanApproval",
+        },
+        {
+          path: "scripts/verify-models/stock/approval.ts",
+          symbol: "approvalTable",
+        },
+        { path: producer, symbol: "acceptPartialGroup" },
+        { path: producer, symbol: "acceptSurplusUnit" },
+      ],
+      rules: ["CompleteApproval"],
+      title: "Reserve exactly one speaker per order or none",
+      what: "Two orders share a pool with three free speakers. The decision must refuse a missing order and a spare pick. Two controls permit these errors. The model checks the proposed batch, not the database commit.",
+    },
+    {
+      code: [
         { path: producer, symbol: "doubleCountedSupplyData" },
         { path: producer, symbol: "ignoreEarlyLoanData" },
         { path: producer, symbol: "reuseSpeakerTwiceData" },
@@ -133,8 +150,8 @@ export const stockSupplyConservation: ModelGuide = {
         "AdvanceCursor",
         "Next",
       ],
-      title: "Verify all scenarios and reject eight regression controls",
-      what: "The checker verifies every scenario fact inductively and proves eight controls fail: double-counted pool supply, shelf capacity ignoring bulk check-outs, dropped undated alerts, a tab/forecast kit mismatch, ignoring an early loan, reusing one speaker twice, using four cables instead of five, and claiming a shortage after the first failed choice.",
+      title: "Check the supply scenarios and approval decisions",
+      what: "The checker must reject each control. The controls alter supply, kit counts, custody, alerts, shortages or approval scope.",
     },
   ],
   title: "Conserve physical stock supply, parity, capacity, and alerts",

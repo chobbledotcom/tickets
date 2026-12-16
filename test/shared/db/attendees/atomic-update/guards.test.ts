@@ -130,6 +130,40 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ).toEqual({ end_at: line.booking.end_at, quantity: 1 });
   });
 
+  it("refuses a replacement in the same slot at the update and delete guards", async () => {
+    const { listing1, listing2 } = await twoListings();
+    const { attendee, blob, existing } = await bookForEdit(listing1, {
+      name: "Original",
+      quantity: 1,
+    });
+    const [line] = existing;
+    if (!line) throw new Error("Expected one booking");
+    for (const desired of [
+      [keepLine(listing1.id, line.key, { quantity: 2 })],
+      [addLine(listing2.id)],
+    ]) {
+      const outcome = await withDatabaseTrigger(
+        "replace_before_edit",
+        sql`CREATE TRIGGER replace_before_edit AFTER UPDATE ON attendees
+            BEGIN
+              DELETE FROM listing_attendees WHERE attendee_id = NEW.id;
+              INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+                VALUES (${sqlLiteral(listing1.id)}, NEW.id, 1);
+            END`,
+        () =>
+          applyAttendeeAtomicEdit(attendee.id, blob, desired, {
+            allowOverbook: true,
+            existingLines: existing,
+          }),
+      );
+      expectRejected(outcome, "booking_changed");
+      expect(
+        await queryOne(sql`SELECT id, quantity FROM listing_attendees
+        WHERE attendee_id = ${attendee.id}`),
+      ).toEqual({ id: line.booking.id, quantity: 1 });
+    }
+  });
+
   it("rejects an existing-line key that is no longer stored", async () => {
     const { listing, attendee, blob } = await bookOneLine("Removed line");
     const update = await applyAttendeeAtomicEdit(attendee.id, blob, [

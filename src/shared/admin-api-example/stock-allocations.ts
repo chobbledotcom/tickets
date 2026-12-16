@@ -62,16 +62,7 @@ const ALLOCATION_EXAMPLE = {
 } satisfies v.InferOutput<typeof StockAllocationRowSchema>;
 
 const PLAN_REVIEW_EXAMPLE = {
-  allocations: [
-    {
-      id: ALLOCATION_EXAMPLE.id,
-      listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
-      quantity: 1,
-      revision: 1,
-      status: "reserved" as const,
-      stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
-    },
-  ],
+  allocations: [],
   bookings: [
     {
       attendee_id: 9,
@@ -94,7 +85,7 @@ const PLAN_REVIEW_EXAMPLE = {
     },
   ],
   kit_links: [],
-  pool_links: [POOL_LISTING_ROW],
+  pool_links: [{ ...POOL_LISTING_ROW, quantity_required: 1 }],
   today: "2026-06-12",
 };
 
@@ -125,16 +116,16 @@ export const FORECAST_EXAMPLE = {
       date: forecastDay,
       resources: [
         {
-          allocated: 1,
+          allocated: 0,
           ...POOL_EXAMPLE,
           kind: "pool" as const,
-          needed: 2,
+          needed: 1,
           out_of_service: 0,
           shortage: 0,
           sku: null,
-          spare: 3,
+          spare: 0,
           unassigned: 1,
-          usable_supply: 5,
+          usable_supply: 1,
         },
       ],
       unassigned_bookings: [

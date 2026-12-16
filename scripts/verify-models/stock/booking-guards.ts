@@ -4,7 +4,7 @@ import {
   observeBookingGuards,
 } from "#scripts/verify-models/stock/booking-guards-observed.ts";
 import {
-  patchedTrailModel,
+  linkTrailModel,
   writtenPatch,
 } from "#scripts/verify-models/stock/link-model.ts";
 
@@ -19,6 +19,8 @@ const fields = {
     AllocOwner: "Int",
     Duration: "Int",
     OrphanAllocs: "Int",
+    SameRow: "Bool",
+    SameSlot: "Bool",
     StaleDays: "Int",
     StaleQty: "Int",
     WarehouseOn: "Bool",
@@ -34,6 +36,8 @@ const staleDateCommand: GuardCommand = ["staleDateEdit", 1];
 const deleteRefusedCommand: GuardCommand = ["deleteA1", 1];
 const assignWhileOffCommand: GuardCommand = ["reviewedAssign", 3];
 const mergeCommitCommand: GuardCommand = ["mergeA1IntoA2", 2];
+const validationErrorCommand: GuardCommand = ["validationError", 1];
+const replacementEditCommand: GuardCommand = ["staleQtyEdit", 3];
 
 /** Two-actor trail proving active allocations block schedule shifts, date
  *  shifts, deletes, merges, and disabling Warehouse; stale edits and stale
@@ -43,6 +47,8 @@ const mergeCommitCommand: GuardCommand = ["mergeA1IntoA2", 2];
 const trail: readonly GuardCommand[] = [
   ["captureStaleA1", 1],
   ["editA1QtyUp", 1],
+  validationErrorCommand,
+  ["correctName", 1],
   staleQtySameStartCommand,
   staleFormCommand,
   ["reviewedAssign", 1],
@@ -61,6 +67,11 @@ const trail: readonly GuardCommand[] = [
   staleDateCommand,
   ["staleRemoveLine", 1],
   ["replaceA1Line", 1],
+  ["captureStaleA1", 3],
+  ["replaceSameSlot", 1],
+  ["reviewReplacement", 1],
+  replacementEditCommand,
+  ["staleRemoveLine", 2],
   ["disableWarehouse", 2],
   assignWhileOffCommand,
   ["enableWarehouse", 1],
@@ -84,6 +95,7 @@ const patches = {
     afterA1Alloc: "reserved",
     afterAllocOwner: 1,
   }),
+  changeReplacement: writtenPatch(replacementEditCommand, { afterA1Qty: 1 }),
   dropQuantityComparison: writtenPatch(staleQtySameStartCommand, {
     afterA1Qty: 1,
   }),
@@ -101,14 +113,13 @@ const patches = {
 };
 /* jscpd:ignore-end */
 
-export const stockBookingGuardsModel = patchedTrailModel(
-  "StockBookingGuardsData",
-  "GuardFacts",
-  {
-    fields,
-    initialFault: { beforeOrphanAllocs: 1 },
-    observe: observeBookingGuards,
-    patches,
-    trail,
-  },
-);
+export const stockBookingGuardsModel = linkTrailModel({
+  factSet: "GuardFacts",
+  fields,
+  initialFault: { beforeOrphanAllocs: 1 },
+  moduleName: "StockBookingGuardsData",
+  observe: observeBookingGuards,
+  patches,
+  trail,
+  victims: { advanceReview: validationErrorCommand },
+});

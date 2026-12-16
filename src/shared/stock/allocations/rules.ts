@@ -5,6 +5,7 @@
 import { sumOf } from "#fp";
 import { addDays, zonedCalendarDay } from "#shared/dates.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import { destinationChanged } from "#shared/stock/hierarchy.ts";
 import {
   type AllocationCreateStatus,
   isStockItemReserved,
@@ -212,6 +213,44 @@ export type StockAllocationBlocker = {
   readonly requested: number;
   readonly sku: string;
 };
+
+/** @unread-fields external-output: serialized by wireStockAllocationConflict. */
+export type ReturnDestinationConflict = {
+  readonly code: "return_destination_changed";
+  readonly currentLocationId: number;
+  readonly currentLocationPath: string;
+  readonly expectedLocationId: number;
+  readonly sku: string;
+};
+
+export type ExpectedReturnLocation = {
+  readonly expectedLocationId: number;
+  readonly expectedLocationPath?: string | undefined;
+};
+
+/** No conflict when the current bin matches every fact the caller supplied. */
+export const returnDestinationConflictOrNull = (
+  expected: ExpectedReturnLocation,
+  item: {
+    readonly locationId: number;
+    readonly locationPath: string;
+    readonly sku: string;
+  },
+): ReturnDestinationConflict | null =>
+  destinationChanged(
+    expected.expectedLocationId,
+    expected.expectedLocationPath,
+    item.locationId,
+    item.locationPath,
+  )
+    ? {
+        code: "return_destination_changed",
+        currentLocationId: item.locationId,
+        currentLocationPath: item.locationPath,
+        expectedLocationId: expected.expectedLocationId,
+        sku: item.sku,
+      }
+    : null;
 
 export type OrderChangeConflict = {
   readonly code: "order_changed";

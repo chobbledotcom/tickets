@@ -148,6 +148,35 @@ describe("stock supply conservation checker data", () => {
     });
   });
 
+  it("observes the approval batch for both orders and refuses incomplete or surplus plans", async () => {
+    const approvals = (text: string) => records(text, "ApprovalFacts");
+    const clean = approvals(await data());
+    const outcomes = clean.map(({ accepted, firstUnits, secondUnits }) => [
+      accepted,
+      firstUnits,
+      secondUnits,
+    ]);
+    expect(outcomes).toEqual([
+      [true, 1, 1],
+      [false, 0, 0],
+      [false, 0, 0],
+      [false, 0, 0],
+      [false, 0, 0],
+    ]);
+    const [partial, surplus] = controls.slice(-2);
+    expect(approvals(await partial!.data())).toEqual(
+      clean.with(1, { ...clean[1]!, accepted: true, firstUnits: 1 }),
+    );
+    expect(approvals(await surplus!.data())).toEqual(
+      clean.with(4, {
+        ...clean[4]!,
+        accepted: true,
+        firstUnits: 2,
+        secondUnits: 1,
+      }),
+    );
+  });
+
   it("corrupts only the target regression scenario in each of the eight controls", async () => {
     const clean = records(await data(), "SupplyFacts") as Fact[];
     const expectedPatches: readonly [
@@ -181,7 +210,7 @@ describe("stock supply conservation checker data", () => {
         },
       ],
     ];
-    expect(controls).toHaveLength(expectedPatches.length);
+    expect(controls).toHaveLength(expectedPatches.length + 2);
     for (const [
       controlIndex,
       [factIndex, patch],

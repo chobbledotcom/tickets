@@ -28,6 +28,19 @@ export const OptionalStringSchema = v.optional(v.string());
 export const NullableStringSchema = v.nullable(v.string());
 export const OptionalNullableStringSchema = v.optional(NullableStringSchema);
 
+/** Read an explicit blank as a domain value. A missing field is not blank. */
+export const blankOr = <Value, Blank>(
+  schema: v.GenericSchema<string, Value>,
+  blank: Blank,
+): v.GenericSchema<string, Value | Blank> =>
+  v.union([
+    v.pipe(
+      v.literal(""),
+      v.transform(() => blank),
+    ),
+    schema,
+  ]);
+
 /** A piece of text that can be left out, but has to pass the test when it is
  *  there. */
 export const optionalStringThat = (

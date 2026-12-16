@@ -45,9 +45,11 @@ export type SharedDates = {
   hasMixedTimings: boolean;
 };
 
+type BookingDates = Pick<ListingAttendeeRow, "start_at" | "end_at">;
+
 /** Whole-day span of a stored booking row. A row with no range, or a range
  * shorter than one day, spans one day. */
-export const bookingDurationDays = (booking: ListingAttendeeRow): number => {
+export const bookingDurationDays = (booking: BookingDates): number => {
   if (!booking.start_at || !booking.end_at) return 1;
   const ms =
     new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime();
@@ -87,9 +89,9 @@ export const bookingsFromExisting = (
  * preserves each existing range unless the operator changes the shared one.
  */
 export const resolveSharedDates = (
-  bookings: ListingAttendeeRow[],
+  bookings: readonly BookingDates[],
 ): SharedDates => {
-  const dated = mapNotNullish((b: ListingAttendeeRow) =>
+  const dated = mapNotNullish((b: BookingDates) =>
     b.start_at && b.end_at
       ? {
           duration: bookingDurationDays(b),

@@ -265,6 +265,8 @@ export const attendeeLineFields = (
         ...(baseline === undefined
           ? []
           : ([
+              [`lineExpectedId${index}`, String(baseline.id)],
+              [`lineExpectedStart${index}`, baseline.start_at ?? ""],
               [`lineExpectedQty${index}`, String(baseline.quantity)],
               [`lineExpectedEnd${index}`, baseline.end_at ?? ""],
             ] as const)),

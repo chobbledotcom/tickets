@@ -1,5 +1,5 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
@@ -98,11 +98,12 @@ export const testListingWithCount = (
 
 /** A listing-attendee booking row on listing 1, overridable per test. */
 export const bookingRow = (
-  overrides: Partial<ListingAttendeeRow> = {},
-): ListingAttendeeRow => ({
+  overrides: Partial<StoredBooking> = {},
+): StoredBooking => ({
   attachment_downloads: 0,
   checked_in: 0,
   end_at: null,
+  id: 1,
   ledger_event_group: "",
   listing_id: 1,
   order_token: "",

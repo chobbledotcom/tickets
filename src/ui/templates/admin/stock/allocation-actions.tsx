@@ -189,7 +189,10 @@ const singleFormFor = (
     ["allocationId", String(row.id)],
     [REVISION_FIELD, String(row.revision)],
     ...(event === "return"
-      ? ([["expectedLocationId", String(row.locationId)]] as const)
+      ? ([
+          ["expectedLocationId", String(row.locationId)],
+          ["expectedLocationPath", row.locationPath],
+        ] as const)
       : []),
   ];
   const button =
@@ -224,10 +227,12 @@ const bulkFormFor = (
       `${id}:${revision}`,
     ]),
     ...(event === "return"
-      ? batch.map(({ id, locationId }): readonly [string, string] => [
-          "targetLocation",
-          `${id}:${locationId}`,
-        ])
+      ? batch.map(
+          ({ id, locationId, locationPath }): readonly [string, string] => [
+            "targetLocation",
+            JSON.stringify([id, locationId, locationPath]),
+          ],
+        )
       : []),
   ];
   return (

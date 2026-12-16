@@ -15,6 +15,7 @@ import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
+import { poolKitCredits } from "#shared/stock/forecast/pool-credits.ts";
 import {
   type RequiredAccessory,
   requiredKitAccessories,
@@ -327,33 +328,6 @@ const combineExplicitAndImplied = (
 ): ReadonlyMap<StockResourceKey, number> =>
   mergeMaxByKey(totalByResource(explicit), checkImpliedTotals(kitImplied));
 
-const poolCreditAllocations = (
-  rows: readonly CreditedItemAllocation[],
-  needed: number,
-): {
-  readonly left: number;
-  readonly taken: readonly {
-    readonly itemId: number;
-    readonly quantity: number;
-  }[];
-} => {
-  const total = sumOf((row: CreditedItemAllocation) => row.toPool)(rows);
-  if (total <= needed) {
-    return {
-      left: needed - total,
-      taken: rows.map(({ itemId, toPool }) => ({ itemId, quantity: toPool })),
-    };
-  }
-  const taken = rows.flatMap((row, index) => {
-    const before = sumOf((entry: CreditedItemAllocation) => entry.toPool)(
-      rows.slice(0, index),
-    );
-    const take = Math.min(Math.max(0, needed - before), row.toPool);
-    return take > 0 ? [{ itemId: row.itemId, quantity: take }] : [];
-  });
-  return { left: 0, taken };
-};
-
 /** Listings that share a kit or pool share its expansion. Already-committed
  *  pool members use their exact required kits. Still-unassigned pool slots
  *  fall back to the shared pool minimum until the planner assigns members. */
@@ -435,28 +409,34 @@ export const bookingRequirementsOf = (
       poolLinksFor,
     } = listingExplicitFor(listingId, bookingQty);
     const explicitMap = totalByResource(explicitList);
-    const usable = creditableRowsFor(items)(committed);
-    const credited = creditBookingAllocationsByItem(explicitMap, usable);
-    const creditedByPool = Map.groupBy(
-      credited.filter((row) => row.poolId !== null && row.toPool > 0),
-      (row) => row.poolId,
-    );
-    const poolImplied = poolLinksFor.flatMap(({ poolId, quantityRequired }) => {
-      const needed = safeKitQuantity(bookingQty * quantityRequired, poolId);
-      const { left, taken } = poolCreditAllocations(
-        creditedByPool.get(poolId) ?? [],
-        needed,
-      );
-      return [
-        ...taken.flatMap(({ itemId, quantity }) =>
-          accessoryAmounts(requiredFor(itemId), quantity),
-        ),
-        ...(left > 0 ? poolKitAmounts(poolId, left) : []),
-      ];
+    const { implied, poolCredited } = poolKitCredits({
+      directNeeds: new Map(
+        directLinksFor.map(({ root }) => [
+          root.id,
+          requiredMapValue(explicitMap, resourceKey("item", root.id)),
+        ]),
+      ),
+      fixedByItem: usableQuantityByItem(committed, items),
+      itemsById: items,
+      pools: new Map(
+        poolLinksFor.map(({ poolId }) => [
+          poolId,
+          requiredMapValue(explicitMap, resourceKey("pool", poolId)),
+        ]),
+      ),
+      requiredFor,
+    });
+    const unassignedKits = poolLinksFor.flatMap(({ poolId }) => {
+      const needed = requiredMapValue(explicitMap, resourceKey("pool", poolId));
+      const left = needed - (poolCredited.get(poolId) ?? 0);
+      return left > 0 ? poolKitAmounts(poolId, left) : [];
     });
     return combineExplicitAndImplied(explicitList, [
-      ...poolImplied,
-      ...directKitAmounts(directLinksFor, bookingQty),
+      ...Array.from(implied, ([id, quantity]) => ({
+        key: resourceKey("item", id),
+        quantity,
+      })),
+      ...unassignedKits,
     ]);
   };
   return (booking: {

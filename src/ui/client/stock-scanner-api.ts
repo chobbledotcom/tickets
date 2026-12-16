@@ -8,6 +8,7 @@
 import * as v from "valibot";
 import { compact } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { destinationChanged } from "#shared/stock/hierarchy.ts";
 import { ScannerMoveResponseSchema } from "#shared/stock/move-receipt.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
@@ -160,26 +161,40 @@ const postStockItemAction = (
     retry,
   );
 
-const moveMessage = (
+type ActionFeedback = {
+  readonly banner: string;
+  readonly inspectItemId?: number;
+};
+
+const moveFeedback = (
   ctx: ScannerContext,
   parsed: v.InferOutput<typeof ScannerMoveResponseSchema>,
-  args: Pick<MoveCommandArgs, "locationId" | "locationPath" | "sku">,
-): string => {
+  args: MoveCommandArgs,
+): ActionFeedback => {
   const { receipt } = parsed;
-  if (receipt.kind === "legacy_unknown") {
-    return compact([
-      ctx.wording.format("movedLegacyUnknown", {
-        path: args.locationPath,
-        sku: args.sku,
-      }),
-      parsed.item.location_id !== args.locationId
-        ? ctx.wording.format("movedNowAt", {
-            path: parsed.current_location_path,
-          })
-        : null,
-    ]).join(" ");
+  const legacy = receipt.kind === "legacy_unknown";
+  const changed = destinationChanged(
+    legacy ? args.locationId : receipt.destination_id,
+    legacy ? args.locationPath : receipt.destination_path,
+    parsed.item.location_id,
+    parsed.current_location_path,
+  );
+  const nowAt = changed
+    ? ctx.wording.format("movedNowAt", { path: parsed.current_location_path })
+    : null;
+  if (legacy) {
+    return {
+      banner: compact([
+        ctx.wording.format("movedLegacyUnknown", {
+          path: args.locationPath,
+          sku: args.sku,
+        }),
+        nowAt,
+      ]).join(" "),
+      inspectItemId: args.itemId,
+    };
   }
-  return compact([
+  const banner = compact([
     ctx.wording.format(parsed.replayed ? "movedReplayed" : "movedOk", {
       path: receipt.destination_path,
       sku: receipt.sku,
@@ -200,10 +215,9 @@ const moveMessage = (
     ...receipt.skipped_accessories.map(
       ({ sku, reason }) => `${sku}: ${ctx.wording.word(`skip_${reason}`)}`,
     ),
-    parsed.item.location_id !== receipt.destination_id
-      ? ctx.wording.format("movedNowAt", { path: parsed.current_location_path })
-      : null,
+    nowAt,
   ]).join(" ");
+  return changed ? { banner, inspectItemId: args.itemId } : { banner };
 };
 
 export const parseConflict =
@@ -249,8 +263,7 @@ type ConflictDecision =
 
 type ActionSpec<Schema extends ActionSchema> = {
   readonly fields: Record<string, unknown>;
-  readonly formatBanner: (parsed: v.InferOutput<Schema>) => string;
-  readonly onApplied?: (parsed: v.InferOutput<Schema>) => void;
+  readonly feedback: (parsed: v.InferOutput<Schema>) => ActionFeedback;
   readonly onConflict?: (
     res: HttpResult & { readonly seq: number },
   ) => Promise<ConflictDecision>;
@@ -271,8 +284,9 @@ const handleActionResponse = async <Schema extends ActionSchema>(
   }
   const parsed = parseOkOrSayError(ctx, res, schema);
   if (parsed === null) return;
-  ctx.say(spec.formatBanner(parsed), parsed.replayed ? "warning" : "success");
-  spec.onApplied?.(parsed);
+  const { banner, inspectItemId } = spec.feedback(parsed);
+  ctx.say(banner, parsed.replayed ? "warning" : "success");
+  if (inspectItemId !== undefined) ctx.offerInspect(inspectItemId);
   onSuccess?.(parsed);
 };
 
@@ -325,19 +339,11 @@ export const runMove = defineItemAction(
   "move",
   ScannerMoveResponseSchema,
   (ctx, args: MoveCommandArgs) => ({
+    feedback: (parsed) => moveFeedback(ctx, parsed, args),
     fields: {
       allow_overload: false,
       include_accessories: args.includeAccessories,
       location_id: args.locationId,
-    },
-    formatBanner: (parsed) => moveMessage(ctx, parsed, args),
-    onApplied: (parsed) => {
-      if (
-        parsed.receipt.kind === "legacy_unknown" ||
-        parsed.item.location_id !== parsed.receipt.destination_id
-      ) {
-        ctx.offerInspect(args.itemId);
-      }
     },
     onConflict: async (res): Promise<ConflictDecision> => {
       const overload = parseOverloadConflict(res);
@@ -362,14 +368,15 @@ export const runTransition = defineItemAction(
   "transition",
   ScannerTransitionResponseSchema,
   (ctx, args: TransitionCommandArgs) => ({
-    fields: { event: args.event },
-    formatBanner: (parsed) =>
-      ctx.wording.format(
+    feedback: (parsed) => ({
+      banner: ctx.wording.format(
         parsed.replayed ? "statusUpdatedReplayed" : "statusUpdated",
         {
           sku: parsed.item.sku,
           status: ctx.wording.word(`itemStatus_${parsed.item.status}`),
         },
       ),
+    }),
+    fields: { event: args.event },
   }),
 );

@@ -5,10 +5,12 @@ import * as v from "valibot";
 import { isNotNullish } from "#fp";
 import type { CamelCasedDeep } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   ALLOCATION_BLOCKER_REASONS,
   type BookingWindow,
+  type ExpectedReturnLocation,
   SIMPLE_ALLOCATION_CHECK_CODES,
   SIMPLE_ALLOCATION_CREATE_CODES,
 } from "#shared/stock/allocations/rules.ts";
@@ -37,6 +39,7 @@ import {
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
 /** Only these fields can leave the API. The replay key stays private. */
@@ -198,9 +201,14 @@ export type StockAllocationWarning = CamelCasedDeep<
 >;
 /* jscpd:ignore-end */
 
-/** Target pair of an allocation transition command. */
-export type AllocationTransitionTarget = {
-  readonly expectedLocationId?: number | undefined;
+/** API clients can omit the destination or check the bin ID alone. */
+export type AllocationTransitionTarget = (
+  | ExpectedReturnLocation
+  | {
+      readonly expectedLocationId?: number | undefined;
+      readonly expectedLocationPath?: never;
+    }
+) & {
   readonly id: number;
   readonly revision: number;
 };
@@ -370,16 +378,24 @@ const parseIdPair = (raw: string): readonly [number, number] | null => {
   return first === null || second === null ? null : [first, second];
 };
 
-const parseTargetLocationMap = (
-  raws: readonly string[],
-): ReadonlyMap<number, number> | null => {
-  const pairs = raws.map(parseIdPair);
-  if (!pairs.every(isNotNullish)) return null;
-  return new Map(pairs);
+const ReviewedReturnSchema = v.strictTuple([
+  PositiveWholeNumber,
+  PositiveWholeNumber,
+  NonEmptyTextSchema,
+]);
+
+const singleDestination = (form: FormParams) => {
+  const ids = form.getAll("expectedLocationId");
+  const paths = form.getAll("expectedLocationPath");
+  if (ids.length !== 1 || paths.length !== 1) return null;
+  return [
+    parsePositiveInt(form.getString("allocationId")),
+    parsePositiveInt(form.getString("expectedLocationId")),
+    paths[0],
+  ];
 };
 
-/** A bulk form gives one `id:revision` pair per target, plus optional
- *  `targetLocation` (`id:locationId`) or single `expectedLocationId`. */
+/** Each Return target must match its own reviewed bin, in form order. */
 export const readAllocationTransitionForm = (
   form: FormParams,
 ): Result<
@@ -404,26 +420,33 @@ export const readAllocationTransitionForm = (
   }
   const pairs = candidates.map(parseIdPair);
   if (!pairs.every(isNotNullish)) return errorResult("invalid_targets");
-  const rawLocations = form.getAll("targetLocation");
-  const locationById =
-    rawLocations.length > 0 ? parseTargetLocationMap(rawLocations) : null;
-  if (rawLocations.length > 0 && locationById === null) {
-    return errorResult("invalid_targets");
+  const event = eventParsed.output;
+  if (event !== "return") {
+    return okResult({
+      event,
+      targets: pairs.map(([id, revision]) => ({ id, revision })),
+    });
   }
-  const singleLocRaw = form.getString("expectedLocationId");
-  const singleLocationId =
-    rawTargets.length === 0 && singleLocRaw !== ""
-      ? parsePositiveInt(singleLocRaw)
-      : undefined;
-  if (singleLocationId === null) return errorResult("invalid_targets");
-  const targets: readonly AllocationTransitionTarget[] = pairs.map(
-    ([id, revision]) => {
-      const expectedLocationId =
-        locationById !== null ? locationById.get(id) : singleLocationId;
-      return expectedLocationId === undefined
-        ? { id, revision }
-        : { expectedLocationId, id, revision };
-    },
-  );
-  return okResult({ event: eventParsed.output, targets });
+  const destinations =
+    rawTargets.length === 0
+      ? [singleDestination(form)]
+      : form.getAll("targetLocation");
+  if (destinations.length !== pairs.length)
+    return errorResult("invalid_targets");
+  const targets = pairs.map(([id, revision], index) => {
+    const raw = destinations[index];
+    const reviewed = v.safeParse(
+      ReviewedReturnSchema,
+      typeof raw === "string" ? parseJsonOrNull(raw) : raw,
+    );
+    if (!reviewed.success) return null;
+    const [allocationId, expectedLocationId, expectedLocationPath] =
+      reviewed.output;
+    return allocationId === id
+      ? { expectedLocationId, expectedLocationPath, id, revision }
+      : null;
+  });
+  return targets.every(isNotNullish)
+    ? okResult({ event, targets })
+    : errorResult("invalid_targets");
 };

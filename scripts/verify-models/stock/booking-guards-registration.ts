@@ -4,6 +4,7 @@ import { trailModelFrom } from "#scripts/verify-models/spec.ts";
 const model = {
   context: [
     "verification/ModelRules.tla",
+    "scripts/verify-models/stock/booking-edits.ts",
     "scripts/verify-models/stock/booking-guards-observed.ts",
     "scripts/verify-models/stock/booking-guards.ts",
     "scripts/verify-models/stock/booking-setup.ts",
@@ -13,7 +14,11 @@ const model = {
     "src/shared/admin-features.ts",
     "src/shared/db/admin-features.ts",
     "src/shared/db/attendees/atomic-update.ts",
+    "src/shared/db/attendees/booking-review.ts",
+    "src/shared/db/attendees/booking-rows.ts",
+    "src/shared/db/attendees/booking-slot.ts",
     "src/shared/db/attendees/delete.ts",
+    "src/shared/db/guarded-writes.ts",
     "src/shared/db/payment-admit-move.ts",
     "src/shared/db/stock/allocations/guards.ts",
     "src/shared/db/stock/allocations/writes.ts",
@@ -55,6 +60,16 @@ const model = {
       "new assignment accepted while Warehouse is turned off",
       "step",
       "allowHiddenAssignment",
+    ],
+    [
+      "a validation error advances the hidden quantity",
+      "step",
+      "advanceReview",
+    ],
+    [
+      "a stale edit changes a replacement in the same slot",
+      "step",
+      "changeReplacement",
     ],
     ["a start outside the booking guard domain", "initial", "invalidBefore"],
   ],

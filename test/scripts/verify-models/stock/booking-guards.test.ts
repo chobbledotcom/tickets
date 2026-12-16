@@ -1,4 +1,7 @@
 // test-groups: run-alone
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { runGuardedMove } from "#scripts/verify-models/stock/booking-edits.ts";
 import { describeLinkEvidence } from "./command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -6,6 +9,7 @@ const outcomes = {
   cancelA2: ["written"],
   captureStaleA1: ["written"],
   checkoutA1: ["written"],
+  correctName: ["preserve"],
   deleteA1: ["PaymentRowsBusyError"],
   disableWarehouse: ["refused", "written"],
   editA1Date: ["stock_allocated"],
@@ -14,13 +18,16 @@ const outcomes = {
   enableWarehouse: ["written"],
   mergeA1IntoA2: ["PaymentRowsBusyError", "written"],
   replaceA1Line: ["written"],
+  replaceSameSlot: ["written"],
   retryReviewedAssign: ["replayed"],
   returnA1: ["written"],
   reviewedAssign: ["warehouse_disabled", "written"],
+  reviewReplacement: ["conflict"],
   staleDateEdit: ["stale"],
   staleQtyEdit: ["stale"],
   staleRemoveLine: ["stale"],
   staleReviewedAssign: ["order_changed"],
+  validationError: ["written"],
 };
 
 const controls = [
@@ -58,6 +65,11 @@ const controls = [
     { action: "reviewedAssign", outcome: "warehouse_disabled" },
     { afterA1Alloc: "reserved", afterAllocOwner: 1, outcome: "written" },
   ],
+  [{ action: "validationError", beforeStaleQty: 1 }, { afterStaleQty: 2 }],
+  [
+    { action: "staleQtyEdit", beforeSameRow: false, beforeSameSlot: true },
+    { afterA1Qty: 1, outcome: "written" },
+  ],
   [
     { action: "captureStaleA1", beforeOrphanAllocs: 0 },
     { beforeOrphanAllocs: 1 },
@@ -65,6 +77,20 @@ const controls = [
 ] as const;
 
 const examples = [
+  {
+    action: "validationError",
+    afterA1Qty: 2,
+    afterStaleQty: 1,
+    beforeA1Alloc: "none",
+    beforeStaleQty: 1,
+    outcome: "written",
+  },
+  {
+    action: "correctName",
+    afterA1Qty: 2,
+    beforeStaleQty: 1,
+    outcome: "preserve",
+  },
   {
     action: "staleQtyEdit",
     afterA1Days: 1,
@@ -136,6 +162,42 @@ const examples = [
     outcome: "written",
   },
   {
+    action: "replaceSameSlot",
+    afterA1Days: 2,
+    afterA1Qty: 2,
+    afterSameRow: false,
+    afterSameSlot: true,
+    beforeSameRow: true,
+    beforeSameSlot: true,
+    outcome: "written",
+  },
+  {
+    action: "reviewReplacement",
+    beforeSameRow: false,
+    beforeSameSlot: true,
+    beforeStaleDays: 2,
+    beforeStaleQty: 2,
+    outcome: "conflict",
+  },
+  {
+    action: "staleQtyEdit",
+    afterA1Qty: 2,
+    beforeSameRow: false,
+    beforeSameSlot: true,
+    beforeStaleDays: 2,
+    beforeStaleQty: 2,
+    outcome: "stale",
+  },
+  {
+    action: "staleRemoveLine",
+    afterA1Qty: 2,
+    beforeSameRow: false,
+    beforeSameSlot: true,
+    beforeStaleDays: 2,
+    beforeStaleQty: 2,
+    outcome: "stale",
+  },
+  {
     action: "disableWarehouse",
     afterWarehouseOn: true,
     beforeA1Alloc: "reserved",
@@ -168,7 +230,7 @@ describeLinkEvidence("stock booking guards", {
   controls,
   examples,
   factSet: "GuardFacts",
-  initial: ["none", 1, true, 1, "reserved", 0, 1, 0, 0, 0, true],
+  initial: ["none", 1, true, 1, "reserved", 0, 1, 0, false, false, 0, 0, true],
   keys: [
     "A1Alloc",
     "A1Days",
@@ -178,10 +240,19 @@ describeLinkEvidence("stock booking guards", {
     "AllocOwner",
     "Duration",
     "OrphanAllocs",
+    "SameRow",
+    "SameSlot",
     "StaleDays",
     "StaleQty",
     "WarehouseOn",
   ],
   module: "StockBookingGuards",
   outcomes,
+});
+
+it("does not count a database error as a stale edit", async () => {
+  const failure = new Error("The database is unavailable.");
+  await expect(
+    runGuardedMove(() => Promise.reject(failure), true),
+  ).rejects.toBe(failure);
 });
