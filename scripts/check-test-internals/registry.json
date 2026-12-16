@@ -453,7 +453,7 @@
   "test/features/public/ticket-payment/packages.test.ts": 4,
   "test/features/public/ticket-payment/page-guards.test.ts": 4,
   "test/features/public/ticket-routes.test.ts": 5,
-  "test/features/public/ticket-submit.test.ts": 2,
+  "test/features/public/ticket-submit.test.ts": 1,
   "test/features/public/ticket-submit/answer-maps.test.ts": 1,
   "test/features/public/ticket-submit/contact-fields.test.ts": 1,
   "test/features/public/ticket-submit/custom-prices.test.ts": 1,

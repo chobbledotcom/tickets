@@ -19,12 +19,12 @@ src/ui/templates/admin/settings/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? 
 
 # ticket-payment values whose present form is always truthy, whose falsy value
 # equals the fallback, or whose mutated constant is normalized before use.
-src/features/public/ticket-payment.ts::checkAvailability~0dpsw9a  ?? → || audited:11sunzi # date is nullish or a non-empty ISO date; only the nullish values use the null fallback
-src/features/public/ticket-payment.ts::checkAvailability.dayCount~0fy6gm8  1 → 0 audited:11sunzi # bookingDateFields clamps either default day count to one, so the produced availability rows are identical
-src/features/public/booking-dates.ts::resolveDayCount.shownName~037zc5x  ?? → || audited:11sunzi # a package stand-in is a non-empty group name or undefined, so only undefined reaches the listing-name fallback
-src/features/public/ticket-payment.ts::foldSelectedChildren.tree~12uyd8g  ?? → || audited:11sunzi # prebuiltTree is a BookingTree object when present, and objects are always truthy
-src/features/public/booking-dates.ts::singleDailyParent.children~1kv3u53  ?? → || audited:11sunzi # childrenByParentId.get(): TicketListing[]|undefined — an array is always truthy, undefined→null either way
-src/features/public/ticket-payment.ts::getTicketContext.packages~0yyoaiz ??→||  audited:036z6s3   # pagePackages is an array when present, and arrays are always truthy
+src/features/public/ticket-payment.ts::checkAvailability~0dpsw9a  ?? → || audited:1i6hbru # date is nullish or a non-empty ISO date; only the nullish values use the null fallback
+src/features/public/ticket-payment.ts::checkAvailability.dayCount~0fy6gm8  1 → 0 audited:1i6hbru # bookingDateFields clamps either default day count to one, so the produced availability rows are identical
+src/features/public/booking-dates.ts::resolveDayCount.shownName~037zc5x  ?? → || audited:1wsv2ln # a package stand-in is a non-empty group name or undefined, so only undefined reaches the listing-name fallback
+src/features/public/ticket-payment.ts::foldSelectedChildren.tree~12uyd8g  ?? → || audited:1i6hbru # prebuiltTree is a BookingTree object when present, and objects are always truthy
+src/features/public/booking-dates.ts::singleDailyParent.children~1kv3u53  ?? → || audited:1wsv2ln # childrenByParentId.get(): TicketListing[]|undefined — an array is always truthy, undefined→null either way
+src/features/public/ticket-payment.ts::getTicketContext.packages~0yyoaiz ??→||  audited:1i6hbru   # pagePackages is an array when present, and arrays are always truthy
 
 # attendee-form-model: `?? → ||` where the left operand can never be a
 # falsy-but-non-null value, so the two operators always agree.
@@ -75,8 +75,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
-src/features/api/folded-booking.ts::foldedIntent~0frnutw  1 → 0 audited:0vjbmfh # the thankYouUrl guard checks fold.listings.length > 1 only when parentThankYouUrl is truthy (parent flow), which always folds parent + >= 1 child (length >= 2); package callers pass no parentThankYouUrl, so the && short-circuits and the check never runs
-src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:0vjbmfh # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents at line 335 before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
+src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:01s82ug # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
 
 # question answers (features/admin/questions/forms.ts) — a throw-only label
 # that can never throw.
@@ -138,8 +137,8 @@ src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227
 # fallback for null is the same 0 that the literal "0" parses to, so no posted
 # value tells the operators or the spellings apart.
 src/features/public/ticket-form.ts::positiveQuantities.quantity~0hh8mew  0 → "" audited:1cgbyrq # "" parses to null and the minimum supplies 0, so a blank ticket quantity and a blank add-on both read as zero
-src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  ?? → || audited:0b6yobx # form.get answers a string or absent; "" parses to null and falls to the same 0 the "0" literal parses to
-src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  0 → "" audited:0b6yobx # "" parses to null then the outer fallback supplies 0; the literal "0" parses to 0 directly
+src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  ?? → || audited:17fjv6q # form.get answers a string or absent; "" parses to null and falls to the same 0 the "0" literal parses to
+src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  0 → "" audited:17fjv6q # "" parses to null then the outer fallback supplies 0; the literal "0" parses to 0 directly
 src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → || audited:1ntpyzf # a supplied prefill is an object, so every present value is truthy
 src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:0y04i0d   # externalId is null or non-empty: parseLinkWrite reads a supplied id through requireTextField, which refuses a blank one, so "" never reaches a stored link
 src/features/admin/api-site-pages-input.ts::toListingsPageUpdate.listingMode~1h8vfyh  ?? → || audited:0lvyz8a # ListingsPageBodySchema validates listing_mode against non-empty choiceValues, so parsed.value.listing_mode is either a non-empty string or undefined

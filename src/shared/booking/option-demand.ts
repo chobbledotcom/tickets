@@ -14,6 +14,10 @@
 import { maxBy } from "@std/collections/max-by";
 import * as v from "valibot";
 import {
+  type ChildChoices,
+  EMPTY_CHILD_CHOICES,
+} from "#booking/child-choices.ts";
+import {
   childSelectableForSpan,
   foldChild,
   resolveChildSelections,
@@ -36,7 +40,6 @@ import {
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -84,7 +87,7 @@ export type OptionVerdict = v.InferOutput<typeof OptionVerdictSchema>;
  * empty-form fold (auto-select or buyer-must-choose). */
 export type OptionDemandQuestion = {
   childrenByParentId: ChildrenByParent;
-  choices?: FormParams | undefined;
+  choices?: ChildChoices | undefined;
   date: string | null;
   holidays: Holiday[];
   isPackage: boolean;
@@ -128,7 +131,7 @@ const parentFoldsAtSpan = (
   durationDays: number,
   date: string | null,
   holidays: Holiday[],
-  choices: FormParams,
+  choices: ChildChoices,
 ): SpanFold => {
   // The parent's own booking must hold the span at the chosen date, exactly
   // as the form's submit validates the day count.
@@ -265,7 +268,7 @@ const spanOutcome = (
   if (requiredDurations(state.customisableDuration, members).size > 1) {
     return errorResult("capacity");
   }
-  const choices = question.choices ?? new FormParams();
+  const choices = question.choices ?? EMPTY_CHILD_CHOICES;
   const folds = parseEach(
     ({ parent, parentQty, durationDays, children, candidates }: SpanMember) =>
       parentFoldsAtSpan(

@@ -11,9 +11,36 @@
  * response with one exhaustive table.
  */
 
+import type { ChildAllocation } from "#db/attendee-types.ts";
 import { isPaymentsEnabled, saleProviderOrNull } from "#shared/config.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
+
+export type PaidBookingMetadata = {
+  allocations: ChildAllocation[];
+  foldedListingCount: number;
+  pageListingCount: number;
+  thankYouUrl: string | null | undefined;
+};
+
+/** Add metadata needed after a paid booking returns from the provider. Child
+ * allocations always travel with the payment. A single parent's redirect only
+ * needs an explicit override when folding added a child listing. */
+export const withPaidBookingMetadata = (
+  intent: CheckoutIntent,
+  {
+    allocations,
+    foldedListingCount,
+    pageListingCount,
+    thankYouUrl,
+  }: PaidBookingMetadata,
+): CheckoutIntent => ({
+  ...intent,
+  ...(thankYouUrl && foldedListingCount > pageListingCount
+    ? { thankYouUrl }
+    : {}),
+  ...(allocations.length > 0 ? { allocations } : {}),
+});
 
 type Kinded = { kind: string };
 

@@ -1,12 +1,9 @@
 /** Submitted-form processing: parse and price the form, then complete the
  * booking or price a quote. */
 
-import { placeOrder } from "#booking/place-order.ts";
+import { placeOrder, withPaidBookingMetadata } from "#booking/place-order.ts";
 import { withCsrfForm } from "#routes/csrf.ts";
-import {
-  extractContact,
-  ticketFormErrorResponse,
-} from "#routes/public/ticket-form.ts";
+import { ticketFormErrorResponse } from "#routes/public/ticket-form.ts";
 import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
 import { checkAvailability } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
@@ -18,7 +15,6 @@ import {
   applyDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import {
   orderSummary,
   orderSummaryMessage,
@@ -44,32 +40,6 @@ import {
 /** A parsed-and-priced order (the ok branch of {@link prepareOrder}). */
 type PreparedOrder = Extract<PrepareResult, { ok: true }>;
 
-type PaidBookingMetadata = {
-  allocations: PreparedOrder["allocations"];
-  foldedListingCount: number;
-  pageListingCount: number;
-  thankYouUrl: string | null;
-};
-
-/** Add metadata needed after a paid booking returns from the provider. Child
- * allocations always travel with the payment. A single parent's redirect only
- * needs an explicit override when folding added a child listing. */
-export const withPaidBookingMetadata = (
-  intent: CheckoutIntent,
-  {
-    allocations,
-    foldedListingCount,
-    pageListingCount,
-    thankYouUrl,
-  }: PaidBookingMetadata,
-): CheckoutIntent => ({
-  ...intent,
-  ...(thankYouUrl && foldedListingCount > pageListingCount
-    ? { thankYouUrl }
-    : {}),
-  ...(allocations.length > 0 ? { allocations } : {}),
-});
-
 /** Parse-and-price the submitted form, or map its failure message to a response
  *  via `onError` (a flash redirect for submit, an HTML fragment for the quote).
  *  Returns the priced order on success, or the already-formed error Response. */
@@ -90,24 +60,26 @@ const resolveContactAndPricing = async (
   pricingParams: PreparedOrder["pricingParams"],
   requiresPaidFields: boolean,
 ) => {
-  const validated = validateTicketFields(form, foldedCtx, requiresPaidFields);
-  if (validated instanceof Response) return validated;
-  const initialContact = extractContact(validated);
+  const initialContact = validateTicketFields(
+    form,
+    foldedCtx,
+    requiresPaidFields,
+  );
+  if (initialContact instanceof Response) return initialContact;
   const initialPricing = await priceSubmissionWithContact(
     initialContact,
     pricingParams,
   );
-  const paidUpgradeValidation = validatePaymentUpgrade(
+  const contact = validatePaymentUpgrade(
     form,
     foldedCtx,
     requiresPaidFields,
     initialPricing.pricedOrder.total > 0,
   );
-  if (paidUpgradeValidation instanceof Response) return paidUpgradeValidation;
-  if (!paidUpgradeValidation) {
+  if (contact instanceof Response) return contact;
+  if (!contact) {
     return { contact: initialContact, ...initialPricing };
   }
-  const contact = extractContact(paidUpgradeValidation);
   return {
     contact,
     ...(await priceSubmissionWithContact(contact, pricingParams)),

@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { EMPTY_CHILD_CHOICES } from "#booking/child-choices.ts";
 import type { FoldBase } from "#booking/fold-tree.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import {
@@ -14,7 +15,6 @@ import {
   judgeSubmittedCart,
 } from "#routes/public/judge-cart.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -47,7 +47,7 @@ const gateCart = async (
     listings: enrichedRows,
     packages: [...packages],
   };
-  return { base, ctx, form: new FormParams() };
+  return { base, choices: EMPTY_CHILD_CHOICES, ctx };
 };
 
 describeWithEnv("booking > the submitted-cart gate", { db: true }, () => {
@@ -61,20 +61,20 @@ describeWithEnv("booking > the submitted-cart gate", { db: true }, () => {
       name: "Closed Trip",
     });
     const open = await createTestListing({ name: "Open Trip" });
-    const { base, ctx, form } = await gateCart(
+    const { base, choices, ctx } = await gateCart(
       [closed, open],
       new Map([[closed.id, 1]]),
       [],
     );
-    expect(judgeSubmittedCart({ base, ctx, form, holidays: [] })).toEqual({
+    expect(judgeSubmittedCart({ base, choices, ctx, holidays: [] })).toEqual({
       error: "Closed Trip has no available options right now.",
       ok: false,
     });
     expect(
       judgeSubmittedCart({
         base: { ...base, quantities: new Map() },
+        choices,
         ctx,
-        form,
         holidays: [],
       }),
     ).toEqual({ ok: true });
@@ -90,12 +90,12 @@ describeWithEnv("booking > the submitted-cart gate", { db: true }, () => {
       name: "Shut Sibling",
     });
     const booked = await createTestListing({ name: "Standalone Trip" });
-    const { base, ctx, form } = await gateCart(
+    const { base, choices, ctx } = await gateCart(
       [closed, booked],
       new Map([[booked.id, 1]]),
       [pagePackage(9, [closed.id, booked.id])],
     );
-    expect(judgeSubmittedCart({ base, ctx, form, holidays: [] })).toEqual({
+    expect(judgeSubmittedCart({ base, choices, ctx, holidays: [] })).toEqual({
       ok: true,
     });
   });
