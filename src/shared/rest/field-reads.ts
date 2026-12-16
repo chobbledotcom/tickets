@@ -315,7 +315,7 @@ export const unshownFieldOrNull = (
 /** Read one checked form into the input the fields declare. */
 export const formInput =
   <const Fields extends FieldSpecs>(fields: Fields) =>
-  (values: Record<Fields[number]["key"], string>): FieldsInput<Fields> =>
+  (values: Record<Fields[number]["key"], unknown>): FieldsInput<Fields> =>
     asInput<Fields>(
       Object.entries(
         byFieldKey(fields, (field) =>

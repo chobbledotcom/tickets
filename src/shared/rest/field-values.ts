@@ -23,13 +23,6 @@ export const fieldValueSchema = (
   message?: string,
 ): v.GenericSchema => FIELD_KINDS[field.kind].value(message, field);
 
-/** True when the field's form box takes the whole-number rule, the same
- *  rule the API check applies to the body value. A price box reads a
- *  decimal amount, and the duration box has its own rule. */
-export const isWholeNumberField = (field: {
-  readonly kind: FieldKind;
-}): boolean => FIELD_KINDS[field.kind].wholeNumber;
-
 /** The message the JSON API answers when a field refuses its value. */
 export const apiRefusal = (field: FieldSpec): string =>
   FIELD_KINDS[field.kind].refusal(columnName(field.key));

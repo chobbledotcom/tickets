@@ -10,7 +10,6 @@ import {
   apiFieldsOf,
   apiRefusal,
   fieldValueSchema,
-  isWholeNumberField,
   transferSchema,
 } from "#shared/rest/field-values.ts";
 import { MAX_DURATION_DAYS } from "#types";
@@ -26,34 +25,6 @@ const PLAIN_FIELDS = [
   { key: "durationDays", kind: "durationDays" },
   { key: "unitPrice", kind: "price" },
 ] as const;
-/* jscpd:ignore-end */
-
-/** Every field kind, so a new kind joins the whole-number check. */
-/* jscpd:ignore-start -- static data, not code */
-const FIELD_KINDS: Record<FieldKind, true> = {
-  contactFields: true,
-  count: true,
-  date: true,
-  datetime: true,
-  dayPrices: true,
-  durationDays: true,
-  listingType: true,
-  name: true,
-  optionalCount: true,
-  optionalDatetime: true,
-  optionalUrl: true,
-  price: true,
-  privateText: true,
-  questionAnswerLevel: true,
-  questionDisplayType: true,
-  rating: true,
-  recurringInterval: true,
-  sealedText: true,
-  select: true,
-  switch: true,
-  text: true,
-  weekdays: true,
-};
 /* jscpd:ignore-end */
 
 const FIELDS = [
@@ -216,16 +187,6 @@ describe("field values", () => {
       startDate: "start_date has an invalid value",
       unitPrice: "unit_price has an invalid value",
     });
-  });
-
-  it("only a count takes the whole-number form rule", () => {
-    const kinds = Object.keys(FIELD_KINDS) as FieldKind[];
-    expect(kinds.filter((kind) => isWholeNumberField({ kind }))).toEqual([
-      "count",
-    ]);
-    expect(FIELDS.filter(isWholeNumberField).map(({ key }) => key)).toEqual([
-      "seats",
-    ]);
   });
 
   it("the transfer schema reads every field by input name, exactly", () => {

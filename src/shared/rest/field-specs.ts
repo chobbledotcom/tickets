@@ -78,11 +78,15 @@ export type WriteAccess = {
 export type FieldSpec = {
   /** The browser fill hint of the form box. */
   readonly autocomplete?: "off";
+  /** Focus the form box when the page opens. */
+  readonly autofocus?: true;
   /** The choices a select field offers. Each label names a catalog entry. */
   readonly choices?: readonly {
     readonly label: string;
     readonly value: string;
   }[];
+  /** Extra interpolation values merged when translating this field's copy. */
+  readonly copyParams?: Record<string, unknown>;
   readonly default?: boolean | number | string | readonly string[];
   /** The other field's key and the catalog key of the refusal that explains
    *  the boundary. Rendered as the `data-exclusive-*` pair. */
@@ -99,6 +103,8 @@ export type FieldSpec = {
   readonly hintFirst?: true;
   /** Trusted HTML shown as the field's hint. */
   readonly hintHtml?: string;
+  /** HTML input type override when a text kind renders a specialised box. */
+  readonly inputType?: "url";
   /** The catalog key of the refusal for a value the select does not offer. */
   readonly invalidMessageKey?: string;
   readonly key: string;
@@ -114,8 +120,8 @@ export type FieldSpec = {
    *  indentation of the text, because four spaces start a code block. Its
    *  form box is a text area. */
   readonly markdown?: true;
-  /** The length cap of a text field, in place of the cap of its kind. For an
-   *  optional count, the largest number that the field accepts. */
+  /** The length cap of a text field, in place of the cap of its kind. For a
+   *  count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
   /** The catalog key of the legend of the fieldset that holds the box. A
@@ -125,14 +131,20 @@ export type FieldSpec = {
   readonly optionLabel?: string;
   /** The parse of the form box, for a value that is not the kind's own. */
   readonly parse?: (value: string) => string | number | null;
+  /** HTML input validation pattern. */
+  readonly pattern?: string;
   readonly placeholder?: string;
   /** Whether the form box refuses a blank value. Absent means that it is
    *  required unless the field declares a default. */
   readonly required?: boolean;
   /** The catalog key of the refusal for a blank required box. */
   readonly requiredMessageKey?: string;
+  /** The catalog key of the HTML `title` hint for pattern validation. */
+  readonly title?: string;
   /** The check of the form box, for a value that is not the kind's own. */
   readonly validate?: (value: string) => string | null;
+  /** Excludes the box from rendering without removing it from validation. */
+  readonly visible?: boolean;
 };
 
 export type FieldSpecs = readonly FieldSpec[];
@@ -144,18 +156,25 @@ export type KeyAccess = Pick<FieldSpec, "feature" | "key" | "lockedFor">;
 
 /** The kinds the shared form can render as a box. */
 export type FormFieldKind =
+  | "contactFields"
   | "count"
   | "date"
+  | "datetime"
+  | "durationDays"
+  | "listingType"
   | "name"
   | "optionalCount"
+  | "optionalDatetime"
   | "optionalUrl"
   | "price"
   | "privateText"
   | "rating"
+  | "recurringInterval"
   | "sealedText"
   | "select"
   | "switch"
-  | "text";
+  | "text"
+  | "weekdays";
 
 /** A declared field with the facts its form box reads. */
 export type FormField = FieldSpec & {
