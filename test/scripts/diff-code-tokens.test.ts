@@ -68,6 +68,24 @@ const TOKEN_CASES: readonly TokenCase[] = [
     text: "   ",
     tokens: "",
   },
+  {
+    name: "treats an extensionless file named ts as plain text",
+    path: "ts",
+    text: "// note\nhello",
+    tokens: "/ / note hello",
+  },
+  {
+    name: "treats an extensionless file named constructor as plain text",
+    path: "constructor",
+    text: "// note\nhello",
+    tokens: "/ / note hello",
+  },
+  {
+    name: "treats a file whose extension matches an Object.prototype key as plain text",
+    path: "README.toString",
+    text: "// note\nhello",
+    tokens: "/ / note hello",
+  },
 ];
 /* jscpd:ignore-end */
 

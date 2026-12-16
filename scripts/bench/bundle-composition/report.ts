@@ -7,6 +7,7 @@
  */
 
 import { stop, transform } from "esbuild";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { minifyCss } from "#scripts/css-minify.ts";
 import { readStaticAssets } from "#scripts/edge-bundle-lib.ts";
 import {
@@ -294,9 +295,5 @@ const main = async (): Promise<void> => {
   console.log(`\nExternal object total: ${number.format(externalTotal)} bytes`);
 };
 
-try {
-  await main();
-} finally {
-  // `transform` starts esbuild's service only for self-contained estimates.
-  stop();
-}
+// `transform` starts esbuild's service only for self-contained estimates.
+await withCleanup(main, [() => stop()]);

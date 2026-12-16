@@ -1,6 +1,7 @@
 #!/usr/bin/env -S deno run --allow-read
 
 import { relative } from "node:path";
+import { mapFileIo } from "#scripts/fp.ts";
 import {
   auditTestContent,
   type TestQualityFinding,
@@ -23,9 +24,7 @@ const formatFinding = (finding: TestQualityFinding): string =>
   )}:${finding.line}:${finding.column} ${finding.message}`;
 
 if (import.meta.main) {
-  const findings = (
-    await Promise.all((await testFiles()).map(auditFile))
-  ).flat();
+  const findings = (await mapFileIo(auditFile)(await testFiles())).flat();
   if (findings.length === 0) {
     console.log("Test quality audit found no weak assertion patterns.");
   } else {

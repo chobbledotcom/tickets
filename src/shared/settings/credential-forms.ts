@@ -177,7 +177,7 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
             "sms.settings.passphrase",
             "sms.settings.passphrase_placeholder",
           ),
-          helpHtml: t("sms.settings.passphrase_help"),
+          hintHtml: t("sms.settings.passphrase_help"),
           minlength: SMS_PASSPHRASE_MIN_LENGTH,
         },
         textInput(

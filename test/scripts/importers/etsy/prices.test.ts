@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
 import {
   fetchEtsyPrices,
   PRICE_ACTOR,
@@ -134,5 +135,59 @@ describe("Etsy price refresh", () => {
     await expect(
       fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),
     ).rejects.toThrow(/not return a list/);
+  });
+
+  it("updates linked listings sequentially instead of concurrently", async () => {
+    const site = existingState({
+      links: [linkRow("1", 9), linkRow("2", 10)],
+      listings: [listingRow(9, "First"), listingRow(10, "Second")],
+    });
+    const { transport: baseTransport } = scriptedTransport({
+      ...siteRoutes(site),
+      "PUT /api/admin/listings/10": () => ({
+        listing: listingRow(10, "Second"),
+      }),
+    });
+    const events = stateCell<readonly string[]>([]);
+    const firstPutStarted = Promise.withResolvers<void>();
+    const releaseFirstPut = Promise.withResolvers<void>();
+    const transport: typeof baseTransport = async (request) => {
+      if (request.method === "PUT") {
+        const id = request.path.split("/").at(-1);
+        events.update((list) => [...list, `start:${id}`]);
+        if (id === "9") {
+          firstPutStarted.resolve();
+          await releaseFirstPut.promise;
+        }
+        const reply = await baseTransport(request);
+        events.update((list) => [...list, `end:${id}`]);
+        return reply;
+      }
+      return await baseTransport(request);
+    };
+    const { fetch } = captureAnswer([
+      { currency: "GBP", listingId: 1, price: 10 },
+      { currency: "GBP", listingId: 2, price: 20 },
+    ]);
+    using _logs = stub(console, "log");
+
+    const pending = refreshPrices(
+      {
+        command: "prices",
+        country: "GB",
+        currency: null,
+        plan: false,
+        tokenFile: null,
+      },
+      { fetch, token: "secret", transport },
+    );
+
+    await firstPutStarted.promise;
+    await Promise.resolve();
+    expect(events.get()).toEqual(["start:9"]);
+
+    releaseFirstPut.resolve();
+    expect(await pending).toBe(0);
+    expect(events.get()).toEqual(["start:9", "end:9", "start:10", "end:10"]);
   });
 });

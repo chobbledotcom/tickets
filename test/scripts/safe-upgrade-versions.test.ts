@@ -4,6 +4,7 @@ import {
   isStableSemver,
   parseJsrVersions,
   parseNpmVersions,
+  replaceSpecifierVersion,
 } from "#scripts/safe-upgrade-versions.ts";
 
 describe("isStableSemver", () => {
@@ -83,5 +84,25 @@ describe("parseJsrVersions", () => {
   it("throws when the JSR payload matches neither response shape", () => {
     expect(() => parseJsrVersions("invalid")).toThrow();
     expect(() => parseJsrVersions({ items: [{ version: "1.0.0" }] })).toThrow();
+  });
+});
+
+describe("replaceSpecifierVersion", () => {
+  it("replaces only the version after the last @ even when the package name contains the same digits", () => {
+    expect(replaceSpecifierVersion("npm:sqlite3@3", "5.0.0")).toBe(
+      "npm:sqlite3@^5.0.0",
+    );
+    expect(replaceSpecifierVersion("jsr:@std/path@^1.0.0", "1.1.4")).toBe(
+      "jsr:@std/path@^1.1.4",
+    );
+    expect(
+      replaceSpecifierVersion("npm:@libsql/client@^0.17.2", "0.18.0"),
+    ).toBe("npm:@libsql/client@^0.18.0");
+  });
+
+  it("uses mapSubprocessIo and replaceSpecifierVersion in safe-upgrade.ts", async () => {
+    const source = await Deno.readTextFile("scripts/safe-upgrade.ts");
+    expect(source).toContain("mapSubprocessIo(");
+    expect(source).toContain("replaceSpecifierVersion(");
   });
 });

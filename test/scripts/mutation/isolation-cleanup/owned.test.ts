@@ -7,6 +7,7 @@ import {
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import { markFinished } from "#scripts/mutation/isolation-state.ts";
 import {
+  measurePeakFileReads,
   runningRunApart,
   runningWithoutPid,
   withTempDir,
@@ -69,6 +70,25 @@ describe("which runs still have somebody to signal", () => {
 
       expect(await runIsOwned(walkedAway)).toBe(false);
       expect(await liveRunIdSet([walkedAway])).toEqual(new Set());
+    });
+  });
+
+  it("bounds concurrent claim reads when checking many runs", async () => {
+    await withTempDir(async (root) => {
+      const records = Array.from({ length: 40 }, (_, index) =>
+        runningRunApart(`run-${index}`, root, {
+          pid: Deno.ppid,
+          supervisorPid: Deno.pid,
+        }),
+      );
+      const peak = await measurePeakFileReads(
+        (path) => path.includes("claim"),
+        async () => {
+          expect(await liveRunIdSet(records)).toEqual(new Set());
+        },
+      );
+
+      expect(peak).toBeLessThanOrEqual(32);
     });
   });
 });

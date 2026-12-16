@@ -1,15 +1,11 @@
 import {
-  act,
   type BunnyIo,
+  clientFor,
   getScript,
   type PullZoneId,
-  read,
 } from "#scripts/bunny-api.ts";
-import {
-  applyPullZoneCachePolicy,
-  type CachePolicyMode,
-  ZoneCacheSchema,
-} from "#shared/bunny-cache-policy.ts";
+import type { CachePolicyMode } from "#shared/bunny-cache-policy.ts";
+import { configurePullZoneCache } from "#shared/bunny-pull-zone.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 
@@ -39,20 +35,4 @@ export const configureSiteCache = (
   io: BunnyIo,
   zoneId: number,
   mode: CachePolicyMode,
-): Promise<Result<void>> => {
-  const path = `/pullzone/${zoneId}`;
-  return applyPullZoneCachePolicy(
-    {
-      readZone: () =>
-        read(io, "Read cache rules", "GET", path, ZoneCacheSchema),
-      saveRule: (body) =>
-        act(io, "Save cache rule", "POST", `${path}/edgerules/addOrUpdate`, {
-          body,
-        }),
-      updateZone: (body) =>
-        act(io, "Configure pull zone", "POST", path, { body }),
-      zoneId,
-    },
-    mode,
-  );
-};
+): Promise<Result<void>> => configurePullZoneCache(zoneId, mode, clientFor(io));

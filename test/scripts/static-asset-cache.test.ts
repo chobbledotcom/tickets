@@ -1,6 +1,9 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { range } from "#fp";
+import { recordCell } from "#scripts/fp.ts";
 import {
   type CompletedStaticAssetBuild,
   lookUpTrackedFiles,
@@ -204,6 +207,67 @@ describe("static asset cache", () => {
         expect(look(present)?.hash).toMatch(/^[0-9a-f]{64}$/);
         expect(look(gone)).toBe(null);
         expect(look(join(dir, "never-recorded.js"))).toBe(null);
+      } finally {
+        await Deno.remove(dir, { recursive: true });
+      }
+    });
+
+    it("bounds concurrent file reads during cache lookup and manifest write", async () => {
+      const dir = await Deno.makeTempDir();
+      try {
+        const inputs = range(0, 40).map((index) =>
+          join(dir, `input-${index}.ts`),
+        );
+        const asset = join(dir, "built.js");
+        const record = join(dir, "record.json");
+        await Promise.all(
+          inputs.map(async (path, index) => {
+            await Deno.writeTextFile(path, `input-${index}`);
+            await Deno.utime(
+              path,
+              new Date(SOURCE_SAVED_AT),
+              new Date(SOURCE_SAVED_AT),
+            );
+          }),
+        );
+        await Deno.writeTextFile(asset, "built");
+        await Deno.utime(
+          asset,
+          new Date(ASSET_WRITTEN_AT),
+          new Date(ASSET_WRITTEN_AT),
+        );
+
+        const realReadFile = Deno.readFile;
+        const meter = recordCell({ active: 0, peak: 0 });
+        using _read = stub(Deno, "readFile", async (path) => {
+          const active = meter.get().active + 1;
+          meter.patch({
+            active,
+            peak: Math.max(meter.get().peak, active),
+          });
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          try {
+            return await realReadFile(path);
+          } finally {
+            meter.update((current) => ({
+              ...current,
+              active: current.active - 1,
+            }));
+          }
+        });
+
+        await writeStaticAssetManifest(
+          { inputs, outputs: [asset], startedAt: BUILD_BEGAN_AT },
+          record,
+        );
+        expect(meter.get().peak).toBeLessThanOrEqual(32);
+
+        const written = await readStaticAssetManifest(record);
+        expect(written?.files).toHaveLength(41);
+
+        meter.write({ active: 0, peak: 0 });
+        await lookUpTrackedFiles(written!);
+        expect(meter.get().peak).toBeLessThanOrEqual(32);
       } finally {
         await Deno.remove(dir, { recursive: true });
       }

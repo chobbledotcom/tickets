@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
 import { runIsolatedMutationCommand } from "#scripts/mutation/isolation.ts";
 import {
   type MutationRunRecord,
@@ -153,3 +154,30 @@ export const writeFakeMutationScript = (
   root: string,
   body: string,
 ): Promise<void> => writeFakeScript(root, "mutation.ts", body);
+
+/** Measure peak concurrent `Deno.readTextFile` calls matching `matches`. */
+export const measurePeakFileReads = async (
+  matches: (path: string) => boolean,
+  run: () => Promise<void>,
+): Promise<number> => {
+  const active = stateCell(0);
+  const peak = stateCell(0);
+  const readTextFile = Deno.readTextFile;
+  using _read = stub(Deno, "readTextFile", (async (
+    path: string | URL,
+    options?: Deno.ReadFileOptions,
+  ) => {
+    const target = String(path);
+    if (!matches(target)) return await readTextFile(path, options);
+    const current = active.update((count) => count + 1);
+    peak.update((max) => Math.max(max, current));
+    try {
+      await Promise.resolve();
+      return await readTextFile(path, options);
+    } finally {
+      active.update((count) => count - 1);
+    }
+  }) as typeof Deno.readTextFile);
+  await run();
+  return peak.get();
+};

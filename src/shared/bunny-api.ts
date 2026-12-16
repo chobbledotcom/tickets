@@ -4,18 +4,20 @@
  *  reads none of them. */
 
 import * as v from "valibot";
+import { iterateUntilAsync } from "#fp";
 import {
   type ApiClient,
   type ApiClientFetch,
   type ApiRequestInit,
   defineApiClient,
+  type NotFoundAnswer,
 } from "#shared/api-client.ts";
 import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import type { Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 const BUNNY_API_BASE = "https://api.bunny.net";
 
@@ -28,6 +30,9 @@ export type BunnyApiError = {
 };
 
 export type BunnyApiResult = { ok: true } | BunnyApiError;
+
+/** One Bunny API client bound to an account key and fetch implementation. */
+export type BunnyClient = ApiClient<BunnyApiError>;
 
 /** The site-build dry-run fetch every Bunny API client uses: inside a build
  * it answers canned bodies, otherwise it delegates to the real fetch. The
@@ -99,6 +104,56 @@ const withData = <T>(data: T): { ok: true; data: T } => ({ data, ok: true });
 /** The ok branch of a call that reads no body. */
 const done = (): { ok: true } => ({ ok: true });
 
+/** Map a Bunny client result into a plain message Result. */
+export const plainBunnyResult = <T>(
+  result: Result<T, BunnyApiError>,
+): Result<T> => (result.ok ? result : errorResult(result.error.error));
+
+/** Map a void BunnyApiResult into a plain Result<void>. */
+export const bunnyVoidResult = (result: BunnyApiResult): Result<void> =>
+  result.ok ? okResult(undefined) : errorResult(result.error);
+
+/** Send one bodyless Bunny API call and return a plain Result<void>. */
+export const sendBunny = async (
+  client: BunnyClient,
+  path: string,
+  method: string,
+  label: string,
+  options?: NotFoundAnswer<undefined>,
+): Promise<Result<void>> =>
+  plainBunnyResult(await client.send(path, bunnyInit(method), label, options));
+
+/** Delete a Bunny resource, treating an already-missing row (404) as deleted. */
+export const deleteBunny = (
+  client: BunnyClient,
+  path: string,
+  label: string,
+): Promise<Result<void>> =>
+  sendBunny(client, path, "DELETE", label, { notFound: undefined });
+
+/** Walk a 1-indexed paginated Bunny endpoint and return every item. */
+export const listBunnyPages = <Answer, Item>(
+  client: BunnyClient,
+  pagePath: (page: number) => string,
+  schema: v.GenericSchema<unknown, Answer>,
+  label: string,
+  toPage: (answer: Answer) => { hasMore: boolean; items: readonly Item[] },
+): Promise<Result<Item[]>> => {
+  const found: Item[] = [];
+  return iterateUntilAsync<number, Result<Item[]>>(1, async (page) => {
+    const listed = plainBunnyResult(
+      await client.request(pagePath(page), bunnyInit("GET"), schema, label),
+    );
+    if (!listed.ok) return { done: true, value: listed };
+    const { hasMore, items } = toPage(listed.value);
+    // single-assignment-ignore: accumulates paginated Bunny items in O(n)
+    found.push(...items);
+    return hasMore
+      ? { done: false, next: page + 1 }
+      : { done: true, value: okResult(found) };
+  });
+};
+
 /**
  * GET a Bunny API endpoint with AccessKey auth and parse the JSON body, or
  * surface a Bunny API error. Shared by the edge-script, secrets, and DNS reads.
@@ -107,8 +162,9 @@ export const bunnyGetJson = async <T>(
   path: string,
   schema: v.GenericSchema<unknown, T>,
   label: string,
+  client: BunnyClient = bunnyClient,
 ): Promise<{ ok: true; data: T } | BunnyApiError> =>
-  bunnyResult(await bunnyClient.request(path, {}, schema, label), withData);
+  bunnyResult(await client.request(path, {}, schema, label), withData);
 
 /** One Bunny API call that reads no body: ok, or the Bunny API error. */
 export const bunnySend = async (
@@ -116,11 +172,9 @@ export const bunnySend = async (
   method: string,
   label: string,
   body?: string,
+  client: BunnyClient = bunnyClient,
 ): Promise<BunnyApiResult> =>
-  bunnyResult(
-    await bunnyClient.send(path, bunnyInit(method, body), label),
-    done,
-  );
+  bunnyResult(await client.send(path, bunnyInit(method, body), label), done);
 
 /** Report a failed Bunny call and hand the failure straight back — what every
  * step below does when its call does not come back ok. */

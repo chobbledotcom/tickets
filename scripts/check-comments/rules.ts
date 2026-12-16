@@ -122,11 +122,17 @@ const tooLong = (
  * The widest line of a comment, with its offset from the comment's own start,
  * so a wide line deep inside a block reports its own line rather than line one.
  */
-const widestLine = (text: string): { offset: number; width: number } =>
+const widestLine = (
+  comment: SourceComment,
+): { columns: number; offset: number } =>
   requireValue(
     maxBy(
-      text.split("\n").map((line, offset) => ({ offset, width: line.length })),
-      ({ width }) => width,
+      comment.text.split("\n").map((line, offset) => ({
+        // Only the opening line sits at a column. Later lines carry their own indent.
+        columns: offset === 0 ? line.length + comment.column : line.length,
+        offset,
+      })),
+      ({ columns }) => columns,
     ),
     "split always yields at least one line",
   );
@@ -135,9 +141,7 @@ const tooWide = (
   comment: SourceComment,
   limits: CommentLimits,
 ): PerFileFinding | null => {
-  const { offset, width } = widestLine(comment.text);
-  // Only the opening line sits at a column; later lines carry their own indent.
-  const columns = offset === 0 ? width + comment.column : width;
+  const { columns, offset } = widestLine(comment);
   if (columns <= limits.maxColumns) return null;
   return {
     fix: "Shorten the wording rather than rewrapping it.",

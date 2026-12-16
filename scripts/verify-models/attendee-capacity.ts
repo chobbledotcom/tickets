@@ -17,6 +17,7 @@ import {
   lineStatementFor,
 } from "#db/attendees/atomic-update.ts";
 import { notNullGuardFailureAt } from "#db/query.ts";
+import { withCleanup } from "#scripts/cleanup.ts";
 import {
   type BatchFact,
   batchTlaSchema,
@@ -127,7 +128,7 @@ const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
     isUnchangedLine(row, existingByKey),
   );
   const client = await seededClient(scenario);
-  try {
+  return await withCleanup(async () => {
     const before = await storedTotals(client);
     const writes = buildAttendeeEditBatch(
       ATTENDEE_ID,
@@ -148,9 +149,7 @@ const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
       false,
       preserveOnly,
     );
-  } finally {
-    client.close();
-  }
+  }, [() => client.close()]);
 };
 
 /** One scenario's lines and batch fact. */

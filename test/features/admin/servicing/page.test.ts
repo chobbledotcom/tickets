@@ -325,6 +325,13 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           name: "Annual service",
           totalQuantity: 4,
         },
+        {
+          bookings: [],
+          date: null,
+          id: 8,
+          name: "Van MOT",
+          totalQuantity: 0,
+        },
       ],
       [
         testListingWithCount({ id: 3, name: "Main hall" }),
@@ -338,6 +345,9 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       'href="/admin/servicing/7"',
       `<td>${servicingEventDateLabel("2026-07-01")}</td>`,
       "<td>Main hall, Storage room, Deleted listing</td>",
+      "Van MOT",
+      'href="/admin/servicing/8"',
+      "<td>No places held</td>",
       "<th>Name</th><th>Date</th><th>Listings</th><th>Quantity</th>",
       "<td>4</td>",
       'href="/admin/guide#servicing"',

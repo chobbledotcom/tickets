@@ -13,6 +13,7 @@
 import { parseArgs } from "@std/cli/parse-args";
 import { join } from "@std/path";
 import * as v from "valibot";
+import { mapSubprocessIo } from "#scripts/fp.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NonNegativeIntSchema } from "#shared/validation/number.ts";
@@ -22,6 +23,7 @@ import { readParsedJson } from "./read-json.ts";
 import {
   parseJsrVersions,
   parseNpmVersions,
+  replaceSpecifierVersion,
   type VersionInfo,
 } from "./safe-upgrade-versions.ts";
 
@@ -260,9 +262,9 @@ async function main() {
 
   console.log(`Found ${deps.length} external dependencies to check\n`);
 
-  const results = await Promise.all(
-    deps.map(([name, spec]) => checkUpgrade(name, spec, cutoffDate)),
-  );
+  const results = await mapSubprocessIo(([name, spec]: [string, string]) =>
+    checkUpgrade(name, spec, cutoffDate),
+  )(deps);
 
   const upgrades = results.filter(hasUpgrade);
   const errors = results.filter((r) => r.error !== null);
@@ -323,10 +325,8 @@ const printErrors = printResults("Errors", (r) => `  ${r.name}: ${r.error}`);
 async function applyUpgrades(upgrades: AvailableUpgrade[]): Promise<void> {
   const initialText = await Deno.readTextFile(DENO_JSON_PATH);
   const denoJsonText = upgrades.reduce((text, r) => {
-    // Replace the full specifier, updating to ^newVersion
     const oldSpec = r.currentSpec;
-    const versionPart = oldSpec.slice(oldSpec.lastIndexOf("@") + 1);
-    const newSpec = oldSpec.replace(versionPart, `^${r.newVersion}`);
+    const newSpec = replaceSpecifierVersion(oldSpec, r.newVersion);
     return text.replace(JSON.stringify(oldSpec), JSON.stringify(newSpec));
   }, initialText);
   await Deno.writeTextFile(DENO_JSON_PATH, denoJsonText);

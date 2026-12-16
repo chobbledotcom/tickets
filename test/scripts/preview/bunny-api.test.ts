@@ -235,6 +235,30 @@ const ANSWERS: Answer[] = [
     text: { Secrets: null },
   },
   {
+    expected: { ok: true, value: null },
+    name: "reads a null script list as empty",
+    run: (api) => api.scriptNamedOrNull("x"),
+    text: { HasMoreItems: false, Items: null },
+  },
+  {
+    expected: {
+      error: "Get script gave a script with no hostname or pull zone.",
+      ok: false,
+    },
+    name: "treats a null default hostname as missing",
+    run: (api) => api.getScript(script(1)),
+    text: SCRIPT_WITHOUT({ DefaultHostname: null }),
+  },
+  {
+    expected: {
+      error: "Create script gave a script with no hostname or pull zone.",
+      ok: false,
+    },
+    name: "treats null linked pull zones as empty",
+    run: (api) => api.createScript("n", "c"),
+    text: SCRIPT_WITHOUT({ LinkedPullZones: null }),
+  },
+  {
     expected: {
       error: "List scripts returned an invalid response",
       ok: false,
@@ -277,7 +301,7 @@ const ANSWERS: Answer[] = [
     },
     name: "refuses a database config with no primary region",
     run: (api) => api.createDatabase("n"),
-    text: { primary_regions: [] },
+    text: { primary_regions: [], replica_regions: [] },
   },
 ];
 

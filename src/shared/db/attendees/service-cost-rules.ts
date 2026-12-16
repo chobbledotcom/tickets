@@ -86,8 +86,7 @@ export const legacyCostParts = (
   input: Omit<RecordServiceCostInput, "memo">,
 ): RefPart[] => [
   KIND.serviceCost,
-  input.servicingId,
-  input.reference ?? "",
+  input.reference ?? input.servicingId,
   input.listingId ?? BUSINESS_COST,
   input.occurredAt,
   input.amount,

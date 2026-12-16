@@ -1,4 +1,5 @@
 import { compact, lazyRef, partition } from "#fp";
+import { throwCollectedErrors } from "#scripts/cleanup.ts";
 import { commandExitCode } from "#scripts/deno-command.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { isFeaturePath } from "#scripts/specs/paths.ts";
@@ -237,6 +238,7 @@ const runOneBatch = async (
   } catch (error) {
     if (wasCancelled()) return { outcome: "cancelled" };
     if (controller.signal.aborted) return null;
+    controller.abort();
     throw error;
   }
 };
@@ -272,6 +274,19 @@ const batchOutcome = (
     : { outcome: "passed" };
 };
 
+/** Wait for every promise to settle, then raise every rejection collected. */
+export const waitForAll = async <T>(work: Promise<T>[]): Promise<T[]> => {
+  const settled = await Promise.allSettled(work);
+  const errors = settled.flatMap((result) =>
+    result.status === "rejected" ? [result.reason] : [],
+  );
+  const values = settled.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  throwCollectedErrors(errors);
+  return values;
+};
+
 export const runTests = async (
   { batchJobs, env, limitMs, testFiles }: TestRunConfig,
   signal: AbortSignal,
@@ -297,7 +312,7 @@ export const runTests = async (
       signal,
     };
     const jobs = Math.min(Math.max(1, batchJobs), Math.max(1, batches.length));
-    const outcomes = await Promise.all(
+    const outcomes = await waitForAll(
       Array.from({ length: jobs }, () => runBatchWorker(queue, context)),
     );
     const directResult = batchOutcome(outcomes, getFrozen());

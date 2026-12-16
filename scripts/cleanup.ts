@@ -113,3 +113,15 @@ export const failAfterCleanups = (
   error: unknown,
   cleanups: readonly CleanupTask[],
 ): Promise<never> => withCleanup<never>(() => Promise.reject(error), cleanups);
+
+export type TempDirBody<Result> = (dir: string) => Promise<Result>;
+
+/** Create a temporary directory, run `body`, and remove the tree afterwards
+ * without masking any error from `body`. */
+export const withTempDirectory = async <Result>(
+  options: Deno.MakeTempOptions,
+  body: TempDirBody<Result>,
+): Promise<Result> => {
+  const dir = await Deno.makeTempDir(options);
+  return await withCleanup(() => body(dir), [() => removeTreeIfPresent(dir)]);
+};

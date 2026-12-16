@@ -1,7 +1,6 @@
 import { isAbsolute } from "node:path";
 import { sum } from "#fp";
-import { walkGraphAsync } from "#scripts/fp.ts";
-import { mapConcurrent } from "#shared/concurrency.ts";
+import { mapFileIo, walkGraphAsync } from "#scripts/fp.ts";
 import { directoryEntries } from "./walk-files.ts";
 
 /** Deno test flags that take a separate value, which is never a file path. */
@@ -63,7 +62,6 @@ const collectFileArgs = (args: string[]): string[] => {
 };
 
 const SKIPPED_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git"]);
-const READ_CONCURRENCY = 32;
 
 const countMatches = (text: string, re: RegExp): number =>
   Array.from(text.matchAll(re)).length;
@@ -103,6 +101,6 @@ export const estimateTapEventCount = async (
     isAbsolute(arg) ? arg : `${cwd}/${arg}`,
   );
   const testPaths = await walkGraphAsync(roots, visitPath);
-  const counts = await mapConcurrent(READ_CONCURRENCY, countInFile)(testPaths);
+  const counts = await mapFileIo(countInFile)(testPaths);
   return sum(counts) || undefined;
 };

@@ -57,4 +57,21 @@ describe("readStream", () => {
     expect(seen).toEqual(["foobar"]);
     expect(error).toBe(lineError);
   });
+
+  it("does not flush the trailing partial line when an earlier onLine throws", async () => {
+    const lineError = new Error("first line failed");
+    const { items: seen, result: error } = await collectItemsAsync<
+      string,
+      unknown
+    >((emit) =>
+      readStream(streamOf("foo\nbar"), (line) => {
+        emit(line);
+        if (line === "foo") throw lineError;
+        throw new Error(`unexpected trailing line: ${line}`);
+      }).catch((thrown: unknown) => thrown),
+    );
+
+    expect(seen).toEqual(["foo"]);
+    expect(error).toBe(lineError);
+  });
 });

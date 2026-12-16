@@ -4,7 +4,7 @@
  * sides, and build the whole report.
  */
 
-import { mapParallel } from "#fp";
+import { mapSubprocessIo } from "#scripts/fp.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { formatReport, gitDiffArgs, tallyDiff } from "./diff-code-lines-lib.ts";
 import {
@@ -64,8 +64,8 @@ export const diffCodeReport = async (
       `${mergeBase}...HEAD`,
     ]),
   );
-  const files = await mapParallel(bindFirst(withTextsAt)({ mergeBase, run }))(
-    names,
-  );
+  const files = await mapSubprocessIo(
+    bindFirst(withTextsAt)({ mergeBase, run }),
+  )(names);
   return `${formatReport(lines)}\n\n${formatTokenReport(tallyTokens(files))}`;
 };

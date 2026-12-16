@@ -1,40 +1,40 @@
 /**
- * Listing lifecycle routes: deactivate / reactivate / delete, plus the
- * activity-log page.
+ * Listing lifecycle routes: deactivate, reactivate, and delete.
  *
- * Deactivate, reactivate and delete all share the typed-identifier
- * confirmation flow, so they are built from a common base config.
+ * Confirmed delete runs through {@link recordPages} over {@link listingRecord},
+ * and unverified delete (`?verify_identifier=false`) calls
+ * `listingRecord.remove` directly, so every delete door shares one transaction
+ * and one activity line.
  */
 
-import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { createConfirmedHandlers } from "#routes/admin/confirmation.ts";
+import {
+  destinationRoutes,
+  type RouteTable,
+} from "#routes/admin/route-tables.ts";
+import { idRouteFor } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import type { RouteHandlerFn, TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import {
   listingDeleteError,
-  performListingDelete,
   toggleListingActive,
 } from "#shared/listings-actions.ts";
+import { listingRecord } from "#shared/records/listings.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
   adminReactivateListingPage,
 } from "#templates/admin/listings/lifecycle.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
-import { type ListingCommand, listingFormRoute } from "./listing-entity.ts";
 
-const listingConfirmBase = {
-  identifier: (listing: ListingWithCount) => listing.name,
-  identifierLabel: t("listings_table.name_label"),
-  load: (_id: number) => getListingWithCount(_id),
-};
-
-/** Factory for listing toggle handlers (deactivate/reactivate) */
-const listingToggleHandlers = (opts: {
+/** Factory for listing toggle routes (deactivate and reactivate). */
+const listingToggleRoutes = (opts: {
   active: boolean;
   action: string;
   guardError?: (id: number) => Promise<string | null>;
@@ -45,8 +45,7 @@ const listingToggleHandlers = (opts: {
   ) => string;
 }) => {
   const { guardError } = opts;
-  return createConfirmedHandlers<ListingWithCount>({
-    ...listingConfirmBase,
+  const handlers = createConfirmedHandlers<ListingWithCount>({
     actionLabel: `${opts.action}ion`,
     ...(guardError && {
       guardError: (_listing: ListingWithCount, id: number) => guardError(id),
@@ -56,6 +55,9 @@ const listingToggleHandlers = (opts: {
     // framework skips its own POST-time check: the loaded row can be stale
     // by the time the write runs.
     guardInTx: true,
+    identifier: listingRecord.nameOf,
+    identifierLabel: () => t("listings_table.name_label"),
+    load: loadWithSession(listingRecord.load),
     onConfirm: async (listing, id) => {
       // The authoritative guard re-runs inside the write transaction, so a
       // concurrent change between the confirmation page and this POST cannot
@@ -81,84 +83,62 @@ const listingToggleHandlers = (opts: {
     successMessage: `Listing ${opts.action}d`,
     successRedirect: (_, id) => `/admin/listing/${id}`,
   });
+  return {
+    get: idRouteFor(handlers.get),
+    post: idRouteFor(handlers.post),
+  };
 };
 
-/** The error for a deactivation that orphans a child-scoped opt-in add-on.
- * The add-on then stays reachable only through its suppressed child. Null
- * when the deactivation is safe. Re-uses the shared reachability check.
- * Wired as the confirmation handler's `guardError`, not `preValidate`. The
- * deactivate GET renders the confirmation page with this error (200) instead
- * of looping by redirecting to itself. The POST still blocks the toggle. */
-const deactivationOrphanError = (id: number): Promise<string | null> =>
-  deactivationOrphanedAddOnError(new Set([id]));
-
-export const listingDeactivate = listingToggleHandlers({
-  action: "deactivate",
-  active: false,
-  guardError: deactivationOrphanError,
-  renderPage: adminDeactivateListingPage,
+/** Confirmed-delete routes for listings. The GET renders any delete block on
+ * the page (200). The POST re-checks inside the delete transaction. */
+const listingDeletePages = recordPages(listingRecord, {
+  deleteGuard: (_listing, id) => listingDeleteError(id),
+  deleteGuardInTx: true,
+  deleteSuccessPath: "/admin",
+  renderDelete: adminListingDeletePage,
 });
 
-export const listingReactivate = listingToggleHandlers({
-  action: "reactivate",
-  active: true,
-  renderPage: adminReactivateListingPage,
-});
-
-/** Remove the listing inside the write transaction, so a concurrent change
- * cannot orphan an add-on. Answer through `removed` when the row is gone, or
- * through `refused` when the add-on guard says no. */
-const deleteListingThen = async <T>(
-  listing: ListingWithCount,
-  _id: number,
-  removed: () => T,
-  refused: (refusal: string) => T,
-): Promise<T> => {
-  const refusal = await performListingDelete(listing);
-  return refusal === null ? removed() : refused(refusal);
-};
-
-/** Confirmed-delete handlers for listings. The deactivate path's add-on
- * reachability guard also blocks a delete that orphans a child-scoped add-on.
- * The GET renders the delete confirmation page with the error (200). The POST
- * blocks before deleting. */
-export const listingDelete = createConfirmedHandlers<ListingWithCount>({
-  ...listingConfirmBase,
-  guardError: (_listing, id) => listingDeleteError(id),
-  // performListingDelete re-runs the guard inside the write transaction, so
-  // the framework skips its own POST-time check.
-  guardInTx: true,
-  onConfirm: (listing, id) =>
-    deleteListingThen(
-      listing,
-      id,
-      () => undefined,
-      (refusal) => errorRedirect(`/admin/listing/${id}/delete`, refusal),
-    ),
-  path: "/admin/listing/:id/delete",
-  render: (listing, session, error) =>
-    adminListingDeletePage(listing, session, error),
-  successMessage: t("success.listing_deleted"),
-  successRedirect: "/admin",
-});
+const confirmedListingDelete = listingDeletePages[
+  "POST /admin/listing/:id/delete"
+] as RouteHandlerFn;
 
 /** The delete route an operator reaches by skipping the confirmation form. */
-const deleteListing: ListingCommand = (listing, id) =>
-  deleteListingThen(
-    listing,
-    id,
-    () => redirect("/admin", t("success.listing_deleted"), true),
-    (refusal) => redirect(`/admin/listing/${id}`, refusal, false),
-  );
-
-const unverifiedListingDelete = listingFormRoute(
-  formGuardAt("/admin/listing/:id/delete"),
-  deleteListing,
-);
-
-export const handleAdminListingDelete: TypedRouteHandler<
-  "POST /admin/listing/:id/delete"
+const unverifiedListingDelete: TypedRouteHandler<
+  "/admin/listing/:id/delete"
 > = (request, { id }) =>
+  formGuardAt("/admin/listing/:id/delete")(request, async () => {
+    const verdict = await listingRecord.remove(id);
+    return verdict.kind === "deleted"
+      ? redirect("/admin", t("success.listing_deleted"), true)
+      : pageFailureResponse(verdict, `/admin/listing/${id}`);
+  });
+
+const handleAdminListingDelete: TypedRouteHandler<
+  "/admin/listing/:id/delete"
+> = (request, params) =>
   getSearchParam(request, "verify_identifier") !== "false"
-    ? listingDelete.post(request, id)
-    : unverifiedListingDelete(request, { id });
+    ? confirmedListingDelete(request, params)
+    : unverifiedListingDelete(request, params);
+
+export const listingLifecycleRoutes: RouteTable = {
+  ...listingDeletePages,
+  ...destinationRoutes({
+    listingDeactivate: listingToggleRoutes({
+      action: "deactivate",
+      active: false,
+      // Wired as `guardError`, not `preValidate`, so the deactivate GET renders
+      // the error on the confirmation page (200) instead of looping.
+      guardError: (id) => deactivationOrphanedAddOnError(new Set([id])),
+      renderPage: adminDeactivateListingPage,
+    }),
+    listingDelete: {
+      delete: handleAdminListingDelete,
+      post: handleAdminListingDelete,
+    },
+    listingReactivate: listingToggleRoutes({
+      action: "reactivate",
+      active: true,
+      renderPage: adminReactivateListingPage,
+    }),
+  }),
+};

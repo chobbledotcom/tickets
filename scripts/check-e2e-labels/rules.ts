@@ -89,12 +89,12 @@ const LABEL_CALLS: Record<string, LabelCall> = {
 
 /** A `t("key", …)` call in either quote style, not a property or longer
  * identifier ending in "t". Group 1 is the quote, group 2 the key. */
-const T_KEY_CALL = /(?<![.\w$])t\s*\(\s*(["'])([a-z0-9_.-]+)\1/g;
+const T_KEY_CALL = /(?<![.\w$])t\s*\(\s*(["'])([a-z0-9_.-]+)\1(?=\s*[,)])/g;
 
 /** A `catalogWords("group", "key", …)` call in either quote style. Group 2
  * is the group's name, group 4 the key. */
 const CATALOG_WORDS_CALL =
-  /(?<![.\w$])catalogWords\s*\(\s*(["'])([a-z0-9_-]+)\1\s*,\s*(["'])([a-z0-9_.-]+)\3/g;
+  /(?<![.\w$])catalogWords\s*\(\s*(["'])([a-z0-9_-]+)\1\s*,\s*(["'])([a-z0-9_.-]+)\3(?=\s*[,)])/g;
 
 /** Replacement text for each named escape. Identity escapes (`\'`, `\"`,
  * `\\`) need no row: the decoder returns the escaped character unchanged. */
@@ -295,7 +295,7 @@ export const findLabelIssues = (
         : `\\.${method}\\s*\\(`,
       "g",
     );
-    return [...code.matchAll(call)].flatMap((match) =>
+    return [...blank.matchAll(call)].flatMap((match) =>
       callSiteIssues(code, blank, method, how, match, catalog, lineOf),
     );
   });

@@ -29,7 +29,7 @@ import {
   requireContentOr,
   withAuth,
 } from "#routes/auth.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
+import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
@@ -66,9 +66,9 @@ import {
   renderListingEditError,
 } from "./listings-edit-save.ts";
 import {
-  buildCreateListingResource,
-  buildUpdateListingResource,
+  createListingFromForm,
   parseListingForm,
+  updateListingFromForm,
 } from "./listings-form.ts";
 import { copyDuplicatedChildEdges } from "./listings-parents.ts";
 import {
@@ -178,7 +178,7 @@ const copyEdgesFromDuplicateSource = async (
   const sourceId = form.getOptionalInt("duplicatedFrom");
   if (sourceId === null) return null;
   // The source's per-package price/quantity is copied onto the copy's membership
-  // rows atomically in the create write's afterWrite (see buildCreateListingResource).
+  // rows atomically in the create write's join plan (see createListingFromForm).
   // Here we only carry the parent/child gate.
   const childIds = await listingChildren.getIds(sourceId);
   if (childIds.length === 0) return null;
@@ -286,11 +286,11 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       );
     }
 
-    const result = await buildCreateListingResource(
+    const result = await createListingFromForm(
       form,
       listingFormView(session.adminLevel, chosenTemplateId),
       imageIds,
-    ).create(form);
+    );
     if (!result.ok) {
       return renderCreateListingError(
         session,
@@ -320,37 +320,21 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
     );
   });
 
-type ListingAndGroups = NonNullable<
-  Awaited<ReturnType<typeof getListingAndGroups>>
->;
-const listingAndGroupsHandler =
-  createIdEntityHandler<ListingAndGroups>(getListingAndGroups)(
-    requireContentOr,
-  );
-
-/** Loads the listing + groups context and renders a page from it. Shared by
- * the duplicate and edit forms. */
-const listingAndGroupsPage = (
-  renderPage: (
-    ctx: ListingAndGroups,
-    session: AdminSession,
-    request: Request,
-  ) => string,
-): TypedRouteHandler<"GET /admin/listing/:id"> =>
-  listingAndGroupsHandler((ctx, session, request) =>
-    htmlResponse(renderPage(ctx, session, request)),
-  );
-
 export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listing/:id/duplicate"> =
-  listingAndGroupsPage((ctx, session) =>
-    adminDuplicateListingPage(
-      ctx.listing,
-      ctx.groups,
-      session,
-      ctx.selectedGroupIds,
-      ctx.selectedCategoryIds,
-      ctx.categories,
-    ),
+  entityPageById(
+    "/admin/listing/:id/duplicate",
+    getListingAndGroups,
+    (ctx, session) =>
+      htmlResponse(
+        adminDuplicateListingPage(
+          ctx.listing,
+          ctx.groups,
+          session,
+          ctx.selectedGroupIds,
+          ctx.selectedCategoryIds,
+          ctx.categories,
+        ),
+      ),
   );
 
 export const handleAdminListingEditPost: TypedRouteHandler<
@@ -402,13 +386,14 @@ const saveListingEdit = async (
   }
   const confirmed = step.kind === "assign" ? step : null;
 
-  // Build a resource that includes the slug field. Uniqueness is enforced
+  // Validate the edit form (including the slug field). Uniqueness is enforced
   // by the record's rule when the row exists.
-  const verdict = await buildUpdateListingResource(
+  const verdict = await updateListingFromForm(
     existing,
     view,
+    form,
     confirmed?.plan,
-  ).update(id, form);
+  );
   if (verdict.kind === "written") {
     return handleListingEditSuccess(
       verdict.row,

@@ -28,6 +28,7 @@ import {
   etsyShopName,
 } from "#scripts/importers/reviews/urls.ts";
 import { itemLinkOptions, targetLinkRows } from "#scripts/importers/site.ts";
+import { nullishField } from "#scripts/read-json.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -52,14 +53,14 @@ const EtsyIdSchema = v.union([
 ]);
 
 const ReviewRowSchema = v.object({
-  _type: v.optional(v.string()),
+  _type: OptionalNullableStringSchema,
   listing_id: v.optional(v.nullable(EtsyIdSchema)),
   listing_title: OptionalNullableStringSchema,
   rating: v.optional(v.nullable(v.number())),
   review_id: EtsyIdSchema,
   reviewed_at: OptionalNullableStringSchema,
   reviewer_name: OptionalNullableStringSchema,
-  shop_name: v.optional(v.pipe(v.string(), v.regex(SHOP_HANDLE))),
+  shop_name: nullishField(v.pipe(v.string(), v.regex(SHOP_HANDLE))),
   text: OptionalNullableStringSchema,
 });
 
