@@ -19,6 +19,7 @@
 import { basename } from "@std/path";
 
 import { renameSourceMapLink } from "#scripts/edge-bundle-modules.ts";
+import { ownValue } from "#scripts/fp.ts";
 
 /** The JavaScript name the Sentry CLI accepts for a given bundle. */
 export const jsSiblingPath = (bundlePath: string): string =>
@@ -62,7 +63,7 @@ export const runCommand = async (
   command: string,
   bundlePath: string,
 ): Promise<string> => {
-  const run = COMMANDS[command];
+  const run = ownValue(COMMANDS, command);
   if (!run) {
     throw new Error(
       `Unknown command "${command}". Use one of: ${COMMAND_NAMES.join(", ")}.`,

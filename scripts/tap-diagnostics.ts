@@ -3,19 +3,9 @@
 import { takeWhile } from "@std/collections/take-while";
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
-import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
+import { nullishField, parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
-
-const nullishField = <
-  TSchema extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
->(
-  schema: TSchema,
-) =>
-  v.pipe(
-    v.nullish(schema),
-    v.transform((value) => value ?? undefined),
-  );
 
 const TapDiagnosticSchema = v.object({
   at: nullishField(

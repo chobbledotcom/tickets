@@ -11,7 +11,8 @@
 import { join } from "node:path";
 import { UntarStream } from "@std/tar";
 import { concatBytes } from "#crypto/utils.ts";
-import { ensureInstalled, isFileAt, withTempDir } from "#scripts/bin-tools.ts";
+import { ensureInstalled, isFileAt } from "#scripts/bin-tools.ts";
+import { withTempDirectory } from "#scripts/cleanup.ts";
 import { withFileLock } from "#scripts/lock-file.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { sha256Hex } from "#shared/sha256.ts";
@@ -72,19 +73,22 @@ const installBinary = async (
   expectedSha256: string,
 ): Promise<void> => {
   await Deno.mkdir(paths.binDir, { recursive: true });
-  await withTempDir(paths.binDir, "jscpd-", async (tempDir) => {
-    const staged = join(tempDir, "jscpd");
-    await Deno.writeFile(
-      staged,
-      await jscpdEntryFromTar(await download(JSCPD_URL)),
-    );
-    const bytes = await Deno.readFile(staged);
-    if ((await sha256Hex(bytes)) !== expectedSha256) {
-      throw new Error("jscpd binary checksum mismatch");
-    }
-    await Deno.chmod(staged, 0o700);
-    await Deno.rename(staged, paths.binaryPath);
-  });
+  await withTempDirectory(
+    { dir: paths.binDir, prefix: "jscpd-" },
+    async (tempDir) => {
+      const staged = join(tempDir, "jscpd");
+      await Deno.writeFile(
+        staged,
+        await jscpdEntryFromTar(await download(JSCPD_URL)),
+      );
+      const bytes = await Deno.readFile(staged);
+      if ((await sha256Hex(bytes)) !== expectedSha256) {
+        throw new Error("jscpd binary checksum mismatch");
+      }
+      await Deno.chmod(staged, 0o700);
+      await Deno.rename(staged, paths.binaryPath);
+    },
+  );
 };
 
 /** The cached binary at `path` matches the pinned checksum. A stale or

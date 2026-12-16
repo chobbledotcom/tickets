@@ -95,6 +95,19 @@ describe("summarizePr review requests", () => {
     expect(s.bucket).toBe("WAITING");
     expect(s.facts).toEqual(["is waiting on a review from alice"]);
   });
+
+  it("preserves logins matching Object.prototype keys without matching inherited properties", () => {
+    const commented = summarizePr(
+      makePr({ threads: [{ author: "constructor" }] }),
+    );
+    expect(commented.facts).toEqual([
+      "has open comments from constructor (1 current)",
+    ]);
+    const requested = summarizePr(
+      makePr({ reviewers: [{ login: "toString" }] }),
+    );
+    expect(requested.facts).toEqual(["is waiting on a review from toString"]);
+  });
 });
 
 describe("summarizePr summary fields", () => {

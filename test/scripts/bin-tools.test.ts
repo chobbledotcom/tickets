@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ensureInstalled, isFileAt, withTempDir } from "#scripts/bin-tools.ts";
+import { ensureInstalled, isFileAt } from "#scripts/bin-tools.ts";
 import { removeTree } from "#scripts/process.ts";
 
 const tempBase = async (): Promise<string> => {
@@ -36,42 +36,6 @@ describe("isFileAt", () => {
       expect(await isFileAt(dir)).toBe(false);
     } finally {
       await removeTree(dir);
-    }
-  });
-});
-
-describe("withTempDir", () => {
-  it("runs the body with a created folder and removes it afterwards", async () => {
-    const parent = await tempBase();
-    try {
-      let seen: string | undefined;
-      const result = await withTempDir(parent, "work-", async (tempDir) => {
-        seen = tempDir;
-        await Deno.writeTextFile(join(tempDir, "in.txt"), "x");
-        expect((await Deno.stat(tempDir)).isDirectory).toBe(true);
-        return 42;
-      });
-      expect(result).toBe(42);
-      expect(seen?.startsWith(join(parent, "work-"))).toBe(true);
-      await expect(Deno.stat(seen!)).rejects.toThrow();
-    } finally {
-      await removeTree(parent);
-    }
-  });
-
-  it("removes the folder even when the body throws", async () => {
-    const parent = await tempBase();
-    try {
-      let seen: string | undefined;
-      await expect(
-        withTempDir(parent, "work-", async (tempDir) => {
-          seen = tempDir;
-          throw new Error("boom");
-        }),
-      ).rejects.toThrow("boom");
-      await expect(Deno.stat(seen!)).rejects.toThrow();
-    } finally {
-      await removeTree(parent);
     }
   });
 });

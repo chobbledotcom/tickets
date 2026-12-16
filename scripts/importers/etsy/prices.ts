@@ -6,6 +6,7 @@
  */
 
 import * as v from "valibot";
+import { mapSequential } from "#fp";
 import { apifyRunSync } from "#scripts/importers/apify.ts";
 import { type CommandDeps, printReport } from "#scripts/importers/command.ts";
 import type { PriceOptions } from "#scripts/importers/etsy/flags.ts";
@@ -129,9 +130,9 @@ export const refreshPrices = async (
     ids: links.map((link) => link.etsyId),
     token: deps.token,
   });
-  const rows = await Promise.all(
-    links.map((link) => priceRow(deps.transport, link, prices, options.plan)),
-  );
+  const rows = await mapSequential((link: EtsyListingLink) =>
+    priceRow(deps.transport, link, prices, options.plan),
+  )(links);
   const missing = rows.filter((row) => row.error !== undefined).length;
   return printReport(
     {

@@ -272,4 +272,9 @@ describe("countsRose", () => {
     expect(countsRose({}, { "new.md": 1 })).toBe(true);
     expect(countsRose({ "a.md": 2 }, {})).toBe(false);
   });
+
+  it("ignores inherited Object.prototype keys in recorded counts", () => {
+    expect(countsRose({}, { constructor: 1 })).toBe(true);
+    expect(countsRose({}, { toString: 1 })).toBe(true);
+  });
 });

@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyDbClient, bunnyDbProvider } from "#shared/bunny-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -302,6 +302,23 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
         "Generate database token failed (401)",
       );
     }
+  });
+
+  it("bunnyDbClient().remove treats 404 as deleted and reports failures with its label", async () => {
+    using fetchStub = stubFetch(
+      new Response(null, { status: 404 }),
+      new Response("refused", { status: 500 }),
+    );
+    const db = bunnyDbClient();
+    expect(await db.remove("db_gone")).toEqual({ ok: true, value: undefined });
+    expect(await db.remove("db_fail")).toEqual({
+      error: "Delete database failed (500): refused",
+      ok: false,
+    });
+    expect(requestLines(fetchStub)).toEqual([
+      `DELETE ${BUNNY_API}/db_gone`,
+      `DELETE ${BUNNY_API}/db_fail`,
+    ]);
   });
 });
 

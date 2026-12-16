@@ -6,6 +6,7 @@
  */
 
 import { resolve } from "@std/path";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { ageRunClaimToStale, keepRunClaimFresh } from "./isolation-lock.ts";
 import {
@@ -63,22 +64,18 @@ const workUnderFreshClaim = async <Result>(
 ): Promise<Result> => {
   const record = { root: runRoot };
   const claim = await keepRunClaimFresh(record);
-  try {
-    return await body();
-  } finally {
-    try {
-      await claim.stopTouching();
-    } finally {
-      // With the supervisor gone, nobody is left to release the claim; age
-      // it so the run reads as over the moment this child ends, instead of
-      // staying "live" for a whole stale window. Gone means reparented: a
-      // pid probe could bless a pid already reused by a stranger, but no
-      // reused pid can become this child's parent.
-      if (Deno.ppid !== supervisorPid) {
-        await ageRunClaimToStale(record, claim.ownedBy);
-      }
-    }
-  }
+  return await withCleanup(body, [
+    claim.stopTouching,
+    // With the supervisor gone, nobody is left to release the claim; age
+    // it so the run reads as over the moment this child ends, instead of
+    // staying "live" for a whole stale window. Gone means reparented: a
+    // pid probe could bless a pid already reused by a stranger, but no
+    // reused pid can become this child's parent.
+    () =>
+      Deno.ppid !== supervisorPid
+        ? ageRunClaimToStale(record, claim.ownedBy)
+        : undefined,
+  ]);
 };
 
 /** Do the run's work, keeping the supervisor's claim on the run fresh — so a

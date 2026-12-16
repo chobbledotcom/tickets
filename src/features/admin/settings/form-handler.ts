@@ -15,52 +15,31 @@ import {
   type DemoFieldMap,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type {
+  FormFieldDefinition,
+  FormFieldDefinitions,
+  FormFieldValue,
+  FormValuesFor,
+} from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
-import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import {
   type ValidationResult,
   validateForm,
 } from "#shared/forms/validation.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import type {
-  SettingsField,
-  SettingsFormConfig,
-} from "#shared/settings/form-schema.ts";
-
-type StrictChoiceValue<Field> = Field extends { allowUnknown: true }
-  ? string
-  : Field extends {
-        type: "radio" | "select";
-        options: readonly { value: infer Value extends string }[];
-      }
-    ? Value
-    : string;
-
-/** The value that one `#shared/forms` field gives its saver. */
-type FieldValue<Field> = Field extends { type: "checkbox" }
-  ? boolean
-  : Field extends { secret: true }
-    ? SecretFieldResult
-    : Field extends { type: "number"; required: true }
-      ? number
-      : StrictChoiceValue<Field>;
-
-type FieldValues<Fields extends readonly SettingsField[]> = {
-  [Field in Fields[number] as Field["name"]]: FieldValue<Field>;
-};
+import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 
 /** What a settings form gives its saver. A multi-field form gives one value
- *  for each field. An on/off form gives a flag. A required number form gives
- *  a number. Every other single-field form gives its text. */
+ *  for each field. A single-field form gives its field's own validated value. */
 export type SettingsFormValues<Definition> = Definition extends {
   kind: "single";
-  field: () => infer Field;
+  field: () => infer Single extends FormFieldDefinition;
 }
-  ? FieldValue<Field>
+  ? FormFieldValue<Single>
   : Definition extends {
-        fields: () => infer Fields extends readonly SettingsField[];
+        fields: () => infer Fields extends FormFieldDefinitions;
       }
-    ? FieldValues<Fields>
+    ? FormValuesFor<Fields>
     : never;
 
 /** What a form adds to its definition: how to store its values. The

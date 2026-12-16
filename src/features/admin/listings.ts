@@ -3,7 +3,6 @@ import {
   destinationRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { idRouteFor } from "#routes/entity.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 /**
  * Admin listing management routes — assembled from per-feature modules:
@@ -32,12 +31,7 @@ import {
   handleNewListingGet,
 } from "./listings-edit.ts";
 import { handleAdminListingExport } from "./listings-export.ts";
-import {
-  handleAdminListingDelete,
-  listingDeactivate,
-  listingDelete,
-  listingReactivate,
-} from "./listings-lifecycle.ts";
+import { listingLifecycleRoutes } from "./listings-lifecycle.ts";
 import { handleAdminListingChildren } from "./listings-parents.ts";
 import {
   handleListingRecalculateGet,
@@ -65,20 +59,15 @@ const listingOrderRoutes = orderedListRoutes(ORDERED_LISTS.listing, {
 export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("listing"), listingPage),
   ...bindNoteRoutes("/admin/listing", "id", listingNoteFeature.routes),
-  "DELETE /admin/listing/:id/delete": handleAdminListingDelete,
+  ...listingLifecycleRoutes,
   "GET /admin/listing/:id/attendees.csv": handleAdminListingExport,
-  "GET /admin/listing/:id/deactivate": idRouteFor(listingDeactivate.get),
-  "GET /admin/listing/:id/delete": idRouteFor(listingDelete.get),
   "GET /admin/listing/:id/duplicate": handleAdminListingDuplicateGet,
   "GET /admin/listing/:id/export": handleAdminListingExport,
-  "GET /admin/listing/:id/reactivate": idRouteFor(listingReactivate.get),
   "GET /admin/listing/new": handleNewListingGet,
   "GET /admin/listings/recalculate/:listingId": handleListingRecalculateGet,
   "POST /admin/listing": handleCreateListing,
   "POST /admin/listing/:id/attachment/delete": handleAttachmentDelete,
   "POST /admin/listing/:id/children": handleAdminListingChildren,
-  "POST /admin/listing/:id/deactivate": idRouteFor(listingDeactivate.post),
-  "POST /admin/listing/:id/delete": handleAdminListingDelete,
   "POST /admin/listing/:id/edit": handleAdminListingEditPost,
   ...imagePanelRoutes({
     itemType: "listing",
@@ -87,7 +76,6 @@ export const adminHandlers = defineAdminRoutes({
   }),
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
-  "POST /admin/listing/:id/reactivate": idRouteFor(listingReactivate.post),
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
   ...destinationRoutes({ listingStock: { post: listingStockAttach } }),
 });

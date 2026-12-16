@@ -5,11 +5,13 @@ import { edgeScriptSchema } from "#shared/bunny-answers.ts";
 import {
   type BunnyApiError,
   type BunnyApiResult,
+  type BunnyClient,
   bunnyClient,
   bunnyGetJson,
   bunnyInit,
   bunnySend,
 } from "#shared/bunny-api.ts";
+import type { Result } from "#shared/result.ts";
 
 /** POST/PUT to /compute/script/{id}/{action} with a JSON body. */
 const scriptAction = (
@@ -18,12 +20,14 @@ const scriptAction = (
   method: string,
   body: string,
   label: string,
+  client: BunnyClient = bunnyClient,
 ): Promise<BunnyApiResult> =>
   bunnySend(
     `/compute/script/${encodeURIComponent(scriptId)}/${action}`,
     method,
     label,
     body,
+    client,
   );
 
 interface CreateEdgeScriptResult {
@@ -41,16 +45,16 @@ const CreateEdgeScriptResponseSchema = v.object({
   Id: v.number(),
 });
 
-/**
- * Create a new Bunny edge script with the given name and code.
- * ScriptType 2 = standalone (no linked pull zone auto-created by default).
- * CreateLinkedPullZone = true to get a default hostname.
- */
-export const createEdgeScriptImpl = async (
+/** Send POST /compute/script to create a standalone edge script with a linked
+ * pull zone, validating the response against `schema`. */
+export const requestCreateEdgeScript = <T>(
   name: string,
   code: string,
-): Promise<CreateEdgeScriptResult | { ok: false; error: string }> => {
-  const result = await bunnyClient.request(
+  schema: v.GenericSchema<unknown, T>,
+  label = "Create edge script",
+  client: BunnyClient = bunnyClient,
+): Promise<Result<T, BunnyApiError>> =>
+  client.request(
     "/compute/script",
     bunnyInit(
       "POST",
@@ -61,8 +65,22 @@ export const createEdgeScriptImpl = async (
         ScriptType: 1,
       }),
     ),
+    schema,
+    label,
+  );
+
+/**
+ * Create a new Bunny edge script with the given name and code.
+ * ScriptType 1 = standalone with CreateLinkedPullZone = true for a default hostname.
+ */
+export const createEdgeScriptImpl = async (
+  name: string,
+  code: string,
+): Promise<CreateEdgeScriptResult | { ok: false; error: string }> => {
+  const result = await requestCreateEdgeScript(
+    name,
+    code,
     CreateEdgeScriptResponseSchema,
-    "Create edge script",
   );
   if (!result.ok) return result.error;
   const { DefaultHostname, Id, LinkedPullZones } = result.value;
@@ -86,6 +104,7 @@ export const setEdgeScriptSecretImpl = (
   scriptId: number,
   name: string,
   value: string,
+  client: BunnyClient = bunnyClient,
 ): Promise<BunnyApiResult> =>
   scriptAction(
     scriptId,
@@ -93,6 +112,7 @@ export const setEdgeScriptSecretImpl = (
     "PUT",
     JSON.stringify({ Name: name, Secret: value }),
     `Set secret ${name}`,
+    client,
   );
 
 /** A secret as reported by the Bunny API (name + metadata only — never the value). */
@@ -116,19 +136,19 @@ type ListSecretsResult =
  */
 export const listEdgeScriptSecretsImpl = async (
   scriptId: number | string,
+  client: BunnyClient = bunnyClient,
 ): Promise<ListSecretsResult> => {
   const result = await bunnyGetJson(
     `/compute/script/${encodeURIComponent(scriptId)}/secrets`,
     ListEdgeScriptSecretsResponseSchema,
     "List secrets",
+    client,
   );
   if (!result.ok) return result;
   return { ok: true, secrets: result.data.Secrets ?? [] };
 };
 
-/**
- * Publish a Bunny edge script.
- */
+/** Publish a Bunny edge script. */
 export const publishEdgeScriptImpl = (
   scriptId: number,
 ): Promise<BunnyApiResult> =>

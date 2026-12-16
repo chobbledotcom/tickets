@@ -7,6 +7,7 @@
  */
 
 import { iterateUntil, lazyRef } from "#fp";
+import { mapConcurrent } from "#shared/concurrency.ts";
 
 /** Immutable value cell backed by `lazyRef`. */
 export interface StateCell<State> {
@@ -230,3 +231,31 @@ export const uniqueMapBy = <Item, Key>(
   }
   return index;
 };
+
+/** True when `key` is an own property of `record` (never matching `Object.prototype`). */
+export const hasOwnKey = (
+  record: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): boolean => record !== undefined && Object.hasOwn(record, key);
+
+/** Read own property `key` from `record`, or undefined when absent or inherited. */
+export const ownValue = <Value>(
+  record: Readonly<Record<string, Value>> | undefined,
+  key: string,
+): Value | undefined => (hasOwnKey(record, key) ? record![key] : undefined);
+
+/** Concurrency limits that prevent FD (`EMFILE`) and subprocess/HTTP storms. */
+const FILE_IO_CONCURRENCY = 32;
+const SUBPROCESS_IO_CONCURRENCY = 8;
+
+/** Map an async file-I/O task over `items` with bounded FD concurrency (32). */
+export const mapFileIo = <Item, Out>(
+  fn: (item: Item) => Promise<Out>,
+): ((items: readonly Item[]) => Promise<Out[]>) =>
+  mapConcurrent(FILE_IO_CONCURRENCY, fn);
+
+/** Map an async subprocess or network task over `items` with bounded concurrency (8). */
+export const mapSubprocessIo = <Item, Out>(
+  fn: (item: Item) => Promise<Out>,
+): ((items: readonly Item[]) => Promise<Out[]>) =>
+  mapConcurrent(SUBPROCESS_IO_CONCURRENCY, fn);

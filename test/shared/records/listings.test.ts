@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { SqlStatement } from "#db/sql.ts";
-import { buildCreateListingResource } from "#routes/admin/listings-form.ts";
+import { t } from "#i18n";
+import {
+  createListingFromForm,
+  parseListingUpdateForm,
+} from "#routes/admin/listings-form.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {
@@ -27,12 +31,10 @@ const createListing = (name: string) => {
     name,
     unitPrice: "0",
   });
-  return buildCreateListingResource(form, listingFormView("owner")).create(
-    form,
-  );
+  return createListingFromForm(form, listingFormView("owner"));
 };
 
-describeRecord(listingRecord, "Listing", null, () => {
+describeRecord(listingRecord, "Listing", "Listing name", () => {
   it("logs a new listing on that listing's own activity log", async () => {
     const created = await createListing("Pottery day");
     if (!created.ok) throw new Error(created.error);
@@ -58,5 +60,56 @@ describeRecord(listingRecord, "Listing", null, () => {
     }
     expect(await storedListingNames()).toEqual(["Kept listing"]);
     expect(await activityMessages()).toEqual([]);
+  });
+
+  it("keeps explicit empty interval or zero price instead of falling back to stored plan", async () => {
+    const created = await createListing("Club");
+    if (!created.ok) throw new Error(created.error);
+    const stored = {
+      ...created.row,
+      recurringInterval: "month" as const,
+      recurringPrice: 500,
+      unitPrice: 500,
+    };
+    const parsed = await parseListingUpdateForm(
+      stored,
+      listingFormView("owner"),
+      testFormParams({
+        ...baseListingForm,
+        maxAttendees: "50",
+        maxQuantity: "5",
+        name: "Club",
+        slug: stored.slug,
+        unitPrice: "5.00",
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+
+    expect(
+      await listingRecord.rule(
+        { ...parsed.value, recurringInterval: "", recurringPrice: 500 },
+        stored,
+      ),
+    ).toEqual({
+      error: t("error.recurring_interval_required"),
+      ok: false,
+    });
+    expect(
+      await listingRecord.rule(
+        { ...parsed.value, recurringInterval: "month", recurringPrice: 0 },
+        stored,
+      ),
+    ).toEqual({
+      error: t("error.recurring_price_required"),
+      ok: false,
+    });
+    expect(
+      (
+        await listingRecord.rule(
+          { ...parsed.value, recurringInterval: "", recurringPrice: 0 },
+          stored,
+        )
+      ).ok,
+    ).toBe(true);
   });
 });

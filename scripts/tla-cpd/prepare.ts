@@ -1,6 +1,8 @@
 import { join, relative } from "node:path";
 import * as v from "valibot";
 import { mapSequential, range } from "#fp";
+import type { CapturedOutput } from "#scripts/process.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
@@ -156,4 +158,19 @@ export const translateReport = (
     };
   });
   return { ...report, duplicates };
+};
+
+export const jscpdFailureError = (result: CapturedOutput): Error =>
+  new Error(`jscpd failed (${result.code}): ${result.stderr}${result.stdout}`);
+
+/** Parse raw jscpd JSON output, preferring jscpd's own error on failed runs. */
+export const parseJscpdReportJson = (
+  rawReport: string | null,
+  result: CapturedOutput,
+): unknown => {
+  const parsed = rawReport === null ? null : parseJsonResult(rawReport);
+  if (parsed?.ok) return parsed.value;
+  if (!result.success) throw jscpdFailureError(result);
+  if (parsed === null) throw new Error("jscpd did not write jscpd-report.json");
+  throw parsed.error;
 };

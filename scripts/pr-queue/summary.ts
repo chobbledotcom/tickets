@@ -14,6 +14,7 @@
  */
 
 import { filter, mapNotNullish, reduce } from "#fp";
+import { ownValue } from "#scripts/fp.ts";
 import type {
   Bucket,
   Check,
@@ -44,7 +45,8 @@ const BOT_NAMES: Record<string, string> = {
   "chatgpt-codex-connector": "Codex",
   coderabbitai: "CodeRabbit",
 };
-const displayName = (login: string): string => BOT_NAMES[login] ?? login;
+const displayName = (login: string): string =>
+  ownValue(BOT_NAMES, login) ?? login;
 
 /**
  * Turn a status-check rollup node into a failing or still-running Check, or null

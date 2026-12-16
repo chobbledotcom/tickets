@@ -50,17 +50,18 @@ export const createSnapshotProgressOutput = ({
     };
   };
 
+  const stop = (): void => {
+    const finish = getFinish();
+    if (finish === null) return;
+    setFinish(null);
+    finish();
+  };
+
   return {
     report: (message) => {
-      const current = getFinish();
-      if (current !== null) current();
+      stop();
       setFinish(startProgress(message));
     },
-    stop: () => {
-      const finish = getFinish();
-      if (finish === null) return;
-      finish();
-      setFinish(null);
-    },
+    stop,
   };
 };

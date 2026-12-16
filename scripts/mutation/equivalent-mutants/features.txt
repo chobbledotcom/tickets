@@ -114,7 +114,7 @@ src/features/public/order.ts::bookingUrlFor.chosen.kind~17n3p4g   → "mutated" 
 src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated" audited:1jdhljg # the same key always carries its id, so the id half is never missing
 
 # Listing form (listings-form.ts) — a redundant day-price row the parser drops.
-src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:1682dy3 # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
+src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:17m2e2o # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
 src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
 src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
 src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string

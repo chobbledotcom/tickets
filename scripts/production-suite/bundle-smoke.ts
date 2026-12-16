@@ -10,7 +10,9 @@
  * bundle-serving contract.
  */
 
+import { join } from "@std/path";
 import { spawnChildJson } from "#scripts/bench/cold-start/spawn-child.ts";
+import { withTempDirectory } from "#scripts/cleanup.ts";
 import { buildServeAppBundle } from "#scripts/edge-bundle-lib.ts";
 
 const OUT_DIR = "./dist/production-suite";
@@ -31,31 +33,31 @@ type ChildTimings = {
 export const runBundleSmoke = async (): Promise<void> => {
   await buildServeAppBundle(BUNDLE, "Smoke");
 
-  const dbFile = await Deno.makeTempFile({
-    prefix: "production-suite-smoke-",
-    suffix: ".db",
-  });
-  const timings = await spawnChildJson<ChildTimings>(
-    [
-      "run",
-      "--quiet",
-      "--no-check",
-      "--allow-read",
-      "--allow-env",
-      "--allow-write",
-      "--allow-net",
-      "--allow-sys",
-      "--allow-ffi",
-      "scripts/production-suite/smoke-child.ts",
-      BUNDLE,
-    ],
-    {
-      DB_ENCRYPTION_KEY,
-      DB_URL: "http://smoke-db.invalid/",
-      SMOKE_DB_FILE: dbFile,
-    },
-    BOOT_TIMEOUT_MS,
-    "edge-bundle smoke boot",
+  const timings = await withTempDirectory(
+    { prefix: "production-suite-smoke-" },
+    (tempDir) =>
+      spawnChildJson<ChildTimings>(
+        [
+          "run",
+          "--quiet",
+          "--no-check",
+          "--allow-read",
+          "--allow-env",
+          "--allow-write",
+          "--allow-net",
+          "--allow-sys",
+          "--allow-ffi",
+          "scripts/production-suite/smoke-child.ts",
+          BUNDLE,
+        ],
+        {
+          DB_ENCRYPTION_KEY,
+          DB_URL: "http://smoke-db.invalid/",
+          SMOKE_DB_FILE: join(tempDir, "smoke.db"),
+        },
+        BOOT_TIMEOUT_MS,
+        "edge-bundle smoke boot",
+      ),
   );
 
   console.log(

@@ -6,16 +6,21 @@ import { edgeScriptSchema } from "#shared/bunny-answers.ts";
 import {
   type BunnyApiError,
   type BunnyApiResult,
+  type BunnyClient,
+  bunnyClient,
   bunnyGetJson,
+  bunnyInit,
   bunnySend,
+  plainBunnyResult,
   reported,
 } from "#shared/bunny-api.ts";
 import {
   applyPullZoneCachePolicy,
+  type CachePolicyMode,
   ZoneCacheSchema,
 } from "#shared/bunny-cache-policy.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
-import { errorResult, okResult } from "#shared/result.ts";
+import type { Result } from "#shared/result.ts";
 import { toStableHostname } from "#shared/site-address.ts";
 
 const HOSTNAME_ALREADY_REGISTERED = "pullzone.hostname_already_registered";
@@ -97,6 +102,7 @@ const pullZonePost = (
   action: string | undefined,
   body: Record<string, unknown>,
   label: string,
+  client: BunnyClient = bunnyClient,
 ): Promise<BunnyApiResult> => {
   const suffix = action ? `/${action}` : "";
   return bunnySend(
@@ -104,6 +110,7 @@ const pullZonePost = (
     "POST",
     label,
     JSON.stringify(body),
+    client,
   );
 };
 
@@ -165,32 +172,48 @@ export const validateCustomDomainImpl =
     return { ok: true };
   };
 
-/** Configure a pull zone with the shared public-page cache policy. */
-export const configurePullZoneCacheImpl = async (
+/** Apply or verify the shared public-page cache policy on a pull zone. */
+export const configurePullZoneCache = (
   pullZoneId: number,
-): Promise<BunnyApiResult> => {
-  const result = await applyPullZoneCachePolicy(
+  mode: CachePolicyMode = "apply",
+  client: BunnyClient = bunnyClient,
+): Promise<Result<void>> =>
+  applyPullZoneCachePolicy(
     {
-      readZone: async () => {
-        const zone = await bunnyGetJson(
-          `/pullzone/${pullZoneId}`,
-          ZoneCacheSchema,
-          "Read cache rules",
-        );
-        return zone.ok ? okResult(zone.data) : errorResult(zone.error);
-      },
+      readZone: async () =>
+        plainBunnyResult(
+          await client.request(
+            `/pullzone/${pullZoneId}`,
+            bunnyInit("GET"),
+            ZoneCacheSchema,
+            "Read cache rules",
+          ),
+        ),
       saveRule: (rule) =>
         pullZonePost(
           pullZoneId,
           "edgerules/addOrUpdate",
           rule,
           "Save cache rule",
+          client,
         ),
       updateZone: (settings) =>
-        pullZonePost(pullZoneId, undefined, settings, "Configure pull zone"),
+        pullZonePost(
+          pullZoneId,
+          undefined,
+          settings,
+          "Configure pull zone",
+          client,
+        ),
       zoneId: pullZoneId,
     },
-    "apply",
+    mode,
   );
+
+/** Configure a pull zone with the shared public-page cache policy. */
+export const configurePullZoneCacheImpl = async (
+  pullZoneId: number,
+): Promise<BunnyApiResult> => {
+  const result = await configurePullZoneCache(pullZoneId);
   return result.ok ? { ok: true } : { error: result.error, ok: false };
 };

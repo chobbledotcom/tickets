@@ -13,6 +13,7 @@ import {
   fileFindingLines,
   type PerFileFinding,
 } from "#scripts/check-runner.ts";
+import { ownValue } from "#scripts/fp.ts";
 import type { MarkerProblem } from "#scripts/ignore-markers.ts";
 import {
   REGISTRIES,
@@ -103,7 +104,7 @@ const treeFinding = (
   comparison: TreeComparison,
 ): string[] => {
   const count = sum(files.map(({ sites }) => sites.length));
-  const recorded = comparison.accepted[tree] ?? 0;
+  const recorded = ownValue(comparison.accepted, tree) ?? 0;
   if (count < recorded) {
     return [
       formatFinding(tree, {

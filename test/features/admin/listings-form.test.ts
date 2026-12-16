@@ -16,9 +16,9 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import {
-  buildCreateListingResource,
-  buildUpdateListingResource,
   checkedDurationDays,
+  createListingFromForm,
+  updateListingFromForm,
 } from "#routes/admin/listings-form.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
@@ -275,9 +275,7 @@ describeWithEnv("listings form", { db: true }, () => {
       const image = await makeImage("Chosen");
       const form = listingForm();
       const view = listingFormView("owner");
-      const result = await buildCreateListingResource(form, view, [
-        image.id,
-      ]).create(form);
+      const result = await createListingFromForm(form, view, [image.id]);
       if (!result.ok) throw new Error(result.error);
       const linked = await getImagesForItem("listing", result.row.id);
       expect(linked.map((one) => one.id)).toEqual([image.id]);
@@ -297,14 +295,15 @@ describeWithEnv("listings form", { db: true }, () => {
   describe("update", () => {
     it("answers not found when the row vanished before the update", async () => {
       const { id } = await createListing();
-      const update = buildUpdateListingResource(
-        (await getStoredListingWithCount(id))!,
-        listingFormView("owner"),
-      );
+      const stored = (await getStoredListingWithCount(id))!;
       await deleteListing(id);
 
       expect(
-        await update.update(id, listingForm({ slug: "kept-slug" })),
+        await updateListingFromForm(
+          stored,
+          listingFormView("owner"),
+          listingForm({ slug: "kept-slug" }),
+        ),
       ).toEqual({ kind: "not-found" });
     });
 
@@ -452,10 +451,7 @@ describeWithEnv("listings form", { db: true }, () => {
         return {
           date: date!,
           id: stored.id,
-          result: await buildUpdateListingResource(stored, view, assign).update(
-            stored.id,
-            form,
-          ),
+          result: await updateListingFromForm(stored, view, form, assign),
         };
       };
 

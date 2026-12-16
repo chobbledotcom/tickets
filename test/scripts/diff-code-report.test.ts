@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { diffCodeReport } from "#scripts/diff-code-report.ts";
+import { stateCell } from "#scripts/fp.ts";
 import {
   type GitStubAnswer,
   gitShow,
@@ -65,5 +66,38 @@ describe("diffCodeReport", () => {
     await expect(diffCodeReport(run, "main")).rejects.toThrow(
       "git diff failed: fatal: bad revision",
     );
+  });
+
+  it("bounds concurrent git subprocesses when reading many changed files", async () => {
+    const paths = Array.from({ length: 16 }, (_, idx) => `src/f-${idx}.ts`);
+    const answers: Record<string, GitStubAnswer> = {
+      [LINE_DIFF]: { code: 0, stdout: "" },
+      [NAME_DIFF]: {
+        code: 0,
+        stdout: `${paths.map((path) => `A\t${path}`).join("\n")}\n`,
+      },
+      "git merge-base main HEAD": { code: 0, stdout: "base123\n" },
+      ...Object.assign(
+        {},
+        ...paths.map((path) => fileAt("HEAD", path, "export const v = 1;")),
+      ),
+    };
+    const baseRun = stubRun(answers);
+    const inFlight = stateCell(0);
+    const peak = stateCell(0);
+    const run: typeof baseRun = async (cmd) => {
+      if (cmd[1] !== "ls-tree") return await baseRun(cmd);
+      const current = inFlight.write(inFlight.get() + 1);
+      if (current > peak.get()) peak.write(current);
+      await Promise.resolve();
+      const output = await baseRun(cmd);
+      inFlight.write(inFlight.get() - 1);
+      return output;
+    };
+
+    const report = await diffCodeReport(run, "main");
+    expect(report).toContain("src : 96 (+96 -0)");
+    expect(inFlight.get()).toBe(0);
+    expect(peak.get()).toBe(8);
   });
 });

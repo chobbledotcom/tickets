@@ -33,6 +33,7 @@ const REFUSALS: readonly (readonly [readonly string[], string])[] = [
   [["import", "--link", "1=0"], "1 or more"],
   [["import", "--link", " =2"], "non-empty Etsy id"],
   [["import", "--min-score", "2"], "0 to 1"],
+  [["import", "--min-score", "   "], "0 to 1"],
   [["import", "--images=-1"], "whole number"],
   [["import", "--images=9007199254740992"], "safe whole number"],
   [["scrape", "--shop", "shop", "--max-items", "abc"], "whole number"],

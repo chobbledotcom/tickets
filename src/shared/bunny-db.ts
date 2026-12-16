@@ -1,9 +1,7 @@
 /**
  * Bunny Database API client — creates and provisions libSQL databases.
- * Used by the site builder to automatically provision a database for each new site.
- *
- * API base: https://api.bunny.net/database
- * Auth: AccessKey header (same BUNNY_API_KEY as CDN API)
+ * Used by both the site builder (default site client) and preview scripts
+ * (staging client passed explicitly).
  */
 
 import * as v from "valibot";
@@ -12,35 +10,27 @@ import {
   type ListedDatabase,
   requireListedDatabase,
 } from "#db/host.ts";
-import { iterateUntilAsync } from "#fp";
-import { defineApiClient } from "#shared/api-client.ts";
+import type { ApiRequestInit } from "#shared/api-client.ts";
 import {
-  BUNNY_DB_STORAGE_REGION,
-  databasePageSchema,
-} from "#shared/bunny-answers.ts";
-import { bunnyDryRunFetch } from "#shared/bunny-api.ts";
-import { getBunnyApiKey } from "#shared/config.ts";
-import { jsonHeaders } from "#shared/fetch.ts";
+  type BunnyClient,
+  bunnyClient,
+  bunnyInit,
+  deleteBunny,
+  listBunnyPages,
+  plainBunnyResult,
+  sendBunny,
+} from "#shared/bunny-api.ts";
 import {
   type CreateDatabaseFn,
   type DatabaseProviderApi,
   databaseTokenFromResponse,
-  type InvalidateDatabaseTokensFn,
-  type IssueDatabaseTokenFn,
 } from "#shared/provider-types.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
-const DB_API_BASE = "https://api.bunny.net/database";
-
-/** The shared Bunny Database client: AccessKey auth, the Bunny `Message`
- * error key, and the site-build dry-run seam. */
-const dbClient = defineApiClient({
-  baseUrl: DB_API_BASE,
-  errorKeys: ["Message"],
-  fetchImpl: bunnyDryRunFetch,
-  headers: () => jsonHeaders({ AccessKey: getBunnyApiKey() }),
-});
+/** The storage region Bunny's database API needs. Bunny exposes only
+ * `eu-west-1` and `us-east-1`. */
+const BUNNY_DB_STORAGE_REGION = "eu-west-1";
 
 /** One region Bunny reports it can host a database node in. */
 const RegionConfigSchema = v.object({ id: v.string() });
@@ -57,165 +47,185 @@ const CreateDbResponseSchema = v.object({ db_id: v.string() });
 
 const GetDbResponseSchema = v.object({
   db: v.object({
-    db_id: v.string(),
-    name: v.string(),
     url: v.string(),
   }),
 });
 
-/** One page of the account's databases, with the address each one answers on. */
-const ListDbResponseSchema = databasePageSchema(stringFields("id", "url"));
+/** One page of the database list: the databases, each shaped by `row`, and
+ * whether more pages follow. */
+const databasePageSchema = <Row extends v.ObjectEntries>(row: Row) =>
+  v.object({
+    databases: v.array(v.object(row)),
+    page_info: v.object({ has_more_items: v.boolean() }),
+  });
+
+type RowOf<Row extends v.ObjectEntries> = v.InferOutput<
+  v.ObjectSchema<Row, undefined>
+>;
 
 /** Databases per page the list walk asks for. */
 const LIST_PAGE_SIZE = 50;
 
-/** The first page a list walk asks for. */
-const FIRST_PAGE = 1;
+/** Path for one database resource, or a sub-action under it. */
+const databasePath = (dbId: string, part = ""): string =>
+  `/database/v2/databases/${encodeURIComponent(dbId)}${part}`;
 
 /** Just the node IDs from a list of regions Bunny reported. */
 const regionIds = (regions: RegionConfig[]): string[] =>
   regions.map((region) => region.id);
 
-/**
- * Ask Bunny which database regions it will accept right now. A new database
- * then runs on every one of Bunny's servers instead of a fixed list. Reading
- * the live config means new Bunny regions are used automatically, with no code
- * change needed when Bunny adds a server.
- */
-const getAllRegions = async (): Promise<
-  Result<{ primaryRegions: string[]; replicaRegions: string[] }>
-> => {
-  const config = await dbClient.request(
-    "/v1/config",
-    { method: "GET" },
-    DbConfigResponseSchema,
-    "Get database config",
-  );
-  if (!config.ok) return config;
-  return okResult({
-    primaryRegions: regionIds(config.value.primary_regions),
-    replicaRegions: regionIds(config.value.replica_regions),
-  });
-};
+/** Bunny Database API operations bound to one Bunny client. Defaults to the
+ * site client. Preview scripts pass the staging client. */
+export const bunnyDbClient = (client: BunnyClient = bunnyClient) => {
+  const request = async <T, Out>(
+    path: string,
+    init: ApiRequestInit,
+    schema: v.GenericSchema<unknown, T>,
+    label: string,
+    map: (value: T) => Out,
+  ): Promise<Result<Out>> => {
+    const answer = plainBunnyResult(
+      await client.request(path, init, schema, label),
+    );
+    return answer.ok ? okResult(map(answer.value)) : answer;
+  };
 
-/** Ask Bunny for one new full-access token for a database. A reply that
- * carries no token throws, as the provider broke its own contract. */
-const generateToken = async (dbId: string): Promise<Result<string>> => {
-  const tokenRes = await dbClient.fetch(
-    `/v2/databases/${encodeURIComponent(dbId)}/auth/generate`,
-    {
-      body: JSON.stringify({ authorization: "full-access", expires_at: null }),
-      method: "PUT",
-    },
-    "Generate database token",
-  );
-  return tokenRes.ok
-    ? okResult(databaseTokenFromResponse(tokenRes.value.text, "token"))
-    : tokenRes;
-};
-
-/** Every database on the account, walked page by page. */
-const listDatabases = (): Promise<Result<ListedDatabase[]>> => {
-  const found: ListedDatabase[] = [];
-  return iterateUntilAsync<number, Result<ListedDatabase[]>>(
-    FIRST_PAGE,
-    async (page) => {
-      const listed = await dbClient.request(
-        `/v2/databases?page=${page}&per_page=${LIST_PAGE_SIZE}`,
-        { method: "GET" },
-        ListDbResponseSchema,
-        "List databases",
+  return {
+    create: (
+      name: string,
+      regions: { primary: string[]; replicas: string[] },
+    ): Promise<Result<string>> =>
+      request(
+        "/database/v2/databases",
+        bunnyInit(
+          "POST",
+          JSON.stringify({
+            name,
+            primary_regions: regions.primary,
+            replicas_regions: regions.replicas,
+            storage_region: BUNNY_DB_STORAGE_REGION,
+          }),
+        ),
+        CreateDbResponseSchema,
+        "Create database",
+        (created) => created.db_id,
+      ),
+    generateToken: async (dbId: string): Promise<Result<string>> => {
+      const tokenRes = plainBunnyResult(
+        await client.fetch(
+          databasePath(dbId, "/auth/generate"),
+          bunnyInit(
+            "PUT",
+            JSON.stringify({ authorization: "full-access", expires_at: null }),
+          ),
+          "Generate database token",
+        ),
       );
-      if (!listed.ok) return { done: true, value: listed };
-      // single-assignment-ignore: accumulates paginated Bunny databases in O(n)
-      found.push(
-        ...listed.value.databases.map((database) => ({
+      return tokenRes.ok
+        ? okResult(databaseTokenFromResponse(tokenRes.value.text, "token"))
+        : tokenRes;
+    },
+    getRegions: (): Promise<
+      Result<{ primaryRegions: string[]; replicaRegions: string[] }>
+    > =>
+      request(
+        "/database/v1/config",
+        bunnyInit("GET"),
+        DbConfigResponseSchema,
+        "Get database config",
+        (config) => ({
+          primaryRegions: regionIds(config.primary_regions),
+          replicaRegions: regionIds(config.replica_regions),
+        }),
+      ),
+    getUrl: (dbId: string): Promise<Result<string>> =>
+      request(
+        databasePath(dbId),
+        bunnyInit("GET"),
+        GetDbResponseSchema,
+        "Get database",
+        (details) => details.db.url,
+      ),
+    list: <Row extends v.ObjectEntries>(
+      rowSchema: Row,
+    ): Promise<Result<RowOf<Row>[]>> =>
+      listBunnyPages(
+        client,
+        (page) =>
+          `/database/v2/databases?page=${page}&per_page=${LIST_PAGE_SIZE}`,
+        databasePageSchema(rowSchema),
+        "List databases",
+        (answer) => ({
+          hasMore: answer.page_info.has_more_items,
+          items: answer.databases,
+        }),
+      ),
+    remove: (dbId: string): Promise<Result<void>> =>
+      deleteBunny(client, databasePath(dbId), "Delete database"),
+    revokeTokens: (dbId: string): Promise<Result<void>> =>
+      sendBunny(
+        client,
+        databasePath(dbId, "/auth/revoke"),
+        "POST",
+        "Revoke database tokens",
+      ),
+  };
+};
+
+const siteDb = bunnyDbClient();
+
+/** Every database on the site account, mapped to its host and ID. */
+const listSiteDatabases = async (): Promise<Result<ListedDatabase[]>> => {
+  const listed = await siteDb.list(stringFields("id", "url"));
+  return listed.ok
+    ? okResult(
+        listed.value.map((database) => ({
           host: addressHost(database.url),
           id: database.id,
         })),
-      );
-      return listed.value.page_info.has_more_items
-        ? { done: false, next: page + 1 }
-        : { done: true, value: okResult(found) };
-    },
-  );
+      )
+    : listed;
 };
 
 /**
- * Create a new Bunny database with the given name.
+ * Create a new Bunny database with the given name across all Bunny regions.
  * Returns the database URL and a full-access token.
  */
 const createDatabaseImpl: CreateDatabaseFn = async (name) => {
-  // 1. Find every region Bunny will accept, so the database runs everywhere
-  const regions = await getAllRegions();
-  if (!regions.ok) {
-    return regions;
-  }
+  const regions = await siteDb.getRegions();
+  if (!regions.ok) return regions;
 
-  // 2. Create the database with all of Bunny's nodes as primaries and replicas
-  const created = await dbClient.request(
-    "/v2/databases",
-    {
-      body: JSON.stringify({
-        name,
-        primary_regions: regions.value.primaryRegions,
-        replicas_regions: regions.value.replicaRegions,
-        storage_region: BUNNY_DB_STORAGE_REGION,
-      }),
-      method: "POST",
-    },
-    CreateDbResponseSchema,
-    "Create database",
-  );
+  const created = await siteDb.create(name, {
+    primary: regions.value.primaryRegions,
+    replicas: regions.value.replicaRegions,
+  });
   if (!created.ok) return created;
-  const dbId = created.value.db_id;
+  const dbId = created.value;
 
-  // 3. Fetch database details to get the connection URL
-  const details = await dbClient.request(
-    `/v2/databases/${encodeURIComponent(dbId)}`,
-    { method: "GET" },
-    GetDbResponseSchema,
-    "Get database",
-  );
-  if (!details.ok) return details;
-  const dbUrl = details.value.db.url;
+  const dbUrl = await siteDb.getUrl(dbId);
+  if (!dbUrl.ok) return dbUrl;
 
-  // 4. Generate a full-access token
-  const token = await generateToken(dbId);
+  const token = await siteDb.generateToken(dbId);
   if (!token.ok) return token;
 
-  return okResult({ dbToken: token.value, dbUrl });
+  return okResult({ dbToken: token.value, dbUrl: dbUrl.value });
 };
 
 /** The database a site reaches, as Bunny lists it. */
 const databaseAt = async (dbUrl: string): Promise<Result<ListedDatabase>> =>
-  requireListedDatabase(await listDatabases(), dbUrl, "Bunny");
+  requireListedDatabase(await listSiteDatabases(), dbUrl, "Bunny");
 
 /** Run one key step against the database a site reaches, found in this
  * account. */
-const keyStep = async <Value>(
-  dbUrl: string,
-  run: (databaseId: string) => Promise<Result<Value>>,
-): Promise<Result<Value>> => {
-  const database = await databaseAt(dbUrl);
-  if (!database.ok) return database;
-  return run(database.value.id);
-};
-
-const invalidateDatabaseTokensImpl: InvalidateDatabaseTokensFn = (dbUrl) =>
-  keyStep(dbUrl, (id) =>
-    dbClient.send(
-      `/v2/databases/${encodeURIComponent(id)}/auth/revoke`,
-      { method: "POST" },
-      "Revoke database tokens",
-    ),
-  );
-
-const issueDatabaseTokenImpl: IssueDatabaseTokenFn = (dbUrl) =>
-  keyStep(dbUrl, generateToken);
+const keyStep =
+  <Value>(run: (databaseId: string) => Promise<Result<Value>>) =>
+  async (dbUrl: string): Promise<Result<Value>> => {
+    const database = await databaseAt(dbUrl);
+    return database.ok ? run(database.value.id) : database;
+  };
 
 export const bunnyDbProvider: DatabaseProviderApi = {
   createDatabase: createDatabaseImpl,
-  invalidateDatabaseTokens: invalidateDatabaseTokensImpl,
-  issueDatabaseToken: issueDatabaseTokenImpl,
+  invalidateDatabaseTokens: keyStep(siteDb.revokeTokens),
+  issueDatabaseToken: keyStep(siteDb.generateToken),
 };

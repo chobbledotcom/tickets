@@ -17,7 +17,6 @@ import {
 import {
   getAllListings,
   getListingsWithCountsByIds,
-  getListingWithCount,
 } from "#db/listings/records.ts";
 import {
   childOnlyAddOnNameWithScopes,
@@ -34,9 +33,8 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { CONTENT_FORM, formGuard } from "#routes/auth.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { resolveWouldBeAddOns } from "#shared/add-on-reachability.ts";
 import {
@@ -54,6 +52,7 @@ import {
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
+import { listingWithCountHandler } from "./listing-entity.ts";
 
 export const loadListingParentsSection = async (
   listing: ListingWithCount,
@@ -251,9 +250,9 @@ export const remapDuplicatedGroupEdges = async (
   });
 };
 
-const listingChildrenHandler = createIdEntityHandler<ListingWithCount>(
-  getListingWithCount,
-)(formGuard(CONTENT_FORM));
+const listingChildrenHandler = listingWithCountHandler(
+  formGuardAt("/admin/listing/:id/children"),
+);
 
 const commitListingChildren = async (
   id: number,

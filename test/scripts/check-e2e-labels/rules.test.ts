@@ -410,4 +410,23 @@ describe("e2e label rules", () => {
 
     expect(issues).toEqual([]);
   });
+
+  it("ignores label call names quoted inside string literals", () => {
+    const source = [
+      `log("requirePageText(", "Gone");`,
+      `const note = 'example: requirePageText(owner, "Gone")';`,
+      `const btn = 'see session.clickButton("Missing") for details';`,
+    ].join("\n");
+
+    expect(findLabelIssues(source, catalog([]))).toEqual([]);
+  });
+
+  it("ignores concatenated keys in t and catalogWords calls", () => {
+    const source = [
+      `const label = t("settings." + field);`,
+      `const words = catalogWords("settings", "settings." + field);`,
+    ].join("\n");
+
+    expect(findLabelIssues(source, catalog([]))).toEqual([]);
+  });
 });

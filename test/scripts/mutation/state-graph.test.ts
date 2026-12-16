@@ -53,6 +53,21 @@ describe("mutation > state graph", () => {
     ).rejects.toThrow("Module not found");
   });
 
+  it("fails loudly with the dependency error when an import specifier cannot resolve", async () => {
+    using temp = tempDir({ prefix: "tickets-state-graph-" });
+    await Deno.writeTextFile(
+      `${temp.path}/types.ts`,
+      "export type Shape = number;\n",
+    );
+    await Deno.writeTextFile(
+      `${temp.path}/entry.ts`,
+      'import type { Shape } from "./types.ts";\nimport "not-a-mapped-package";\nexport const n: Shape = 1;\n',
+    );
+    await expect(
+      collectModuleGraphFiles("entry.ts", temp.path),
+    ).rejects.toThrow(/deno info --json entry\.ts: .*not-a-mapped-package/);
+  });
+
   it("fails loudly when deno info itself fails", async () => {
     using temp = tempDir({ prefix: "tickets-state-graph-" });
     // A malformed deno.json in the cwd makes `deno info` exit non-zero

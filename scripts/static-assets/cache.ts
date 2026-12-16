@@ -28,6 +28,7 @@
 import { join } from "node:path";
 import * as v from "valibot";
 import { notCoveredBy, sameOrder, unique } from "#fp";
+import { mapFileIo } from "#scripts/fp.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readJsonOrNull, writeTextFileAtomic } from "#scripts/read-json.ts";
@@ -112,14 +113,12 @@ export const lookUpTrackedFiles = async (
   manifest: StaticAssetManifest,
 ): Promise<(path: string) => TrackedFile | null> => {
   const current = new Map(
-    await Promise.all(
-      manifest.files.map(
-        async (recorded): Promise<[string, TrackedFile | null]> => [
-          recorded.path,
-          await trackFile(recorded.path),
-        ],
-      ),
-    ),
+    await mapFileIo(
+      async (recorded: TrackedFile): Promise<[string, TrackedFile | null]> => [
+        recorded.path,
+        await trackFile(recorded.path),
+      ],
+    )(manifest.files),
   );
   return (path) => current.get(path) ?? null;
 };
@@ -195,7 +194,7 @@ export const writeStaticAssetManifest = async (
   path = STATIC_ASSET_MANIFEST_PATH,
 ): Promise<void> => {
   const paths = unique([...build.inputs, ...build.outputs].toSorted());
-  const tracked = await Promise.all(paths.map(trackFile));
+  const tracked = await mapFileIo(trackFile)(paths);
   const files = tracked.filter((file): file is TrackedFile => file !== null);
   const missing = notCoveredBy(
     (file: TrackedFile) => file.path,

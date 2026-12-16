@@ -6,7 +6,11 @@
  */
 
 import { join } from "@std/path";
-import { removeIfPresent, removeTreeIfPresent } from "#scripts/cleanup.ts";
+import {
+  failAfterCleanups,
+  removeIfPresent,
+  removeTreeIfPresent,
+} from "#scripts/cleanup.ts";
 import { pathExists } from "#scripts/not-found.ts";
 import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -63,8 +67,10 @@ const publish = async (tempDir: string, finalDir: string): Promise<void> => {
   try {
     await Deno.rename(tempDir, finalDir);
   } catch (error) {
-    if (hadFinal) await Deno.rename(backup, finalDir);
-    throw error;
+    await failAfterCleanups(
+      error,
+      hadFinal ? [() => Deno.rename(backup, finalDir)] : [],
+    );
   }
   if (hadFinal) await removeTreeIfPresent(backup);
 };
@@ -233,10 +239,10 @@ const buildGuide = async (
     const built = await buildVideo(options, prepared, tempDir);
     await writeGuideManifest(tempDir, prepared, built);
     await removeIntermediates(options, built);
-    const baselineWritten = !prepared.git.dirty;
-    if (baselineWritten) await writeBaseline(prepared, baselineFor(prepared));
     const finalDir = join(REPORTS, prepared.storyboard.slug);
     await publish(tempDir, finalDir);
+    const baselineWritten = !prepared.git.dirty;
+    if (baselineWritten) await writeBaseline(prepared, baselineFor(prepared));
     return {
       baselineWritten,
       durationMs: built.timeline.durationMs,
@@ -245,8 +251,7 @@ const buildGuide = async (
       video: join(finalDir, "guide.mp4"),
     };
   } catch (error) {
-    await removeTreeIfPresent(tempDir);
-    throw error;
+    return await failAfterCleanups(error, [() => removeTreeIfPresent(tempDir)]);
   }
 };
 

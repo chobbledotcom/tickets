@@ -9,6 +9,7 @@
 import * as v from "valibot";
 import { iterateUntilAsync } from "#fp";
 import type { FetchTextResult } from "#scripts/fetch-text.ts";
+import { nullishField } from "#scripts/read-json.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import type { CheckEntry, Verdict } from "./checks.ts";
 import type { CodeFacts } from "./extract.ts";
@@ -36,18 +37,18 @@ export const loadJevKey = async (
 
 /** Every question is a 0-3 score question, so every answer carries one. */
 const AnswerSchema = v.object({
-  confidence: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(1))),
+  confidence: nullishField(v.pipe(v.number(), v.minValue(0), v.maxValue(1))),
   score: v.pipe(v.number(), v.minValue(0), v.maxValue(3)),
   type: v.literal("score"),
 });
 
 const ResponseSchema = v.object({
   answers: v.record(v.string(), AnswerSchema),
-  model: v.optional(v.string()),
-  usage: v.optional(
+  model: nullishField(v.string()),
+  usage: nullishField(
     v.object({
-      input_tokens: v.optional(v.number()),
-      output_tokens: v.optional(v.number()),
+      input_tokens: nullishField(v.number()),
+      output_tokens: nullishField(v.number()),
     }),
   ),
 });

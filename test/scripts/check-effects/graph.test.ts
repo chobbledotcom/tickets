@@ -175,5 +175,24 @@ describe("chain to effect", () => {
     expect(chainToEffect(graph, new Set(["cycle/b.ts"]), "cycle/a.ts")).toEqual(
       ["cycle/a.ts", "cycle/b.ts"],
     );
+    expect(
+      chainToEffect(graph, new Set(["nowhere/else.ts"]), "cycle/a.ts"),
+    ).toBe(null);
+  });
+
+  it("walks a diamond graph once per shared node", () => {
+    const diamond = new Map<string, readonly string[]>([
+      ["a.ts", ["b.ts", "c.ts"]],
+      ["b.ts", ["d.ts"]],
+      ["c.ts", ["d.ts"]],
+      ["d.ts", ["root.ts"]],
+      ["root.ts", []],
+    ]);
+    expect(chainToEffect(diamond, new Set(["root.ts"]), "a.ts")).toEqual([
+      "a.ts",
+      "b.ts",
+      "d.ts",
+      "root.ts",
+    ]);
   });
 });

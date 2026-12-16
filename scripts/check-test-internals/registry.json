@@ -198,7 +198,7 @@
   "test/features/admin/listings-edit/templates.test.ts": 1,
   "test/features/admin/listings-export.test.ts": 3,
   "test/features/admin/listings-form.test.ts": 10,
-  "test/features/admin/listings-form/closed-boxes.test.ts": 2,
+  "test/features/admin/listings-form/closed-boxes.test.ts": 1,
   "test/features/admin/listings-form/duration-days.test.ts": 1,
   "test/features/admin/listings-form/helpers.ts": 2,
   "test/features/admin/listings-form/subscriptions.test.ts": 1,

@@ -16,12 +16,12 @@
 
 import { dirname, join, relative, resolve, SEPARATOR } from "@std/path";
 import { collectPages } from "#fp";
-import { throwCollectedErrors, withCleanup } from "#scripts/cleanup.ts";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import type { FileMutationPlan, MutantEvaluation } from "./evaluate.ts";
-import type { StaticGate } from "./execution.ts";
+import { type StaticGate, waitForAll } from "./execution.ts";
 import { applyMutant, type Mutant } from "./generate.ts";
 import { copyStaticWorkspace } from "./isolation-state.ts";
 import {
@@ -92,6 +92,8 @@ const evaluateOne = async (
   const signal = config.abortSignal;
   const file = mappedFile(config.root, workspace, plan.file);
   const timings = stateCell<PhaseTiming[]>([]);
+  const cancelled = (): StaticEvaluation =>
+    staticEvaluation(mutant, "cancelled", null, timings.get());
   try {
     await deps.write(file, applyMutant(plan.original, mutant));
     for (const gate of gates) {
@@ -100,6 +102,7 @@ const evaluateOne = async (
         () => gate.exit(file, workspace, signal),
         deps.now,
       );
+      if (signal.aborted) return cancelled();
       const nextTimings = timings.write([...timings.get(), measured.timing]);
       if (measured.value !== 0) {
         return staticEvaluation(mutant, "killed", gate.phase, nextTimings);
@@ -107,9 +110,7 @@ const evaluateOne = async (
     }
     return staticEvaluation(mutant, "survived", null, timings.get());
   } catch (error) {
-    if (signal.aborted) {
-      return staticEvaluation(mutant, "cancelled", null, timings.get());
-    }
+    if (signal.aborted) return cancelled();
     throw error;
   }
 };
@@ -157,18 +158,6 @@ const removeWorkspaces = async (
       deps.remove(workspace).catch(rethrowUnlessNotFound),
     ),
   );
-};
-
-const waitForAll = async <T>(work: Promise<T>[]): Promise<T[]> => {
-  const settled = await Promise.allSettled(work);
-  const errors = settled.flatMap((result) =>
-    result.status === "rejected" ? [result.reason] : [],
-  );
-  const values = settled.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value] : [],
-  );
-  throwCollectedErrors(errors);
-  return values;
 };
 
 export const evaluateStaticMutants = async (

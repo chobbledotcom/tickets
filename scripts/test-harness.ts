@@ -117,14 +117,17 @@ const runFocusedTest = async (
   const forwardedJunitPath = junitPathInArgs(extraArgs);
   const report = await junitReportForRun(forwardedJunitPath ?? junitPath);
   const runJunitPath = forwardedJunitPath ?? report.path;
-  // A run that selects a subset or stops at the first failure will not
-  // report every declaration, so the count would name tests the run never
-  // meant to report.
-  const estimatedTotal =
-    nameFilter !== undefined || skipsDeclaredTests(extraArgs)
-      ? undefined
-      : await estimateTapEventCount(projectRoot, estimateFrom ?? extraArgs);
-  try {
+  const reportDir = report.dir;
+  const cleanups =
+    reportDir === undefined ? [] : [() => removeTreeIfPresent(reportDir)];
+  return await withCleanup(async () => {
+    // A run that selects a subset or stops at the first failure will not
+    // report every declaration, so the count would name tests the run never
+    // meant to report.
+    const estimatedTotal =
+      nameFilter !== undefined || skipsDeclaredTests(extraArgs)
+        ? undefined
+        : await estimateTapEventCount(projectRoot, estimateFrom ?? extraArgs);
     return await runCompactDenoTest(
       buildDenoTestArgs(
         extraArgs,
@@ -140,11 +143,7 @@ const runFocusedTest = async (
         ...(nameFilter === undefined ? {} : { nameFilter }),
       },
     );
-  } finally {
-    if (report.dir !== undefined) {
-      await removeTreeIfPresent(report.dir);
-    }
-  }
+  }, cleanups);
 };
 
 /** The pass-through run: a caller that chose its own reporter keeps deno's
@@ -295,16 +294,16 @@ const runDirectTests = async (
   }
   const { writeTestGroups } = await import("./test-groups.ts");
   const groups = await writeTestGroups(projectRoot, undefined, shard);
-  try {
-    return await runTests(
-      [...groups.runArgs, ...filterArgs],
-      useCoverage,
-      JUNIT_PATH,
-      groups.testFiles,
-    );
-  } finally {
-    await groups.cleanup();
-  }
+  return await withCleanup(
+    () =>
+      runTests(
+        [...groups.runArgs, ...filterArgs],
+        useCoverage,
+        JUNIT_PATH,
+        groups.testFiles,
+      ),
+    [groups.cleanup],
+  );
 };
 
 /**

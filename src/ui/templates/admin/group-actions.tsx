@@ -29,7 +29,6 @@ import { MessageParagraph } from "#templates/components/message-para.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
-import { TextFields } from "#templates/components/text-fields.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Group, ListingWithCount } from "#types";
 
@@ -115,6 +114,29 @@ const previewColumns: readonly TableColumn<DuplicatePreviewRow, string>[] = [
 
 const duplicatePreviewTable = defineTable(previewColumns);
 
+const DuplicateTextField = ({
+  label,
+  name,
+  placeholder,
+  type = "text",
+  value,
+}: {
+  label: string;
+  name: string;
+  placeholder?: string;
+  type?: "text" | "date";
+  value: string;
+}): JSX.Element => (
+  <TextField
+    duplicate
+    label={label}
+    name={name}
+    placeholder={placeholder}
+    type={type}
+    value={value}
+  />
+);
+
 /**
  * Admin duplicate-group page: form with live preview.
  * The form submits to POST /admin/groups/:id/duplicate.
@@ -176,48 +198,34 @@ export const adminDuplicateGroupPage: GroupActionPage = (
               type="text"
               value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
             />
-            <TextFields
-              duplicate
-              fields={[
-                {
-                  label: t("group_actions.form_find_in_names"),
-                  name: "nameFind",
-                  placeholder: t("group_actions.form_find_placeholder"),
-                  type: "text",
-                  value: restored.nameFind,
-                },
-                {
-                  label: t("group_actions.form_replace_with"),
-                  name: "nameReplace",
-                  type: "text",
-                  value: restored.nameReplace,
-                },
-              ]}
+            <DuplicateTextField
+              label={t("group_actions.form_find_in_names")}
+              name="nameFind"
+              placeholder={t("group_actions.form_find_placeholder")}
+              value={restored.nameFind}
+            />
+            <DuplicateTextField
+              label={t("group_actions.form_replace_with")}
+              name="nameReplace"
+              value={restored.nameReplace}
             />
           </AdminFieldset>
           <AdminFieldset legend={t("common.date")}>
             <p>
               <small>{t("group_actions.form_date_shift_help")}</small>
             </p>
-            {/* jscpd:ignore-start -- distinct TextFields date-shift field list */}
-            <TextFields
-              duplicate
-              fields={[
-                {
-                  label: t("group_actions.form_reference_date"),
-                  name: "dateFind",
-                  type: "date",
-                  value: restored.dateFind,
-                },
-                {
-                  label: t("group_actions.form_target_date"),
-                  name: "dateReplace",
-                  type: "date",
-                  value: restored.dateReplace,
-                },
-              ]}
+            <DuplicateTextField
+              label={t("group_actions.form_reference_date")}
+              name="dateFind"
+              type="date"
+              value={restored.dateFind}
             />
-            {/* jscpd:ignore-end */}
+            <DuplicateTextField
+              label={t("group_actions.form_target_date")}
+              name="dateReplace"
+              type="date"
+              value={restored.dateReplace}
+            />
           </AdminFieldset>
 
           <h2>{t("group_actions.preview_heading")}</h2>

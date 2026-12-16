@@ -187,11 +187,13 @@ describe("contract drift default dependencies", () => {
         GIT_WORK_TREE: ".",
         HOME: "/home/user",
         PATH: "/bin",
+        toString: "1",
       }),
     ).toEqual({
       GIT_AUTHOR_NAME: "kept",
       HOME: "/home/user",
       PATH: "/bin",
+      toString: "1",
     });
   });
 

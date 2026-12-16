@@ -7,6 +7,7 @@ import * as esbuild from "esbuild";
 // @ts-types="./sass-surface.d.ts"
 import * as sass from "sass";
 import { iterateUntilAsync } from "#fp";
+import { failAfterCleanups } from "#scripts/cleanup.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "./project-root.ts";
 import { withStaticAssetBuildLock } from "./static-assets/build-lock.ts";
@@ -180,8 +181,9 @@ const createBundleContexts = (): Promise<CreatedBundleContext[]> =>
         next: { created: [...created, { bundle, context }], index: index + 1 },
       };
     } catch (error) {
-      await disposeStaticBundleContexts(created);
-      throw error;
+      return await failAfterCleanups(error, [
+        () => disposeStaticBundleContexts(created),
+      ]);
     }
   });
 

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import * as v from "valibot";
+import { failAfterCleanups } from "#scripts/cleanup.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { writeTextFileAtomic } from "#scripts/read-json.ts";
@@ -49,30 +50,29 @@ export const runWithPrecommitStatus = async (
       updatedAt: new Date().toISOString(),
     });
 
+  const producer: PrecommitStatusProducer = {
+    runStep: async (step, action): Promise<boolean> => {
+      await save({
+        state: "running",
+        step,
+        stepCompletedAt: null,
+        updatedAt: new Date().toISOString(),
+      });
+      const passed = await action();
+      const completedAt = new Date().toISOString();
+      await save({
+        stepCompletedAt: completedAt,
+        updatedAt: completedAt,
+      });
+      return passed;
+    },
+  };
+
   await Deno.mkdir(directory, { recursive: true });
   await save({});
-  try {
-    const exitCode = await run({
-      runStep: async (step, action): Promise<boolean> => {
-        await save({
-          state: "running",
-          step,
-          stepCompletedAt: null,
-          updatedAt: new Date().toISOString(),
-        });
-        const passed = await action();
-        const completedAt = new Date().toISOString();
-        await save({
-          stepCompletedAt: completedAt,
-          updatedAt: completedAt,
-        });
-        return passed;
-      },
-    });
-    await finish(exitCode);
-    return exitCode;
-  } catch (error) {
-    await finish(1);
-    throw error;
-  }
+  const exitCode = await Promise.resolve()
+    .then(() => run(producer))
+    .catch((error: unknown) => failAfterCleanups(error, [() => finish(1)]));
+  await finish(exitCode);
+  return exitCode;
 };
