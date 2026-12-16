@@ -3,7 +3,7 @@
 import type {
   ItemAllocationView,
   StockAllocationMarkLostReady,
-} from "#db/stock/allocation-reads.ts";
+} from "#db/stock/allocations/reads.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
@@ -13,11 +13,11 @@ import { formatDateLabel, formatDateRangeLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
+import type { LossAffectedRange } from "#shared/stock/allocations/loss-impact.ts";
 import {
   type AllocationTransitionTarget,
   MAX_TRANSITION_TARGETS,
-} from "#shared/stock/allocation-wire.ts";
-import type { LossAffectedRange } from "#shared/stock/loss-impact.ts";
+} from "#shared/stock/allocations/wire.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   type DeliveryAllocationEvent,

@@ -2,7 +2,7 @@
 /** Connected cross-order plan groups, constraint notes, and atomic approval
  *  forms displayed on the warehouse Forecast page. */
 
-import type { ForecastPlanMeta } from "#db/stock/forecast.ts";
+import type { ForecastPlanMeta } from "#db/stock/forecast/reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -19,7 +19,7 @@ import {
   type PlanConstraintNote,
   type ProposedPick,
   wireApproveStockPlanBody,
-} from "#shared/stock/plan-result.ts";
+} from "#shared/stock/plan/result.ts";
 import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";

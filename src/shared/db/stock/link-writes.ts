@@ -18,7 +18,7 @@ import { type ColumnName, deleteFrom, update } from "#db/write.ts";
 import { byId, fieldById, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/forecast/catalog-impact.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,

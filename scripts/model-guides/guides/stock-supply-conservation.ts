@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const producer = "scripts/verify-models/stock-supply-conservation.ts";
+const producer = "scripts/verify-models/stock/supply-conservation.ts";
 
 export const stockSupplyConservation: ModelGuide = {
   badOutcome:
@@ -42,11 +42,11 @@ export const stockSupplyConservation: ModelGuide = {
       code: [
         { path: producer, symbol: "stockSupplyConservationModelData" },
         {
-          path: "src/shared/stock/demand.ts",
+          path: "src/shared/stock/forecast/demand.ts",
           symbol: "partitionPhysicalSupply",
         },
         {
-          path: "src/shared/stock/custody-calendar.ts",
+          path: "src/shared/stock/allocations/custody-calendar.ts",
           symbol: "extraCustodyCoversDay",
         },
       ],
@@ -63,11 +63,11 @@ export const stockSupplyConservation: ModelGuide = {
     {
       code: [
         {
-          path: "src/shared/stock/forecast.ts",
+          path: "src/shared/stock/forecast/compute.ts",
           symbol: "computeStockForecast",
         },
         {
-          path: "src/shared/stock/allocation-checks.ts",
+          path: "src/shared/stock/allocations/checks.ts",
           symbol: "checkNewAllocationForItem",
         },
       ],
@@ -77,9 +77,12 @@ export const stockSupplyConservation: ModelGuide = {
     },
     {
       code: [
-        { path: "src/shared/stock/demand.ts", symbol: "bookingRequirementsOf" },
         {
-          path: "src/shared/stock/demand.ts",
+          path: "src/shared/stock/forecast/demand.ts",
+          symbol: "bookingRequirementsOf",
+        },
+        {
+          path: "src/shared/stock/forecast/demand.ts",
           symbol: "creditBookingAllocations",
         },
       ],
@@ -94,7 +97,7 @@ export const stockSupplyConservation: ModelGuide = {
           symbol: "locationCapacities",
         },
         {
-          path: "src/shared/stock/forecast.ts",
+          path: "src/shared/stock/forecast/compute.ts",
           symbol: "computeStockForecast",
         },
       ],
@@ -104,8 +107,11 @@ export const stockSupplyConservation: ModelGuide = {
     },
     {
       code: [
-        { path: "src/shared/stock/planner.ts", symbol: "planForecastGroups" },
-        { path: "src/shared/stock/plan-verify.ts", symbol: "verifyGroupPlan" },
+        {
+          path: "src/shared/stock/plan/search.ts",
+          symbol: "planForecastGroups",
+        },
+        { path: "src/shared/stock/plan/verify.ts", symbol: "verifyGroupPlan" },
       ],
       rules: ["PlanMatchesEnumeration"],
       title: "Match cross-order plans and proven shortages to enumeration",

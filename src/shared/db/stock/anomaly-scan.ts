@@ -36,7 +36,8 @@ import {
 import {
   allocationWindowColumns,
   withStandardListingDate,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
+import { activeAllocation } from "#db/stock/allocations/on-hand.ts";
 import {
   allocationSpec,
   hasRow,
@@ -54,13 +55,12 @@ import {
   locationChildrenQuery,
   locationItemsQuery,
 } from "#db/stock/locations.ts";
-import { activeAllocation } from "#db/stock/on-hand.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   SchemaAnomaly,
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
-import type { AllocationDateRow } from "#shared/stock/allocations.ts";
+import type { AllocationDateRow } from "#shared/stock/allocations/rules.ts";
 import {
   ACCESSORY_CYCLE_RULE,
   boundedGraphReport,

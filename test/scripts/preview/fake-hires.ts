@@ -3,7 +3,7 @@ import { byId, requiredMapValue } from "#fp";
 import {
   CreateStockAllocationBodySchema,
   type StockAllocationRowSchema,
-} from "#shared/stock/allocation-wire.ts";
+} from "#shared/stock/allocations/wire.ts";
 import { htmlPage } from "./fake-site.ts";
 
 const day = "2026-12-30";

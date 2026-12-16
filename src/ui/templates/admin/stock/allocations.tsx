@@ -2,12 +2,12 @@
 /** Booking stock allocation panels: Attendee Stock tab and compact active
  *  stock summary shared by Attendee Overview and Attendee Logistics tabs. */
 
-import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
 import type {
   AttendeeStockLineView,
   ManualHoldCandidate,
-} from "#db/stock/attendee-stock-reads.ts";
-import type { StockPicker } from "#db/stock/picker.ts";
+} from "#db/stock/allocations/attendee-reads.ts";
+import type { StockPicker } from "#db/stock/allocations/picker.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";

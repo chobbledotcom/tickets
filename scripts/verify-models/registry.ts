@@ -8,7 +8,7 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
-import { STOCK_VERIFICATION_MODULES } from "#scripts/verify-models/stock-models.ts";
+import { STOCK_VERIFICATION_MODULES } from "#scripts/verify-models/stock/registry.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
 /* jscpd:ignore-start -- static data, not code */

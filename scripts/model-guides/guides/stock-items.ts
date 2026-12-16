@@ -47,7 +47,7 @@ export const stockItemCommands: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-item-commands.ts",
+          path: "scripts/verify-models/stock/item-commands.ts",
           symbol: "stockItemCommandData",
         },
         { path: items, symbol: "transitionStockItem" },

@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const producer = "scripts/verify-models/stock-booking-guards.ts";
+const producer = "scripts/verify-models/stock/booking-guards.ts";
 
 export const stockBookingGuards: ModelGuide = {
   badOutcome:
@@ -36,7 +36,7 @@ export const stockBookingGuards: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-booking-guards-observed.ts",
+          path: "scripts/verify-models/stock/booking-guards-observed.ts",
           symbol: "observeBookingGuards",
         },
       ],
@@ -62,11 +62,11 @@ export const stockBookingGuards: ModelGuide = {
     {
       code: [
         {
-          path: "src/shared/db/stock/allocations.ts",
+          path: "src/shared/db/stock/allocations/writes.ts",
           symbol: "commitReviewedStockAssignment",
         },
         {
-          path: "src/shared/db/stock/allocation-guards.ts",
+          path: "src/shared/db/stock/allocations/guards.ts",
           symbol: "listingStockEditRefusalTx",
         },
       ],

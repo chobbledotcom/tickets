@@ -5,7 +5,7 @@
 import type {
   TransferHoldBookingView,
   TransferHoldItemView,
-} from "#db/stock/transfer-hold-reads.ts";
+} from "#db/stock/allocations/transfer-hold-reads.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
@@ -32,12 +32,12 @@ export const transferHoldReviewHref = (params: {
   readonly attendeeId: number;
   readonly itemId: number;
   readonly listingAttendeeId: number;
-  readonly returnTo?: string | undefined;
+  readonly returnTo: string;
 }): string => {
   const query = new URLSearchParams({
     attendeeId: String(params.attendeeId),
     listingAttendeeId: String(params.listingAttendeeId),
-    ...(params.returnTo ? { returnTo: params.returnTo } : {}),
+    returnTo: params.returnTo,
   });
   return `${adminPath("stockItemTransferHold", { id: params.itemId })}?${query.toString()}`;
 };

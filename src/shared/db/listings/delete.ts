@@ -7,7 +7,7 @@ import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { equal, or } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { deleteAllocationsForListingStatement } from "#db/stock/allocation-guards.ts";
+import { deleteAllocationsForListingStatement } from "#db/stock/allocations/guards.ts";
 import { deleteFrom } from "#db/write.ts";
 
 /** Delete one listing and its listing-owned relationships in one batch. The

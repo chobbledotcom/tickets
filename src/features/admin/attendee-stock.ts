@@ -10,8 +10,8 @@ import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { commitReviewedStockAssignment } from "#db/stock/allocations.ts";
-import type { StockPicker } from "#db/stock/picker.ts";
+import type { StockPicker } from "#db/stock/allocations/picker.ts";
+import { commitReviewedStockAssignment } from "#db/stock/allocations/writes.ts";
 import { t } from "#i18n";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { renderAttendeeStockPanel } from "#routes/admin/attendee-stock-panel.ts";
@@ -25,7 +25,7 @@ import {
   formatAllocateError,
   stockAllocationRefusals,
 } from "#shared/records/stock-allocations.ts";
-import { readReviewedAssignForm } from "#shared/stock/allocation-wire.ts";
+import { readReviewedAssignForm } from "#shared/stock/allocations/wire.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 const ALLOCATE_FORM_ERRORS = {

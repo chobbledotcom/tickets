@@ -30,12 +30,12 @@ import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActiveBookingAllocation,
   activeAllocationsForBookingRowIds,
-} from "#db/stock/allocation-reads.ts";
+} from "#db/stock/allocations/reads.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import { applyAllocationTransitionRedirect } from "#routes/admin/stock-link-actions.ts";
+import { applyAllocationTransitionRedirect } from "#routes/admin/stock/link-actions.ts";
 import { type AuthSession, deliveryPage } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
 import { gatedPostAt } from "#routes/route-gates.ts";
@@ -46,7 +46,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { formatAllocateError } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
+import { readAllocationTransitionForm } from "#shared/stock/allocations/wire.ts";
 import {
   type DeliveryAllocationEvent,
   DeliveryAllocationEventSchema,

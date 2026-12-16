@@ -14,13 +14,13 @@ import {
   StockAllocationRowSchema,
   StockAllocationWarningSchema,
   TransferHoldBodySchema,
-} from "#shared/stock/allocation-wire.ts";
+} from "#shared/stock/allocations/wire.ts";
 import {
   picklistFilter,
   positiveIdFilter,
 } from "#shared/stock/filter-parse.ts";
-import type { StockForecast } from "#shared/stock/forecast.ts";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
+import type { StockForecast } from "#shared/stock/forecast/compute.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import {
   listingLinkChildApi,
   listingLinkListApi,
@@ -29,7 +29,7 @@ import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
 import {
   ApproveStockPlanConflictSchema,
   ApproveStockPlanResponseSchema,
-} from "#shared/stock/plan-result.ts";
+} from "#shared/stock/plan/result.ts";
 import {
   StockPoolListingRowSchema,
   StockPoolRowSchema,

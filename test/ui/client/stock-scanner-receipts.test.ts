@@ -9,6 +9,7 @@ import {
   pageHtml,
   routeFetch,
   SCAN_B2,
+  SCAN_SPK,
   submitCode,
 } from "#test/ui/client/stock-scanner-fixtures.ts";
 import {
@@ -175,5 +176,41 @@ describe("ui > client > stock-scanner move receipts", () => {
     expect(
       retryBar.querySelector<HTMLButtonElement>('[data-inspect-item="99"]'),
     ).not.toBeNull();
+  });
+
+  it("distinguishes manual hold from order reservation in inspect view", async () => {
+    dom.installDom(pageHtml("", true));
+    const mod = await import("#src/ui/client/stock-scanner.ts");
+    const reserved = (id: number, manualHold: boolean) =>
+      ITEM_INSPECT({
+        item: { ...ITEM_INSPECT().item, id, status: "reserved" },
+        manual_hold: manualHold,
+      });
+    using _fetch = stubFetch(
+      routeFetch([
+        [
+          "/warehouse/scan?q=HOLD-1",
+          () => Response.json({ ...SCAN_SPK, code: "HOLD-1", id: 22 }),
+        ],
+        [
+          "/warehouse/scan?q=RES-1",
+          () => Response.json({ ...SCAN_SPK, code: "RES-1", id: 23 }),
+        ],
+        [
+          "/warehouse/inspect?kind=stock_item&id=22",
+          () => Response.json(reserved(22, true)),
+        ],
+        [
+          "/warehouse/inspect?kind=stock_item&id=23",
+          () => Response.json(reserved(23, false)),
+        ],
+      ]),
+    );
+    mod.initStockScanner();
+    const panel = document.getElementById("stock-scanner-panel")!;
+    await submitCode("HOLD-1");
+    expect(panel.textContent).toContain("manualHold");
+    await submitCode("RES-1");
+    expect(panel.textContent).toContain("orderReserved");
   });
 });

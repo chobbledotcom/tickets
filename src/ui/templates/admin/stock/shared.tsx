@@ -17,7 +17,7 @@ import { requireValue } from "#shared/required-value.ts";
 import type {
   ReviewedOrderFacts,
   StockBookingDates,
-} from "#shared/stock/allocations.ts";
+} from "#shared/stock/allocations/rules.ts";
 import type {
   StockItemEvent,
   StockItemStatus,

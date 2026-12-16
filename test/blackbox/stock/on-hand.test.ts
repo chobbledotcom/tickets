@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { hire, today } from "#test/blackbox/stock/allocations/helpers.ts";
 import { changeItem, LIST, PATH } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { hire, today } from "#test/blackbox/stock-allocations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

@@ -365,23 +365,23 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "sms", "validation"],
   ),
   stockForecast: area(
-    () => import("#routes/admin/stock-forecast.ts"),
+    () => import("#routes/admin/stock/forecast.ts"),
     ["stock"],
   ),
   stockItems: area(
-    () => import("#routes/admin/stock-items.ts"),
+    () => import("#routes/admin/stock/items.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
-  stockLabels: area(() => import("#routes/admin/stock-labels.ts"), ["stock"]),
+  stockLabels: area(() => import("#routes/admin/stock/labels.ts"), ["stock"]),
   stockLocations: area(
-    () => import("#routes/admin/stock-locations.ts"),
+    () => import("#routes/admin/stock/locations.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
   stockPools: area(
-    () => import("#routes/admin/stock-pools.ts"),
+    () => import("#routes/admin/stock/pools.ts"),
     ["entity-pages", "stock", "validation"],
   ),
-  stockScanner: area(() => import("#routes/admin/stock-scanner.ts"), ["stock"]),
+  stockScanner: area(() => import("#routes/admin/stock/scanner.ts"), ["stock"]),
   subscriptions: area(
     () => import("#routes/admin/subscriptions.ts"),
     ["subscriptions"],

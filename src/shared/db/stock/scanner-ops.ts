@@ -11,12 +11,15 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { kitDescendantLinksQuery, kitIds } from "#db/stock/accessories.ts";
 import {
+  checkedOutMapOf,
+  SCANNER_ITEM_COLUMNS,
+} from "#db/stock/allocations/on-hand.ts";
+import {
   attributeOptionLinksQuery,
   optionIdsOf,
 } from "#db/stock/attribute-snapshot.ts";
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
 import { stockItemsInQuery } from "#db/stock/listing-links.ts";
-import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
 import { capacityReads, getLocationCapacitySnapshot } from "#db/stock/query.ts";
 import { locationSummaryQuery } from "#db/stock/revision-writes.ts";
 import {

@@ -44,7 +44,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActiveBookingAllocation,
   attendeeActiveAllocationsQuery,
-} from "#db/stock/allocation-reads.ts";
+} from "#db/stock/allocations/reads.ts";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,

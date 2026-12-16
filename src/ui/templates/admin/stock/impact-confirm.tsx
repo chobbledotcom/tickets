@@ -9,7 +9,7 @@ import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type {
   CatalogEditImpact,
   CatalogImpactEntry,
-} from "#shared/stock/catalog-impact.ts";
+} from "#shared/stock/forecast/catalog-impact.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";

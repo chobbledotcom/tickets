@@ -45,7 +45,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import {
   deleteBookingRowWithTerminalAllocations,
   holdsActiveAllocations,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
 import { type Changes, update } from "#db/write.ts";
 import { mapNotNullish, partition, requiredMapValue, unique } from "#fp";
 import {

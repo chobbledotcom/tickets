@@ -6,7 +6,7 @@ import {
   allocations,
   readForecast,
   SHEET,
-} from "#test/blackbox/stock-allocations.ts";
+} from "#test/blackbox/stock/allocations/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 export const checkPreviewHires = async (owner: App) => {

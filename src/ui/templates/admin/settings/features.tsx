@@ -1,5 +1,5 @@
 // effects: pure
-import type { WarehouseBlockingOrders } from "#db/stock/allocation-reads.ts";
+import type { WarehouseBlockingOrders } from "#db/stock/allocations/reads.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {

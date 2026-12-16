@@ -15,14 +15,14 @@ import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
-import { PATH } from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import {
   addPool,
   hire,
   linkPoolListing,
   SAT,
-} from "#test/blackbox/stock-allocations.ts";
+} from "#test/blackbox/stock/allocations/helpers.ts";
+import { PATH } from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendee,

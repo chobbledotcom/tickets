@@ -28,7 +28,7 @@ import {
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
-import { nextFixedDailyDuration } from "#shared/stock/listing-schedule.ts";
+import { nextFixedDailyDuration } from "#shared/stock/forecast/listing-schedule.ts";
 import type { Listing, ListingWithCount } from "#types";
 
 type ListingRangeState = Pick<

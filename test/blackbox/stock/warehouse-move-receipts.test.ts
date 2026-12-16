@@ -7,9 +7,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
 import { PATH } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { hire, SAT } from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv(

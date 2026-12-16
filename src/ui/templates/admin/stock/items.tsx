@@ -1,6 +1,6 @@
 /** Stock collection, item Overview, and record forms. */
 
-import type { ItemAllocationView } from "#db/stock/allocation-reads.ts";
+import type { ItemAllocationView } from "#db/stock/allocations/reads.ts";
 import type { StockItemOverview, StockMovement } from "#db/stock/item-reads.ts";
 import type { StockItem, StockItemChoices } from "#db/stock/items.ts";
 import { t } from "#i18n";

@@ -21,13 +21,14 @@ import {
   activeAllocationsWithWindowsQuery,
   itemAllocationFactsFromRows,
   itemAllocationStatusesQuery,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
+import { checkedOutQuantitiesQuery } from "#db/stock/allocations/on-hand.ts";
 import {
   savedSnapshotResultOn,
   stockSnapshotOn,
 } from "#db/stock/attribute-snapshot.ts";
-import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
-import { stockPoolChoicesQuery } from "#db/stock/catalog-reads.ts";
+import { checkCatalogImpactOn } from "#db/stock/forecast/catalog-impact.ts";
+import { stockPoolChoicesQuery } from "#db/stock/forecast/catalog-reads.ts";
 import {
   itemListingLinksQuery,
   multiUnitListingLinkQuery,
@@ -36,7 +37,6 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { checkedOutQuantitiesQuery } from "#db/stock/on-hand.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -62,8 +62,8 @@ import { deleteFrom } from "#db/write.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/forecast/catalog-impact.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   itemAllocationHold,

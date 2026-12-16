@@ -5,8 +5,8 @@
 import type {
   AttendeeStockLineView,
   BookingPickerCandidate,
-} from "#db/stock/attendee-stock-reads.ts";
-import type { StockPicker } from "#db/stock/picker.ts";
+} from "#db/stock/allocations/attendee-reads.ts";
+import type { StockPicker } from "#db/stock/allocations/picker.ts";
 import { compact, partition } from "#fp";
 import { t } from "#i18n";
 import { stockItemLabel } from "#shared/stock/format.ts";

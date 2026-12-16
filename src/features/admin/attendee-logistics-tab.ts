@@ -17,7 +17,7 @@ import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { readAttendeeActiveAllocations } from "#db/stock/allocation-reads.ts";
+import { readAttendeeActiveAllocations } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
   type AttendeeLogisticsTabData,

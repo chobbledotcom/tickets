@@ -5,20 +5,20 @@ import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
 import {
-  addBulkItem,
-  addItem,
-  itemBody,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import {
   addPool,
   allocations,
   hire,
   linkPoolListing,
   SAT,
   SUN,
-} from "#test/blackbox/stock-allocations.ts";
+} from "#test/blackbox/stock/allocations/helpers.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 

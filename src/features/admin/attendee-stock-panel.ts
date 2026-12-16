@@ -3,8 +3,8 @@
  *  never forms a cycle with the POST handler. */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { loadAttendeeStockTabData } from "#db/stock/attendee-stock-reads.ts";
-import type { StockPicker } from "#db/stock/picker.ts";
+import { loadAttendeeStockTabData } from "#db/stock/allocations/attendee-reads.ts";
+import type { StockPicker } from "#db/stock/allocations/picker.ts";
 import type { LoadedAttendee } from "#routes/admin/attendee-page-data.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { AllocateFormRetry } from "#templates/admin/stock/allocate-form.tsx";

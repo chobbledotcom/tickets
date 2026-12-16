@@ -29,7 +29,11 @@ import {
   STOCK_MEASURE_COLUMNS,
   STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
-import { allKitLinksQuery } from "#db/stock/catalog-reads.ts";
+import {
+  checkedOutMapOf,
+  checkedOutQuantitiesQuery,
+} from "#db/stock/allocations/on-hand.ts";
+import { allKitLinksQuery } from "#db/stock/forecast/catalog-reads.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import {
   type LinkOptionChoice,
@@ -37,10 +41,6 @@ import {
   locationTreeQuery,
 } from "#db/stock/link-writes.ts";
 import { listingChoicesQuery } from "#db/stock/listing-links.ts";
-import {
-  checkedOutMapOf,
-  checkedOutQuantitiesQuery,
-} from "#db/stock/on-hand.ts";
 import {
   byId,
   compact,

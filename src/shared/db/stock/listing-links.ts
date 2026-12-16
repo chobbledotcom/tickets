@@ -22,11 +22,11 @@ import {
   tables,
 } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
-import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
+import { checkCatalogImpactOn } from "#db/stock/forecast/catalog-impact.ts";
 import {
   idNameChoicesQuery,
   STOCK_SUPPLY_COLUMNS,
-} from "#db/stock/catalog-reads.ts";
+} from "#db/stock/forecast/catalog-reads.ts";
 import {
   commitLinkWrite,
   LINK_ACTIVITY_NAMES,
@@ -45,7 +45,7 @@ import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type {
   CatalogEditChange,
   CatalogImpactRefusal,
-} from "#shared/stock/catalog-impact.ts";
+} from "#shared/stock/forecast/catalog-impact.ts";
 
 /** The id and the name of each listing, for a list of choices. */
 export const listingChoicesQuery = idNameChoicesQuery(from(tables.listings));

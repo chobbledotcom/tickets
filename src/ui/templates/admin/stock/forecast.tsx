@@ -1,7 +1,7 @@
 // effects: pure
 /** Future-day stock forecast page (`/admin/stock/forecast`). */
 
-import type { ForecastPlanMeta } from "#db/stock/forecast.ts";
+import type { ForecastPlanMeta } from "#db/stock/forecast/reads.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -11,10 +11,10 @@ import type {
   ForecastDay,
   ForecastResourceRow,
   StockForecast,
-} from "#shared/stock/forecast.ts";
-import { upcomingWeekendRange } from "#shared/stock/forecast-wire.ts";
+} from "#shared/stock/forecast/compute.ts";
+import { upcomingWeekendRange } from "#shared/stock/forecast/wire.ts";
 import { stockItemLabel } from "#shared/stock/format.ts";
-import type { PlanChangeDiff } from "#shared/stock/plan-result.ts";
+import type { PlanChangeDiff } from "#shared/stock/plan/result.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

@@ -16,7 +16,7 @@ import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import {
   attendeeActiveAllocationsStatement,
   stockGuardMessage,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
 import { liveBookingOfAttendees } from "#db/subscriptions.ts";
 import { t } from "#i18n";
 import {

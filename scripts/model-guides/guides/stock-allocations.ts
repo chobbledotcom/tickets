@@ -1,9 +1,9 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const producer = "scripts/verify-models/stock-allocations.ts";
-const allocationsDb = "src/shared/db/stock/allocations.ts";
-const transitionsDb = "src/shared/db/stock/allocation-transitions.ts";
+const producer = "scripts/verify-models/stock/allocations.ts";
+const allocationsDb = "src/shared/db/stock/allocations/writes.ts";
+const transitionsDb = "src/shared/db/stock/allocations/transitions.ts";
 const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
@@ -60,11 +60,11 @@ export const stockAllocations: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-allocations-observed.ts",
+          path: "scripts/verify-models/stock/allocations-observed.ts",
           symbol: "observeAllocations",
         },
         {
-          path: "scripts/verify-models/stock-allocations-moves.ts",
+          path: "scripts/verify-models/stock/allocations-moves.ts",
           symbol: "sendObservedMove",
         },
       ],
@@ -100,15 +100,15 @@ export const stockAllocations: ModelGuide = {
         { path: allocationsDb, symbol: "allocateStockToBooking" },
         { path: allocationsDb, symbol: "commitReviewedStockAssignment" },
         {
-          path: "src/shared/stock/allocation-checks.ts",
+          path: "src/shared/stock/allocations/checks.ts",
           symbol: "checkNewAllocationForItem",
         },
         {
-          path: "src/shared/stock/allocation-checks.ts",
+          path: "src/shared/stock/allocations/checks.ts",
           symbol: "checkTransferHoldForItem",
         },
         {
-          path: "src/shared/stock/custody-calendar.ts",
+          path: "src/shared/stock/allocations/custody-calendar.ts",
           symbol: "findAllocationCapacityConflict",
         },
       ],
@@ -197,7 +197,7 @@ export const stockAllocations: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-link-model.ts",
+          path: "scripts/verify-models/stock/link-model.ts",
           symbol: "patchedTrailModel",
         },
       ],

@@ -10,6 +10,7 @@ import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
 import { parentChain } from "#shared/graph.ts";
 import { defineWordTable, labelWords } from "#shared/scanner-words.ts";
 import { type KitEdge, kitDescendantIds } from "#shared/stock/accessories.ts";
+import { addsLocationOverload } from "#shared/stock/allocations/return-overload.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -30,7 +31,6 @@ import {
   type SkippedAccessoryReason,
   SkippedAccessoryReasonSchema,
 } from "#shared/stock/primitives.ts";
-import { addsLocationOverload } from "#shared/stock/return-overload.ts";
 import type {
   AuditItemSummary,
   StockLocationOverload,

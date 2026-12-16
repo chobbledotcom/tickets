@@ -22,8 +22,12 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
-import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
-import { allKitLinksQuery } from "#db/stock/catalog-reads.ts";
+import {
+  checkedOutMapOf,
+  checkedOutQuantitiesQuery,
+} from "#db/stock/allocations/on-hand.ts";
+import { checkCatalogImpactOn } from "#db/stock/forecast/catalog-impact.ts";
+import { allKitLinksQuery } from "#db/stock/forecast/catalog-reads.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
@@ -36,10 +40,6 @@ import {
   type StockMemberSummary,
   stockMemberResolver,
 } from "#db/stock/link-writes.ts";
-import {
-  checkedOutMapOf,
-  checkedOutQuantitiesQuery,
-} from "#db/stock/on-hand.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
 import type { Result } from "#shared/result.ts";
@@ -51,7 +51,7 @@ import {
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
-import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/forecast/catalog-impact.ts";
 import {
   type KitRollup,
   kitQuantitiesExceedLimit,

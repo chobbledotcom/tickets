@@ -18,11 +18,11 @@ import {
 import { recordsOf } from "#db/record-table.ts";
 import { from, fromWhereEqual } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { checkedOutMapOf } from "#db/stock/allocations/on-hand.ts";
 import {
   readStockSnapshots,
   savedSnapshotResultOn,
 } from "#db/stock/attribute-snapshot.ts";
-import { checkedOutMapOf } from "#db/stock/on-hand.ts";
 import { capacityItemReads, getLocationCapacityMap } from "#db/stock/query.ts";
 import {
   clearStockRecordLinks,

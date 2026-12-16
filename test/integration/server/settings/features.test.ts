@@ -22,7 +22,7 @@ import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import {
   addPool,
@@ -30,7 +30,7 @@ import {
   linkPoolListing,
   SAT,
   SUN,
-} from "#test/blackbox/stock-allocations.ts";
+} from "#test/blackbox/stock/allocations/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";

@@ -12,7 +12,7 @@
 
 import { insertIfNewStatements } from "#accounting/rows.ts";
 import { loadExistingLines } from "#db/attendees/atomic-update.ts";
-import { stockGuardMessage } from "#db/stock/allocation-guards.ts";
+import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API } from "#routes/auth.ts";

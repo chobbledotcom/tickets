@@ -25,7 +25,7 @@ import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
 import {
   listingActiveAllocationsProbe,
   stockGuardMessage,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
 import { t } from "#i18n";
 import type { AuthSession } from "#routes/auth.ts";
 import { getBookableStartDates } from "#shared/dates.ts";

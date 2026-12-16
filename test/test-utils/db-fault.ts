@@ -213,3 +213,21 @@ export const withStockItemBackInUse = <T>(body: () => Promise<T>): Promise<T> =>
     "test_stock_item_back_in_use",
     body,
   );
+
+/** A concurrent quantity drift lands right after an attendee's PII write starts,
+ * so the guarded line update sees a stale row and aborts the whole edit batch. */
+export const withConcurrentAttendeeLineDrift = <T>(
+  attendeeId: number,
+  body: () => Promise<T>,
+): Promise<T> =>
+  withDbFault(
+    sql`CREATE TRIGGER test_concurrent_attendee_line_drift
+      AFTER UPDATE ON attendees
+      WHEN NEW.id = ${sqlLiteral(attendeeId)}
+      BEGIN
+        UPDATE listing_attendees SET quantity = quantity + 1
+          WHERE attendee_id = NEW.id;
+      END`,
+    "test_concurrent_attendee_line_drift",
+    body,
+  );

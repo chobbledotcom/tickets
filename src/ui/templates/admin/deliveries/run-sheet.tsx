@@ -11,7 +11,7 @@
  * HTML, so a template never builds a form itself.
  */
 
-import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
@@ -19,7 +19,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
-import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
+import { formatRunSheetStockSkus } from "#shared/stock/allocations/rules.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,

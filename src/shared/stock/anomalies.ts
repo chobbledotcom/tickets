@@ -14,11 +14,11 @@ import type {
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
 import type { KitEdge } from "#shared/stock/accessories.ts";
+import { peakOverlappingQuantity } from "#shared/stock/allocations/custody-calendar.ts";
 import {
   type AllocationDateRow,
   groupAllocationsByItem,
-} from "#shared/stock/allocations.ts";
-import { peakOverlappingQuantity } from "#shared/stock/custody-calendar.ts";
+} from "#shared/stock/allocations/rules.ts";
 import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
 import {
   STOCK_LOCATION_RANK,

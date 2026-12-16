@@ -24,7 +24,7 @@ import {
   StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
-import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import {
   listingLinkChildApi,
   listingLinkListApi,
@@ -40,7 +40,7 @@ import {
   ApproveStockPlanBodySchema,
   ApproveStockPlanConflictSchema,
   ApproveStockPlanResponseSchema,
-} from "#shared/stock/plan-result.ts";
+} from "#shared/stock/plan/result.ts";
 import {
   PositiveWholeNumber,
   StockScanTokenSchema,

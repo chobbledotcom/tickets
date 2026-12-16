@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const producer = "scripts/verify-models/stock-kit-links.ts";
+const producer = "scripts/verify-models/stock/kit-links.ts";
 const accessories = "src/shared/db/stock/accessories.ts";
 const items = "src/shared/db/stock/items.ts";
 
@@ -44,7 +44,7 @@ export const stockKitLinks: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-kit-observed.ts",
+          path: "scripts/verify-models/stock/kit-observed.ts",
           symbol: "observeKitLinks",
         },
       ],
@@ -121,7 +121,7 @@ export const stockKitLinks: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-link-model.ts",
+          path: "scripts/verify-models/stock/link-model.ts",
           symbol: "linkTrailModel",
         },
       ],

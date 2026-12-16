@@ -13,12 +13,12 @@ import {
   kitMembersOf,
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
-import { itemAllocationStatusesQuery } from "#db/stock/allocation-guards.ts";
+import { itemAllocationStatusesQuery } from "#db/stock/allocations/guards.ts";
 import {
   decryptAttendeeRows,
   type ItemAllocationView,
   itemAllocationsQuery,
-} from "#db/stock/allocation-reads.ts";
+} from "#db/stock/allocations/reads.ts";
 import {
   itemListingLinks,
   type StockItemListingMember,
@@ -32,7 +32,7 @@ import { listingChoicesQuery } from "#db/stock/listing-links.ts";
 import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
-import { manualReservationOf } from "#shared/stock/allocations.ts";
+import { manualReservationOf } from "#shared/stock/allocations/rules.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
   allowedItemEventsWithAllocations,

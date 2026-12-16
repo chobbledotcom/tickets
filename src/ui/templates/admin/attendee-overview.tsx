@@ -2,7 +2,7 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
-import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";

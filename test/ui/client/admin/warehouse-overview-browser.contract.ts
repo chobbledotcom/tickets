@@ -1,8 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/warehouse-fixtures.ts";
+import {
+  addPool,
+  POOLS_LIST,
+} from "#test/blackbox/stock/allocations/helpers.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
-import { addPool, POOLS_LIST } from "#test/blackbox/stock-allocations.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {

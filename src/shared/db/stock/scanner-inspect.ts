@@ -19,21 +19,24 @@ import {
   itemKitReads,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
-import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
+import { itemActiveAllocationRowsQuery } from "#db/stock/allocations/guards.ts";
+import {
+  checkedOutMapOf,
+  SCANNER_ITEM_COLUMNS,
+} from "#db/stock/allocations/on-hand.ts";
 import {
   attributeOptionLinksQuery,
   optionIdsOf,
 } from "#db/stock/attribute-snapshot.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { withPathParts } from "#db/stock/locations.ts";
-import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import {
   checkedOutQuantityOf,
   manualReservationOf,
-} from "#shared/stock/allocations.ts";
+} from "#shared/stock/allocations/rules.ts";
 import {
   type LocationCapacity,
   locationCapacities,

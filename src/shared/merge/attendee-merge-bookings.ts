@@ -10,7 +10,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   deleteBookingRowWithTerminalAllocations,
   repointMergedAllocations,
-} from "#db/stock/allocation-guards.ts";
+} from "#db/stock/allocations/guards.ts";
 import { insertInto } from "#db/write.ts";
 import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
 import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";

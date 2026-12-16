@@ -32,7 +32,7 @@ import {
   addPool,
   allocations,
   bookingLine,
-} from "#test/blackbox/stock-allocations.ts";
+} from "#test/blackbox/stock/allocations/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Resource names in `ADMIN_API_RESOURCES` that serve single-record GET. */

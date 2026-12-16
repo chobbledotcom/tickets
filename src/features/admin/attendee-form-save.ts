@@ -17,7 +17,7 @@ import {
 } from "#db/logistics.ts";
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
-import { stockGuardMessage } from "#db/stock/allocation-guards.ts";
+import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { t } from "#i18n";
 import {
   type AttendeeEditFailure,

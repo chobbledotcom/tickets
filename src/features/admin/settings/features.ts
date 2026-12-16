@@ -4,7 +4,7 @@ import {
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { loadWarehouseBlockingOrders } from "#db/stock/allocation-reads.ts";
+import { loadWarehouseBlockingOrders } from "#db/stock/allocations/reads.ts";
 import { t } from "#i18n";
 import { pageGuardFor, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";

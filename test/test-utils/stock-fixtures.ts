@@ -2,16 +2,16 @@ import type {
   ActiveAllocationInterval,
   AllocationCoreFields,
   BookingWindow,
-} from "#shared/stock/allocations.ts";
+} from "#shared/stock/allocations/rules.ts";
 import type {
   StockCapacityLocation,
   StockKitLink,
   StockMeasureItem,
 } from "#shared/stock/calculators.ts";
-import type { DemandItem } from "#shared/stock/demand.ts";
-import type { computeStockForecast } from "#shared/stock/forecast.ts";
+import type { computeStockForecast } from "#shared/stock/forecast/compute.ts";
+import type { DemandItem } from "#shared/stock/forecast/demand.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
-import type { PlanBooking } from "#shared/stock/plan-result.ts";
+import type { PlanBooking } from "#shared/stock/plan/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 export type StockForecastBooking = Parameters<

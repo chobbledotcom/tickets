@@ -14,7 +14,7 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import {
   type AttendeeFormLine,

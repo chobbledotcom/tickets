@@ -3,8 +3,8 @@
 
 import { compact } from "#fp";
 import { t } from "#i18n";
+import type { ReturnLocationOverload } from "#shared/stock/allocations/return-overload.ts";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
-import type { ReturnLocationOverload } from "#shared/stock/return-overload.ts";
 
 const overloadDetailsOf = (overload: ReturnLocationOverload): string => {
   const { volumeCm3, weightG } = overload.capacity;

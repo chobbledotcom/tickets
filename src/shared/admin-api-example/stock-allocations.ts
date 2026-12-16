@@ -7,8 +7,8 @@ import {
   stockPoolApi,
 } from "#shared/admin-api-stock-allocations.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
-import type { StockAllocationRowSchema } from "#shared/stock/allocation-wire.ts";
-import type { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
+import type { StockAllocationRowSchema } from "#shared/stock/allocations/wire.ts";
+import type { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import type {
   StockPoolListingRowSchema,
   StockPoolRowSchema,
