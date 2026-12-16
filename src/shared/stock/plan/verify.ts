@@ -217,14 +217,15 @@ export const creditAndExpandBooking = (
 ) => {
   const { direct, pools } = bookingExplicitNeeds(input.catalog, input.booking);
   const fixedByItem = usableQuantityByItem(input.fixedRows, input.itemsById);
-  const { implied, poolCredited, poolMemberRoots } = poolKitCredits({
-    directNeeds: direct,
-    fixedByItem,
-    itemsById: input.itemsById,
-    pickByItem: input.pickByItem,
-    pools,
-    requiredFor: input.requiredFor,
-  });
+  const { fixedPoolRoots, implied, poolCredited, poolMemberRoots } =
+    poolKitCredits({
+      directNeeds: direct,
+      fixedByItem,
+      itemsById: input.itemsById,
+      pickByItem: input.pickByItem,
+      pools,
+      requiredFor: input.requiredFor,
+    });
   return {
     direct,
     directCredited: input.pickByItem
@@ -232,6 +233,7 @@ export const creditAndExpandBooking = (
       : fixedByItem,
     exact: exactTotals(direct, poolMemberRoots, implied),
     fixedByItem,
+    fixedPoolRoots,
     poolCredited,
     poolMemberRoots,
     pools,

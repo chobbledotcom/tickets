@@ -121,14 +121,20 @@ const listingDatesCell = listingCell((listing) => (
   </span>
 ));
 
-const listingQuantityCell = listingCell((listing, line, _data, index) => {
-  const paymentLocked = isPaymentLockedLine(line);
-  const review = reviewForDisplay(
+const displayReview = (line: AttendeeFormLine) =>
+  reviewForDisplay(
     line.reviewed ?? null,
     line.existingBooking === null
       ? null
       : bookingSnapshot(line.existingBooking),
   );
+
+const isVisibleByDefault = (line: AttendeeFormLine): boolean =>
+  isRetainedLine(line) || Boolean(line.existingBooking) || Boolean(line.error);
+
+const listingQuantityCell = listingCell((listing, line, _data, index) => {
+  const paymentLocked = isPaymentLockedLine(line);
+  const review = displayReview(line);
   return (
     <>
       <input
@@ -186,24 +192,24 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
 const listingNoticesCell = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
-): JSX.Element => (
-  <>
-    {line.existingBooking?.start_at ? (
-      <div class="muted small">
-        {formatDateRangeLabel(
-          line.existingBooking.start_at,
-          line.existingBooking.end_at,
-        )}
-      </div>
-    ) : null}
-    {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
-    {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
-      <div class="warning small" role="alert">
-        {warning}
-      </div>
-    ))}
-  </>
-);
+): JSX.Element => {
+  const reviewed = displayReview(line);
+  return (
+    <>
+      {reviewed?.startAt ? (
+        <div class="muted small">
+          {formatDateRangeLabel(reviewed.startAt, reviewed.endAt)}
+        </div>
+      ) : null}
+      {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
+      {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
+        <div class="warning small" role="alert">
+          {warning}
+        </div>
+      ))}
+    </>
+  );
+};
 
 /** The usual per-unit price of a row: its package path's, or the listing's. */
 const usualPrice = (line: AttendeeFormLine): number =>
@@ -267,10 +273,7 @@ const editorRowAttrs = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
 ) => ({
-  class: lineRowClass(
-    line,
-    isRetainedLine(line) || Boolean(line.existingBooking),
-  ),
+  class: lineRowClass(line, isVisibleByDefault(line)),
   ...(data.mode === "create"
     ? {
         "data-listing-id": String(line.listingId),
@@ -296,11 +299,9 @@ const RunningTotal = ({ data }: AttendeeFormProps): JSX.Element | null =>
 
 /** The fixed listing editor with one quantity box per booking path. */
 export const ListingEditor = ({ data }: AttendeeFormProps): JSX.Element => {
-  const hasBookedLines = data.parsed.lines.some(
-    (line) => isRetainedLine(line) || Boolean(line.existingBooking),
-  );
+  const hasBookedLines = data.parsed.lines.some(isVisibleByDefault);
   const hasPackagePathLines = data.parsed.lines.some(
-    (line) => !line.existingBooking && line.packageGroupId > 0,
+    (line) => !isVisibleByDefault(line) && line.packageGroupId > 0,
   );
   return (
     <div

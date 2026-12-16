@@ -71,7 +71,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.approveForecast,
-      "Approve one complete suggestion. Send the booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks all orders and stock together. It returns 201 on approval or 200 on replay. A 409 response reports invalid_plan for an incomplete or excess request, or plan_changed with differences if the facts changed.",
+      "Approve one complete suggestion. Send the booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks all orders and stock together. It returns 201 on approval or 200 on matching replay. A 409 response reports invalid_plan for an incomplete or excess request, idempotency_conflict for a mismatched replay, or plan_changed with differences if the facts changed. Returns 403 warehouse_disabled when Warehouse is off.",
       APPROVE_PLAN_RESPONSE_EXAMPLE,
       APPROVE_PLAN_BODY_EXAMPLE,
     ),

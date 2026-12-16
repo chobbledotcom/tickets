@@ -172,6 +172,7 @@ Given(
     expect(linePlacesOnPage(browser, listing)).toBe("2");
     await browser.sendSelectedForm(second, { name: "   " });
     expect(browser.containsText(t("error.name_required"))).toBe(true);
+    expect(linePlacesOnPage(browser, listing)).toBe("1");
   },
 );
 

@@ -37,6 +37,10 @@ describeWithBrowser("interrupted warehouse work", { db: true }, (contract) => {
       // single-assignment-ignore: Playwright types in a form field.
       await other.getByLabel(quantity).fill("2");
       await other.getByRole("button", save).click();
+      await other
+        .getByText(t("attendee_form.saved_updated", { value: "Sam" }))
+        .first()
+        .waitFor();
       await other.goto(edit);
       expect(await other.getByLabel(quantity).inputValue()).toBe("2");
       const name = old.locator("input#name");
@@ -48,6 +52,10 @@ describeWithBrowser("interrupted warehouse work", { db: true }, (contract) => {
       // single-assignment-ignore: Playwright types in a form field.
       await name.fill("Samantha");
       await old.getByRole("button", save).click();
+      await old
+        .getByText(t("attendee_form.saved_updated", { value: "Samantha" }))
+        .first()
+        .waitFor();
       await old.goto(edit);
       expect(await name.inputValue()).toBe("Samantha");
       expect(await old.getByLabel(quantity).inputValue()).toBe("2");
@@ -86,6 +94,10 @@ describeWithBrowser("interrupted warehouse work", { db: true }, (contract) => {
       await label(path).waitFor();
       expect(await room.list()).toEqual([checkedOut]);
       await action.click();
+      await page
+        .getByText(t("stock.allocation.success.return"))
+        .first()
+        .waitFor();
       expect((await room.current(unit)).status).toBe("available");
     });
   });
@@ -114,11 +126,10 @@ describeWithBrowser("interrupted warehouse work", { db: true }, (contract) => {
       await group
         .getByRole("button", { name: t("stock.plan.approve_action") })
         .click();
-      const message = page
-        .getByText(/This plan was approved earlier.*Cancelled \(1\)/)
-        .first();
-      await message.waitFor();
-      expect(await message.innerText()).toContain("No new stock was reserved.");
+      const replayMessage = t("stock.plan.replay", {
+        counts: `${t("stock.allocation_status.cancelled")} (1)`,
+      });
+      await page.getByText(replayMessage).first().waitFor();
       expect(
         await page.getByText(t("stock.plan.success.approved")).count(),
       ).toBe(0);

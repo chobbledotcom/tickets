@@ -9,10 +9,12 @@ import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import {
   type BookingRowPin,
   bookingRowAbortGuard,
+  bookingSlotVacantGuard,
   inBookingSnapshot,
   matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
 import {
+  type BookingSlotColumns,
   bookingSlotKey,
   hasDuplicateBookingSlot,
   slotOfRow,
@@ -100,6 +102,12 @@ export type ExistingLine = {
   key: string;
   booking: StoredBooking;
 };
+
+/** Index pre-fetched booking lines by their slot key. */
+export const existingByKeyMap = (
+  existing: readonly ExistingLine[],
+): Map<string, StoredBooking> =>
+  new Map(existing.map(({ booking, key }) => [key, booking]));
 
 /** The distinct listing ids an attendee's existing lines book, in line order. */
 export const existingListingIds = (
@@ -283,6 +291,43 @@ const removedRowGuard = (
 
 const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
+const destinationSlot = (
+  edit: PlannedLine,
+): { excludeRowId?: number; slot: BookingSlotColumns } | null => {
+  if (!edit.change) {
+    const { startAt } = dateToStartEnd(edit.line.date, edit.line.durationDays);
+    return {
+      slot: {
+        listing_id: edit.line.listingId,
+        package_group_id: edit.line.packageGroupId ?? 0,
+        parent_listing_id: 0,
+        start_at: startAt,
+      },
+    };
+  }
+  if (edit.change.booking.start_at === edit.change.range.startAt) return null;
+  return {
+    excludeRowId: edit.change.booking.id,
+    slot: {
+      ...edit.change.booking,
+      start_at: edit.change.range.startAt,
+    },
+  };
+};
+
+const writeEditStatements = (
+  attendeeId: number,
+  edit: PlannedLine,
+): SqlStatement[] => {
+  if (edit.change?.unchanged) return [];
+  const target = destinationSlot(edit);
+  const slotGuard =
+    target === null
+      ? []
+      : [bookingSlotVacantGuard(attendeeId, target.slot, target.excludeRowId)];
+  return [...slotGuard, writeLine(attendeeId, edit), CAPACITY_GUARD];
+};
+
 /** Move existing rows before new lines take their slots. Every removed,
  *  changed, or added row must affect a row or abort the batch. */
 const editStatements = (
@@ -290,27 +335,21 @@ const editStatements = (
   removed: readonly StoredBooking[],
   { lines, stock }: EditPlan,
   answers: RemovedLineAnswers,
-): SqlStatement[] => {
-  const statements = [
-    ...stock.map((booking) =>
-      bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
+): SqlStatement[] => [
+  ...stock.map((booking) =>
+    bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
+  ),
+  ...removed.flatMap((booking) => [
+    removedRowGuard(attendeeId, booking, answers),
+    ...deleteBookingRowWithTerminalAllocations(
+      inBookingSnapshot(attendeeId, booking),
     ),
-    ...removed.flatMap((booking) => [
-      removedRowGuard(attendeeId, booking, answers),
-      ...deleteBookingRowWithTerminalAllocations(
-        inBookingSnapshot(attendeeId, booking),
-      ),
-      CAPACITY_GUARD,
-    ]),
-  ];
-  for (const group of existingAndNewLines(lines)) {
-    for (const edit of group) {
-      if (edit.change?.unchanged) continue;
-      statements.push(writeLine(attendeeId, edit), CAPACITY_GUARD);
-    }
-  }
-  return statements;
-};
+    CAPACITY_GUARD,
+  ]),
+  ...existingAndNewLines(lines).flatMap((group) =>
+    group.flatMap((edit) => writeEditStatements(attendeeId, edit)),
+  ),
+];
 
 export const buildAttendeeEditBatch = (
   attendeeId: number,
@@ -416,7 +455,7 @@ export const applyAttendeeAtomicEdit = async (
   if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
 
   const existing = existingLines ?? (await loadExistingLines(attendeeId));
-  const existingByKey = new Map(existing.map((e) => [e.key, e.booking]));
+  const existingByKey = existingByKeyMap(existing);
   if (desired.some((line) => line.exists && !existingByKey.has(line.key))) {
     return refused("booking_changed");
   }

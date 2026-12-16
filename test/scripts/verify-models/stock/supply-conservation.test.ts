@@ -151,29 +151,41 @@ describe("stock supply conservation checker data", () => {
   it("observes the approval batch for both orders and refuses incomplete or surplus plans", async () => {
     const approvals = (text: string) => records(text, "ApprovalFacts");
     const clean = approvals(await data());
-    const outcomes = clean.map(({ accepted, firstUnits, secondUnits }) => [
-      accepted,
-      firstUnits,
-      secondUnits,
-    ]);
+    const outcomes = clean.map(
+      ({ accepted, firstUnits, outcome, secondUnits }) => [
+        accepted,
+        outcome,
+        firstUnits,
+        secondUnits,
+      ],
+    );
     expect(outcomes).toEqual([
-      [true, 1, 1],
-      [false, 0, 0],
-      [false, 0, 0],
-      [false, 0, 0],
-      [false, 0, 0],
+      [true, "accepted", 1, 1],
+      [false, "invalid_plan", 0, 0],
+      [false, "plan_changed", 0, 0],
+      [false, "invalid_plan", 0, 0],
+      [false, "invalid_plan", 0, 0],
     ]);
-    const [partial, surplus] = controls.slice(-2);
+    const [partial, surplus, wrongRefusal] = controls.slice(-3);
     expect(approvals(await partial!.data())).toEqual(
-      clean.with(1, { ...clean[1]!, accepted: true, firstUnits: 1 }),
+      clean.with(1, {
+        ...clean[1]!,
+        accepted: true,
+        firstUnits: 1,
+        outcome: "accepted",
+      }),
     );
     expect(approvals(await surplus!.data())).toEqual(
       clean.with(4, {
         ...clean[4]!,
         accepted: true,
         firstUnits: 2,
+        outcome: "accepted",
         secondUnits: 1,
       }),
+    );
+    expect(approvals(await wrongRefusal!.data())).toEqual(
+      clean.with(2, { ...clean[2]!, outcome: "invalid_plan" }),
     );
   });
 
@@ -210,7 +222,7 @@ describe("stock supply conservation checker data", () => {
         },
       ],
     ];
-    expect(controls).toHaveLength(expectedPatches.length + 2);
+    expect(controls).toHaveLength(expectedPatches.length + 3);
     for (const [
       controlIndex,
       [factIndex, patch],

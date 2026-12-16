@@ -2,24 +2,25 @@
 \* Physical warehouse stock cannot be counted twice across a pool and its
 \* individual items, forecast shortages must agree with the allocation engine,
 \* cross-order kit plans and proven shortages must agree with independent
-\* small-domain enumeration, the Attendee Stock tab must agree with the forecast
-\* on single-order kits and refunds, location capacity must subtract physically
-\* checked-out bulk stock, and undated active alerts must stay counted.
+\* small-domain enumeration, pure plan approval must reserve the whole group or
+\* return the exact refusal code (`plan_changed` vs `invalid_plan`), the
+\* Attendee Stock tab must agree with the forecast on single-order kits and
+\* refunds, location capacity must subtract physically checked-out bulk stock,
+\* and undated active alerts must stay counted.
 EXTENDS Apalache, Integers, StockSupplyConservationData
 
-\* scripts/verify-models/stock/supply-conservation.ts produces SupplyFacts by
-\* running computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
-\* checkNewAllocationForItem, locationCapacities, and an independent small-domain
-\* enumerator across eighteen scenarios: shared pool/direct demand, held direct
-\* item, saturated pool, maintenance member, bulk physical checkout vs future
-\* reservation, undated out-of-service alert, refunded booking parity, kit
-\* accessory parity, adjacent-day early and overdue custody with an independent
-\* site today, and competing two-kit orders sharing a scarce accessory (suggested,
-\* proven short, backtracking, incompatible, and budget-limited not_verified).
-\* Observed: pure production outputs for each scenario.
+\* scripts/verify-models/stock/supply-conservation.ts produces SupplyFacts
+\* (from supply-observe.ts) and ApprovalFacts (from approval.ts) by running
+\* computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
+\* checkNewAllocationForItem, locationCapacities, decidePlanApproval, and an
+\* independent small-domain enumerator across eighteen supply scenarios and
+\* five group-approval cases (valid reordered plan, omitted target order,
+\* truncated review returning plan_changed, missing pick, and surplus pick).
+\* Observed: pure production outputs for each scenario and approval request.
 \* Assumed: each scenario represents one consistent snapshot on the observed day.
-\* The model covers two pooled unit items, scarce shared bulk accessories, and
-\* adjacent days with independent today. It does not check SQL locking or HTTP.
+\* The model covers two pooled unit items, scarce shared bulk accessories,
+\* adjacent days with independent today, and pure approval scope decisions. It
+\* does not check SQL locking, SQL approval commits, or HTTP.
 VARIABLES
   \* Index of the scenario fact currently verified by the abstract walk.
   \* @type: Int;
@@ -89,13 +90,23 @@ PlanMatchesEnumeration(f) ==
 \* They share a date and a pool. The first order is always in the request.
 \* The second must appear in both the review and the target list.
 \* Picks count requested units. Units count the batch that decidePlanApproval
-\* permits, not SQL writes. A refusal must leave both orders alone.
+\* permits, not SQL writes. A truncated review must return plan_changed, while
+\* incomplete targets or missing/surplus picks must return invalid_plan.
+\* @type: ($approvalFactsFact) => Str;
+ExpectedApprovalOutcome(f) ==
+  IF f.reviewSecond /\ f.targetSecond /\ f.firstPicks = 1 /\ f.secondPicks = 1
+  THEN "accepted"
+  ELSE IF ~f.reviewSecond /\ ~f.targetSecond /\ f.firstPicks = 1 /\ f.secondPicks = 0
+  THEN "plan_changed"
+  ELSE "invalid_plan"
+
 \* @type: ($approvalFactsFact) => Bool;
 CompleteApproval(f) ==
-  /\ (f.accepted <=> (f.reviewSecond /\ f.targetSecond /\
-                      f.firstPicks = 1 /\ f.secondPicks = 1))
-  /\ f.firstUnits = (IF f.accepted THEN 1 ELSE 0)
-  /\ f.secondUnits = (IF f.accepted THEN 1 ELSE 0)
+  LET want == ExpectedApprovalOutcome(f)
+  IN /\ f.outcome = want
+     /\ (f.accepted <=> want = "accepted")
+     /\ f.firstUnits = (IF f.accepted THEN 1 ELSE 0)
+     /\ f.secondUnits = (IF f.accepted THEN 1 ELSE 0)
 
 \* Physical on-hand bulk occupancy subtracts checked-out units only.
 \* @type: ($supplyFactsFact) => Bool;

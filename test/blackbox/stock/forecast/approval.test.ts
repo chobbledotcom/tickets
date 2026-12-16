@@ -91,6 +91,9 @@ describeWithEnv("blackbox > approval of pooled stock", { db: true }, () => {
     expect(wireAnswer(blocked, ApproveStockPlanConflictSchema, 409).code).toBe(
       "invalid_plan",
     );
+    expect(
+      (await room.api.post(approve, { ...body, extra_field: true })).status,
+    ).toBe(400);
     expect(await room.list()).toEqual([]);
     expect((await room.api.post(approve, body)).status).toBe(201);
     expect(await room.list()).toHaveLength(1);
@@ -117,5 +120,44 @@ describeWithEnv("blackbox > approval of pooled stock", { db: true }, () => {
     };
     const one = await measure(SAT, 1);
     expect(await measure(SUN, 20)).toBe(one);
+  });
+
+  it("discovers competitors from the reviewed seed even when booking_ids arrive reordered after a split", async () => {
+    using _clock = new FakeTime("2026-12-17T10:00:00Z");
+    const { room, pool_id } = await setup();
+    await room.unit("L-1", { pool_id });
+    await room.unit("L-2", { pool_id });
+    const first = await room.book("First", SAT);
+    const second = await room.book("Second", SAT);
+    const body = await proposal(room, SAT);
+    // Move second away to another date and add a new competitor on SAT.
+    const editSecond = await room.app.get(`${second.path}/edit`);
+    expect(
+      (
+        await room.app.submitPage(editSecond, second.path, {
+          startDate: "2026-12-23",
+        })
+      ).status,
+    ).toBe(302);
+    const newcomer = await room.book("Newcomer", SAT);
+    // Send booking_ids reversed (second first) while review.bookings keeps first at [0].
+    const conflict = wireAnswer(
+      await room.api.post(approve, {
+        ...body,
+        booking_ids: [second.listingAttendeeId, first.listingAttendeeId],
+      }),
+      ApproveStockPlanConflictSchema,
+      409,
+    );
+    expect(conflict.code).toBe("plan_changed");
+    if (conflict.code === "plan_changed") {
+      expect(
+        conflict.diffs.some(
+          (d) =>
+            d.kind === "booking_changed" &&
+            d.detail.startsWith(`#${newcomer.listingAttendeeId} `),
+        ),
+      ).toBe(true);
+    }
   });
 });

@@ -1,6 +1,5 @@
 import { commitReviewedStockAssignment } from "#db/stock/allocations/writes.ts";
 import { bookDailySlot } from "#scripts/verify-models/stock/booking-setup.ts";
-import { keyedWriteOutcome } from "#scripts/verify-models/stock/fixtures.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type StockCommandReceipt,
@@ -68,24 +67,23 @@ export const sendReviewed = async (
     quantity: 1,
     stockItemId,
   };
-  if (request.kind === "transfer_hold") {
-    return keyedWriteOutcome(
-      await commitReviewedStockAssignment({
-        ...common,
-        idempotencyKey: request.keyed ? TRANSFER_KEY : crypto.randomUUID(),
-        includeKit: request.includeKit,
-        kind: request.kind,
-        revision: request.revision,
-      }),
-    );
-  }
-  const result = await commitReviewedStockAssignment({
-    ...common,
-    idempotencyKey: REVIEWED_KEY,
-    includeKit: false,
-    kind: request.kind,
-    status: "reserved",
-  });
+  const result = await commitReviewedStockAssignment(
+    request.kind === "transfer_hold"
+      ? {
+          ...common,
+          idempotencyKey: request.keyed ? TRANSFER_KEY : crypto.randomUUID(),
+          includeKit: request.includeKit,
+          kind: request.kind,
+          revision: request.revision,
+        }
+      : {
+          ...common,
+          idempotencyKey: REVIEWED_KEY,
+          includeKit: false,
+          kind: request.kind,
+          status: "reserved",
+        },
+  );
   if (!result.ok) return errorResult(result.error.code);
   return reportedOutcome({ kind: request.kind, result: result.value });
 };

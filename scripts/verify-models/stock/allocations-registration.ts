@@ -4,6 +4,7 @@ import { trailModelFrom } from "#scripts/verify-models/spec.ts";
 const model = {
   context: [
     "verification/ModelRules.tla",
+    "scripts/verify-models/stock/allocations-fixture.ts",
     "scripts/verify-models/stock/allocations-moves.ts",
     "scripts/verify-models/stock/allocations-observed.ts",
     "scripts/verify-models/stock/allocations-review.ts",
@@ -15,8 +16,11 @@ const model = {
     "src/shared/db/stock/allocations/guards.ts",
     "src/shared/db/stock/allocations/transitions.ts",
     "src/shared/db/stock/allocations/writes.ts",
+    "src/shared/db/stock/forecast/plan-approve.ts",
+    "src/shared/db/stock/forecast/reads.ts",
     "src/shared/db/stock/items.ts",
     "src/shared/db/stock/locations.ts",
+    "src/shared/db/stock/pools.ts",
     "src/shared/db/stock/scanner-ops.ts",
     "src/shared/db/stock/allocations/transition-sync.ts",
     "src/shared/db/stock/tx-writes.ts",
@@ -28,6 +32,9 @@ const model = {
     "src/shared/stock/items.ts",
     "src/shared/stock/machines.ts",
     "src/shared/stock/move-receipt.ts",
+    "src/shared/stock/plan/approval.ts",
+    "src/shared/stock/plan/review.ts",
+    "src/shared/stock/plan/verify.ts",
   ],
   controls: [
     [
@@ -69,6 +76,11 @@ const model = {
       "a retry reports a cancelled reservation as reserved",
       "step",
       "replayAsReserved",
+    ],
+    [
+      "a transfer retry reports a cancelled transfer as reserved",
+      "step",
+      "replayTransferAsReserved",
     ],
     [
       "a plan retry counts a cancelled claim as reserved",

@@ -16,7 +16,11 @@ import {
   CAPACITY_GUARD,
   updateStatementFor,
 } from "#db/attendees/atomic-update.ts";
+import { bookingSlotVacantGuard } from "#db/attendees/booking-rows.ts";
+import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { queryAllPrimary, resultRows, type TxScope } from "#db/client.ts";
+import { isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import { records } from "#db/record-table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
@@ -130,7 +134,12 @@ const moveStatement = (
     date,
     durationDays,
     exists: true,
-    key: `${listingId}||${row.parentListingId}|${row.packageGroupId}`,
+    key: bookingSlotKey(
+      listingId,
+      null,
+      row.parentListingId,
+      row.packageGroupId,
+    ),
     listingId,
     packageGroupId: row.packageGroupId,
     parentListingId: row.parentListingId,
@@ -169,21 +178,26 @@ export const moveUndatedBookingsToDayTx = async (
   const [result] = await tx.batch([undatedRowsSql(listingId)]);
   const rows = resultRows<UndatedBooking>(result);
   if (rows.length === 0) return 0;
+  const { startAt } = dateToStartEnd(date, durationDays);
   const statements = rows.flatMap((row) => [
+    bookingSlotVacantGuard(
+      row.attendeeId,
+      {
+        listing_id: listingId,
+        package_group_id: row.packageGroupId,
+        parent_listing_id: row.parentListingId,
+        start_at: startAt,
+      },
+      row.id,
+    ),
     moveStatement(row, listingId, date, durationDays),
     CAPACITY_GUARD,
   ]);
   try {
     await tx.batch(statements);
   } catch (error) {
-    // The capacity predicate let no row through. The guard then fired its
-    // NULL insert, and SQLite named listing_attendees.listing_id.
-    if (
-      error instanceof Error &&
-      error.message.includes(
-        "NOT NULL constraint failed: listing_attendees.listing_id",
-      )
-    ) {
+    // Either the slot-vacant guard or capacity guard fired its NULL insert.
+    if (isBookingWriteGuardFailure(error)) {
       throw new TransactionValidationError(
         t("listings_table.switch_daily_undated_refused", {
           count: rows.reduce((total, row) => total + row.quantity, 0),

@@ -17,6 +17,7 @@ const fields = {
   accepted: "Bool",
   firstPicks: "Int",
   firstUnits: "Int",
+  outcome: "Str",
   reviewSecond: "Bool",
   secondPicks: "Int",
   secondUnits: "Int",
@@ -66,6 +67,7 @@ const observe = (
     accepted: result.ok,
     firstPicks: units(1, picks),
     firstUnits: units(1, batch),
+    outcome: result.ok ? "accepted" : result.error.code,
     reviewSecond: bookings.some((b) => b.listingAttendeeId === 2),
     secondPicks: units(2, picks),
     secondUnits: units(2, batch),
@@ -81,23 +83,48 @@ const facts = [
   observe([1, 2], [first, second, { ...first, stockItemId: 3 }]),
 ];
 
-export const approvalTable = (fault?: "partial" | "surplus") => {
+export type ApprovalFault = "partial" | "surplus" | "wrongRefusal";
+
+const acceptFault = (fact: ApprovalFact): ApprovalFact => ({
+  ...fact,
+  accepted: true,
+  firstUnits: fact.firstPicks,
+  outcome: "accepted",
+  secondUnits: fact.secondPicks,
+});
+
+const APPROVAL_FAULTS: Readonly<
+  Record<
+    ApprovalFault,
+    {
+      readonly match: (fact: ApprovalFact) => boolean;
+      readonly patch: (fact: ApprovalFact) => ApprovalFact;
+    }
+  >
+> = {
+  partial: {
+    match: (fact) => fact.reviewSecond && !fact.targetSecond,
+    patch: acceptFault,
+  },
+  surplus: {
+    match: (fact) => fact.firstPicks > 1,
+    patch: acceptFault,
+  },
+  wrongRefusal: {
+    match: (fact) => !fact.reviewSecond,
+    patch: (fact) => ({ ...fact, outcome: "invalid_plan" }),
+  },
+};
+
+export const approvalTable = (fault?: ApprovalFault) => {
   const rows =
     fault === undefined
       ? facts
       : corruptOneFact(
           facts,
-          (fact) =>
-            fault === "partial"
-              ? fact.reviewSecond && !fact.targetSecond
-              : fact.firstPicks > 1,
+          APPROVAL_FAULTS[fault].match,
           `Missing ${fault} approval`,
-          (fact) => ({
-            ...fact,
-            accepted: true,
-            firstUnits: fact.firstPicks,
-            secondUnits: fact.secondPicks,
-          }),
+          APPROVAL_FAULTS[fault].patch,
         );
   return tlaRecords("ApprovalFacts", fields, rows);
 };

@@ -131,11 +131,12 @@ export const lazyKitLookup = (
   return (itemId: number) => readers.get(itemId)?.() ?? [];
 };
 
-/** Split usable allocations per physical item into direct-item credits
- *  (up to what the booking asked for directly) and pool credits. */
+/** Split each item's usable allocations into direct-item credits and pool
+ *  credits. Fixed pool roots stay credited to their pool. */
 export const creditBookingAllocationsByItem = (
   expected: ReadonlyMap<StockResourceKey, number>,
   usableAllocations: readonly CreditableAllocation[],
+  fixedPoolRoots?: ReadonlyMap<number, number>,
 ): readonly CreditedItemAllocation[] => {
   const byItem = Map.groupBy(usableAllocations, (row) => row.itemId);
   return [...byItem.entries()].map(([itemId, rows]) => {
@@ -148,7 +149,11 @@ export const creditBookingAllocationsByItem = (
     if (directNeed === undefined) {
       return { itemId, poolId: first.poolId, toDirect: 0, toPool: quantity };
     }
-    const toDirect = Math.min(quantity, directNeed);
+    const reservedForPool = Math.min(
+      quantity,
+      fixedPoolRoots?.get(itemId) ?? 0,
+    );
+    const toDirect = Math.min(quantity - reservedForPool, directNeed);
     return {
       itemId,
       poolId: first.poolId,

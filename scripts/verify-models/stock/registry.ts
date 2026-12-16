@@ -22,6 +22,7 @@ export const STOCK_VERIFICATION_MODULES = [
       context: [
         "scripts/verify-models/stock/approval.ts",
         "scripts/verify-models/stock/supply-conservation.ts",
+        "scripts/verify-models/stock/supply-observe.ts",
         "scripts/verify-models/stock/supply-scenarios.ts",
         "src/shared/graph.ts",
         "src/shared/stock/allocations/checks.ts",
@@ -31,6 +32,8 @@ export const STOCK_VERIFICATION_MODULES = [
         "src/shared/stock/forecast/demand.ts",
         "src/shared/stock/forecast/pool-credits.ts",
         "src/shared/stock/forecast/compute.ts",
+        "src/shared/stock/kit-rollup.ts",
+        "src/shared/stock/machines.ts",
         "src/shared/stock/plan/approval.ts",
         "src/shared/stock/plan/review.ts",
         "src/shared/stock/plan/candidates.ts",
@@ -86,6 +89,11 @@ export const STOCK_VERIFICATION_MODULES = [
           "approval reserves one surplus speaker",
           "initial",
           "acceptSurplusUnit",
+        ],
+        [
+          "approval misclassifies truncated review as invalid_plan",
+          "initial",
+          "wrongApprovalRefusalCode",
         ],
       ],
       data: "stockSupplyConservationModelData",

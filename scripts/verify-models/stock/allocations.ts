@@ -20,6 +20,7 @@ const fields = {
     BulkStatus: "Str",
     KeyInit: "Str",
     MoveReceipt: "Str",
+    PlanKey: "Str",
     Reviewed: "Str",
     TransferKey: "Str",
     U1: "Str",
@@ -52,8 +53,9 @@ const staleReturnCommand: AllocCommand = [
   "SITE/SHELF/B2",
 ];
 const replayAtSameBin: AllocCommand = ["replayMove", 1, 0];
+const replayTransferCommand: AllocCommand = ["replayTransfer", 1, 1];
 const replayAfterCancel: AllocCommand = ["replayReviewed", 1, 1];
-const planReplayReport: AllocCommand = ["planReplayReport", 1, 0];
+const replayPlanCommand: AllocCommand = ["replayPlan", 2, 0];
 
 /** Reachable manual-hold, transfer, weekend-planning, replay, maintenance,
  *  scanner-move receipt, and handover trail across unit and bulk items. */
@@ -80,16 +82,19 @@ const trail: readonly AllocCommand[] = [
   ["manualRelease", 1, 0],
   ["transferHold", 1, 3],
   ["cancelAlloc", 1, 1],
-  ["replayTransfer", 1, 1],
+  replayTransferCommand,
   ["reserveReviewed", 1, 1],
+  ["returnReviewed", 1, 1, "SITE/SHELF/B2"],
   ["cancelAlloc", 1, 1],
   replayAfterCancel,
   ["manualReserve", 1, 0],
   ["transferHold", 1, 1],
-  ["reserve", 1, 3],
   ["cancelAlloc", 1, 1],
-  planReplayReport,
-  ["cancelAlloc", 1, 3],
+  ["approvePlan", 2, 0],
+  ["cancelAlloc", 2, 1],
+  replayPlanCommand,
+  ["cancelAlloc", 2, 2],
+  ["cancelAlloc", 2, 3],
   ["manualReserve", 2, 0],
   ["manualRelease", 2, 0],
   ["reserveKey", 1, 1],
@@ -177,9 +182,13 @@ const patches = {
     { outcome: "replayed_reserved_reserved" },
   ] as const,
   replayStatusSpoof: [replaySpoofCommand, { outcome: "replayed" }] as const,
+  replayTransferAsReserved: [
+    replayTransferCommand,
+    { outcome: "replayed_transferred_reserved" },
+  ] as const,
   reportEndedPlanClaim: [
-    planReplayReport,
-    { outcome: "replayed_plan_reserved:2" },
+    replayPlanCommand,
+    { outcome: "replayed_plan_reserved:3" },
   ] as const,
   returnToChangedPath: writtenPatch(staleReturnCommand, {
     afterU1: "none",

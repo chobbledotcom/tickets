@@ -1,6 +1,7 @@
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
+import type { App, Page } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { boxText } from "#test/blackbox/settings.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
@@ -13,6 +14,23 @@ export const editLineIndexFor = (html: string, listingId: number): string =>
 
 export const qtyOf = (html: string, listingId: number): string =>
   boxText(html, `qty${editLineIndexFor(html, listingId)}`);
+
+export const submitEdits = (
+  app: App,
+  page: Page,
+  orderPath: string,
+  edits: readonly (readonly [number, string])[],
+  extra: Record<string, string> = {},
+) =>
+  app.submitPage(page, orderPath, {
+    ...Object.fromEntries(
+      edits.map(([listingId, qty]) => [
+        `qty${editLineIndexFor(page.html, listingId)}`,
+        qty,
+      ]),
+    ),
+    ...extra,
+  });
 
 export const addDailyRig = (api: Api, name: string) =>
   addListing(api, {

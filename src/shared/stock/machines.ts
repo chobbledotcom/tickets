@@ -302,6 +302,13 @@ export type AllocationCreateStatus = v.InferOutput<
   typeof AllocationCreateStatusSchema
 >;
 
+/** Allocation transitions that commit directly without a loss-impact preview. */
+export const DirectAllocationTransitionEventSchema = v.picklist([
+  "check_out",
+  "return",
+  "cancel",
+]);
+
 /** The allocation transitions a delivery agent can trigger on a run sheet. */
 export const DeliveryAllocationEventSchema = v.picklist([
   "check_out",

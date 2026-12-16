@@ -45,6 +45,7 @@ import {
 import {
   allocationsWithWindows,
   provenShortagesByDay,
+  type SuggestedBookingDemand,
   suggestedExpectedByBooking,
 } from "#shared/stock/plan/groups.ts";
 import type { ForecastPlanGroup } from "#shared/stock/plan/result.ts";
@@ -201,7 +202,7 @@ const alertFor = (
 const bookingDemand = (
   input: ForecastInput,
   items: ReadonlyMap<number, DemandItem>,
-  suggestedExpected: ReadonlyMap<number, ReadonlyMap<StockResourceKey, number>>,
+  suggestedExpected: ReadonlyMap<number, SuggestedBookingDemand>,
 ) => {
   const requirements = bookingRequirementsOf(input, items);
   const byBooking = groupByBooking(input.allocations);
@@ -221,13 +222,18 @@ const bookingDemand = (
           : [alertFor(booking, "out_of_service_assigned", item)],
       ),
     ];
+    const suggested = suggestedExpected.get(booking.listingAttendeeId);
     const expected =
-      suggestedExpected.get(booking.listingAttendeeId) ??
+      suggested?.expected ??
       requirements({ ...booking, committedAllocations: allocations });
     const usable = known.flatMap(({ item, quantity }) =>
       creditableAllocationOf(item, quantity),
     );
-    const creditedByItem = creditBookingAllocationsByItem(expected, usable);
+    const creditedByItem = creditBookingAllocationsByItem(
+      expected,
+      usable,
+      suggested?.fixedPoolRoots,
+    );
     const assigned = creditsToResourceMap(creditedByItem);
     // Surplus on one order cannot fill a shortfall on another.
     const keys = new Set([...expected.keys(), ...assigned.keys()]);

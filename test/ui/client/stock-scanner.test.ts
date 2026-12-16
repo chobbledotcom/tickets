@@ -246,7 +246,7 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("SPK-1");
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
-    ).toContain("statusUpdatedReplayed:SPK-1,Checked out");
+    ).toContain("statusUpdatedReplayed:Check out,SPK-1,Checked out");
 
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="audit"]')!
@@ -395,7 +395,7 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("NONERR");
     expect(status.textContent).toBe("pageError");
     await submitCode("SERVER500");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
 
     // Stale in-flight scan is discarded once a newer scan runs.
     const slowPromise = submitCode("SLOW");
@@ -444,7 +444,7 @@ describe("ui > client > stock-scanner", () => {
     // single-assignment-ignore: trigger one-shot inspect failure in status mode
     flags.failInspectItem = true;
     await submitCode("SPK-1");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
     document.querySelector<HTMLButtonElement>("[data-scanner-retry]")!.click();
     await drain();
 

@@ -27,6 +27,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type ApprovalRefusal,
   approvalActivities,
+  approvalTargetIds,
   decidePlanApproval,
   matchesPlanReplay,
   type VerifiedPlan,
@@ -48,7 +49,6 @@ type ApproveStockPlanError =
   | { readonly code: "idempotency_conflict" }
   | { readonly code: "warehouse_disabled" };
 
-/** @unread-fields external-output: serialized by wireApproveStockPlan. */
 export type ApproveStockPlanSuccess = {
   readonly allocations: readonly StockAllocation[];
   readonly replayed: boolean;
@@ -79,6 +79,19 @@ const checkAuthorityAndReplayOn = async (
 
 type Snapshot = Awaited<ReturnType<typeof readForecastSnapshotOn>>;
 
+/** Build the pure plan-approval input from a live forecast snapshot. */
+export const planApprovalInputFrom = (
+  snapshot: Snapshot,
+  today: DateString,
+) => ({
+  allocations: snapshot.allocations,
+  bookings: datedBookingsOf(snapshot.bookings).filter((row) =>
+    snapshot.planningBookingIds.has(row.listingAttendeeId),
+  ),
+  catalog: snapshot,
+  today,
+});
+
 const validatePlanOn = (
   command: ApproveStockPlanCommand,
   snapshot: Snapshot,
@@ -90,14 +103,10 @@ const validatePlanOn = (
   ) {
     return errorResult({ code: "invalid_plan" });
   }
-  return decidePlanApproval(command, {
-    allocations: snapshot.allocations,
-    bookings: datedBookingsOf(snapshot.bookings).filter((row) =>
-      snapshot.planningBookingIds.has(row.listingAttendeeId),
-    ),
-    catalog: snapshot,
-    today: liveToday,
-  });
+  return decidePlanApproval(
+    command,
+    planApprovalInputFrom(snapshot, liveToday),
+  );
 };
 
 const commitApprovedPlanOn = async (
@@ -107,24 +116,21 @@ const commitApprovedPlanOn = async (
 ): Promise<ApproveStockPlanSuccess> => {
   const { bookings, idempotencyKey, sortedPicks } = plan;
   const now = nowIso();
-  const saved = await writtenBatchOn(
-    tx,
-    await Promise.all(
-      sortedPicks.map(async (pick) => ({
-        id: pick.stockItemId,
-        statement: await allocRecords.insertStatement({
-          created: now,
-          idempotencyKey: planPickKey(idempotencyKey, pick),
-          initialStatus: "reserved",
-          listingAttendeeId: pick.listingAttendeeId,
-          quantity: pick.quantity,
-          revision: 1,
-          status: "reserved",
-          stockItemId: pick.stockItemId,
-          updatedAt: now,
-        }),
-      })),
-    ),
+  const allocEntries = await Promise.all(
+    sortedPicks.map(async (pick) => ({
+      id: pick.stockItemId,
+      statement: await allocRecords.insertStatement({
+        created: now,
+        idempotencyKey: planPickKey(idempotencyKey, pick),
+        initialStatus: "reserved",
+        listingAttendeeId: pick.listingAttendeeId,
+        quantity: pick.quantity,
+        revision: 1,
+        status: "reserved",
+        stockItemId: pick.stockItemId,
+        updatedAt: now,
+      }),
+    })),
   );
   const itemsById = byId(items);
   const itemWrites: PlaintextStockItemWrite[] = mapNotNullish(
@@ -136,13 +142,12 @@ const commitApprovedPlanOn = async (
         : null;
     },
   )(unique(sortedPicks.map((p) => p.stockItemId)));
-  if (itemWrites.length > 0) {
-    await writtenBatchOn(
-      tx,
-      plaintextStockItemEntries(itemWrites),
-      movementStatementsFor(itemWrites, now),
-    );
-  }
+  const saved = await writtenBatchOn(
+    tx,
+    allocEntries,
+    movementStatementsFor(itemWrites, now),
+    plaintextStockItemEntries(itemWrites),
+  );
   const listingNames = fieldById("name")(
     resultRows(
       await tx.execute(
@@ -164,10 +169,12 @@ export const approveStockPlan = (
   withTransaction(async (tx) => {
     const early = await checkAuthorityAndReplayOn(tx, command);
     if (early !== null) return early;
+    const targetIds = approvalTargetIds(command);
+    if (targetIds === null) return errorResult({ code: "invalid_plan" });
 
     const liveToday = todayDateInTz(settingsRead.timezone);
     const snapshot = await readForecastSnapshotOn(tx, {
-      extraBookingIds: command.bookingIds,
+      extraBookingIds: targetIds,
       today: liveToday,
     });
     const validated = validatePlanOn(command, snapshot, liveToday);

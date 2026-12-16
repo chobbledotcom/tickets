@@ -59,28 +59,33 @@ describeWithEnv(
       const alloc1 = await room.checkOut(order, unit1);
       const alloc2 = await room.checkOut(order, unit2);
 
-      // API expected_location_id mismatch -> 409 return_destination_changed, writes nothing.
-      const apiDrift = await api.post(
-        `/api/admin/stock-allocations/${alloc1.id}/transition`,
+      // API expected_location_id and expected_location_path mismatches -> 409, writes nothing.
+      for (const expected of [
+        { expected_location_id: altBin.id },
         {
-          event: "return",
-          expected_location_id: altBin.id,
-          revision: alloc1.revision,
+          expected_location_id: childBin.id,
+          expected_location_path: "STALE/BIN-A",
         },
-      );
-      const driftBody = expectJson(
-        apiDrift,
-        409,
-        stockAllocationApi.createConflictSchema,
-      );
-      expect(driftBody.code).toBe("return_destination_changed");
+      ]) {
+        const apiDrift = await api.post(
+          `/api/admin/stock-allocations/${alloc1.id}/transition`,
+          { event: "return", revision: alloc1.revision, ...expected },
+        );
+        const driftBody = expectJson(
+          apiDrift,
+          409,
+          stockAllocationApi.custom.transition.conflictSchema,
+        );
+        expect(driftBody.code).toBe("return_destination_changed");
+      }
 
-      // Return unit1 via API (1500g <= 2500g -> no overload yet).
+      // Return unit1 via API with matching ID and path (1500g <= 2500g -> no overload yet).
       const ret1 = await api.post(
         `/api/admin/stock-allocations/${alloc1.id}/transition`,
         {
           event: "return",
           expected_location_id: childBin.id,
+          expected_location_path: childBin.path,
           revision: alloc1.revision,
         },
       );

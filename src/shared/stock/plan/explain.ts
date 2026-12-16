@@ -33,6 +33,7 @@ import {
 import type { DateString } from "#shared/validation/date-string.ts";
 
 export type AnalyzedBooking = {
+  readonly baseRem: ReadonlyMap<number, number>;
   readonly booking: PlanBooking;
   readonly directNeeds: ReadonlyMap<number, number>;
   readonly fixedByItem: ReadonlyMap<number, number>;
@@ -116,6 +117,17 @@ export type GroupPicksInput = {
   readonly picks: readonly ProposedPick[];
 };
 
+const freeCapacityOnDay = (
+  ctx: PlannerContext,
+  itemId: number,
+  day: DateString,
+): number =>
+  Math.max(
+    0,
+    usableCapacityOf(ctx, ctx.itemsById.get(itemId)) -
+      activeUsageOnDay(ctx.activeByItem.get(itemId) ?? [], day, ctx.today),
+  );
+
 /** Compute all `(day, itemId) -> excess` overflows for one root-complete leaf. */
 export const leafOverflows = (
   { ctx, group, picks }: GroupPicksInput,
@@ -135,14 +147,8 @@ export const leafOverflows = (
             : 0,
         )(itemPicks);
         if (proposed === 0) return [];
-        const cap = usableCapacityOf(
-          ctx,
-          requiredMapValue(ctx.itemsById, itemId),
-        );
-        const used =
-          activeUsageOnDay(ctx.activeByItem.get(itemId) ?? [], day, ctx.today) +
-          proposed;
-        return used > cap ? [[itemId, used - cap] as const] : [];
+        const free = freeCapacityOnDay(ctx, itemId, day);
+        return proposed > free ? [[itemId, proposed - free] as const] : [];
       },
     );
     return itemEntries.length > 0 ? [[day, new Map(itemEntries)] as const] : [];
@@ -223,16 +229,7 @@ export const provenRootDeficit = (
       firstResourceDeficitOnDay({
         activeOnDay,
         day,
-        freeOf: (itemId) =>
-          Math.max(
-            0,
-            usableCapacityOf(ctx, ctx.itemsById.get(itemId)) -
-              activeUsageOnDay(
-                ctx.activeByItem.get(itemId) ?? [],
-                day,
-                ctx.today,
-              ),
-          ),
+        freeOf: (itemId) => freeCapacityOnDay(ctx, itemId, day),
         ids: directIds,
         needOf: (row, id) => row.remDirect.get(id) ?? 0,
         resourceKind: "item",
@@ -243,7 +240,7 @@ export const provenRootDeficit = (
         freeOf: (poolId) =>
           sumOf((member: DemandItem) => {
             const directClaim = sumOf(
-              (row: AnalyzedBooking) => row.remDirect.get(member.id) ?? 0,
+              (row: AnalyzedBooking) => row.baseRem.get(member.id) ?? 0,
             )(activeOnDay);
             const existingUsed = activeUsageOnDay(
               ctx.activeByItem.get(member.id) ?? [],

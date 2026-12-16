@@ -11,6 +11,10 @@ import * as v from "valibot";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  isStockItemOnHand,
+  STOCK_ITEM_MACHINE,
+} from "#shared/stock/machines.ts";
+import {
   STOCK_SCAN_MODES,
   type StockScanMode,
   StockScanModeSchema,
@@ -46,7 +50,28 @@ import {
   toAuditItem,
   upsertById,
 } from "#src/ui/client/stock-scanner-modes.ts";
-import { actionButton } from "#src/ui/client/stock-scanner-view.ts";
+import {
+  type AuditWireItem,
+  actionButton,
+} from "#src/ui/client/stock-scanner-view.ts";
+
+const relabelBin = (
+  list: readonly AuditWireItem[],
+  locationId: number,
+  path: string,
+): AuditWireItem[] =>
+  list.map((row) =>
+    row.location_id === locationId ? { ...row, location_path: path } : row,
+  );
+
+const lockButton = (btn: HTMLButtonElement, run: () => Promise<void>): void => {
+  // single-assignment-ignore: prevent double-click from minting a second key
+  btn.disabled = true;
+  void run().finally(() => {
+    // single-assignment-ignore: re-enable action button after write settles
+    btn.disabled = false;
+  });
+};
 
 const syncModeTabs = (
   modeTabs: readonly (readonly [StockScanMode, HTMLButtonElement])[],
@@ -108,11 +133,16 @@ const wireDelegatedActions = (
       return;
     }
     if (btn.hasAttribute("data-inspect-event")) {
-      const event = requiredAttribute(btn, "data-inspect-event");
+      const event = v.parse(
+        STOCK_ITEM_MACHINE.EventSchema,
+        requiredAttribute(btn, "data-inspect-event"),
+      );
       const base = readButtonCommand(btn, "data-item-id");
-      void runTransition(ctx, { ...base, event }, () => {
-        void inspectAndShow(ctx, "stock_item", base.itemId);
-      });
+      lockButton(btn, () =>
+        runTransition(ctx, { ...base, event }, () => {
+          void inspectAndShow(ctx, "stock_item", base.itemId);
+        }),
+      );
       return;
     }
     if (btn.hasAttribute("data-audit-move")) {
@@ -121,47 +151,77 @@ const wireDelegatedActions = (
         "audit move button clicked without active audit location",
       );
       const base = readButtonCommand(btn, "data-audit-move");
-      void runMove(
-        ctx,
-        {
-          ...base,
-          includeAccessories: false,
-          locationId: loc.id,
-          locationPath: loc.path,
-        },
-        (moved) => {
-          const updated = toAuditItem(moved.item, {
-            id: moved.item.location_id,
-            path: moved.current_location_path,
-          });
-          if (moved.item.location_id === loc.id) {
-            if (loc.path !== updated.location_path) {
-              // single-assignment-ignore: refresh the audit bin after a parent move
-              ctx.state.auditLocation = { ...loc, path: updated.location_path };
-              // single-assignment-ignore: display the current audit bin
-              ctx.auditTargetEl.textContent = updated.location_path;
+      lockButton(btn, () =>
+        runMove(
+          ctx,
+          {
+            ...base,
+            includeAccessories: false,
+            locationId: loc.id,
+            locationPath: loc.path,
+          },
+          (moved) => {
+            const updated = toAuditItem(moved.item, {
+              id: moved.item.location_id,
+              path: moved.current_location_path,
+            });
+            if (moved.item.location_id === loc.id) {
+              if (loc.path !== updated.location_path) {
+                // single-assignment-ignore: refresh the audit bin after a parent move
+                ctx.state.auditLocation = {
+                  ...loc,
+                  path: updated.location_path,
+                };
+                // single-assignment-ignore: display the current audit bin
+                ctx.auditTargetEl.textContent = updated.location_path;
+                // single-assignment-ignore: refresh sibling paths in the moved bin only
+                ctx.state.auditExpected = relabelBin(
+                  ctx.state.auditExpected,
+                  loc.id,
+                  updated.location_path,
+                );
+                // single-assignment-ignore: refresh scanned rows in the moved bin only
+                ctx.state.auditScanned = relabelBin(
+                  ctx.state.auditScanned,
+                  loc.id,
+                  updated.location_path,
+                );
+              }
+              // single-assignment-ignore: refresh audit expected list after move
+              ctx.state.auditExpected = upsertById(
+                ctx.state.auditExpected,
+                updated,
+              );
             }
-            // single-assignment-ignore: reconcile audit expected list after explicit move
-            ctx.state.auditExpected = upsertById(
-              ctx.state.auditExpected,
+            // single-assignment-ignore: reconcile audit scanned list after explicit move
+            ctx.state.auditScanned = upsertById(
+              ctx.state.auditScanned,
               updated,
             );
-          }
-          // single-assignment-ignore: reconcile audit scanned list after explicit move
-          ctx.state.auditScanned = upsertById(ctx.state.auditScanned, updated);
-          ctx.renderAudit();
-        },
+            ctx.renderAudit();
+          },
+        ),
       );
       return;
     }
     const base = readButtonCommand(btn, "data-audit-missing");
-    void runTransition(ctx, { ...base, event: "report_missing" }, () => {
-      // single-assignment-ignore: remove missing item from expected audit list
-      ctx.state.auditExpected = ctx.state.auditExpected.filter(
-        (item) => item.id !== base.itemId,
-      );
-      ctx.renderAudit();
-    });
+    lockButton(btn, () =>
+      runTransition(ctx, { ...base, event: "report_missing" }, (moved) => {
+        // single-assignment-ignore: keep items that returned on hand before replay
+        ctx.state.auditExpected = isStockItemOnHand(moved.item)
+          ? ctx.state.auditExpected.map((item) =>
+              item.id === base.itemId
+                ? {
+                    ...item,
+                    revision: moved.item.revision,
+                    status: moved.item.status,
+                  }
+                : item,
+            )
+          : ctx.state.auditExpected.filter((item) => item.id !== base.itemId);
+        ctx.renderAudit();
+      }),
+    );
   })();
 };
 
@@ -283,7 +343,7 @@ export const initStockScanner = (): void => {
       );
       retryBar.classList.remove("hidden");
     },
-    offerRetry: (retry) => {
+    offerRetry: (retry, banner) => {
       // single-assignment-ignore: store retry action with stable idempotency key
       state.pendingRetry = retry;
       retryBar.replaceChildren(
@@ -294,7 +354,7 @@ export const initStockScanner = (): void => {
         ),
       );
       retryBar.classList.remove("hidden");
-      say(wording.word("networkError"), "error");
+      say(wording.word(banner), "error");
     },
     panelEl,
     putawayClearBtn,
@@ -313,13 +373,17 @@ export const initStockScanner = (): void => {
       ] as const,
   );
 
-  const setMode = (nextMode: StockScanMode): void => {
-    // single-assignment-ignore: active UI mode switch
-    state.mode = nextMode;
+  const resetPending = (): void => {
     ctx.nextSeq();
     ctx.clearRetry();
     ctx.clearAmbiguous();
     state.cameraLoop?.resetLastCode();
+  };
+
+  const setMode = (nextMode: StockScanMode): void => {
+    // single-assignment-ignore: active UI mode switch
+    state.mode = nextMode;
+    resetPending();
     syncModeTabs(modeTabs, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
     statusBar.classList.toggle("hidden", nextMode !== "status");
@@ -331,15 +395,16 @@ export const initStockScanner = (): void => {
   wireDelegatedActions(ctx, setMode);
 
   putawayClearBtn.addEventListener("click", () => {
+    resetPending();
     // single-assignment-ignore: clear locked putaway location
     state.putawayTarget = null;
     // single-assignment-ignore: reset putaway prompt text
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
-    state.cameraLoop?.resetLastCode();
   });
 
   auditClearBtn.addEventListener("click", () => {
+    resetPending();
     // single-assignment-ignore: clear audit session state
     state.auditLocation = null;
     // single-assignment-ignore: clear audit session state
@@ -350,7 +415,6 @@ export const initStockScanner = (): void => {
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();
-    state.cameraLoop?.resetLastCode();
   });
 
   form.addEventListener("submit", (event) => {
@@ -384,7 +448,6 @@ export const initStockScanner = (): void => {
       // single-assignment-ignore: store active camera loop handle
       state.cameraLoop = startQrCamera(video, {
         onCode: (code) => scanRawInput(ctx, code),
-        onError: () => say(wording.word("pageError"), "error"),
       });
     },
     say,

@@ -142,12 +142,10 @@ const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
   return await withCleanup(async () => {
     try {
       await client.batch(
-        buildAttendeeEditBatch(
-          ATTENDEE_ID,
-          scenario.desired,
-          existingKeyMap(scenario),
-          { allowOverbook: false, removedLineAnswers: "refuse" },
-        ),
+        buildAttendeeEditBatch(ATTENDEE_ID, scenario.desired, existingByKey, {
+          allowOverbook: false,
+          removedLineAnswers: "refuse",
+        }),
         "write",
       );
     } catch (error) {

@@ -5,7 +5,7 @@ const producer = "scripts/verify-models/stock/booking-guards.ts";
 
 export const stockBookingGuards: ModelGuide = {
   badOutcome:
-    "A stale quantity edit or stale allocation form clobbers a newer order change, a listing duration edit stretches a booking into an adjacent reservation, an active allocation is orphaned by a delete or line replacement, or a merge drops terminal history.",
+    "A stale quantity edit or stale allocation form clobbers a newer order change, a validation error advances the hidden review baseline so a name correction overwrites a newer quantity, a same-slot replacement accepts an edit against the old row, a listing duration edit stretches a booking into an adjacent reservation, an active allocation is orphaned by a delete or line replacement, or a merge drops terminal history.",
   cast: [
     {
       meaning:
@@ -24,14 +24,14 @@ export const stockBookingGuards: ModelGuide = {
     },
   ],
   claim:
-    "Every booking, reviewed form, listing, line-replacement, delete, and merge guard returns the exact verdict, keeps orphanAllocs at zero, preserves newer quantity and end_at facts against stale writes, replays retries once, and repoints terminal allocations cleanly on merge.",
+    "Every booking, reviewed form, validation-error retry, same-slot replacement, listing, line-replacement, delete, and merge guard returns the exact verdict, keeps orphanAllocs at zero, preserves newer quantity and end_at facts against stale writes, replays retries once, and repoints terminal allocations cleanly on merge.",
   limits: [
     "The trail observes one daily listing, one unit item, and two attendees across adjacent Friday, Saturday, and Sunday bookings.",
-    "The observer runs each transaction in order. It checks the form decisions, not the HTML or the contact fields.",
+    "The observer runs each transaction in order. It runs reconcileEditLines and applyAttendeeAtomicEdit against SQLite, not HTML rendering or concurrent DB locks.",
   ],
   module: "StockBookingGuards",
   safety:
-    "orphanAllocs is always zero. Active allocations never overlap on the unit item. While Attendee 1 exists its stored span matches listing duration. Stale quantity, date, and removal edits fail closed on pinned quantity and end_at, stale reviewed forms return order_changed, retries replay once, line replacement clears terminal rows with zero orphans, and merging repoints ownership cleanly to Attendee 2.",
+    "orphanAllocs is always zero. Active allocations never overlap on the unit item. While Attendee 1 exists its stored span matches listing duration. A validation error keeps the original hidden review baseline so a name correction saves without overwriting newer quantities, a same-slot replacement breaks row identity even when slot values match, stale quantity, date, and removal edits fail closed on pinned quantity and end_at, stale reviewed forms return order_changed, retries replay once, line replacement clears terminal rows with zero orphans, and merging repoints ownership cleanly to Attendee 2.",
   steps: [
     {
       code: [
@@ -91,6 +91,14 @@ export const stockBookingGuards: ModelGuide = {
           path: "src/shared/db/attendees/booking-review.ts",
           symbol: "bookingEditDecision",
         },
+        {
+          path: "src/features/admin/attendee-form-review.ts",
+          symbol: "reconcileEditLines",
+        },
+        {
+          path: "src/shared/db/attendees/atomic-update.ts",
+          symbol: "applyAttendeeAtomicEdit",
+        },
       ],
       rules: ["GuardVerdict"],
       title: "Keep the review through a name error and reject a replacement",
@@ -99,7 +107,7 @@ export const stockBookingGuards: ModelGuide = {
         { name: "a1Qty after correction", value: "2" },
         { name: "sameRow, sameSlot after replacement", value: "FALSE, TRUE" },
       ],
-      what: "Alice saw one tent. A colleague saved two. The error form must keep one as the comparison quantity. A name correction must preserve two. A new row at the same time must not accept an edit or removal of the old row.",
+      what: "Alice saw one tent. A colleague saved two. The error form keeps one as the comparison quantity, so saving the name correction through reconcileEditLines and applyAttendeeAtomicEdit preserves two in SQLite. A fresh review applies, while a new row at the same slot refuses edits and removals of the old row.",
     },
     {
       code: [

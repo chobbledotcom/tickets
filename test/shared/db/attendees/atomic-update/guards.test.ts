@@ -322,4 +322,102 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
       ),
     ).toEqual({ listing_id: listing1.id, quantity: 1 });
   });
+
+  it("refuses a concurrent standard-slot insert without creating a duplicate NULL row", async () => {
+    const { listing1, listing2 } = await twoListings();
+    const { attendee, blob, existing } = await bookForEdit(listing1, {
+      name: "Null Slot Race",
+      quantity: 1,
+    });
+    const outcome = await withDatabaseTrigger(
+      "race_insert_standard_slot",
+      sql`CREATE TRIGGER race_insert_standard_slot AFTER UPDATE ON attendees
+          BEGIN
+            INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+              VALUES (${sqlLiteral(listing2.id)}, NEW.id, 1);
+          END`,
+      () =>
+        applyAttendeeAtomicEdit(
+          attendee.id,
+          blob,
+          [keepLine(listing1.id, existing[0]!.key), addLine(listing2.id)],
+          { allowOverbook: true, existingLines: existing },
+        ),
+    );
+    expectRejected(outcome, "booking_changed");
+    expect(
+      await queryOne(
+        sql`SELECT COUNT(*) AS count FROM listing_attendees
+             WHERE attendee_id = ${attendee.id} AND listing_id = ${listing2.id}`,
+      ),
+    ).toEqual({ count: 0 });
+  });
+
+  it("refuses a concurrent dated-slot insert and moved-slot collision with booking_changed", async () => {
+    const daily1 = await createDailyTestListing({ maxAttendees: 10 });
+    const daily2 = await createDailyTestListing({ maxAttendees: 10 });
+    const { attendee, blob, existing } = await bookForEdit(daily1, {
+      date: "2026-06-01",
+      durationDays: 1,
+      name: "Daily Slot Race",
+      quantity: 1,
+    });
+    const [line] = existing;
+    if (!line) throw new Error("Expected one booking");
+
+    const racedInsert = await withDatabaseTrigger(
+      "race_insert_daily_slot",
+      sql`CREATE TRIGGER race_insert_daily_slot AFTER UPDATE ON attendees
+          BEGIN
+            INSERT INTO listing_attendees
+              (listing_id, attendee_id, quantity, start_at, end_at)
+              VALUES (${sqlLiteral(daily2.id)}, NEW.id, 1,
+                '2026-06-01T00:00:00Z', '2026-06-02T00:00:00.000Z');
+          END`,
+      () =>
+        applyAttendeeAtomicEdit(
+          attendee.id,
+          blob,
+          [
+            keepLine(daily1.id, line.key, {
+              date: "2026-06-01",
+              durationDays: 1,
+            }),
+            addLine(daily2.id, { date: "2026-06-01", durationDays: 1 }),
+          ],
+          { existingLines: existing },
+        ),
+    );
+    expectRejected(racedInsert, "booking_changed");
+
+    const racedMove = await withDatabaseTrigger(
+      "race_move_daily_slot",
+      sql`CREATE TRIGGER race_move_daily_slot AFTER UPDATE ON attendees
+          BEGIN
+            INSERT INTO listing_attendees
+              (listing_id, attendee_id, quantity, start_at, end_at)
+              VALUES (${sqlLiteral(daily1.id)}, NEW.id, 1,
+                '2026-06-02T00:00:00Z', '2026-06-03T00:00:00.000Z');
+          END`,
+      () =>
+        applyAttendeeAtomicEdit(
+          attendee.id,
+          blob,
+          [
+            keepLine(daily1.id, line.key, {
+              date: "2026-06-02",
+              durationDays: 1,
+            }),
+          ],
+          { existingLines: existing },
+        ),
+    );
+    expectRejected(racedMove, "booking_changed");
+    expect(
+      await queryOne(
+        sql`SELECT start_at, quantity FROM listing_attendees
+             WHERE attendee_id = ${attendee.id}`,
+      ),
+    ).toEqual({ quantity: 1, start_at: "2026-06-01T00:00:00Z" });
+  });
 });

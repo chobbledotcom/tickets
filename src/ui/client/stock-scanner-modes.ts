@@ -6,6 +6,8 @@
  */
 
 import { pick } from "@std/collections/pick";
+import * as v from "valibot";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { computeAuditDiff, type StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
@@ -168,7 +170,7 @@ const handleStatusScan = async (
   if (data === null) return;
   await runTransition(ctx, {
     ...itemCommandOf(data.item),
-    event: ctx.eventSelect.value,
+    event: v.parse(STOCK_ITEM_MACHINE.EventSchema, ctx.eventSelect.value),
   });
 };
 

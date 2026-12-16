@@ -9,12 +9,14 @@
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
+  existingByKeyMap,
   loadExistingLines,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -32,7 +34,9 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import {
   buildConflictEditForm,
+  hasReviewedLines,
   reconcileEditLines,
+  reviewedDates,
 } from "#routes/admin/attendee-form-review.ts";
 import {
   applyCreate,
@@ -136,9 +140,7 @@ const loadEditContext = async (
   if (!loaded) return null;
   return {
     attendee: loaded.attendee,
-    existingByKey: new Map(
-      loaded.existing.map(({ key, booking }) => [key, booking]),
-    ),
+    existingByKey: existingByKeyMap(loaded.existing),
     ...(await loadQuestionsForExisting(attendeeId, loaded.existing)),
   };
 };
@@ -281,7 +283,7 @@ const handleSubmitInner = async (
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
     mode === "edit" && attendeeId !== null
-      ? loadEditContext(attendeeId)
+      ? runWithPrimaryReads(() => loadEditContext(attendeeId))
       : Promise.resolve(EMPTY_EDIT_CONTEXT),
   );
   if (edit === null) return notFoundResponse();
@@ -313,7 +315,9 @@ const handleSubmitInner = async (
   const sharedDates = resolveSharedDates([...existingByKey.values()]);
   const renderOpts = {
     atBooking,
-    hasMixedTimings: sharedDates.hasMixedTimings,
+    hasMixedTimings: hasReviewedLines(parsed)
+      ? reviewedDates(parsed).hasMixedTimings
+      : sharedDates.hasMixedTimings,
     lineAnswerInput: form,
     questions,
     returnUrl: parsed.returnUrl,

@@ -79,8 +79,8 @@ export const analyzeBooking = (
     directCredited,
     exact: baseReq,
     fixedByItem,
+    fixedPoolRoots,
     poolCredited,
-    poolMemberRoots: fixedPoolRoots,
     pools,
   } = creditAndExpandBooking({
     booking,
@@ -106,6 +106,7 @@ export const analyzeBooking = (
     ...[...remPools.keys()].map((poolId) => `pool:${poolId}`),
   ]);
   return {
+    baseRem,
     booking,
     directNeeds: direct,
     fixedByItem,
@@ -174,14 +175,18 @@ export const connectedComponentsOf = (
   ];
 };
 
-/** Compute exact resource requirements (keeping pool keys unapproved while
- *  expanding exact kit accessories of chosen pool members) for every booking
- *  covered by a `suggested` plan group. */
+export type SuggestedBookingDemand = {
+  readonly expected: ReadonlyMap<StockResourceKey, number>;
+  readonly fixedPoolRoots: ReadonlyMap<number, number>;
+};
+
+/** Compute exact resource requirements and fixed pool-root credits for every
+ *  booking covered by a `suggested` plan group. */
 export const suggestedExpectedByBooking = (
   input: Omit<PlanSnapshotInput, "today"> & {
     readonly planGroups: readonly ForecastPlanGroup[];
   },
-): ReadonlyMap<number, ReadonlyMap<StockResourceKey, number>> => {
+): ReadonlyMap<number, SuggestedBookingDemand> => {
   const suggestedPicks = input.planGroups.flatMap((group) =>
     group.result.kind === "suggested" ? group.result.picks : [],
   );
@@ -194,19 +199,26 @@ export const suggestedExpectedByBooking = (
   return new Map(
     [...picksByBooking.entries()].map(([bookingId, picks]) => {
       const booking = requiredMapValue(bookingsById, bookingId);
-      const { exact, poolMemberRoots, pools } = creditAndExpandBooking({
-        booking,
-        catalog: input.catalog,
-        fixedRows: allocsByBooking.get(bookingId) ?? [],
-        itemsById,
-        pickByItem: new Map(
-          picks.map((p) => [p.stockItemId, p.quantity] as const),
-        ),
-        requiredFor,
-      });
+      const { exact, fixedPoolRoots, poolMemberRoots, pools } =
+        creditAndExpandBooking({
+          booking,
+          catalog: input.catalog,
+          fixedRows: allocsByBooking.get(bookingId) ?? [],
+          itemsById,
+          pickByItem: new Map(
+            picks.map((p) => [p.stockItemId, p.quantity] as const),
+          ),
+          requiredFor,
+        });
       return [
         bookingId,
-        explicitResourceMap(subtractItemCounts(exact, poolMemberRoots), pools),
+        {
+          expected: explicitResourceMap(
+            subtractItemCounts(exact, poolMemberRoots),
+            pools,
+          ),
+          fixedPoolRoots,
+        },
       ] as const;
     }),
   );

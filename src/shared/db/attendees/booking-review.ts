@@ -2,28 +2,36 @@
 /** The slot locates the control. The database id identifies the row in it. */
 import * as v from "valibot";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { NullableUtcInstantSchema } from "#db/attendees/booking-slot.ts";
 import { sameOn } from "#fp";
-import { isUtcInstantOfRealDay } from "#shared/validation/date-string.ts";
 import {
   NonNegativeIntSchema,
   PositiveIntSchema,
 } from "#shared/validation/number.ts";
-import { blankOr } from "#shared/validation/string.ts";
 
 /** The AUTOINCREMENT id survives a date change but never a delete and re-add. */
 export type StoredBooking = ListingAttendeeRow & { readonly id: number };
 
-const reviewDate = blankOr(
-  v.pipe(v.string(), v.check(isUtcInstantOfRealDay)),
-  null,
-);
+const isValidReviewRange = ({
+  endAt,
+  startAt,
+}: {
+  endAt: string | null;
+  startAt: string | null;
+}): boolean =>
+  startAt === null
+    ? endAt === null
+    : endAt !== null && Date.parse(endAt) > Date.parse(startAt);
 
-export const BookingReviewSchema = v.object({
-  endAt: reviewDate,
-  id: PositiveIntSchema,
-  quantity: NonNegativeIntSchema,
-  startAt: reviewDate,
-});
+export const BookingReviewSchema = v.pipe(
+  v.object({
+    endAt: NullableUtcInstantSchema,
+    id: PositiveIntSchema,
+    quantity: NonNegativeIntSchema,
+    startAt: NullableUtcInstantSchema,
+  }),
+  v.check((review) => isValidReviewRange(review)),
+);
 
 export type BookingSnapshot = Readonly<
   v.InferOutput<typeof BookingReviewSchema>

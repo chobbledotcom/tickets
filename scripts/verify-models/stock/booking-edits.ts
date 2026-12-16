@@ -5,7 +5,6 @@ import type {
 import { lineKeyFromBooking } from "#db/attendees/atomic-update.ts";
 import {
   type BookingSnapshot,
-  bookingEditDecision,
   bookingSnapshot,
   reviewForDisplay,
   type StoredBooking,
@@ -13,10 +12,13 @@ import {
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import { PaymentRowsBusyError } from "#db/payment-admit-move.ts";
+import type { ParsedAttendeeForm } from "#routes/admin/attendee-form-model.ts";
+import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import type { ListingWithCount } from "#types";
 
 /** The row supplies the visible values. The form carries the review separately. */
 export type StaleSnapshot = {
@@ -70,14 +72,46 @@ export const validationReview = (
   row: stale.row,
 });
 
-export const reviewDecision = (
+/** Build the stored row pin carried by the hidden review baseline. */
+export const pinnedRowOf = ({ review, row }: StaleSnapshot): StoredBooking => ({
+  ...row,
+  end_at: review.endAt,
+  id: review.id,
+  quantity: review.quantity,
+  start_at: review.startAt,
+});
+
+/** Build a submitted Edit form from `stale` with visible `quantity` and hidden `stale.review`. */
+export const reviewedEditForm = (
   stale: StaleSnapshot,
+  listing: ListingWithCount,
   live: StoredBooking,
   quantity: number,
-): "apply" | "conflict" | "preserve" => {
-  const wanted = { ...bookingSnapshot(stale.row), quantity };
-  return bookingEditDecision(stale.review, bookingSnapshot(live), wanted);
-};
+  name = "Alice Corrected",
+): ParsedAttendeeForm => ({
+  ...BLANK_CONTACT_INFO,
+  dayCount: daySpanOf({ endAt: stale.row.end_at, startAt: stale.row.start_at }),
+  lines: [
+    {
+      error: null,
+      existingBooking: live,
+      key: lineKeyFromBooking(stale.row),
+      listing,
+      listingId: stale.row.listing_id,
+      noQuantity: false,
+      packageGroupId: stale.row.package_group_id,
+      packagePrice: null,
+      parentListingId: stale.row.parent_listing_id,
+      priceRaw: "",
+      quantity,
+      reviewed: stale.review,
+    },
+  ],
+  name,
+  returnUrl: "",
+  startDate: requireValue(stale.row.start_at, "Expected start_at").slice(0, 10),
+  statusId: null,
+});
 
 /** A slot can match even after another row takes its place. */
 export const reviewFields = (

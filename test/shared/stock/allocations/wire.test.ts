@@ -4,9 +4,10 @@ import * as v from "valibot";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
+  AllocationTransitionBodySchema,
   CreateStockAllocationBodySchema,
   MAX_TRANSITION_TARGETS,
-  ReviewedAssignmentSchema,
+  ReviewedAssignBodySchema,
   readAllocationTransitionForm,
   readReviewedAssignForm,
   readTransferHoldForm,
@@ -182,7 +183,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       ).toEqual({ error, ok: false });
     }
     expect(
-      v.safeParse(ReviewedAssignmentSchema, {
+      v.safeParse(ReviewedAssignBodySchema, {
         attendee_id: 9,
         expected_dates: null,
         expected_order_quantity: 1,
@@ -212,10 +213,37 @@ describe("stock allocation wire schemas and HTML forms", () => {
         value: { event, targets },
       });
     }
-    expect(read("event=bad&target=1:1")).toEqual({
-      error: "invalid_event",
-      ok: false,
+    for (const badEvent of ["bad", "mark_lost"]) {
+      expect(read(`event=${badEvent}&target=1:1`)).toEqual({
+        error: "invalid_event",
+        ok: false,
+      });
+    }
+    expect(
+      read(
+        "event=return&allocationId=5&revision=2&expectedLocationId=10&expectedLocationPath=%20%20",
+      ),
+    ).toEqual({ error: "invalid_targets", ok: false });
+    expect(
+      v.safeParse(AllocationTransitionBodySchema, {
+        event: "return",
+        expected_location_id: 10,
+        expected_location_path: "  WH/A/B2  ",
+        revision: 1,
+      }),
+    ).toMatchObject({
+      output: { expected_location_path: "WH/A/B2" },
+      success: true,
     });
+    for (const badBody of [
+      { event: "return", expected_location_path: "WH/A", revision: 1 },
+      { event: "check_out", expected_location_id: 10, revision: 1 },
+      { event: "check_out", extra: true, revision: 1 },
+    ]) {
+      expect(v.safeParse(AllocationTransitionBodySchema, badBody).success).toBe(
+        false,
+      );
+    }
     for (const fields of [
       "",
       "allocationId=5",

@@ -84,12 +84,14 @@ export const stockAllocationApi = {
   custom: {
     transferHold: {
       bodySchema: TransferHoldBodySchema,
+      conflictSchema: StockAllocationConflictSchema,
       method: "POST",
       responseSchema: StockAllocationCreateResponseSchema,
       subpath: "transfer-hold",
     },
     transition: {
       bodySchema: AllocationTransitionBodySchema,
+      conflictSchema: StockAllocationConflictSchema,
       method: "POST",
       responseSchema: StockAllocationTransitionResponseSchema,
       subpath: ":allocationId/transition",

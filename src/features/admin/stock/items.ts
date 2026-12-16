@@ -18,7 +18,7 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { requiredMapValue } from "#fp";
+import { isOneOf, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { submittedValueProps } from "#routes/admin/entity-write-tab.ts";
 import {
@@ -385,6 +385,12 @@ const transferReviewReturnPath = (
       })
     : returnTo;
 
+const isTransferHoldTerminalError = isOneOf([
+  "booking_missing",
+  "booking_no_quantity",
+  "not_manual_hold",
+]);
+
 /** Commit an atomic manual-hold transfer from its confirmation page. */
 const handleItemTransferHoldPost = createIdEntityHandler(
   probeEntityId(stockItemExists),
@@ -406,12 +412,14 @@ const handleItemTransferHoldPost = createIdEntityHandler(
   }
   const result = await commitReviewedStockAssignment(parsed.value);
   if (!result.ok) {
-    const target =
-      result.error.code === "not_manual_hold" ||
-      result.error.code === "booking_missing"
-        ? returnTo
-        : reviewPath;
-    return errorRedirect(target, formatAllocateError(result.error));
+    const target = isTransferHoldTerminalError(result.error.code)
+      ? returnTo
+      : reviewPath;
+    const message =
+      result.error.code === "stale"
+        ? t("stock.item.error.stale")
+        : formatAllocateError(result.error);
+    return errorRedirect(target, message);
   }
   return stockCommandRedirect(returnTo, {
     kind: parsed.value.kind,

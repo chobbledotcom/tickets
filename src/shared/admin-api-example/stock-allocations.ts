@@ -199,7 +199,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     },
     {
       description:
-        "Assign a stock item to an order line as reserved or checked_out. Answers 201 for a new assignment and 200 with the surviving live allocation rows when replayed with the same idempotency_key, initial status, and include_kit. A mismatched replay, date overlap, physical checkout lock, or insufficient quantity returns 409; blocked kit accessories return 409 with { code: 'kit_blocked', error, blockers }.",
+        "Assign a stock item to an order line as reserved or checked_out. Answers 201 for a new assignment and 200 with the surviving live allocation rows when replayed with the same idempotency_key, listing_attendee_id, stock_item_id, quantity, initial status, and include_kit. A mismatched replay, date overlap, physical checkout lock, or insufficient quantity returns 409; blocked kit accessories return 409 with { code: 'kit_blocked', error, blockers }.",
       fields: schemaRows(stockAllocationApi.createBodySchema),
       method: "POST",
       path: allocationPath,
@@ -216,7 +216,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     },
     customRouteDoc(stockAllocationApi.path)(
       stockAllocationApi.custom.transferHold,
-      "Atomically replace a stock item's manual hold with a reservation for a reviewed order line. Checks item revision, live manual hold, order dates, order quantity, and required kit accessories in one transaction",
+      "Atomically replace a stock item's manual hold with a reservation for a reviewed order line. Checks item revision, live manual hold, order dates, order quantity, and required kit accessories in one transaction. Answers 201 on transfer, 200 on matching idempotency_key replay, or 409 on stale revision, order_changed, not_manual_hold, kit_blocked, or idempotency_conflict",
       {
         accessory_allocations: [],
         allocation: ALLOCATION_EXAMPLE,
@@ -237,7 +237,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     ),
     customRouteDoc(stockAllocationApi.path)(
       stockAllocationApi.custom.transition,
-      "Move a stock allocation through check_out, return, mark_lost, or cancel. Requires the allocation's current revision",
+      "Move a stock allocation through check_out, return, mark_lost, or cancel. Requires the allocation's current revision. For return, optional expected_location_id and expected_location_path guard the return bin (409 return_destination_changed) and committed overloads appear in location_overloads. Stale or invalid transitions return 409 with { code, error }",
       {
         allocation: {
           ...ALLOCATION_EXAMPLE,

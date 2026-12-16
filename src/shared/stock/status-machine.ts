@@ -159,6 +159,9 @@ export const statusMachine = <
       statuses.includes(status);
   };
   const deletableStatuses = statusesWhere((node) => node.deletable);
+  const eventTargets = Object.fromEntries(
+    spec.statusIds.flatMap((from: Status) => Object.entries(spec.moves[from])),
+  ) as Readonly<Record<Event, Status>>;
   const events: readonly MachineEvent<StatusState<Status>, Event>[] =
     spec.eventIds.map((id: Event) => ({
       actor: "owner",
@@ -203,6 +206,8 @@ export const statusMachine = <
      *  The page offers one button for each. */
     eventsFrom: (from: Status): Event[] =>
       spec.eventIds.filter((event) => moveOrRefusal(from, event) !== "refused"),
+    /** The target status produced by `event`. */
+    eventTargetOf: (event: Event): Status => eventTargets[event],
     moveOrRefusal,
     moves: spec.moves,
     nodes,

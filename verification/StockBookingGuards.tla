@@ -20,13 +20,15 @@ EXTENDS Apalache, Integers, ModelRules, StockBookingGuardsData
 \* Alice reviews one tent for Saturday. Bob has a reservation for Sunday.
 \* Observed: stored quantities, spans in days, allocation states, owner, orphan
 \* count and Warehouse switch. reviewForDisplay supplies the review on a name
-\* error. bookingEditDecision supplies the decision after a correction.
+\* error. correctName runs reconcileEditLines and applyAttendeeAtomicEdit
+\* against SQLite. reviewReplacement runs reconcileEditLines on both fresh and
+\* replaced snapshots.
 \* Derived: sameRow compares the live ID with the review. sameSlot compares
 \* listing, start, parent and package. A new row can occupy the same slot.
 \* Assumed: transactions finish in order. The visible quantity stays at one on
 \* the name error. A fresh read alone can replace this review with two.
 \* This sample covers one fixed daily listing and two attendees. It does not
-\* check HTML, contact details, concurrent transactions, or eventual progress.
+\* check HTML rendering, concurrent transactions, or eventual progress.
 VARIABLES
   \* staleDays and staleQty belong to the review, not the database.
   \* @typeAlias: guardState = { a1Exists: Bool, a1Days: Int, a1Qty: Int, a1Alloc: Str, a2Alloc: Str, duration: Int, staleDays: Int, staleQty: Int, sameRow: Bool, sameSlot: Bool, allocOwner: Int, orphanAllocs: Int, warehouseOn: Bool };
@@ -117,7 +119,10 @@ GuardVerdict(s, act) ==
     [] act = "editA1QtyUp" ->
          IF s.a1Exists THEN "written" ELSE "refused"
     [] act = "validationError" -> "written"
-    [] act = "correctName" -> "preserve"
+    [] act = "correctName" ->
+         IF s.staleQty = 1 /\ s.staleDays = 1 THEN "written"
+         ELSE IF SnapshotFresh(s) THEN "written"
+         ELSE "conflict"
     [] act = "reviewReplacement" -> IF SnapshotFresh(s) THEN "apply" ELSE "conflict"
     [] act = "staleQtyEdit" ->
          IF SnapshotFresh(s) THEN "written" ELSE "stale"

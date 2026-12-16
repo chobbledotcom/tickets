@@ -1,5 +1,9 @@
 // effects: pure
 import { BookingReviewSchema } from "#db/attendees/booking-review.ts";
+import {
+  type ParsedBookingSlot,
+  parseBookingSlotKey,
+} from "#db/attendees/booking-slot.ts";
 import { mapNotNullish, uniqueBy } from "#fp";
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -87,15 +91,55 @@ const submittedReview = (
   indexes: ReadonlySet<string>,
   index: number,
   key: string,
+  listingId: number,
+  parsedSlot: ParsedBookingSlot | null,
 ) => {
   if (key === "") return indexes.has(String(index)) ? null : undefined;
   if (indexes.size === 0) return;
-  return parseOrNull(BookingReviewSchema, {
+  if (parsedSlot === null || parsedSlot.listingId !== listingId) return null;
+  const parsed = parseOrNull(BookingReviewSchema, {
     endAt: form.get(`${LINE_EXPECTED_END_PREFIX}${index}`),
     id: form.get(`${LINE_EXPECTED_ID_PREFIX}${index}`),
     quantity: form.get(`${LINE_EXPECTED_QTY_PREFIX}${index}`),
     startAt: form.get(`${LINE_EXPECTED_START_PREFIX}${index}`),
   });
+  return parsed !== null && parsed.startAt === parsedSlot.startAt
+    ? parsed
+    : null;
+};
+
+const resolveLinePath = (
+  form: FormParams,
+  index: number,
+  listingId: number,
+  key: string,
+  parsedSlot: ParsedBookingSlot | null,
+  existing: AttendeeFormLine["existingBooking"],
+  packagesByListingId: PackagePricesByListingId,
+): { packageGroupId: number; parentListingId: number } => {
+  if (existing !== null) {
+    return {
+      packageGroupId: existing.package_group_id,
+      parentListingId: existing.parent_listing_id,
+    };
+  }
+  if (key === "") {
+    return {
+      packageGroupId: resolveNewLinePackage(
+        form.getString(`${LINE_PACKAGE_PREFIX}${index}`),
+        listingId,
+        packagesByListingId,
+      ),
+      parentListingId: 0,
+    };
+  }
+  if (parsedSlot !== null && parsedSlot.listingId === listingId) {
+    return {
+      packageGroupId: parsedSlot.packageGroupId,
+      parentListingId: parsedSlot.parentListingId,
+    };
+  }
+  return { packageGroupId: 0, parentListingId: 0 };
 };
 
 /** Resolve one submitted line and read the rest of its indexed fields. */
@@ -107,15 +151,18 @@ const parseLine = (
   packagesByListingId: PackagePricesByListingId,
 ): AttendeeFormLine => {
   const key = form.getString(`${LINE_KEY_PREFIX}${index}`);
+  const parsedSlot = key === "" ? null : parseBookingSlotKey(key);
   const resolved = resolve(listingId, key);
   const noQuantity = form.getString(`${NO_QUANTITY_PREFIX}${index}`) !== "";
-  const packageGroupId =
-    resolved.existingBooking?.package_group_id ??
-    resolveNewLinePackage(
-      form.getString(`${LINE_PACKAGE_PREFIX}${index}`),
-      listingId,
-      packagesByListingId,
-    );
+  const { packageGroupId, parentListingId } = resolveLinePath(
+    form,
+    index,
+    listingId,
+    key,
+    parsedSlot,
+    resolved.existingBooking,
+    packagesByListingId,
+  );
   return {
     error: null,
     key,
@@ -126,19 +173,27 @@ const parseLine = (
       packageGroupId > 0
         ? (packagesByListingId.get(listingId)?.get(packageGroupId) ?? null)
         : null,
-    parentListingId: resolved.existingBooking?.parent_listing_id ?? 0,
+    parentListingId,
     priceRaw: form.getString(`${PRICE_PREFIX}${index}`),
     quantity: noQuantity
       ? 0
       : parseNonNegativeInt(form.getString(`${QTY_PREFIX}${index}`)),
-    reviewed: submittedReview(form, reviewIndexes, index, key),
+    reviewed: submittedReview(
+      form,
+      reviewIndexes,
+      index,
+      key,
+      listingId,
+      parsedSlot,
+    ),
     ...resolved,
   };
 };
 
-/** One editor line per `line_listing_<i>` field in document order, de-duplicated
- * by index. Saved rows keep their stored path. Blank lines use their validated
- * package path. A checked `noqty_<i>` forces quantity to zero. */
+/** One editor line per `lineListing<i>` field in document order, de-duplicated
+ * by index. Saved rows keep their stored path, or recover it from the slot key
+ * if moved or removed. Blank lines use their validated package path. A checked
+ * `noqty<i>` forces quantity to zero. */
 export const parseLines = (
   form: FormParams,
   resolve: LineResolver,

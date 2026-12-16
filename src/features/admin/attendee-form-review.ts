@@ -13,8 +13,8 @@ import {
   bookingSnapshot,
   type StoredBooking,
 } from "#db/attendees/booking-review.ts";
-import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { sameOn } from "#fp";
 import { t } from "#i18n";
 import {
   bookingDurationDays,
@@ -27,6 +27,7 @@ import {
   isRetainedLine,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 
@@ -56,7 +57,16 @@ const editedDates = (
 ): boolean =>
   form.startDate !== original.startDate || form.dayCount !== original.dayCount;
 
-const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
+const sameSharedDates = sameOn<SharedDates>(
+  "startDate",
+  "dayCount",
+  "hasMixedTimings",
+);
+
+export const hasReviewedLines = (form: ParsedAttendeeForm): boolean =>
+  form.lines.some((line) => Boolean(line.reviewed));
+
+export const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
   resolveSharedDates(
     form.lines.flatMap(({ reviewed }) =>
       reviewed ? [{ end_at: reviewed.endAt, start_at: reviewed.startAt }] : [],
@@ -66,8 +76,10 @@ const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
 type ReviewContext = {
   readonly existingByKey: ReadonlyMap<string, StoredBooking>;
   readonly hasReviewed: boolean;
+  readonly liveShared: SharedDates;
   readonly parsed: ParsedAttendeeForm;
   readonly preserveStoredDates: boolean;
+  readonly reviewedShared: SharedDates;
 };
 
 type LineClassification =
@@ -92,6 +104,21 @@ const proposedValues = (
   return { ...dates, quantity: wanted.quantity };
 };
 
+const liveLineOutcome = (
+  decision: "apply" | "preserve",
+  key: string,
+  live: StoredBooking,
+  wanted: DesiredListingLine | null,
+): LineClassification => {
+  const existing = { booking: live, key };
+  if (wanted === null) return { existing, kind: "remove" };
+  return {
+    desired: decision === "preserve" ? liveDesiredLine(key, live) : wanted,
+    existing,
+    kind: "keep",
+  };
+};
+
 const classifyExistingLine = (
   line: AttendeeFormLine,
   ctx: ReviewContext,
@@ -112,16 +139,26 @@ const classifyExistingLine = (
     proposedValues(wanted, reviewed, ctx.preserveStoredDates),
   );
   if (decision === "conflict") return { kind: "conflict" };
-  // A move leaves the old slot empty. The new slot stays in the unseen rows.
-  if (live === undefined) return { kind: "skip" };
-  const existing = { booking: live, key: line.key };
-  if (wanted === null) return { existing, kind: "remove" };
-  return {
-    desired: decision === "preserve" ? liveDesiredLine(line.key, live) : wanted,
-    existing,
-    kind: "keep",
-  };
+  // An explicit shared-date edit cannot silently skip a missing dated row.
+  if (live === undefined) {
+    return !ctx.preserveStoredDates && reviewed.startAt !== null
+      ? { kind: "conflict" }
+      : { kind: "skip" };
+  }
+  return liveLineOutcome(decision, line.key, live, wanted);
 };
+
+const hasSamePathBooking = (
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+  listingId: number,
+  packageGroupId: number,
+): boolean =>
+  [...existingByKey.values()].some(
+    (booking) =>
+      booking.listing_id === listingId &&
+      booking.parent_listing_id === 0 &&
+      booking.package_group_id === packageGroupId,
+  );
 
 const classifyBlankLine = (
   line: AttendeeFormLine,
@@ -129,14 +166,15 @@ const classifyBlankLine = (
 ): LineClassification => {
   if (!isRetainedLine(line)) return { kind: "skip" };
   const wanted = desiredLineFor(line, ctx.parsed, ctx.preserveStoredDates);
-  const { startAt } = dateToStartEnd(wanted.date, wanted.durationDays);
-  const slotKey = bookingSlotKey(
+  const occupied = hasSamePathBooking(
+    ctx.existingByKey,
     wanted.listingId,
-    startAt,
-    0,
     line.packageGroupId,
   );
-  return ctx.hasReviewed && ctx.existingByKey.has(slotKey)
+  const datesDrifted =
+    countsPerDate(line.listing.listingType) &&
+    !sameSharedDates(ctx.reviewedShared, ctx.liveShared);
+  return ctx.hasReviewed && (occupied || datesDrifted)
     ? { kind: "conflict" }
     : { desired: wanted, kind: "keep" };
 };
@@ -165,15 +203,18 @@ export const reconcileEditLines = (
   existingByKey: ReadonlyMap<string, StoredBooking>,
   sharedDates: SharedDates,
 ): ReconciledEditLines => {
-  const hasReviewed = parsed.lines.some((line) => Boolean(line.reviewed));
+  const hasReviewed = hasReviewedLines(parsed);
+  const reviewedShared = reviewedDates(parsed);
   const preserveStoredDates = hasReviewed
-    ? !editedDates(parsed, reviewedDates(parsed))
+    ? !editedDates(parsed, reviewedShared)
     : sharedDates.hasMixedTimings && !editedDates(parsed, sharedDates);
   const ctx: ReviewContext = {
     existingByKey,
     hasReviewed,
+    liveShared: sharedDates,
     parsed,
     preserveStoredDates,
+    reviewedShared,
   };
   const outcomes = parsed.lines.map((line) =>
     line.key !== ""
@@ -202,20 +243,25 @@ export const reconcileEditLines = (
   return { desired, existingLines, ok: true };
 };
 
+const addedElsewhereError = (live: ListingAttendeeRow): string =>
+  live.start_at
+    ? t("attendee_form.line_added_elsewhere_dated", {
+        current: live.quantity,
+        dates: formatDateRangeLabel(live.start_at, live.end_at),
+      })
+    : t("attendee_form.line_added_elsewhere", { current: live.quantity });
+
 const datesChangedError = (live: ListingAttendeeRow): string =>
   t("attendee_form.line_changed_dates", {
     current: live.quantity,
     dates: live.start_at
       ? formatDateRangeLabel(live.start_at, live.end_at)
-      : t("stock.allocation.undated"),
+      : t("attendee_form.fixed_date"),
   });
 
-const sameListingAndPackage = (
-  line: AttendeeFormLine,
-  freshLine: AttendeeFormLine,
-): boolean =>
-  line.listingId === freshLine.listingId &&
-  line.packageGroupId === freshLine.packageGroupId;
+const sameBookingPath = sameOn<
+  Pick<AttendeeFormLine, "listingId" | "packageGroupId" | "parentListingId">
+>("listingId", "packageGroupId", "parentListingId");
 
 const isStaleLineKey =
   (freshKeys: ReadonlySet<string>) =>
@@ -227,16 +273,22 @@ const matchSubmittedLine = (
   submitted: readonly AttendeeFormLine[],
   freshKeys: ReadonlySet<string>,
 ): AttendeeFormLine | null => {
-  if (freshLine.key !== "") {
-    const exact = submitted.find((line) => line.key === freshLine.key);
+  const live = freshLine.existingBooking;
+  if (live !== null) {
+    const exact = submitted.find(
+      (line) =>
+        line.key === freshLine.key && line.listingId === freshLine.listingId,
+    );
     if (exact !== undefined) return exact;
+    const moved = submitted.find(
+      (line) =>
+        line.reviewed?.id === live.id && line.listingId === freshLine.listingId,
+    );
+    if (moved !== undefined) return moved;
   }
   const staleKeyMatch = submitted.find(
     (line) =>
-      isStaleLineKey(freshKeys)(line) &&
-      sameListingAndPackage(line, freshLine) &&
-      (freshLine.key === "" ||
-        line.parentListingId === freshLine.parentListingId),
+      isStaleLineKey(freshKeys)(line) && sameBookingPath(line, freshLine),
   );
   if (staleKeyMatch !== undefined) return staleKeyMatch;
   return (
@@ -244,7 +296,7 @@ const matchSubmittedLine = (
       (line) =>
         line.key === "" &&
         isRetainedLine(line) &&
-        sameListingAndPackage(line, freshLine),
+        sameBookingPath(line, freshLine),
     ) ?? null
   );
 };
@@ -287,8 +339,9 @@ const conflictMessage = (
   if (live === null) {
     return sub.key === "" ? null : t("attendee_form.line_removed_elsewhere");
   }
-  if (sub.key !== freshLine.key) return datesChangedError(live);
-  return sub.reviewed ? matchedLineError(live, sub.reviewed) : null;
+  if (sub.key === "") return addedElsewhereError(live);
+  if (sub.reviewed) return matchedLineError(live, sub.reviewed);
+  return sub.key !== freshLine.key ? datesChangedError(live) : null;
 };
 
 const mergeConflictLine = (
@@ -315,7 +368,9 @@ export const buildConflictEditForm = (
   fresh: ParsedAttendeeForm,
 ): ParsedAttendeeForm => {
   const freshKeys = nonEmptyLineKeys(fresh.lines);
+  const hasReviewed = hasReviewedLines(submitted);
   const changedDates =
+    hasReviewed &&
     !submitted.lines.some((line) => line.reviewed === null) &&
     editedDates(submitted, reviewedDates(submitted));
   const dates = changedDates ? submitted : fresh;

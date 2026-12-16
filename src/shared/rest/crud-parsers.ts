@@ -215,7 +215,12 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   const supplied =
     entries === null
       ? body
-      : Object.fromEntries(Object.keys(entries).map((key) => [key, body[key]]));
+      : {
+          ...Object.fromEntries(
+            Object.keys(entries).map((key) => [key, undefined]),
+          ),
+          ...body,
+        };
   const parsed = v.safeParse(schema, supplied);
   return parsed.success
     ? okResult(parsed.output)

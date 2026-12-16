@@ -5,7 +5,7 @@ const producer = "scripts/verify-models/stock/supply-conservation.ts";
 
 export const stockSupplyConservation: ModelGuide = {
   badOutcome:
-    "A pooled item is counted twice as both direct and pool supply, a forecast hides a shortage that blocks allocation, the Attendee Stock tab disagrees with the forecast on kits or refunds, bin capacity counts checked-out bulk units as still on the shelf, or an undated hold alert disappears.",
+    "A pooled item is counted twice as both direct and pool supply, a forecast hides a shortage that blocks allocation, a pure plan approval accepts an incomplete or surplus group or reports the wrong refusal code, the Attendee Stock tab disagrees with the forecast on kits or refunds, bin capacity counts checked-out bulk units as still on the shelf, or an undated hold alert disappears.",
   cast: [
     {
       meaning:
@@ -29,14 +29,14 @@ export const stockSupplyConservation: ModelGuide = {
     },
   ],
   claim:
-    "Across every observed warehouse scenario, partitioned supply conserves physical stock, forecast spare supply agrees with the allocation engine, cross-order kit proposals and proven shortages match independent enumeration, the Attendee Stock tab matches the forecast, shelf capacity reflects physical on-hand bulk units, and undated hold alerts remain counted.",
+    "Across every observed warehouse scenario and pure approval request, partitioned supply conserves physical stock, forecast spare supply agrees with the allocation engine, cross-order kit proposals and proven shortages match independent enumeration, pure plan approval reserves the whole group or returns the exact refusal code, the Attendee Stock tab matches the forecast, shelf capacity reflects physical on-hand bulk units, and undated hold alerts remain counted.",
   limits: [
     "The scenarios test two pooled unit items, scarce shared bulk accessories, and adjacent days with independent site today.",
-    "Facts come from pure production functions rather than SQL locking or HTTP requests.",
+    "Facts come from pure production functions rather than SQL locking, SQL approval commits, or HTTP requests.",
   ],
   module: "StockSupplyConservation",
   safety:
-    "Item-level and pool-level usable supply never exceed physical usable stock minus extra early or overdue custody covering that day, and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Cross-order proposals respect per-item capacity and exact kit arithmetic, proven shortages match independent enumeration, and a search budget stop proves neither. Attendee Stock tab totals match forecast on single-order views. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
+    "Item-level and pool-level usable supply never exceed physical usable stock minus extra early or overdue custody covering that day, and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Cross-order proposals respect per-item capacity and exact kit arithmetic, proven shortages match independent enumeration, and a search budget stop proves neither. Pure plan approval accepts only a complete group with exact picks and distinguishes plan_changed from invalid_plan. Attendee Stock tab totals match forecast on single-order views. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
   steps: [
     {
       code: [
@@ -129,10 +129,12 @@ export const stockSupplyConservation: ModelGuide = {
         },
         { path: producer, symbol: "acceptPartialGroup" },
         { path: producer, symbol: "acceptSurplusUnit" },
+        { path: producer, symbol: "wrongApprovalRefusalCode" },
       ],
-      rules: ["CompleteApproval"],
-      title: "Reserve exactly one speaker per order or none",
-      what: "Two orders share a pool with three free speakers. The decision must refuse a missing order and a spare pick. Two controls permit these errors. The model checks the proposed batch, not the database commit.",
+      rules: ["ExpectedApprovalOutcome", "CompleteApproval"],
+      title:
+        "Reserve exactly one speaker per order or return the right refusal",
+      what: "Two orders share a pool with three free speakers. The decision must refuse a missing order, a truncated review (plan_changed), and a spare pick (invalid_plan). Three controls permit these errors or misclassify the refusal. The model checks the pure decision, not the database commit.",
     },
     {
       code: [

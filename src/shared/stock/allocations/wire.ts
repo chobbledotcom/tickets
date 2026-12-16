@@ -18,8 +18,8 @@ import {
   ALLOCATION_CREATE_STATUSES,
   type AllocationCreateStatus,
   AllocationCreateStatusSchema,
+  DirectAllocationTransitionEventSchema,
   STOCK_ALLOCATION_MACHINE,
-  type StockAllocationEvent,
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
@@ -39,7 +39,10 @@ import {
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
-import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+import {
+  NonEmptyTextSchema,
+  RequiredTextSchema,
+} from "#shared/validation/string.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
 /** Only these fields can leave the API. The replay key stays private. */
@@ -108,12 +111,6 @@ export const TransferHoldBodySchema = v.strictObject({
   revision: RevisionSchema,
 });
 
-/** Reviewed stock assignment command: order assignment or manual-hold transfer. */
-export const ReviewedAssignmentSchema = v.variant("kind", [
-  ReviewedAssignBodySchema,
-  TransferHoldBodySchema,
-]);
-
 /** One required accessory that blocked a kit allocation. */
 const StockAllocationBlockerSchema = stockItemRefSchema({
   available: v.optional(NonNegativeWholeNumber),
@@ -127,7 +124,7 @@ const StockAllocationBlockerSchema = stockItemRefSchema({
 const StockAllocationKitConflictSchema = v.object({
   blockers: v.array(StockAllocationBlockerSchema),
   code: v.literal("kit_blocked"),
-  error: v.string(),
+  error: NonEmptyTextSchema,
 });
 
 /** Conflict responses for `POST /api/admin/stock-allocations*`. */
@@ -135,66 +132,83 @@ export const StockAllocationConflictSchema = v.variant("code", [
   StockAllocationKitConflictSchema,
   v.object({
     code: v.literal("kit_quantity_overflow"),
-    error: v.string(),
+    error: NonEmptyTextSchema,
     item_id: PositiveWholeNumber,
   }),
   v.object({
     code: v.literal("date_conflict"),
     conflict_day: v.optional(IsoDateSchema),
-    error: v.string(),
+    error: NonEmptyTextSchema,
   }),
   v.object({
     available: NonNegativeWholeNumber,
     code: v.literal("insufficient_quantity"),
     conflict_day: v.optional(IsoDateSchema),
-    error: v.string(),
+    error: NonEmptyTextSchema,
     requested: PositiveWholeNumber,
   }),
   v.object({
     code: v.literal("order_changed"),
     current_dates: ReviewedDatesSchema,
     current_order_quantity: PositiveWholeNumber,
-    error: v.string(),
+    error: NonEmptyTextSchema,
     expected_dates: ReviewedDatesSchema,
     expected_order_quantity: PositiveWholeNumber,
   }),
   v.object({
     code: v.literal("return_destination_changed"),
     current_location_id: PositiveWholeNumber,
-    current_location_path: v.string(),
-    error: v.string(),
+    current_location_path: NonEmptyTextSchema,
+    error: NonEmptyTextSchema,
     expected_location_id: PositiveWholeNumber,
-    sku: v.string(),
+    sku: NonEmptyTextSchema,
   }),
   v.object({
     code: v.picklist([
       ...SIMPLE_ALLOCATION_CHECK_CODES,
       ...SIMPLE_ALLOCATION_CREATE_CODES,
       "loss_preview_changed",
+      "refused",
       "stale",
     ]),
-    error: v.string(),
+    error: NonEmptyTextSchema,
   }),
 ]);
 
 /** Request body for `POST /api/admin/stock-allocations/:allocationId/transition`. */
-export const AllocationTransitionBodySchema = v.object({
-  ...STOCK_ALLOCATION_MACHINE.TransitionSchema.entries,
-  expected_location_id: v.optional(PositiveWholeNumber),
-});
+export const AllocationTransitionBodySchema = v.pipe(
+  v.strictObject({
+    ...STOCK_ALLOCATION_MACHINE.TransitionSchema.entries,
+    expected_location_id: v.optional(PositiveWholeNumber),
+    expected_location_path: v.optional(RequiredTextSchema),
+  }),
+  v.check(
+    (body) =>
+      body.expected_location_path === undefined ||
+      body.expected_location_id !== undefined,
+    "expected_location_path requires expected_location_id.",
+  ),
+  v.check(
+    (body) =>
+      body.event === "return" ||
+      (body.expected_location_id === undefined &&
+        body.expected_location_path === undefined),
+    "Return destination checks apply only to return transitions.",
+  ),
+);
 
 /** Non-blocking location overload returned on a committed stock return. */
 export const ReturnLocationOverloadSchema = v.object({
   capacity: LocationCapacitySchema,
   location_id: PositiveWholeNumber,
-  location_path: v.string(),
+  location_path: NonEmptyTextSchema,
 });
 
 /** Non-blocking warning returned when a loss affects upcoming reservations. */
 export const StockAllocationWarningSchema = v.object({
   affected_count: PositiveWholeNumber,
   kind: v.picklist(["bulk_future_shortage", "unit_future_reservations"]),
-  sku: v.string(),
+  sku: NonEmptyTextSchema,
 });
 export type StockAllocationWarning = CamelCasedDeep<
   v.InferOutput<typeof StockAllocationWarningSchema>
@@ -252,7 +266,9 @@ export const wireBookingWindow = (
     : { end_day: window.endDay, start_day: window.startDay };
 
 const reviewedBaseFromWire = (
-  body: v.InferOutput<typeof ReviewedAssignmentSchema>,
+  body:
+    | v.InferOutput<typeof ReviewedAssignBodySchema>
+    | v.InferOutput<typeof TransferHoldBodySchema>,
 ): ReviewedAssignmentBase => ({
   attendeeId: body.attendee_id,
   expectedDates:
@@ -381,7 +397,7 @@ const parseIdPair = (raw: string): readonly [number, number] | null => {
 const ReviewedReturnSchema = v.strictTuple([
   PositiveWholeNumber,
   PositiveWholeNumber,
-  NonEmptyTextSchema,
+  RequiredTextSchema,
 ]);
 
 const singleDestination = (form: FormParams) => {
@@ -400,13 +416,13 @@ export const readAllocationTransitionForm = (
   form: FormParams,
 ): Result<
   {
-    readonly event: StockAllocationEvent;
+    readonly event: v.InferOutput<typeof DirectAllocationTransitionEventSchema>;
     readonly targets: readonly AllocationTransitionTarget[];
   },
   "invalid_event" | "invalid_targets"
 > => {
   const eventParsed = v.safeParse(
-    STOCK_ALLOCATION_MACHINE.EventSchema,
+    DirectAllocationTransitionEventSchema,
     form.getString("event"),
   );
   if (!eventParsed.success) return errorResult("invalid_event");

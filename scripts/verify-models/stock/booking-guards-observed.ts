@@ -13,13 +13,17 @@ import {
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import type {
+  AttendeePii,
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import {
   applyAttendeeAtomicEdit,
   buildAttendeeEditBatch,
+  type ExistingLine,
+  existingByKeyMap,
   lineKeyFromBooking,
+  loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
 import {
   bookingSnapshot,
@@ -27,6 +31,7 @@ import {
 } from "#db/attendees/booking-review.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { withTransaction } from "#db/client.ts";
+import { getListingWithCount } from "#db/listings/records.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -35,10 +40,13 @@ import {
   commitReviewedStockAssignment,
 } from "#db/stock/allocations/writes.ts";
 import { byId, lazyRef, requiredMapValue } from "#fp";
+import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
+import { reconcileEditLines } from "#routes/admin/attendee-form-review.ts";
 import {
   daySpanOf,
   desiredFromRow,
-  reviewDecision,
+  pinnedRowOf,
+  reviewedEditForm,
   reviewFields,
   runGuardedMove,
   type StaleSnapshot,
@@ -254,31 +262,83 @@ const liveA1Snapshot = async (fixture: GuardFixture) => {
   return requireValue(row, "Missing A1 booking row");
 };
 
-const editLiveA1 = async (
+const commitAtomicEdit = async (
   fixture: GuardFixture,
-  desiredFor: (live: StoredBooking) => DesiredListingLine[],
+  pii: AttendeePii,
+  desired: DesiredListingLine[],
+  existingLines?: readonly ExistingLine[],
 ): GuardResult => {
-  const live = await liveA1Snapshot(fixture);
   const res = await applyAttendeeAtomicEdit(
     fixture.a1.attendeeId,
-    a1Pii,
-    desiredFor(live),
-    { allowOverbook: true },
+    pii,
+    desired,
+    {
+      allowOverbook: true,
+      existingLines,
+    },
   );
   return res.success ? okResult(res) : errorResult(res.reason);
 };
 
-const replacementLine = (row: ListingAttendeeRow): DesiredListingLine =>
-  desiredFromRow(row, { date: FRI, exists: false, key: "" });
+const editLiveA1 = async (
+  fixture: GuardFixture,
+  desiredFor: (live: StoredBooking) => DesiredListingLine[],
+): GuardResult =>
+  commitAtomicEdit(fixture, a1Pii, desiredFor(await liveA1Snapshot(fixture)));
+
+const reconcileStaleEdit = async (fixture: GuardFixture, quantity: number) => {
+  const stale = staleSnapshotOf(fixture);
+  const listing = requireValue(
+    await getListingWithCount(fixture.listingId),
+    "Missing guard listing",
+  );
+  const existing = await loadExistingLines(fixture.a1.attendeeId);
+  const [liveLine] = existing;
+  const live = requireValue(liveLine, "Missing A1 booking row").booking;
+  return reconcileEditLines(
+    reviewedEditForm(stale, listing, live, quantity),
+    existingByKeyMap(existing),
+    resolveSharedDates(existing.map((e) => e.booking)),
+  );
+};
+
+const runReconciled = async (
+  fixture: GuardFixture,
+  quantity: number,
+  commit: boolean,
+): GuardResult => {
+  const reconciled = await reconcileStaleEdit(fixture, quantity);
+  if (!reconciled.ok) return errorResult("conflict");
+  if (!commit) return errorResult("apply");
+  return commitAtomicEdit(
+    fixture,
+    { ...a1Pii, name: "Alice Corrected" },
+    reconciled.desired,
+    reconciled.existingLines,
+  );
+};
+
+const replacementLine = (
+  row: ListingAttendeeRow,
+  date?: string,
+): DesiredListingLine =>
+  desiredFromRow(row, {
+    ...(date === undefined ? {} : { date }),
+    exists: false,
+    key: "",
+  });
 
 const replaceA1Line = (fixture: GuardFixture) =>
+  editLiveA1(fixture, (live) => [replacementLine(live, FRI)]);
+
+const replaceSameSlot = (fixture: GuardFixture) =>
   editLiveA1(fixture, (live) => [replacementLine(live)]);
 
 const runStaleBatch = (
   fixture: GuardFixture,
   desiredFor: (staleRow: ListingAttendeeRow) => DesiredListingLine[],
 ): GuardResult => {
-  const { row } = staleSnapshotOf(fixture);
+  const row = pinnedRowOf(staleSnapshotOf(fixture));
   const stmts = buildAttendeeEditBatch(
     fixture.a1.attendeeId,
     desiredFor(row),
@@ -341,12 +401,8 @@ const GUARD_HANDLERS: Readonly<
     return okResult(undefined);
   },
   checkoutA1: a1Transition("check_out"),
-  correctName: async (fixture) => {
-    const stale = staleSnapshotOf(fixture);
-    return errorResult(
-      reviewDecision(stale, await liveA1Snapshot(fixture), stale.row.quantity),
-    );
-  },
+  correctName: (fixture) =>
+    runReconciled(fixture, staleSnapshotOf(fixture).row.quantity, true),
   deleteA1: (fixture) =>
     runGuardedMove(() => deleteAttendee(fixture.a1.attendeeId)),
   disableWarehouse: async () =>
@@ -370,7 +426,7 @@ const GUARD_HANDLERS: Readonly<
   },
   mergeA1IntoA2: runMergeA1IntoA2,
   replaceA1Line,
-  replaceSameSlot: replaceA1Line,
+  replaceSameSlot,
   retryReviewedAssign: async (fixture) =>
     keyedWriteOutcome(
       await commitReviewedStockAssignment(
@@ -387,23 +443,16 @@ const GUARD_HANDLERS: Readonly<
     fixture.setA1AllocId(res.value.allocation.id);
     return okResult(res.value);
   },
-  reviewReplacement: async (fixture) =>
-    errorResult(
-      reviewDecision(
-        staleSnapshotOf(fixture),
-        await liveA1Snapshot(fixture),
-        1,
-      ),
-    ),
+  reviewReplacement: (fixture) => runReconciled(fixture, 1, false),
   staleDateEdit: (fixture) => runStaleEdit(fixture, { date: SUN }),
   staleQtyEdit: (fixture) =>
     runStaleBatch(fixture, (staleRow) => [
       desiredFromRow(staleRow, { quantity: staleRow.quantity === 1 ? 2 : 1 }),
     ]),
   staleRemoveLine: (fixture) =>
-    runStaleBatch(fixture, (staleRow) => [replacementLine(staleRow)]),
+    runStaleBatch(fixture, (staleRow) => [replacementLine(staleRow, FRI)]),
   staleReviewedAssign: async (fixture, _revision, seq) => {
-    const { row } = staleSnapshotOf(fixture);
+    const row = pinnedRowOf(staleSnapshotOf(fixture));
     return keyedWriteOutcome(
       await commitReviewedStockAssignment(
         reviewedCommandFor(fixture, row, `guard-stale-assign-${seq}`),

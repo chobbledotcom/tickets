@@ -4,8 +4,10 @@
  *  every candidate through the shared feasibility checker. */
 
 import { groupToMap, type IterateStep, iterateUntil, sumOf } from "#fp";
-import { addDays, dateRange } from "#shared/dates.ts";
-import type { ActiveAllocationInterval } from "#shared/stock/allocations/rules.ts";
+import {
+  type ActiveAllocationInterval,
+  windowCoversDay,
+} from "#shared/stock/allocations/rules.ts";
 import { mergeItemCounts } from "#shared/stock/forecast/demand.ts";
 import {
   choosePoolSlot,
@@ -82,9 +84,7 @@ const tentativeIntervalsFor = (
 ): ReadonlyMap<number, readonly ActiveAllocationInterval[]> => {
   const entries = group.flatMap((row) => {
     const chosen = chosenByBooking.get(row.booking.listingAttendeeId);
-    const merged = chosen
-      ? mergeItemCounts(row.remDirect, chosen)
-      : row.remDirect;
+    const merged = chosen ? mergeItemCounts(row.baseRem, chosen) : row.baseRem;
     return [...merged.entries()].map(([itemId, quantity]) => ({
       itemId,
       row: {
@@ -295,13 +295,9 @@ export const planForecastGroups = (
     input,
     input.nodeBudget ?? DEFAULT_PLANNER_NODE_BUDGET,
   );
-  const displayDaySet = new Set(input.displayDays);
   const components = outstandingGroups(ctx, input.bookings).filter((group) =>
     group.some((row) =>
-      dateRange(
-        row.booking.window.startDay,
-        addDays(row.booking.window.endDay, -1),
-      ).some((day) => displayDaySet.has(day)),
+      input.displayDays.some((day) => windowCoversDay(row.booking.window, day)),
     ),
   );
   return components.map((group) =>

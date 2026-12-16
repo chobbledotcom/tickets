@@ -5,31 +5,14 @@ import {
   addDailyRig,
   editLineIndexFor,
   qtyOf,
+  submitEdits,
 } from "#test/blackbox/bookings/edit-lines.ts";
-import type { App, Page } from "#test/blackbox/driver.ts";
 import { selectedValue } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
 import { SAT, SUN } from "#test/blackbox/stock/allocations/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withConcurrentAttendeeLineDrift } from "#test-utils/db-fault.ts";
-
-const submitEdits = (
-  app: App,
-  page: Page,
-  orderPath: string,
-  edits: readonly (readonly [number, string])[],
-  extra: Record<string, string> = {},
-) =>
-  app.submitPage(page, orderPath, {
-    ...Object.fromEntries(
-      edits.map(([listingId, qty]) => [
-        `qty${editLineIndexFor(page.html, listingId)}`,
-        qty,
-      ]),
-    ),
-    ...extra,
-  });
 
 describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
   it("keeps the original review through a name error, for both a no-op and a deliberate change", async () => {
@@ -109,7 +92,9 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     ]);
     expect(conflict.status).toBe(409);
     expect(conflict.html).toContain(t("error.booking_changed"));
-    expect(conflict.html).toContain("2");
+    expect(conflict.html).toContain(
+      t("attendee_form.line_changed_quantity", { current: 2, reviewed: 1 }),
+    );
     expect(qtyOf(conflict.html, listingA.id)).toBe("3");
     expect(qtyOf((await app.get(editUrl)).html, listingA.id)).toBe("2");
 
@@ -213,14 +198,28 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
       expect(qtyOf(conflict.html, s1.id)).toBe(quantity);
       expect(qtyOf((await app.get(editUrl)).html, s1.id)).toBe("1");
     }
-    const incomplete = await app.submitPage(original, orderPath, {
-      [`lineExpectedId${editLineIndexFor(original.html, s1.id)}`]: null,
-    });
-    expect(incomplete.status).toBe(409);
-    const missingSlot = await app.submitPage(original, orderPath, {
-      [`lineKey${editLineIndexFor(original.html, s1.id)}`]: null,
-    });
-    expect(missingSlot.status).toBe(409);
+    const s1Index = editLineIndexFor(original.html, s1.id);
+    for (const tampered of [
+      { [`lineExpectedId${s1Index}`]: null },
+      { [`lineKey${s1Index}`]: null },
+      { [`lineKey${s1Index}`]: "not-a-slot-key" },
+      { [`lineExpectedStart${s1Index}`]: `${SAT}T00:00:00Z` },
+    ]) {
+      const refused = await app.submitPage(original, orderPath, {
+        [`qty${s1Index}`]: "4",
+        ...tampered,
+      });
+      expect(refused.status).toBe(409);
+      expect(refused.html).toContain(t("error.booking_changed"));
+      expect(qtyOf((await app.get(editUrl)).html, s1.id)).toBe("1");
+      expect(
+        (
+          await submitEdits(app, refused, orderPath, [[s1.id, "1"]], {
+            name: "Concurrent Daily",
+          })
+        ).status,
+      ).toBe(302);
+    }
     expect(
       (
         await app.submitPage(original, orderPath, {
@@ -242,7 +241,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(qtyOf(afterAdd.html, d2.id)).toBe("1");
     expect(qtyOf(afterAdd.html, s1.id)).toBe("2");
 
-    // Both add blank S2 concurrently -> second gets 409 with undated live conflict.
+    // Both add blank S2 concurrently -> second gets 409 with dedicated added-elsewhere message.
     const blank1 = await app.get(editUrl);
     const blank2 = await app.get(editUrl);
     expect(
@@ -252,14 +251,29 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
       [s2.id, "2"],
     ]);
     expect(blankConflict.status).toBe(409);
+    expect(blankConflict.html).toContain(
+      t("attendee_form.line_added_elsewhere", { current: 1 }),
+    );
     expect(qtyOf(blankConflict.html, s2.id)).toBe("2");
 
-    // Concurrent removal: Staff 1 removes S2 while Staff 2 edits S2=3.
+    // Concurrent removal: Staff 1 removes S2 while Staff 2 edits S2=3 or removes S2=0.
     const rm1 = await app.get(editUrl);
     const rm2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, rm1, orderPath, [[s2.id, "0"]])).status,
     ).toBe(302);
+    const rmZeroConflict = await submitEdits(app, rm2, orderPath, [
+      [s2.id, "0"],
+    ]);
+    expect(rmZeroConflict.status).toBe(409);
+    expect(rmZeroConflict.html).toContain(
+      t("attendee_form.line_removed_elsewhere"),
+    );
+    expect(rmZeroConflict.html).not.toMatch(
+      new RegExp(
+        `class="attendee-line attendee-line-empty"[^>]*>[\\s\\S]*?name="lineListing\\d+"[^>]*value="${s2.id}"`,
+      ),
+    );
     const rmConflict = await submitEdits(app, rm2, orderPath, [[s2.id, "3"]]);
     expect(rmConflict.status).toBe(409);
     expect(rmConflict.html).toContain(

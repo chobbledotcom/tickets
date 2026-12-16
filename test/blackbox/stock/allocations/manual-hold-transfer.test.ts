@@ -207,9 +207,18 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       expected_order_quantity: 2,
     });
 
-    // Near-miss JSON payload (missing revision) returns 400 and preserves hold.
+    // Near-miss JSON payloads (missing revision or forbidden extra keys) return 400 and preserve hold.
     const { revision: _rev, ...missingRev } = transferBody(heldSpeaker, alice);
     expect((await room.api.post(TRANSFER_API, missingRev)).status).toBe(400);
+    expect(
+      (
+        await room.api.post(TRANSFER_API, {
+          ...transferBody(heldSpeaker, alice),
+          status: "checked_out",
+        })
+      ).status,
+    ).toBe(400);
+    expect((await room.current(speaker)).status).toBe("reserved");
 
     // Release cable, then transfer speaker + cable atomically as manager.
     await room.itemEvent(cable, "release");
@@ -333,53 +342,40 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       t("stock.allocation.transfer_hold_explain"),
     );
 
-    // Invalid quantity redirects back to review page with error; hold stays.
-    const badQty = await pressStock(
-      room.app,
-      confirmPage,
-      t("stock.allocation.transfer_hold_confirm"),
-      { quantity: "0" },
-    );
-    expect(badQty.status).toBe(302);
-    expect(badQty.location).toContain("/transfer-hold?");
-    const flashed = await room.app.get(badQty.location ?? confirmPath);
-    expect(flashed.html).toContain(t("stock.kit.quantity_invalid"));
-    expect((await room.current(heldBulk)).status).toBe("reserved");
-
-    // Drifted order facts (undated and dated) flash the old vs current values.
-    for (const drift of [
-      { expectedOrderQuantity: "9" },
-      { expectedDated: "1", expectedEndDay: SUN, expectedStartDay: SAT },
-    ]) {
-      const drifted = await pressStock(
-        room.app,
-        confirmPage,
-        t("stock.allocation.transfer_hold_confirm"),
-        drift,
-      );
-      expect(drifted.status).toBe(302);
-      const driftPage = await room.app.get(drifted.location ?? confirmPath);
-      expect(driftPage.html).toContain(t("stock.allocation.undated"));
-    }
-
-    // Invalid form (missing expectedDated) redirects back with invalid request.
-    const missingDate = await pressStock(
-      room.app,
-      confirmPage,
-      t("stock.allocation.transfer_hold_confirm"),
-      { expectedDated: "" },
-    );
-    expect(missingDate.status).toBe(302);
-    expect((await room.current(heldBulk)).status).toBe("reserved");
-
-    // Confirm valid bulk transfer via HTML -> bulk becomes available + allocation reserved.
-    const transfer = () =>
+    const bulkTransferPath = `/admin/stock/items/${cables.id}/transfer-hold`;
+    const confirmTransfer = (
+      page: Awaited<ReturnType<typeof room.app.get>>,
+      extra?: Record<string, string>,
+    ) =>
       pressStock(
         room.app,
-        confirmPage,
+        page,
         t("stock.allocation.transfer_hold_confirm"),
-        { quantity: "2" },
+        extra,
       );
+
+    // Invalid quantity, drifted order facts, and missing expectedDated stay on review with error.
+    for (const [extra, expectedText] of [
+      [{ quantity: "0" }, t("stock.kit.quantity_invalid")],
+      [{ expectedOrderQuantity: "9" }, t("stock.allocation.undated")],
+      [
+        { expectedDated: "1", expectedEndDay: SUN, expectedStartDay: SAT },
+        t("stock.allocation.undated"),
+      ],
+      [{ expectedDated: "" }, t("stock.allocation.error.invalid_request")],
+    ] as const) {
+      await followTo(
+        room.app,
+        await confirmTransfer(confirmPage, extra),
+        bulkTransferPath,
+        expectedText,
+        "error",
+      );
+      expect((await room.current(heldBulk)).status).toBe("reserved");
+    }
+
+    // Confirm valid bulk transfer via HTML -> bulk becomes available + allocation reserved.
+    const transfer = () => confirmTransfer(confirmPage, { quantity: "2" });
     await followTo(
       room.app,
       await transfer(),
@@ -422,35 +418,59 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       `/admin/stock/items/${unit.id}/transfer-hold?attendeeId=${openBuyer.attendeeId}&listingAttendeeId=${openBuyer.listingAttendeeId}`,
     );
     expect(unitConfirm.status).toBe(200);
-    // Invalid target ids and missing bookings redirect cleanly back to the item.
-    const badTarget = await pressStock(
+    // Invalid target ids, missing bookings, stale item revision, and released holds redirect with truthful messages.
+    const unitUrl = `/admin/stock/items/${unit.id}`;
+    const unitTransferPath = `${unitUrl}/transfer-hold`;
+    for (const [extra, dest, msg] of [
+      [
+        { attendeeId: "" },
+        unitUrl,
+        t("stock.allocation.error.invalid_request"),
+      ],
+      [
+        { listingAttendeeId: "999999" },
+        unitUrl,
+        t("stock.allocation.error.booking_missing"),
+      ],
+    ] as const) {
+      await followTo(
+        room.app,
+        await confirmTransfer(unitConfirm, extra),
+        dest,
+        msg,
+        "error",
+      );
+    }
+    // Editing the held item advances revision while keeping the hold -> item-stale copy.
+    expect(
+      (
+        await room.api.put(`${PATH}/${unit.id}`, {
+          name: "Renamed Held Unit",
+          revision: heldUnit.revision,
+        })
+      ).status,
+    ).toBe(200);
+    await followTo(
       room.app,
-      unitConfirm,
-      t("stock.allocation.transfer_hold_confirm"),
-      { attendeeId: "" },
+      await confirmTransfer(unitConfirm),
+      unitTransferPath,
+      t("stock.item.error.stale"),
+      "error",
     );
-    expect(badTarget.status).toBe(302);
-    const missingLinePost = await pressStock(
+    const releasedUnit = await room.itemEvent(
+      await room.current(unit),
+      "release",
+    );
+    await followTo(
       room.app,
-      unitConfirm,
-      t("stock.allocation.transfer_hold_confirm"),
-      { listingAttendeeId: "999999" },
+      await confirmTransfer(unitConfirm, {
+        revision: String(releasedUnit.revision),
+      }),
+      unitUrl,
+      t("stock.allocation.error.not_manual_hold"),
+      "error",
     );
-    expect(missingLinePost.status).toBe(302);
-    const releasedUnit = await room.itemEvent(heldUnit, "release");
-    const stalePost = await pressStock(
-      room.app,
-      unitConfirm,
-      t("stock.allocation.transfer_hold_confirm"),
-    );
-    expect(stalePost.status).toBe(302);
-    const notHeldPost = await pressStock(
-      room.app,
-      unitConfirm,
-      t("stock.allocation.transfer_hold_confirm"),
-      { revision: String(releasedUnit.revision) },
-    );
-    expect(notHeldPost.status).toBe(302);
+    expect(await room.list(`?stock_item_id=${unit.id}`)).toEqual([]);
     expect(
       (
         await room.api.post(`${PATH}/${unit.id}/transition`, {

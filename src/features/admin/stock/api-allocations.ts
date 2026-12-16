@@ -100,7 +100,7 @@ const handleGetAllocation: RouteHandlerFn = (request, params) =>
 type ApiAllocationConflictError =
   | AllocateStockError
   | ReturnDestinationConflict
-  | { readonly code: "loss_preview_changed" | "stale" };
+  | { readonly code: "loss_preview_changed" | "refused" | "stale" };
 
 const conflictWireInput = (failure: ApiAllocationConflictError) => {
   const error = formatAllocateError(failure);
@@ -181,22 +181,27 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
     schema: stockAllocationApi.custom.transition.bodySchema,
   },
   async (id, command) => {
+    const target =
+      command.expected_location_id === undefined
+        ? { id, revision: command.revision }
+        : command.expected_location_path === undefined
+          ? {
+              expectedLocationId: command.expected_location_id,
+              id,
+              revision: command.revision,
+            }
+          : {
+              expectedLocationId: command.expected_location_id,
+              expectedLocationPath: command.expected_location_path,
+              id,
+              revision: command.revision,
+            };
     const moved = await transitionStockAllocations({
       event: command.event,
-      targets: [
-        {
-          ...(command.expected_location_id === undefined
-            ? {}
-            : { expectedLocationId: command.expected_location_id }),
-          id,
-          revision: command.revision,
-        },
-      ],
+      targets: [target],
     });
     if (!moved.ok) {
-      return moved.error.code === "notFound" ||
-        moved.error.code === "not_yours" ||
-        moved.error.code === "refused"
+      return moved.error.code === "notFound" || moved.error.code === "not_yours"
         ? apiRefusalResponse(
             stockAllocationApi.label,
             stockAllocationRefusals,

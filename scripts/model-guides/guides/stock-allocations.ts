@@ -8,7 +8,7 @@ const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
   badOutcome:
-    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, a replayed key spoofs a checked-out request after transition, or a replayed scanner move drops its stored skipped accessories.",
+    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, a reviewed return accepts a stale bin path, a replayed reservation, transfer, or approved plan reports a cancelled claim as reserved, a replayed key spoofs a checked-out request after transition, or a replayed scanner move adds a movement or drops its stored skipped accessories.",
   cast: [
     {
       meaning:
@@ -32,8 +32,13 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "Whether the slot-1 atomic manual-hold transfer replay key has committed, keeping retries idempotent even after the transferred reservation is cancelled.",
+        "The live status of the slot-1 manual-hold transfer key, so a retry after cancellation reports the transfer and its cancelled status without reserving again.",
       term: "transferKey",
+    },
+    {
+      meaning:
+        "Whether the 3-slot weekend plan approval key has committed in SQLite, so replaying approveStockPlan after cancelling one slot reports the live status counts without creating new claims.",
+      term: "planKey",
     },
     {
       meaning:
@@ -49,17 +54,20 @@ export const stockAllocations: ModelGuide = {
   claim:
     "For each observed command, the result must return the exact verdict and update only the affected item status, location, bulk quantity, replay keys, move receipt, and slot state.",
   limits: [
-    "The observations cover one unit with one missing peg, two bulk units and three fixed date slots. Each allocation takes one unit. Slot 1 has separate keys for a direct reservation, a reviewed reservation and a transfer. One scanner key records the move to B2.",
+    "The observations cover one unit with one missing peg, one pooled bulk item of quantity two, and three fixed date slots. Each allocation takes one unit. Slot 1 has separate keys for a direct reservation, a reviewed reservation, and a transfer; the pooled bulk item runs one 3-slot plan approval and replay; one scanner key records the move to B2.",
     "The model does not cover HTTP routing, stale revision conflicts, or database lock contention.",
     "Each transaction finishes before the next command starts.",
-    "The plan report assumes that two stored reservations belong to one plan. It does not test the approval transaction.",
   ],
   module: "StockAllocations",
   safety:
-    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match their original command, and a replayed scanner move preserves its stored receipt even after a later move changes live location. A refusal leaves the snapshot unchanged.",
+    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Reviewed returns check status before destination path. Replays only match their original command, report live status counts after cancellation for reservations, transfers, and approved plans, and preserve a scanner move's stored receipt without extra movements. A refusal leaves the snapshot unchanged.",
   steps: [
     {
       code: [
+        {
+          path: "scripts/verify-models/stock/allocations-fixture.ts",
+          symbol: "prepareAllocationsFixture",
+        },
         {
           path: "scripts/verify-models/stock/allocations-observed.ts",
           symbol: "observeAllocations",
@@ -76,6 +84,7 @@ export const stockAllocations: ModelGuide = {
         "SlotStates",
         "KeyInitStates",
         "TransferKeyStates",
+        "PlanKeyStates",
         "MoveReceipts",
         "BinPaths",
         "Slots",
@@ -198,6 +207,10 @@ export const stockAllocations: ModelGuide = {
           symbol: "stockLocationWrites",
         },
         {
+          path: "src/shared/db/stock/forecast/plan-approve.ts",
+          symbol: "approveStockPlan",
+        },
+        {
           path: "src/shared/stock/allocations/outcome.ts",
           symbol: "stockCommandOutcome",
         },
@@ -213,11 +226,17 @@ export const stockAllocations: ModelGuide = {
         { name: "Current path", value: "DEPOT/SHELF/B2" },
         { name: "Movement count before and after the retry", value: "5" },
       ],
-      what: "Staff move SHELF while the tent is out. Return must refuse the old path and accept the new one. A scanner retry must show both paths without another movement. A reservation retry must report the cancellation. The plan report must count one cancelled reservation and one that still holds.",
+      what: "Staff move SHELF while the tent is out. Return checks status before bin path, refuses the old path, and accepts the new one. A scanner retry shows both paths without another movement. Reservation and transfer retries report cancellation. Replaying a real 3-slot approveStockPlan after cancelling one slot reports one cancelled and two reserved claims.",
     },
     {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],
-      rules: ["Expected", "StepPasses", "ApplyCommand", "Next"],
+      rules: [
+        "NextKeyStatus",
+        "Expected",
+        "StepPasses",
+        "ApplyCommand",
+        "Next",
+      ],
       title: "Compare every command outcome and post-state",
       what: "Any step selects a fact whose before snapshot matches Current, derives Verdict and Expected from the rules alone, and checks both against the observed outcome and after snapshot.",
     },

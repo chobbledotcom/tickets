@@ -1,7 +1,6 @@
 /**
- * Black-box regression tests for Slice F: truthful scanner move receipts across
- * retries, subsequent moves, mismatched command options, legacy rows without a
- * receipt, malformed stored receipts, and backup/restore round-trips.
+ * Black-box regression tests for truthful scanner move receipts across
+ * retries, subsequent moves, parent-shelf moves, and mismatched command options.
  */
 
 import { expect } from "@std/expect";

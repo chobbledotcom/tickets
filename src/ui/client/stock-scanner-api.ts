@@ -9,6 +9,10 @@ import * as v from "valibot";
 import { compact } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { destinationChanged } from "#shared/stock/hierarchy.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemEvent,
+} from "#shared/stock/machines.ts";
 import { ScannerMoveResponseSchema } from "#shared/stock/move-receipt.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
@@ -34,17 +38,28 @@ const INSPECT_API = "/api/admin/warehouse/inspect";
 
 type HttpResult = { readonly body: unknown; readonly status: number };
 
-/** One request and its JSON answer, or null when no answer came. A lost
- *  connection and a server fault both give null: the page offers a retry. */
+export type RetryBannerKey = "networkError" | "pageError" | "serverError";
+
+type TransportResult =
+  | (HttpResult & { readonly kind: "response" })
+  | { readonly banner: "networkError" | "serverError"; readonly kind: "retry" };
+
+/** One request and its JSON answer, distinguishing lost connections from 5xx
+ *  server faults so the retry prompt gives accurate guidance. */
 export const requestJson = async (
   url: string,
   init?: RequestInit,
-): Promise<HttpResult | null> => {
-  // A fetch that rejects never reached the server.
+): Promise<TransportResult> => {
   const res = await fetch(url, init).catch(() => null);
-  return res === null || res.status >= 500
-    ? null
-    : { body: parseJsonOrNull(await res.text()), status: res.status };
+  if (res === null) return { banner: "networkError", kind: "retry" };
+  if (res.status >= 500) return { banner: "serverError", kind: "retry" };
+  const text = await res.text().catch(() => null);
+  if (text === null) return { banner: "networkError", kind: "retry" };
+  return {
+    body: parseJsonOrNull(text),
+    kind: "response",
+    status: res.status,
+  };
 };
 
 const ApiErrorBodySchema = v.object({ error: v.string() });
@@ -79,7 +94,10 @@ export type ScannerContext = InspectViewOptions & {
   readonly isCurrent: (seq: number) => boolean;
   readonly nextSeq: () => number;
   readonly offerInspect: (itemId: number) => void;
-  readonly offerRetry: (retry: () => Promise<void>) => void;
+  readonly offerRetry: (
+    retry: () => Promise<void>,
+    banner: RetryBannerKey,
+  ) => void;
   readonly panelEl: HTMLElement;
   readonly putawayClearBtn: HTMLButtonElement;
   readonly putawayTargetEl: HTMLElement;
@@ -90,26 +108,33 @@ export type ScannerContext = InspectViewOptions & {
 
 export const sendTracked = async (
   ctx: ScannerContext,
-  call: () => Promise<HttpResult | null>,
+  call: () => Promise<TransportResult>,
   retry: () => Promise<void>,
 ): Promise<(HttpResult & { readonly seq: number }) | null> => {
   const seq = ctx.nextSeq();
   ctx.clearRetry();
   const res = await call();
   if (!ctx.isCurrent(seq)) return null;
-  if (res === null) {
-    ctx.offerRetry(retry);
+  if (res.kind === "retry") {
+    ctx.offerRetry(retry, res.banner);
     return null;
   }
-  return { ...res, seq };
+  return { body: res.body, seq, status: res.status };
 };
 
 export const parseOkOrSayError = <Schema extends v.GenericSchema>(
   ctx: ScannerContext,
   res: HttpResult,
   schema: Schema,
+  onMalformed?: () => void,
 ): v.InferOutput<Schema> | null => {
-  if (res.status === 200) return v.parse(schema, res.body);
+  if (res.status === 200) {
+    const parsed = v.safeParse(schema, res.body);
+    if (parsed.success) return parsed.output;
+    if (onMalformed !== undefined) onMalformed();
+    else ctx.say(ctx.wording.word("pageError"), "error");
+    return null;
+  }
   ctx.say(apiErrorText(res.body, ctx.wording.word("pageError")), "error");
   return null;
 };
@@ -282,7 +307,9 @@ const handleActionResponse = async <Schema extends ActionSchema>(
     if (decision.kind === "stop") return;
     if (decision.kind === "retry") return retryWith(decision.fields);
   }
-  const parsed = parseOkOrSayError(ctx, res, schema);
+  const parsed = parseOkOrSayError(ctx, res, schema, () =>
+    ctx.offerRetry(() => retryWith({}), "pageError"),
+  );
   if (parsed === null) return;
   const { banner, inspectItemId } = spec.feedback(parsed);
   ctx.say(banner, parsed.replayed ? "warning" : "success");
@@ -294,14 +321,29 @@ const defineItemAction =
   <Args extends ItemCommandBase, Schema extends ActionSchema>(
     action: "move" | "transition",
     schema: Schema,
-    build: (ctx: ScannerContext, args: Args) => ActionSpec<Schema>,
+    feedback: (
+      ctx: ScannerContext,
+      parsed: v.InferOutput<Schema>,
+      args: Args,
+    ) => ActionFeedback,
+    fieldsOf: (args: Args) => Record<string, unknown>,
+    onConflict?: (
+      ctx: ScannerContext,
+      res: HttpResult & { readonly seq: number },
+    ) => Promise<ConflictDecision>,
   ) =>
   (
     ctx: ScannerContext,
     args: Args,
     onSuccess?: ActionSuccess<Schema>,
   ): Promise<void> => {
-    const spec = build(ctx, args);
+    const spec: ActionSpec<Schema> = {
+      feedback: (parsed) => feedback(ctx, parsed, args),
+      fields: fieldsOf(args),
+      ...(onConflict === undefined
+        ? {}
+        : { onConflict: (res) => onConflict(ctx, res) }),
+    };
     const send = async (payload: Record<string, unknown>): Promise<void> => {
       const res = await postStockItemAction(
         ctx,
@@ -335,48 +377,65 @@ type MoveCommandArgs = ItemCommandBase & {
   locationPath: string;
 };
 
+const confirmMoveOverload = async (
+  ctx: ScannerContext,
+  res: HttpResult & { readonly seq: number },
+): Promise<ConflictDecision> => {
+  const overload = parseOverloadConflict(res);
+  if (overload === null) return { kind: "pass" };
+  const details = formatOverloadDetails(overload.overload, ctx.wording);
+  const confirmed = await showConfirm(
+    ctx.wording.format("overloadConfirm", {
+      details,
+      path: overload.overload.location_path,
+    }),
+  );
+  return ctx.isCurrent(res.seq) && confirmed
+    ? { fields: { allow_overload: true }, kind: "retry" }
+    : { kind: "stop" };
+};
+
 export const runMove = defineItemAction(
   "move",
   ScannerMoveResponseSchema,
-  (ctx, args: MoveCommandArgs) => ({
-    feedback: (parsed) => moveFeedback(ctx, parsed, args),
-    fields: {
-      allow_overload: false,
-      include_accessories: args.includeAccessories,
-      location_id: args.locationId,
-    },
-    onConflict: async (res): Promise<ConflictDecision> => {
-      const overload = parseOverloadConflict(res);
-      if (overload === null) return { kind: "pass" };
-      const details = formatOverloadDetails(overload.overload, ctx.wording);
-      const confirmed = await showConfirm(
-        ctx.wording.format("overloadConfirm", {
-          details,
-          path: overload.overload.location_path,
-        }),
-      );
-      return ctx.isCurrent(res.seq) && confirmed
-        ? { fields: { allow_overload: true }, kind: "retry" }
-        : { kind: "stop" };
-    },
+  moveFeedback,
+  (args: MoveCommandArgs) => ({
+    allow_overload: false,
+    include_accessories: args.includeAccessories,
+    location_id: args.locationId,
   }),
+  confirmMoveOverload,
 );
 
-type TransitionCommandArgs = ItemCommandBase & { event: string };
+type TransitionCommandArgs = ItemCommandBase & { event: StockItemEvent };
+
+const transitionFeedback = (
+  ctx: ScannerContext,
+  parsed: v.InferOutput<typeof ScannerTransitionResponseSchema>,
+  args: TransitionCommandArgs,
+): ActionFeedback => {
+  const status = ctx.wording.word(`itemStatus_${parsed.item.status}`);
+  if (!parsed.replayed) {
+    return {
+      banner: ctx.wording.format("statusUpdated", {
+        sku: parsed.item.sku,
+        status,
+      }),
+    };
+  }
+  const banner = ctx.wording.format("statusUpdatedReplayed", {
+    event: ctx.wording.word(`itemEvent_${args.event}`),
+    sku: parsed.item.sku,
+    status,
+  });
+  return parsed.item.status === STOCK_ITEM_MACHINE.eventTargetOf(args.event)
+    ? { banner }
+    : { banner, inspectItemId: args.itemId };
+};
 
 export const runTransition = defineItemAction(
   "transition",
   ScannerTransitionResponseSchema,
-  (ctx, args: TransitionCommandArgs) => ({
-    feedback: (parsed) => ({
-      banner: ctx.wording.format(
-        parsed.replayed ? "statusUpdatedReplayed" : "statusUpdated",
-        {
-          sku: parsed.item.sku,
-          status: ctx.wording.word(`itemStatus_${parsed.item.status}`),
-        },
-      ),
-    }),
-    fields: { event: args.event },
-  }),
+  transitionFeedback,
+  (args: TransitionCommandArgs) => ({ event: args.event }),
 );

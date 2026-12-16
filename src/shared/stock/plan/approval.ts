@@ -60,6 +60,19 @@ const completeScope = ({
   );
 };
 
+/** Validate scope completeness and return target booking IDs starting with the
+ *  review's seed booking so discovery and approval expand the same root. */
+export const approvalTargetIds = (
+  command: ApproveStockPlanCommand,
+): readonly [number, ...number[]] | null => {
+  const [seed] = command.review.bookings;
+  if (!seed || !completeScope(command)) return null;
+  return [
+    seed.listingAttendeeId,
+    ...command.bookingIds.filter((id) => id !== seed.listingAttendeeId),
+  ];
+};
+
 export const matchesPlanReplay = (
   command: ApproveStockPlanCommand,
   prior: readonly ProposedPick[],
@@ -82,10 +95,11 @@ export const decidePlanApproval = (
   command: ApproveStockPlanCommand,
   input: PlanSnapshotInput,
 ): Result<VerifiedPlan, ApprovalRefusal> => {
-  const [seed] = command.review.bookings;
-  if (!seed || !completeScope(command)) return invalidPlan();
+  const targets = approvalTargetIds(command);
+  if (targets === null) return invalidPlan();
+  const [seedId] = targets;
   const checked = readKitQuantity(() => {
-    const bookings = liveGroup(input, seed.listingAttendeeId);
+    const bookings = liveGroup(input, seedId);
     const group = { ...input, bookings };
     const diffs = diffPlanReviewFacts(
       command.review,
@@ -114,10 +128,12 @@ export const approvalActivities = (
   return Array.from(groupByBooking(plan.sortedPicks), ([id, picks]) => {
     const booking = requiredMapValue(byBooking, id);
     const name = requiredMapValue(names, booking.listingId);
+    const count =
+      picks.length === 1 ? "1 assignment" : `${picks.length} assignments`;
     return {
       attendeeId: booking.attendeeId,
       listing: booking.listingId,
-      message: `Approved warehouse plan (${picks.length} items) on '${name}'`,
+      message: `Approved warehouse plan (${count}) on '${name}'`,
     };
   });
 };

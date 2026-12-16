@@ -1,7 +1,7 @@
 // effects: pure
 /** A physical item can fill a pool slot or supply a kit, but never both. */
 
-import { addToTotal, requiredMapValue } from "#fp";
+import { addToTotal, requiredMapValue, sortedNumbers } from "#fp";
 import { finishOrder } from "#shared/graph.ts";
 import {
   type RequiredAccessory,
@@ -54,6 +54,7 @@ export const poolKitCredits = (
     requiredFor,
   } = input;
   const implied = kitTotals(directNeeds, requiredFor);
+  const fixedPoolRoots = new Map<number, number>();
   const poolMemberRoots = new Map<number, number>();
   const poolCredited = new Map<number, number>();
   const poolOf = (id: number) => {
@@ -61,7 +62,7 @@ export const poolKitCredits = (
     return poolId !== null && pools.has(poolId) ? [[id, poolId] as const] : [];
   };
   const parentOrder = (candidates: ReadonlyMap<number, number>) =>
-    finishOrder([...candidates.keys()].toReversed(), (id) =>
+    finishOrder(sortedNumbers([...candidates.keys()]).toReversed(), (id) =>
       requiredFor(id).flatMap(({ itemId }) =>
         candidates.has(itemId) ? [itemId] : [],
       ),
@@ -69,25 +70,37 @@ export const poolKitCredits = (
   const alreadyNeeded = (id: number) =>
     Math.max(directNeeds.get(id) ?? 0, implied.get(id) ?? 0) +
     (poolMemberRoots.get(id) ?? 0);
+  const creditCandidate = (
+    id: number,
+    poolId: number,
+    count: number,
+    fresh: boolean,
+  ) => {
+    const need =
+      requiredMapValue(pools, poolId) - (poolCredited.get(poolId) ?? 0);
+    const held = fresh ? (fixedByItem.get(id) ?? 0) : 0;
+    const take = Math.min(need, held + count - alreadyNeeded(id));
+    if (take <= 0) return;
+    addToTotal(poolCredited, poolId, take);
+    if (!fresh) addToTotal(fixedPoolRoots, id, take);
+    addToTotal(poolMemberRoots, id, take);
+    addKit(implied, requiredFor(id), take);
+  };
   const credit = (counts: ReadonlyMap<number, number>, fresh: boolean) => {
     const candidates = new Map(Array.from(counts.keys()).flatMap(poolOf));
     // A parent must claim its accessories before they can fill other slots.
     for (const id of parentOrder(candidates)) {
-      const poolId = requiredMapValue(candidates, id);
-      const need =
-        requiredMapValue(pools, poolId) - (poolCredited.get(poolId) ?? 0);
-      const held = fresh ? (fixedByItem.get(id) ?? 0) : 0;
-      const free = held + requiredMapValue(counts, id) - alreadyNeeded(id);
-      const take = Math.min(need, free);
-      if (take <= 0) continue;
-      addToTotal(poolCredited, poolId, take);
-      addToTotal(poolMemberRoots, id, take);
-      addKit(implied, requiredFor(id), take);
+      creditCandidate(
+        id,
+        requiredMapValue(candidates, id),
+        requiredMapValue(counts, id),
+        fresh,
+      );
     }
   };
   if (pools.size > 0) {
     credit(fixedByItem, false);
     if (pickByItem) credit(pickByItem, true);
   }
-  return { implied, poolCredited, poolMemberRoots };
+  return { fixedPoolRoots, implied, poolCredited, poolMemberRoots };
 };

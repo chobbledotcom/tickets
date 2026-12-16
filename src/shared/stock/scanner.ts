@@ -274,6 +274,7 @@ const SCANNER_PAGE_WORDS = {
   quantityLabel: { holes: [], key: "stock.item.quantity" },
   reportMissing: { holes: [], key: "stock.scanner.report_missing" },
   retryAction: { holes: [], key: "stock.scanner.retry_action" },
+  serverError: { holes: [], key: "stock.scanner.server_error" },
   statusLabel: { holes: [], key: "stock.item.status" },
   statusNeedItem: { holes: [], key: "stock.scanner.status_need_item" },
   statusUpdated: {
@@ -281,7 +282,7 @@ const SCANNER_PAGE_WORDS = {
     key: "stock.scanner.status_updated",
   },
   statusUpdatedReplayed: {
-    holes: ["sku", "status"],
+    holes: ["event", "sku", "status"],
     key: "stock.scanner.status_updated_replayed",
   },
   volumeLabel: { holes: [], key: "stock.metrics.volume" },

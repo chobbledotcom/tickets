@@ -1,12 +1,16 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
+import { followTo, formToken } from "#test/blackbox/settings.ts";
 import {
   ALLOC_PATH,
+  ALLOC_TRANSITION_HTML,
   allocationConflict,
   hire,
   SAT,
   SUN,
+  wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { raced, refusalOf } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,9 +59,48 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     const direct = await room.checkOut(alice, gen);
     expect(direct.status).toBe("checked_out");
     expect((await room.current(gen)).status).toBe("checked_out");
-    expect((await room.transition(direct, "cancel")).status).toBe(409);
+    expect(
+      wireAnswer(
+        await room.transition(direct, "cancel"),
+        stockAllocationApi.custom.transition.conflictSchema,
+        409,
+      ).code,
+    ).toBe("refused");
     const future = await room.reserve(dave, gen);
-    expect((await room.transition(future, "mark_lost")).status).toBe(409);
+    expect(
+      wireAnswer(
+        await room.transition(future, "mark_lost"),
+        stockAllocationApi.custom.transition.conflictSchema,
+        409,
+      ).code,
+    ).toBe("refused");
+    // Direct HTML transition endpoint rejects mark_lost (must use preview flow).
+    const csrf = await formToken(room.app);
+    for (const fields of [
+      {
+        allocationId: String(direct.id),
+        event: "mark_lost",
+        revision: String(direct.revision),
+      },
+      {
+        event: "mark_lost",
+        target: `${direct.id}:${direct.revision}`,
+      },
+    ]) {
+      const blocked = await room.app.postRaw(ALLOC_TRANSITION_HTML, {
+        csrfToken: csrf,
+        returnTo: alice.path,
+        ...fields,
+      });
+      await followTo(
+        room.app,
+        blocked,
+        alice.path,
+        t("stock.allocation.error.invalid_request"),
+        "error",
+      );
+    }
+    expect((await room.current(gen)).status).toBe("checked_out");
 
     const lost = await room.move(direct, "mark_lost");
     expect(lost.allocation.status).toBe("lost");

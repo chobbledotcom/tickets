@@ -353,6 +353,17 @@ When(
   },
 );
 
+export const planBookingRowText = (
+  planPanel: ReturnType<typeof recordPanel>,
+  customer: string,
+): string =>
+  requireValue(
+    [...planPanel.querySelectorAll('li[id^="plan-booking-"]')].find((el) =>
+      el.textContent?.includes(customer),
+    ),
+    `No plan row for ${customer}`,
+  ).textContent ?? "";
+
 Then(
   "the suggested plan proposes {string} for {string} and {string} for {string}",
   function (
@@ -366,14 +377,8 @@ Then(
       scenarioBrowser(this).page,
       t("stock.plan.heading"),
     );
-    const items = [...planPanel.querySelectorAll('li[id^="plan-booking-"]')];
-    const textFor = (customer: string) =>
-      requireValue(
-        items.find((el) => el.textContent?.includes(customer)),
-        `No plan row for ${customer}`,
-      ).textContent ?? "";
-    expect(textFor(firstCustomer)).toContain(firstSku);
-    expect(textFor(secondCustomer)).toContain(secondSku);
+    expect(planBookingRowText(planPanel, firstCustomer)).toContain(firstSku);
+    expect(planBookingRowText(planPanel, secondCustomer)).toContain(secondSku);
   },
 );
 

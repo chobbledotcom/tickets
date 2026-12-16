@@ -138,7 +138,6 @@ export const refusalOf = ({
   v.is(ErrorAnswer, body) ? body.error : null,
 ];
 
-/** The answer of a write that a tree rule refuses. */
 /** A reason that the API answers with a message of the catalog. */
 export type RefusalKey = Exclude<StockLocationFailure, "notFound">;
 
