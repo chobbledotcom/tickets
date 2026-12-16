@@ -29,7 +29,7 @@ defaults:
 
 jobs:
   backup:
-    runs-on: ubicloud-standard-4
+    runs-on: ${{ vars.USE_UBICLOUD == 'true' && 'ubicloud-standard-4' || 'ubuntu-latest' }}
     # The secrets this job reads live in this environment, which only main can use.
     environment: production
 

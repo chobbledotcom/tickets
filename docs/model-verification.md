@@ -252,6 +252,7 @@ from the registry. The required `checks` job runs last. It fails unless the
 `static` job and every model job passed.
 Each model job runs on a runner that `scripts/verify-models/runners.ts` names.
 A model that the file does not name runs on `ubicloud-standard-2`.
+When the repository variable `USE_UBICLOUD` is not `true`, every workflow job runs on `ubuntu-latest` instead.
 A runner costs per minute in proportion to its cores. A larger runner pays only
 when the model finishes at least twice as fast. Timing runs showed that only
 `ModalFocus`, `SubscriptionRenewals`, and `SubscriptionLifecycle` pay.
