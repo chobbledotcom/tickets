@@ -115,21 +115,31 @@ export const capacityItemReads = () =>
 export const capacityReads = () =>
   [locationCapacityQuery(), ...capacityItemReads()] as const;
 
+/** Compute live subtree capacities plus loaded locations in one batch. */
+export const getLocationCapacitySnapshot = async (
+  read: typeof readBatch = readBatch,
+  targetIds?: ReadonlySet<number>,
+) => {
+  const [locations, items, links, checkedOut] = await read(capacityReads());
+  return {
+    capacities: locationCapacities(
+      locations,
+      items,
+      links,
+      checkedOutMapOf(checkedOut),
+      targetIds,
+    ),
+    locations,
+  };
+};
+
 /** Compute live subtree capacities for all (or `targetIds`) warehouse locations
  *  in one batch. `read` names where the batch runs: replica, primary, or tx. */
 export const getLocationCapacityMap = async (
   read: typeof readBatch = readBatch,
   targetIds?: ReadonlySet<number>,
-): Promise<ReadonlyMap<number, LocationCapacity>> => {
-  const [locations, items, links, checkedOut] = await read(capacityReads());
-  return locationCapacities(
-    locations,
-    items,
-    links,
-    checkedOutMapOf(checkedOut),
-    targetIds,
-  );
-};
+): Promise<ReadonlyMap<number, LocationCapacity>> =>
+  (await getLocationCapacitySnapshot(read, targetIds)).capacities;
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =

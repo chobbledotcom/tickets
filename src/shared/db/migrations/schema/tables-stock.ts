@@ -230,6 +230,7 @@ export const stockTables = declaredTables([
           )(wholeNumberStartingAtNull),
         ],
         ["idempotency_key", textStartingAtNull],
+        ["receipt_json", textStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_movements_item", "stock_item_id"),

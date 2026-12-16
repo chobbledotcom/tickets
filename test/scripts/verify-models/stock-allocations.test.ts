@@ -25,7 +25,11 @@ const outcomes = {
   manualRelease: ["has_active_allocations", "written"],
   manualReserve: ["has_active_allocations", "written"],
   markLost: ["written"],
+  moveKey: ["written"],
+  moveLater: ["written"],
   replayCheckedOut: ["idempotency_conflict"],
+  replayMove: ["replayed_b2_m0_p0_snot_movable"],
+  replayMoveConflict: ["idempotency_conflict"],
   replayReserved: ["replayed"],
   replayTransfer: ["replayed"],
   reserve: [
@@ -89,6 +93,15 @@ const controls = [
     { outcome: "replayed" },
   ],
   [
+    {
+      action: "replayMove",
+      item: 1,
+      outcome: "replayed_b2_m0_p0_snot_movable",
+      slot: 0,
+    },
+    { outcome: "replayed_b2_m0_p0_s" },
+  ],
+  [
     { action: "reserve", item: 2, outcome: "item_unavailable", slot: 1 },
     { afterB1: "reserved", outcome: "written" },
   ],
@@ -104,6 +117,43 @@ const controls = [
 ] as const;
 
 const examples = [
+  {
+    action: "moveKey",
+    afterMoveReceipt: "b2_m0_p0_snot_movable",
+    afterUnitLoc: "b2",
+    beforeMoveReceipt: "none",
+    beforeUnitLoc: "home",
+    item: 1,
+    outcome: "written",
+    slot: 0,
+  },
+  {
+    action: "moveLater",
+    afterMoveReceipt: "b2_m0_p0_snot_movable",
+    afterUnitLoc: "b3",
+    beforeMoveReceipt: "b2_m0_p0_snot_movable",
+    beforeUnitLoc: "b2",
+    item: 1,
+    outcome: "written",
+    slot: 0,
+  },
+  {
+    action: "replayMove",
+    afterMoveReceipt: "b2_m0_p0_snot_movable",
+    afterUnitLoc: "b3",
+    beforeMoveReceipt: "b2_m0_p0_snot_movable",
+    beforeUnitLoc: "b3",
+    item: 1,
+    outcome: "replayed_b2_m0_p0_snot_movable",
+    slot: 0,
+  },
+  {
+    action: "replayMoveConflict",
+    beforeMoveReceipt: "b2_m0_p0_snot_movable",
+    item: 1,
+    outcome: "idempotency_conflict",
+    slot: 0,
+  },
   {
     action: "manualReserve",
     afterUnitStatus: "reserved",
@@ -309,6 +359,8 @@ describeLinkEvidence("stock allocation", {
     "none",
     "none",
     "none",
+    "none",
+    "home",
     "available",
   ],
   keys: [
@@ -319,10 +371,12 @@ describeLinkEvidence("stock allocation", {
     "BulkQty",
     "BulkStatus",
     "KeyInit",
+    "MoveReceipt",
     "TransferKey",
     "U1",
     "U2",
     "U3",
+    "UnitLoc",
     "UnitStatus",
   ],
   module: "StockAllocations",

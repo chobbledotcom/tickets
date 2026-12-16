@@ -16,7 +16,14 @@ import {
   commitReviewedStockAssignment,
 } from "#db/stock/allocations.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
-import { lazyRef } from "#fp";
+import { lazyRef, requiredMapValue } from "#fp";
+import {
+  isMoveAction,
+  MOVE_KEY,
+  type MoveAction,
+  sendObservedMove,
+  storedMoveReceiptTag,
+} from "#scripts/verify-models/stock-allocations-moves.ts";
 import {
   bookDailySlot,
   seedDailyStockRoom,
@@ -24,6 +31,7 @@ import {
 } from "#scripts/verify-models/stock-booking-setup.ts";
 import {
   addItem,
+  addLocation,
   keyedWriteOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
 import {
@@ -65,7 +73,7 @@ export type AllocCommand =
       AllocItemId,
       0,
     ]
-  | readonly ["manualCheckout" | "manualCheckIn", 1, 0]
+  | readonly ["manualCheckout" | "manualCheckIn" | MoveAction, 1, 0]
   | readonly ["staleMarkLost" | "returnAfterLost", 2, 1]
   | readonly [
       (
@@ -133,6 +141,13 @@ const prepare = async () => {
     }),
   );
 
+  const binB2 = await addLocation("B2", "SITE");
+  const binB3 = await addLocation("B3", "SITE");
+  const locTags = new Map<number, string>([
+    [homeId, "home"],
+    [binB2.id, "b2"],
+    [binB3.id, "b3"],
+  ]);
   const bulk = await addItem("CHAIRS", homeId, {
     quantity: 2,
     trackingMode: "bulk",
@@ -147,8 +162,11 @@ const prepare = async () => {
   >(() => [0, 0, 0, 0]);
   return {
     attendees: [0, s1.attendeeId, s2.attendeeId, s3.attendeeId] as const,
+    binB2Id: binB2.id,
+    binB3Id: binB3.id,
     bulkId: bulk.id,
     getB1State,
+    locTag: (id: number) => requiredMapValue(locTags, id),
     setB1State,
     slots: [0, s1.bookingId, s2.bookingId, s3.bookingId] as const,
     unitId,
@@ -160,8 +178,14 @@ type Fixture = Awaited<ReturnType<typeof prepare>>;
 const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
 const stored = async (fixture: Fixture) => {
-  const [items, allAllocs] = await readBatchPrimary([
-    from(tables.stock_items).pick("id", "quantity", "revision", "status"),
+  const [items, allAllocs, moveRows] = await readBatchPrimary([
+    from(tables.stock_items).pick(
+      "id",
+      "locationId",
+      "quantity",
+      "revision",
+      "status",
+    ),
     from(tables.stock_allocations).pick(
       "id",
       "idempotencyKey",
@@ -171,6 +195,9 @@ const stored = async (fixture: Fixture) => {
       "status",
       "stockItemId",
     ),
+    from(tables.stock_movements)
+      .where({ idempotencyKey: MOVE_KEY })
+      .pick("receiptJson"),
   ]);
   const allocs = allAllocs.filter(isAllocationActive);
   const keyRow = allAllocs.find((row) => row.idempotencyKey === REPLAY_KEY);
@@ -191,6 +218,10 @@ const stored = async (fixture: Fixture) => {
   const [b1aId, b1bId] = fixture.getB1State();
   const statusById = (id: number): string =>
     allocs.find((row) => row.id === id)?.status ?? "none";
+  const moveReceipt = storedMoveReceiptTag(
+    moveRows[0]?.receiptJson,
+    fixture.locTag,
+  );
   return {
     allocs,
     revision: (id: AllocItemId) =>
@@ -203,10 +234,12 @@ const stored = async (fixture: Fixture) => {
       BulkQty: bulkRow.quantity,
       BulkStatus: bulkRow.status,
       KeyInit: keyRow?.initialStatus ?? "none",
+      MoveReceipt: moveReceipt,
       TransferKey: transferKeyRow === undefined ? "none" : "transferred",
       U1: slotStatus(fixture.unitId, 1),
       U2: slotStatus(fixture.unitId, 2),
       U3: slotStatus(fixture.unitId, 3),
+      UnitLoc: fixture.locTag(unitRow.locationId),
       UnitStatus: unitRow.status,
     },
   };
@@ -365,29 +398,31 @@ const TRANSFER_CONFIG: Readonly<
   transferHoldKey: { includeKit: false, keyed: true },
 };
 
-const send = async (
+const sendNewAllocation = async (
   fixture: Fixture,
-  command: AllocCommand,
+  allocs: StoredSnapshot["allocs"],
+  item: AllocItemId,
+  slot: AllocSlotId,
+  action: "checkoutNow" | "reserve",
+): Promise<Result<unknown, string>> => {
+  const res = await allocateStockToBooking({
+    listingAttendeeId: fixture.slots[slot],
+    quantity: 1,
+    status: action === "reserve" ? "reserved" : "checked_out",
+    stockItemId: itemIdFor(fixture, item),
+  });
+  if (res.ok && item === 2 && slot === 1) {
+    recordBulkSlot1Id(fixture, allocs, res.value.allocation.id);
+  }
+  return toCodeResult(res);
+};
+
+const sendSlotCommand = (
+  fixture: Fixture,
+  [action, item, slot]: readonly [AllocCommand[0], AllocItemId, AllocSlotId],
   { allocs, revision }: StoredSnapshot,
 ): Promise<Result<unknown, string>> => {
-  const [action, item, slot] = command;
   const itemId = itemIdFor(fixture, item);
-  if (slot === 0) {
-    return transitionStockItem(itemId, {
-      event: requireValue(ITEM_EVENTS[action], `Unknown item event ${action}`),
-      revision: revision(item),
-    });
-  }
-  if (action === "staleMarkLost" || action === "returnAfterLost") {
-    const [, , lostId, lostRev] = fixture.getB1State();
-    return toCodeResult(
-      await transitionOneAllocation(
-        lostId,
-        lostRev,
-        action === "staleMarkLost" ? "mark_lost" : "return",
-      ),
-    );
-  }
   const listingAttendeeId = fixture.slots[slot];
   const keyedStatus = KEYED_ALLOC_STATUS[action];
   if (keyedStatus !== undefined) {
@@ -410,16 +445,41 @@ const send = async (
       listingAttendeeId,
     });
   }
-  const res = await allocateStockToBooking({
-    listingAttendeeId,
-    quantity: 1,
-    status: action === "reserve" ? "reserved" : "checked_out",
-    stockItemId: itemId,
-  });
-  if (res.ok && item === 2 && slot === 1) {
-    recordBulkSlot1Id(fixture, allocs, res.value.allocation.id);
+  return sendNewAllocation(
+    fixture,
+    allocs,
+    item,
+    slot,
+    action === "reserve" ? "reserve" : "checkoutNow",
+  );
+};
+
+const send = async (
+  fixture: Fixture,
+  command: AllocCommand,
+  snapshot: StoredSnapshot,
+): Promise<Result<unknown, string>> => {
+  const [action, item, slot] = command;
+  if (isMoveAction(action)) {
+    return sendObservedMove(fixture, action, snapshot.revision(1));
   }
-  return toCodeResult(res);
+  if (slot === 0) {
+    return transitionStockItem(itemIdFor(fixture, item), {
+      event: requireValue(ITEM_EVENTS[action], `Unknown item event ${action}`),
+      revision: snapshot.revision(item),
+    });
+  }
+  if (action === "staleMarkLost" || action === "returnAfterLost") {
+    const [, , lostId, lostRev] = fixture.getB1State();
+    return toCodeResult(
+      await transitionOneAllocation(
+        lostId,
+        lostRev,
+        action === "staleMarkLost" ? "mark_lost" : "return",
+      ),
+    );
+  }
+  return sendSlotCommand(fixture, [action, item, slot], snapshot);
 };
 
 const observeRaw = observeLinkTrail({

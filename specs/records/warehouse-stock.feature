@@ -362,3 +362,29 @@ Feature: The owner keeps stock in the warehouse
       When the owner moves "TENT-SW" on customer "Alice" with "Return"
       And the owner disables "Warehouse" on its feature page
       Then the "Warehouse" feature is disabled and hidden from the admin menu
+
+  @rule:warehouse.scanner-move-receipts
+  @surface:admin
+  Rule: Retrying a scanner move shows the original receipt even after a later move
+    A keyed scanner move stores its moved accessories, partial counts, and
+    reasons for accessories left in place so retries show what originally
+    happened alongside where the item sits now.
+
+    @case:warehouse.scanner-move-retry-preserves-receipt
+    Scenario: Retrying an interrupted kit move preserves partial counts and skip reasons after a later move
+      Given the site date is "2026-12-16"
+      And the owner creates a warehouse bin named "B2"
+      And the owner creates a warehouse bin named "B3"
+      And the owner adds stock named "PA Speaker" with SKU "SPK-MV" to "B1"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-MV" and quantity "5" to "B1"
+      And the owner adds stock named "Radio Mic" with SKU "MIC-MV" to "B1"
+      And the owner attaches "Power Cables" with quantity "5" as required to "PA Speaker"
+      And the owner attaches "Radio Mic" as required to "PA Speaker"
+      And the owner adds a daily hire listing named "PA Hire"
+      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
+      And the owner checks out "3" of "CBL-MV" now for customer "Alice"
+      And the owner checks out "MIC-MV" now for customer "Alice"
+      When the owner starts a scanner putaway of "SPK-MV" with accessories to "B2" and loses the reply
+      And the owner puts away "SPK-MV" in "B3" with the warehouse scanner
+      And the owner retries the interrupted scanner putaway
+      Then the replayed scanner receipt shows destination "B2", "2" moved with "3" out for "CBL-MV", "MIC-MV" left in place as "None on hand.", and current location "B3"

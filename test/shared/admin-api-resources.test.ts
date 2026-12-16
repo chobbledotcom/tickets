@@ -158,6 +158,7 @@ describe("admin api resource table", () => {
       }),
       "stock-allocations": declared("Allocation", "stock-allocations", {
         custom: {
+          transferHold: route("POST", "transfer-hold"),
           transition: route("POST", ":allocationId/transition"),
         },
         serves: { create: true, get: true, list: true },
@@ -187,6 +188,7 @@ describe("admin api resource table", () => {
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          approveForecast: route("POST", "forecast/approve"),
           forecast: route("GET", "forecast"),
           inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),

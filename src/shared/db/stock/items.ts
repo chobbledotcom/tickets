@@ -348,51 +348,72 @@ const findMovementByIdempotencyKey = (tx: TxScope, idempotencyKey: string) =>
     tx,
     from(tables.stock_movements)
       .where({ idempotencyKey })
-      .pick("fromStatus", "kind", "stockItemId", "toLocationId", "toStatus"),
+      .pick(
+        "fromStatus",
+        "kind",
+        "receiptJson",
+        "stockItemId",
+        "toLocationId",
+        "toStatus",
+      ),
   );
+
+type KeyedMovementRow = NonNullable<
+  Awaited<ReturnType<typeof findMovementByIdempotencyKey>>
+>;
 
 /** Check whether `idempotencyKey` already recorded a movement inside `tx`.
  *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
- *  reused for a different item/command, or the live item snapshot to replay. */
-export const replayStockItemByKeyOn = async (
+ *  reused for a different item/command, or the live item snapshot plus
+ *  matched replay data. */
+export const replayStockItemByKeyOn = async <Value>(
   tx: TxScope,
   id: number,
   idempotencyKey: string | undefined,
-  matches: (
-    prior: NonNullable<
-      Awaited<ReturnType<typeof findMovementByIdempotencyKey>>
-    >,
-  ) => boolean,
+  match: (prior: KeyedMovementRow) => Value | null,
 ): Promise<Result<
-  StockItem & { attributeOptionIds: number[] },
+  {
+    readonly item: StockItem & { attributeOptionIds: number[] };
+    readonly matched: Value;
+  },
   "idempotency_conflict"
 > | null> => {
   if (idempotencyKey === undefined) return null;
   const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
   if (prior === undefined) return null;
-  if (prior.stockItemId !== id || !matches(prior)) {
-    return errorResult("idempotency_conflict");
-  }
+  const matched = prior.stockItemId === id ? match(prior) : null;
+  if (matched === null) return errorResult("idempotency_conflict");
   const current = await readStockItemOn(tx, id);
-  return okResult(await stockSnapshotOn(tx, "stock_item", current));
+  return okResult({
+    item: await stockSnapshotOn(tx, "stock_item", current),
+    matched,
+  });
 };
 
-const replayTransitionOn = (
+const replayTransitionOn = async (
   tx: TxScope,
   id: number,
   command: StockItemTransition,
-) =>
-  replayStockItemByKeyOn(tx, id, command.idempotencyKey, (prior) => {
-    if (prior.kind !== "status_change") return false;
-    const fromStatus = requireValue(
-      prior.fromStatus,
-      "status_change movement missing from_status",
-    );
-    return (
-      STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
-      prior.toStatus
-    );
-  });
+) => {
+  const replayed = await replayStockItemByKeyOn(
+    tx,
+    id,
+    command.idempotencyKey,
+    (prior) => {
+      if (prior.kind !== "status_change") return null;
+      const fromStatus = requireValue(
+        prior.fromStatus,
+        "status_change movement missing from_status",
+      );
+      return STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
+        prior.toStatus
+        ? true
+        : null;
+    },
+  );
+  if (replayed === null || !replayed.ok) return replayed;
+  return okResult(replayed.value.item);
+};
 
 /** Move one item to another status. The change and its row of history
  *  commit together. Retiring an item that still holds kit or listing links

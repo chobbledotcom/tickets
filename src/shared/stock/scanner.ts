@@ -25,6 +25,7 @@ import {
   type StockLocationState,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import type { SkippedAccessory } from "#shared/stock/move-receipt.ts";
 import {
   type SkippedAccessoryReason,
   SkippedAccessoryReasonSchema,
@@ -32,7 +33,6 @@ import {
 import { addsLocationOverload } from "#shared/stock/return-overload.ts";
 import type {
   AuditItemSummary,
-  SkippedAccessory,
   StockLocationOverload,
 } from "#shared/stock/wire.ts";
 
@@ -228,6 +228,7 @@ const SCANNER_PAGE_WORDS = {
   capacityItems: { holes: ["count"], key: "stock.scanner.capacity_items" },
   capacityLabel: { holes: [], key: "stock.location.capacity_heading" },
   editRecord: { holes: [], key: "stock.scanner.edit_record" },
+  inspectItemAction: { holes: [], key: "stock.scanner.inspect_item_action" },
   itemLabel: { holes: [], key: "stock.scanner.item_label" },
   kitLabel: { holes: [], key: "stock.kit.readiness" },
   kitOverflow: { holes: [], key: "stock.kit.overflow" },
@@ -238,6 +239,11 @@ const SCANNER_PAGE_WORDS = {
   },
   locationLabel: { holes: [], key: "stock.scanner.location_label" },
   manualHold: { holes: [], key: "stock.scanner.manual_hold" },
+  movedLegacyUnknown: {
+    holes: ["path", "sku"],
+    key: "stock.scanner.moved_legacy_unknown",
+  },
+  movedNowAt: { holes: ["path"], key: "stock.scanner.moved_now_at" },
   movedOk: { holes: ["path", "sku"], key: "stock.scanner.moved_ok" },
   movedReplayed: {
     holes: ["path", "sku"],

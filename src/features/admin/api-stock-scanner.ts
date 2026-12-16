@@ -39,6 +39,7 @@ import {
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { POSITIVE_WHOLE_NUMBER_RULE } from "#shared/stock/filter-parse.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
+import { projectMoveResponse } from "#shared/stock/move-receipt.ts";
 import {
   type StockTargetKind,
   StockTargetKindSchema,
@@ -160,14 +161,15 @@ export const handleStockItemMove: RouteHandlerFn = stockItemRowBodyRoute(
       );
     }
     return jsonResponse(
-      wireMoveResponse({
-        item: recordWireRow(moved.value.item, STOCK_PRIVATE_KEYS.stock_item),
-        locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
-        movedAccessories: moved.value.movedAccessories,
-        partialMoves: moved.value.partialMoves,
-        replayed: moved.value.replayed,
-        skippedAccessories: moved.value.skippedAccessories,
-      }),
+      wireMoveResponse(
+        projectMoveResponse({
+          currentLocationPath: moved.value.currentLocationPath,
+          item: recordWireRow(moved.value.item, STOCK_PRIVATE_KEYS.stock_item),
+          locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
+          receipt: moved.value.receipt,
+          replayed: moved.value.replayed,
+        }),
+      ),
     );
   },
 );

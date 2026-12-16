@@ -71,6 +71,7 @@ const DELEGATED_BUTTON_SELECTOR = [
   "[data-scan-mode]",
   "[data-pick-scan]",
   "[data-scanner-retry]",
+  "[data-inspect-item]",
   "[data-inspect-event]",
   "[data-audit-move]",
   "[data-audit-missing]",
@@ -98,6 +99,14 @@ const wireDelegatedActions = (
       )();
       return;
     }
+    if (btn.hasAttribute("data-inspect-item")) {
+      void inspectAndShow(
+        ctx,
+        "stock_item",
+        Number(requiredAttribute(btn, "data-inspect-item")),
+      );
+      return;
+    }
     if (btn.hasAttribute("data-inspect-event")) {
       const event = requiredAttribute(btn, "data-inspect-event");
       const base = readButtonCommand(btn, "data-item-id");
@@ -121,12 +130,17 @@ const wireDelegatedActions = (
           locationPath: loc.path,
         },
         (moved) => {
-          const updated = toAuditItem(moved.item, loc);
-          // single-assignment-ignore: reconcile audit expected list after explicit move
-          ctx.state.auditExpected = upsertById(
-            ctx.state.auditExpected,
-            updated,
-          );
+          const updated = toAuditItem(moved.item, {
+            id: moved.item.location_id,
+            path: moved.current_location_path,
+          });
+          if (moved.item.location_id === loc.id) {
+            // single-assignment-ignore: reconcile audit expected list after explicit move
+            ctx.state.auditExpected = upsertById(
+              ctx.state.auditExpected,
+              updated,
+            );
+          }
           // single-assignment-ignore: reconcile audit scanned list after explicit move
           ctx.state.auditScanned = upsertById(ctx.state.auditScanned, updated);
           ctx.renderAudit();
@@ -252,6 +266,16 @@ export const initStockScanner = (): void => {
       // single-assignment-ignore: monotonic async race-guard counter
       state.requestSeq += 1;
       return state.requestSeq;
+    },
+    offerInspect: (itemId) => {
+      retryBar.replaceChildren(
+        actionButton(
+          wording.word("inspectItemAction"),
+          { "data-inspect-item": String(itemId) },
+          "btn outline",
+        ),
+      );
+      retryBar.classList.remove("hidden");
     },
     offerRetry: (retry) => {
       // single-assignment-ignore: store retry action with stable idempotency key

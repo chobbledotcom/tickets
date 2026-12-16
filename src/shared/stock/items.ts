@@ -283,6 +283,7 @@ export type SavedMovement = {
   readonly fromStatus: StockItemStatus | null;
   readonly idempotencyKey?: string | null | undefined;
   readonly kind: StockMovementKind;
+  readonly receiptJson?: string | null | undefined;
   readonly toLocationId: number | null;
 };
 

@@ -14,7 +14,15 @@ import { initDb } from "#db/migrations.ts";
 import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { zipSync } from "#shared/zip.ts";
+import { unzipSync, zipSync } from "#shared/zip.ts";
+import { PATH } from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
+import {
+  addPool,
+  hire,
+  linkPoolListing,
+  SAT,
+} from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendee,
@@ -94,53 +102,60 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     });
   });
 
-  it("restores stock pools, pool links, and stock allocations intact", async () => {
-    const listing = await createTestListing({ name: "Bell Tent Hire" });
-    await bookTestAttendee([listing.id], "Sam Camper", "sam@example.test");
-    const line = await queryOne<{ id: number }>(
-      sql`SELECT id FROM listing_attendees WHERE listing_id = ${listing.id}`,
-    );
-    await getDb().batch(
-      [
-        sql`INSERT INTO stock_locations (id, kind, path, path_index, name, notes, status, revision, scan_token, scan_token_index)
-            VALUES (1, 'site', 'WH1', 'idx-wh1', 'Warehouse', '', 'active', 1, 'enc:l1', 'tok-l1')`,
-        sql`INSERT INTO stock_pools (id, name, name_index) VALUES (1, 'enc:Bell Tents', 'idx-bell')`,
-        sql`INSERT INTO stock_items (id, location_id, pool_id, item_kind, tracking_mode, sku, sku_index, name, description, quantity, status, revision, scan_token, scan_token_index)
-            VALUES (1, 1, 1, 'primary', 'unit', 'enc:TENT-01', 'idx-t1', 'enc:Tent 1', '', 1, 'reserved', 1, 'enc:i1', 'tok-i1')`,
-        sql`INSERT INTO stock_pool_listings (pool_id, listing_id, quantity_required)
-            VALUES (1, ${listing.id}, 2)`,
-        sql`INSERT INTO stock_allocations (id, listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
-            VALUES (1, ${line!.id}, 1, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
-      ],
-      "write",
-    );
-
-    await restoreFromZip(await createBackupZip());
-
-    expect(await queryAll(sql`SELECT id, name_index FROM stock_pools`)).toEqual(
-      [{ id: 1, name_index: "idx-bell" }],
-    );
-    expect(await queryAll(sql`SELECT id, pool_id FROM stock_items`)).toEqual([
-      { id: 1, pool_id: 1 },
-    ]);
+  it("restores stock pools, pool links, allocations, and sealed move receipts intact", async () => {
+    const room = await hire("Bell Tent Hire");
+    const b2 = await addLocation(room.api, ["bin", "BR2"]);
+    const pool = await addPool(room.api, "Bell Tents");
     expect(
-      await queryAll(
-        sql`SELECT pool_id, listing_id, quantity_required FROM stock_pool_listings`,
-      ),
-    ).toEqual([{ listing_id: listing.id, pool_id: 1, quantity_required: 2 }]);
+      (await linkPoolListing(room.api, pool.id, room.daily.id, 2)).status,
+    ).toBe(201);
+    const tent = await room.unit("TENT-BK-1", {
+      name: "Tent 1",
+      pool_id: pool.id,
+    });
+    const customer = await room.book("Sam Camper", SAT);
+    await room.reserve(customer, tent, 1);
+    const moved = await room.api.post(`${PATH}/${tent.id}/move`, {
+      idempotency_key: "backup-move-receipt-1",
+      location_id: b2.id,
+      revision: tent.revision + 1,
+    });
+    expect(moved.status).toBe(200);
+    const zip = await createBackupZip();
+    const dump = new TextDecoder().decode(
+      unzipSync(zip)["stock_movements.sql"],
+    );
+    expect(dump).not.toContain("TENT-BK-1");
+    expect(dump).not.toContain(b2.path);
+
+    await restoreFromZip(zip);
+
     expect(
-      await queryAll(
-        sql`SELECT id, listing_attendee_id, stock_item_id, quantity, status FROM stock_allocations`,
-      ),
+      await Promise.all([
+        queryAll(sql`SELECT id FROM stock_pools`),
+        queryAll(sql`SELECT id, pool_id FROM stock_items`),
+        queryAll(
+          sql`SELECT pool_id, quantity_required FROM stock_pool_listings`,
+        ),
+        queryAll(
+          sql`SELECT stock_item_id, quantity, status FROM stock_allocations`,
+        ),
+      ]),
     ).toEqual([
-      {
-        id: 1,
-        listing_attendee_id: line!.id,
-        quantity: 1,
-        status: "reserved",
-        stock_item_id: 1,
-      },
+      [{ id: pool.id }],
+      [{ id: tent.id, pool_id: pool.id }],
+      [{ pool_id: pool.id, quantity_required: 2 }],
+      [{ quantity: 1, status: "reserved", stock_item_id: tent.id }],
     ]);
+    const replayed = await room.api.post(`${PATH}/${tent.id}/move`, {
+      idempotency_key: "backup-move-receipt-1",
+      location_id: b2.id,
+      revision: tent.revision + 1,
+    });
+    expect(replayed.status).toBe(200);
+    expect((replayed.body as { receipt: unknown }).receipt).toEqual(
+      (moved.body as { receipt: unknown }).receipt,
+    );
   });
 
   it("backs up and restores selections before the attribute link migration", async () => {
@@ -432,12 +447,16 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       expect(await settingsValueOrNull(CONTENT_REVISION_KEY)).toMatch(/\S/);
       await initDb();
       expect(
-        await queryAll<{ id: number; idempotency_key: string | null }>(
-          sql`SELECT id, idempotency_key FROM stock_movements ORDER BY id`,
+        await queryAll<{
+          id: number;
+          idempotency_key: string | null;
+          receipt_json: string | null;
+        }>(
+          sql`SELECT id, idempotency_key, receipt_json FROM stock_movements ORDER BY id`,
         ),
       ).toEqual([
-        { id: 1, idempotency_key: null },
-        { id: 2, idempotency_key: null },
+        { id: 1, idempotency_key: null, receipt_json: null },
+        { id: 2, idempotency_key: null, receipt_json: null },
       ]);
     });
   });

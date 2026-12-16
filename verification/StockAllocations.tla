@@ -7,27 +7,31 @@
 \* the manual hold intact. Two distinct bulk claims on the same booking line
 \* keep separate allocation IDs so a command on one cannot clear the other,
 \* competing terminal events cannot apply loss twice, bulk maintenance blocks
-\* new assignments and check-outs, and replay keys stay bound to their original
-\* command even after status transitions.
+\* new assignments and check-outs, replay keys stay bound to their original
+\* command even after status transitions, and keyed scanner move retries return
+\* their stored receipt even after a later move changes live location.
 EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 
 \* stockAllocationsModel in scripts/verify-models/stock-allocations.ts supplies
 \* AllocFacts. It runs allocateStockToBooking, commitReviewedStockAssignment,
-\* transitionStockAllocations, and transitionStockItem against a real database
-\* with one unit item (linked to one missing required accessory), one bulk item
-\* of quantity two, and three dated order slots: slot 1 (Saturday, tracking two
-\* distinct bulk claim IDs), slot 2 (Saturday to Sunday), and slot 3 (Sunday).
-\* Observed: the outcome and the stored item, replay-key, and slot states before
-\* and after each command. The expected result below uses no production guard.
+\* transitionStockAllocations, transitionStockItem, and moveStockItem against a
+\* real database with one unit item (linked to one missing required accessory),
+\* one bulk item of quantity two, three locations (home, b2, b3), and three
+\* dated order slots: slot 1 (Saturday, tracking two distinct bulk claim IDs),
+\* slot 2 (Saturday to Sunday), and slot 3 (Sunday).
+\* Observed: the outcome and the stored item, location, replay-key, move-receipt,
+\* and slot states before and after each command. The expected result below uses
+\* no production guard.
 \* Assumed: each transaction finishes before the next command starts.
 \* The model covers one unit item, one missing required accessory, one bulk
 \* item, quantity one per allocation, two bulk claims on slot 1, competing
-\* terminal events on a lost claim ID, one ordinary replay key and one transfer
-\* replay key on slot 1, and three fixed date slots. It does not check HTTP
-\* responses, database locks, or eventual progress.
+\* terminal events on a lost claim ID, one ordinary replay key, one transfer
+\* replay key on slot 1, one keyed scanner move across three bins, and three
+\* fixed date slots. It does not check HTTP responses, database locks, or
+\* eventual progress.
 VARIABLES
-  \* Stored snapshot of unit/bulk status, bulk qty, active claims, and replay keys.
-  \* @typeAlias: allocState = { us: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str };
+  \* Stored snapshot of unit/bulk status, unit loc, bulk qty, active claims, and replay keys.
+  \* @typeAlias: allocState = { us: Str, ul: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str, mr: Str };
   \* @type: $allocState;
   state,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -35,33 +39,36 @@ VARIABLES
   safeSoFar
 
 UnitStatuses == {"available", "reserved", "checked_out", "maintenance", "missing"}
+UnitLocs == {"home", "b2", "b3"}
 BulkStatuses == {"available", "reserved", "maintenance"}
 SlotStates == {"none", "reserved", "checked_out"}
 KeyInitStates == {"none", "reserved"}
 TransferKeyStates == {"none", "transferred"}
+MoveReceipts == {"none", "b2_m0_p0_snot_movable"}
 Slots == {1, 2, 3}
 Items == {1, 2}
 
 StateSpace ==
-  [us : UnitStatuses, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
+  [us : UnitStatuses, ul : UnitLocs, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
    bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b1b : SlotStates,
-   b2 : SlotStates, b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates]
+   b2 : SlotStates, b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates,
+   mr : MoveReceipts]
 
-\* @type: (Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str) => $allocState;
-Snapshot(us, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti) ==
-  [us |-> us, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
-   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti]
+\* @type: (Str, Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str, Str) => $allocState;
+Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mr) ==
+  [us |-> us, ul |-> ul, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
+   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti, mr |-> mr]
 
 \* @type: ($allocFactsFact) => $allocState;
-Before(f) == Snapshot(f.beforeUnitStatus, f.beforeU1, f.beforeU2, f.beforeU3,
-                      f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1,
+Before(f) == Snapshot(f.beforeUnitStatus, f.beforeUnitLoc, f.beforeU1, f.beforeU2,
+                      f.beforeU3, f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1,
                       f.beforeB1b, f.beforeB2, f.beforeB3, f.beforeKeyInit,
-                      f.beforeTransferKey)
+                      f.beforeTransferKey, f.beforeMoveReceipt)
 \* @type: ($allocFactsFact) => $allocState;
-After(f) == Snapshot(f.afterUnitStatus, f.afterU1, f.afterU2, f.afterU3,
-                     f.afterBulkStatus, f.afterBulkQty, f.afterB1,
+After(f) == Snapshot(f.afterUnitStatus, f.afterUnitLoc, f.afterU1, f.afterU2,
+                     f.afterU3, f.afterBulkStatus, f.afterBulkQty, f.afterB1,
                      f.afterB1b, f.afterB2, f.afterB3, f.afterKeyInit,
-                     f.afterTransferKey)
+                     f.afterTransferKey, f.afterMoveReceipt)
 
 \* @type: (Str) => Bool;
 IsActive(st) == st /= "none"
@@ -157,7 +164,8 @@ CommandInScope(f) ==
          f.item \in Items /\ f.slot \in Slots
     [] f.action \in {"startMaint", "finishMaint", "manualReserve", "manualRelease"} ->
          f.item \in Items /\ f.slot = 0
-    [] f.action \in {"manualCheckout", "manualCheckIn"} ->
+    [] f.action \in {"manualCheckout", "manualCheckIn", "moveKey", "moveLater",
+                     "replayMove", "replayMoveConflict"} ->
          f.item = 1 /\ f.slot = 0
     [] f.action \in {"reserveKey", "replayReserved", "replayCheckedOut",
                      "transferHoldFailKit", "transferHoldKey", "replayTransfer"} ->
@@ -249,6 +257,10 @@ MaintVerdict(status, outCount, action) ==
          IF status = "maintenance" THEN "written" ELSE "refused"
     [] OTHER -> "refused"
 
+\* @type: ($allocState) => Str;
+UnitMoveVerdict(s) ==
+  IF s.us \notin {"available", "reserved"} THEN "not_movable" ELSE "written"
+
 \* @type: ($allocState, $allocFactsFact) => Str;
 UnitVerdict(s, f) ==
   LET cur == UnitSlot(s, f.slot)
@@ -279,6 +291,15 @@ UnitVerdict(s, f) ==
             MaintVerdict(s.us, UnitOut(s), f.action)
        [] f.action \in {"manualReserve", "manualRelease", "manualCheckout", "manualCheckIn"} ->
             UnitManualVerdict(s, f.action)
+       [] f.action = "moveKey" ->
+            IF s.mr /= "none" THEN "idempotency_conflict"
+            ELSE UnitMoveVerdict(s)
+       [] f.action = "moveLater" -> UnitMoveVerdict(s)
+       [] f.action = "replayMove" ->
+            IF s.mr = "b2_m0_p0_snot_movable" THEN "replayed_b2_m0_p0_snot_movable"
+            ELSE "not_movable"
+       [] f.action = "replayMoveConflict" ->
+            IF s.mr /= "none" THEN "idempotency_conflict" ELSE "written"
        [] OTHER -> TerminalVerdict(cur, f.action)
 
 \* @type: ($allocState, $allocFactsFact) => Str;
@@ -375,14 +396,18 @@ Expected(s, f, verdict) ==
            nbq == IF f.item = 2 /\ f.action = "markLost" THEN s.bq - 1 ELSE s.bq
            nki == IF f.action = "reserveKey" THEN "reserved" ELSE s.ki
            nti == IF f.action = "transferHoldKey" THEN "transferred" ELSE s.ti
-       IN Snapshot(WrittenUnitStatus(s, f, n1, n2, n3), n1, n2, n3,
+           nul == IF f.item = 1 /\ f.action = "moveKey" THEN "b2"
+                  ELSE IF f.item = 1 /\ f.action = "moveLater" THEN "b3"
+                  ELSE s.ul
+           nmr == IF f.item = 1 /\ f.action = "moveKey" THEN "b2_m0_p0_snot_movable" ELSE s.mr
+       IN Snapshot(WrittenUnitStatus(s, f, n1, n2, n3), nul, n1, n2, n3,
                    WrittenBulkStatus(s, f), nbq,
                    WrittenBulkSlot(s, f, 1), WrittenBulkB1b(s, f),
                    WrittenBulkSlot(s, f, 2), WrittenBulkSlot(s, f, 3),
-                   nki, nti)
+                   nki, nti, nmr)
 
 Init ==
-  /\ state := Snapshot("available", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none", "none")
+  /\ state := Snapshot("available", "home", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none", "none", "none")
   /\ safeSoFar := TRUE
 
 \* @type: ($allocState, $allocFactsFact, $allocState, Bool) => Bool;

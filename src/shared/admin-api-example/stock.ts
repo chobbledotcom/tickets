@@ -425,11 +425,22 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
 
 const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
   ITEM_RESOURCE.custom.move,
-  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
+  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries with a recorded move receipt (or legacy_unknown for pre-receipt rows), keeps current_location_path distinct from the original receipt, and returns 409 location_overloaded unless allow_overload is true",
   {
+    current_location_path: EXAMPLE.path,
     item: { ...ITEM_EXAMPLE, location_id: 7, revision: 2, status: "available" },
     location_capacity: EXAMPLE_CAPACITY,
     moved_accessories: [],
+    receipt: {
+      destination_id: 7,
+      destination_path: EXAMPLE.path,
+      kind: "recorded",
+      moved_accessories: [],
+      partial_moves: [],
+      skipped_accessories: [],
+      sku: ITEM_EXAMPLE.sku,
+      version: 1,
+    },
     replayed: false,
     skipped_accessories: [],
   },

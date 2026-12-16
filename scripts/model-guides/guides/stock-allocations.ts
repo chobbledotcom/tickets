@@ -8,7 +8,7 @@ const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
   badOutcome:
-    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, or a replayed key spoofs a checked-out request after transition.",
+    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, a replayed key spoofs a checked-out request after transition, or a replayed scanner move drops its stored skipped accessories.",
   cast: [
     {
       meaning:
@@ -37,20 +37,25 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "The stored unit status, bulk status and quantity, active allocation status on every slot, and both replay keys at one point in time.",
+        "The live warehouse bin of the unit item (`home`, `b2`, or `b3`) and the immutable move receipt recorded on the keyed scanner move (`none` or `b2_m0_p0_snot_movable`).",
+      term: "unitLoc and moveReceipt",
+    },
+    {
+      meaning:
+        "The stored unit status, live location, bulk status and quantity, active allocation status on every slot, move receipt, and replay keys at one point in time.",
       term: "snapshot",
     },
   ],
   claim:
-    "For each observed command, the result must return the exact verdict and update only the affected item status, bulk quantity, replay keys, and slot state.",
+    "For each observed command, the result must return the exact verdict and update only the affected item status, location, bulk quantity, replay keys, move receipt, and slot state.",
   limits: [
-    "The observations cover one unit item with one missing required accessory, one bulk item starting at quantity 2, allocation quantity 1, one ordinary replay key and one transfer replay key on slot 1, and three fixed date slots.",
+    "The observations cover one unit item with one missing required accessory, one bulk item starting at quantity 2, allocation quantity 1, one ordinary replay key and one transfer replay key on slot 1, one keyed scanner move across three bins, and three fixed date slots.",
     "The model does not cover HTTP routing, stale revision conflicts, or database lock contention.",
     "Each transaction finishes before the next command starts.",
   ],
   module: "StockAllocations",
   safety:
-    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match their original creation command. A refusal leaves the snapshot unchanged.",
+    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match their original command, and a replayed scanner move preserves its stored receipt even after a later move changes live location. A refusal leaves the snapshot unchanged.",
   steps: [
     {
       code: [
@@ -58,13 +63,19 @@ export const stockAllocations: ModelGuide = {
           path: "scripts/verify-models/stock-allocations-observed.ts",
           symbol: "observeAllocations",
         },
+        {
+          path: "scripts/verify-models/stock-allocations-moves.ts",
+          symbol: "sendObservedMove",
+        },
       ],
       rules: [
         "UnitStatuses",
+        "UnitLocs",
         "BulkStatuses",
         "SlotStates",
         "KeyInitStates",
         "TransferKeyStates",
+        "MoveReceipts",
         "Slots",
         "Items",
         "StateSpace",
@@ -78,10 +89,11 @@ export const stockAllocations: ModelGuide = {
       title: "Start with one unit item, one bulk item, and three dated slots",
       values: [
         { name: "unitStatus, bulkStatus", value: "available" },
+        { name: "unitLoc", value: "home" },
         { name: "bulkQty", value: "2" },
-        { name: "keyInit, transferKey", value: "none" },
+        { name: "keyInit, transferKey, moveReceipt", value: "none" },
       ],
-      what: "Both items start available, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
+      what: "Both items start available at home, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations, move receipt, or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
     },
     {
       code: [
@@ -135,6 +147,11 @@ export const stockAllocations: ModelGuide = {
       code: [
         { path: transitionsDb, symbol: "transitionStockAllocations" },
         { path: itemsDb, symbol: "transitionStockItem" },
+        { path: "src/shared/db/stock/scanner-ops.ts", symbol: "moveStockItem" },
+        {
+          path: "src/shared/stock/move-receipt.ts",
+          symbol: "parseStoredMoveReceipt",
+        },
       ],
       rules: [
         "BulkTargetState",
@@ -147,6 +164,7 @@ export const stockAllocations: ModelGuide = {
         "TerminalVerdict",
         "BulkCapacityVerdict",
         "ReplayVerdict",
+        "UnitMoveVerdict",
         "UnitVerdict",
         "BulkVerdict",
         "Verdict",
@@ -184,8 +202,8 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all nine negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Nine controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a competing mark-lost applying loss twice, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
+      title: "Verify safety and reject all ten negative controls",
+      what: "The checker verifies Init and inductive steps from any safe state. Ten controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a competing mark-lost applying loss twice, a spoofed replay after transition, a replayed move that drops its stored skipped accessories, a bulk reservation during maintenance, and a start outside the domain.",
     },
   ],
   title:

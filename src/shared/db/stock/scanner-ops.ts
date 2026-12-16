@@ -17,12 +17,12 @@ import {
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
 import { stockItemsInQuery } from "#db/stock/listing-links.ts";
 import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
-import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
+import { capacityReads, getLocationCapacitySnapshot } from "#db/stock/query.ts";
 import { locationSummaryQuery } from "#db/stock/revision-writes.ts";
 import {
   commitStockItemMovementsOn,
   firstRowOn,
-  type GuardedStockItemWrite,
+  type GuardedStockItemMovementWrite,
 } from "#db/stock/tx-writes.ts";
 import { byId, requiredMapValue } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -30,6 +30,15 @@ import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import { canMoveStock, locationTakes } from "#shared/stock/items.ts";
+import {
+  emptyRecordedMoveReceipt,
+  encodeStoredMoveReceipt,
+  type MovedAccessory,
+  type MoveReceiptEvidence,
+  parseStoredMoveReceipt,
+  publicMoveReceiptOf,
+  type RecordedMoveReceipt,
+} from "#shared/stock/move-receipt.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import {
@@ -38,9 +47,7 @@ import {
   planAccessoryMoves,
 } from "#shared/stock/scanner.ts";
 import type {
-  MovedAccessory,
   MoveStockItemCommand,
-  SkippedAccessory,
   StockLocationOverload,
 } from "#shared/stock/wire.ts";
 
@@ -48,16 +55,11 @@ type StockLocationRow = DecodedRowOf<"stock_locations">;
 
 /** Successful move outcome (fresh write, no-op, or idempotent replay). */
 type MoveStockItemSuccess = {
+  readonly currentLocationPath: string;
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly locationCapacity: LocationCapacity;
-  readonly movedAccessories: readonly MovedAccessory[];
-  readonly partialMoves?: readonly {
-    count: number;
-    out: number;
-    sku: string;
-  }[];
+  readonly receipt: MoveReceiptEvidence;
   readonly replayed: boolean;
-  readonly skippedAccessories: readonly SkippedAccessory[];
 };
 
 type MoveStockItemError =
@@ -82,38 +84,33 @@ const moveFailure = (
 ): Result<never, MoveStockItemError> =>
   errorResult({ failure, kind: "failure" });
 
-const capacityOfLocationOn = async (
+const capacityAndPathOn = async (
   tx: TxScope,
-  locationId: number,
-): Promise<LocationCapacity> =>
-  requiredMapValue(
-    await getLocationCapacityMap(
-      (reads) => readBatchOn(tx, reads),
-      new Set([locationId]),
-    ),
-    locationId,
+  targetLocationId: number,
+  currentLocationId: number,
+): Promise<{
+  readonly currentLocationPath: string;
+  readonly locationCapacity: LocationCapacity;
+}> => {
+  const { capacities, locations } = await getLocationCapacitySnapshot(
+    (reads) => readBatchOn(tx, reads),
+    new Set([targetLocationId, currentLocationId]),
   );
-
-/** The answer of a move that changed no accessory. */
-const plainMoveOn = async (
-  tx: TxScope,
-  item: MoveStockItemSuccess["item"],
-  locationId: number,
-  replayed: boolean,
-): Promise<MoveOutcome> =>
-  okResult({
-    item,
-    locationCapacity: await capacityOfLocationOn(tx, locationId),
-    movedAccessories: [],
-    replayed,
-    skippedAccessories: [],
-  });
+  return {
+    currentLocationPath: requiredMapValue(byId(locations), currentLocationId)
+      .path,
+    locationCapacity:
+      capacities.get(targetLocationId) ??
+      requiredMapValue(capacities, currentLocationId),
+  };
+};
 
 const moveWrite = (
   row: Pick<StockItem, "id" | "locationId" | "revision" | "status">,
   destinationId: number,
   idempotencyKey: string | null,
-): GuardedStockItemWrite => ({
+  receiptJson: string | null,
+): GuardedStockItemMovementWrite => ({
   changes: { locationId: destinationId, revision: row.revision + 1 },
   guard: (live) =>
     and(
@@ -126,10 +123,30 @@ const moveWrite = (
     fromStatus: row.status,
     idempotencyKey,
     kind: "move",
+    receiptJson,
     toLocationId: destinationId,
     toStatus: row.status,
   },
 });
+
+const replayReceiptOrNull = (
+  prior: {
+    readonly kind: string;
+    readonly receiptJson: string | null;
+    readonly toLocationId: number | null;
+  },
+  command: MoveStockItemCommand,
+): MoveReceiptEvidence | null => {
+  if (prior.kind !== "move" || prior.toLocationId !== command.locationId) {
+    return null;
+  }
+  if (prior.receiptJson === null) return { kind: "legacy_unknown" };
+  const stored = parseStoredMoveReceipt(prior.receiptJson);
+  return stored.includeAccessories === command.includeAccessories &&
+    stored.allowOverload === command.allowOverload
+    ? publicMoveReceiptOf(stored)
+    : null;
+};
 
 const replayMoveOn = async (
   tx: TxScope,
@@ -140,13 +157,22 @@ const replayMoveOn = async (
     tx,
     id,
     command.idempotencyKey,
-    (prior) =>
-      prior.kind === "move" && prior.toLocationId === command.locationId,
+    (prior) => replayReceiptOrNull(prior, command),
   );
   if (earlier === null) return null;
-  return earlier.ok
-    ? plainMoveOn(tx, earlier.value, command.locationId, true)
-    : moveFailure(earlier.error);
+  if (!earlier.ok) return moveFailure(earlier.error);
+  const { currentLocationPath, locationCapacity } = await capacityAndPathOn(
+    tx,
+    command.locationId,
+    earlier.value.item.locationId,
+  );
+  return okResult({
+    currentLocationPath,
+    item: earlier.value.item,
+    locationCapacity,
+    receipt: earlier.value.matched,
+    replayed: true,
+  });
 };
 
 type AccessoryMovePlan = ReturnType<
@@ -222,22 +248,13 @@ const applyPlannedMoveOn = async (
     });
   }
 
-  const [updated, ...movedAccessoryRows] = firstOf(
-    await commitStockItemMovementsOn(tx, [
-      moveWrite(stored, destination.id, command.idempotencyKey ?? null),
-      ...accessoryPlan.toMove.map((acc) =>
-        moveWrite(acc, destination.id, null),
-      ),
-    ]),
-    `Stock move missing updated root item ${stored.id}`,
-  );
-  const movedAccessories: MovedAccessory[] = movedAccessoryRows.map(
-    ({ id, name, revision, sku }) => ({ id, name, revision, sku }),
-  );
-  await logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
-    updated.name,
-    `moved to ${destination.path}`,
-    tx,
+  const movedAccessories: MovedAccessory[] = accessoryPlan.toMove.map(
+    ({ id, name, revision, sku }) => ({
+      id,
+      name,
+      revision: revision + 1,
+      sku,
+    }),
   );
   const partialMoves = [stored, ...accessoryPlan.toMove].flatMap((item) => {
     const out = checkedOut.get(item.id) ?? 0;
@@ -245,13 +262,49 @@ const applyPlannedMoveOn = async (
       ? []
       : [{ count: item.quantity - out, out, sku: item.sku }];
   });
+  const receipt: RecordedMoveReceipt = {
+    destinationId: destination.id,
+    destinationPath: destination.path,
+    kind: "recorded",
+    movedAccessories,
+    partialMoves,
+    skippedAccessories: accessoryPlan.skipped,
+    sku: stored.sku,
+    version: 1,
+  };
+  const receiptJson =
+    command.idempotencyKey === undefined
+      ? null
+      : encodeStoredMoveReceipt({
+          ...receipt,
+          allowOverload: command.allowOverload,
+          includeAccessories: command.includeAccessories,
+        });
+  const [updated] = firstOf(
+    await commitStockItemMovementsOn(tx, [
+      moveWrite(
+        stored,
+        destination.id,
+        command.idempotencyKey ?? null,
+        receiptJson,
+      ),
+      ...accessoryPlan.toMove.map((acc) =>
+        moveWrite(acc, destination.id, null, null),
+      ),
+    ]),
+    `Stock move missing updated root item ${stored.id}`,
+  );
+  await logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
+    updated.name,
+    `moved to ${destination.path}`,
+    tx,
+  );
   return okResult({
+    currentLocationPath: destination.path,
     item: { ...updated, attributeOptionIds },
     locationCapacity: requiredMapValue(after, destination.id),
-    movedAccessories,
-    ...(partialMoves.length > 0 && { partialMoves }),
+    receipt,
     replayed: false,
-    skippedAccessories: accessoryPlan.skipped,
   });
 };
 
@@ -274,12 +327,18 @@ export const moveStockItem = (
     if (destination === undefined) return moveFailure("location_missing");
     const attributeOptionIds = optionIdsOf(optionRows);
     if (stored.locationId === destination.id) {
-      return plainMoveOn(
+      const { currentLocationPath, locationCapacity } = await capacityAndPathOn(
         tx,
-        { ...stored, attributeOptionIds },
         destination.id,
-        false,
+        destination.id,
       );
+      return okResult({
+        currentLocationPath,
+        item: { ...stored, attributeOptionIds },
+        locationCapacity,
+        receipt: emptyRecordedMoveReceipt(stored.sku, destination),
+        replayed: false,
+      });
     }
     if (!locationTakes(destination, stored.status)) {
       return moveFailure("location_closed");

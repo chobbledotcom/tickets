@@ -4,6 +4,7 @@ import { trailModelFrom } from "#scripts/verify-models/spec.ts";
 const model = {
   context: [
     "verification/ModelRules.tla",
+    "scripts/verify-models/stock-allocations-moves.ts",
     "scripts/verify-models/stock-allocations-observed.ts",
     "scripts/verify-models/stock-allocations.ts",
     "scripts/verify-models/stock-booking-setup.ts",
@@ -14,12 +15,14 @@ const model = {
     "src/shared/db/stock/allocation-transitions.ts",
     "src/shared/db/stock/allocations.ts",
     "src/shared/db/stock/items.ts",
+    "src/shared/db/stock/scanner-ops.ts",
     "src/shared/db/stock/transition-sync.ts",
     "src/shared/stock/allocation-checks.ts",
     "src/shared/stock/allocations.ts",
     "src/shared/stock/custody-calendar.ts",
     "src/shared/stock/items.ts",
     "src/shared/stock/machines.ts",
+    "src/shared/stock/move-receipt.ts",
   ],
   controls: [
     [
@@ -48,6 +51,11 @@ const model = {
       "replayed checked_out accepted after reserved check-out",
       "step",
       "replayStatusSpoof",
+    ],
+    [
+      "replayed move drops skipped accessories from its receipt",
+      "step",
+      "changeReplayReceipt",
     ],
     ["bulk reservation accepted during maintenance", "step", "bulkMaintBypass"],
     ["a start outside the allocation domain", "initial", "invalidBefore"],

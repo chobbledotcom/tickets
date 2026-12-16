@@ -77,6 +77,7 @@ export const SCAN_OVERFLOW = {
 export const TRANSITION_RESPONSE = (replayed: boolean) => ({
   item: {
     id: 10,
+    location_id: 1,
     name: "Speaker",
     quantity: 1,
     revision: 3,

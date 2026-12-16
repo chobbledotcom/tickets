@@ -8,13 +8,13 @@
 import * as v from "valibot";
 import { compact } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { ScannerMoveResponseSchema } from "#shared/stock/move-receipt.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
   ScannerInspectItemSchema,
   ScannerInspectLocationSchema,
   ScannerInspectResponseSchema,
-  ScannerMoveResponseSchema,
   ScannerTransitionResponseSchema,
   StockLocationOverloadConflictSchema,
 } from "#shared/stock/wire.ts";
@@ -77,6 +77,7 @@ export type ScannerContext = InspectViewOptions & {
   readonly includeAccessoriesEl: HTMLInputElement;
   readonly isCurrent: (seq: number) => boolean;
   readonly nextSeq: () => number;
+  readonly offerInspect: (itemId: number) => void;
   readonly offerRetry: (retry: () => Promise<void>) => void;
   readonly panelEl: HTMLElement;
   readonly putawayClearBtn: HTMLButtonElement;
@@ -162,31 +163,48 @@ const postStockItemAction = (
 const moveMessage = (
   ctx: ScannerContext,
   parsed: v.InferOutput<typeof ScannerMoveResponseSchema>,
-  sku: string,
-  locationPath: string,
-): string =>
-  compact([
+  args: Pick<MoveCommandArgs, "locationId" | "locationPath" | "sku">,
+): string => {
+  const { receipt } = parsed;
+  if (receipt.kind === "legacy_unknown") {
+    return compact([
+      ctx.wording.format("movedLegacyUnknown", {
+        path: args.locationPath,
+        sku: args.sku,
+      }),
+      parsed.item.location_id !== args.locationId
+        ? ctx.wording.format("movedNowAt", {
+            path: parsed.current_location_path,
+          })
+        : null,
+    ]).join(" ");
+  }
+  return compact([
     ctx.wording.format(parsed.replayed ? "movedReplayed" : "movedOk", {
-      path: locationPath,
-      sku,
+      path: receipt.destination_path,
+      sku: receipt.sku,
     }),
-    ...(parsed.partial_moves ?? []).map(({ count, out, sku }) =>
+    ...receipt.partial_moves.map(({ count, out, sku }) =>
       ctx.wording.format("partialReceipt", { count, out, sku }),
     ),
-    parsed.moved_accessories.length > 0
+    receipt.moved_accessories.length > 0
       ? ctx.wording.format("accessoriesMoved", {
-          count: parsed.moved_accessories.length,
+          count: receipt.moved_accessories.length,
         })
       : null,
-    parsed.skipped_accessories.length > 0
+    receipt.skipped_accessories.length > 0
       ? ctx.wording.format("accessoriesSkipped", {
-          count: parsed.skipped_accessories.length,
+          count: receipt.skipped_accessories.length,
         })
       : null,
-    ...parsed.skipped_accessories.map(
+    ...receipt.skipped_accessories.map(
       ({ sku, reason }) => `${sku}: ${ctx.wording.word(`skip_${reason}`)}`,
     ),
+    parsed.item.location_id !== receipt.destination_id
+      ? ctx.wording.format("movedNowAt", { path: parsed.current_location_path })
+      : null,
   ]).join(" ");
+};
 
 export const parseConflict =
   <Schema extends v.GenericSchema>(schema: Schema) =>
@@ -232,6 +250,7 @@ type ConflictDecision =
 type ActionSpec<Schema extends ActionSchema> = {
   readonly fields: Record<string, unknown>;
   readonly formatBanner: (parsed: v.InferOutput<Schema>) => string;
+  readonly onApplied?: (parsed: v.InferOutput<Schema>) => void;
   readonly onConflict?: (
     res: HttpResult & { readonly seq: number },
   ) => Promise<ConflictDecision>;
@@ -253,6 +272,7 @@ const handleActionResponse = async <Schema extends ActionSchema>(
   const parsed = parseOkOrSayError(ctx, res, schema);
   if (parsed === null) return;
   ctx.say(spec.formatBanner(parsed), parsed.replayed ? "warning" : "success");
+  spec.onApplied?.(parsed);
   onSuccess?.(parsed);
 };
 
@@ -310,8 +330,15 @@ export const runMove = defineItemAction(
       include_accessories: args.includeAccessories,
       location_id: args.locationId,
     },
-    formatBanner: (parsed) =>
-      moveMessage(ctx, parsed, args.sku, args.locationPath),
+    formatBanner: (parsed) => moveMessage(ctx, parsed, args),
+    onApplied: (parsed) => {
+      if (
+        parsed.receipt.kind === "legacy_unknown" ||
+        parsed.item.location_id !== parsed.receipt.destination_id
+      ) {
+        ctx.offerInspect(args.itemId);
+      }
+    },
     onConflict: async (res): Promise<ConflictDecision> => {
       const overload = parseOverloadConflict(res);
       if (overload === null) return { kind: "pass" };

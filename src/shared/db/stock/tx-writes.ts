@@ -96,22 +96,36 @@ export const writtenBatchOn = async <Row>(
   return entries.map((entry, index) => requireBatchRow(results, entry, index));
 };
 
-/** Build one history insert statement for a stock item write. */
+const movementRecords = recordsOf(tables.stock_movements);
+
+const movementInsertValues = <Receipt extends string | null>(
+  stockItemId: number,
+  movement: SavedMovement,
+  toStatus: StockItemStatus,
+  created: string,
+  receiptJson: Receipt,
+) => ({
+  created,
+  fromLocationId: movement.fromLocationId,
+  fromStatus: movement.fromStatus,
+  idempotencyKey: movement.idempotencyKey ?? null,
+  kind: movement.kind,
+  receiptJson,
+  stockItemId,
+  toLocationId: movement.toLocationId,
+  toStatus,
+});
+
+/** Build one history insert statement for a stock item write (plain columns only). */
 const movementInsertStatement = (
   item: { readonly id: number; readonly status: StockItemStatus },
   movement: SavedMovement,
   created = nowIso(),
 ): SqlStatement =>
-  insertInto(tables.stock_movements, {
-    created,
-    fromLocationId: movement.fromLocationId,
-    fromStatus: movement.fromStatus,
-    idempotencyKey: movement.idempotencyKey ?? null,
-    kind: movement.kind,
-    stockItemId: item.id,
-    toLocationId: movement.toLocationId,
-    toStatus: item.status,
-  });
+  insertInto(
+    tables.stock_movements,
+    movementInsertValues(item.id, movement, item.status, created, null),
+  );
 
 /** Add one row to the history of an item, on the transaction of its write. */
 export const recordMovement = (
@@ -132,6 +146,11 @@ export type GuardedStockItemWrite = {
   readonly movement?: PlannedMovement;
 };
 
+/** One guarded `stock_items` update paired with a required movement record. */
+export type GuardedStockItemMovementWrite = GuardedStockItemWrite & {
+  readonly movement: PlannedMovement;
+};
+
 /** Narrow guarded `stock_items` update touching only plaintext columns, so it
  *  can return just `id` without decrypting encrypted item fields. */
 export type PlaintextStockItemWrite = Omit<GuardedStockItemWrite, "changes"> & {
@@ -149,7 +168,7 @@ export const unitStatusWrite = (
     readonly status: StockItemStatus;
   },
   nextStatus: StockItemStatus,
-): PlaintextStockItemWrite => ({
+): PlaintextStockItemWrite & { readonly movement: PlannedMovement } => ({
   changes: { revision: item.revision + 1, status: nextStatus },
   guard: sameRevisionAndStatus(item),
   id: item.id,
@@ -188,18 +207,33 @@ export const plaintextStockItemEntries = (
   }));
 
 /** Apply guarded stock-item updates and their history inserts in one batch,
- *  returning the full updated rows. */
+ *  encoding any sealed movement receipt through the table's declared codec. */
 export const commitStockItemMovementsOn = async (
   tx: TxScope,
-  writes: readonly GuardedStockItemWrite[],
+  writes: readonly GuardedStockItemMovementWrite[],
   now = nowIso(),
 ): Promise<readonly DecodedRowOf<"stock_items">[]> => {
   const itemRecords = recordsOf(tables.stock_items);
-  const entries = await Promise.all(
-    writes.map(async ({ changes, guard, id }) => ({
-      id,
-      statement: await itemRecords.updateStatement(id, changes, guard),
-    })),
-  );
-  return writtenBatchOn(tx, entries, movementStatementsFor(writes, now));
+  const [entries, movements] = await Promise.all([
+    Promise.all(
+      writes.map(async ({ changes, guard, id }) => ({
+        id,
+        statement: await itemRecords.updateStatement(id, changes, guard),
+      })),
+    ),
+    Promise.all(
+      writes.map(({ id, movement }) =>
+        movementRecords.insertStatement(
+          movementInsertValues(
+            id,
+            movement,
+            movement.toStatus,
+            now,
+            movement.receiptJson ?? null,
+          ),
+        ),
+      ),
+    ),
+  ]);
+  return writtenBatchOn(tx, entries, movements);
 };

@@ -32,7 +32,6 @@ import {
   IdempotencyKeySchema,
   NonNegativeWholeNumber,
   PositiveWholeNumber,
-  SkippedAccessoryReasonSchema,
   StockLabelPresetIdSchema,
   StockLocationKindSchema,
   StockScanTokenSchema,
@@ -102,8 +101,9 @@ export const stockItemRefSchema = <Extra extends v.ObjectEntries>(
 ) => v.object({ ...stringFields("name", "sku"), ...extra });
 
 /** A wire shape that names one stock item by its id as well. */
-const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
-  stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
+export const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(
+  extra: Extra,
+) => stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
 
 /** Wire shape of one required accessory blocking a kit from being ready. */
 const KitBlockerSchema = stockItemRefSchema({
@@ -270,22 +270,6 @@ export const StockLocationOverloadConflictSchema = v.object({
 });
 
 /* jscpd:ignore-start -- static data, not code */
-/** One accessory moved atomically alongside its parent item. */
-const MovedAccessoryWireSchema = stockItemIdRefSchema({
-  revision: RevisionSchema,
-});
-export type MovedAccessory = CamelCasedDeep<
-  v.InferOutput<typeof MovedAccessoryWireSchema>
->;
-
-/** One reachable accessory that stayed behind during a parent move. */
-const SkippedAccessoryWireSchema = stockItemIdRefSchema({
-  reason: SkippedAccessoryReasonSchema,
-});
-export type SkippedAccessory = CamelCasedDeep<
-  v.InferOutput<typeof SkippedAccessoryWireSchema>
->;
-
 /** One stock item snapshot compared in a warehouse bin audit. */
 const AuditItemWireSchema = stockItemIdRefSchema({
   location_id: PositiveWholeNumber,
@@ -327,25 +311,9 @@ const LOCATION_REF_FIELDS = {
 
 const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 
-/** What a move response holds beside the item and the replay flag. */
-export const MOVE_RESPONSE_FIELDS = {
-  location_capacity: LocationCapacitySchema,
-  moved_accessories: v.array(MovedAccessoryWireSchema),
-  partial_moves: v.optional(
-    v.array(
-      v.object({
-        count: PositiveWholeNumber,
-        out: PositiveWholeNumber,
-        sku: v.string(),
-      }),
-    ),
-  ),
-  skipped_accessories: v.array(SkippedAccessoryWireSchema),
-};
-
 /** The response of one item write: the item as `itemSchema` gives it, whether
  *  the write was a replay, and `extra`. A transition has no extra field. */
-export const itemWriteResponseSchema = <
+const itemWriteResponseSchema = <
   ItemSchema extends v.GenericSchema,
   Extra extends v.ObjectEntries,
 >(
@@ -382,8 +350,9 @@ export const inspectResponseSchema = <
   );
 
 /** Browser-pure item/location wire projections for `/stock-scanner.js`. */
-const ScannerItemWireSchema = v.looseObject({
+export const ScannerItemWireSchema = v.looseObject({
   id: PositiveWholeNumber,
+  location_id: PositiveWholeNumber,
   name: v.string(),
   quantity: NonNegativeWholeNumber,
   revision: RevisionSchema,
@@ -393,10 +362,6 @@ const ScannerItemWireSchema = v.looseObject({
   weight_g: v.nullable(NonNegativeWholeNumber),
 });
 
-export const ScannerMoveResponseSchema = itemWriteResponseSchema(
-  ScannerItemWireSchema,
-  MOVE_RESPONSE_FIELDS,
-);
 export const ScannerTransitionResponseSchema = itemWriteResponseSchema(
   ScannerItemWireSchema,
   {},

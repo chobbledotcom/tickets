@@ -13,7 +13,6 @@ import {
   pageHtml,
   routeFetch,
   SCAN_B2,
-  SCAN_EXTRA,
   SCAN_OVERFLOW,
   SCAN_PARTIAL,
   SCAN_SPK,
@@ -21,6 +20,10 @@ import {
   submitCode,
   TRANSITION_RESPONSE,
 } from "#test/ui/client/stock-scanner-fixtures.ts";
+import {
+  baseScannerRoutes,
+  RECORDED_MOVE_RESPONSE,
+} from "#test/ui/client/stock-scanner-move-fixtures.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   createDomInstaller,
@@ -146,22 +149,21 @@ describe("ui > client > stock-scanner", () => {
           { status: 409 },
         );
       }
-      return Response.json({
-        item: { ...ITEM_INSPECT().item, location_id: 2, revision: 3 },
-        location_capacity: CAP(true, 1000),
-        moved_accessories:
+      return Response.json(
+        RECORDED_MOVE_RESPONSE(
           mockState.moveAttempt > 2
-            ? []
-            : [{ id: 9, name: "Cable", revision: 2, sku: "CAB-1" }],
-        ...(mockState.moveAttempt > 2
-          ? {}
-          : { partial_moves: [{ count: 2, out: 3, sku: "CAB-1" }] }),
-        replayed: mockState.moveAttempt > 2,
-        skipped_accessories:
-          mockState.moveAttempt > 2
-            ? []
-            : [{ id: 8, name: "Bag", reason: "not_movable", sku: "BAG-1" }],
-      });
+            ? { replayed: true }
+            : {
+                movedAccessories: [
+                  { id: 9, name: "Cable", revision: 2, sku: "CAB-1" },
+                ],
+                partialMoves: [{ count: 2, out: 3, sku: "CAB-1" }],
+                skippedAccessories: [
+                  { id: 8, name: "Bag", reason: "not_movable", sku: "BAG-1" },
+                ],
+              },
+        ),
+      );
     };
 
     const extraInspect = ITEM_INSPECT({
@@ -191,20 +193,7 @@ describe("ui > client > stock-scanner", () => {
               return Response.json(SCAN_B2);
             },
           ],
-          ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
-          ["/warehouse/scan?q=EXTRA-1", () => Response.json(SCAN_EXTRA)],
-          [
-            "/warehouse/inspect?kind=stock_location&id=2",
-            () => Response.json(LOC_INSPECT()),
-          ],
-          [
-            "/warehouse/inspect?kind=stock_item&id=10",
-            () => Response.json(ITEM_INSPECT()),
-          ],
-          [
-            "/warehouse/inspect?kind=stock_item&id=99",
-            () => Response.json(extraInspect),
-          ],
+          ...baseScannerRoutes(extraInspect),
           ["/move", handleMove],
           ["/transition", () => Response.json(TRANSITION_RESPONSE(true))],
         ],

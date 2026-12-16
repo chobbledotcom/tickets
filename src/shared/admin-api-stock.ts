@@ -35,6 +35,7 @@ import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { itemMoveResponseSchema } from "#shared/stock/move-receipt.ts";
 import {
   ApproveStockPlanBodySchema,
   ApproveStockPlanConflictSchema,
@@ -48,10 +49,8 @@ import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   inspectResponseSchema,
-  itemWriteResponseSchema,
   KitSummarySchema,
   LocationCapacitySchema,
-  MOVE_RESPONSE_FIELDS,
   StockItemMoveBodySchema,
   StockItemSummarySchema,
   StockItemTransitionBodySchema,
@@ -299,10 +298,8 @@ const itemResource = stockResource({
  *  `revision` that it read. */
 const StockItemRowSchema = itemResource.row;
 /** Response envelope for `POST /api/admin/stock-items/:itemId/move`. */
-export const StockItemMoveResponseSchema = itemWriteResponseSchema(
-  StockItemRowSchema,
-  MOVE_RESPONSE_FIELDS,
-);
+export const StockItemMoveResponseSchema =
+  itemMoveResponseSchema(StockItemRowSchema);
 
 /** Response envelope for `GET /api/admin/warehouse/inspect`. */
 export const WarehouseInspectResponseSchema = inspectResponseSchema(

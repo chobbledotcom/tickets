@@ -18,10 +18,12 @@ const fields = {
     BulkQty: "Int",
     BulkStatus: "Str",
     KeyInit: "Str",
+    MoveReceipt: "Str",
     TransferKey: "Str",
     U1: "Str",
     U2: "Str",
     U3: "Str",
+    UnitLoc: "Str",
     UnitStatus: "Str",
   }),
   action: "Str",
@@ -38,13 +40,18 @@ const bulkLostCommand: AllocCommand = ["markLost", 2, 1];
 const staleMarkLostCommand: AllocCommand = ["staleMarkLost", 2, 1];
 const replaySpoofCommand: AllocCommand = ["replayCheckedOut", 1, 1];
 const bulkMaintReserveCommand: AllocCommand = ["reserve", 2, 1];
+const replayMoveCommand: AllocCommand = ["replayMove", 1, 0];
 
-/** Reachable manual-hold, transfer, weekend-planning, replay, maintenance, and
- *  handover trail across unit and bulk items, covering every declared verdict. */
+/** Reachable manual-hold, transfer, weekend-planning, replay, maintenance,
+ *  scanner-move receipt, and handover trail across unit and bulk items. */
 const trail: readonly AllocCommand[] = [
   ["manualCheckout", 1, 0],
   ["checkoutNow", 1, 1],
   ["manualCheckIn", 1, 0],
+  ["moveKey", 1, 0],
+  ["moveLater", 1, 0],
+  replayMoveCommand,
+  ["replayMoveConflict", 1, 0],
   ["transferHold", 1, 1],
   ["manualReserve", 1, 0],
   ["reserve", 1, 1],
@@ -121,6 +128,10 @@ const patches = {
   bulkMaintBypass: writtenPatch(bulkMaintReserveCommand, {
     afterB1: "reserved",
   }),
+  changeReplayReceipt: [
+    replayMoveCommand,
+    { outcome: "replayed_b2_m0_p0_s" },
+  ] as const,
   doubleCheckout: writtenPatch(doubleCheckoutCommand, {
     afterU3: "checked_out",
   }),
