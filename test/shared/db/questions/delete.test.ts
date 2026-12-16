@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { deleteAnswer, deleteQuestion } from "#db/questions/delete.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { sql, sqlName } from "#db/sql.ts";
@@ -11,6 +10,7 @@ import {
   createQuestion,
   createQuestionWithAnswers,
 } from "#test/shared/db/questions/helpers.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 

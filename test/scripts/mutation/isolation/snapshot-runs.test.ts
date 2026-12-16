@@ -3,6 +3,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
 import { runIsolatedMutationCommand } from "#scripts/mutation/isolation.ts";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import {
@@ -19,6 +20,7 @@ import {
   withTempDir,
   writeFakeMutationScript,
 } from "#test/scripts/mutation/isolation-helpers.ts";
+import { stubChildProcess } from "#test-utils/command-capture.ts";
 import { pathExists } from "#test-utils/files.ts";
 import {
   capturePlainSnapshotFailure,
@@ -371,6 +373,41 @@ describe("running mutation inside a snapshot", () => {
         run.errors[0] ?? "",
         "could not be recorded in scripts/mutation/runs.jsonl",
       );
+    });
+  });
+
+  it("cleans signal listeners and snapshot directory when failure recovery throws", async () => {
+    await withTempDir(async (root) => {
+      await writeFakeMutationScript(root, "Deno.exit(0);\n");
+
+      const removedSignals = stateCell<Deno.Signal[]>([]);
+      using _addSignal = stub(
+        Deno,
+        "addSignalListener",
+        (() => {}) as typeof Deno.addSignalListener,
+      );
+      using _removeSignal = stub(Deno, "removeSignalListener", ((
+        signal: Deno.Signal,
+      ) => {
+        removedSignals.update((signals) => [...signals, signal]);
+      }) as typeof Deno.removeSignalListener);
+      const child = stubChildProcess({
+        pid: 42_428,
+        ref: () => {
+          throw new Error("stop failed");
+        },
+        status: new Promise(() => {}),
+      });
+      using _command = stubCommand(child);
+      using _writeTextFile = failRunningStatusWrite();
+
+      await expect(captureSimpleSnapshotMutation(root)).rejects.toThrow(
+        "stop failed",
+      );
+
+      const record = await readOnlyRunRecord(root);
+      expect(removedSignals.get()).toEqual(["SIGINT", "SIGTERM"]);
+      expect(await pathExists(record.workRoot)).toBe(false);
     });
   });
 });

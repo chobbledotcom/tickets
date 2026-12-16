@@ -32,6 +32,7 @@ import { validateAttendeeBlock } from "#routes/admin/attendee-form-validation.ts
 import {
   buildServicingFieldSchema,
   normalizeServicingForSave,
+  parseCostTarget,
   parseServicingForm,
 } from "#routes/admin/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -174,6 +175,58 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     // statusId and remainingBalance are coerced null/0.
     expect(normalised).not.toHaveProperty("statusId");
     expect(normalised).not.toHaveProperty("remainingBalance");
+  });
+
+  it("rejects non-whole-number quantities and positive holds for missing listings", () => {
+    const badQty = parseServicingForm(
+      new FormParams({ name: "Repair", quantity1: "abc" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(badQty)).toThrow(
+      "Enter a whole number of 0 or more for each quantity.",
+    );
+
+    const missingListing = parseServicingForm(
+      new FormParams({ name: "Repair", quantity99: "1" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(missingListing)).toThrow(
+      "A listing no longer exists. Reload the page and choose again.",
+    );
+  });
+
+  it("rejects malformed start dates and missing daily dates while allowing a blank undated save", () => {
+    const badDate = parseServicingForm(
+      new FormParams({ name: "Repair", [START_DATE_BOX]: "2026-02-30" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(badDate)).toThrow(
+      "Enter a valid start date.",
+    );
+
+    const missingDailyDate = parseServicingForm(
+      new FormParams({ name: "Repair", quantity1: "1", [START_DATE_BOX]: "" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(missingDailyDate)).toThrow(
+      "Choose a start date for daily listings.",
+    );
+
+    const blankDate = parseServicingForm(
+      new FormParams({ name: "Repair", [START_DATE_BOX]: "" }),
+      listingsById,
+    );
+    expect(normalizeServicingForSave(blankDate)).toEqual(
+      expect.objectContaining({ bookings: [], name: "Repair" }),
+    );
+  });
+
+  it("parses valid cost targets and rejects blank or non-positive values", () => {
+    expect(parseCostTarget("business_cost")).toEqual({ kind: "business" });
+    expect(parseCostTarget("42")).toEqual({ kind: "listing", listingId: 42 });
+    expect(parseCostTarget("")).toBeNull();
+    expect(parseCostTarget("0")).toBeNull();
+    expect(parseCostTarget("abc")).toBeNull();
   });
 });
 

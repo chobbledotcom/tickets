@@ -17,7 +17,6 @@ import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
-import { extractContact } from "#templates/fields/ticket.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import type { ListingQty, TicketCtx } from "./types.ts";
 
@@ -185,5 +184,3 @@ export const parseAddOnSelections = (
     form,
     addOns.map((addOn) => ({ field: `addon${addOn.id}`, id: addOn.id })),
   );
-
-export { extractContact };

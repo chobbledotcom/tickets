@@ -3,12 +3,13 @@
  * an effect root as evidence. */
 
 import { join, normalize } from "@std/path";
-import { iterateUntil, mapNotNullish, uniqueBy } from "#fp";
+import { iterateUntil, mapNotNullish } from "#fp";
 import {
   type Alias,
   resolveSpecifier,
   topLevelImports,
 } from "#scripts/check-imports/rules.ts";
+import { claimUnique } from "#scripts/fp.ts";
 import { lineAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
@@ -131,11 +132,6 @@ interface BfsEntry {
   readonly path: readonly string[];
 }
 
-interface BfsState {
-  readonly frontier: readonly BfsEntry[];
-  readonly visited: ReadonlySet<string>;
-}
-
 /** One chain of imports from `file` to a root that carries the effect,
  * or null when the file carries no such root. The chain names the file
  * itself and every import hop to the root. */
@@ -143,34 +139,22 @@ export const chainToEffect = (
   graph: ModuleGraph,
   rootFiles: ReadonlySet<string>,
   file: string,
-): readonly string[] | null =>
-  iterateUntil<BfsState, readonly string[] | null>(
-    {
-      frontier: [{ current: file, path: [file] }],
-      visited: new Set([file]),
-    },
-    ({ frontier, visited }) => {
+): readonly string[] | null => {
+  const claim = claimUnique<string>();
+  claim(file);
+  return iterateUntil<readonly BfsEntry[], readonly string[] | null>(
+    [{ current: file, path: [file] }],
+    (frontier) => {
       const hit = frontier.find(({ current }) => rootFiles.has(current));
       if (hit !== undefined) return { done: true, value: hit.path };
-      const nextFrontier = uniqueBy((entry: BfsEntry) => entry.current)(
-        frontier.flatMap(({ current, path }) =>
-          (graph.get(current) ?? [])
-            .filter((next) => !visited.has(next))
-            .map(
-              (next): BfsEntry => ({ current: next, path: [...path, next] }),
-            ),
-        ),
+      const nextFrontier = frontier.flatMap(({ current, path }) =>
+        (graph.get(current) ?? [])
+          .filter((next) => claim(next))
+          .map((next): BfsEntry => ({ current: next, path: [...path, next] })),
       );
-      if (nextFrontier.length === 0) return { done: true, value: null };
-      return {
-        done: false,
-        next: {
-          frontier: nextFrontier,
-          visited: new Set([
-            ...visited,
-            ...nextFrontier.map(({ current }) => current),
-          ]),
-        },
-      };
+      return nextFrontier.length === 0
+        ? { done: true, value: null }
+        : { done: false, next: nextFrontier };
     },
   );
+};

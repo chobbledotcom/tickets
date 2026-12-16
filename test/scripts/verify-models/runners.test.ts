@@ -19,11 +19,18 @@ describe("model runners", () => {
   });
 
   it("gives a model that is not named the default runner", () => {
+    expect(DEFAULT_RUNNER).toBe("RUNNER_2");
     expect(runnerFor("AttendeeCapacity")).toBe(DEFAULT_RUNNER);
   });
 
   it("gives a named model its own runner", () => {
-    expect(runnerFor("SubscriptionLifecycle")).toBe("ubicloud-standard-8");
+    expect(runnerFor("SubscriptionLifecycle")).toBe("RUNNER_8");
+  });
+
+  it("names every runner as a RUNNER_<cores> Actions variable", () => {
+    for (const runner of [DEFAULT_RUNNER, ...Object.values(MODEL_RUNNERS)]) {
+      expect(runner).toMatch(/^RUNNER_\d+$/);
+    }
   });
 
   it("pairs every registered model with its runner, in registry order", () => {

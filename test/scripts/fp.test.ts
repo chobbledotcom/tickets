@@ -7,7 +7,11 @@ import {
   discoverGraph,
   firstDuplicateBy,
   follow,
+  hasOwnKey,
+  mapFileIo,
+  mapSubprocessIo,
   mapWithState,
+  ownValue,
   recordCell,
   stateCell,
   unfold,
@@ -187,5 +191,27 @@ describe("scripts/fp", () => {
         },
       ),
     ).toThrow("dup b:2,3");
+  });
+
+  it("reads own record properties without matching Object.prototype", () => {
+    const record: Record<string, number> = { alpha: 1 };
+    expect(hasOwnKey(undefined, "alpha")).toBe(false);
+    expect(hasOwnKey(record, "alpha")).toBe(true);
+    expect(hasOwnKey(record, "toString")).toBe(false);
+    expect(hasOwnKey(record, "constructor")).toBe(false);
+    expect(ownValue(undefined, "alpha")).toBe(undefined);
+    expect(ownValue(record, "alpha")).toBe(1);
+    expect(ownValue(record, "toString")).toBe(undefined);
+  });
+
+  it("maps async tasks with bounded file and subprocess concurrency", async () => {
+    const fileResults = await mapFileIo((n: number) => Promise.resolve(n * 2))([
+      1, 2, 3,
+    ]);
+    const subprocessResults = await mapSubprocessIo((n: number) =>
+      Promise.resolve(n + 1),
+    )([1, 2, 3]);
+    expect(fileResults).toEqual([2, 4, 6]);
+    expect(subprocessResults).toEqual([2, 3, 4]);
   });
 });

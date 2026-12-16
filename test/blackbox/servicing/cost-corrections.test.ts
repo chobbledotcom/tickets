@@ -231,7 +231,7 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect((await app.get(path)).html).toContain('value="2099-08-01"');
   });
 
-  it("accepts an idempotent cost retry after unlinking the listing while refusing new costs for it", async () => {
+  const stageHold = async () => {
     const { app, api } = await openShop();
     const listing = await addListing(api, { max_attendees: 5, name: "Stage" });
     const { id } = await createServiceEvent(app, {
@@ -239,7 +239,11 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       [`quantity${listing.id}`]: "1",
     });
     const path = `${SERVICING_PATH}/${id}`;
-    const originalPage = await app.get(path);
+    return { app, listing, page: await app.get(path), path };
+  };
+
+  it("accepts an idempotent cost retry after unlinking the listing while refusing new costs for it", async () => {
+    const { app, listing, page: originalPage, path } = await stageHold();
     const fields = {
       amount: "40.00",
       memo: "Cable swap",
@@ -307,5 +311,20 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect((await followed(app, afterDelete)).html).toContain(
       "Already recorded against Deleted listing for ",
     );
+  });
+
+  it("shows the saved state with No start date when a dateless edit fails", async () => {
+    const { app, listing, page, path } = await stageHold();
+    const failed = await app.submitPage(page, path, {
+      dayCount: "0",
+      name: "Renamed draft",
+      [`quantity${listing.id}`]: "1",
+    });
+    expect(failed.status).toBe(422);
+    expectIncludesAll(failed.html, [
+      "Saved holds right now: Stage (1). Saved start date: No start date. Review your draft below.",
+      "Discard my draft and load the saved event",
+      'value="Renamed draft"',
+    ]);
   });
 });

@@ -93,6 +93,25 @@ describeWithEnv(
       expect(await getServicingEvent(event.id)).toBeNull();
     });
 
+    it("returns 404 when another delete wins the delete race", async () => {
+      const { event } = await createServicingHold();
+      const reads = makeCounter();
+      using _race = aroundDbRead(
+        (text) => text.includes("service_date") && reads.next() === 0,
+        async (read) => {
+          const result = await read();
+          await deleteServicingEvent(event.id);
+          return result;
+        },
+      );
+      const { response } = await adminFormPost(
+        `/admin/servicing/${event.id}/delete`,
+        {},
+      );
+      await expectHtml(response, { notContains: schemaErrors, status: 404 });
+      expect(await getServicingEvent(event.id)).toBeNull();
+    });
+
     it("keeps the original hold when another booking takes the last place", async () => {
       const { event, listing } = await createServicingHold({
         listing: { maxAttendees: 2 },

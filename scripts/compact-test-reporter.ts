@@ -1,8 +1,8 @@
 import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "#fp";
-import { stateCell } from "#scripts/fp.ts";
-import { removeIfPresent } from "./cleanup.ts";
+import { collectItems, follow, stateCell } from "#scripts/fp.ts";
+import { removeIfPresent, withCleanup } from "./cleanup.ts";
 import { readTextFileOrNull } from "./not-found.ts";
 import { denoCommand } from "./process.ts";
 import { toDisplayPath } from "./project-root.ts";
@@ -23,8 +23,12 @@ import {
   printCompactSummary,
 } from "./tap-summary.ts";
 
+type List<T> = { readonly head: T; readonly tail: List<T> } | null;
+
+type OutputWrite = readonly [(line: string) => void, string];
+
 type PendingFailure = {
-  readonly diagnosticLines?: readonly string[] | undefined;
+  readonly diagnosticLines?: List<string>;
   readonly name: string;
 };
 
@@ -49,13 +53,31 @@ type ReporterState = {
   readonly dropped: readonly string[];
   readonly estimatedTotal: number;
   readonly failed: number;
-  readonly failures: readonly CompactFailure[];
+  readonly failures: List<CompactFailure>;
   readonly lastResultName: string | undefined;
   readonly passed: number;
   readonly pendingFailure: PendingFailure | undefined;
   readonly sawTap: boolean;
   readonly skipped: number;
 };
+
+type Transition = {
+  readonly state: ReporterState;
+  readonly writes: readonly OutputWrite[];
+};
+
+const prepend = <T>(tail: List<T>, head: T): List<T> => ({ head, tail });
+
+const listToArray = <T>(list: List<T>): T[] =>
+  collectItems<T>((emit) => {
+    follow(list, (node) => {
+      if (node === null) return;
+      emit(node.head);
+      return node.tail;
+    });
+  }).toReversed();
+
+const unchanged = (state: ReporterState): Transition => ({ state, writes: [] });
 
 const PROGRESS_WIDTH = 24;
 /** The dying child's own lines land at the end of its output, so the last
@@ -116,7 +138,7 @@ const initialState = (estimatedTotal: number): ReporterState => ({
   dropped: [],
   estimatedTotal,
   failed: 0,
-  failures: [],
+  failures: null,
   lastResultName: undefined,
   passed: 0,
   pendingFailure: undefined,
@@ -137,32 +159,27 @@ const appendDropped = (
   return next.length > DROPPED_LINE_CAP ? next.slice(1) : next;
 };
 
-/** A bar and a count; the total grows whenever the run outruns it. */
-const emitResultLine = (
+const formatResultLine = (
   state: ReporterState,
   hideProgress: boolean,
   write: (line: string) => void,
   prefix: string,
   name: string,
-): ReporterState => {
-  if (hideProgress) {
-    write(`${prefix} ${name}`);
-    return state;
-  }
-
-  // A result line is what asks for progress, so at least one test is done
-  // and growing the total by it always leaves a total of one or more.
+): Transition => {
+  if (hideProgress) return { state, writes: [[write, `${prefix} ${name}`]] };
+  // A result line asks for progress, so at least one test is done.
   const done = state.passed + state.failed;
   const total = growEstimatedTotal(state.estimatedTotal, done);
-  const shownDone = Math.min(done, total);
   const fill = Math.min(
     PROGRESS_WIDTH,
-    Math.max(1, Math.round((shownDone / total) * PROGRESS_WIDTH)),
+    Math.max(1, Math.round((Math.min(done, total) / total) * PROGRESS_WIDTH)),
   );
   const bar = `${"#".repeat(fill)}${"-".repeat(PROGRESS_WIDTH - fill)}`;
-  const progress = `[${bar}] ${String(done).padStart(String(total).length, " ")}/${total}`;
-  write(`${prefix} ${progress} ${name}`);
-  return { ...state, estimatedTotal: total };
+  const count = `${String(done).padStart(String(total).length, " ")}/${total}`;
+  return {
+    state: { ...state, estimatedTotal: total },
+    writes: [[write, `${prefix} [${bar}] ${count} ${name}`]],
+  };
 };
 
 const recordFailure = (
@@ -170,53 +187,57 @@ const recordFailure = (
   state: ReporterState,
   name: string,
   diagnostic: TapDiagnostic,
-): ReporterState => {
+): Transition => {
   const message =
     diagnostic.message?.trimEnd() || "No failure message was emitted.";
   const location =
     locationFromStack(config.cwd, message) ??
     locationFromDiagnostic(config.cwd, diagnostic);
-  const failure: CompactFailure = { location, message, name };
-
   const counted: ReporterState = {
     ...state,
     failed: state.failed + 1,
-    failures: [...state.failures, failure],
+    failures: prepend(state.failures, { location, message, name }),
   };
-  const updated = emitResultLine(
+  const header = formatResultLine(
     counted,
     config.hideProgress,
     config.stderr,
     "fail",
     name,
   );
-  config.stderr(`     at ${formatLocation(location)}`);
-  for (const detailLine of message.split("\n")) {
-    config.stderr(`     ${detailLine}`);
-  }
-  return updated;
+  const details = message
+    .split("\n")
+    .map((detailLine): OutputWrite => [config.stderr, `     ${detailLine}`]);
+  return {
+    state: header.state,
+    writes: [
+      ...header.writes,
+      [config.stderr, `     at ${formatLocation(location)}`],
+      ...details,
+    ],
+  };
 };
 
 const consumeDiagnosticBlock = (
   config: ReporterConfig,
   state: ReporterState,
   name: string,
-  lines: readonly string[],
-): ReporterState => {
+  lines: List<string>,
+): Transition => {
   const cleared: ReporterState = { ...state, pendingFailure: undefined };
-  const diagnostic = parseTapDiagnosticBlock(lines);
+  const diagnostic = parseTapDiagnosticBlock(listToArray(lines));
   return isStepFailureDiagnostic(diagnostic)
-    ? cleared
+    ? unchanged(cleared)
     : recordFailure(config, cleared, name, diagnostic);
 };
 
 const flushPendingFailure = (
   config: ReporterConfig,
   state: ReporterState,
-): ReporterState => {
+): Transition => {
   const pending = state.pendingFailure;
-  if (!pending) return state;
-  if (pending.diagnosticLines) {
+  if (!pending) return unchanged(state);
+  if (pending.diagnosticLines !== undefined) {
     return consumeDiagnosticBlock(
       config,
       state,
@@ -232,81 +253,15 @@ const flushPendingFailure = (
   );
 };
 
-/** A `---` marker under a failed result opens its diagnostic block, which
- * the diagnostic collector ends at `...`. Outside a failure both markers
- * are stream structure and nothing reads them. */
-const consumeDiagnosticMarker = (
-  state: ReporterState,
-  trimmed: string,
-): ReporterState | null => {
-  if (trimmed !== "---" && trimmed !== "...") return null;
-  return trimmed === "---" && state.pendingFailure
-    ? {
-        ...state,
-        pendingFailure: { ...state.pendingFailure, diagnosticLines: [] },
-      }
-    : state;
-};
-
-const consumeResult = (
-  config: ReporterConfig,
-  state: ReporterState,
-  result: RegExpMatchArray,
-): ReporterState => {
-  const flushed = flushPendingFailure(config, {
-    ...state,
-    consumedResults: state.consumedResults + 1,
-    sawTap: true,
-  });
-
-  const failed = Boolean(result[1]);
-  const rawName = result[2] ?? "";
-  const name = stripTapDirective(result[2] ?? "(unnamed test)");
-  const named: ReporterState = { ...flushed, lastResultName: name };
-  if (failed) return { ...named, pendingFailure: { name } };
-
-  const counted: ReporterState = {
-    ...named,
-    passed: named.passed + 1,
-    skipped: named.skipped + (/#\s*SKIP\b/i.test(rawName) ? 1 : 0),
-  };
-  return emitResultLine(
-    counted,
-    config.hideProgress,
-    config.stdout,
-    "ok  ",
-    name,
-  );
-};
-
-const consumeLineState = (
-  config: ReporterConfig,
+/** Handle a non-result line that only updates state without emitting output,
+ * or return null when the line is a TAP test result. */
+const consumeNonResultLine = (
   state: ReporterState,
   line: string,
-): ReporterState => {
-  const trimmed = line.trim();
-  const pending = state.pendingFailure;
-
-  if (pending?.diagnosticLines) {
-    return trimmed === "..."
-      ? consumeDiagnosticBlock(
-          config,
-          state,
-          pending.name,
-          pending.diagnosticLines,
-        )
-      : {
-          ...state,
-          pendingFailure: {
-            ...pending,
-            diagnosticLines: [...pending.diagnosticLines, line],
-          },
-        };
-  }
-
-  if (!trimmed) return state;
+  trimmed: string,
+): ReporterState | null => {
+  if (!trimmed || trimmed.startsWith("#")) return state;
   if (trimmed === "TAP version 14") return { ...state, sawTap: true };
-
   const plan = trimmed.match(PLAN_RE);
   if (plan) {
     return {
@@ -315,20 +270,82 @@ const consumeLineState = (
       sawTap: true,
     };
   }
-
-  const afterMarker = consumeDiagnosticMarker(state, trimmed);
-  if (afterMarker !== null) return afterMarker;
-
-  // A TAP comment is stream structure — file names, subtest echoes — not
-  // the child's own voice; keeping it would bury the real cause.
-  if (trimmed.startsWith("#")) return state;
-
-  const result = line.match(TEST_RESULT_RE);
-  if (!result) {
-    return { ...state, dropped: appendDropped(state.dropped, line) };
+  if (trimmed === "---" || trimmed === "...") {
+    return trimmed === "---" && state.pendingFailure
+      ? {
+          ...state,
+          pendingFailure: { ...state.pendingFailure, diagnosticLines: null },
+        }
+      : state;
   }
+  return TEST_RESULT_RE.test(line)
+    ? null
+    : { ...state, dropped: appendDropped(state.dropped, line) };
+};
 
-  return consumeResult(config, state, result);
+const consumeResult = (
+  config: ReporterConfig,
+  state: ReporterState,
+  result: RegExpMatchArray,
+): Transition => {
+  const flushed = flushPendingFailure(config, {
+    ...state,
+    consumedResults: state.consumedResults + 1,
+    sawTap: true,
+  });
+  const rawName = result[2] ?? "";
+  const name = stripTapDirective(result[2] ?? "(unnamed test)");
+  const named: ReporterState = { ...flushed.state, lastResultName: name };
+  if (result[1]) {
+    return {
+      state: { ...named, pendingFailure: { name } },
+      writes: flushed.writes,
+    };
+  }
+  const counted: ReporterState = {
+    ...named,
+    passed: named.passed + 1,
+    skipped: named.skipped + (/#\s*SKIP\b/i.test(rawName) ? 1 : 0),
+  };
+  const emitted = formatResultLine(
+    counted,
+    config.hideProgress,
+    config.stdout,
+    "ok  ",
+    name,
+  );
+  return {
+    state: emitted.state,
+    writes: [...flushed.writes, ...emitted.writes],
+  };
+};
+
+const consumeLineState = (
+  config: ReporterConfig,
+  state: ReporterState,
+  line: string,
+): Transition => {
+  const trimmed = line.trim();
+  const pending = state.pendingFailure;
+  if (pending?.diagnosticLines !== undefined) {
+    return trimmed === "..."
+      ? consumeDiagnosticBlock(
+          config,
+          state,
+          pending.name,
+          pending.diagnosticLines,
+        )
+      : unchanged({
+          ...state,
+          pendingFailure: {
+            ...pending,
+            diagnosticLines: prepend(pending.diagnosticLines, line),
+          },
+        });
+  }
+  const next = consumeNonResultLine(state, line, trimmed);
+  if (next !== null) return unchanged(next);
+  return consumeResult(config, state, line.match(TEST_RESULT_RE)!);
 };
 
 const createReporter = (options: CompactTapReporterOptions) => {
@@ -341,19 +358,22 @@ const createReporter = (options: CompactTapReporterOptions) => {
     stdout: options.stdout ?? console.log,
   };
   const state = stateCell<ReporterState>(initialState(fileEstimate));
+  const apply = (transition: Transition): ReporterState => {
+    state.write(transition.state);
+    for (const [write, line] of transition.writes) write(line);
+    return transition.state;
+  };
 
   return {
     consumeLine: (line: string): void => {
-      state.update((current) => consumeLineState(config, current, line));
+      apply(consumeLineState(config, state.get(), line));
     },
     finish: (): CompactTapSummary => {
-      const final = state.update((current) =>
-        flushPendingFailure(config, current),
-      );
+      const final = apply(flushPendingFailure(config, state.get()));
       return {
         droppedLines: [...final.dropped],
         failed: final.failed,
-        failures: [...final.failures],
+        failures: listToArray(final.failures),
         fileEstimate: config.fileEstimate,
         lastResultName: final.lastResultName,
         passed: final.passed,
@@ -408,15 +428,14 @@ export const runCompactDenoTest = async (
   // A report left by a killed prior run must not name this run's dead files:
   // the child rewrites the report only when it completes.
   const reportFile = reportFileFor(options);
-  if (reportFile !== undefined) {
-    await removeIfPresent(reportFile);
-  }
-  // A filtered run's child records the suites it registered beside its marks,
-  // so the zero-execution decision can tell BDD suite containers from plain
-  // tests whose own body ran. The file is this runner's; the child appends.
+  if (reportFile !== undefined) await removeIfPresent(reportFile);
+  // A filtered run's child records kept suites beside its marks so the
+  // zero-match check can subtract suite containers from reported passes.
   const announcePath =
     options.nameFilter === undefined ? undefined : await Deno.makeTempFile();
-  try {
+  const cleanups =
+    announcePath === undefined ? [] : [() => removeIfPresent(announcePath)];
+  return await withCleanup(async () => {
     const command = denoCommand(args, {
       cwd: options.cwd,
       env:
@@ -435,13 +454,11 @@ export const runCompactDenoTest = async (
       hideProgress: Boolean(options.env.CI || options.env.GITHUB_ACTIONS),
     });
 
-    const stdoutTask = readStream(child.stdout, (line) =>
-      reporter.consumeLine(line),
-    );
-    const stderrTask = readStream(child.stderr);
-    const status = await child.status;
-    await stdoutTask;
-    const stderrText = await stderrTask;
+    const [status, , stderrText] = await Promise.all([
+      child.status,
+      readStream(child.stdout, (line) => reporter.consumeLine(line)),
+      readStream(child.stderr),
+    ]);
     const summary = reporter.finish();
     const junit =
       reportFile === undefined
@@ -454,11 +471,8 @@ export const runCompactDenoTest = async (
       junitErrorFiles(junit),
       junitErroredTests(junit),
     );
-    // A filtered run that executed nothing did not select any test. A failed
-    // run has its own cause to report, so only a clean exit names the filter.
-    // On a clean exit every suite the child announced reported exactly one
-    // pass that ran no test body, so the announcement count leaves the
-    // execution count.
+    // On a clean filtered run, subtract announced suite containers from passes
+    // to detect when no test body executed.
     const announcedSuites =
       announcePath === undefined
         ? 0
@@ -474,9 +488,5 @@ export const runCompactDenoTest = async (
       return 1;
     }
     return status.code;
-  } finally {
-    if (announcePath !== undefined) {
-      await removeIfPresent(announcePath);
-    }
-  }
+  }, cleanups);
 };

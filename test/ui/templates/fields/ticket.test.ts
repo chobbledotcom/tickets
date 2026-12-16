@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { FormParams } from "#shared/form-data.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import {
   mergeListingFields,
@@ -11,8 +12,10 @@ import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   extractContact,
   fieldsApi,
+  formContactReader,
   getTicketFields,
   SUBDOMAIN_INPUT_PATTERN,
+  tryValidateTicketContact,
 } from "#templates/fields/ticket.ts";
 import {
   validateAddress,
@@ -149,6 +152,65 @@ describe("extractContact", () => {
       phone: "",
       special_instructions: "",
     });
+  });
+});
+
+describe("tryValidateTicketContact", () => {
+  const onError = (message: string) => new Response(message, { status: 400 });
+
+  it("validates and trims required contact fields from a form reader", () => {
+    const form = new FormParams({
+      email: " ada@example.com ",
+      name: " Ada Byron ",
+      specialInstructions: " Ring bell ",
+    });
+    const result = tryValidateTicketContact(
+      formContactReader(form),
+      storedListingFields("email,special_instructions"),
+      onError,
+      false,
+    );
+    expect(result).toEqual({
+      address: "",
+      email: "ada@example.com",
+      name: "Ada Byron",
+      phone: "",
+      special_instructions: "Ring bell",
+    });
+  });
+
+  it("reports missing required fields and format errors through onError", async () => {
+    const missing = tryValidateTicketContact(
+      () => "   ",
+      storedListingFields("email"),
+      onError,
+      false,
+    );
+    expect(missing).toBeInstanceOf(Response);
+    expect(await (missing as Response).text()).toBe("Your Name is required");
+
+    const badEmail = tryValidateTicketContact(
+      (key) => (key === "name" ? "Ada" : "not-an-email"),
+      storedListingFields("email"),
+      onError,
+      false,
+    );
+    expect(badEmail).toBeInstanceOf(Response);
+    expect(await (badEmail as Response).text()).toBe(
+      "Please enter a valid email address",
+    );
+  });
+
+  it("enforces email when paid with Square", async () => {
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    const result = tryValidateTicketContact(
+      (key) => (key === "name" ? "Ada" : ""),
+      storedListingFields(""),
+      onError,
+      true,
+    );
+    expect(result).toBeInstanceOf(Response);
+    expect(await (result as Response).text()).toBe("Your Email is required");
   });
 });
 

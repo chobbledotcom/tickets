@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { bookingError, parseCustomPrice } from "#booking/form.ts";
+import { bookingError } from "#booking/form.ts";
 import { bookingLimiter } from "#db/booking-attempts.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { apiError, apiResponse } from "#routes/api/cors.ts";
@@ -7,12 +7,17 @@ import type { JsonBodyReader } from "#routes/api/json-body.ts";
 import { readJsonBody } from "#routes/read-json-body.ts";
 import { orResponse, withHeaders } from "#routes/response.ts";
 import type { BookingResult } from "#shared/booking.ts";
-import { fieldName } from "#shared/column-names.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
-import { isRecord, type ListingWithCount } from "#types";
+import { validatePrice } from "#shared/validation/money.ts";
+import { tryValidateTicketContact } from "#templates/fields/ticket.ts";
+import {
+  type ContactInfo,
+  isRecord,
+  type ListingFields,
+  type ListingWithCount,
+} from "#types";
 
 const LISTING_NOT_FOUND = "Listing not found";
 
@@ -61,19 +66,35 @@ export const readBookingBody = <
   return parsed.success ? parsed.output : apiError(parsed.issues[0].message);
 };
 
-/** Resolve a pay-more listing's submitted `customPrice` (from the JSON body's
- * `customPrice` field). Answers the validated price for a `can_pay_more`
- * listing, `undefined` for a fixed-price one, or a 400 response when the
- * submitted price is out of range. Shared by both booking paths so they
- * never parse the pay-more price differently. */
+/** Read an arbitrary JSON body value as a trimmed string, or "" when absent. */
+export const rawBodyField = (value: unknown): string =>
+  value === null || value === undefined ? "" : String(value).trim();
+
+/** Validate a public booking body's required contact fields. */
+export const validateApiContact = (
+  body: Record<string, unknown>,
+  fields: ListingFields,
+  paid: boolean,
+): ContactInfo | Response =>
+  tryValidateTicketContact(
+    (key) => rawBodyField(body[key]),
+    fields,
+    apiError,
+    paid,
+  );
+
+/** Resolve a pay-more listing's submitted `customPrice` (from the JSON body).
+ * Answers the validated price for a `can_pay_more` listing, `undefined` for a
+ * fixed-price one, or a 400 response when the submitted price is out of range.
+ * Shared by both booking paths so they never parse the pay-more price
+ * differently. */
 export const resolveCustomPrice = (
   listing: ListingWithCount,
-  form: FormParams,
+  rawPrice: unknown,
 ): number | undefined | Response => {
   if (!listing.canPayMore) return;
-  const priceResult = parseCustomPrice(
-    form,
-    "customPrice",
+  const priceResult = validatePrice(
+    rawBodyField(rawPrice),
     listing.unitPrice,
     listing.maxPrice,
   );
@@ -145,20 +166,6 @@ export const withSlugLoaded =
  * and book endpoints share this slug lookup and 404. */
 export const withActiveListing =
   withSlugLoaded<ListingWithCount>(findActiveListing);
-
-/** Convert JSON body fields to FormParams for validation compatibility. The
- *  public API keeps its wire keys, such as `special_instructions`, so each
- *  key becomes the form box name. */
-export const toFormParams = (body: Record<string, unknown>): FormParams =>
-  new FormParams(
-    Object.fromEntries(
-      Object.entries(body).flatMap(([key, value]) =>
-        value !== null && value !== undefined
-          ? [[fieldName(key), String(value)]]
-          : [],
-      ),
-    ),
-  );
 
 /**
  * Throttle a booking request by client IP. The booking endpoints are

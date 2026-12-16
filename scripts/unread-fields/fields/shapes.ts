@@ -4,7 +4,7 @@
 
 import ts from "typescript";
 import { uniqueBy } from "#fp";
-import { stateCell } from "#scripts/fp.ts";
+import { claimUnique } from "#scripts/fp.ts";
 
 /** A named declaration whose fields the scan can look up. Every lookup
  * starts from the name. */
@@ -66,15 +66,14 @@ export const exportedShapes = (
   container: ts.Symbol,
   file: string,
 ): ExportedShape[] => {
-  const seen = stateCell<ReadonlySet<ts.Symbol>>(new Set());
+  const claim = claimUnique<ts.Symbol>();
   const walk = (
     current: ts.Symbol,
     namespaces: readonly string[],
   ): ExportedShape[] => {
     // `namespace Wrapped { export import Self = Wrapped }` exports itself, and
     // the walk would follow that round for ever.
-    if (seen.get().has(current)) return [];
-    seen.update((visited) => new Set([...visited, current]));
+    if (!claim(current)) return [];
     const entries = checker.getExportsOfModule(current).flatMap((exported) => {
       const symbol = standsFor(checker, exported);
       return declaredIn(symbol, file).map((declaration) => ({

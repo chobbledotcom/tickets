@@ -8,6 +8,7 @@
  * batched SQL stays the atomic per-date enforcement.
  */
 
+import type { ChildChoices } from "#booking/child-choices.ts";
 import type { FoldBase } from "#booking/fold-tree.ts";
 import type { TicketListing } from "#booking/model.ts";
 import {
@@ -17,17 +18,16 @@ import {
 import { packageMemberIds } from "#booking/page-packages.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Outcome } from "#shared/result.ts";
 import type { TicketCtx } from "./types.ts";
 
 /** What the gate reads from one submitted cart: the page context, the
- * submitted form, the fold's base, and the active holidays. */
+ * submitted child choices, the fold's base, and the active holidays. */
 export type CartJudgement = {
   base: FoldBase;
+  choices: ChildChoices;
   ctx: JudgeCartCtx;
-  form: FormParams;
   holidays: Holiday[];
 };
 
@@ -41,12 +41,12 @@ export type JudgeCartCtx = Pick<
  * required children, the units per parent, the chosen date, and the
  * buyer's explicit child choices. */
 const questionOf = (
-  { base, ctx, form, holidays }: CartJudgement,
+  { base, choices, ctx, holidays }: CartJudgement,
   parents: readonly TicketListing[],
   isPackage: boolean,
 ): OptionDemandQuestion => ({
   childrenByParentId: ctx.childrenByParentId,
-  choices: form,
+  choices,
   date: base.date,
   holidays,
   isPackage,
@@ -68,8 +68,8 @@ const optionName = (parents: readonly TicketListing[]): string => {
  * refusal is left to the walk and the SQL. */
 export const judgeSubmittedCart = ({
   base,
+  choices,
   ctx,
-  form,
   holidays,
 }: CartJudgement): Outcome => {
   const members = packageMemberIds(ctx.packages);
@@ -95,7 +95,7 @@ export const judgeSubmittedCart = ({
     ...packages.map((parents) => [parents, true] as const),
   ]) {
     const verdict = judgeOptionDemand(
-      questionOf({ base, ctx, form, holidays }, parents, isPackage),
+      questionOf({ base, choices, ctx, holidays }, parents, isPackage),
     );
     if (
       verdict.outcome.state === "refused" &&

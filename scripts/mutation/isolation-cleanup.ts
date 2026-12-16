@@ -9,6 +9,7 @@
  */
 
 import { chunk, mapSequential } from "#fp";
+import { mapFileIo } from "#scripts/fp.ts";
 import { removeTree } from "#scripts/process.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { runClaimIsFresh, withRunClaimGuard } from "./isolation-lock.ts";
@@ -39,11 +40,9 @@ type RemoveRunResult =
 export const liveRunIdSet = async (
   records: MutationRunRecord[],
 ): Promise<Set<string>> => {
-  const live = await Promise.all(
-    records.map(async (record) =>
-      (await runIsOwned(record)) ? record.id : null,
-    ),
-  );
+  const live = await mapFileIo(async (record: MutationRunRecord) =>
+    (await runIsOwned(record)) ? record.id : null,
+  )(records);
   return new Set(live.filter((id): id is string => id !== null));
 };
 
@@ -150,14 +149,12 @@ const runsToSweep = async (root: string): Promise<MutationRunRecord[]> => {
   // Only folders this runner named, and picked out before anything inside them
   // is read: whatever else sits under .mutation-runs is not ours to touch.
   const ours = (await runDirectoryNames(root)).filter(isRunId);
-  return await Promise.all(
-    ours.map(async (id) => {
-      const record = await readRunRecord(recordPath(id, root));
-      return record === null
-        ? recordForUnreadableRun(id, root)
-        : recordInRunDirectory(record, id, root);
-    }),
-  );
+  return await mapFileIo(async (id: string) => {
+    const record = await readRunRecord(recordPath(id, root));
+    return record === null
+      ? recordForUnreadableRun(id, root)
+      : recordInRunDirectory(record, id, root);
+  })(ours);
 };
 
 /** Clears out whatever earlier runs left behind, so nothing piles up. */

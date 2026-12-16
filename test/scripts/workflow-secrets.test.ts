@@ -1,8 +1,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { filter, flatMap, map, unique } from "#fp";
+import {
+  codeLines,
+  jobBlocks,
+  jobName,
+  matchingLines,
+  workflowFiles,
+  type YamlFile,
+  yamlFile,
+} from "./workflow-yaml.ts";
 
-const WORKFLOW_DIR = ".github/workflows";
 const ACTION_DIR = ".github/actions";
 const RESOLVE_ACTION_PATH = `${ACTION_DIR}/resolve-site-credentials/action.yml`;
 
@@ -13,28 +21,10 @@ const CALLER_VALUE = /\$\{\{[^}]*\b(inputs|github\.event|github\.head_ref)\b/;
 /** The first line of a step's script. */
 const RUN_KEY = /^(\s*(?:- )?)run:(.*)$/;
 
-type YamlFile = { path: string; text: string };
-
-const yamlFile = (path: string): YamlFile => ({
-  path,
-  text: Deno.readTextFileSync(path),
-});
-
-const workflowFiles = (): YamlFile[] =>
-  [...Deno.readDirSync(WORKFLOW_DIR)]
-    .filter((entry) => /\.ya?ml$/.test(entry.name))
-    .map((entry) => yamlFile(`${WORKFLOW_DIR}/${entry.name}`))
-    .sort((a, b) => a.path.localeCompare(b.path));
-
 const actionFiles = (): YamlFile[] =>
   [...Deno.readDirSync(ACTION_DIR)]
     .map((entry) => yamlFile(`${ACTION_DIR}/${entry.name}/action.yml`))
-    .sort((a, b) => a.path.localeCompare(b.path));
-
-const isComment = (line: string): boolean => line.trim().startsWith("#");
-
-const codeLines = (text: string): string[] =>
-  text.split("\n").filter((line) => !isComment(line));
+    .toSorted((a, b) => a.path.localeCompare(b.path));
 
 const indentOf = (line: string): number =>
   line.length - line.trimStart().length;
@@ -77,23 +67,12 @@ const credentialInputs = ({ path, text }: YamlFile): string[] =>
     ([name]) => `${path}: ${name}`,
   );
 
-/** The text of each job, which starts at a key two spaces under `jobs:`. */
-const jobBlocks = (text: string): string[] => {
-  const jobs = codeLines(text)
-    .join("\n")
-    .split(/^jobs:\n/m)[1];
-  if (jobs === undefined) throw new Error("The workflow declares no jobs");
-  return jobs.split(/^ {2}(?=[\w-]+:)/m).filter((block) => block !== "");
-};
-
 const readsSecrets = (job: string): boolean => /\bsecrets\.[A-Z_]+/.test(job);
 
 /** A job names its environment on one line, or as a block that also carries a
  * deployment `url`. */
 const hasEnvironment = (job: string): boolean =>
   /^ {4}environment:(?: \S+|\n {6}name: \S+)/m.test(job);
-
-const jobName = (job: string): string => job.slice(0, job.indexOf(":"));
 
 /** Names each job that reads a secret outside an environment. */
 const secretJobsWithoutEnvironment = ({ path, text }: YamlFile): string[] =>
@@ -318,12 +297,8 @@ describe("workflow secrets", () => {
   // log line and a step output both reach that public, and no job needs the
   // name to do its work.
   it("no workflow or action carries a site name", () => {
-    const found = flatMap(({ path, text }: YamlFile) =>
-      codeLines(text)
-        .filter((line) => /site_name/i.test(line))
-        .map((line) => `${path}: ${line.trim()}`),
-    )([...workflowFiles(), ...actionFiles()]);
-
-    expect(found).toEqual([]);
+    expect(
+      matchingLines(/site_name/i)([...workflowFiles(), ...actionFiles()]),
+    ).toEqual([]);
   });
 });

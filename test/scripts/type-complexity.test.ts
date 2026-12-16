@@ -137,6 +137,9 @@ describe("SDK boundaries", () => {
   it("fails on a broken source or import map", async () => {
     await expect(scan("import {")).rejects.toThrow("does not parse");
     await expect(scan("", { headConfig: "{}" })).rejects.toThrow(/imports/);
+    await expect(scan("", { headConfig: "{invalid" })).rejects.toThrow(
+      SyntaxError,
+    );
   });
 });
 

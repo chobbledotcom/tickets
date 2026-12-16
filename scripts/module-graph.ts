@@ -23,7 +23,12 @@ const DependencySchema = v.object({
   // The resolved specifier of the runtime (code) dependency. Absent for
   // type-only imports — those never evaluate, so they are not part of any
   // graph we walk.
-  code: v.optional(v.object({ specifier: v.string() })),
+  code: v.optional(
+    v.object({
+      error: v.optional(v.string()),
+      specifier: v.optional(v.string()),
+    }),
+  ),
   // Present and `true` only when the dependency is a dynamic `import(...)`.
   // Static imports omit the key entirely.
   isDynamic: v.optional(v.boolean()),
@@ -81,6 +86,11 @@ export const readModuleGraph = async (
   for (const module of graph.modules) {
     if (module.error !== undefined) {
       throw new Error(`deno info --json ${entry}: ${module.error}`);
+    }
+    for (const dep of module.dependencies) {
+      if (dep.code?.error !== undefined) {
+        throw new Error(`deno info --json ${entry}: ${dep.code.error}`);
+      }
     }
   }
   return graph;

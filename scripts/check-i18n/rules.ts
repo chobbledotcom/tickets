@@ -6,7 +6,11 @@
  */
 
 import { lineAt } from "#scripts/line-column.ts";
-import { blankedViews, callArguments } from "#scripts/typescript-lex.ts";
+import {
+  blankedViews,
+  blankSpans,
+  callArguments,
+} from "#scripts/typescript-lex.ts";
 
 /** t("key") / t('key') / t(`key`) not preceded by an identifier char. */
 export const T_CALL = /(?<![A-Za-z0-9_$])t\(\s*(["'`])([^"'`]+)\1/g;
@@ -39,12 +43,6 @@ export const EXTRA_SCAN_FILES = [
 
 /** The template tree the backward scan walks. */
 export const TEMPLATES_DIR = "src/ui/templates";
-
-/** Comment lines never render to users, so strings in them aren't leftovers. */
-const isCommentLine = (line: string): boolean => {
-  const t = line.trimStart();
-  return t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
-};
 
 /** Prose needing translation has a lowercase letter; bare numbers/symbols
  * (placeholder="0", "ID", "£") are locale-independent and don't count. */
@@ -115,21 +113,16 @@ const propHit: MatchLabel = (m, value, lineNo) =>
 const propLeftovers = (line: string, lineNo: number, isTs: boolean): string[] =>
   matchesOnLine(line, lineNo, isTs ? PROP : TABLE_PROP_QUOTED, 3, propHit);
 
-/** Table template strings, scanned across lines: a template's value may hold
- * a newline, which the per-line pass cannot see. The line number stays the
- * opening line, and a match opening on a comment line is dropped — its
- * example is prose, not copy. */
-const templatePropLeftovers = (src: string): string[] =>
+/** Table template strings, scanned across lines: a template value may hold
+ * a newline, which the per-line pass cannot see. Comments are blanked before
+ * this scan runs. */
+const templatePropLeftovers = (code: string): string[] =>
   wordyMatches(
-    src,
+    code,
     TABLE_PROP_TEMPLATE,
-    (m) => {
-      const lineStart = src.lastIndexOf("\n", m.index) + 1;
-      if (isCommentLine(src.slice(lineStart, m.index))) return "";
-      // The template regex captures the value in every match.
-      return m[2]!.replaceAll(/\s+/g, " ").trim();
-    },
-    (start) => lineAt(src, start),
+    // The template regex captures the value in every match.
+    (m) => m[2]!.replaceAll(/\s+/g, " ").trim(),
+    (start) => lineAt(code, start),
     propHit,
   );
 
@@ -170,17 +163,19 @@ export const flashLiterals = (source: string): string[] => {
 };
 
 /** Hard-coded user-facing strings still present in a file's source. */
-export const leftoverLiterals = (src: string, isTs: boolean): string[] => [
-  ...src.split("\n").flatMap((line, idx) => {
-    if (isCommentLine(line)) return [];
-    const lineNo = idx + 1;
-    return [
-      ...jsxLeftovers(line, lineNo),
-      ...propLeftovers(line, lineNo, isTs),
-    ];
-  }),
-  ...templatePropLeftovers(src),
-];
+export const leftoverLiterals = (src: string, isTs: boolean): string[] => {
+  const code = blankSpans(src, false);
+  return [
+    ...code.split("\n").flatMap((line, idx) => {
+      const lineNo = idx + 1;
+      return [
+        ...jsxLeftovers(line, lineNo),
+        ...propLeftovers(line, lineNo, isTs),
+      ];
+    }),
+    ...templatePropLeftovers(code),
+  ];
+};
 
 /** Whether one source module ends in .ts rather than .tsx. */
 export const isTsModule = (file: string): boolean => file.endsWith(".ts");

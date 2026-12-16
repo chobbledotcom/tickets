@@ -27,8 +27,9 @@ const GLOB_CHARS = /[*?{}[\]!()\\]/;
 const staticBase = (glob: string): string => {
   const segments = normalize(glob).split(SEPARATOR);
   const firstGlob = segments.findIndex((segment) => GLOB_CHARS.test(segment));
-  return (firstGlob < 0 ? segments : segments.slice(0, firstGlob)).join(
-    SEPARATOR,
+  return (
+    (firstGlob < 0 ? segments : segments.slice(0, firstGlob)).join(SEPARATOR) ||
+    SEPARATOR
   );
 };
 

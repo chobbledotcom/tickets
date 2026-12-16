@@ -197,4 +197,11 @@ describe("readSourceDefinition", () => {
       readSourceDefinition("re-export.ts", content, "thing"),
     ).toThrow(/has no top-level declaration named thing/);
   });
+
+  it("ignores a line comment ending in */ above a declaration", () => {
+    const content = "// matches */\nexport const foo = 1;\n";
+    const definition = readSourceDefinition("line-comment.ts", content, "foo");
+    expect(definition.text).toBe("export const foo = 1;");
+    expect(definition.signature).toBe("export const foo = 1;");
+  });
 });

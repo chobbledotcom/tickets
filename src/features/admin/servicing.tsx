@@ -248,14 +248,18 @@ const savedEvent = (
     true,
   );
 
+const missingEventToNotFound = (error: unknown): Promise<Response> => {
+  if (error instanceof ServicingNotFoundError) return notFoundResponse();
+  throw error;
+};
+
 const eventRefusal = (
   error: unknown,
   refused: (message: string) => Response | Promise<Response>,
-) => {
-  if (error instanceof ServicingNotFoundError) return notFoundResponse();
-  if (error instanceof ServicingInputError) return refused(error.message);
-  throw error;
-};
+) =>
+  error instanceof ServicingInputError
+    ? refused(error.message)
+    : missingEventToNotFound(error);
 
 const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
   request,
@@ -319,8 +323,12 @@ const servicingAction = (run: (id: number) => Promise<Response>) =>
   servicingFormHandler((event) => run(event.id));
 
 const handleServicingDeletePost = servicingAction(async (id) => {
-  await deleteServicingEvent(id);
-  return adminRedirect("home", {}, t("servicing.success.deleted"), true);
+  try {
+    await deleteServicingEvent(id);
+    return adminRedirect("home", {}, t("servicing.success.deleted"), true);
+  } catch (err) {
+    return missingEventToNotFound(err);
+  }
 });
 
 const handleServicingDuplicatePost = servicingAction(async (id) => {

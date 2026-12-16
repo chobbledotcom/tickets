@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { stub } from "@std/testing/mock";
 import {
+  parseJscpdReportJson,
   prepareSource,
   prepareSourceFiles,
   sourceRange,
@@ -176,4 +177,37 @@ Deno.test("prepareSourceFiles stops at the first invalid file without concurrent
     ["first.tla"],
   );
   assertEquals(write.calls, []);
+});
+
+Deno.test("parseJscpdReportJson prefers jscpd failure output when report is missing or invalid", () => {
+  const failed = {
+    code: 2,
+    stderr: "fatal crash\n",
+    stdout: "details",
+    success: false,
+  };
+  const succeeded = { code: 0, stderr: "", stdout: "", success: true };
+
+  assertThrows(
+    () => parseJscpdReportJson(null, failed),
+    Error,
+    "jscpd failed (2): fatal crash\ndetails",
+  );
+  assertThrows(
+    () => parseJscpdReportJson("{truncated", failed),
+    Error,
+    "jscpd failed (2): fatal crash\ndetails",
+  );
+  assertThrows(
+    () => parseJscpdReportJson(null, succeeded),
+    Error,
+    "jscpd did not write jscpd-report.json",
+  );
+  assertThrows(
+    () => parseJscpdReportJson("{truncated", succeeded),
+    SyntaxError,
+  );
+  assertEquals(parseJscpdReportJson('{"duplicates":[]}', succeeded), {
+    duplicates: [],
+  });
 });

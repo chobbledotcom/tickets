@@ -2,13 +2,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import type { Answer, Question } from "#db/question-types.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import {
   addAnswer,
   createAttendee,
   createQuestion,
 } from "#test/shared/db/questions/helpers.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";

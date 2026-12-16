@@ -33,7 +33,7 @@ import type { ListingFormView } from "#templates/fields/listing.ts";
 import type { ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
 import { loadListingEditPanel } from "./listing-page-management-panels.ts";
-import { buildUpdateListingResource } from "./listings-form.ts";
+import { parseListingUpdateForm } from "./listings-form.ts";
 
 /** What the assign card shows: the warning's count, the dates offered, and
  * the date already chosen on a re-render. It also records whether any date
@@ -174,9 +174,7 @@ export const planListingTypeSwitch = async (
   const places = rows.reduce((total, row) => total + row.quantity, 0);
   const chosen = form.getString(ASSIGN_UNDATED_FIELD);
 
-  const parsed = await buildUpdateListingResource(stored, view).parseInput(
-    form,
-  );
+  const parsed = await parseListingUpdateForm(stored, view, form);
   if (!parsed.ok) return { error: parsed.error, kind: "invalid" };
   const wouldBe = parsed.value;
 

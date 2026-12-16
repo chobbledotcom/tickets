@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import { mapSequential, partition, unique } from "#fp";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { AliasesSchema } from "#scripts/check-imports/run.ts";
@@ -20,13 +19,12 @@ import {
   collectGateScriptFiles,
   isGeneratedFile,
 } from "#scripts/walk-files.ts";
-import { parseJsonOrNull } from "#shared/read-json.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import { dependencyFindings } from "./dependencies.ts";
 import { type Finding, findingKey } from "./finding.ts";
 import { typeFindings } from "./types.ts";
 
-const aliases = (text: string): Alias[] =>
-  v.parse(AliasesSchema, parseJsonOrNull(text));
+const aliases = (text: string): Alias[] => parseJson(AliasesSchema, text);
 
 const findings = (file: string, text: string, imports: Alias[]): Finding[] => {
   const parsed = parseModule(file, text);

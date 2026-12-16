@@ -293,4 +293,19 @@ describe("the paths an npm subpath takes", () => {
       `The cached package at ${libsqlFolder} maps its /config to ${libsqlFolder}/lib-esm/absent.d.ts, and the cache holds no such file`,
     );
   });
+
+  it("does not match a pattern whose prefix and suffix overlap on a shorter subpath", () => {
+    const graph = subpathGraph(
+      { name: "@libsql/core", version: "0.17.2" },
+      "npm:/@libsql/core@0.17.2/foo/",
+      "npm:@libsql/core@0.17.2/foo/",
+      "@libsql/core/foo/",
+    );
+    const map = exportsMaps({
+      [libsqlFolder]: { "./foo/*/": "./lib-esm/*/index.d.ts" },
+    });
+    expect(() =>
+      pathsFromInfo(graph, "/home/me/.cache/deno/npm", map, holdsEveryFile),
+    ).toThrow(`The package at ${libsqlFolder} exports no ./foo/`);
+  });
 });

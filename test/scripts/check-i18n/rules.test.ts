@@ -82,6 +82,24 @@ describe("leftoverLiterals", () => {
     const commented = "// e.g. header: `No results`\nconst table = {};";
     expect(leftoverLiterals(commented, false)).toEqual([]);
   });
+
+  it("scans code after an inline block comment and ignores trailing or block comments", () => {
+    expect(
+      leftoverLiterals(
+        '/* note */ <input placeholder="Hardcoded text" />',
+        false,
+      ),
+    ).toEqual(['L1 placeholder="Hardcoded text"']);
+    expect(
+      leftoverLiterals('const x = 1; // placeholder="Enter name"', false),
+    ).toEqual([]);
+    expect(
+      leftoverLiterals(
+        '/*\nplaceholder="Enter name"\nheader: `No results`\n*/',
+        false,
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("isI18nScanTarget", () => {

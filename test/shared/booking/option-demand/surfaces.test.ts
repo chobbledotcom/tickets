@@ -29,7 +29,6 @@ import {
   foldSelectedChildren,
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { evaluateOrder } from "#shared/order/evaluate.ts";
 import {
   listingOption,
@@ -213,11 +212,7 @@ const submitAtSpan = async (
     listing: info.listing,
     qty: requiredMapValue(built.quantities, info.listing.id),
   }));
-  const resolved = await resolveDayCount(
-    chosen,
-    new FormParams([["dayCount", String(dayCount)]]),
-    built.date,
-  );
+  const resolved = await resolveDayCount(chosen, String(dayCount), built.date);
   if ("error" in resolved) return false;
   const fold = await foldSelectedChildren(ctx, submitFormFor(testCase, built), {
     customPrices: new Map(),
@@ -288,11 +283,7 @@ describeWithEnv(
               listing: info.listing,
               qty: built.quantities.get(info.listing.id) ?? 0,
             }));
-            const resolved = await resolveDayCount(
-              chosen,
-              new FormParams([["dayCount", "1"]]),
-              built.date,
-            );
+            const resolved = await resolveDayCount(chosen, "1", built.date);
             expect("error" in resolved, testCase.name).toBe(true);
           }
           return;

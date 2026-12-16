@@ -254,7 +254,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       // Save the second choice alongside the first — `saveChoice` replaces the
       // attendee's full answer set, so re-save them together.
       const { saveAttendeeAnswers } = await import(
-        "#db/questions/attendee-answers/save.ts"
+        "#test-utils/attendees/helpers.ts"
       );
       await saveAttendeeAnswers(
         new Map([[target.id, [answers[0]!.id, second.answers[0]!.id]]]),

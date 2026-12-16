@@ -198,7 +198,7 @@ describe("settingsForm multi-field forms", () => {
     ]);
   });
 
-  it("labels a labelFor select separately and selects the saved value", () => {
+  it("renders a select field through renderField and selects the saved value", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.calendarFeeds, {
         calendarFeedsEnabled: true,
@@ -207,9 +207,8 @@ describe("settingsForm multi-field forms", () => {
     );
 
     expectIncludesAll(html, [
-      '<label for="calendarFeedsGroupBy">Group feed entries by</label>',
-      '<select id="calendarFeedsGroupBy" name="calendarFeedsGroupBy">',
-      '<option selected value="listings">Listings</option>',
+      '<label>Group feed entries by<select name="calendarFeedsGroupBy" id="calendarFeedsGroupBy">',
+      '<option value="listings" selected>Listings</option>',
       '<option value="attendees">Customers</option>',
       '<input checked name="calendarFeedsEnabled" type="checkbox" value="true">',
     ]);
@@ -223,11 +222,10 @@ describe("settingsForm multi-field forms", () => {
       }),
     );
 
-    // No labelFor: the label wraps the select, and the select has no id.
     expectIncludesAll(html, [
-      '<label>Provider<select name="addressLookupProvider">',
+      '<select name="addressLookupProvider" id="addressLookupProvider" required>',
       '<option value="none">None (type addresses manually)</option>',
-      '<option selected value="easypostcodes">',
+      '<option value="easypostcodes" selected>',
     ]);
     const secret = html.match(
       /<input[^>]*name="addressLookupApiKey"[^>]*>/,
@@ -249,7 +247,7 @@ describe("settingsForm multi-field forms", () => {
     )?.[0];
     assert(!html.includes(MASK_SENTINEL));
     assert(!(secret ?? "").includes("value="));
-    assertStringIncludes(html, '<option selected value="none">');
+    assertStringIncludes(html, '<option value="none" selected>');
   });
 });
 

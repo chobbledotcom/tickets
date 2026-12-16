@@ -17,6 +17,31 @@ describe("test quality audit model", () => {
     expect(auditTestContent("fixture.test.ts", content)).toEqual([]);
   });
 
+  it("ignores parentheses and quotes inside regex literals when finding block ends", () => {
+    const valid = [
+      'test("regex paren", () => {',
+      "  const re = /\\)/;",
+      '  expect(re.test(")")).toBe(true);',
+      "});",
+    ].join("\n");
+    expect(auditTestContent("fixture.test.ts", valid)).toEqual([]);
+
+    const missing = [
+      'test("regex quote without assertion", () => {',
+      '  const re = /"/;',
+      "  doSomething(re);",
+      "});",
+    ].join("\n");
+    expect(auditTestContent("fixture.test.ts", missing)).toEqual([
+      {
+        column: 1,
+        line: 1,
+        message: "test has no visible assertion",
+        path: "fixture.test.ts",
+      },
+    ]);
+  });
+
   it("ignores test declarations inside lexical text", () => {
     const content = [
       `const quoted = 'test("quoted", () => {})';`,

@@ -42,6 +42,9 @@ describe("parseGradeArgs", () => {
 
   it("refuses unknown options and bad numbers", () => {
     expect(() => parseGradeArgs(["--nope"])).toThrow("unknown option --nope");
+    expect(() => parseGradeArgs(["--toString"])).toThrow(
+      "unknown option --toString",
+    );
     expect(() => parseGradeArgs(["--workers", "0"])).toThrow("--workers");
     expect(() => parseGradeArgs(["--limit", "x"])).toThrow("--limit");
     expect(() => parseGradeArgs(["--limit", "0"])).toThrow("--limit");

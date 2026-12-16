@@ -35,6 +35,7 @@ import {
   type HoldPreviewCopy,
   holdPreviewDataset,
   holdPreviewDateSpan,
+  serviceDateProblem,
 } from "#shared/servicing-hold-preview.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
@@ -414,5 +415,13 @@ describe("servicing draft restoration and account schema", () => {
         copy,
       ),
     ).toBe("Places per day: Studio (2). Bad days.");
+  });
+
+  it("reports bad browser date input before checking the string value", () => {
+    expect(serviceDateProblem("", false, true)).toBe("invalid-date");
+    expect(serviceDateProblem("", true)).toBe("missing-date");
+    expect(serviceDateProblem("", false)).toBeNull();
+    expect(serviceDateProblem("2099-07-01", true)).toBeNull();
+    expect(serviceDateProblem("2099-02-30", false)).toBe("invalid-date");
   });
 });

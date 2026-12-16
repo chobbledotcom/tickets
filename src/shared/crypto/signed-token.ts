@@ -16,6 +16,7 @@ import {
 } from "#crypto/utils.ts";
 import { nowSeconds } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { splitPrefixedPair } from "#shared/split.ts";
 
 /** Encode a JSON-serializable payload as a base64url string. */
 export const encodeTokenPayload = (payload: unknown): string =>
@@ -71,12 +72,9 @@ export const verifySignedToken = async (
   token: string,
   message: (encoded: string) => string,
 ): Promise<string | null> => {
-  if (!token.startsWith(prefix)) return null;
-  const rest = token.slice(prefix.length);
-  const dotIndex = rest.indexOf(".");
-  if (dotIndex <= 0 || dotIndex === rest.length - 1) return null;
-  const encoded = rest.slice(0, dotIndex);
-  const providedHmac = rest.slice(dotIndex + 1);
+  const parts = splitPrefixedPair(token, prefix, ".");
+  if (parts === null) return null;
+  const [encoded, providedHmac] = parts;
   const expected = base64ToBase64Url(await hmacHash(message(encoded)));
   return constantTimeEqual(expected, providedHmac) ? encoded : null;
 };

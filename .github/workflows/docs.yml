@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubicloud-standard-4
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.4.0
@@ -89,7 +89,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubicloud-standard-4
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

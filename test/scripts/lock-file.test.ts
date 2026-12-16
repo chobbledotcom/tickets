@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { removeIfPresent } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { withFileLock } from "#scripts/lock-file.ts";
 import { withStaticAssetBuildLock } from "#scripts/static-assets/build-lock.ts";
 import { withTempDir } from "#test-utils/files.ts";
@@ -228,6 +229,67 @@ describe("withFileLock", () => {
     await expect(
       withFileLock(LOCK_PATH, () => Promise.resolve("recovered")),
     ).resolves.toBe("recovered");
+  });
+
+  it("closes the file without unlocking when lock acquisition throws", async () => {
+    const lockError = new Error("lock denied");
+    const calls = stateCell({ closed: false, unlocked: false });
+    using _openStub = stubOpenedFile((file) => {
+      const close = file.close.bind(file);
+      stub(file, "lock", () => Promise.reject(lockError));
+      stub(file, "unlock", () => {
+        calls.update((state) => ({ ...state, unlocked: true }));
+        return Promise.resolve();
+      });
+      stub(file, "close", () => {
+        calls.update((state) => ({ ...state, closed: true }));
+        close();
+      });
+    });
+
+    await expect(
+      withFileLock(LOCK_PATH, () => Promise.resolve("never")),
+    ).rejects.toBe(lockError);
+    expect(calls.get()).toEqual({ closed: true, unlocked: false });
+  });
+
+  const stubFailingUnlock = (unlockError: Error) => {
+    const closed = stateCell(false);
+    const openStub = stubOpenedFile((file) => {
+      const close = file.close.bind(file);
+      stub(file, "unlock", () => Promise.reject(unlockError));
+      stub(file, "close", () => {
+        closed.write(true);
+        close();
+      });
+    });
+    return {
+      closed,
+      [Symbol.dispose]: () => openStub.restore(),
+    };
+  };
+
+  it("closes the file when unlock throws after body succeeds", async () => {
+    const unlockError = new Error("unlock failed");
+    using tracking = stubFailingUnlock(unlockError);
+
+    await expect(
+      withFileLock(LOCK_PATH, () => Promise.resolve("done")),
+    ).rejects.toBe(unlockError);
+    expect(tracking.closed.get()).toBe(true);
+  });
+
+  it("preserves both errors and closes the file when body and unlock both throw", async () => {
+    const bodyError = new Error("body failed");
+    const unlockError = new Error("unlock failed");
+    using tracking = stubFailingUnlock(unlockError);
+
+    const caught = await withFileLock(LOCK_PATH, () =>
+      Promise.reject(bodyError),
+    ).catch((thrown: unknown) => thrown);
+    expect(tracking.closed.get()).toBe(true);
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors).toEqual([bodyError, unlockError]);
   });
 });
 

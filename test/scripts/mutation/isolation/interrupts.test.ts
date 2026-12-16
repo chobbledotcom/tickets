@@ -3,6 +3,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
 import { runMutationInSnapshot } from "#scripts/mutation/isolation.ts";
 import { runClaimPath } from "#scripts/mutation/isolation-state.ts";
 import {
@@ -171,5 +172,49 @@ describe("interrupting a snapshot run", () => {
         assertStringIncludes(String(await run), "was lost while the work ran");
       });
     });
+  });
+
+  it("exits cleanly on repeated interrupts when the claim is already missing or unreadable", async () => {
+    for (const failRemove of [false, true]) {
+      await withTempDir(async (root) => {
+        await writeFakeMutationScript(root, "await new Promise(() => {});\n");
+
+        const exitCodes = stateCell<number[]>([]);
+        using _exit = stub(Deno, "exit", (code?: number): never => {
+          exitCodes.update((codes) => [...codes, code ?? 0]);
+          return undefined as never;
+        });
+        await withCapturedStopChild(async (getStopChild) => {
+          const run = captureSimpleSnapshotMutation(root).catch(
+            (error: unknown) => error,
+          );
+          const record = await waitForRunningRecord(root);
+          const claimPath = runClaimPath({ root: record.root });
+          if (!failRemove) await Deno.remove(claimPath);
+
+          const originalRemove = Deno.remove;
+          using _remove = failRemove
+            ? stub(Deno, "remove", ((
+                path: string | URL,
+                options?: Deno.RemoveOptions,
+              ) =>
+                String(path) === claimPath
+                  ? Promise.reject(
+                      new Deno.errors.PermissionDenied("claim locked"),
+                    )
+                  : originalRemove(path, options)) as typeof Deno.remove)
+            : { [Symbol.dispose]: () => {} };
+
+          const stopChild = getStopChild();
+          assert(stopChild !== undefined, "The run has no stop child");
+          stopChild();
+          stopChild();
+
+          await eventually(() => Promise.resolve(exitCodes.get().length > 0));
+          expect(exitCodes.get()).toEqual([130]);
+          await run;
+        });
+      });
+    }
   });
 });

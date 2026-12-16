@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
+import { stateCell } from "#scripts/fp.ts";
 import { precommitLockAt } from "#scripts/precommit/lock.ts";
 import { runChecksBeforePush } from "#scripts/precommit/run-order.ts";
 import { runWithPrecommitStatus } from "#scripts/precommit/status.ts";
@@ -250,5 +251,43 @@ describe("precommit status producer", () => {
     const entries = [];
     for await (const entry of Deno.readDir(directory)) entries.push(entry.name);
     expect(entries).toEqual([]);
+  });
+
+  const failOnSecondRename = (failure: Error) => {
+    const rename = Deno.rename;
+    const calls = stateCell(0);
+    const renameStub = stub(Deno, "rename", async (oldPath, newPath) => {
+      if (calls.update((count) => count + 1) === 2) throw failure;
+      await rename(oldPath, newPath);
+    });
+    return {
+      calls,
+      [Symbol.dispose]: () => renameStub.restore(),
+    };
+  };
+
+  it("does not overwrite a passing run as failed when the final status write fails transiently", async () => {
+    const writeError = new Error("transient disk hiccup");
+    using renames = failOnSecondRename(writeError);
+
+    await expect(
+      runWithPrecommitStatus(() => Promise.resolve(0), directory),
+    ).rejects.toBe(writeError);
+    expect(renames.calls.get()).toBe(2);
+    expect((await record()).state).toBe("waiting");
+    expect((await record()).exitCode).toBeNull();
+  });
+
+  it("preserves the run error when recording the failure status also fails", async () => {
+    const runError = new Error("check crashed");
+    const finishError = new Error("disk full");
+    using _renames = failOnSecondRename(finishError);
+
+    const caught = await runWithPrecommitStatus(
+      () => Promise.reject(runError),
+      directory,
+    ).catch((thrown: unknown) => thrown);
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors).toEqual([runError, finishError]);
   });
 });

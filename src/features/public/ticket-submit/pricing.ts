@@ -12,12 +12,12 @@ import {
   type ResolveOptions,
   resolveModifiers,
 } from "#db/modifier-resolve.ts";
-import type { AnswerInfo, extractContact } from "#routes/public/ticket-form.ts";
+import type { AnswerInfo } from "#routes/public/ticket-form.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
-import type { TicketFormValues } from "#templates/fields/ticket.ts";
+import type { ContactInfo } from "#types";
 import { computeListingAnswerMap, validateTicketFields } from "./parse.ts";
 export const emptyContact = {
   address: "",
@@ -39,7 +39,7 @@ export type CheckoutIntentParams = {
 };
 
 export const checkoutIntentForSubmission = (
-  contact: ReturnType<typeof extractContact>,
+  contact: ContactInfo,
   params: CheckoutIntentParams,
 ): CheckoutIntent => {
   const {
@@ -79,7 +79,7 @@ export type SubmissionPricingParams = Omit<
 };
 
 export const priceSubmission = (
-  contact: ReturnType<typeof extractContact>,
+  contact: ContactInfo,
   params: SubmissionPricingParams,
   modifiers: CheckoutIntent["modifiers"],
 ): {
@@ -155,7 +155,7 @@ export const checkSoldOutTiers = async (
 /** Price with the buyer's real visit count, returning that count so the caller
  * can run the sold-out check against the same eligibility this pricing used. */
 export const priceSubmissionWithContact = async (
-  contact: ReturnType<typeof extractContact>,
+  contact: ContactInfo,
   params: SubmissionPricingParams,
 ): Promise<ReturnType<typeof priceSubmission> & { visits: number }> => {
   const visits = await buyerVisits(contact.email, contact.phone);
@@ -174,7 +174,7 @@ export const validatePaymentUpgrade = (
   ctx: TicketCtx,
   initiallyRequired: boolean,
   finallyRequired: boolean,
-): TicketFormValues | Response | null => {
+): ContactInfo | Response | null => {
   if (!finallyRequired || initiallyRequired) return null;
   return validateTicketFields(form, ctx, true);
 };

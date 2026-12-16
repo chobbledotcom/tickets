@@ -20,6 +20,7 @@ import { dirname } from "@std/path";
 import type { Plugin } from "esbuild";
 import * as esbuild from "esbuild";
 import { mapSequential } from "#fp";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { denoLoaderPlugins } from "#scripts/static-assets/deno-loader.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { ASSETS } from "#shared/images/wasm-assets.ts";
@@ -173,6 +174,24 @@ export const readStaticAssets = async (
   };
 };
 
+const runBundleGuards = (
+  content: string,
+  label: string,
+  guards?: EdgeBundleGuard[],
+): void => {
+  for (const guard of [
+    reactRuntimeGuard(label),
+    sentryTreeShakingGuard,
+    threeJsGuard,
+    ...(guards ?? []),
+  ]) {
+    if (guard.test(content)) {
+      console.error(guard.message);
+      Deno.exit(1);
+    }
+  }
+};
+
 /**
  * Run the shared bundle pipeline: build client bundles, inline static assets,
  * bundle the given entry point with esbuild, run the shared and caller guards,
@@ -196,74 +215,61 @@ export const buildEdgeBundle = async (
 
   // Read static assets at build time for inlining (client bundles freshly built above)
   const rawCss = await Deno.readTextFile("./src/ui/static/style.css");
-  const minifiedCss = await minifyCss(rawCss);
-  const staticAssets = await readStaticAssets(minifiedCss);
-  const inlinedAssets = options.emptyInlinedAssets
-    ? mapValues(staticAssets, () => "")
-    : staticAssets;
-  const published = options.cdnConfig
-    ? await publishStaticCdnAssets(
-        options.cdnConfig,
-        buildCdnAssets(staticAssets),
-      )
-    : undefined;
-  const wasmPlugin = published
-    ? createPlugin(() => buildRemoteModule(ASSETS, published.urls))
-    : inlineWasmPlugin;
+  return await withCleanup(async () => {
+    const minifiedCss = await minifyCss(rawCss);
+    const staticAssets = await readStaticAssets(minifiedCss);
+    const inlinedAssets = options.emptyInlinedAssets
+      ? mapValues(staticAssets, () => "")
+      : staticAssets;
+    const published = options.cdnConfig
+      ? await publishStaticCdnAssets(
+          options.cdnConfig,
+          buildCdnAssets(staticAssets),
+        )
+      : undefined;
+    const wasmPlugin = published
+      ? createPlugin(() => buildRemoteModule(ASSETS, published.urls))
+      : inlineWasmPlugin;
 
-  // Build timestamp — always the current time. Used both as BUILD_TIMESTAMP
-  // and (formatted) as the release tag in release builds, so the two always match.
-  const buildIso = new Date().toISOString();
+    // Build timestamp — always the current time. Used both as BUILD_TIMESTAMP
+    // and (formatted) as the release tag in release builds, so the two always match.
+    const buildIso = new Date().toISOString();
 
-  await esbuild.build({
-    banner: { js: NODEJS_GLOBALS_BANNER },
-    bundle: true,
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      ...SENTRY_BUILD_DEFINES,
-    },
-    entryPoints: [entryPoint],
-    external: nodeExternals,
-    format: "esm",
-    jsx: "automatic",
-    jsxImportSource: "#jsx",
-    minify: true,
-    outdir: "./dist",
-    platform: "browser",
-    plugins: [
-      inlineAssetsPlugin(buildIso, buildTs, inlinedAssets, {
-        guideVideos: options.guideVideos,
-        published,
-      }),
-      wasmPlugin,
-      ...denoLoaderPlugins(),
-    ],
-    // Emit a linked source map so deploys can upload it to Sentry for readable
-    // (un-minified) stack traces. Harmless when no upload runs — the deployed
-    // bundle just carries a `sourceMappingURL` comment.
-    sourcemap: true,
-  });
+    await esbuild.build({
+      banner: { js: NODEJS_GLOBALS_BANNER },
+      bundle: true,
+      define: {
+        "process.env.NODE_ENV": '"production"',
+        ...SENTRY_BUILD_DEFINES,
+      },
+      entryPoints: [entryPoint],
+      external: nodeExternals,
+      format: "esm",
+      jsx: "automatic",
+      jsxImportSource: "#jsx",
+      minify: true,
+      outdir: "./dist",
+      platform: "browser",
+      plugins: [
+        inlineAssetsPlugin(buildIso, buildTs, inlinedAssets, {
+          guideVideos: options.guideVideos,
+          published,
+        }),
+        wasmPlugin,
+        ...denoLoaderPlugins(),
+      ],
+      // Emit a linked source map so deploys can upload it to Sentry for readable
+      // (un-minified) stack traces. Harmless when no upload runs — the deployed
+      // bundle just carries a `sourceMappingURL` comment.
+      sourcemap: true,
+    });
 
-  // esbuild.build() throws on failure, so if we reach here the output file exists.
-  const raw = await Deno.readTextFile(`./dist/${outfile}`);
-  const content = transformContent ? transformContent(raw) : raw;
-
-  for (const guard of [
-    reactRuntimeGuard(label),
-    sentryTreeShakingGuard,
-    threeJsGuard,
-    ...(guards ?? []),
-  ]) {
-    if (guard.test(content)) {
-      console.error(guard.message);
-      Deno.exit(1);
-    }
-  }
-
-  await options.emit({ buildIso, content });
-
-  // Clean up esbuild
-  esbuild.stop();
+    // esbuild.build() throws on failure, so if we reach here the output file exists.
+    const raw = await Deno.readTextFile(`./dist/${outfile}`);
+    const content = transformContent ? transformContent(raw) : raw;
+    runBundleGuards(content, label, guards);
+    await options.emit({ buildIso, content });
+  }, [() => esbuild.stop()]);
 };
 
 /** A `buildEdgeBundle` emit callback that writes the bundle straight to
