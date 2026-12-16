@@ -118,7 +118,7 @@ const readCurrency = (value: string | undefined): string | null =>
 
 /** A quarter-turn score: a number from 0 to 1. */
 const score = (value: string): number => {
-  const number = Number(value);
+  const number = value.trim() === "" ? Number.NaN : Number(value);
   if (!Number.isFinite(number) || number < 0 || number > 1) {
     throw new EtsyUsageError("--min-score needs a number from 0 to 1.");
   }

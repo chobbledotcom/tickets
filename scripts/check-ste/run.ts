@@ -9,6 +9,7 @@ import {
   reportCheck,
 } from "#scripts/check-report.ts";
 import { staleEntryLines } from "#scripts/check-runner.ts";
+import { mapFileIo } from "#scripts/fp.ts";
 import { readJsonOrThrow } from "#scripts/read-json.ts";
 import { collectFiles, directoryEntries } from "#scripts/walk-files.ts";
 import { findIssues } from "./rules.ts";
@@ -64,14 +65,12 @@ export const readDocuments = async (
 ): Promise<DocumentFile[]> => {
   const paths = [
     ...(await markdownFilesIn(root)),
-    ...(await Promise.all(trees.map(markdownFilesUnder))).flat(),
+    ...(await mapFileIo(markdownFilesUnder)(trees)).flat(),
   ].toSorted();
-  return Promise.all(
-    paths.map(async (path) => ({
-      content: await Deno.readTextFile(path),
-      path,
-    })),
-  );
+  return mapFileIo(async (path: string) => ({
+    content: await Deno.readTextFile(path),
+    path,
+  }))(paths);
 };
 
 /** Sorts documents the way a reader meets them: by path. Paths are unique,

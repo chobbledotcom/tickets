@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import type { FetchTextResult } from "#scripts/fetch-text.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { CHECKS } from "#scripts/grade-code/checks.ts";
 import { extractCode } from "#scripts/grade-code/extract.ts";
 import {
@@ -117,6 +118,56 @@ describe("callJev", () => {
       expect(result.usage.model).toBe("jev-test");
       expect(result.usage.inputTokens).toBe(11);
     }
+  });
+
+  it("accepts null metadata fields without retrying", async () => {
+    const calls = stateCell(0);
+    const countedReply = (body: unknown) => () => {
+      calls.update((n) => n + 1);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        text: JSON.stringify(body),
+      });
+    };
+    const nullTop = await callJev(
+      request,
+      countedReply({
+        answers: { q1: { confidence: null, score: 2, type: "score" } },
+        model: null,
+        usage: null,
+      }),
+      () => Promise.resolve(),
+    );
+    expect(calls.get()).toBe(1);
+    expect(nullTop).toEqual({
+      answers: { q1: { confidence: undefined, score: 2, type: "score" } },
+      ok: true,
+      usage: {
+        inputTokens: undefined,
+        model: DEFAULT_MODEL,
+        outputTokens: undefined,
+      },
+    });
+    const nullTokens = await callJev(
+      request,
+      countedReply({
+        answers: { q1: { confidence: 0.9, score: 3, type: "score" } },
+        model: "jev-test",
+        usage: { input_tokens: null, output_tokens: null },
+      }),
+      () => Promise.resolve(),
+    );
+    expect(calls.get()).toBe(2);
+    expect(nullTokens).toEqual({
+      answers: { q1: { confidence: 0.9, score: 3, type: "score" } },
+      ok: true,
+      usage: {
+        inputTokens: undefined,
+        model: "jev-test",
+        outputTokens: undefined,
+      },
+    });
   });
 
   it("retries a rate limit until it succeeds", async () => {

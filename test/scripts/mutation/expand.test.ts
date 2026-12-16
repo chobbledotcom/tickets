@@ -1,6 +1,7 @@
 import { join, relative } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { expand } from "#scripts/mutation/expand.ts";
 import { withTempDir } from "#test-utils/files.ts";
 
@@ -137,5 +138,32 @@ describe("the files a glob names", () => {
       ]);
       expect(await expandFrom(dir, ["src/missing.ts"])).toEqual([]);
     });
+  });
+
+  it("starts a root-level glob at the filesystem root instead of an empty path", async () => {
+    using statStub = stub(Deno, "stat", ((path: string | URL) =>
+      String(path) === "/"
+        ? Promise.resolve({ isDirectory: true } as Deno.FileInfo)
+        : Promise.reject(new Deno.errors.NotFound())) as typeof Deno.stat);
+    using _readDir = stub(Deno, "readDir", ((path: string | URL) => {
+      expect(String(path)).toBe("/");
+      return (async function* () {
+        yield {
+          isDirectory: false,
+          isFile: true,
+          isSymlink: false,
+          name: "root.ts",
+        };
+        yield {
+          isDirectory: false,
+          isFile: true,
+          isSymlink: false,
+          name: "readme.md",
+        };
+      })();
+    }) as typeof Deno.readDir);
+
+    expect(await expand(["*.ts"], "/")).toEqual(["/root.ts"]);
+    expect(statStub.calls.map(({ args }) => String(args[0]))).toEqual(["/"]);
   });
 });

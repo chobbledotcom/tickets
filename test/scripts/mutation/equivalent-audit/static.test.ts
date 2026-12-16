@@ -1,7 +1,9 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { shortHash } from "#scripts/checksum.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { auditEquivalentMutants } from "#scripts/mutation/equivalent-audit.ts";
 import { generateMutants } from "#scripts/mutation/generate.ts";
 import { tempDir } from "#test-utils/files.ts";
@@ -363,5 +365,94 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.ignoreFile)).toBe(
       `# kept comment\n\n${state.stale}`,
     );
+  });
+
+  it("propagates abort when a baseline gate exits non-zero after cancellation", async () => {
+    const state = await setup();
+    using _dir = state.dir;
+    const controller = new AbortController();
+    const abortReason = new Error("audit cancelled");
+
+    await expect(
+      auditEquivalentMutants(
+        {
+          ignoreFiles: [state.ignoreFile],
+          root: state.dir.path,
+          signal: controller.signal,
+          write: false,
+        },
+        deps([
+          gate("lint", () => {
+            controller.abort(abortReason);
+            return Promise.resolve(143);
+          }),
+        ]),
+      ),
+    ).rejects.toBe(abortReason);
+  });
+
+  it("stops before the next gate when a mutant gate exits after cancellation", async () => {
+    const state = await setup();
+    using _dir = state.dir;
+    const controller = new AbortController();
+    const abortReason = new Error("mutant gate cancelled");
+    const lintCalls = stateCell(0);
+    const typeCheckCalls = stateCell(0);
+
+    await expect(
+      auditEquivalentMutants(
+        {
+          ignoreFiles: [state.ignoreFile],
+          root: state.dir.path,
+          signal: controller.signal,
+          write: false,
+        },
+        deps([
+          gate("lint", () => {
+            if (lintCalls.update((count) => count + 1) === 2) {
+              controller.abort(abortReason);
+            }
+            return Promise.resolve(0);
+          }),
+          gate("type-check", () => {
+            typeCheckCalls.update((count) => count + 1);
+            return Promise.resolve(0);
+          }),
+        ]),
+      ),
+    ).rejects.toBe(abortReason);
+
+    expect(typeCheckCalls.get()).toBe(1);
+    expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
+  });
+
+  it("preserves both gate and source-restore failures in an AggregateError", async () => {
+    const state = await setup();
+    using _dir = state.dir;
+    const gateError = new Error("lint crashed");
+    const restoreError = new Error("restore failed");
+    const lintCalls = stateCell(0);
+    const writeTextFile = Deno.writeTextFile;
+    using _write = stub(Deno, "writeTextFile", ((
+      ...args: Parameters<typeof Deno.writeTextFile>
+    ) =>
+      String(args[0]) === state.sourceFile && args[1] === source
+        ? Promise.reject(restoreError)
+        : writeTextFile(...args)) as typeof Deno.writeTextFile);
+
+    const thrown = await auditSetup(state, [
+      gate("lint", () => {
+        if (lintCalls.update((count) => count + 1) > 1) {
+          return Promise.reject(gateError);
+        }
+        return Promise.resolve(0);
+      }),
+    ]).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect((thrown as AggregateError).errors).toEqual([
+      gateError,
+      restoreError,
+    ]);
   });
 });

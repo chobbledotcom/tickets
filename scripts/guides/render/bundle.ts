@@ -3,14 +3,17 @@
 
 import { join } from "@std/path";
 import * as esbuild from "esbuild";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { denoLoaderPlugins } from "#scripts/static-assets/deno-loader.ts";
 
 const ENTRY = join(projectRoot, "scripts", "guides", "renderer", "main.ts");
 
-export const bundleGuideRenderer = async (): Promise<string> => {
-  try {
-    const result = await esbuild.build({
+export const bundleGuideRenderer = (
+  bundler: Pick<typeof esbuild, "build" | "stop"> = esbuild,
+): Promise<string> =>
+  withCleanup(async () => {
+    const result = await bundler.build({
       bundle: true,
       entryPoints: [ENTRY],
       format: "esm",
@@ -22,7 +25,4 @@ export const bundleGuideRenderer = async (): Promise<string> => {
     const file = result.outputFiles?.[0];
     if (!file) throw new Error("esbuild produced no guide renderer bundle");
     return file.text;
-  } finally {
-    esbuild.stop();
-  }
-};
+  }, [() => bundler.stop()]);

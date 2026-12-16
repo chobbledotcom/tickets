@@ -16,6 +16,7 @@
 import { sortStrings, sum } from "#fp";
 import { formatFinding } from "#scripts/check-report.ts";
 import type { Counts } from "#scripts/check-runner.ts";
+import { hasOwnKey, ownValue } from "#scripts/fp.ts";
 import type { RegistryEntry } from "./registries.ts";
 
 /** What one guard calls its counts, and how a reader fixes each finding. */
@@ -38,22 +39,27 @@ type GuardRule = (
 const freedBy = (base: Counts, now: Counts): number =>
   sum(
     Object.entries(base).map(([key, count]) =>
-      Math.max(0, count - (now[key] ?? 0)),
+      Math.max(0, count - (ownValue(now, key) ?? 0)),
     ),
   );
 
 /** The entries that the base records and the branch raises. */
 const risen: GuardRule = (base, now, unit) =>
-  Object.entries(now)
-    .filter(([key, count]) => key in base && count > base[key]!)
-    .map(([key, count]) => [
-      key,
-      `holds ${count} ${unit}, more than the ${base[key]} on the merge base`,
-    ]);
+  Object.entries(now).flatMap(([key, count]) => {
+    const recorded = ownValue(base, key);
+    return recorded !== undefined && count > recorded
+      ? [
+          [
+            key,
+            `holds ${count} ${unit}, more than the ${recorded} on the merge base`,
+          ],
+        ]
+      : [];
+  });
 
 /** The new entries, when their counts exceed the count that the branch frees. */
 const unfunded: GuardRule = (base, now, unit) => {
-  const added = Object.entries(now).filter(([key]) => !(key in base));
+  const added = Object.entries(now).filter(([key]) => !hasOwnKey(base, key));
   const addedTotal = sum(added.map(([, count]) => count));
   const freed = freedBy(base, now);
   if (addedTotal <= freed) return [];

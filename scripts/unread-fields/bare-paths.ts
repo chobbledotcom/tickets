@@ -10,6 +10,7 @@
 import { associateBy } from "@std/collections/associate-by";
 import * as v from "valibot";
 import { uniqueBy } from "#fp";
+import { ownValue } from "#scripts/fp.ts";
 import { captureStdoutOrThrow } from "#scripts/process.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
@@ -122,7 +123,10 @@ const resolveDependency = (
   if (!isBareSpecifier(written)) return;
   const constraint =
     dependency.code?.specifier ?? dependency.type?.specifier ?? "";
-  const resolved = moduleBySpecifier[redirects[constraint] ?? constraint];
+  const resolved = ownValue(
+    moduleBySpecifier,
+    ownValue(redirects, constraint) ?? constraint,
+  );
   const target = resolved && cachedPathOf(resolved, sources);
   return target === undefined ? undefined : [written, target];
 };
@@ -134,7 +138,13 @@ const patternMatch = (key: string, subpath: string): string | undefined => {
   if (star === -1) return;
   const prefix = key.slice(0, star);
   const suffix = key.slice(star + 1);
-  if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) return;
+  if (
+    subpath.length < prefix.length + suffix.length ||
+    !subpath.startsWith(prefix) ||
+    !subpath.endsWith(suffix)
+  ) {
+    return;
+  }
   return subpath.slice(prefix.length, subpath.length - suffix.length);
 };
 
@@ -289,7 +299,7 @@ const npmPathOf = (
   specifier: string,
   sources: Sources,
 ): string | null => {
-  const npm = sources.info.npmPackages?.[npmPackage];
+  const npm = ownValue(sources.info.npmPackages, npmPackage);
   if (npm === undefined) return null;
   // The graph names a module `npm:/<name>@<version>` plus its subpath, so the
   // path after the package is the subpath the compiler resolves.

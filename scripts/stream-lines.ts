@@ -39,13 +39,10 @@ export const readStream = async (
     for (const line of lines.slice(0, -1)) onLine(line);
   };
 
-  try {
-    for await (const value of streamChunks(stream)) {
-      flush(decoder.decode(value, { stream: true }), false);
-    }
-  } finally {
-    flush(decoder.decode(), true);
+  for await (const value of streamChunks(stream)) {
+    flush(decoder.decode(value, { stream: true }), false);
   }
+  flush(decoder.decode(), true);
 
   return state.get().text;
 };

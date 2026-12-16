@@ -7,6 +7,7 @@
 
 import * as v from "valibot";
 import { notCoveredBy } from "#fp";
+import { hasOwnKey, ownValue } from "#scripts/fp.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {
   type CheckOutput,
@@ -42,7 +43,9 @@ export const countsByPath: (findings: readonly { path: string }[]) => Counts =
  * the same key — a count that was never recorded starts at zero, so a new
  * entry above zero is a rise too. */
 export const countsRose = (recorded: Counts, fresh: Counts): boolean =>
-  Object.entries(fresh).some(([key, count]) => count > (recorded[key] ?? 0));
+  Object.entries(fresh).some(
+    ([key, count]) => count > (ownValue(recorded, key) ?? 0),
+  );
 
 /** What a per-file count check says about one file, in the words of its rule. */
 export interface RecordWords {
@@ -67,9 +70,9 @@ export const findingsPastRecord = <Item>(
   words: RecordWords,
   past: (item: Item) => PerFileFinding,
 ): PerFileFinding[] => {
-  const recorded = accepted[file] ?? 0;
+  const recorded = ownValue(accepted, file) ?? 0;
   if (items.length === 0) {
-    return file in accepted
+    return hasOwnKey(accepted, file)
       ? [
           {
             fix: `delete the entry in ${REGISTRIES[words.name].file}`,

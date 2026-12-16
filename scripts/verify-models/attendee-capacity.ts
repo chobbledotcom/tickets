@@ -17,6 +17,7 @@ import {
   lineStatementFor,
 } from "#db/attendees/atomic-update.ts";
 import { notNullGuardFailure } from "#db/query.ts";
+import { withCleanup } from "#scripts/cleanup.ts";
 import {
   type BatchFact,
   batchTlaSchema,
@@ -140,32 +141,33 @@ const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
     return { batch: scenario.tag, preserveOnly, ...refused };
   }
   const client = await seededClient(scenario);
-  try {
-    await client.batch(
-      buildAttendeeEditBatch(
-        ATTENDEE_ID,
-        scenario.desired,
-        existingKeyMap(scenario),
-        { allowOverbook: false, removedLineAnswers: "refuse" },
-      ),
-      "write",
-    );
-  } catch (error) {
-    client.close();
-    if (!notNullGuardFailure(error, "listing_attendees.listing_id"))
-      throw error;
-    return { batch: scenario.tag, preserveOnly, ...refused };
-  }
-  const stored = await storedAfter(client);
-  client.close();
-  return {
-    batch: scenario.tag,
-    commits: true,
-    lineCountAfter: stored.lineCount,
-    preserveOnly,
-    slot1AfterTotal: stored.slot1Total,
-    slot2AfterTotal: stored.slot2Total,
-  };
+  return await withCleanup(async () => {
+    try {
+      await client.batch(
+        buildAttendeeEditBatch(
+          ATTENDEE_ID,
+          scenario.desired,
+          existingKeyMap(scenario),
+          { allowOverbook: false, removedLineAnswers: "refuse" },
+        ),
+        "write",
+      );
+    } catch (error) {
+      if (!notNullGuardFailure(error, "listing_attendees.listing_id")) {
+        throw error;
+      }
+      return { batch: scenario.tag, preserveOnly, ...refused };
+    }
+    const stored = await storedAfter(client);
+    return {
+      batch: scenario.tag,
+      commits: true,
+      lineCountAfter: stored.lineCount,
+      preserveOnly,
+      slot1AfterTotal: stored.slot1Total,
+      slot2AfterTotal: stored.slot2Total,
+    };
+  }, [() => client.close()]);
 };
 
 /** One scenario's lines and batch fact. */

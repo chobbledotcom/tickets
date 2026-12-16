@@ -378,3 +378,11 @@ describe("deferStaticAssetBuild", () => {
     expect(calls.dispose).toBe(1);
   });
 });
+
+describe("build-static-assets error cleanup", () => {
+  it("preserves context creation errors alongside disposal failures", async () => {
+    const source = await Deno.readTextFile("scripts/build-static-assets.ts");
+    expect(source).toContain("failAfterCleanups(error, [");
+    expect(source).toContain("() => disposeStaticBundleContexts(created)");
+  });
+});

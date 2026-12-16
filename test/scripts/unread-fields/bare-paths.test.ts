@@ -427,6 +427,30 @@ describe("paths from deno info", () => {
         "/home/me/.cache/deno/npm/registry.npmjs.org/valibot/1.4.1/lib, and the cache holds no such file or folder",
     );
   });
+
+  it("ignores inherited Object.prototype keys in redirects, modules, and npmPackages", () => {
+    const graph: InfoJson = {
+      modules: [
+        {
+          dependencies: [
+            { code: { specifier: "toString" }, specifier: "pkg-a" },
+            { code: { specifier: "constructor" }, specifier: "pkg-b" },
+            { code: { specifier: "npm:/pkg@1.0.0" }, specifier: "pkg-c" },
+          ],
+          local: "/repo/src/index.ts",
+          specifier: "./src/index.ts",
+        },
+        {
+          local: null,
+          npmPackage: "toString",
+          specifier: "npm:/pkg@1.0.0",
+        },
+      ],
+      npmPackages: {},
+      redirects: {},
+    };
+    expect(pathsFromInfo(graph, "/cache/npm", noExportMaps)).toEqual({});
+  });
 });
 
 describe("bare paths of a repository", () => {

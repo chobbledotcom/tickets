@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { RATCHET_GUIDE } from "#scripts/check-test-quality/gate.ts";
 import { gateExit } from "#scripts/check-test-quality/run.ts";
 import type { EnvironmentValues } from "#scripts/environment-values.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { withEnvironment } from "#scripts/test-environment.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
@@ -236,5 +237,39 @@ describe("gateExit", () => {
       },
       /ls-files --others failed/,
     );
+  });
+
+  it("bounds concurrent git subprocesses when auditing many changed files", async () => {
+    const files = Array.from({ length: 12 }, (_, i) => `test/f${i}.test.ts`);
+    const inFlight = stateCell(0);
+    const peak = stateCell(0);
+    const run = async (cmd: string[]) => {
+      const key = cmd.join(" ");
+      if (key === "git merge-base HEAD origin/main") {
+        return { code: 0, stderr: "", stdout: "base123", success: true };
+      }
+      if (key === DIFF) {
+        return {
+          code: 0,
+          stderr: "",
+          stdout: `${files.join("\n")}\n`,
+          success: true,
+        };
+      }
+      if (key === "git ls-files --others --exclude-standard -- test") {
+        return { code: 0, stderr: "", stdout: "", success: true };
+      }
+      const active = inFlight.update((n) => n + 1);
+      peak.update((max) => Math.max(max, active));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      inFlight.update((n) => n - 1);
+      return { code: 0, stderr: "", stdout: "", success: true };
+    };
+    const localOutput = capturedCheckOutput();
+    const code = await withEnvironment({ GITHUB_ACTIONS: undefined }, () =>
+      gateExit(run, localOutput, () => Promise.resolve(cleanHeadFile())),
+    );
+    expect(code).toBe(0);
+    expect(peak.get()).toBeLessThanOrEqual(8);
   });
 });

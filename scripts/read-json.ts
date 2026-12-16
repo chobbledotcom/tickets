@@ -3,7 +3,7 @@
  */
 
 import * as v from "valibot";
-import { removeIfPresent } from "#scripts/cleanup.ts";
+import { removeIfPresent, withCleanup } from "#scripts/cleanup.ts";
 import { nullIfNotFound } from "#scripts/not-found.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import { parseJson, parseOrNull } from "#shared/validation/parse.ts";
@@ -94,16 +94,33 @@ export const parseJsonSchemaOrNull = <Schema extends v.GenericSchema>(
   return json === torn ? null : parseOrNull(schema, json);
 };
 
+/** Accept an omitted or `null` external JSON field, normalizing `null` to `undefined`. */
+export const nullishField = <Schema extends v.GenericSchema>(schema: Schema) =>
+  v.pipe(
+    v.nullish(schema),
+    v.transform(
+      (value): v.InferOutput<Schema> | undefined => value ?? undefined,
+    ),
+  );
+
+/** Accept a `null` external JSON field and replace `null` with `fallback`. */
+export const nullableOr = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  fallback: v.InferOutput<Schema>,
+) =>
+  v.pipe(
+    v.nullable(schema),
+    v.transform((value): v.InferOutput<Schema> => value ?? fallback),
+  );
+
 /** Write `content` to `path` via a sibling temp file and atomic rename. */
-export const writeTextFileAtomic = async (
+export const writeTextFileAtomic = (
   path: string,
   content: string,
 ): Promise<void> => {
   const temp = `${path}.${crypto.randomUUID()}.tmp`;
-  try {
+  return withCleanup(async () => {
     await Deno.writeTextFile(temp, content);
     await Deno.rename(temp, path);
-  } finally {
-    await removeIfPresent(temp);
-  }
+  }, [() => removeIfPresent(temp)]);
 };

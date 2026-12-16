@@ -5,15 +5,25 @@
  */
 
 import { join } from "@std/path";
-import { withCleanup } from "#scripts/cleanup.ts";
+import {
+  failAfterCleanups,
+  runCleanups,
+  withCleanup,
+} from "#scripts/cleanup.ts";
 import { recordCell } from "#scripts/fp.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
-import type { CDPSession, Page } from "#scripts/playwright.ts";
+import type { CDPSession } from "#scripts/playwright.ts";
 import { raceWithDelay } from "#scripts/process.ts";
 
 const FIRST_FRAME_TIMEOUT_MS = 10_000;
+
+export interface ScreencastHost<Target> {
+  context(): {
+    newCDPSession(page: Target): Promise<CDPSession>;
+  };
+}
 
 export interface RecordedScreencastFrame {
   atMs: number;
@@ -32,8 +42,13 @@ const decodableFrame = (data: string): Uint8Array => {
   return bytes;
 };
 
-export const startScreencast = async (
-  page: Page,
+type FirstFrameOutcome =
+  | { ok: true; startMs: number }
+  | { error: unknown; ok: false }
+  | { ok: false; timeout: true };
+
+export const startScreencast = async <Target extends ScreencastHost<Target>>(
+  page: Target,
   outputDir: string,
   viewport: { height: number; width: number },
 ): Promise<Screencast> => {
@@ -42,87 +57,106 @@ export const startScreencast = async (
   const frames: RecordedScreencastFrame[] = [];
   const state = recordCell<{
     startWallClockMs: number | undefined;
+    writeError: { error: unknown } | undefined;
     writes: Promise<void>;
   }>({
     startWallClockMs: undefined,
+    writeError: undefined,
     writes: Promise.resolve(),
   });
-  const firstFrame = Promise.withResolvers<void>();
+  const firstFrame = Promise.withResolvers<number>();
+  // Claim the outcome now so an early frame failure never causes an unhandled rejection.
+  const firstOutcome: Promise<FirstFrameOutcome> = firstFrame.promise.then(
+    (startMs) => ({ ok: true, startMs }),
+    (error: unknown) => ({ error, ok: false }),
+  );
 
   cdp.on("Page.screencastFrame", (event) => {
     state.patch({
       writes: state.get().writes.then(async () => {
-        const wallMs =
-          event.metadata.timestamp === undefined
-            ? Date.now()
-            : event.metadata.timestamp * 1000;
-        const startMs = state.get().startWallClockMs ?? wallMs;
-        state.patch({ startWallClockMs: startMs });
-        const file = frameFileName(frames.length + 1, "jpg");
-        await Deno.writeFile(join(outputDir, file), decodableFrame(event.data));
-        // single-assignment-ignore: appends each CDP screencast frame to shared stream list
-        frames.push({
-          atMs: frameTimeMs(wallMs, startMs, frames.at(-1)?.atMs ?? 0),
-          file,
-        });
-        await cdp.send("Page.screencastFrameAck", {
-          sessionId: event.sessionId,
-        });
-        firstFrame.resolve();
+        if (state.get().writeError !== undefined) return;
+        try {
+          const wallMs =
+            event.metadata.timestamp === undefined
+              ? Date.now()
+              : event.metadata.timestamp * 1000;
+          const startMs = state.get().startWallClockMs ?? wallMs;
+          state.patch({ startWallClockMs: startMs });
+          const file = frameFileName(frames.length + 1, "jpg");
+          await Deno.writeFile(
+            join(outputDir, file),
+            decodableFrame(event.data),
+          );
+          // single-assignment-ignore: appends each CDP screencast frame to shared stream list
+          frames.push({
+            atMs: frameTimeMs(wallMs, startMs, frames.at(-1)?.atMs ?? 0),
+            file,
+          });
+          await cdp.send("Page.screencastFrameAck", {
+            sessionId: event.sessionId,
+          });
+          firstFrame.resolve(startMs);
+        } catch (error) {
+          state.patch({ writeError: { error } });
+          firstFrame.reject(error);
+        }
       }),
     });
   });
 
-  await cdp.send("Page.startScreencast", {
-    everyNthFrame: 1,
-    format: "jpeg",
-    // The guide browser runs at a forced 2x device scale, so the surface and
-    // the frames are device pixels. The cap keeps that resolution instead of
-    // letting Chrome fall back to the CSS-sized viewport.
-    maxHeight: Math.round(viewport.height * GUIDE_DEVICE_SCALE_FACTOR),
-    maxWidth: Math.round(viewport.width * GUIDE_DEVICE_SCALE_FACTOR),
-    quality: 90,
-  });
-
-  const first = await raceWithDelay<"frame" | "timeout">(
-    firstFrame.promise.then(() => "frame"),
-    FIRST_FRAME_TIMEOUT_MS,
-    () => "timeout",
-  );
-  if (first === "timeout") {
-    await cdp.send("Page.stopScreencast").catch(() => {
-      // The stream may already be gone after the first-frame timeout.
+  try {
+    await cdp.send("Page.startScreencast", {
+      everyNthFrame: 1,
+      format: "jpeg",
+      // The guide browser runs at a forced 2x device scale, so the surface and
+      // the frames are device pixels. The cap keeps that resolution instead of
+      // letting Chrome fall back to the CSS-sized viewport.
+      maxHeight: Math.round(viewport.height * GUIDE_DEVICE_SCALE_FACTOR),
+      maxWidth: Math.round(viewport.width * GUIDE_DEVICE_SCALE_FACTOR),
+      quality: 90,
     });
-    await cdp.detach().catch(() => {
-      // The session may already be closed with the browser.
-    });
-    throw new Error("Chrome sent no screen frame within 10 seconds");
+  } catch (error) {
+    return await failAfterCleanups(error, [() => cdp.detach()]);
   }
 
-  const stop = async (): Promise<void> => {
+  const stopStream = async (): Promise<void> => {
     await cdp.send("Page.stopScreencast");
-    await state.get().writes;
-    await cdp.detach();
   };
+
+  const first = await raceWithDelay<FirstFrameOutcome>(
+    firstOutcome,
+    FIRST_FRAME_TIMEOUT_MS,
+    () => ({ ok: false, timeout: true }),
+  );
+  if (!first.ok) {
+    const failure =
+      "timeout" in first
+        ? new Error("Chrome sent no screen frame within 10 seconds")
+        : first.error;
+    return await failAfterCleanups(failure, [stopStream, () => cdp.detach()]);
+  }
+
+  const drainWrites = async (): Promise<void> => {
+    await state.get().writes;
+    const failure = state.get().writeError;
+    if (failure !== undefined) throw failure.error;
+  };
+
+  const stop = (): Promise<void> =>
+    runCleanups([stopStream, drainWrites, () => cdp.detach()]);
 
   return {
     frames,
-    now: () => {
-      const startMs = state.get().startWallClockMs;
-      if (startMs === undefined) {
-        throw new Error("The screencast has not started");
-      }
-      return Math.max(0, Math.round(Date.now() - startMs));
-    },
+    now: () => Math.max(0, Math.round(Date.now() - first.startMs)),
     stop,
   };
 };
 
 /** Run a recording and always stop Chrome's stream, even when an action throws. */
-export const withScreencast = async <T>(
+export const withScreencast = async <T, Target extends ScreencastHost<Target>>(
   target: {
     outputDir: string;
-    page: Page;
+    page: Target;
     viewport: { height: number; width: number };
   },
   run: (screencast: Screencast) => Promise<T>,

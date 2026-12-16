@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { ensureInstalled, withTempDir } from "#scripts/bin-tools.ts";
+import { ensureInstalled } from "#scripts/bin-tools.ts";
+import { withTempDirectory } from "#scripts/cleanup.ts";
 import type { LockBody } from "#scripts/lock-file.ts";
 import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -145,41 +146,44 @@ const installStripeMock = async (
   commands: StripeMockCommands,
 ): Promise<void> => {
   await removeStaleInstallTempDirs(paths.binDir);
-  await withTempDir(paths.binDir, INSTALL_TEMP_PREFIX, async (tempDir) => {
-    const tarPath = join(tempDir, "stripe-mock.tar.gz");
-    const tempBinaryPath = join(tempDir, "stripe-mock");
+  await withTempDirectory(
+    { dir: paths.binDir, prefix: INSTALL_TEMP_PREFIX },
+    async (tempDir) => {
+      const tarPath = join(tempDir, "stripe-mock.tar.gz");
+      const tempBinaryPath = join(tempDir, "stripe-mock");
 
-    const curlResult = await runCommand(
-      new Deno.Command(commands.curl, {
-        args: ["--fail", "-sL", stripeMockDownloadUrl(), "-o", "-"],
-        stderr: "piped",
-        stdout: "piped",
-      }),
-      "Failed to download stripe-mock",
-    );
+      const curlResult = await runCommand(
+        new Deno.Command(commands.curl, {
+          args: ["--fail", "-sL", stripeMockDownloadUrl(), "-o", "-"],
+          stderr: "piped",
+          stdout: "piped",
+        }),
+        "Failed to download stripe-mock",
+      );
 
-    await Deno.writeFile(tarPath, curlResult.stdout);
+      await Deno.writeFile(tarPath, curlResult.stdout);
 
-    await runCommand(
-      new Deno.Command(commands.tar, {
-        args: ["-xzf", tarPath, "-C", tempDir],
-        stderr: "piped",
-        stdout: "null",
-      }),
-      "Failed to extract stripe-mock",
-    );
+      await runCommand(
+        new Deno.Command(commands.tar, {
+          args: ["-xzf", tarPath, "-C", tempDir],
+          stderr: "piped",
+          stdout: "null",
+        }),
+        "Failed to extract stripe-mock",
+      );
 
-    await runCommand(
-      new Deno.Command(commands.chmod, {
-        args: ["+x", tempBinaryPath],
-        stderr: "piped",
-        stdout: "null",
-      }),
-      "Failed to make stripe-mock executable",
-    );
+      await runCommand(
+        new Deno.Command(commands.chmod, {
+          args: ["+x", tempBinaryPath],
+          stderr: "piped",
+          stdout: "null",
+        }),
+        "Failed to make stripe-mock executable",
+      );
 
-    await Deno.rename(tempBinaryPath, paths.binaryPath);
-  });
+      await Deno.rename(tempBinaryPath, paths.binaryPath);
+    },
+  );
 };
 
 /**

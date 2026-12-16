@@ -22,6 +22,7 @@ import {
   formatBunnyError,
 } from "#scripts/deploy-edge-lib.ts";
 import { mapped } from "#scripts/preview/steps.ts";
+import { nullableOr } from "#scripts/read-json.ts";
 import {
   BUNNY_DB_STORAGE_REGION,
   databasePageSchema,
@@ -53,7 +54,10 @@ const DATABASES_PER_PAGE = 50;
 
 const ScriptListSchema = v.object({
   HasMoreItems: v.boolean(),
-  Items: v.array(v.object({ Id: ScriptIdSchema, Name: v.string() })),
+  Items: nullableOr(
+    v.array(v.object({ Id: ScriptIdSchema, Name: v.string() })),
+    [],
+  ),
 });
 
 const CreatedScriptSchema = v.object({

@@ -1,6 +1,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { denoExitCode } from "#scripts/mutation/child-process.ts";
+import { stub } from "@std/testing/mock";
+import {
+  denoExitCode,
+  denoExitDetail,
+} from "#scripts/mutation/child-process.ts";
+import {
+  stubChildProcess,
+  stubDenoCommand,
+} from "#test-utils/command-capture.ts";
 
 const PARENT_KEY = "TICKETS_MUTATION_PARENT_ONLY";
 
@@ -79,4 +87,35 @@ it("aborting a captured child kills its whole process group at once", async () =
   controller.abort();
 
   expect(await running).not.toBe(0);
+});
+
+it("cleans up the abort listener, process group, and streams when child status rejects", async () => {
+  const controller = new AbortController();
+  const statusError = new Error("status failed");
+  const stderrStream = new ReadableStream<Uint8Array>({
+    start(streamController) {
+      setTimeout(() => streamController.error(new Error("stderr failed")), 0);
+    },
+  });
+  using _command = stubDenoCommand(() => ({
+    spawn: () =>
+      stubChildProcess({
+        pid: 42_424,
+        status: Promise.reject(statusError),
+        stderr: stderrStream as Deno.ChildProcess["stderr"],
+        stdout: new Blob([]).stream() as Deno.ChildProcess["stdout"],
+      }),
+  }));
+  using killStub = stub(Deno, "kill", (() => {}) as typeof Deno.kill);
+
+  await expect(
+    denoExitDetail(["eval", ""], { signal: controller.signal }),
+  ).rejects.toBe(statusError);
+
+  expect(killStub.calls.map(({ args }) => args)).toEqual([
+    [-42_424, "SIGKILL"],
+  ]);
+  controller.abort();
+  expect(killStub.calls).toHaveLength(1);
+  await new Promise((resolve) => setTimeout(resolve, 10));
 });

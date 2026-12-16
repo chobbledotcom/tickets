@@ -1,4 +1,5 @@
 import { compact, mapSequential, partition } from "#fp";
+import { withCleanup } from "#scripts/cleanup.ts";
 import {
   type RegistryScope,
   type ResolvedEntry,
@@ -39,9 +40,9 @@ const failedGate = async (
   context: GateContext,
 ): Promise<StaticGate | null> => {
   for (const gate of context.gates) {
-    if ((await gate.exit(file, context.workspace, context.signal)) !== 0) {
-      return gate;
-    }
+    const code = await gate.exit(file, context.workspace, context.signal);
+    context.signal.throwIfAborted();
+    if (code !== 0) return gate;
   }
   return null;
 };
@@ -85,11 +86,10 @@ const failedGateFor = async (
     entry.file,
     applyMutant(entry.original, entry.mutant),
   );
-  try {
-    return (await failedGate(entry.file, context))?.phase ?? null;
-  } finally {
-    await Deno.writeTextFile(entry.file, entry.original);
-  }
+  return await withCleanup(
+    async () => (await failedGate(entry.file, context))?.phase ?? null,
+    [() => Deno.writeTextFile(entry.file, entry.original)],
+  );
 };
 
 interface AuditClassification {

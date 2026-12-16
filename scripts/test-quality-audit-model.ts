@@ -1,6 +1,6 @@
 import { type IterateStep, iterateUntil, mapNotNullish } from "#fp";
 import { lineColumnAt } from "./line-column.ts";
-import { blankSpans, skipCommentOrString } from "./typescript-lex.ts";
+import { blankSpans } from "./typescript-lex.ts";
 
 export type TestQualityFinding = {
   column: number;
@@ -40,14 +40,10 @@ const parenDelta = (char: string): number =>
   char === "(" ? 1 : char === ")" ? -1 : 0;
 
 const stepBlockEnd =
-  (content: string) =>
+  (code: string) =>
   (state: BlockScan): IterateStep<BlockScan, number | null> => {
-    const char = content[state.index];
+    const char = code[state.index];
     if (char === undefined) return { done: true, value: null };
-    const skipped = skipCommentOrString(content, state.index);
-    if (skipped !== state.index) {
-      return { done: false, next: { ...state, index: skipped } };
-    }
     const depth = state.depth + parenDelta(char);
     const seenOpen = state.seenOpen || char === "(";
     return seenOpen && depth === 0
@@ -55,40 +51,37 @@ const stepBlockEnd =
       : { done: false, next: { depth, index: state.index + 1, seenOpen } };
   };
 
-const testBlockEnd = (content: string, start: number): number | null =>
-  iterateUntil(
-    { depth: 0, index: start, seenOpen: false },
-    stepBlockEnd(content),
-  );
+const testBlockEnd = (code: string, start: number): number | null =>
+  iterateUntil({ depth: 0, index: start, seenOpen: false }, stepBlockEnd(code));
 
-const testBlockRanges = (content: string): { end: number; start: number }[] =>
+const testBlockRanges = (code: string): { end: number; start: number }[] =>
   mapNotNullish(({ index }: RegExpExecArray) => {
-    const end = testBlockEnd(content, index);
+    const end = testBlockEnd(code, index);
     return end === null ? null : { end, start: index };
-  })(blankSpans(content, true).matchAll(START_PATTERN));
+  })(code.matchAll(START_PATTERN));
 
 const findAssertionlessTests = (
   path: string,
   content: string,
-): TestQualityFinding[] => {
-  const code = blankSpans(content, true);
-  return testBlockRanges(content)
+  code: string,
+): TestQualityFinding[] =>
+  testBlockRanges(code)
     .filter(({ end, start }) => !EXPECT_PATTERN.test(code.slice(start, end)))
     .map(({ start }) => ({
       ...lineColumnAt(content, start),
       message: "test has no visible assertion",
       path,
     }));
-};
 
 /** Every `pattern` match in one file's comment-and-string-blanked code, with
  * the line and column each match sits on. */
 const findWeakPattern = (
   path: string,
   content: string,
+  code: string,
   { message, pattern }: { message: string; pattern: RegExp },
 ): TestQualityFinding[] =>
-  Array.from(blankSpans(content, true).matchAll(pattern), (match) => ({
+  Array.from(code.matchAll(pattern), (match) => ({
     ...lineColumnAt(content, match.index),
     message,
     path,
@@ -97,9 +90,12 @@ const findWeakPattern = (
 export const auditTestContent = (
   path: string,
   content: string,
-): TestQualityFinding[] => [
-  ...findAssertionlessTests(path, content),
-  ...WEAK_ASSERTION_PATTERNS.flatMap((weak) =>
-    findWeakPattern(path, content, weak),
-  ),
-];
+): TestQualityFinding[] => {
+  const code = blankSpans(content, true);
+  return [
+    ...findAssertionlessTests(path, content, code),
+    ...WEAK_ASSERTION_PATTERNS.flatMap((weak) =>
+      findWeakPattern(path, content, code, weak),
+    ),
+  ];
+};

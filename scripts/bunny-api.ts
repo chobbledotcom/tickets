@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import type { FetchText } from "#scripts/fetch-text.ts";
-import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
+import { nullableOr, parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { edgeScriptSchema } from "#shared/bunny-answers.ts";
 import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -88,7 +88,8 @@ export type PullZoneId = v.InferOutput<typeof PullZoneIdSchema>;
 
 export const ScriptSchema = v.object({
   ...edgeScriptSchema.entries,
-  LinkedPullZones: v.array(v.object({ Id: PullZoneIdSchema })),
+  DefaultHostname: nullableOr(v.string(), ""),
+  LinkedPullZones: nullableOr(v.array(v.object({ Id: PullZoneIdSchema })), []),
 });
 
 export const scriptDetails = (

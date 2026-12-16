@@ -1,9 +1,10 @@
 import { isAbsolute, join } from "node:path";
 import * as v from "valibot";
+import { mapFileIo } from "#scripts/fp.ts";
 import { relativeToProject } from "#scripts/path.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readParsedJson } from "#scripts/read-json.ts";
-import { directoryEntries } from "#scripts/walk-files.ts";
+import { collectFiles } from "#scripts/walk-files.ts";
 import { isFeaturePath } from "./paths.ts";
 import { validateSpecSources } from "./profile.ts";
 import {
@@ -35,26 +36,16 @@ const OwnerFileSchema = v.pick(SpecRegistrySchema, ["owners"]);
 const featurePathsUnder = async (path: string): Promise<string[]> => {
   const stat = await Deno.stat(path);
   if (stat.isFile) return isFeaturePath(path) ? [path] : [];
-  const entries = await directoryEntries(path);
-  const nested = await Promise.all(
-    entries.map((entry) => {
-      const child = join(path, entry.name);
-      if (entry.isDirectory) return featurePathsUnder(child);
-      return entry.isFile && isFeaturePath(child) ? [child] : [];
-    }),
-  );
-  return nested.flat();
+  return collectFiles(path, isFeaturePath);
 };
 
 export const collectFeaturePaths = async (
   requested: string[] = [DEFAULT_SPEC_PATH],
 ): Promise<string[]> => {
   const collected = (
-    await Promise.all(
-      requested.map((path) =>
-        featurePathsUnder(isAbsolute(path) ? path : join(projectRoot, path)),
-      ),
-    )
+    await mapFileIo((path: string) =>
+      featurePathsUnder(isAbsolute(path) ? path : join(projectRoot, path)),
+    )(requested)
   ).flat();
   return [...new Set(collected)].toSorted();
 };
@@ -79,7 +70,7 @@ export const readSpecCatalog = async (
   const paths = await collectFeaturePaths(requested);
   if (paths.length === 0) throw new Error("No Cucumber Feature files found");
   return validateSpecSources(
-    await Promise.all(paths.map(sourceFromPath)),
+    await mapFileIo(sourceFromPath)(paths),
     await loadRegistry(),
   );
 };

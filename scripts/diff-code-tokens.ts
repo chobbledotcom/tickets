@@ -12,7 +12,7 @@
 
 import ts from "typescript";
 import { flatMap, map, range, reduce } from "#fp";
-import { follow } from "#scripts/fp.ts";
+import { follow, ownValue } from "#scripts/fp.ts";
 import { type Area, addToAreaField, areaOf } from "./diff-code-lines-lib.ts";
 
 /** The tokens one side of a branch adds and removes. */
@@ -42,8 +42,10 @@ const SCRIPT_KINDS: Readonly<Record<string, ts.ScriptKind>> = {
 };
 /* jscpd:ignore-end */
 
-const scriptKindOf = (path: string): ts.ScriptKind | undefined =>
-  SCRIPT_KINDS[path.slice(path.lastIndexOf(".") + 1)];
+const scriptKindOf = (path: string): ts.ScriptKind | undefined => {
+  const dot = path.lastIndexOf(".");
+  return dot < 0 ? undefined : ownValue(SCRIPT_KINDS, path.slice(dot + 1));
+};
 
 /** True for `import(...)` and `await import(...)`. */
 const isDynamicImport = (expression: ts.Expression): boolean =>

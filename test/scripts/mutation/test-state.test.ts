@@ -79,11 +79,49 @@ describe("mutant test state", () => {
 
   it("surfaces infrastructure errors after cleanup", async () => {
     const state = setup(0);
-    state.deps.run = () => Promise.reject(new Error("spawn failed"));
     await expect(
-      createMutantTestState({}, new AbortController().signal, state.deps),
+      createMutantTestState({}, new AbortController().signal, {
+        ...state.deps,
+        run: () => Promise.reject(new Error("spawn failed")),
+      }),
     ).rejects.toThrow("spawn failed");
     expect(state.removed).toEqual(["/tmp/mutant-state"]);
+  });
+
+  for (const [label, code] of [
+    ["non-zero", 143],
+    ["zero", 0],
+  ] as const) {
+    it(`classifies a ${label} exit after abort as cancelled and removes the directory`, async () => {
+      const state = setup(0);
+      const controller = new AbortController();
+      const result = await createMutantTestState({}, controller.signal, {
+        ...state.deps,
+        run: () => {
+          controller.abort();
+          return Promise.resolve({ code, stderr: "" });
+        },
+      });
+      expect(result).toEqual({ status: "cancelled" });
+      expect(state.removed).toEqual(["/tmp/mutant-state"]);
+    });
+  }
+
+  it("preserves both builder and cleanup errors in an AggregateError", async () => {
+    const state = setup(0);
+    const runError = new Error("spawn failed");
+    const removeError = new Error("remove failed");
+    const thrown = await createMutantTestState(
+      {},
+      new AbortController().signal,
+      {
+        ...state.deps,
+        remove: () => Promise.reject(removeError),
+        run: () => Promise.reject(runError),
+      },
+    ).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect((thrown as AggregateError).errors).toEqual([runError, removeError]);
   });
 
   it("runs the state builder in a fresh process and cleans its directory", async () => {

@@ -14,11 +14,9 @@
 
 import { dirname, relative, resolve } from "@std/path";
 import { flatMap, groupToMap, sumOf } from "#fp";
-import { mapConcurrent } from "#shared/concurrency.ts";
+import { mapFileIo } from "#scripts/fp.ts";
 import { projectRoot } from "./project-root.ts";
 import { collectSourceFiles } from "./walk-files.ts";
-
-const READ_CONCURRENCY = 32;
 
 // Read and parse deno.json import map
 const denoConfig = JSON.parse(
@@ -195,7 +193,7 @@ const resolveSrcTarget = (resolved: string): string =>
   ) ?? resolved;
 
 const importRecords = (
-  await mapConcurrent(READ_CONCURRENCY, async (file: string) =>
+  await mapFileIo(async (file: string) =>
     (
       await extractImports(file)
     ).flatMap(({ specifier, names }) => {
@@ -288,8 +286,7 @@ const sharedSrcFiles = withImporters(srcFiles).filter(
 );
 
 const testOnlyExportReports = (
-  await mapConcurrent(
-    READ_CONCURRENCY,
+  await mapFileIo(
     async ({
       src: srcImporters,
       srcFile,

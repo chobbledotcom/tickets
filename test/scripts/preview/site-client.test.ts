@@ -276,6 +276,41 @@ describe("createSiteClient", () => {
 
     expect(sentCookies.get()).toEqual([null, null, null, "a=1; b=2"]);
   });
+
+  it("keeps form input values whose names match Object.prototype keys", async () => {
+    const { requests, send } = site();
+    const html =
+      '<form action="/save"><input name="toString" value="abc"></form>';
+
+    await createSiteClient("https://s.example", send).submitHtml(
+      html,
+      {},
+      "/save",
+    );
+
+    expect(await bodyOf(requests[0])).toBe("toString=abc");
+  });
+
+  it("ignores malformed Set-Cookie headers lacking a name=value pair", async () => {
+    const { requests, send } = site((request) => {
+      if (new URL(request.url).pathname === "/malformed") {
+        const headers = new Headers();
+        headers.append("set-cookie", "foo; Path=/");
+        headers.append("set-cookie", "=bar; Path=/");
+        return new Response("", { headers });
+      }
+      return null;
+    });
+    const client = createSiteClient("https://s.example", send);
+
+    await client.get("/malformed");
+    await client.get("/after");
+
+    expect(requests.map((request) => request.headers.get("cookie"))).toEqual([
+      null,
+      null,
+    ]);
+  });
 });
 
 describe("createSiteClient JSON and CSRF", () => {

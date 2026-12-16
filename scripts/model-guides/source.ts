@@ -53,7 +53,8 @@ const declarationEntries = (
 const docStart = (content: string, start: number): number => {
   const before = content.slice(0, start).trimEnd();
   if (!before.endsWith("*/")) return start;
-  return before.lastIndexOf("/*");
+  const open = before.lastIndexOf("/*");
+  return open < 0 ? start : open;
 };
 
 const arrowCut = (
