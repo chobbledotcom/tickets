@@ -123,11 +123,12 @@ const parseFixedPage = <
 /** The fixed page's content: the one writable field of a home, contact or
  *  terms page. A body naming any content-page field a fixed page does not
  *  carry is refused with the field-named message. A supplied content runs
- *  the shared text rule: trimmed, and a non-string is refused with the field
- *  message. A value past the form's textarea cap answers the form's length
- *  message. A silent body keeps the stored text unchanged. The stored text
- *  can exceed the cap, because the terms editor stores text with no length
- *  cap. The cap check runs on a supplied value only. */
+ *  the Markdown cleaner (keeping code-block indentation), and a non-string
+ *  is refused with the field message. A value past the form's textarea cap
+ *  answers the form's length message. A silent body keeps the stored text
+ *  unchanged. The stored text can exceed the cap, because the terms editor
+ *  stores text with no length cap. The cap check runs on a supplied value
+ *  only. */
 export const toFixedPageContent = (
   body: Record<string, unknown>,
   stored: string,

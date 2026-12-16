@@ -4,10 +4,7 @@ import {
   getNewsPostEditForm,
   getNewsPostForm,
 } from "#routes/admin/news-form.ts";
-import {
-  getSitePageEditForm,
-  getSitePageForm,
-} from "#routes/admin/site-pages-form.ts";
+import { getSitePageForm } from "#routes/admin/site-pages-form.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
@@ -33,6 +30,7 @@ describe("content form fields", () => {
       required: true,
       type: "text",
     });
+    expect(byName.get("slug")).not.toHaveProperty("publicLinkPath");
     expect(byName.get("metaTitle")).toMatchObject({
       maxlength: 64,
       required: false,
@@ -82,16 +80,5 @@ describe("content form fields", () => {
     expect(editSlug.publicLinkPath?.("spring-launch")).toBe(
       "/news/spring-launch",
     );
-  });
-
-  it("attaches publicLinkPath to the edit slug only", () => {
-    const createSlug = getSitePageForm().fields[1] as {
-      publicLinkPath?: (slug: string) => string;
-    };
-    const editSlug = getSitePageEditForm().fields[1] as {
-      publicLinkPath?: (slug: string) => string;
-    };
-    expect(Object.keys(createSlug)).not.toContain("publicLinkPath");
-    expect(editSlug.publicLinkPath?.("abc")).toBe("/page/abc");
   });
 });

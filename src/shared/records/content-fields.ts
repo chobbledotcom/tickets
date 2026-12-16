@@ -59,7 +59,7 @@ export const SITE_PAGE_FIELDS = seoRecordFields("site.pages.field.name", {
   legendLabel: "site.pages.field.hidden",
 });
 
-/** All site-page fields including `slug`, for record cap checks and API docs. */
+/** All site-page fields including `slug`, for record write cap checks. */
 export const SITE_PAGE_RECORD_FIELDS = [
   ...SITE_PAGE_FIELDS,
   { key: "slug", kind: "name", label: "common.slug" },

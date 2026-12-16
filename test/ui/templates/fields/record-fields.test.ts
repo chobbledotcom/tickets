@@ -5,8 +5,13 @@ import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 import type { FormField, ShownField } from "#shared/rest/field-specs.ts";
-import { fieldsForm, fieldsToBoxes } from "#templates/fields/record-fields.ts";
-import { validateDate } from "#templates/fields/validators.ts";
+import {
+  fieldsForm,
+  fieldsFormWithSlug,
+  fieldsToBoxes,
+  sluggedFieldsForms,
+} from "#templates/fields/record-fields.ts";
+import { getSlugField, validateDate } from "#templates/fields/validators.ts";
 
 await ensureMessageGroups(MESSAGE_GROUPS);
 
@@ -442,6 +447,33 @@ describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
       name: "content",
       required: false,
       type: "textarea",
+    });
+  });
+
+  it("places a default or custom slug box after the first field", () => {
+    const forms = sluggedFieldsForms(FIELDS);
+    expect(forms.create().fields.map((f) => f.name)).toEqual(["title", "ends"]);
+    expect(forms.edit().fields.map((f) => f.name)).toEqual([
+      "title",
+      "slug",
+      "ends",
+    ]);
+    const defaultSlug = getSlugField();
+    expect(forms.edit().fields[1]).toMatchObject({
+      hint: defaultSlug.hint,
+      label: defaultSlug.label,
+      name: "slug",
+      required: true,
+      type: "text",
+    });
+
+    const custom = fieldsFormWithSlug(FIELDS, () => ({
+      ...getSlugField(),
+      hint: "Custom slug hint",
+    }));
+    expect(custom().fields[1]).toMatchObject({
+      hint: "Custom slug hint",
+      name: "slug",
     });
   });
 });

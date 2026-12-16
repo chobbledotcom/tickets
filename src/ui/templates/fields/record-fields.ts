@@ -9,7 +9,6 @@ import {
   type ChoiceField,
   type ChoiceOptions,
   definedProperties,
-  type Field,
   type InputField,
   requireChoiceOptions,
   type TextareaField,
@@ -462,22 +461,37 @@ export const fieldsToBoxes = <const Fields extends readonly FormField[]>(
 ): FieldBoxes<Fields> =>
   fields.map((field) => fieldBox(field, params)) as FieldBoxes<Fields>;
 
-/** The per-request form of a builder that makes a fresh box list. */
-export const fieldsFormFrom = <const Fields extends readonly Field[]>(
-  getFields: () => Fields,
-) => defineFieldsForm(getFields);
-
 /** The per-request form of one field declaration. */
 export const fieldsForm = <const Fields extends readonly FormField[]>(
   fields: Fields,
 ) => defineFieldsForm(() => fieldsToBoxes(fields));
 
-/** An edit form's boxes: the create form's first box (the name), then the
- *  slug box, then the remaining boxes. */
-export const withSlugAfterName = <const Fields extends readonly Field[]>(
-  fields: Fields,
-  missingNameMessage: string,
-): readonly [Fields[number], InputField<"slug">, ...Fields[number][]] => {
-  const [name, ...remaining] = firstOf(fields, missingNameMessage);
-  return [name, getSlugField(), ...remaining];
-};
+/** The per-request form of one field declaration with a slug box after the
+ *  first box. */
+export const fieldsFormWithSlug = <
+  const First extends FormField,
+  const Rest extends readonly FormField[],
+  const Slug extends InputField<"slug"> = InputField<"slug">,
+>(
+  fields: readonly [First, ...Rest],
+  slugField: () => Slug = getSlugField as () => Slug,
+) =>
+  defineFieldsForm(() => {
+    const [first, ...rest] = fields;
+    return [
+      fieldBox(first) as FieldBox<First>,
+      slugField(),
+      ...fieldsToBoxes(rest),
+    ] as const;
+  });
+
+/** Per-request create and edit forms for one field list, with a slug on edit. */
+export const sluggedFieldsForms = <
+  const First extends FormField,
+  const Rest extends readonly FormField[],
+>(
+  fields: readonly [First, ...Rest],
+) => ({
+  create: fieldsForm(fields),
+  edit: fieldsFormWithSlug(fields),
+});

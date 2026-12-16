@@ -7,11 +7,15 @@
  */
 
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
-import { contentFormWithSlug } from "./content-form-fields.ts";
+import { fieldsFormWithSlug } from "#templates/fields/record-fields.ts";
+import { contentSlugField } from "./content-form-fields.ts";
 
-export const getSitePageForm = contentFormWithSlug(SITE_PAGE_FIELDS);
-
-export const getSitePageEditForm = contentFormWithSlug(
+export const getSitePageForm = fieldsFormWithSlug(
   SITE_PAGE_FIELDS,
-  "/page",
+  contentSlugField(),
+);
+
+export const getSitePageEditForm = fieldsFormWithSlug(
+  SITE_PAGE_FIELDS,
+  contentSlugField("/page"),
 );

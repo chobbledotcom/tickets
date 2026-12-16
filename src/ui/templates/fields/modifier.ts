@@ -7,4 +7,4 @@ import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getModifierForm = fieldsForm(MODIFIER_FIELDS);
 
-export type ModifierFormValues = FormValues<ReturnType<typeof getModifierForm>>;
+export type ModifierFormValues = FormValues<typeof getModifierForm>;

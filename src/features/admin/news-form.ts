@@ -6,9 +6,15 @@
  */
 
 import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
-import { fieldsForm } from "#templates/fields/record-fields.ts";
-import { contentFormWithSlug } from "./content-form-fields.ts";
+import {
+  fieldsForm,
+  fieldsFormWithSlug,
+} from "#templates/fields/record-fields.ts";
+import { contentSlugField } from "./content-form-fields.ts";
 
 export const getNewsPostForm = fieldsForm(NEWS_FIELDS);
 
-export const getNewsPostEditForm = contentFormWithSlug(NEWS_FIELDS, "/news");
+export const getNewsPostEditForm = fieldsFormWithSlug(
+  NEWS_FIELDS,
+  contentSlugField("/news"),
+);
