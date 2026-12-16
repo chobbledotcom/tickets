@@ -182,4 +182,28 @@ describe("flashLiterals", () => {
     expect(flashLiterals(`redirect("/x");`)).toEqual([]);
     expect(flashLiterals(`redirect(url, "never closed, true);`)).toEqual([]);
   });
+
+  it("ignores flash helper names inside string or template literals", () => {
+    const okExpression = `${String.fromCodePoint(36)}{ok(id)}`;
+    expect(flashLiterals('log("redirect()", "Something went wrong");')).toEqual(
+      [],
+    );
+    expect(
+      flashLiterals(`log(\`/items/${okExpression}\`, "Operation completed");`),
+    ).toEqual([]);
+    expect(
+      flashLiterals(
+        `redirect(\`/items/${okExpression}\`, "Saved successfully");`,
+      ),
+    ).toEqual(['L1 flash "Saved successfully"']);
+  });
+
+  it("ignores calls closed by a mismatched bracket or brace", () => {
+    expect(flashLiterals('if (x) { redirect("/a", "Bad message" }')).toEqual(
+      [],
+    );
+    expect(flashLiterals('const xs = [redirect("/a", "Bad message"];')).toEqual(
+      [],
+    );
+  });
 });

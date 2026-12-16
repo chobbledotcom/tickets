@@ -1,4 +1,4 @@
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { sumOf } from "#fp";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
 import { captureOutput, removeTree } from "#scripts/process.ts";
@@ -9,7 +9,7 @@ import { ensureJscpd } from "./jscpd/install.ts";
 import { jscpdEnv } from "./jscpd/scans.ts";
 import {
   type PreparedSource,
-  prepareSource,
+  prepareSourceFiles,
   translateReport,
 } from "./tla-cpd/prepare.ts";
 
@@ -29,18 +29,7 @@ export const checkTla = async (
     const preparedDirectory = resolve(work, "tokens");
     const outputDirectory = resolve(work, "report");
     await Deno.mkdir(preparedDirectory);
-    const preparedEntries = await Promise.all(
-      files.map(async (file, index): Promise<[string, PreparedSource]> => {
-        const prepared = prepareSource(
-          relative(Deno.cwd(), file),
-          await Deno.readTextFile(file),
-        );
-        const path = join(preparedDirectory, `${index}.txt`);
-        await Deno.writeTextFile(path, prepared.encoded);
-        return [path, prepared];
-      }),
-    );
-    const sources = new Map(preparedEntries);
+    const sources = await prepareSourceFiles(files, preparedDirectory);
     const tokenCount = sumOf(
       (prepared: PreparedSource) => prepared.tokens.length,
     )(sources.values());

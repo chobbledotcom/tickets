@@ -3,7 +3,6 @@
  * the pure rules in `rules.ts` flag. Kept thin so the logic stays testable.
  */
 
-import { sortBy } from "@std/collections/sort-by";
 import * as v from "valibot";
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
 import { parseJson } from "#shared/validation/parse.ts";
@@ -22,12 +21,12 @@ const entriesFromFile = (dir: string, file: string): CopyEntry[] =>
 
 /** Read every translatable string from a locale folder's JSON files. */
 export const readCatalog = (dir: string): CopyEntry[] =>
-  sortBy(
-    [...Deno.readDirSync(dir)]
-      .filter((item) => item.name.endsWith(".json"))
-      .flatMap((item) => entriesFromFile(dir, item.name)),
-    (entry) => `${entry.file} ${entry.key}`,
-  );
+  [...Deno.readDirSync(dir)]
+    .filter((item) => item.name.endsWith(".json"))
+    .flatMap((item) => entriesFromFile(dir, item.name))
+    .toSorted((a, b) =>
+      `${a.file} ${a.key}`.localeCompare(`${b.file} ${b.key}`),
+    );
 
 /**
  * Check every copy string in a locale folder. Logs a line per issue (or a

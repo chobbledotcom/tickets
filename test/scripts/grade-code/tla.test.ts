@@ -81,16 +81,54 @@ describe("TLA grading", () => {
   });
 
   it("reports concrete structural violations with diagnostic locations", async () => {
-    const deps = tlaDeps(declaration(), {
-      "verification/Sample.tla": MODEL_SOURCE.replace(
-        "MODULE Sample",
-        "MODULE Wrong",
-      ),
-    });
-    const row = await gradeCode(deps.grade, call, "verification/Sample.tla");
+    const row = await gradeCode(
+      tlaDeps(declaration(), {
+        "verification/Sample.tla": MODEL_SOURCE.replace(
+          "MODULE Sample",
+          "MODULE Wrong",
+        ),
+      }).grade,
+      call,
+      "verification/Sample.tla",
+    );
     expect(row.error).toBeNull();
     expect(row.checks.tla_structure?.status).toBe("FAIL");
     expect(row.checks.tla_structure?.note).toMatch(/line 1:.*Sample/);
+  });
+
+  it("reports all structural violations without truncating after three", async () => {
+    const marker = `${"jscpd"}:ignore`;
+    const source = [
+      "---- MODULE Wrong ----",
+      "VARIABLE value",
+      `(* ${marker} *)`,
+      "====",
+    ].join("\n");
+    const entry = declaration("helper", ["src/a.ts", "src/a.ts"]);
+    const files = {
+      "src/a.ts": "export const value = 1;\n",
+      "verification/Laws.tla": source,
+    };
+    const { checks, error } = await gradeCode(
+      tlaDeps(entry, files).grade,
+      call,
+      "verification/Laws.tla",
+    );
+    expect(error).toBeNull();
+    expect(checks.tla_structure).toEqual({
+      critical: true,
+      engine: "code",
+      goodness: 0,
+      label: "Registered TLA module structure and declaration",
+      note: [
+        "line 1: Laws repeats context path src/a.ts.",
+        "line 1: The header does not name Laws.",
+        "line 2: A helper declares state variables.",
+        "line 3: A TLA comment requests a clone exclusion.",
+      ].join("; "),
+      status: "FAIL",
+      weight: 5,
+    });
   });
 
   it("malformed lexical input and absent registration are ungraded", async () => {

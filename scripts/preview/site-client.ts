@@ -163,7 +163,7 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     const response = await send(
       new Request(`${origin}${path}`, { ...init, headers }),
     );
-    jar.write(updatedCookies(currentJar, response));
+    jar.update((latest) => updatedCookies(latest, response));
     return response;
   };
 

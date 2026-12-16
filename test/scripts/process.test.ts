@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   INHERIT_STDIO,
+  raceWithDelay,
   removeTree,
   runDeno,
   stopProcess,
@@ -159,5 +160,14 @@ describe("script process helpers", () => {
       "child process did not exit after SIGKILL within 1ms",
     );
     expect(process.calls).toEqual([undefined, "SIGKILL"]);
+  });
+
+  it("rejects cleanly when delayedValue throws in raceWithDelay", async () => {
+    const never = new Promise<string>(() => {});
+    await expect(
+      raceWithDelay(never, 1, () => {
+        throw new Error("delay failed");
+      }),
+    ).rejects.toThrow("delay failed");
   });
 });

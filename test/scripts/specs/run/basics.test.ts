@@ -241,6 +241,9 @@ describe("Cucumber runner", () => {
     expect(() => parseSpecArgs(["--unknown"])).toThrow(
       "Unknown specs option --unknown",
     );
+    expect(() => parseSpecArgs(["--unknown", "--tags"])).toThrow(
+      "Unknown specs option --unknown",
+    );
   });
 
   it("partitions mixed direct and Cucumber focused targets", () => {

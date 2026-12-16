@@ -10,6 +10,7 @@ import {
   keepSnapshotFiles,
   putBackOwnWrites,
   readCopyBackFiles,
+  writeCheckedFiles,
 } from "#scripts/mutation/snapshot-copy-back.ts";
 import { captureConsole } from "#test/scripts/mutation/isolation-helpers.ts";
 import { withTempDir } from "#test-utils/files.ts";
@@ -201,6 +202,27 @@ describe("bringing files back out of a snapshot", () => {
         "one\ntwo\n",
       );
       expect(await Deno.readTextFile(join(roots.root, SECOND))).toBe("a\n");
+    });
+  });
+
+  it("puts back the just-written file when onWrite throws", async () => {
+    await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
+      const files = await readCopyBackFiles(roots.root, [KEPT]);
+      const run = await captureConsole(async () => {
+        await expect(
+          writeCheckedFiles(roots.root, files, () => "one\n", {
+            onWrite: () => {
+              throw new Error("log hook failed");
+            },
+          }),
+        ).rejects.toThrow("log hook failed");
+        return 0;
+      });
+
+      expect(run.logs).toEqual([`Put back ${KEPT}`]);
+      expect(await Deno.readTextFile(join(roots.root, KEPT))).toBe(
+        "one\ntwo\n",
+      );
     });
   });
 

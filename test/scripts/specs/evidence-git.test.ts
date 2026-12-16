@@ -40,13 +40,18 @@ describe("Cucumber evidence Git provenance", () => {
     ]);
   });
 
-  it("rejects every dirty worktree state", async () => {
-    for (const status of [" M tracked.txt", "?? untracked.txt"]) {
-      const { readCommit } = gitFixture([
-        result(status),
-        result("a".repeat(40)),
+  it("rejects every dirty worktree state without reading HEAD", async () => {
+    for (const status of [" M src/a.ts", "?? untracked.txt"]) {
+      const { calls, readCommit } = gitFixture([result(`${status}\n`)]);
+      await expect(readCommit("/repo")).rejects.toThrow(
+        `Evidence must be captured from a clean Git worktree:\n${status}`,
+      );
+      expect(calls).toEqual([
+        {
+          cmd: ["git", "status", "--porcelain=v1", "--untracked-files=all"],
+          cwd: "/repo",
+        },
       ]);
-      await expect(readCommit("/repo")).rejects.toThrow(status.trim());
     }
   });
 

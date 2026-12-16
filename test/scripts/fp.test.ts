@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  claimUnique,
   collectItems,
   collectItemsAsync,
   discoverGraph,
@@ -26,6 +27,16 @@ describe("scripts/fp", () => {
     const record = recordCell({ active: false, count: 0 });
     expect(record.patch({ active: true })).toEqual({ active: true, count: 0 });
     expect(record.get()).toEqual({ active: true, count: 0 });
+  });
+
+  it("stores null in stateCell without resetting to initial", () => {
+    const label = stateCell<string | null>("initial");
+    expect(label.write(null)).toBe(null);
+    expect(label.get()).toBe(null);
+    expect(label.update((current) => current ?? "after-null")).toBe(
+      "after-null",
+    );
+    expect(label.get()).toBe("after-null");
   });
 
   it("collects sync and async callback items", async () => {
@@ -62,6 +73,13 @@ describe("scripts/fp", () => {
       total + item,
     ]);
     expect(running).toEqual([2, 5, 10]);
+
+    const acrossNull = mapWithState<string | null, string | null, string>(
+      [null, "next"],
+      "initial",
+      (current, item) => [item, current ?? "was-null"],
+    );
+    expect(acrossNull).toEqual(["initial", "was-null"]);
   });
 
   it("walks sync and async graphs breadth-first without revisits", async () => {
@@ -140,5 +158,34 @@ describe("scripts/fp", () => {
         },
       ),
     ).toThrow("dup a");
+  });
+
+  it("reports duplicates in second-occurrence scan order", () => {
+    const claim = claimUnique<string>();
+    expect(claim("a")).toBe(true);
+    expect(claim("b")).toBe(true);
+    expect(claim("b")).toBe(false);
+
+    const firstDup = firstDuplicateBy((item: { id: string }) => item.id);
+    expect(firstDup([{ id: "a" }, { id: "b" }, { id: "b" }, { id: "a" }])).toBe(
+      "b",
+    );
+
+    expect(() =>
+      uniqueMapBy(
+        [
+          { id: "a", value: 1 },
+          { id: "b", value: 2 },
+          { id: "b", value: 3 },
+          { id: "a", value: 4 },
+        ],
+        (item) => item.id,
+        (key, group) => {
+          throw new Error(
+            `dup ${key}:${group.map((entry) => entry.value).join(",")}`,
+          );
+        },
+      ),
+    ).toThrow("dup b:2,3");
   });
 });

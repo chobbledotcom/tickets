@@ -168,6 +168,24 @@ describe("Cucumber specification profile", () => {
     );
   });
 
+  it("reports duplicate ids in earlier files before later file errors", () => {
+    expect(() =>
+      validateSpecSources(
+        [
+          source(
+            replace(
+              "payment.place-available",
+              "payments.capacity-after-payment",
+            ),
+            "specs/a.feature",
+          ),
+          source("# No feature here\n", "specs/z.feature"),
+        ],
+        registry,
+      ),
+    ).toThrow("Duplicate @case:payments.capacity-after-payment");
+  });
+
   it("validates Scenario Outline case ids and placeholders", () => {
     expect(
       validateSpecSources(

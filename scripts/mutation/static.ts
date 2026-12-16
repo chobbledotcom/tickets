@@ -17,6 +17,7 @@
 import { dirname, join, relative, resolve, SEPARATOR } from "@std/path";
 import { collectPages } from "#fp";
 import { throwCollectedErrors, withCleanup } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import type { FileMutationPlan, MutantEvaluation } from "./evaluate.ts";
@@ -27,7 +28,6 @@ import {
   type MutationPhase,
   measurePhase,
   type PhaseTiming,
-  runSteps,
 } from "./phases.ts";
 
 const MAX_STATIC_JOBS = 4;
@@ -91,41 +91,27 @@ const evaluateOne = async (
   // decided by what a gate actually said. The one abort left is cancellation.
   const signal = config.abortSignal;
   const file = mappedFile(config.root, workspace, plan.file);
-  await deps.write(file, applyMutant(plan.original, mutant));
-  return runSteps<StaticGate, PhaseTiming[], StaticEvaluation>(
-    gates,
-    [],
-    async (gate, timings) => {
-      try {
-        const measured = await measurePhase(
-          gate.phase,
-          () => gate.exit(file, workspace, signal),
-          deps.now,
-        );
-        const nextTimings = [...timings, measured.timing];
-        return measured.value !== 0
-          ? {
-              done: true,
-              value: staticEvaluation(
-                mutant,
-                "killed",
-                gate.phase,
-                nextTimings,
-              ),
-            }
-          : { done: false, next: nextTimings };
-      } catch (error) {
-        if (signal.aborted) {
-          return {
-            done: true,
-            value: staticEvaluation(mutant, "cancelled", null, timings),
-          };
-        }
-        throw error;
+  const timings = stateCell<PhaseTiming[]>([]);
+  try {
+    await deps.write(file, applyMutant(plan.original, mutant));
+    for (const gate of gates) {
+      const measured = await measurePhase(
+        gate.phase,
+        () => gate.exit(file, workspace, signal),
+        deps.now,
+      );
+      const nextTimings = timings.write([...timings.get(), measured.timing]);
+      if (measured.value !== 0) {
+        return staticEvaluation(mutant, "killed", gate.phase, nextTimings);
       }
-    },
-    (timings) => staticEvaluation(mutant, "survived", null, timings),
-  );
+    }
+    return staticEvaluation(mutant, "survived", null, timings.get());
+  } catch (error) {
+    if (signal.aborted) {
+      return staticEvaluation(mutant, "cancelled", null, timings.get());
+    }
+    throw error;
+  }
 };
 
 const serialStatic = (context: StaticContext): Promise<StaticEvaluation[]> => {
