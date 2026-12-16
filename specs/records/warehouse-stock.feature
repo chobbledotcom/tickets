@@ -164,3 +164,36 @@ Feature: The owner keeps stock in the warehouse
       And the owner moves "TENT-01" on customer "Dave" with "Return"
       And the owner opens stock item "Tent one"
       Then Overview shows "Tent one" with SKU "TENT-01" in "B1" as "Available"
+
+  @rule:warehouse.manual-hold-transfer
+  @surface:admin
+  Rule: A manual hold blocks ordinary assignments until explicitly transferred
+    A manually reserved item cannot be taken by an ordinary order assignment.
+    Staff can transfer the hold to a named order in one step once the kit is
+    ready, and cancelling that reservation never recreates the manual hold.
+
+    @case:warehouse.transfer-manual-hold-to-order
+    Scenario: The owner transfers a manually held speaker and its cable to Alice
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds stock named "Power Cable" with SKU "CBL-01" to "B1"
+      And the owner attaches "Power Cable" as required to "PA Speaker"
+      And the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner changes the status of "Power Cable" with "Report as missing"
+      And the owner adds a daily hire listing named "PA Hire"
+      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "PA Hire" for "Dave" on "2026-12-20"
+      Then customer "Alice" cannot ordinarily assign "PA-01"
+      When the owner tries to transfer the manual hold on "PA-01" to customer "Alice"
+      Then the transfer is refused for "CBL-01" and "PA Speaker" stays manually held
+      When the owner changes the status of "Power Cable" with "Check in"
+      And the owner transfers the manual hold on "PA-01" to customer "Alice"
+      And the owner moves "PA-01" on customer "Alice" with "Cancel"
+      And the owner opens stock item "PA Speaker"
+      Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Available"
+      When the owner moves "CBL-01" on customer "Alice" with "Cancel"
+      And the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner transfers the manual hold on "PA-01" to customer "Alice"
+      And the owner reserves "PA-01" for customer "Dave"
+      And the owner moves "PA-01" on customer "Alice" with "Cancel"
+      And the owner opens stock item "PA Speaker"
+      Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Reserved"

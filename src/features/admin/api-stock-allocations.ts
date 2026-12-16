@@ -8,7 +8,10 @@ import {
   type StockAllocationListFilters,
 } from "#db/stock/allocation-reads.ts";
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
-import { allocateStockToBooking } from "#db/stock/allocations.ts";
+import {
+  allocateStockToBooking,
+  transferManualHoldToBooking,
+} from "#db/stock/allocations.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { respondStockForecast } from "#routes/admin/stock-forecast.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -40,6 +43,10 @@ import {
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiRefusalResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
+import {
+  transferHoldCommandFromWire,
+  wireBookingWindow,
+} from "#shared/stock/allocation-wire.ts";
 import type { AllocateStockError } from "#shared/stock/allocations.ts";
 import { readStockFilters } from "#shared/stock/filter-parse.ts";
 
@@ -80,6 +87,16 @@ const handleGetAllocation: RouteHandlerFn = (request, params) =>
 
 const conflictWireInput = (failure: AllocateStockError) => {
   const error = formatAllocateError(failure);
+  if (failure.code === "order_changed") {
+    return {
+      code: failure.code,
+      currentDates: wireBookingWindow(failure.currentDates),
+      currentOrderQuantity: failure.currentOrderQuantity,
+      error,
+      expectedDates: wireBookingWindow(failure.expectedDates),
+      expectedOrderQuantity: failure.expectedOrderQuantity,
+    };
+  }
   if ("conflictDay" in failure) {
     const { conflictDay, ...rest } = failure;
     return {
@@ -97,20 +114,39 @@ const allocationCreateErrorResponse = (failure: AllocateStockError): Response =>
     stockAllocationRefusals.status(failure.code),
   );
 
-const handleCreateAllocation: RouteHandlerFn = (request) =>
-  withAuth(request, allocationPolicy, (_session, body) =>
-    answerParsed(
-      parseApiBody(stockAllocationApi.createBodySchema, body),
-      async (value) => {
-        const result = await allocateStockToBooking(camelCaseKeys(value));
-        if (!result.ok) return allocationCreateErrorResponse(result.error);
-        return jsonResponse(
-          wireStockAllocationCreate(result.value),
-          result.value.replayed ? 200 : 201,
-        );
-      },
-    ),
-  );
+const respondAllocationWrite = (
+  result: Awaited<ReturnType<typeof allocateStockToBooking>>,
+): Response =>
+  result.ok
+    ? jsonResponse(
+        wireStockAllocationCreate(result.value),
+        result.value.replayed ? 200 : 201,
+      )
+    : allocationCreateErrorResponse(result.error);
+
+const allocationWriteRoute =
+  <Schema extends v.GenericSchema>(
+    schema: Schema,
+    run: (
+      value: v.InferOutput<Schema>,
+    ) => ReturnType<typeof allocateStockToBooking>,
+  ): RouteHandlerFn =>
+  (request) =>
+    withAuth(request, allocationPolicy, (_session, body) =>
+      answerParsed(parseApiBody(schema, body), async (value) =>
+        respondAllocationWrite(await run(value)),
+      ),
+    );
+
+const handleCreateAllocation = allocationWriteRoute(
+  stockAllocationApi.createBodySchema,
+  (value) => allocateStockToBooking(camelCaseKeys(value)),
+);
+
+const handleTransferHold = allocationWriteRoute(
+  stockAllocationApi.custom.transferHold.bodySchema,
+  (value) => transferManualHoldToBooking(transferHoldCommandFromWire(value)),
+);
 
 const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
   {
@@ -151,6 +187,7 @@ export const stockAllocationApiRoutes = gatedByFeature(stockAllocationApi, {
   "POST /api/admin/stock-allocations": handleCreateAllocation,
   "POST /api/admin/stock-allocations/:allocationId/transition":
     handleTransitionAllocation,
+  "POST /api/admin/stock-allocations/transfer-hold": handleTransferHold,
 });
 
 /** `GET /api/admin/warehouse/forecast?from=YYYY-MM-DD&to=YYYY-MM-DD`. */

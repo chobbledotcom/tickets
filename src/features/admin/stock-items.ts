@@ -7,6 +7,7 @@ import {
   getStockAllocationForConfirm,
   getStockAllocationItemId,
 } from "#db/stock/allocation-reads.ts";
+import { transferManualHoldToBooking } from "#db/stock/allocations.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
 import { stockItemChoices } from "#db/stock/items.ts";
@@ -17,18 +18,24 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { loadTransferHoldView } from "#db/stock/transfer-hold-reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
-  adminReturnPath,
+  formReturnPath,
   returnPathFromQuery,
 } from "#routes/admin/login-return.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
-import { errorRedirect, htmlResponse } from "#routes/response.ts";
+import { applyFlash } from "#routes/csrf.ts";
+import {
+  createIdEntityHandler,
+  type IdParam,
+  orNotFound,
+} from "#routes/entity.ts";
+import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import {
   authResponsePageAt,
   formGuardAt,
@@ -37,6 +44,7 @@ import {
 } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { formatAllocateError } from "#shared/records/stock-allocations.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -46,9 +54,13 @@ import {
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
-import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
+import {
+  readAllocationTransitionForm,
+  readTransferHoldForm,
+} from "#shared/stock/allocation-wire.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { stockAllocationMarkLostPage } from "#templates/admin/stock/allocation-actions.tsx";
 import {
   getStockItemForm,
@@ -60,6 +72,10 @@ import {
   stockItemListPage,
   stockItemNewPage,
 } from "#templates/admin/stock/items.tsx";
+import {
+  stockItemTransferHoldPage,
+  transferHoldReviewHref,
+} from "#templates/admin/stock/transfer-hold.tsx";
 import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
@@ -67,6 +83,7 @@ import {
   applyAllocationTransitionRedirect,
   parentLinkHandlers,
   parentListingLinkHandlers,
+  probeEntityId,
 } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -201,9 +218,11 @@ const invalidAllocationRedirect = (returnTo: string): Promise<Response> =>
  *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
 const handleAllocationTransition = gatedPostAt("stockAllocationTransition")(
   (_session, form) => {
-    const returnTo =
-      adminReturnPath(form.getString("returnTo")) ??
-      adminPath("stockItems", {});
+    const returnTo = formReturnPath(
+      form,
+      "returnTo",
+      adminPath("stockItems", {}),
+    );
     const read = readAllocationTransitionForm(form);
     return read.ok
       ? applyAllocationTransitionRedirect(read.value, returnTo)
@@ -225,13 +244,16 @@ const handleAllocationMarkLostGet = createIdEntityHandler(
   );
 });
 
+const itemReturnUrl = (
+  form: { getString(name: string): string },
+  id: number,
+): string => formReturnPath(form, "returnUrl", adminPath("stockItem", { id }));
+
 /** Commit `mark_lost` from its confirmation page. */
 const handleAllocationMarkLostPost = createIdEntityHandler(
   getStockAllocationItemId,
 )(formGuardAt("stockAllocationMarkLost"))((row, _session, form) => {
-  const returnTo =
-    adminReturnPath(form.getString("returnUrl")) ??
-    adminPath("stockItem", { id: row.stockItemId });
+  const returnTo = itemReturnUrl(form, row.stockItemId);
   const revision = formRevisionOrNull(form);
   return revision === null
     ? invalidAllocationRedirect(returnTo)
@@ -239,6 +261,112 @@ const handleAllocationMarkLostPost = createIdEntityHandler(
         { event: "mark_lost", targets: [{ id: row.id, revision }] },
         returnTo,
       );
+});
+
+/** Render the order-picker or confirmation screen for transferring a manual
+ *  hold on one stock item to a named customer order. */
+const handleItemTransferHoldGet = (
+  request: Request,
+  { id }: IdParam,
+): Promise<Response> =>
+  pageGuardAt("stockItemTransferHold")(request, (session) => {
+    const params = new URL(request.url).searchParams;
+    const returnTo =
+      returnPathFromQuery(request) ?? adminPath("stockItem", { id });
+    const flash = applyFlash(request);
+    const attendeeId = parsePositiveInt(params.get("attendeeId") ?? "");
+    const listingAttendeeId = parsePositiveInt(
+      params.get("listingAttendeeId") ?? "",
+    );
+    const target =
+      attendeeId !== null && listingAttendeeId !== null
+        ? { attendeeId, listingAttendeeId }
+        : null;
+    return orNotFound(
+      loadTransferHoldView(id, target, requireRequestPrivateKey),
+      (loaded) => {
+        if (!loaded.item.manualHold) {
+          return errorRedirect(
+            returnTo,
+            t("stock.allocation.error.not_manual_hold"),
+          );
+        }
+        const shared = {
+          error: flash.error,
+          item: loaded.item,
+          returnTo,
+          session,
+        };
+        if (loaded.kind === "confirm") {
+          return loaded.booking === null
+            ? errorRedirect(
+                returnTo,
+                t("stock.allocation.error.booking_missing"),
+              )
+            : htmlResponse(
+                stockItemTransferHoldPage({
+                  ...shared,
+                  booking: loaded.booking,
+                  idempotencyKey: crypto.randomUUID(),
+                  kind: "confirm",
+                }),
+              );
+        }
+        return htmlResponse(
+          stockItemTransferHoldPage({
+            ...shared,
+            bookings: loaded.bookings,
+            kind: "pick",
+          }),
+        );
+      },
+    );
+  });
+
+const transferReviewReturnPath = (
+  itemId: number,
+  attendeeId: number | null,
+  listingAttendeeId: number | null,
+  returnTo: string,
+): string =>
+  attendeeId !== null && listingAttendeeId !== null
+    ? transferHoldReviewHref({
+        attendeeId,
+        itemId,
+        listingAttendeeId,
+        returnTo,
+      })
+    : returnTo;
+
+/** Commit an atomic manual-hold transfer from its confirmation page. */
+const handleItemTransferHoldPost = createIdEntityHandler(
+  probeEntityId(stockItemExists),
+)(formGuardAt("stockItemTransferHold"))(async (id, _session, form) => {
+  const returnTo = itemReturnUrl(form, id);
+  const reviewPath = transferReviewReturnPath(
+    id,
+    parsePositiveInt(form.getString("attendeeId")),
+    parsePositiveInt(form.getString("listingAttendeeId")),
+    returnTo,
+  );
+  const parsed = readTransferHoldForm(form, id);
+  if (!parsed.ok) {
+    const key =
+      parsed.error === "quantity_invalid"
+        ? "stock.kit.quantity_invalid"
+        : "stock.allocation.error.invalid_request";
+    return errorRedirect(reviewPath, t(key));
+  }
+  const result = await transferManualHoldToBooking(parsed.value);
+  if (!result.ok) {
+    const target =
+      result.error.code === "not_manual_hold" ||
+      result.error.code === "booking_missing"
+        ? returnTo
+        : reviewPath;
+    return errorRedirect(target, formatAllocateError(result.error));
+  }
+  return redirect(returnTo, t("stock.allocation.success.transferred"), true);
 });
 
 export const adminHandlers = defineAdminRoutes({
@@ -260,5 +388,9 @@ export const adminHandlers = defineAdminRoutes({
     stockItemListingAttach: { post: listingHandlers.attach },
     stockItemListingDetach: { post: listingHandlers.detach },
     stockItems: { get: handleStockItemsListGet },
+    stockItemTransferHold: {
+      get: handleItemTransferHoldGet,
+      post: handleItemTransferHoldPost,
+    },
   }),
 });

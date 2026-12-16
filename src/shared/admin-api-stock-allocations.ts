@@ -11,6 +11,7 @@ import {
   StockAllocationConflictSchema,
   StockAllocationRowSchema,
   StockAllocationWarningSchema,
+  TransferHoldBodySchema,
 } from "#shared/stock/allocation-wire.ts";
 import {
   picklistFilter,
@@ -77,6 +78,12 @@ export const stockAllocationApi = {
   createConflictSchema: StockAllocationConflictSchema,
   createResponseSchema: StockAllocationCreateResponseSchema,
   custom: {
+    transferHold: {
+      bodySchema: TransferHoldBodySchema,
+      method: "POST",
+      responseSchema: StockAllocationCreateResponseSchema,
+      subpath: "transfer-hold",
+    },
     transition: {
       bodySchema: STOCK_ALLOCATION_MACHINE.TransitionSchema,
       method: "POST",

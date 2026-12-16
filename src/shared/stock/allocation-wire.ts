@@ -9,6 +9,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   ALLOCATION_BLOCKER_REASONS,
   type AllocationCoreFields,
+  type BookingWindow,
   SIMPLE_ALLOCATION_CHECK_CODES,
   SIMPLE_ALLOCATION_CREATE_CODES,
 } from "#shared/stock/allocations.ts";
@@ -31,7 +32,10 @@ import {
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { stockItemRefSchema } from "#shared/stock/wire.ts";
-import { IsoDateSchema } from "#shared/validation/date-string.ts";
+import {
+  IsoDateSchema,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
@@ -47,17 +51,50 @@ export const StockAllocationRowSchema = v.object({
   updated_at: v.string(),
 });
 
+const ALLOCATION_TARGET_FIELDS = {
+  listing_attendee_id: PositiveWholeNumber,
+  stock_item_id: PositiveWholeNumber,
+} as const;
+
 /** Request body for creating one booking stock allocation (plus optional kit). */
 export const CreateStockAllocationBodySchema = v.object({
+  ...ALLOCATION_TARGET_FIELDS,
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_kit: v.optional(v.boolean(), false),
-  listing_attendee_id: PositiveWholeNumber,
   quantity: v.optional(StockQuantitySchema, UNIT_QUANTITY),
   status: v.optional(
     AllocationCreateStatusSchema,
     ALLOCATION_CREATE_STATUSES[0],
   ),
-  stock_item_id: PositiveWholeNumber,
+});
+
+/** Reviewed calendar-day range `[start_day, end_day)`, or explicit null for undated. */
+export const ReviewedDatesSchema = v.nullable(
+  v.pipe(
+    v.strictObject({ end_day: IsoDateSchema, start_day: IsoDateSchema }),
+    v.check(
+      ({ end_day, start_day }) => start_day < end_day,
+      "The end day must follow the start day.",
+    ),
+  ),
+);
+
+/** Reviewed assignment fields shared by hold transfers and reviewed assignments. */
+const REVIEWED_ASSIGNMENT_FIELDS = {
+  ...ALLOCATION_TARGET_FIELDS,
+  attendee_id: PositiveWholeNumber,
+  expected_dates: ReviewedDatesSchema,
+  expected_order_quantity: PositiveWholeNumber,
+  idempotency_key: IdempotencyKeySchema,
+  include_kit: v.boolean(),
+  quantity: StockQuantitySchema,
+} as const;
+
+/** Request body for atomically transferring a manual hold to a named order. */
+export const TransferHoldBodySchema = v.strictObject({
+  ...REVIEWED_ASSIGNMENT_FIELDS,
+  kind: v.literal("transfer_hold"),
+  revision: RevisionSchema,
 });
 
 /** One required accessory that blocked a kit allocation. */
@@ -76,7 +113,7 @@ const StockAllocationKitConflictSchema = v.object({
   error: v.string(),
 });
 
-/** Conflict responses for `POST /api/admin/stock-allocations`. */
+/** Conflict responses for `POST /api/admin/stock-allocations*`. */
 export const StockAllocationConflictSchema = v.variant("code", [
   StockAllocationKitConflictSchema,
   v.object({
@@ -97,9 +134,18 @@ export const StockAllocationConflictSchema = v.variant("code", [
     requested: PositiveWholeNumber,
   }),
   v.object({
+    code: v.literal("order_changed"),
+    current_dates: ReviewedDatesSchema,
+    current_order_quantity: PositiveWholeNumber,
+    error: v.string(),
+    expected_dates: ReviewedDatesSchema,
+    expected_order_quantity: PositiveWholeNumber,
+  }),
+  v.object({
     code: v.picklist([
       ...SIMPLE_ALLOCATION_CHECK_CODES,
       ...SIMPLE_ALLOCATION_CREATE_CODES,
+      "stale",
     ]),
     error: v.string(),
   }),
@@ -152,6 +198,92 @@ export const readAllocateStockForm = (
     ALLOCATE_FORM_ERRORS,
     "quantity_invalid",
   );
+
+/** Parsed command for transferring a manual hold to a reviewed order line. */
+export type TransferHoldCommand = {
+  readonly attendeeId: number;
+  readonly expectedDates: BookingWindow;
+  readonly expectedOrderQuantity: number;
+  readonly idempotencyKey: string;
+  readonly includeKit: boolean;
+  readonly listingAttendeeId: number;
+  readonly quantity: number;
+  readonly revision: number;
+  readonly stockItemId: number;
+};
+
+/** Project a `BookingWindow` to wire `{ start_day, end_day } | null`. */
+export const wireBookingWindow = (
+  window: BookingWindow,
+): v.InferOutput<typeof ReviewedDatesSchema> =>
+  window === null
+    ? null
+    : { end_day: window.endDay, start_day: window.startDay };
+
+/** Convert a validated wire transfer command into domain `BookingWindow` types. */
+export const transferHoldCommandFromWire = (
+  body: v.InferOutput<typeof TransferHoldBodySchema>,
+): TransferHoldCommand => ({
+  attendeeId: body.attendee_id,
+  expectedDates:
+    body.expected_dates === null
+      ? null
+      : {
+          endDay: parseDateStringOrThrow(
+            body.expected_dates.end_day,
+            "reviewed end date",
+          ),
+          startDay: parseDateStringOrThrow(
+            body.expected_dates.start_day,
+            "reviewed start date",
+          ),
+        },
+  expectedOrderQuantity: body.expected_order_quantity,
+  idempotencyKey: body.idempotency_key,
+  includeKit: body.include_kit,
+  listingAttendeeId: body.listing_attendee_id,
+  quantity: body.quantity,
+  revision: body.revision,
+  stockItemId: body.stock_item_id,
+});
+
+/** Read and validate a manual hold transfer form. Absent date flags are refused
+ *  rather than treated as consent to an undated order. */
+export const readTransferHoldForm = (
+  form: FormParams,
+  stockItemId: number,
+): Result<TransferHoldCommand, "invalid_request" | "quantity_invalid"> => {
+  const datedFlag = form.getString("expectedDated");
+  const expectedDates =
+    datedFlag === "0"
+      ? null
+      : datedFlag === "1"
+        ? {
+            end_day: form.getString("expectedEndDay"),
+            start_day: form.getString("expectedStartDay"),
+          }
+        : undefined;
+  const parsed = v.safeParse(TransferHoldBodySchema, {
+    attendee_id: parseSignedInt(form.getString("attendeeId")),
+    expected_dates: expectedDates,
+    expected_order_quantity: parseSignedInt(
+      form.getString("expectedOrderQuantity"),
+    ),
+    idempotency_key: form.getString("idempotencyKey"),
+    include_kit: form.getString("includeKit") === "1",
+    kind: form.getString("kind"),
+    listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
+    quantity: parseSignedInt(form.getString("quantity")),
+    revision: parseSignedInt(form.getString(REVISION_FIELD)),
+    stock_item_id: stockItemId,
+  });
+  if (parsed.success)
+    return okResult(transferHoldCommandFromWire(parsed.output));
+  const firstKey = parsed.issues[0]?.path?.[0]?.key;
+  return errorResult(
+    firstKey === "quantity" ? "quantity_invalid" : "invalid_request",
+  );
+};
 
 const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {
   const sep = raw.indexOf(":");

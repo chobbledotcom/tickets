@@ -80,6 +80,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         kind: "stock_item",
         kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
         location: WAREHOUSE_DOC_FIXTURES.location,
+        manual_hold: false,
       },
     ),
     warehouseDoc(

@@ -27,17 +27,23 @@ export const WritableLink = ({
   </SpanOrLink>
 );
 
-export const WritableParagraphLink = ({
+export const ParagraphLink = ({
   children,
   class: className,
   href,
 }: WritableLinkProps & { class?: string }): JSX.Element => (
+  <p>
+    <a class={className} href={href}>
+      {children}
+    </a>
+  </p>
+);
+
+export const WritableParagraphLink = (
+  props: WritableLinkProps & { class?: string },
+): JSX.Element => (
   <WritableOnly>
-    <p>
-      <a class={className} href={href}>
-        {children}
-      </a>
-    </p>
+    <ParagraphLink {...props} />
   </WritableOnly>
 );
 

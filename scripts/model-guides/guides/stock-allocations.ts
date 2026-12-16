@@ -8,16 +8,16 @@ const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
   badOutcome:
-    "Two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, or a replayed key spoofs a checked-out request after transition.",
+    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, or a replayed key spoofs a checked-out request after transition.",
   cast: [
     {
       meaning:
-        "A single serialized item (such as TENT-01) that can hold non-overlapping reservations but only one physical check-out at a time.",
+        "A single serialized item (such as TENT-01) linked to one missing required accessory (PEG-01) that can hold a manual reservation, non-overlapping order reservations, or one physical check-out at a time.",
       term: "unit item",
     },
     {
       meaning:
-        "A batch item (starting at quantity 2) whose simultaneous demand across overlapping days and physical check-outs must not exceed its stored quantity, and whose maintenance status blocks allocations.",
+        "A batch item (starting at quantity 2) whose manual hold, maintenance status, simultaneous demand across overlapping days, and physical check-outs must not exceed its stored quantity.",
       term: "bulk item",
     },
     {
@@ -27,25 +27,30 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "The initial creation status recorded on the slot-1 idempotency key so replays match the original creation request rather than the current transitioned status.",
+        "The initial creation status recorded on the slot-1 ordinary replay key so replays match the original creation request rather than the current transitioned status.",
       term: "keyInit",
     },
     {
       meaning:
-        "The stored unit status, bulk status and quantity, active allocation status on every slot, and replay key initial status at one point in time.",
+        "Whether the slot-1 atomic manual-hold transfer replay key has committed, keeping retries idempotent even after the transferred reservation is cancelled.",
+      term: "transferKey",
+    },
+    {
+      meaning:
+        "The stored unit status, bulk status and quantity, active allocation status on every slot, and both replay keys at one point in time.",
       term: "snapshot",
     },
   ],
   claim:
-    "For each observed command, the result must return the exact verdict and update only the affected item status, bulk quantity, replay key, and slot state.",
+    "For each observed command, the result must return the exact verdict and update only the affected item status, bulk quantity, replay keys, and slot state.",
   limits: [
-    "The observations cover one unit item, one bulk item starting at quantity 2, allocation quantity 1, one replay key on slot 1, and three fixed date slots.",
-    "The model does not cover kit accessories, HTTP routing, stale revision conflicts, or database lock contention.",
+    "The observations cover one unit item with one missing required accessory, one bulk item starting at quantity 2, allocation quantity 1, one ordinary replay key and one transfer replay key on slot 1, and three fixed date slots.",
+    "The model does not cover HTTP routing, stale revision conflicts, or database lock contention.",
     "Each transaction finishes before the next command starts.",
   ],
   module: "StockAllocations",
   safety:
-    "No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, matching unit status checked_out. Bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match the original creation status. A refusal leaves the snapshot unchanged.",
+    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Replays only match their original creation command. A refusal leaves the snapshot unchanged.",
   steps: [
     {
       code: [
@@ -59,6 +64,7 @@ export const stockAllocations: ModelGuide = {
         "BulkStatuses",
         "SlotStates",
         "KeyInitStates",
+        "TransferKeyStates",
         "Slots",
         "Items",
         "StateSpace",
@@ -73,16 +79,21 @@ export const stockAllocations: ModelGuide = {
       values: [
         { name: "unitStatus, bulkStatus", value: "available" },
         { name: "bulkQty", value: "2" },
-        { name: "keyInit", value: "none" },
+        { name: "keyInit, transferKey", value: "none" },
       ],
-      what: "Both items start available, the bulk item starts at quantity 2, and no active allocations or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
+      what: "Both items start available, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
     },
     {
       code: [
         { path: allocationsDb, symbol: "allocateStockToBooking" },
+        { path: allocationsDb, symbol: "transferManualHoldToBooking" },
         {
-          path: "src/shared/stock/allocations.ts",
+          path: "src/shared/stock/allocation-checks.ts",
           symbol: "checkNewAllocationForItem",
+        },
+        {
+          path: "src/shared/stock/allocation-checks.ts",
+          symbol: "checkTransferHoldForItem",
         },
       ],
       rules: [
@@ -95,17 +106,22 @@ export const stockAllocations: ModelGuide = {
         "BulkSlot",
         "UnitReserved",
         "UnitOut",
+        "BulkActive",
         "BulkOut",
+        "UnitManualHold",
+        "BulkManualHold",
         "Overlaps",
         "BulkPeakFor",
         "UnitHasOverlap",
       ],
-      title: "Separate date overlap from physical check-out",
+      title:
+        "Derive manual holds and separate date overlap from physical check-out",
       values: [
         { name: "Overlaps(1, 2)", value: "TRUE" },
         { name: "Overlaps(1, 3)", value: "FALSE" },
+        { name: "UnitManualHold", value: "reserved with zero active orders" },
       ],
-      what: "Saturday (slot 1) and Sunday (slot 3) are adjacent half-open days, so both can reserve the same unit item. Slot 2 spans Saturday and Sunday, so it overlaps both and is refused when either holds the unit. Bulk checks peak simultaneous demand across overlapping days.",
+      what: "A reserved item with zero active order claims is a manual hold. Saturday (slot 1) and Sunday (slot 3) are adjacent half-open days, so both can reserve the same unit item once transferred to an order. Slot 2 spans Saturday and Sunday, so it overlaps both and is refused when either holds the unit. Bulk checks peak simultaneous demand across overlapping days.",
     },
     {
       code: [
@@ -115,6 +131,8 @@ export const stockAllocations: ModelGuide = {
       rules: [
         "UnitOverlapVerdict",
         "UnitCheckoutVerdict",
+        "UnitManualVerdict",
+        "MaintVerdict",
         "TerminalVerdict",
         "BulkCapacityVerdict",
         "ReplayVerdict",
@@ -128,16 +146,18 @@ export const stockAllocations: ModelGuide = {
         "WrittenBulkStatus",
         "ValidAllocations",
       ],
-      title: "Synchronise status, maintenance, replay identity, and loss",
+      title:
+        "Enforce atomic transfers, manual check-in, maintenance, replay, and loss",
       values: [
+        { name: "ordinary reserve on manual hold", value: "manual_hold" },
+        { name: "failed kit transfer", value: "kit_blocked (hold kept)" },
         {
           name: "replayCheckedOut after checkOut",
           value: "idempotency_conflict",
         },
-        { name: "bulk reserve in maintenance", value: "item_unavailable" },
         { name: "markLost on bulk", value: "bulkQty -> bulkQty - 1" },
       ],
-      what: "Checking out slot 1 locks the unit physically while preserving replay identity against initial_status reserved. Maintenance on either item is refused while checked out and blocks new allocations until finished. Returning restores reserved when future reservations remain, and marking lost sets missing or lowers bulkQty.",
+      what: "Only transferHold replaces a manual hold with an order reservation in one step; a kit blocker keeps the hold intact, and cancelling a transferred unit lands on available (or reserved when another order holds it) without recreating the manual hold. Manual check-out keeps manual check-in available. Maintenance blocks allocations until finished, and loss lowers bulkQty.",
     },
     {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],
@@ -153,10 +173,11 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all six negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Six controls must produce counterexamples: an accepted overlapping unit reservation, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
+      title: "Verify safety and reject all seven negative controls",
+      what: "The checker verifies Init and inductive steps from any safe state. Seven controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
     },
   ],
-  title: "Keep dated reservations, replays, and physical check-outs safe",
+  title:
+    "Keep manual holds, dated reservations, replays, and physical check-outs safe",
 };
 /* jscpd:ignore-end */

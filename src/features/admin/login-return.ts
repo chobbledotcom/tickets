@@ -72,6 +72,13 @@ const isRefusedLoginPage = (pathname: string): boolean => {
   return bare === "/admin/login" || bare === "/admin/logout";
 };
 
+/** Safe admin return path read from a form field, falling back to `fallback`. */
+export const formReturnPath = (
+  form: { getString(name: string): string },
+  field: string,
+  fallback: string,
+): string => adminReturnPath(form.getString(field)) ?? fallback;
+
 /** The return target a page address carries: the `return_url` query value,
  *  or null when it is absent or unsafe. */
 export const returnPathFromQuery = (request: Request): string | null =>

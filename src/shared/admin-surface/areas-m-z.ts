@@ -297,6 +297,7 @@ export const AREAS_M_Z = {
     {
       stockAllocationMarkLost: "/admin/stock/allocations/:id/mark-lost",
       stockAllocationTransition: "/admin/stock/allocations/transition",
+      stockItemTransferHold: `${STOCK_TARGETS.stock_item.basePath}/:id/transfer-hold`,
       ...attachDetachWrites(
         "stockItemAccessory",
         STOCK_TARGETS.stock_item.basePath,

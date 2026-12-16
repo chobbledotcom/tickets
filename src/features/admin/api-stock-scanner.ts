@@ -101,6 +101,7 @@ const wireInspectedRecord = (
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),
       location: inspected.location,
+      manualHold: inspected.manualHold,
     });
   }
   const capacity = wireLocationCapacity(inspected.capacity);

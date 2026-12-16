@@ -2,15 +2,17 @@
 /** Booking stock allocation panels: Attendee Stock tab and compact active
  *  stock summary shared by Attendee Overview and Attendee Logistics tabs. */
 
+import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
 import type {
-  ActiveBookingAllocation,
   AttendeeStockLineView,
   BookingPickerCandidate,
-} from "#db/stock/allocation-reads.ts";
+  ManualHoldCandidate,
+} from "#db/stock/attendee-stock-reads.ts";
 import type { StockPicker } from "#db/stock/picker.ts";
 import { compact, partition } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   ALLOCATION_CREATE_STATUSES,
@@ -18,6 +20,7 @@ import {
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
@@ -33,31 +36,40 @@ import {
   allocationDateText,
   itemStatusWord,
 } from "#templates/admin/stock/shared.tsx";
+import { transferHoldReviewHref } from "#templates/admin/stock/transfer-hold.tsx";
 import { WritableParagraphLink } from "#templates/admin/writable-only.tsx";
-import { SubmitButton } from "#templates/components/actions.tsx";
+import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminGetForm,
   AdminPostForm,
 } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import {
-  propertyColumns,
-  translatedTableColumn,
-} from "#templates/components/translated-table-column.ts";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+
+const stockItemIdentityColumns = <
+  Row extends {
+    readonly locationPath: string;
+    readonly quantity: number;
+    readonly sku: string;
+  },
+>(
+  getId: (row: Row) => number,
+  getName: (row: Row) => string,
+) => [
+  recordLinkColumn("stock.item.sku", "stockItem", getId, (row: Row) => row.sku),
+  translatedTableColumn("common.name", getName),
+  translatedTableColumn("stock.item.location", (row: Row) => row.locationPath),
+  translatedTableColumn("stock.item.quantity", (row: Row) =>
+    String(row.quantity),
+  ),
+];
 
 const activeSummaryTable = defineTable<ActiveBookingAllocation>([
-  recordLinkColumn(
-    "stock.item.sku",
-    "stockItem",
+  ...stockItemIdentityColumns<ActiveBookingAllocation>(
     (row) => row.stockItemId,
-    (row) => row.sku,
+    (row) => row.itemName,
   ),
-  ...propertyColumns([
-    ["common.name", "itemName"],
-    ["stock.item.location", "locationPath"],
-    ["stock.item.quantity", "quantity"],
-  ]),
   translatedTableColumn("stock.item.status", (row) => (
     <>
       {allocationStatusWord(row.status)}
@@ -240,20 +252,93 @@ const AllocateForm = ({
   );
 };
 
-const BookingStockLinePanel = ({
-  allocateAction,
+const manualHoldTable = (
+  attendeeId: number,
+  listingAttendeeId: number,
+  returnTo: string,
+) =>
+  defineWritableActionTable<ManualHoldCandidate>(
+    [
+      ...stockItemIdentityColumns<ManualHoldCandidate>(
+        (row) => row.id,
+        (row) => row.name,
+      ),
+      translatedTableColumn("stock.item.status", () =>
+        t("stock.item.manual_hold_status"),
+      ),
+    ],
+    translatedTableColumn("stock.allocation.actions", (row) => (
+      <div class="actions">
+        <ActionButton
+          href={transferHoldReviewHref({
+            attendeeId,
+            itemId: row.id,
+            listingAttendeeId,
+            returnTo,
+          })}
+          icon="arrow-right"
+        >
+          {t("stock.allocation.transfer_hold_action")}
+        </ActionButton>
+        <AdminPostForm
+          action={adminPath("stockItemStatus", { id: row.id })}
+          layout="inline"
+        >
+          {hiddenInputs([
+            [REVISION_FIELD, String(row.revision)],
+            ["event", "release"],
+            ["returnTo", returnTo],
+          ])}
+          <SubmitButton class="btn outline" icon="x">
+            {t("stock.item.event.release")}
+          </SubmitButton>
+        </AdminPostForm>
+      </div>
+    )),
+  );
+
+const ManualHoldsSection = ({
+  attendeeId,
   line,
-  lineAllocationsTable,
-  logisticsHref,
   returnTo,
 }: {
-  allocateAction: string;
+  attendeeId: number;
   line: AttendeeStockLineView;
-  lineAllocationsTable: ReturnType<
+  returnTo: string;
+}): JSX.Element | null => {
+  if (line.manualHolds.length === 0) return null;
+  const table = manualHoldTable(attendeeId, line.listingAttendeeId, returnTo);
+  return (
+    <>
+      <h4>{t("stock.allocation.manual_holds_heading")}</h4>
+      <p class="small">{t("stock.allocation.manual_holds_note")}</p>
+      {renderTable(table, line.manualHolds)}
+    </>
+  );
+};
+
+type BookingLinePanelContext = {
+  readonly allocateAction: string;
+  readonly attendeeId: number;
+  readonly lineAllocationsTable: ReturnType<
     typeof defineWritableActionTable<ActiveBookingAllocation>
   >;
-  logisticsHref: string | null;
-  returnTo: string;
+  readonly logisticsHref: string | null;
+  readonly returnTo: string;
+};
+
+const BookingStockLinePanel = ({
+  context: {
+    allocateAction,
+    attendeeId,
+    lineAllocationsTable,
+    logisticsHref,
+    returnTo,
+  },
+  line,
+}: {
+  context: BookingLinePanelContext;
+  line: AttendeeStockLineView;
 }): JSX.Element => {
   const dateText = allocationDateText(line) || t("stock.allocation.undated");
   return (
@@ -290,6 +375,11 @@ const BookingStockLinePanel = ({
         table={lineAllocationsTable}
       />
       <AllocateForm action={allocateAction} line={line} />
+      <ManualHoldsSection
+        attendeeId={attendeeId}
+        line={line}
+        returnTo={returnTo}
+      />
     </Panel>
   );
 };
@@ -345,11 +435,14 @@ export const AttendeeStockPanel = ({
       </Panel>
       {lines.map((line) => (
         <BookingStockLinePanel
-          allocateAction={allocateAction}
+          context={{
+            allocateAction,
+            attendeeId,
+            lineAllocationsTable,
+            logisticsHref,
+            returnTo,
+          }}
           line={line}
-          lineAllocationsTable={lineAllocationsTable}
-          logisticsHref={logisticsHref}
-          returnTo={returnTo}
         />
       ))}
     </>

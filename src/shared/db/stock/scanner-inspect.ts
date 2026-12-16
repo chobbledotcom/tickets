@@ -30,7 +30,10 @@ import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { checkedOutQuantityOf } from "#shared/stock/allocations.ts";
+import {
+  checkedOutQuantityOf,
+  manualReservationOf,
+} from "#shared/stock/allocations.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -69,6 +72,7 @@ type InspectedStockItem = {
   readonly kind: "stock_item";
   readonly kitRollup: KitRollup;
   readonly location: Pick<StockLocationRow, "id" | "name" | "path" | "status">;
+  readonly manualHold: boolean;
 };
 
 /** Detailed inspect payload for one stock location. */
@@ -154,6 +158,7 @@ const inspectStockItem = async (
     kind: "stock_item",
     kitRollup,
     location: requireValue(location, "Stock item has no location"),
+    manualHold: manualReservationOf(stored, activeAllocRows),
   };
 };
 

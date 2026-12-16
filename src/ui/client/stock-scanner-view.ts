@@ -263,7 +263,9 @@ const itemCard = (
   rows: [
     [
       wording.word("statusLabel"),
-      wording.word(`itemStatus_${data.item.status}`),
+      data.item.status === "reserved"
+        ? wording.word(data.manual_hold ? "manualHold" : "orderReserved")
+        : wording.word(`itemStatus_${data.item.status}`),
     ],
     [
       wording.word("locationLabel"),

@@ -93,9 +93,9 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   facts: {
     deletable: false,
     kitReady: false,
-    kitReadyWhenReserved: false,
     movable: false,
     outOfUse: false,
+    reserved: false,
     usable: false,
   },
   moves: {
@@ -145,7 +145,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     in_transit: {},
     maintenance: { movable: true, outOfUse: true },
     missing: {},
-    reserved: { kitReadyWhenReserved: true, movable: true, usable: true },
+    reserved: { movable: true, reserved: true, usable: true },
     retired: { deletable: true },
   },
   statusIds: [
@@ -210,10 +210,9 @@ const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,
 );
 
-/** Whether a stock item has the status that the warehouse setting can count
- *  as ready in a kit. */
+/** Whether a stock item currently holds the `reserved` status. */
 export const isStockItemReserved = STOCK_ITEM_MACHINE.where(
-  (node) => node.kitReadyWhenReserved,
+  (node) => node.reserved,
 );
 
 /** Whether a stock item status counts as ready in a kit under the site's

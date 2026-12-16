@@ -243,6 +243,7 @@ const SCANNER_PAGE_WORDS = {
     key: "stock.kit.short_quantity",
   },
   locationLabel: { holes: [], key: "stock.scanner.location_label" },
+  manualHold: { holes: [], key: "stock.scanner.manual_hold" },
   movedOk: { holes: ["path", "sku"], key: "stock.scanner.moved_ok" },
   movedReplayed: {
     holes: ["path", "sku"],
@@ -254,6 +255,7 @@ const SCANNER_PAGE_WORDS = {
   ofLimit: { holes: ["limit", "load"], key: "stock.metrics.of_limit" },
   onHand: { holes: [], key: "stock.metrics.on_hand" },
   onHandHere: { holes: [], key: "stock.scanner.on_hand_here" },
+  orderReserved: { holes: [], key: "stock.scanner.order_reserved" },
   overloadConfirm: {
     holes: ["details", "path"],
     key: "stock.scanner.overload_confirm",

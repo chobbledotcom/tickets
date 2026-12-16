@@ -1,10 +1,12 @@
 /** Stock allocation messages for admin pages, run sheets, and the API. */
 
 import { t } from "#i18n";
+import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocation-wire.ts";
 import {
   type AllocateStockError,
+  type BookingWindow,
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
@@ -14,6 +16,11 @@ export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(
   "stock.allocation.error",
   STOCK_ALLOCATION_FAILURE_STATUS,
 );
+
+const reviewedDatesLabel = (window: BookingWindow): string =>
+  window === null
+    ? t("stock.allocation.undated")
+    : formatDateRangeLabel(window.startDay, window.endDay);
 
 /** Format a detailed human-readable refusal message for an allocate error. */
 export const formatAllocateError = (error: AllocateStockError): string => {
@@ -25,6 +32,14 @@ export const formatAllocateError = (error: AllocateStockError): string => {
   if (error.code === "kit_blocked") {
     const skus = error.blockers.map((b) => b.sku).join(", ");
     return t("stock.allocation.error.kit_blocked_detail", { skus });
+  }
+  if (error.code === "order_changed") {
+    return t("stock.allocation.error.order_changed_detail", {
+      currentDates: reviewedDatesLabel(error.currentDates),
+      currentQuantity: error.currentOrderQuantity,
+      expectedDates: reviewedDatesLabel(error.expectedDates),
+      expectedQuantity: error.expectedOrderQuantity,
+    });
   }
   if (error.code === "insufficient_quantity") {
     const { available, conflictDay, requested } = error;

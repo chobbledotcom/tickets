@@ -203,6 +203,7 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
     },
   },
   location: { id: 1, name: "Bin A1", path: "A1", status: "active" },
+  manual_hold: false,
   ...overrides,
 });
 

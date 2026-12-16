@@ -24,6 +24,7 @@ import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import { ParagraphLink } from "#templates/admin/writable-only.tsx";
 import {
   ActionButton,
   type IconName,
@@ -259,9 +260,7 @@ export const stockAllocationMarkLostPage = (
     action: adminPath("stockAllocationMarkLost", { id: row.id }),
     buttonText: t("stock.allocation.mark_lost_button"),
     children: (
-      <p>
-        <a href={returnTo}>{t("common.cancel")}</a>
-      </p>
+      <ParagraphLink href={returnTo}>{t("common.cancel")}</ParagraphLink>
     ),
     confirm: {
       args: { name: escapeHtml(row.itemName), sku: escapeHtml(row.sku) },

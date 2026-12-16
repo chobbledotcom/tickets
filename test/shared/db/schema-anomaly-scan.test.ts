@@ -14,7 +14,10 @@ import { addLocation } from "#test/blackbox/stock/locations.ts";
 import {
   addPool,
   allocations,
+  hire,
   linkPoolListing,
+  SAT,
+  SUN,
 } from "#test/blackbox/stock-allocations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
@@ -383,5 +386,46 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         (a) => a.recordId === `stock_pool_listing:${pool.id}->666`,
       ),
     ).toBe(false);
+  });
+
+  it("flags legacy manual holds overlapped by an order reservation, but not clean transfers", async () => {
+    const room = await hire("Anomaly Sound");
+    const legacy = await room.unit("LEG-01");
+    const transferred = await room.unit("TRN-01");
+    const normal = await room.unit("NRM-01");
+    const alice = await room.book("Alice", SAT);
+
+    await room.itemEvent(legacy, "reserve");
+    await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, initial_status, created, updated_at)
+          VALUES (${alice.listingAttendeeId}, ${legacy.id}, 1, 'reserved', 'reserved', '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')`,
+    );
+
+    const held = await room.itemEvent(transferred, "reserve");
+    const transferRes = await room.api.post(
+      "/api/admin/stock-allocations/transfer-hold",
+      {
+        attendee_id: alice.attendeeId,
+        expected_dates: { end_day: SUN, start_day: SAT },
+        expected_order_quantity: 1,
+        idempotency_key: "clean-transfer-1",
+        include_kit: false,
+        kind: "transfer_hold",
+        listing_attendee_id: alice.listingAttendeeId,
+        quantity: 1,
+        revision: held.revision,
+        stock_item_id: transferred.id,
+      },
+    );
+    expect(transferRes.status).toBe(201);
+    await room.reserve(alice, normal);
+
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_manual_hold_overlap",
+        recordId: `stock_item:${legacy.id}`,
+        state: "reserved",
+      },
+    ]);
   });
 });

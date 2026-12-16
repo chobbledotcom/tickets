@@ -298,6 +298,23 @@ export const itemAllocationStatusesQuery = (stockItemId: number) =>
     .groupBy((row) => [row.status])
     .pick("status");
 
+/** Active allocation rows belonging to any item in `itemIds`. */
+export const activeAllocationsForItemsQuery = (itemIds: readonly number[]) =>
+  activeAllocationRowsQuery().where((alloc) =>
+    among(alloc.stockItemId, itemIds),
+  );
+
+/** Distinct item IDs that hold any active allocation across all dates. */
+export const itemIdsWithActiveAllocationsQuery = (itemIds: readonly number[]) =>
+  activeAllocationsForItemsQuery(itemIds)
+    .groupBy((alloc) => [alloc.stockItemId])
+    .pick("stockItemId");
+
+/** Collect distinct `stockItemId`s from active-allocation rows or all-date probes. */
+export const activeItemIdSet = (
+  rows: readonly { readonly stockItemId: number }[],
+): ReadonlySet<number> => new Set(rows.map((row) => row.stockItemId));
+
 /** Live item fields needed during allocation creates and transitions. */
 export type LiveAllocationItem = StockItemCoreFields & {
   readonly revision: number;
@@ -309,6 +326,7 @@ export type AllocationLiveState = {
     number,
     readonly ActiveAllocationInterval[]
   >;
+  readonly activeItemIds: ReadonlySet<number>;
   readonly itemsById: ReadonlyMap<number, LiveAllocationItem>;
 };
 
@@ -327,19 +345,36 @@ const allocationItemsQuery = (itemIds: readonly number[]) =>
     "trackingMode",
   );
 
-/** Read live items and their active allocations in one batched round trip. */
+/** Read live items and their active allocations in one batched round trip.
+ *  When date bounds restrict the active window read, also probe all-date
+ *  existence so manual-hold checks never misread an out-of-range order hold. */
 export const readAllocationLiveStateOn = async (
   tx: TxScope,
   itemIds: readonly number[],
   timezone: string,
   bounds?: BookingDateBounds,
 ): Promise<AllocationLiveState> => {
-  const [itemRows, activeRows] = await readBatchOn(tx, [
-    allocationItemsQuery(itemIds),
-    activeAllocationsWithWindowsQuery(itemIds, bounds),
-  ]);
+  const [itemRows, activeRows, activeIdRows] =
+    bounds === undefined
+      ? [
+          ...(await readBatchOn(tx, [
+            allocationItemsQuery(itemIds),
+            activeAllocationsWithWindowsQuery(itemIds),
+          ])),
+          undefined,
+        ]
+      : await readBatchOn(tx, [
+          allocationItemsQuery(itemIds),
+          activeAllocationsWithWindowsQuery(itemIds, bounds),
+          itemIdsWithActiveAllocationsQuery(itemIds),
+        ]);
+  const activeByItem = groupAllocationsByItem(activeRows, timezone);
   return {
-    activeByItem: groupAllocationsByItem(activeRows, timezone),
+    activeByItem,
+    activeItemIds:
+      activeIdRows === undefined
+        ? new Set(activeByItem.keys())
+        : activeItemIdSet(activeIdRows),
     itemsById: byId(itemRows),
   };
 };

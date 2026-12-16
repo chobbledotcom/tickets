@@ -33,10 +33,16 @@ describe("schema shape", () => {
     });
   });
 
-  it("reads an array item and a picklist's options", () => {
+  it("reads an array item, strict objects, literals, and a picklist's options", () => {
     expect(schemaShape(v.array(v.object({ id: v.number() })))).toEqual({
       item: { entries: { id: { kind: "number" } }, kind: "object" },
       kind: "array",
+    });
+    expect(
+      schemaShape(v.strictObject({ kind: v.literal("transfer_hold") })),
+    ).toEqual({
+      entries: { kind: { kind: "picklist", options: ["transfer_hold"] } },
+      kind: "object",
     });
     expect(schemaShape(v.picklist(["standard", "daily"]))).toEqual({
       kind: "picklist",

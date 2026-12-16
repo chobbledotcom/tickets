@@ -4,6 +4,7 @@
 import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { t } from "#i18n";
+import { formReturnPath } from "#routes/admin/login-return.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -11,7 +12,7 @@ import {
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { adminRedirect } from "#routes/response.ts";
+import { redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -66,23 +67,15 @@ export const stockRecordRoutes = <
   const press = createIdEntityHandler(
     probeEntityId(stockRowExistsPrimary(tables[table])),
   )(formGuardAt(`${page}Status`))(async (id, _session, form) => {
+    const returnTo = formReturnPath(form, "returnTo", adminPath(page, { id }));
     const command = spec.status.machine.readForm(form);
     const moved = command.success
       ? await spec.status.move(id, command.output)
       : errorResult("refused" as const);
     if (moved.ok) {
-      return adminRedirect(
-        page,
-        { id },
-        t(`stock.${kind}.success.moved`),
-        true,
-      );
+      return redirect(returnTo, t(`stock.${kind}.success.moved`), true);
     }
-    return pageRefusalResponse(
-      spec.status.refusals,
-      moved.error,
-      adminPath(page, { id }),
-    );
+    return pageRefusalResponse(spec.status.refusals, moved.error, returnTo);
   });
   return defineAdminRoutes({
     ...recordRoutes(spec.record, spec.pages, spec.tabs),

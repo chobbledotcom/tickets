@@ -26,7 +26,7 @@ import {
   groupedRecordFields,
   recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { SubmitButton } from "#templates/components/actions.tsx";
+import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
   type KeyValueItem,
@@ -153,6 +153,7 @@ type StatusPanelProps =
   | {
       allowedEvents: readonly StockItemEvent[];
       kind: "item";
+      manualHold: boolean;
       row: StatusRow<StockItemStatus>;
     }
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
@@ -177,8 +178,12 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       ? props.allowedEvents
       : STATUS_PANEL.location.eventsFrom(props.row.status);
   if (events.length === 0) return new SafeHtml("");
+  const manualHold = props.kind === "item" && props.manualHold;
   return (
     <Panel title={t(`stock.${kind}.status`)}>
+      {manualHold ? (
+        <p class="small">{t("stock.item.manual_hold_note")}</p>
+      ) : null}
       <AdminPostForm
         action={adminPath(route, { id: row.id })}
         class="actions"
@@ -195,6 +200,14 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
             {t(`stock.${kind}.event.${event}`)}
           </SubmitButton>
         ))}
+        {manualHold ? (
+          <ActionButton
+            href={adminPath("stockItemTransferHold", { id: row.id })}
+            icon="arrow-right"
+          >
+            {t("stock.allocation.transfer_hold_action")}
+          </ActionButton>
+        ) : null}
       </AdminPostForm>
     </Panel>
   );

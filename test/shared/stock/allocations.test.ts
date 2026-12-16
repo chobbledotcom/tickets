@@ -1,17 +1,23 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  checkNewAllocationForItem,
+  checkOutTransitionRefusal,
+  checkTransferHoldForItem,
+  planAllocationItems,
+} from "#shared/stock/allocation-checks.ts";
+import {
   type ActiveAllocationInterval,
   allocationReplayMatches,
   type BookingWindow,
   bookingWindowOf,
+  bookingWindowsEqual,
   checkedOutQuantityOf,
-  checkNewAllocationForItem,
-  checkOutTransitionRefusal,
   formatRunSheetStockSkus,
+  hasManualHold,
   isWindowOverdueOn,
+  manualReservationOf,
   peakOverlappingQuantity,
-  planAllocationItems,
   STOCK_ALLOCATION_FAILURE_STATUS,
   windowCoversDay,
   windowsOverlap,
@@ -64,8 +70,11 @@ describe("stock allocation pure rules", () => {
       item_unavailable: 409,
       kit_blocked: 409,
       kit_quantity_overflow: 409,
+      manual_hold: 409,
+      not_manual_hold: 409,
       not_yours: 403,
       notFound: 404,
+      order_changed: 409,
       quantity_unit: 400,
       refused: 409,
       stale: 409,
@@ -170,15 +179,34 @@ describe("stock allocation pure rules", () => {
     const undated = [alloc(22, null, "checked_out")];
     const repairBulk = { ...bulk, status: "maintenance" } as const;
     const cases = [
-      [reserved, held, 1, "reserved", sun, null],
-      [reserved, held, 1, "reserved", weekend, conflict],
-      [checkedOut, unitOut, 1, "reserved", sun, null],
-      [checkedOut, unitOut, 1, "checked_out", sun, out],
-      [unit, unitOut, 1, "checked_out", sun, out],
-      [unit, [], 2, "reserved", sat, unitOnly],
-      [repairUnit, [], 1, "reserved", sat, unavailable],
-      [repairBulk, [], 1, "reserved", sat, unavailable],
-      [{ ...bulk, status: "reserved" }, [], 1, "reserved", sat, unavailable],
+      [reserved, held, 1, "reserved", sun, null, false],
+      [reserved, held, 1, "reserved", weekend, conflict, false],
+      [reserved, [], 1, "reserved", sat, { code: "manual_hold" }, true],
+      [reserved, [], 1, "checked_out", sat, { code: "manual_hold" }, true],
+      [
+        { ...bulk, status: "reserved" },
+        [],
+        1,
+        "reserved",
+        sat,
+        { code: "manual_hold" },
+        true,
+      ],
+      [checkedOut, unitOut, 1, "reserved", sun, null, false],
+      [checkedOut, unitOut, 1, "checked_out", sun, out, false],
+      [unit, unitOut, 1, "checked_out", sun, out, false],
+      [unit, [], 2, "reserved", sat, unitOnly, false],
+      [repairUnit, [], 1, "reserved", sat, unavailable, false],
+      [repairBulk, [], 1, "reserved", sat, unavailable, false],
+      [
+        { ...bulk, status: "reserved" },
+        [],
+        1,
+        "reserved",
+        sat,
+        unavailable,
+        false,
+      ],
       [
         { ...bulk, status: "checked_out" },
         [],
@@ -186,6 +214,7 @@ describe("stock allocation pure rules", () => {
         "checked_out",
         sat,
         unavailable,
+        false,
       ],
       [
         bulk,
@@ -194,11 +223,12 @@ describe("stock allocation pure rules", () => {
         "reserved",
         weekend,
         shortage(8, 10, day(13)),
+        false,
       ],
-      [bulk, [alloc(20, sat)], 1, "reserved", sat, noneLeft],
-      [bulk, [alloc(22, sat)], 1, "reserved", sat, noneLeft],
-      [bulk, bulkOut, 8, "checked_out", sun, shortage(5, 8, day(14))],
-      [bulk, undated, 1, "checked_out", null, shortage(0, 1, null)],
+      [bulk, [alloc(20, sat)], 1, "reserved", sat, noneLeft, false],
+      [bulk, [alloc(22, sat)], 1, "reserved", sat, noneLeft, false],
+      [bulk, bulkOut, 8, "checked_out", sun, shortage(5, 8, day(14)), false],
+      [bulk, undated, 1, "checked_out", null, shortage(0, 1, null), false],
     ] as const;
     for (const [
       item,
@@ -207,10 +237,12 @@ describe("stock allocation pure rules", () => {
       targetStatus,
       targetWindow,
       error,
+      manualHold,
     ] of cases) {
       const result = checkNewAllocationForItem({
         existingActive,
         item,
+        manualHold,
         requestedQuantity,
         targetStatus,
         targetWindow,
@@ -219,6 +251,80 @@ describe("stock allocation pure rules", () => {
         error === null ? { ok: true, value: undefined } : { error, ok: false },
       );
     }
+  });
+
+  it("derives manual holds and checks atomic transfer preconditions", () => {
+    expect(hasManualHold(reserved, false)).toBe(true);
+    expect(hasManualHold(reserved, true)).toBe(false);
+    expect(hasManualHold(unit, false)).toBe(false);
+    expect(manualReservationOf(reserved, [])).toBe(true);
+    expect(manualReservationOf(reserved, [alloc(1, sat)])).toBe(false);
+    expect(bookingWindowsEqual(null, null)).toBe(true);
+    expect(bookingWindowsEqual(null, sat)).toBe(false);
+    expect(bookingWindowsEqual(sat, null)).toBe(false);
+    expect(bookingWindowsEqual(sat, sat)).toBe(true);
+    expect(bookingWindowsEqual(sat, sun)).toBe(false);
+
+    const revReserved = { ...reserved, revision: 2 };
+    const revBulk = {
+      ...bulk,
+      quantity: 3,
+      revision: 4,
+      status: "reserved",
+    } as const;
+    expect(
+      checkTransferHoldForItem({
+        expectedRevision: 2,
+        item: revReserved,
+        manualHold: true,
+        requestedQuantity: 1,
+        targetWindow: sat,
+      }),
+    ).toEqual({ ok: true, value: undefined });
+    expect(
+      checkTransferHoldForItem({
+        expectedRevision: 2,
+        item: revReserved,
+        manualHold: true,
+        requestedQuantity: 2,
+        targetWindow: sat,
+      }),
+    ).toEqual({ error: { code: "quantity_unit" }, ok: false });
+    expect(
+      checkTransferHoldForItem({
+        expectedRevision: 1,
+        item: revReserved,
+        manualHold: true,
+        requestedQuantity: 1,
+        targetWindow: sat,
+      }),
+    ).toEqual({ error: { code: "stale" }, ok: false });
+    expect(
+      checkTransferHoldForItem({
+        expectedRevision: 2,
+        item: revReserved,
+        manualHold: false,
+        requestedQuantity: 1,
+        targetWindow: sat,
+      }),
+    ).toEqual({ error: { code: "not_manual_hold" }, ok: false });
+    expect(
+      checkTransferHoldForItem({
+        expectedRevision: 4,
+        item: revBulk,
+        manualHold: true,
+        requestedQuantity: 5,
+        targetWindow: sat,
+      }),
+    ).toEqual({
+      error: {
+        available: 3,
+        code: "insufficient_quantity",
+        conflictDay: day(13),
+        requested: 5,
+      },
+      ok: false,
+    });
   });
 
   it("checks physical stock before checkout of an existing reservation", () => {

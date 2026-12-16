@@ -63,9 +63,17 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
           (schema as v.OptionalSchema<v.GenericSchema, undefined>).wrapped,
         ),
       };
+    case "literal":
+      return {
+        kind: "picklist",
+        options: [
+          String((schema as v.LiteralSchema<v.Literal, undefined>).literal),
+        ],
+      };
     case "number":
       return numberShapeOf(schema);
-    case "object": {
+    case "object":
+    case "strict_object": {
       const entries = (schema as v.ObjectSchema<v.ObjectEntries, undefined>)
         .entries;
       return {

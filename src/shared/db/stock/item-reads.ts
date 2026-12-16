@@ -2,7 +2,6 @@
  * Read projections for a single stock item's Overview page and movement history.
  */
 
-import { decryptAttendeeNames } from "#db/attendees/queries.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
@@ -16,9 +15,9 @@ import {
 } from "#db/stock/accessories.ts";
 import { itemAllocationStatusesQuery } from "#db/stock/allocation-guards.ts";
 import {
+  decryptAttendeeRows,
   type ItemAllocationView,
   itemAllocationsQuery,
-  withAttendeeName,
 } from "#db/stock/allocation-reads.ts";
 import {
   itemListingLinks,
@@ -30,9 +29,10 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import { listingChoicesQuery } from "#db/stock/listing-links.ts";
-import { byId, requiredMapValue, uniqueBy } from "#fp";
+import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
+import { manualReservationOf } from "#shared/stock/allocations.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
   allowedItemEventsWithAllocations,
@@ -130,28 +130,10 @@ export type StockItemOverview = {
   readonly kitRollup: KitRollup;
   readonly linkedListings: readonly StockItemListingMember[];
   readonly location: LocationPathRow;
+  readonly manualHold: boolean;
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
-};
-
-const decryptRecentAllocations = async (
-  recentAllocs: readonly (Omit<ItemAllocationView, "attendeeName"> & {
-    readonly piiBlob: string;
-  })[],
-  getPrivateKey: () => Promise<CryptoKey>,
-): Promise<ItemAllocationView[]> => {
-  if (recentAllocs.length === 0) return [];
-  const contacts = uniqueBy(
-    (row: (typeof recentAllocs)[number]) => row.attendeeId,
-  )(recentAllocs).map(({ attendeeId, piiBlob }) => ({
-    id: attendeeId,
-    piiBlob,
-  }));
-  const names = await decryptAttendeeNames(contacts, await getPrivateKey());
-  return recentAllocs.map(({ piiBlob: _piiBlob, ...row }) =>
-    withAttendeeName(names)(row),
-  );
 };
 
 /** Load one stock item's Overview data in one primary batch. */
@@ -202,10 +184,7 @@ export const stockItemOverviewData = async (
     checkedOut,
   );
   const locationId = requiredMapValue(itemById, item.id).locationId;
-  const allocations = await decryptRecentAllocations(
-    recentAllocs,
-    getPrivateKey,
-  );
+  const allocations = await decryptAttendeeRows(recentAllocs, getPrivateKey);
   return {
     ...kitMembersOf(links, items, locations, item.id),
     allocations,
@@ -221,6 +200,7 @@ export const stockItemOverviewData = async (
     kitRollup,
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
+    manualHold: manualReservationOf(item, activeAllocRows),
     movements: movements.map(shownMovement),
     pool: poolRows[0] ?? null,
   };

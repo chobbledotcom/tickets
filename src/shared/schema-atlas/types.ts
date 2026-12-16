@@ -20,6 +20,7 @@ export type SchemaAnomalyKey =
   | "stock_item_retired_with_links"
   | "stock_location_invalid_parent"
   | "stock_location_retired_non_empty"
+  | "stock_manual_hold_overlap"
   | "stock_missing_scan_token"
   | "stock_unit_link_quantity"
   | "sumup_checkout_id_mismatch"

@@ -16,8 +16,10 @@ import {
 } from "#fp";
 import {
   type AllocationCoreFields,
+  type BookingAttendeeIdentity,
   type BookingWindow,
   isWindowOverdueOn,
+  manualReservationOf,
   windowCoversDay,
 } from "#shared/stock/allocations.ts";
 import {
@@ -68,11 +70,7 @@ export type ForecastResourceRow = StockResourceSummary & {
   readonly usableSupply: number;
 };
 
-type ForecastUnassignedBooking = {
-  readonly attendeeId: number;
-  readonly attendeeName: string;
-  readonly listingAttendeeId: number;
-  readonly listingName: string;
+type ForecastUnassignedBooking = BookingAttendeeIdentity & {
   readonly unassignedCount: number;
 };
 
@@ -238,13 +236,18 @@ const heldByItem = (
 
 const netItemCapacitiesOn = (
   items: readonly DemandItem[],
+  activeByItem: ReadonlyMap<number, readonly AllocationCoreFields[]>,
   undatedHeld: ReadonlyMap<number, number>,
   overdueHeld: ReadonlyMap<number, number>,
   includeOverdue: boolean,
 ): ReadonlyMap<number, number> =>
   new Map(
     items.map((item) => {
-      const usable = isStockItemUsable(item) ? item.quantity : 0;
+      const manualHold = manualReservationOf(
+        item,
+        activeByItem.get(item.id) ?? [],
+      );
+      const usable = isStockItemUsable(item) && !manualHold ? item.quantity : 0;
       const held =
         (undatedHeld.get(item.id) ?? 0) +
         (includeOverdue ? (overdueHeld.get(item.id) ?? 0) : 0);
@@ -298,11 +301,24 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     overdueEntries.map(({ row }) => row),
     items,
   );
+  const activeByItem = Map.groupBy(input.allocations, (row) => row.stockItemId);
   const netCapacityPast = once(() =>
-    netItemCapacitiesOn(input.items, undatedHeld, overdueHeld, false),
+    netItemCapacitiesOn(
+      input.items,
+      activeByItem,
+      undatedHeld,
+      overdueHeld,
+      false,
+    ),
   );
   const netCapacityCurrent = once(() =>
-    netItemCapacitiesOn(input.items, undatedHeld, overdueHeld, true),
+    netItemCapacitiesOn(
+      input.items,
+      activeByItem,
+      undatedHeld,
+      overdueHeld,
+      true,
+    ),
   );
   const days = input.days.map((date): ForecastDay => {
     const active = mapNotNullish(

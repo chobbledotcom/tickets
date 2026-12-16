@@ -2,25 +2,29 @@
 \* Stock allocations assign warehouse items to dated customer order lines.
 \* One single item can be reserved for non-overlapping days (Saturday and
 \* Sunday), but never for overlapping days and never physically checked out
-\* twice at once. Marking a batch item lost lowers its stored quantity, bulk
-\* maintenance blocks new assignments and check-outs, and an idempotency key
-\* stays bound to its initial creation status even after status transitions.
+\* twice at once. A manual hold blocks ordinary order assignments until staff
+\* explicitly transfer it in one atomic step, and a failed kit transfer keeps
+\* the manual hold intact. Marking a batch item lost lowers its stored quantity,
+\* bulk maintenance blocks new assignments and check-outs, and replay keys stay
+\* bound to their original command even after status transitions.
 EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 
 \* stockAllocationsModel in scripts/verify-models/stock-allocations.ts supplies
-\* AllocFacts. It runs allocateStockToBooking, transitionStockAllocations, and
-\* transitionStockItem against a real database with one unit item, one bulk
-\* item of quantity two, and three dated order slots: slot 1 (Saturday),
-\* slot 2 (Saturday to Sunday), and slot 3 (Sunday).
+\* AllocFacts. It runs allocateStockToBooking, transferManualHoldToBooking,
+\* transitionStockAllocations, and transitionStockItem against a real database
+\* with one unit item (linked to one missing required accessory), one bulk item
+\* of quantity two, and three dated order slots: slot 1 (Saturday), slot 2
+\* (Saturday to Sunday), and slot 3 (Sunday).
 \* Observed: the outcome and the stored item, replay-key, and slot states before
 \* and after each command. The expected result below uses no production guard.
 \* Assumed: each transaction finishes before the next command starts.
-\* The model covers one unit item, one bulk item, quantity one per allocation,
-\* one idempotency key on slot 1, and three fixed date slots. It does not check
-\* kits, HTTP responses, stale revisions, database locks, or eventual progress.
+\* The model covers one unit item, one missing required accessory, one bulk
+\* item, quantity one per allocation, one ordinary replay key and one transfer
+\* replay key on slot 1, and three fixed date slots. It does not check HTTP
+\* responses, stale revisions, database locks, or eventual progress.
 VARIABLES
-  \* Stored snapshot of unit status, bulk status/qty, active slots, and replay key.
-  \* @typeAlias: allocState = { us: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b2: Str, b3: Str, ki: Str };
+  \* Stored snapshot of unit/bulk status, bulk qty, active slots, and replay keys.
+  \* @typeAlias: allocState = { us: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b2: Str, b3: Str, ki: Str, ti: Str };
   \* @type: $allocState;
   state,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -28,29 +32,31 @@ VARIABLES
   safeSoFar
 
 UnitStatuses == {"available", "reserved", "checked_out", "maintenance", "missing"}
-BulkStatuses == {"available", "maintenance"}
+BulkStatuses == {"available", "reserved", "maintenance"}
 SlotStates == {"none", "reserved", "checked_out"}
 KeyInitStates == {"none", "reserved"}
+TransferKeyStates == {"none", "transferred"}
 Slots == {1, 2, 3}
 Items == {1, 2}
 
 StateSpace ==
   [us : UnitStatuses, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
    bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b2 : SlotStates,
-   b3 : SlotStates, ki : KeyInitStates]
+   b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates]
 
-\* @type: (Str, Str, Str, Str, Str, Int, Str, Str, Str, Str) => $allocState;
-Snapshot(us, s1, s2, s3, bs, bq, k1, k2, k3, ki) ==
-  [us |-> us, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq, b1 |-> k1, b2 |-> k2, b3 |-> k3, ki |-> ki]
+\* @type: (Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str) => $allocState;
+Snapshot(us, s1, s2, s3, bs, bq, k1, k2, k3, ki, ti) ==
+  [us |-> us, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
+   b1 |-> k1, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti]
 
 \* @type: ($allocFactsFact) => $allocState;
 Before(f) == Snapshot(f.beforeUnitStatus, f.beforeU1, f.beforeU2, f.beforeU3,
                       f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1, f.beforeB2,
-                      f.beforeB3, f.beforeKeyInit)
+                      f.beforeB3, f.beforeKeyInit, f.beforeTransferKey)
 \* @type: ($allocFactsFact) => $allocState;
 After(f) == Snapshot(f.afterUnitStatus, f.afterU1, f.afterU2, f.afterU3,
                      f.afterBulkStatus, f.afterBulkQty, f.afterB1, f.afterB2,
-                     f.afterB3, f.afterKeyInit)
+                     f.afterB3, f.afterKeyInit, f.afterTransferKey)
 
 \* @type: (Str) => Bool;
 IsActive(st) == st /= "none"
@@ -80,7 +86,17 @@ UnitReserved(s) == CountReserved(s.u1) + CountReserved(s.u2) + CountReserved(s.u
 UnitOut(s) == CountOut(s.u1) + CountOut(s.u2) + CountOut(s.u3)
 
 \* @type: ($allocState) => Int;
+BulkActive(s) == CountActive(s.b1) + CountActive(s.b2) + CountActive(s.b3)
+
+\* @type: ($allocState) => Int;
 BulkOut(s) == CountOut(s.b1) + CountOut(s.b2) + CountOut(s.b3)
+
+\* Manual hold: reserved item with zero active order allocations.
+\* @type: ($allocState) => Bool;
+UnitManualHold(s) == s.us = "reserved" /\ UnitReserved(s) = 0 /\ UnitOut(s) = 0
+
+\* @type: ($allocState) => Bool;
+BulkManualHold(s) == s.bs = "reserved" /\ BulkActive(s) = 0
 
 \* Slot 1 (Sat) overlaps slot 2 (Sat-Sun). Slot 3 (Sun) overlaps slot 2.
 \* Slots 1 and 3 are adjacent and do not overlap.
@@ -97,26 +113,32 @@ BulkPeakFor(s, slot) ==
      ELSE IF sat >= sun THEN sat ELSE sun
 
 \* Core warehouse invariants: no overlapping active unit allocations, at most
-\* one physical check-out on the unit, synchronised unit status, bulk maintenance
-\* has no physical check-outs, and bulk checked-out count bounded by bulkQty.
+\* one physical check-out on the unit, synchronised unit status, bulk manual
+\* hold has no active order claims, bulk maintenance has no physical check-outs,
+\* and bulk checked-out count bounded by bulkQty.
 \* @type: ($allocState) => Bool;
 ValidAllocations(s) ==
   /\ s \in StateSpace
   /\ ~(IsActive(s.u1) /\ IsActive(s.u2))
   /\ ~(IsActive(s.u2) /\ IsActive(s.u3))
   /\ UnitOut(s) <= 1
-  /\ (UnitOut(s) = 1 <=> s.us = "checked_out")
+  /\ (UnitOut(s) = 1 => s.us = "checked_out")
   /\ (s.us = "available" => UnitOut(s) = 0 /\ UnitReserved(s) = 0)
+  /\ (s.bs = "reserved" => BulkActive(s) = 0)
   /\ (s.bs = "maintenance" => BulkOut(s) = 0)
   /\ BulkOut(s) <= s.bq
 
 \* @type: ($allocFactsFact) => Bool;
 CommandInScope(f) ==
-  CASE f.action \in {"reserve", "checkoutNow", "checkOut", "returnAlloc", "cancelAlloc", "markLost"} ->
+  CASE f.action \in {"reserve", "checkoutNow", "checkOut", "returnAlloc",
+                     "cancelAlloc", "markLost", "transferHold"} ->
          f.item \in Items /\ f.slot \in Slots
-    [] f.action \in {"startMaint", "finishMaint"} ->
+    [] f.action \in {"startMaint", "finishMaint", "manualReserve", "manualRelease"} ->
          f.item \in Items /\ f.slot = 0
-    [] f.action \in {"reserveKey", "replayReserved", "replayCheckedOut"} ->
+    [] f.action \in {"manualCheckout", "manualCheckIn"} ->
+         f.item = 1 /\ f.slot = 0
+    [] f.action \in {"reserveKey", "replayReserved", "replayCheckedOut",
+                     "transferHoldFailKit", "transferHoldKey", "replayTransfer"} ->
          f.item = 1 /\ f.slot = 1
     [] OTHER -> FALSE
 
@@ -149,7 +171,8 @@ TerminalVerdict(cur, action) ==
 
 \* @type: ($allocState, Int, Bool) => Str;
 BulkCapacityVerdict(s, slot, needCheckout) ==
-  IF s.bs /= "available" THEN "item_unavailable"
+  IF BulkManualHold(s) THEN "manual_hold"
+  ELSE IF s.bs /= "available" THEN "item_unavailable"
   ELSE IF (needCheckout /\ BulkOut(s) + 1 > s.bq) \/ BulkPeakFor(s, slot) + 1 > s.bq
   THEN "insufficient_quantity"
   ELSE "written"
@@ -158,26 +181,63 @@ BulkCapacityVerdict(s, slot, needCheckout) ==
 ReplayVerdict(s, requested) ==
   IF s.ki = requested THEN "replayed" ELSE "idempotency_conflict"
 
+\* @type: ($allocState, Str) => Str;
+UnitManualVerdict(s, action) ==
+  LET hasAny == UnitOut(s) > 0 \/ UnitReserved(s) > 0
+  IN CASE action = "manualReserve" ->
+            IF hasAny THEN "has_active_allocations"
+            ELSE IF s.us = "available" THEN "written" ELSE "refused"
+       [] action = "manualRelease" ->
+            IF hasAny THEN "has_active_allocations"
+            ELSE IF s.us = "reserved" THEN "written" ELSE "refused"
+       [] action = "manualCheckout" ->
+            IF hasAny THEN "has_active_allocations"
+            ELSE IF s.us \in {"available", "reserved"} THEN "written" ELSE "refused"
+       [] action = "manualCheckIn" ->
+            IF UnitOut(s) > 0 THEN "has_active_allocations"
+            ELSE IF s.us \in {"checked_out", "missing"} THEN "written" ELSE "refused"
+       [] OTHER -> "refused"
+
+\* @type: (Str, Int, Str) => Str;
+MaintVerdict(status, outCount, action) ==
+  CASE action = "startMaint" ->
+         IF outCount > 0 THEN "has_active_allocations"
+         ELSE IF status \in {"available", "reserved"} THEN "written"
+         ELSE "refused"
+    [] action = "finishMaint" ->
+         IF status = "maintenance" THEN "written" ELSE "refused"
+    [] OTHER -> "refused"
+
 \* @type: ($allocState, $allocFactsFact) => Str;
 UnitVerdict(s, f) ==
   LET cur == UnitSlot(s, f.slot)
   IN CASE f.action \in {"reserve", "reserveKey"} ->
             IF f.action = "reserveKey" /\ s.ki /= "none" THEN "idempotency_conflict"
+            ELSE IF UnitManualHold(s) THEN "manual_hold"
             ELSE IF s.us \notin {"available", "reserved", "checked_out"} THEN "item_unavailable"
             ELSE UnitOverlapVerdict(s, f.slot)
        [] f.action = "replayReserved" -> ReplayVerdict(s, "reserved")
        [] f.action = "replayCheckedOut" -> ReplayVerdict(s, "checked_out")
        [] f.action = "checkoutNow" ->
-            UnitCheckoutVerdict(s, UnitOverlapVerdict(s, f.slot))
+            IF UnitManualHold(s) THEN "manual_hold"
+            ELSE UnitCheckoutVerdict(s, UnitOverlapVerdict(s, f.slot))
+       [] f.action = "transferHold" ->
+            IF ~UnitManualHold(s) THEN "not_manual_hold" ELSE "written"
+       [] f.action = "transferHoldFailKit" ->
+            IF ~UnitManualHold(s) THEN "not_manual_hold" ELSE "kit_blocked"
+       [] f.action = "transferHoldKey" ->
+            IF s.ti /= "none" THEN "idempotency_conflict"
+            ELSE IF ~UnitManualHold(s) THEN "not_manual_hold"
+            ELSE "written"
+       [] f.action = "replayTransfer" ->
+            IF s.ti = "transferred" THEN "replayed" ELSE "not_manual_hold"
        [] f.action = "checkOut" ->
             IF cur /= "reserved" THEN "refused"
             ELSE UnitCheckoutVerdict(s, "written")
-       [] f.action = "startMaint" ->
-            IF UnitOut(s) > 0 THEN "has_active_allocations"
-            ELSE IF s.us \in {"available", "reserved"} THEN "written"
-            ELSE "refused"
-       [] f.action = "finishMaint" ->
-            IF s.us = "maintenance" THEN "written" ELSE "refused"
+       [] f.action \in {"startMaint", "finishMaint"} ->
+            MaintVerdict(s.us, UnitOut(s), f.action)
+       [] f.action \in {"manualReserve", "manualRelease", "manualCheckout", "manualCheckIn"} ->
+            UnitManualVerdict(s, f.action)
        [] OTHER -> TerminalVerdict(cur, f.action)
 
 \* @type: ($allocState, $allocFactsFact) => Str;
@@ -185,17 +245,23 @@ BulkVerdict(s, f) ==
   LET cur == BulkSlot(s, f.slot)
   IN CASE f.action = "reserve" -> BulkCapacityVerdict(s, f.slot, FALSE)
        [] f.action = "checkoutNow" -> BulkCapacityVerdict(s, f.slot, TRUE)
+       [] f.action = "transferHold" ->
+            IF ~BulkManualHold(s) THEN "not_manual_hold"
+            ELSE IF 1 > s.bq THEN "insufficient_quantity"
+            ELSE "written"
        [] f.action = "checkOut" ->
             IF cur /= "reserved" THEN "refused"
             ELSE IF s.bs /= "available" THEN "item_unavailable"
             ELSE IF BulkOut(s) + 1 > s.bq THEN "insufficient_quantity"
             ELSE "written"
-       [] f.action = "startMaint" ->
-            IF BulkOut(s) > 0 THEN "has_active_allocations"
-            ELSE IF s.bs = "available" THEN "written"
-            ELSE "refused"
-       [] f.action = "finishMaint" ->
-            IF s.bs = "maintenance" THEN "written" ELSE "refused"
+       [] f.action \in {"startMaint", "finishMaint"} ->
+            MaintVerdict(s.bs, BulkOut(s), f.action)
+       [] f.action = "manualReserve" ->
+            IF BulkActive(s) > 0 THEN "has_active_allocations"
+            ELSE IF s.bs = "available" THEN "written" ELSE "refused"
+       [] f.action = "manualRelease" ->
+            IF BulkActive(s) > 0 THEN "has_active_allocations"
+            ELSE IF s.bs = "reserved" THEN "written" ELSE "refused"
        [] OTHER -> TerminalVerdict(cur, f.action)
 
 \* @type: ($allocState, $allocFactsFact) => Str;
@@ -203,7 +269,7 @@ Verdict(s, f) == IF f.item = 1 THEN UnitVerdict(s, f) ELSE BulkVerdict(s, f)
 
 \* @type: (Str, Str) => Str;
 NextSlotState(cur, action) ==
-  CASE action \in {"reserve", "reserveKey"} -> "reserved"
+  CASE action \in {"reserve", "reserveKey", "transferHold", "transferHoldKey"} -> "reserved"
     [] action \in {"checkoutNow", "checkOut"} -> "checked_out"
     [] action \in {"returnAlloc", "cancelAlloc", "markLost"} -> "none"
     [] OTHER -> cur
@@ -224,19 +290,22 @@ WrittenUnitStatus(s, f, n1, n2, n3) ==
   IN IF f.item /= 1 THEN s.us
      ELSE CASE f.action \in {"reserve", "reserveKey"} ->
                  IF s.us = "available" THEN "reserved" ELSE s.us
-            [] f.action \in {"checkoutNow", "checkOut"} -> "checked_out"
-            [] f.action = "returnAlloc" -> IF anyRes THEN "reserved" ELSE "available"
+            [] f.action \in {"transferHold", "transferHoldKey", "manualReserve"} -> "reserved"
+            [] f.action \in {"checkoutNow", "checkOut", "manualCheckout"} -> "checked_out"
+            [] f.action = "manualRelease" -> "available"
+            [] f.action \in {"returnAlloc", "finishMaint", "manualCheckIn"} ->
+                 IF anyRes THEN "reserved" ELSE "available"
             [] f.action = "cancelAlloc" -> IF s.us = "reserved" /\ ~anyRes THEN "available" ELSE s.us
             [] f.action = "markLost" -> "missing"
             [] f.action = "startMaint" -> "maintenance"
-            [] f.action = "finishMaint" -> IF anyRes THEN "reserved" ELSE "available"
             [] OTHER -> s.us
 
 \* @type: ($allocState, $allocFactsFact) => Str;
 WrittenBulkStatus(s, f) ==
   IF f.item /= 2 THEN s.bs
   ELSE CASE f.action = "startMaint" -> "maintenance"
-         [] f.action = "finishMaint" -> "available"
+         [] f.action = "manualReserve" -> "reserved"
+         [] f.action \in {"finishMaint", "manualRelease", "transferHold"} -> "available"
          [] OTHER -> s.bs
 
 \* @type: ($allocState, $allocFactsFact, Str) => $allocState;
@@ -247,13 +316,14 @@ Expected(s, f, verdict) ==
            n3 == WrittenUnitSlot(s, f, 3)
            nbq == IF f.item = 2 /\ f.action = "markLost" THEN s.bq - 1 ELSE s.bq
            nki == IF f.action = "reserveKey" THEN "reserved" ELSE s.ki
+           nti == IF f.action = "transferHoldKey" THEN "transferred" ELSE s.ti
        IN Snapshot(WrittenUnitStatus(s, f, n1, n2, n3), n1, n2, n3,
                    WrittenBulkStatus(s, f), nbq,
                    WrittenBulkSlot(s, f, 1), WrittenBulkSlot(s, f, 2),
-                   WrittenBulkSlot(s, f, 3), nki)
+                   WrittenBulkSlot(s, f, 3), nki, nti)
 
 Init ==
-  /\ state := Snapshot("available", "none", "none", "none", "available", 2, "none", "none", "none", "none")
+  /\ state := Snapshot("available", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none")
   /\ safeSoFar := TRUE
 
 \* @type: ($allocState, $allocFactsFact, $allocState, Bool) => Bool;

@@ -156,6 +156,27 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
       ),
     },
     customRouteDoc(stockAllocationApi.path)(
+      stockAllocationApi.custom.transferHold,
+      "Atomically replace a stock item's manual hold with a reservation for a reviewed order line. Checks item revision, live manual hold, order dates, order quantity, and required kit accessories in one transaction",
+      {
+        accessory_allocations: [],
+        allocation: ALLOCATION_EXAMPLE,
+        replayed: false,
+      },
+      {
+        attendee_id: 9,
+        expected_dates: { end_day: "2026-06-14", start_day: forecastDay },
+        expected_order_quantity: 1,
+        idempotency_key: "transfer-booking-42-tent-01",
+        include_kit: true,
+        kind: "transfer_hold" as const,
+        listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
+        quantity: 1,
+        revision: 2,
+        stock_item_id: ALLOCATION_FIELDS.stock_item_id,
+      },
+    ),
+    customRouteDoc(stockAllocationApi.path)(
       stockAllocationApi.custom.transition,
       "Move a stock allocation through check_out, return, mark_lost, or cancel. Requires the allocation's current revision",
       {

@@ -16,7 +16,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
   ALLOCATION_ROW_COLS,
-  activeAllocationRowsQuery,
+  activeAllocationsForItemsQuery,
   activeAllocationsWithWindowsQuery,
   type LiveAllocationItem,
   stockItemsByIdsQuery,
@@ -41,13 +41,13 @@ import {
   type Result,
   requireSuccess,
 } from "#shared/result.ts";
+import { checkOutTransitionRefusal } from "#shared/stock/allocation-checks.ts";
 import type {
   AllocationTransitionTarget,
   StockAllocationWarning,
 } from "#shared/stock/allocation-wire.ts";
 import {
   type ActiveAllocationInterval,
-  checkOutTransitionRefusal,
   groupAllocationsByItem,
   peakOverlappingQuantity,
   type StockAllocationFailure,
@@ -351,9 +351,12 @@ const planSyncsOn = async (
   const [items, activeRows] = await readSyncInputsOn(
     tx,
     baseItems.pick(...TRANSITION_ITEM_COLS),
-    activeAllocationRowsQuery()
-      .where((alloc) => among(alloc.stockItemId, itemIds))
-      .pick("id", "quantity", "status", "stockItemId"),
+    activeAllocationsForItemsQuery(itemIds).pick(
+      "id",
+      "quantity",
+      "status",
+      "stockItemId",
+    ),
   );
   const activeByItem = Map.groupBy(activeRows, (row) => row.stockItemId);
   if (event === "check_out") {

@@ -58,7 +58,7 @@ export const stockSupplyConservation: ModelGuide = {
           symbol: "computeStockForecast",
         },
         {
-          path: "src/shared/stock/allocations.ts",
+          path: "src/shared/stock/allocation-checks.ts",
           symbol: "checkNewAllocationForItem",
         },
       ],

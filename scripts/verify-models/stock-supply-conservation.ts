@@ -13,9 +13,10 @@ import {
   tlaFactModuleFor,
 } from "#scripts/verify-models/data.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { checkNewAllocationForItem } from "#shared/stock/allocation-checks.ts";
 import {
   type ActiveAllocationInterval,
-  checkNewAllocationForItem,
+  manualReservationOf,
   windowCoversDay,
 } from "#shared/stock/allocations.ts";
 import {
@@ -321,16 +322,17 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
     entry.targetKind === "pool"
       ? entry.items.filter((item) => item.poolId === entry.targetId)
       : entry.items.filter((item) => item.id === entry.targetId);
-  const engineCanAssign = candidateItems.some(
-    (item) =>
-      checkNewAllocationForItem({
-        existingActive: intervals.get(item.id) ?? [],
-        item,
-        requestedQuantity: 1,
-        targetStatus: "reserved",
-        targetWindow: DAY_WINDOW,
-      }).ok,
-  );
+  const engineCanAssign = candidateItems.some((item) => {
+    const existingActive = intervals.get(item.id) ?? [];
+    return checkNewAllocationForItem({
+      existingActive,
+      item,
+      manualHold: manualReservationOf(item, existingActive),
+      requestedQuantity: 1,
+      targetStatus: "reserved",
+      targetWindow: DAY_WINDOW,
+    }).ok;
+  });
 
   const bulkRow = requireValue(
     entry.items.find((item) => item.trackingMode === "bulk"),

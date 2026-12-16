@@ -21,6 +21,7 @@ export const STOCK_VERIFICATION_MODULES = [
     {
       context: [
         "scripts/verify-models/stock-supply-conservation.ts",
+        "src/shared/stock/allocation-checks.ts",
         "src/shared/stock/allocations.ts",
         "src/shared/stock/calculators.ts",
         "src/shared/stock/demand.ts",

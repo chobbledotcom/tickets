@@ -1,28 +1,16 @@
 // effects: pure
-/** Date-aware booking allocation rules, sweep-line overlap checks, and kit
- *  allocation planning. */
+/** Date-aware booking allocation windows, manual-hold predicates, sweep-line
+ *  overlap checks, and shared refusal tables. */
 
 import { sumOf } from "#fp";
 import { addDays, zonedCalendarDay } from "#shared/dates.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type {
-  StockItemCoreFields,
-  StockKitLink,
-} from "#shared/stock/calculators.ts";
-import {
-  requiredKitAccessories,
-  safeKitQuantity,
-} from "#shared/stock/kit-rollup.ts";
+import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import {
   type AllocationCreateStatus,
-  isStockItemUsable,
+  isStockItemReserved,
   type StockAllocationStatus,
 } from "#shared/stock/machines.ts";
-import {
-  quantityExceedsUnit,
-  UNIT_QUANTITY,
-  UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
+import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 import { STATUS_TRANSITION_FAILURE_STATUS } from "#shared/stock/status-machine.ts";
 import {
   type DateString,
@@ -34,6 +22,7 @@ import {
 export const SIMPLE_ALLOCATION_CHECK_CODES = [
   "item_checked_out",
   "item_unavailable",
+  "manual_hold",
   "quantity_unit",
 ] as const;
 
@@ -43,6 +32,7 @@ export const SIMPLE_ALLOCATION_CREATE_CODES = [
   "booking_no_quantity",
   "idempotency_conflict",
   "item_missing",
+  "not_manual_hold",
 ] as const;
 
 /** All reasons a single required kit accessory can block a kit allocation. */
@@ -65,7 +55,10 @@ export const STOCK_ALLOCATION_FAILURE_STATUS = {
   item_unavailable: 409,
   kit_blocked: 409,
   kit_quantity_overflow: 409,
+  manual_hold: 409,
+  not_manual_hold: 409,
   not_yours: 403,
+  order_changed: 409,
   quantity_unit: 400,
 } as const;
 /* jscpd:ignore-end */
@@ -117,6 +110,27 @@ export const bookingWindowOf = (
   return null;
 };
 
+/** Whether two booking windows denote the exact same date range (or both undated). */
+export const bookingWindowsEqual = (
+  a: BookingWindow,
+  b: BookingWindow,
+): boolean =>
+  a === null || b === null
+    ? a === b
+    : a.startDay === b.startDay && a.endDay === b.endDay;
+
+/** Whether an item holds a manual reservation (reserved with no active orders). */
+export const hasManualHold = (
+  item: Pick<StockItemCoreFields, "status">,
+  hasAnyActiveAllocation: boolean,
+): boolean => isStockItemReserved(item) && !hasAnyActiveAllocation;
+
+/** Whether an item holds a manual reservation given all its active claims. */
+export const manualReservationOf = (
+  item: Pick<StockItemCoreFields, "status">,
+  active: readonly Pick<ActiveAllocationInterval, "status">[],
+): boolean => hasManualHold(item, active.length > 0);
+
 /** Whether two booking windows overlap. An undated window (`null`)
  *  conservatively overlaps every window. Adjacent half-open windows such as
  *  `[Sat, Sun)` and `[Sun, Mon)` do not overlap. */
@@ -139,6 +153,14 @@ export const windowCoversDay = datedWindowMatches(
 export const isWindowOverdueOn = datedWindowMatches(
   (window, day) => window.endDay <= day,
 );
+
+/** Customer and booking-line identity shared by forecast and transfer views. */
+export type BookingAttendeeIdentity = {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly listingAttendeeId: number;
+  readonly listingName: string;
+};
 
 /** One active allocation interval on a stock item. */
 export type ActiveAllocationInterval = {
@@ -166,7 +188,7 @@ const clampWindow = (
           window.startDay > target.startDay ? window.startDay : target.startDay,
       };
 
-const windowStartDay = (window: BookingWindow): DateString | null =>
+export const windowStartDay = (window: BookingWindow): DateString | null =>
   window === null ? null : window.startDay;
 
 /** Exact simultaneous peak quantity across active allocations whose windows
@@ -243,158 +265,26 @@ export type StockAllocationBlocker = {
   readonly sku: string;
 };
 
-/** Full refusal union returned when creating one stock allocation fails. */
+export type OrderChangeConflict = {
+  readonly code: "order_changed";
+  readonly currentDates: BookingWindow;
+  readonly currentOrderQuantity: number;
+  readonly expectedDates: BookingWindow;
+  readonly expectedOrderQuantity: number;
+};
+
+/** Full refusal union returned when creating or transferring a stock allocation fails. */
 export type AllocateStockError =
   | AllocationCheckFailure
+  | OrderChangeConflict
   | { readonly code: "kit_quantity_overflow"; readonly itemId: number }
   | {
       readonly blockers: readonly StockAllocationBlocker[];
       readonly code: "kit_blocked";
     }
-  | { readonly code: (typeof SIMPLE_ALLOCATION_CREATE_CODES)[number] };
-
-const insufficientQuantityError = (
-  item: StockItemCoreFields,
-  used: number,
-  requested: number,
-  conflictDay: DateString | null,
-): Result<void, AllocationCheckFailure> =>
-  errorResult({
-    available: Math.max(0, item.quantity - used),
-    code: "insufficient_quantity",
-    conflictDay,
-    requested,
-  });
-
-const checkItemAvailability = (
-  item: StockItemCoreFields,
-  existingActive: readonly ActiveAllocationInterval[],
-  requestedQuantity: number,
-  targetStatus: AllocationCreateStatus,
-  targetWindow: BookingWindow,
-): Result<void, AllocationCheckFailure> => {
-  if (targetStatus === "checked_out") {
-    const refusal = checkOutTransitionRefusal({
-      allocationQuantity: requestedQuantity,
-      existingActive,
-      item,
-    });
-    if (refusal === "insufficient_quantity") {
-      return insufficientQuantityError(
-        item,
-        checkedOutQuantityOf(existingActive),
-        requestedQuantity,
-        windowStartDay(targetWindow),
-      );
-    }
-    if (refusal !== null) return errorResult({ code: refusal });
-    return okResult(undefined);
-  }
-  return isStockItemUsable(item)
-    ? okResult(undefined)
-    : errorResult({ code: "item_unavailable" });
-};
-
-/** Check whether `item` can accept a new allocation of `requestedQuantity`
- *  starting in `targetStatus` over `targetWindow`. */
-export const checkNewAllocationForItem = (input: {
-  readonly existingActive: readonly ActiveAllocationInterval[];
-  readonly item: StockItemCoreFields;
-  readonly requestedQuantity: number;
-  readonly targetStatus: AllocationCreateStatus;
-  readonly targetWindow: BookingWindow;
-}): Result<void, AllocationCheckFailure> => {
-  const {
-    existingActive,
-    item,
-    requestedQuantity,
-    targetStatus,
-    targetWindow,
-  } = input;
-  if (quantityExceedsUnit(item.trackingMode, requestedQuantity)) {
-    return errorResult({ code: "quantity_unit" });
-  }
-  const availability = checkItemAvailability(
-    item,
-    existingActive,
-    requestedQuantity,
-    targetStatus,
-    targetWindow,
-  );
-  if (!availability.ok) return availability;
-  const { conflictDay, peak } = peakOverlappingQuantity(
-    existingActive,
-    targetWindow,
-  );
-  if (peak + requestedQuantity > item.quantity) {
-    return item.trackingMode === UNIT_TRACKING_MODE
-      ? errorResult({ code: "date_conflict", conflictDay })
-      : insufficientQuantityError(item, peak, requestedQuantity, conflictDay);
-  }
-  return okResult(undefined);
-};
-
-/** Check whether an existing `reserved` allocation on `item` can physically
- *  enter `checked_out` right now. */
-export const checkOutTransitionRefusal = (input: {
-  readonly allocationQuantity: number;
-  readonly existingActive: readonly Pick<
-    ActiveAllocationInterval,
-    "quantity" | "status"
-  >[];
-  readonly item: Pick<
-    StockItemCoreFields,
-    "quantity" | "status" | "trackingMode"
-  >;
-}):
-  | "insufficient_quantity"
-  | "item_checked_out"
-  | "item_unavailable"
-  | null => {
-  const { allocationQuantity, existingActive, item } = input;
-  const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
-  if (isUnit && item.status === "checked_out") return "item_checked_out";
-  if (!isStockItemUsable(item)) return "item_unavailable";
-  const checkedOut = checkedOutQuantityOf(existingActive);
-  if (checkedOut + allocationQuantity > item.quantity) {
-    return isUnit ? "item_checked_out" : "insufficient_quantity";
-  }
-  return null;
-};
-
-/** Planned allocation target for one item (root or required kit accessory). */
-export type PlannedAllocationItem = {
-  readonly isAccessory: boolean;
-  readonly itemId: number;
-  readonly quantity: number;
-};
-
-/** The root comes first. Each required accessory takes its share per root. */
-export const planAllocationItems = (input: {
-  readonly includeKit: boolean;
-  readonly kitLinks: readonly StockKitLink[];
-  readonly quantity: number;
-  readonly rootItemId: number;
-}): PlannedAllocationItem[] => {
-  const root: PlannedAllocationItem = {
-    isAccessory: false,
-    itemId: input.rootItemId,
-    quantity: input.quantity,
-  };
-  if (!input.includeKit) return [root];
-  const accessories = requiredKitAccessories(input.kitLinks)(input.rootItemId);
-  return [
-    root,
-    ...accessories.map(({ itemId, quantityRequired }) => ({
-      isAccessory: true,
-      itemId,
-      quantity: safeKitQuantity(
-        quantityRequired * input.quantity,
-        input.rootItemId,
-      ),
-    })),
-  ];
-};
+  | {
+      readonly code: (typeof SIMPLE_ALLOCATION_CREATE_CODES)[number] | "stale";
+    };
 
 /** Core booking-item-quantity-status fields of one stock allocation. */
 export type AllocationCoreFields<

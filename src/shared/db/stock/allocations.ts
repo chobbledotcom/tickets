@@ -18,7 +18,9 @@ import {
 } from "#db/stock/allocation-guards.ts";
 import {
   movementStatementsFor,
+  type PlaintextStockItemWrite,
   plaintextStockItemEntries,
+  sameRevisionAndStatus,
   unitStatusWrite,
   writtenBatchOn,
   writtenRowOn,
@@ -28,16 +30,21 @@ import { nowIso } from "#shared/now.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  accessoryBlocker,
+  checkNewAllocationForItem,
+  checkTransferHoldForItem,
+  orderChangeConflictOrNull,
+  type PlannedAllocationItem,
+  planAllocationItems,
+} from "#shared/stock/allocation-checks.ts";
+import type { TransferHoldCommand } from "#shared/stock/allocation-wire.ts";
+import {
   type AllocateStockError,
-  type AllocationCheckFailure,
   type AllocationCoreFields,
   allocationReplayMatches,
   type BookingWindow,
   bookingWindowOf,
-  checkNewAllocationForItem,
-  type PlannedAllocationItem,
-  planAllocationItems,
-  type StockAllocationBlocker,
+  hasManualHold,
 } from "#shared/stock/allocations.ts";
 import {
   KitQuantityOverflow,
@@ -64,21 +71,46 @@ type AllocateStockInput = AllocationCoreFields<AllocationCreateStatus> & {
       }
   );
 
+type TransferReview = {
+  readonly expectedDates: BookingWindow;
+  readonly expectedOrderQuantity: number;
+  readonly revision: number;
+};
+
+type CommitAllocationInput = AllocationCoreFields<AllocationCreateStatus> & {
+  readonly attendeeId?: number | undefined;
+  readonly idempotencyKey?: string | undefined;
+  readonly includeKit?: boolean | undefined;
+  readonly transfer?: TransferReview | undefined;
+};
+
 type AllocateStockSuccess = {
   readonly accessoryAllocations: readonly StockAllocation[];
   readonly allocation: StockAllocation;
   readonly replayed: boolean;
 };
 
-// API keys cannot contain a colon. The root id keeps separate hires of
-// the same kit distinct even if the operator later changes its contents.
+// API keys cannot contain a colon. Namespace transfer vs assign and kit vs
+// plain so reusing one key across different modes is always a conflict.
 const allocationKeys = ({
   idempotencyKey: key,
   includeKit,
-}: AllocateStockInput) => {
+  transfer,
+}: CommitAllocationInput) => {
   if (key === undefined) return null;
+  const plain = key;
   const kit = `kit:${key}`;
-  return { both: [key, kit], root: includeKit ? kit : key };
+  const transferPlain = `transfer:${key}`;
+  const transferKit = `transfer:kit:${key}`;
+  const root =
+    transfer !== undefined
+      ? includeKit
+        ? transferKit
+        : transferPlain
+      : includeKit
+        ? kit
+        : plain;
+  return { both: [plain, kit, transferPlain, transferKit], root };
 };
 
 const accessoryKey = (rootId: number, itemId: number | "*") =>
@@ -97,7 +129,7 @@ const replayAccessoriesOn = async (tx: TxScope, root: StockAllocation) => {
 
 const resolveIdempotentReplayOn = async (
   tx: TxScope,
-  input: AllocateStockInput,
+  input: CommitAllocationInput,
   keys: NonNullable<ReturnType<typeof allocationKeys>>,
   prior: StockAllocation,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> => {
@@ -116,25 +148,11 @@ const resolveIdempotentReplayOn = async (
   });
 };
 
-const targetBookingQuery = (input: AllocateStockInput) =>
+const targetBookingQuery = (input: CommitAllocationInput) =>
   customerBookingRows()
     .where({ id: input.listingAttendeeId })
     .where((line) => equalIf(line.attendeeId, input.attendeeId))
     .select(customerBookingFields);
-
-const accessoryBlocker = (
-  item: LiveAllocationItem,
-  requested: number,
-  failure: AllocationCheckFailure,
-): StockAllocationBlocker => ({
-  ...("available" in failure ? { available: failure.available } : {}),
-  ...("conflictDay" in failure ? { conflictDay: failure.conflictDay } : {}),
-  itemId: item.id,
-  name: item.name,
-  reason: failure.code,
-  requested,
-  sku: item.sku,
-});
 
 const nextStatusAfterCreate = (
   item: LiveAllocationItem,
@@ -151,7 +169,7 @@ const nextStatusAfterCreate = (
 
 const allocationInsertStatement = (
   entry: PlannedAllocationItem,
-  input: AllocateStockInput,
+  input: CommitAllocationInput,
   now: string,
   idempotencyKey: string | null,
 ) =>
@@ -170,7 +188,7 @@ const allocationInsertStatement = (
 const validatePlannedAllocationsOn = async (
   tx: TxScope,
   planned: readonly PlannedAllocationItem[],
-  input: AllocateStockInput,
+  input: CommitAllocationInput,
   targetWindow: BookingWindow,
   timezone: string,
 ): Promise<
@@ -190,23 +208,29 @@ const validatePlannedAllocationsOn = async (
           minStart: targetWindow.startDay,
         }
       : undefined;
-  const { activeByItem, itemsById } = await readAllocationLiveStateOn(
-    tx,
-    itemIds,
-    timezone,
-    bounds,
-  );
+  const { activeByItem, activeItemIds, itemsById } =
+    await readAllocationLiveStateOn(tx, itemIds, timezone, bounds);
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
   const check = (item: LiveAllocationItem, requestedQuantity: number) =>
     checkNewAllocationForItem({
       existingActive: activeByItem.get(item.id) ?? [],
       item,
+      manualHold: hasManualHold(item, activeItemIds.has(item.id)),
       requestedQuantity,
       targetStatus: input.status,
       targetWindow,
     });
-  const rootCheck = check(rootItem, input.quantity);
+  const rootCheck =
+    input.transfer !== undefined
+      ? checkTransferHoldForItem({
+          expectedRevision: input.transfer.revision,
+          item: rootItem,
+          manualHold: hasManualHold(rootItem, activeItemIds.has(rootItem.id)),
+          requestedQuantity: input.quantity,
+          targetWindow,
+        })
+      : check(rootItem, input.quantity);
   if (!rootCheck.ok) return rootCheck;
 
   const blockers = mapNotNullish((entry: PlannedAllocationItem) => {
@@ -226,7 +250,7 @@ const validatePlannedAllocationsOn = async (
 const insertPlannedAllocationsOn = async (
   tx: TxScope,
   planned: readonly PlannedAllocationItem[],
-  input: AllocateStockInput,
+  input: CommitAllocationInput,
   keys: ReturnType<typeof allocationKeys>,
   now: string,
 ): Promise<{
@@ -277,7 +301,7 @@ const insertPlannedAllocationsOn = async (
 
 const readInitialAllocationStateOn = async (
   tx: TxScope,
-  input: AllocateStockInput,
+  input: CommitAllocationInput,
   keys: ReturnType<typeof allocationKeys>,
 ) => {
   const priorQuery = from(allocTable)
@@ -302,8 +326,68 @@ const readInitialAllocationStateOn = async (
   };
 };
 
-export const allocateStockToBooking = (
-  input: AllocateStockInput,
+const transferRootWrite = (
+  item: LiveAllocationItem,
+): PlaintextStockItemWrite =>
+  item.trackingMode === UNIT_TRACKING_MODE
+    ? {
+        changes: { revision: item.revision + 1 },
+        guard: sameRevisionAndStatus(item),
+        id: item.id,
+      }
+    : unitStatusWrite(item, "available");
+
+const itemWritesForCommit = (
+  planned: readonly PlannedAllocationItem[],
+  itemsById: ReadonlyMap<number, LiveAllocationItem>,
+  input: CommitAllocationInput,
+): PlaintextStockItemWrite[] =>
+  mapNotNullish(
+    (entry: PlannedAllocationItem): PlaintextStockItemWrite | null => {
+      const item = requiredMapValue(itemsById, entry.itemId);
+      if (!entry.isAccessory && input.transfer !== undefined) {
+        return transferRootWrite(item);
+      }
+      const nextStatus = nextStatusAfterCreate(item, input.status);
+      return nextStatus === null ? null : unitStatusWrite(item, nextStatus);
+    },
+  )(planned);
+
+const commitActivityMessage = (
+  input: CommitAllocationInput,
+  sku: string,
+  listingName: string,
+): string =>
+  input.transfer !== undefined
+    ? `Transferred manual hold on '${sku}' (qty ${input.quantity}) to '${listingName}'`
+    : `${STOCK_ALLOCATION_ACTIVITY_NAME} '${sku}' (${input.status}, qty ${input.quantity}) on '${listingName}'`;
+
+const validateBookingTarget = (
+  booking:
+    | {
+        readonly endAt: string | null;
+        readonly listingDate: string | null;
+        readonly quantity: number;
+        readonly startAt: string | null;
+      }
+    | undefined,
+  transfer: TransferReview | undefined,
+  timezone: string,
+): Result<BookingWindow, AllocateStockError> => {
+  if (booking === undefined) return errorResult({ code: "booking_missing" });
+  if (booking.quantity <= 0) {
+    return errorResult({ code: "booking_no_quantity" });
+  }
+  const targetWindow = bookingWindowOf(booking, timezone);
+  const drift =
+    transfer !== undefined
+      ? orderChangeConflictOrNull(transfer, targetWindow, booking.quantity)
+      : null;
+  return drift !== null ? errorResult(drift) : okResult(targetWindow);
+};
+
+const commitStockAllocation = (
+  input: CommitAllocationInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
   withTransaction(async (tx) => {
     const keys = allocationKeys(input);
@@ -315,16 +399,15 @@ export const allocateStockToBooking = (
     if (keys !== null && priors[0] !== undefined) {
       return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
     }
-    const booking = bookings[0];
-    if (booking === undefined) {
-      return errorResult({ code: "booking_missing" });
-    }
-    if (booking.quantity <= 0) {
-      return errorResult({ code: "booking_no_quantity" });
-    }
-
     const timezone = settingsRead.timezone;
-    const targetWindow = bookingWindowOf(booking, timezone);
+    const bookingCheck = validateBookingTarget(
+      bookings[0],
+      input.transfer,
+      timezone,
+    );
+    if (!bookingCheck.ok) return bookingCheck;
+    const [booking] = firstOf(bookings, "Validated booking missing");
+    const targetWindow = bookingCheck.value;
     const planned = readKitQuantity(() =>
       planAllocationItems({
         includeKit: input.includeKit === true,
@@ -352,18 +435,14 @@ export const allocateStockToBooking = (
     const now = nowIso();
     const { accessoryAllocations, savedRoot } =
       await insertPlannedAllocationsOn(tx, planned, input, keys, now);
-    const unitWrites = mapNotNullish((entry: PlannedAllocationItem) => {
-      const item = requiredMapValue(itemsById, entry.itemId);
-      const nextStatus = nextStatusAfterCreate(item, input.status);
-      return nextStatus === null ? null : unitStatusWrite(item, nextStatus);
-    })(planned);
+    const itemWrites = itemWritesForCommit(planned, itemsById, input);
     await writtenBatchOn(
       tx,
-      plaintextStockItemEntries(unitWrites),
-      movementStatementsFor(unitWrites, now),
+      plaintextStockItemEntries(itemWrites),
+      movementStatementsFor(itemWrites, now),
     );
     await logActivity(
-      `${STOCK_ALLOCATION_ACTIVITY_NAME} '${rootItem.sku}' (${input.status}, qty ${input.quantity}) on '${booking.listingName}'`,
+      commitActivityMessage(input, rootItem.sku, booking.listingName),
       booking.listingId,
       booking.attendeeId,
       tx,
@@ -373,4 +452,28 @@ export const allocateStockToBooking = (
       allocation: savedRoot,
       replayed: false,
     });
+  });
+
+export const allocateStockToBooking = (
+  input: AllocateStockInput,
+): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
+  commitStockAllocation(input);
+
+/** Atomically replace a stock item's manual hold with a named order reservation. */
+export const transferManualHoldToBooking = (
+  input: TransferHoldCommand,
+): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
+  commitStockAllocation({
+    attendeeId: input.attendeeId,
+    idempotencyKey: input.idempotencyKey,
+    includeKit: input.includeKit,
+    listingAttendeeId: input.listingAttendeeId,
+    quantity: input.quantity,
+    status: "reserved",
+    stockItemId: input.stockItemId,
+    transfer: {
+      expectedDates: input.expectedDates,
+      expectedOrderQuantity: input.expectedOrderQuantity,
+      revision: input.revision,
+    },
   });

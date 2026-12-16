@@ -288,6 +288,7 @@ export const StockItemOverviewPanel = (
       <StatusPanel
         allowedEvents={overview.allowedEvents}
         kind="item"
+        manualHold={overview.manualHold}
         row={item}
       />
       <TablePanel

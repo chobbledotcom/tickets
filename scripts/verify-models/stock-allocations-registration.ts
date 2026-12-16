@@ -14,11 +14,17 @@ const model = {
     "src/shared/db/stock/allocation-transitions.ts",
     "src/shared/db/stock/allocations.ts",
     "src/shared/db/stock/items.ts",
+    "src/shared/stock/allocation-checks.ts",
     "src/shared/stock/allocations.ts",
     "src/shared/stock/items.ts",
     "src/shared/stock/machines.ts",
   ],
   controls: [
+    [
+      "manual hold released before a failed kit transfer",
+      "step",
+      "releaseBeforeFailedTransfer",
+    ],
     ["overlapping unit reservation accepted", "step", "overlapAllowed"],
     ["second simultaneous physical unit check-out", "step", "doubleCheckout"],
     [

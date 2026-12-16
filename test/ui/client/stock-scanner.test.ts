@@ -171,6 +171,7 @@ describe("ui > client > stock-scanner", () => {
         location_id: 5,
         name: "Extra",
         sku: "EXTRA-1",
+        status: "reserved",
         weight_g: null,
       },
       location: { id: 5, name: "Bin C5", path: "C5", status: "active" },
@@ -322,7 +323,8 @@ describe("ui > client > stock-scanner", () => {
       accessories: [],
       allowed_events: [],
       attributes: [],
-      item: { ...ITEM_INSPECT().item, weight_g: null },
+      item: { ...ITEM_INSPECT().item, status: "reserved", weight_g: null },
+      manual_hold: true,
     });
     const uncappedLoc = {
       ...LOC_INSPECT(),

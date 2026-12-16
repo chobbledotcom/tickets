@@ -371,6 +371,7 @@ export const inspectResponseSchema = <
       item: itemSchema,
       kit_summary: KitSummarySchema,
       location: InspectLocationRefWireSchema,
+      manual_hold: v.boolean(),
     },
     {
       allowed_events: v.array(STOCK_LOCATION_MACHINE.EventSchema),

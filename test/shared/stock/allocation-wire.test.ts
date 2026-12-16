@@ -8,9 +8,14 @@ import {
   MAX_TRANSITION_TARGETS,
   readAllocateStockForm,
   readAllocationTransitionForm,
+  readTransferHoldForm,
   StockAllocationConflictSchema,
   StockAllocationWarningSchema,
+  TransferHoldBodySchema,
+  transferHoldCommandFromWire,
+  wireBookingWindow,
 } from "#shared/stock/allocation-wire.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 describe("stock allocation wire schemas and HTML forms", () => {
   const ids = { listingAttendeeId: 12, stockItemId: 7 };
@@ -186,6 +191,17 @@ describe("stock allocation wire schemas and HTML forms", () => {
       },
       { code: "idempotency_conflict", error: "Mismatch" },
       { code: "item_checked_out", error: "Out" },
+      { code: "manual_hold", error: "Held" },
+      { code: "not_manual_hold", error: "Not held" },
+      { code: "stale", error: "Stale" },
+      {
+        code: "order_changed",
+        current_dates: { end_day: "2026-06-15", start_day: "2026-06-14" },
+        current_order_quantity: 2,
+        error: "Changed",
+        expected_dates: null,
+        expected_order_quantity: 1,
+      },
     ] as const;
     for (const body of validBodies) {
       expect(v.safeParse(StockAllocationConflictSchema, body).success).toBe(
@@ -215,5 +231,98 @@ describe("stock allocation wire schemas and HTML forms", () => {
         error: "Kit blocked",
       }).success,
     ).toBe(false);
+  });
+
+  it("validates manual-hold transfer payloads and forms, refusing near misses", () => {
+    const startDay = parseDateStringOrThrow("2026-06-13", "start");
+    const endDay = parseDateStringOrThrow("2026-06-14", "end");
+    expect(wireBookingWindow(null)).toBe(null);
+    expect(wireBookingWindow({ endDay, startDay })).toEqual({
+      end_day: "2026-06-14",
+      start_day: "2026-06-13",
+    });
+
+    const validWire = {
+      attendee_id: 9,
+      expected_dates: { end_day: "2026-06-14", start_day: "2026-06-13" },
+      expected_order_quantity: 1,
+      idempotency_key: "transfer-key-1",
+      include_kit: true,
+      kind: "transfer_hold" as const,
+      listing_attendee_id: 12,
+      quantity: 1,
+      revision: 2,
+      stock_item_id: 7,
+    };
+    const parsedWire = v.parse(TransferHoldBodySchema, validWire);
+    expect(transferHoldCommandFromWire(parsedWire)).toEqual({
+      attendeeId: 9,
+      expectedDates: { endDay, startDay },
+      expectedOrderQuantity: 1,
+      idempotencyKey: "transfer-key-1",
+      includeKit: true,
+      listingAttendeeId: 12,
+      quantity: 1,
+      revision: 2,
+      stockItemId: 7,
+    });
+    expect(
+      transferHoldCommandFromWire(
+        v.parse(TransferHoldBodySchema, { ...validWire, expected_dates: null }),
+      ).expectedDates,
+    ).toBe(null);
+
+    const nearMisses = [
+      { ...validWire, revision: undefined },
+      { ...validWire, expected_dates: undefined },
+      {
+        ...validWire,
+        expected_dates: { end_day: "2026-06-13", start_day: "2026-06-13" },
+      },
+      { ...validWire, extra_field: true },
+      { ...validWire, status: "checked_out" },
+    ];
+    for (const bad of nearMisses) {
+      expect(v.safeParse(TransferHoldBodySchema, bad).success).toBe(false);
+    }
+
+    const baseForm =
+      "kind=transfer_hold&revision=2&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&quantity=1&includeKit=1&idempotencyKey=transfer-key-1";
+    expect(
+      readTransferHoldForm(
+        new FormParams(
+          `${baseForm}&expectedDated=1&expectedStartDay=2026-06-13&expectedEndDay=2026-06-14`,
+        ),
+        7,
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        attendeeId: 9,
+        expectedDates: { endDay, startDay },
+        expectedOrderQuantity: 1,
+        idempotencyKey: "transfer-key-1",
+        includeKit: true,
+        listingAttendeeId: 12,
+        quantity: 1,
+        revision: 2,
+        stockItemId: 7,
+      },
+    });
+    expect(
+      readTransferHoldForm(new FormParams(`${baseForm}&expectedDated=0`), 7),
+    ).toMatchObject({ ok: true, value: { expectedDates: null } });
+    expect(readTransferHoldForm(new FormParams(baseForm), 7)).toEqual({
+      error: "invalid_request",
+      ok: false,
+    });
+    expect(
+      readTransferHoldForm(
+        new FormParams(
+          `${baseForm.replace("quantity=1", "quantity=0")}&expectedDated=0`,
+        ),
+        7,
+      ),
+    ).toEqual({ error: "quantity_invalid", ok: false });
   });
 });
