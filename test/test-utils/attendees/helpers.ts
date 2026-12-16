@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import type { Answer, Question } from "#db/question-types.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
+import {
+  type AttendeeAnswerSet,
+  attendeeAnswerSaveStatements,
+  prepareAttendeeAnswerSave,
+} from "#db/questions/attendee-answers/save.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -21,6 +25,7 @@ import {
   submitAttendeeEdit,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { runWriteBatch } from "#test-utils/raw-db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
@@ -190,6 +195,15 @@ export const attendeeAnswerIds = async (
     texts: false,
   });
   return answers.get(attendeeId) ?? [];
+};
+
+/** Test helper: prepare and execute an attendee-answer save in one atomic batch. */
+export const saveAttendeeAnswers = async (
+  answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
+): Promise<void> => {
+  if (answersByAttendee.size === 0) return;
+  const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
+  await runWriteBatch(attendeeAnswerSaveStatements(prepared));
 };
 
 /** Save one answer id for a single attendee (the one-answer setup shared by

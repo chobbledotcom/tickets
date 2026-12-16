@@ -1,19 +1,18 @@
-/**
- * Servicing §3/§4 — create/update atomicity (compensating rollback).
- *
- * `createServicingEvent` commits the attendee + bookings in one atomic batch,
- * then saves answers and logs activity in a separate batch; `updateServicingEvent`
- * edits bookings in one batch then saves answers in another. Batches don't nest
- * reliably on the edge runtime, so neither can wrap the whole thing in one outer
- * transaction. Instead, a failed post-create/post-edit side effect is compensated
- * — the created attendee is deleted (create), or the pre-edit state is restored
- * (update) — so no half-saved service event ever remains.
- */
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { getDb, queryOne } from "#db/client.ts";
+import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
+import {
+  dropRejectingActivityTrigger,
+  installRejectingActivityTrigger,
+} from "#test-utils/db-helpers/activity-trigger.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -22,203 +21,164 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
-import { withPoisonedWrite } from "#test-utils/db-poison.ts";
 import {
   createServicingHold,
   createTestServicingEvent,
-  expectRejects,
   getServicingEvent,
   servicingRowsForListing,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 
-/** Fail the FIRST `attendee_answers` write (the answer save), so the
- *  create/update compensation runs. */
-const withAnswerSaveFailure = withPoisonedWrite(
-  (sql) => sql.includes("attendee_answers"),
-  "answer save boom",
-);
+const withAnswerInsertFailure = <T>(save: () => Promise<T>) =>
+  withDbFault(
+    sql`CREATE TRIGGER reject_service_answer BEFORE INSERT ON attendee_answers
+      BEGIN SELECT RAISE(ABORT, 'answer insert failed'); END`,
+    "reject_service_answer",
+    save,
+  );
 
-/** Fail the FIRST `INSERT INTO attendee_answers`, letting the preceding
- *  clear (`DELETE FROM attendee_answers`) run on the same transaction first —
- *  the exact window in which the free-text-loss bug lived: the delete drops the
- *  old answers, then the re-insert fails and rolls the delete back, so the
- *  compensation must restore the WHOLE prior answer set (choice + free-text),
- *  not just its choice half. */
-const withAnswerInsertFailure = withPoisonedWrite(
-  (sql) => sql.includes("INSERT INTO attendee_answers"),
-  "answer insert boom",
-);
-
-/** Attach a free_text and a radio question to a listing, returning both ids. */
-const attachTextAndChoiceQuestions = async (
-  listingId: number,
-): Promise<{
-  textQuestionId: number;
-  choiceQuestionId: number;
-  choiceAnswerId: number;
-}> => {
-  const [textQuestion] = await freeTextQuestionsOn(listingId, [
-    "Boiler notes?",
-  ]);
+const choiceFor = async (listingId: number) => {
   const {
-    answers: [choiceAnswer],
-    question: choiceQuestion,
+    answers: [choice],
   } = await seedQuestion({
     answers: ["Vaillant"],
     listingIds: [listingId],
     text: "Boiler model?",
   });
-  return {
-    choiceAnswerId: choiceAnswer.id,
-    choiceQuestionId: choiceQuestion.id,
-    textQuestionId: textQuestion.id,
-  };
+  return { answerId: choice.id };
 };
 
-describeWithEnv(
-  "servicing — create/update compensate on side-effect failure",
-  { db: true },
-  () => {
-    it("update rollback restores a prior FREE-TEXT answer, not just choice answers", async () => {
-      // Regression: updateServicingEvent snapshotted answers with
-      // { texts: false }, so restoreServicingState re-saved only choice ids and
-      // dropped any free-text answer saveAttendeeAnswers had already deleted —
-      // even though the edit is reported as rolled back.
-      const { id, listing } = await createServicingHold({
-        listing: { name: "L" },
-      });
-      const { textQuestionId, choiceAnswerId } =
-        await attachTextAndChoiceQuestions(listing.id);
-      const { saveAttendeeAnswers } = await import(
-        "#db/questions/attendee-answers/save.ts"
-      );
-      const { getAttendeeTextAnswers } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
-      // Seed a free-text answer on the servicing event.
-      await saveAttendeeAnswers(
-        new Map([
-          [
-            id,
-            {
-              answerIds: [],
-              textAnswers: [
-                { questionId: textQuestionId, text: "Serial 12345" },
-              ],
-            },
-          ],
-        ]),
-      );
-      const key = await getTestPrivateKey();
-      expect((await getAttendeeTextAnswers(id, key)).get(textQuestionId)).toBe(
-        "Serial 12345",
-      );
-      // Edit supplies a CHOICE answer, so the edit's saveAttendeeAnswers clears
-      // (deleting the free-text) then inserts — and the insert is poisoned.
-      await withAnswerInsertFailure(async () => {
-        await expectRejects(
-          updateServicingEvent(id, {
-            bookings: [{ listingId: listing.id, quantity: 1 }],
-            name: "Changed",
-            questionAnswers: [{ answerId: choiceAnswerId }],
-          }),
-          /answer insert boom/,
-        );
-      });
-      // The edit rolled back: name is unchanged AND the free-text answer is
-      // intact (it was restored, not dropped).
-      const after = await getServicingEvent(id);
-      expect(after?.name).toBe("Boiler Service");
-      expect((await getAttendeeTextAnswers(id, key)).get(textQuestionId)).toBe(
-        "Serial 12345",
-      );
-    });
+const expectNoServiceEvent = async (listingId: number) => {
+  expect(await servicingRowsForListing(listingId)).toEqual([]);
+  const counts = await queryOne(sql`SELECT
+    (SELECT COUNT(*) FROM attendees WHERE kind = 'servicing') AS events,
+    (SELECT COUNT(*) FROM attendee_answers) AS answers,
+    (SELECT COUNT(*) FROM activity_log WHERE attendee_id IS NOT NULL) AS entries`);
+  expect(counts).toEqual({ answers: 0, entries: 0, events: 0 });
+};
 
-    it("create deletes the attendee when answer saving fails (no partial event)", async () => {
-      const listing = await createTestListing({ maxAttendees: 10, name: "L" });
-      await withAnswerSaveFailure(async () => {
-        await expectRejects(
-          createTestServicingEvent({
-            bookings: [{ listingId: listing.id, quantity: 2 }],
-            name: "Doomed Service",
-            questionAnswers: [],
-          }),
-          /answer save boom/,
-        );
-      });
-      // The compensating delete removed the attendee and its booking, so no
-      // half-saved service event holds the listing's capacity.
-      expect((await servicingRowsForListing(listing.id)).length).toBe(0);
-      const { queryOne } = await import("#db/client.ts");
-      const row = await queryOne<{ c: number }>(
-        sql`SELECT COUNT(*) AS c FROM attendees WHERE kind = 'servicing'`,
-      );
-      expect(Number(row!.c)).toBe(0);
-    });
-
-    it("update restores the prior state when answer saving fails (no half-applied edit)", async () => {
-      // Uses a DAILY listing with a date so the restore path's `start_at`
-      // branch (a booking with a set date) is covered alongside the dateless
-      // test below (which covers the `null` start_at path).
-      const listing = await createDailyTestListing({
-        maxAttendees: 10,
-        name: "Daily Room",
-      });
-      const event = await createTestServicingEvent({
-        bookings: [{ date: "2099-07-01", listingId: listing.id, quantity: 2 }],
-        name: "Original",
-      });
-      await withAnswerSaveFailure(async () => {
-        await expectRejects(
-          updateServicingEvent(event.id, {
-            bookings: [
-              { date: "2099-07-01", listingId: listing.id, quantity: 5 },
-            ],
-            name: "Changed",
-            questionAnswers: [],
-          }),
-          /answer save boom/,
-        );
-      });
-      // The edit (qty 2→5, name→Changed) was rolled back: the original booking
-      // (qty 2) and name survive, so the edit didn't land half-applied.
-      const after = await getServicingEvent(event.id);
-      expect(after?.name).toBe("Original");
-      expect(after?.bookings[0]?.quantity).toBe(2);
-    });
-
-    it("update restores a dateless (standard) listing booking when answer saving fails", async () => {
-      // Standard listings have start_at = null, exercising the restore path's
-      // null-date branch (desiredLinesFromExisting handles a null start_at by
-      // setting date to null — the restore must not break on it).
-      const { createTestListing } = await import(
-        "#test-utils/db-helpers/listings.ts"
-      );
-      const { createTestServicingEvent } = await import(
-        "#test-utils/servicing.ts"
-      );
+describeWithEnv("service event atomic saves", { db: true }, () => {
+  for (const fault of ["answer", "activity"]) {
+    it(`a failed ${fault} insert rolls back creation without a separate delete`, async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
-        name: "Standard Room",
+        name: "Hall",
       });
-      const event = await createTestServicingEvent({
-        bookings: [{ listingId: listing.id, quantity: 3 }],
-        name: "Standard Hold",
-      });
-      await withAnswerSaveFailure(async () => {
-        await expectRejects(
-          updateServicingEvent(event.id, {
-            bookings: [{ listingId: listing.id, quantity: 1 }],
-            name: "Changed",
-            questionAnswers: [],
-          }),
-          /answer save boom/,
-        );
-      });
-      const after = await getServicingEvent(event.id);
-      expect(after?.name).toBe("Standard Hold");
-      expect(after?.bookings[0]?.quantity).toBe(3);
+      const input = {
+        bookings: [{ listingId: listing.id, quantity: 2 }],
+        name: "Boiler service",
+        questionAnswers: [await choiceFor(listing.id)],
+      };
+      const save = () => createTestServicingEvent(input);
+      await withDbFault(
+        sql`CREATE TRIGGER reject_service_delete BEFORE DELETE ON attendees
+          BEGIN SELECT RAISE(ABORT, 'unexpected delete'); END`,
+        "reject_service_delete",
+        async () => {
+          if (fault === "answer") {
+            await expect(withAnswerInsertFailure(save)).rejects.toThrow(
+              "answer insert failed",
+            );
+          } else {
+            await installRejectingActivityTrigger();
+            try {
+              await expect(save()).rejects.toThrow(
+                "registration activity rejected",
+              );
+            } finally {
+              await dropRejectingActivityTrigger();
+            }
+          }
+        },
+      );
+      await expectNoServiceEvent(listing.id);
     });
-  },
-);
+  }
+
+  it("a failed choice insert leaves the original daily hold, name, date and free text intact", async () => {
+    const listing = await createDailyTestListing({
+      maxAttendees: 10,
+      name: "Daily room",
+    });
+    const event = await createTestServicingEvent({
+      bookings: [{ date: "2099-07-01", listingId: listing.id, quantity: 2 }],
+      name: "Original",
+    });
+    const [notes] = await freeTextQuestionsOn(listing.id, ["Boiler notes?"]);
+    const choice = await choiceFor(listing.id);
+    await saveAttendeeAnswers(
+      new Map([
+        [
+          event.id,
+          {
+            answerIds: [],
+            textAnswers: [{ questionId: notes.id, text: "Serial 12345" }],
+          },
+        ],
+      ]),
+    );
+    const before = await servicingRowsForListing(listing.id);
+    await expect(
+      withAnswerInsertFailure(() =>
+        updateServicingEvent(
+          event.id,
+          {
+            bookings: [
+              { date: "2099-08-01", listingId: listing.id, quantity: 5 },
+            ],
+            name: "Changed",
+            questionAnswers: [choice],
+          },
+          servicingStateRevision(event),
+        ),
+      ),
+    ).rejects.toThrow("answer insert failed");
+    expect(await getServicingEvent(event.id)).toEqual(event);
+    expect(await servicingRowsForListing(listing.id)).toEqual(before);
+    const texts = await getAttendeeTextAnswers(
+      event.id,
+      await getTestPrivateKey(),
+    );
+    expect(texts.get(notes.id)).toBe("Serial 12345");
+  });
+
+  it("an answer failure cannot undo another operator's committed edit", async () => {
+    const { event, id, listing } = await createServicingHold();
+    const choice = await choiceFor(listing.id);
+    const winner = {
+      bookings: [{ listingId: listing.id, quantity: 3 }],
+      date: "2099-10-12",
+      name: "Replacement",
+    };
+    const db = getDb();
+    const batch = db.batch.bind(db);
+    using _overlap = stub(db, "batch", async (statements, mode) => {
+      const result = batch(statements, mode);
+      if (
+        !statements.some(({ sql }) =>
+          sql.includes("INSERT INTO attendee_answers"),
+        )
+      )
+        return result;
+      // The winner commits after rollback but before the first caller receives the error.
+      return result.catch(async (error) => {
+        await updateServicingEvent(id, winner);
+        throw error;
+      });
+    });
+    await expect(
+      withAnswerInsertFailure(() =>
+        updateServicingEvent(
+          id,
+          {
+            bookings: [],
+            name: "Failed edit",
+            questionAnswers: [choice],
+          },
+          servicingStateRevision(event),
+        ),
+      ),
+    ).rejects.toThrow("answer insert failed");
+    expect(await getServicingEvent(id)).toMatchObject(winner);
+  });
+});

@@ -1,15 +1,5 @@
-/**
- * Capacity is enforced twice. The read-only preflight keeps the common failure
- * cheap. `CAPACITY_GUARD` on every capacity-checked statement then catches a
- * concurrent booking that took the capacity in between.
- *
- * The guard is needed because a zero-row capacity statement is not itself an
- * error. A plain batch is needed because the edge runtime has no reliable
- * interactive transactions.
- *
- * "Remove every line" is rejected up front, so the deletes can never leave the
- * attendee an orphan row.
- */
+/** A preflight catches common refusals. The batch guards close the race
+ * between that check and the write. Only a service event can lose all lines. */
 
 import type {
   AttendeePii,
@@ -17,12 +7,17 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { bookingRowDelete, inBookingSlot } from "#db/attendees/booking-rows.ts";
-import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
+import {
+  type BookingSlotColumns,
+  bookingSlotKey,
+  hasDuplicateBookingSlot,
+} from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
   unfitListingIds,
 } from "#db/attendees/capacity/checks.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
@@ -40,23 +35,12 @@ import {
 } from "#payment/subscription-machine-spec.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 
-/**
- * A guard statement that aborts the whole write batch when the immediately
- * preceding capacity-checked write affected zero rows. `changes()` reports
- * the prior statement's row count. On zero, this tries to insert a NULL
- * listing_id. That breaks the NOT NULL constraint and rolls the batch back.
- * When the prior write succeeded, `changes() > 0`, the WHERE matches nothing,
- * and the guard is a no-op. This makes the edit all-or-nothing on a `batch()`.
- * A zero-row capacity statement is not itself an error. Without the guard, it
- * commits alongside the unconditional PII/DELETE writes.
- */
+/** A capacity check can affect no rows without an error. Break NOT NULL
+ * in that case so that the batch rolls back the other writes as well. */
 export const CAPACITY_GUARD: SqlStatement = abortUnless(
   sql`listing_attendees (listing_id, attendee_id, quantity)`,
   sql`NULL, NULL, 1`,
 )(sql`changes() != 0`);
-
-/** A desired final-state line for the atomic update path — the shared
- * DesiredListingLine the listings types module exports. */
 
 /**
  * Extra SET columns when saving a quantity-0 sentinel line. Clears agents,
@@ -105,10 +89,11 @@ export type UpdateAttendeeAtomicResult =
     };
 
 /** A pre-fetched existing booking row plus its line key. */
-export type ExistingLine = {
-  key: string;
-  booking: ListingAttendeeRow;
-};
+export type ExistingLine<Row extends BookingSlotColumns = ListingAttendeeRow> =
+  {
+    key: string;
+    booking: Row;
+  };
 
 /** The distinct listing ids an attendee's existing lines book, in line order. */
 export const existingListingIds = (
@@ -118,6 +103,10 @@ export const existingListingIds = (
 export type AttendeeEditWork = {
   before: SqlStatement[];
   after: SqlStatement[];
+  /** Only the caller knows what its first guard protects. */
+  onGuardFailure?: (
+    guard: "before" | "capacity" | "protected",
+  ) => Promise<never>;
 };
 /** Read all current listing_attendees rows for an attendee, with line keys. */
 export const loadExistingLines = async (
@@ -128,10 +117,7 @@ export const loadExistingLines = async (
      FROM listing_attendees WHERE attendee_id = ${attendeeId}
      ORDER BY start_at, listing_id`,
   );
-  return rows.map((booking) => ({
-    booking,
-    key: lineKeyFromBooking(booking),
-  }));
+  return rows.map(existingLineFor);
 };
 
 /** Build the canonical line key from a stored booking row. Matches the form's
@@ -139,10 +125,17 @@ export const loadExistingLines = async (
  * The `parent_listing_id` part separates rows when one child is booked under
  * two parents. The `package_group_id` part separates rows when one listing is
  * booked through two packages, or a package plus a standalone row. */
-export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
-  `${booking.listing_id}|${
-    booking.start_at ?? ""
-  }|${booking.parent_listing_id}|${booking.package_group_id}`;
+export const lineKeyFromBooking = (booking: BookingSlotColumns): string =>
+  bookingSlotKey(
+    booking.listing_id,
+    booking.start_at,
+    booking.parent_listing_id,
+    booking.package_group_id,
+  );
+
+export const existingLineFor = <Row extends BookingSlotColumns>(
+  booking: Row,
+): ExistingLine<Row> => ({ booking, key: lineKeyFromBooking(booking) });
 
 /**
  * Read-only preflight: the listing ids among `desired` that do NOT fit. Uses
@@ -371,9 +364,12 @@ type EditRules = {
   removedLineAnswers: RemovedLineAnswers;
 };
 
-/** The choices of one edit. Each one has a safe default: no overbooking, a
- * refusal to delete answers, and no extra writes. */
+/** The choices of one edit. Each one has a safe default: no empty line sets,
+ * no overbooking, a refusal to delete answers, and no extra writes. */
 export type AttendeeEditOptions = Partial<EditRules> & {
+  allowEmptyLines?: boolean;
+  /** The same lines that the caller used to resolve the desired slots. */
+  existing?: ExistingLine[];
   work?: AttendeeEditWork;
 };
 
@@ -410,12 +406,14 @@ export const applyAttendeeAtomicEdit = async (
   pii: AttendeePii,
   desired: DesiredListingLine[],
   {
+    allowEmptyLines = false,
     allowOverbook = false,
+    existing,
     removedLineAnswers = "refuse",
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
-  if (desired.length === 0) {
+  if (!allowEmptyLines && desired.length === 0) {
     return { listingIds: [], reason: "no_lines", success: false };
   }
 
@@ -426,8 +424,8 @@ export const applyAttendeeAtomicEdit = async (
     return { listingIds: [], reason: "capacity_exceeded", success: false };
   }
 
-  const existing = await loadExistingLines(attendeeId);
-  const existingByKey = new Map(existing.map((e) => [e.key, e.booking]));
+  const lines = existing ?? (await loadExistingLines(attendeeId));
+  const existingByKey = new Map(lines.map((e) => [e.key, e.booking]));
 
   // A removed line loses its row, and a row with a running subscription must
   // stay until the owner cancels it.
@@ -459,23 +457,29 @@ export const applyAttendeeAtomicEdit = async (
   );
   if (preflightFailure) return preflightFailure;
 
-  // Build one batch that runs as a single ACID transaction. Each
-  // capacity-checked write is immediately followed by CAPACITY_GUARD, which
-  // aborts (and rolls back) the whole batch if that write affected no rows.
-  const statements: SqlStatement[] = [
+  const edits = buildAttendeeEditBatch(attendeeId, desired, existingByKey, {
+    allowOverbook,
+    removedLineAnswers,
+  });
+  const statements = [
     ...work.before,
     ...(await attendeePiiWriteStatements(attendeeId, pii)),
-    ...buildAttendeeEditBatch(attendeeId, desired, existingByKey, {
-      allowOverbook,
-      removedLineAnswers,
-    }),
+    ...edits,
     ...work.after,
   ];
-
-  // A concurrent capacity change or live plan can refuse the batch after
-  // preflight. Its guard throws a database error and rolls back every write.
-  // A retry reads the current bookings and repeats the preflight.
-  await executeBatchWithResults(statements);
+  await executeBatchWithResults(statements).catch((error: unknown) => {
+    if (!work.onGuardFailure) throw error;
+    const index = bookingGuardIndex(error);
+    if (index === 0 && work.before.length > 0)
+      return work.onGuardFailure("before");
+    const failed = statements[index];
+    if (failed === CAPACITY_GUARD) return work.onGuardFailure("capacity");
+    // Each removal starts with a guard, then its delete.
+    if (removed.some((_, position) => edits[2 * position] === failed)) {
+      return work.onGuardFailure("protected");
+    }
+    throw error;
+  });
 
   return { success: true };
 };

@@ -1,10 +1,10 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
-/** The everyday story of an edit to one attendee's ticket. */
+/** Customer tickets and service events share the same places. */
 /* jscpd:ignore-start -- static data, not code */
 export const attendeeCapacity: ModelGuide = {
   badOutcome:
-    "A failed edit leaves one new line behind, or a listing accepts more places than its limit allows.",
+    "A failed edit leaves a new line behind, an old tab erases a later save, or a listing accepts too many places.",
   cast: [
     {
       meaning: "One item that a visitor can book, such as a workshop.",
@@ -27,21 +27,32 @@ export const attendeeCapacity: ModelGuide = {
     },
     {
       meaning:
+        "A job that can hold places on a listing. The job can have a date even if it holds no places.",
+      term: "service event",
+    },
+    {
+      meaning:
+        "The details that the site read before the edit. The name, date and holds can look the same after another save. The encrypted details still change.",
+      term: "snapshot",
+    },
+    {
+      meaning:
         "The prepared result of one example run. The fact is not a live customer record.",
       term: "fact",
     },
   ],
   claim:
-    "This page follows one edit to one attendee's ticket. The edit writes all its lines or none. No accepted line puts more places on a listing than its limit.",
+    "This page follows an edit to a ticket or a service event. An edit saves all changes or none. An old service edit cannot replace a later save.",
   limits: [
     "The examples use two dateless listings with limits of three and two places.",
-    "They do not prove every date rule, every shared-group rule, or a concurrent edit.",
-    "SQL rollback, triggers, and the full caller path need separate database tests.",
+    "The examples put a second write after the first capacity check. They do not cover every order of writes.",
+    "Each service event has at most one hold on each listing. Each save gives the encrypted details a fresh value.",
+    "Dated capacity, shared groups, access rights and messages on the page need separate tests.",
     "The model checks safety. It does not prove that an edit eventually finishes.",
   ],
   module: "AttendeeCapacity",
   safety:
-    "Every accepted edit keeps both slot totals within their limits. A refused line does not stick in an accepted batch. Every accepted edit keeps at least one line.",
+    "An edit must respect both slot limits and keep the latest saved details on refusal. Only a service event can release its last line.",
   steps: [
     {
       code: [
@@ -54,6 +65,8 @@ export const attendeeCapacity: ModelGuide = {
       title: "Start with an empty example",
       values: [
         { name: "committed", value: "FALSE" },
+        { name: "serviceEvent", value: "FALSE" },
+        { name: "serviceSafe", value: "TRUE" },
         { name: "slot1Total", value: "0" },
         { name: "slot2Total", value: "0" },
         { name: "lineCount", value: "0" },
@@ -94,7 +107,7 @@ export const attendeeCapacity: ModelGuide = {
           symbol: "buildAttendeeEditBatch",
         },
       ],
-      rules: ["NoPartialCommit"],
+      rules: ["NoPartialCommit", "RefusalKeepsRows"],
       title: "One edit is one batch",
       values: [
         {
@@ -108,7 +121,7 @@ export const attendeeCapacity: ModelGuide = {
         },
         { name: "committed", value: "FALSE" },
       ],
-      what: "The production builder returns one statement for each desired line. The model joins each line fact to its batch by the batch name. In an accepted batch, no desired line is independently refused.",
+      what: "The model checks each customer line against its batch. It reads the row count and both totals before and after each attempt. A refusal must leave all three values intact.",
     },
     {
       code: [
@@ -117,13 +130,59 @@ export const attendeeCapacity: ModelGuide = {
           symbol: "applyAttendeeAtomicEdit",
         },
       ],
-      rules: ["CommittedHoldsLine"],
-      title: "An accepted edit keeps a line",
+      rules: ["CommittedHoldsLine", "ServiceCoverage"],
+      title: "Only a service event can release its last line",
       values: [
-        { name: "lineCountAfter", value: "1" },
-        { name: "committed", value: "TRUE" },
+        { name: "customer ticket", value: "One line stays after refusal." },
+        { name: "service event", value: "Two lines become zero." },
       ],
-      what: "An accepted edit cannot remove the last line. A line with zero places still counts as a line. It does not represent a paid place.",
+      what: "A customer ticket must keep a line. A line with zero places still counts. A job can release all its places. Each service example must have a matching batch.",
+    },
+    {
+      code: [
+        {
+          path: "src/shared/db/attendees/servicing-rules.ts",
+          symbol: "servicingStateRevision",
+        },
+        {
+          path: "src/shared/db/attendees/servicing-rules.ts",
+          symbol: "servicingRevisionGuardSql",
+        },
+      ],
+      rules: ["CurrentSnapshot", "ExpectedResult"],
+      title: "Check for a later save before the first write",
+      values: [
+        { name: "sameRevisionAtWrite", value: "TRUE" },
+        { name: "sameBlobAtWrite", value: "FALSE" },
+        { name: "outcome", value: "stale" },
+      ],
+      what: "A second tab changes the job and then puts the old details back. The first tab still sees a conflict because the encrypted details changed. A change to the date or holds alone also stops the edit. A deleted job gets a separate result.",
+    },
+    {
+      code: [
+        {
+          path: "src/shared/db/attendees/servicing.ts",
+          symbol: "updateServicingEvent",
+        },
+        {
+          path: "scripts/verify-models/attendee-capacity-service.ts",
+          symbol: "serviceEdits",
+        },
+      ],
+      rules: ["ServiceFits", "ServiceSaved", "ServiceRefused", "ServiceEditOK"],
+      title: "Save the job date and holds together",
+      values: [
+        {
+          name: "release",
+          value: "The date changes from 1 April to 3 April. No holds remain.",
+        },
+        {
+          name: "capacity",
+          value:
+            "A customer takes two places on slot one. The job still has its 1 April date and no holds.",
+        },
+      ],
+      what: "A customer can take places after the first check. The model uses the totals just before the write to check what fits. It checks the result, the job details and the holds against a fresh read. A refusal must keep the other writer's changes.",
     },
     {
       code: [
@@ -166,6 +225,6 @@ export const attendeeCapacity: ModelGuide = {
       what: "The step selects any prepared batch fact. An accepted fact replaces the snapshot with its observed totals. A refused fact leaves the snapshot unchanged. The next-state relation also permits a step that changes nothing, so the model does not require an edit to occur.",
     },
   ],
-  title: "Editing one attendee's ticket without overfilling a listing",
+  title: "Edit a ticket or service event without losing places or a later save",
 };
 /* jscpd:ignore-end */

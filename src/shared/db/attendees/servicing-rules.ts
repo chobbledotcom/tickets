@@ -1,7 +1,6 @@
 // effects: pure
 /**
- * Pure validation, booking-line mapping, and cost reference rules for service
- * events.
+ * Validation, holds and revision checks for service events.
  */
 
 import type {
@@ -12,54 +11,64 @@ import type {
   ListingBooking,
 } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import type {
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
+import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
+import { namedError } from "#shared/named-error.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { isIsoDate } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 
 const NAME_REQUIRED = "name is required";
 const INVALID_BOOKINGS = "servicing event must hold at least one capacity slot";
+const INVALID_DATE = "service date must be YYYY-MM-DD";
 
 const hasNonPositiveQuantity = (booking: ListingBooking): boolean =>
   (booking.quantity ?? 1) <= 0;
 
 const validatedServicingName = (name: string): string => {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error(NAME_REQUIRED);
+  if (!trimmed) throw new ServicingInputError(NAME_REQUIRED);
   return trimmed;
 };
 
-const requireServicingBookings = (
-  bookings: ListingBooking[],
-  positiveQuantities: boolean,
-): void => {
-  if (bookings.length === 0) {
-    throw new Error(INVALID_BOOKINGS);
+/** Validate a service event create or edit input and return its trimmed name.
+ *  Empty bookings are allowed for unlinked service events, while every listed
+ *  booking must request a positive quantity. */
+export const assertServicingInput = (input: ServicingEventInput): string => {
+  const name = validatedServicingName(input.name);
+  if (input.bookings.some(hasNonPositiveQuantity)) {
+    throw new ServicingInputError(INVALID_BOOKINGS);
   }
-  if (positiveQuantities && bookings.some(hasNonPositiveQuantity)) {
-    throw new Error(INVALID_BOOKINGS);
+  if (
+    input.date !== undefined &&
+    input.date !== null &&
+    !isIsoDate(input.date)
+  ) {
+    throw new ServicingInputError(INVALID_DATE);
   }
+  return name;
 };
 
-const servicingInputAsserter =
-  (positiveQuantities: boolean) =>
-  (input: ServicingEventInput): string => {
-    const name = validatedServicingName(input.name);
-    requireServicingBookings(input.bookings, positiveQuantities);
-    return name;
-  };
-
-/** Validate a create input for a service event and return its trimmed name. */
-export const assertServicingInput = servicingInputAsserter(true);
-
-/** Validate an edit input for a service event and return its trimmed name. */
-export const assertServicingEditInput = servicingInputAsserter(false);
+/** Keep the job date even if a listing deletion removes its last dated hold. */
+export const resolvedServiceDate = (
+  input: Pick<ServicingEventInput, "bookings" | "date">,
+): string | null =>
+  input.bookings.reduce<string | null>(
+    (first, { date }) =>
+      date && (first === null || date < first) ? date : first,
+    null,
+  ) ??
+  input.date ??
+  null;
 
 /** Format a capacity refusal message for a service event save. */
 export const formatServicingCapacityError = attendeeFailureFormatter({
@@ -82,6 +91,7 @@ export const normalizedCreateInput = (
   name,
   paymentId: "",
   remainingBalance: 0,
+  serviceDate: resolvedServiceDate(input),
   statusId: null,
 });
 
@@ -124,10 +134,12 @@ const lineKeyForInput = (
   return { exists: key !== "", key };
 };
 
+export type ExistingHold = ExistingLine<BookingSlotColumns & BookingSpanRow>;
+
 /** Map edited servicing bookings onto desired lines, matching existing slots. */
 export const desiredLines = (
   input: ServicingEventInput,
-  existing: Array<{ key: string; booking: ListingAttendeeRow }>,
+  existing: ExistingHold[],
 ): DesiredListingLine[] => {
   const existingBySlot = new Map(
     existing.map(({ key, booking }) => [
@@ -150,7 +162,7 @@ export const desiredLines = (
 
 /** Rebuild desired lines from an attendee's current booking rows. */
 export const desiredLinesFromExisting = (
-  existing: ExistingLine[],
+  existing: ExistingHold[],
 ): DesiredListingLine[] =>
   existing.map(({ key, booking }) => ({
     date: booking.start_at?.slice(0, 10) ?? null,
@@ -181,7 +193,74 @@ export const buildDuplicateServicingInput = (
   event: ServicingEvent,
 ): ServicingEventInput => ({
   bookings: event.bookings,
+  date: event.date,
   name: event.name,
 });
 
 export const SERVICING_NOT_FOUND = "servicing event not found";
+export const STALE_SERVICING_EDIT = "servicing event changed concurrently";
+
+/** Thrown when a service event edit conflicts with a newer saved state. */
+export class StaleServicingEditError extends namedError(
+  "StaleServicingEditError",
+) {
+  constructor(readonly current: ServicingEvent) {
+    super(STALE_SERVICING_EDIT);
+  }
+}
+
+const canonicalBookingKey = (booking: ListingBooking): string =>
+  [
+    booking.listingId,
+    booking.date ?? "",
+    booking.durationDays ?? 1,
+    booking.quantity ?? 1,
+  ].join(":");
+
+/** Deterministic fingerprint of a service event's editable details and holds. */
+export const servicingStateRevision = (
+  event: Pick<ServicingEvent, "bookings" | "date" | "name">,
+): string =>
+  JSON.stringify([
+    event.name,
+    event.date ?? "",
+    event.bookings.map(canonicalBookingKey).toSorted(),
+  ]);
+
+/** Canonical signature of stored `listing_attendees` rows for one service event. */
+export const holdsSignatureFromRows = (
+  rows: readonly BookingSpanRow[],
+): string =>
+  rows
+    .map(
+      (row) =>
+        `${row.listing_id}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}`,
+    )
+    .toSorted()
+    .join(",");
+
+/** SQLite guard that aborts an edit batch if the service event or its holds
+ * changed after the revision check. */
+export const servicingRevisionGuardSql = (
+  attendeeId: number,
+  snapshot: {
+    readonly holdsSignature: string;
+    readonly piiBlob: string;
+    readonly serviceDate: string | null;
+  },
+): SqlStatement => {
+  const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ',' ORDER BY entry), '') FROM (
+    SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' || quantity AS entry
+      FROM listing_attendees
+     WHERE attendee_id = ${attendeeId}
+  ))`;
+  return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+    SELECT NULL, NULL, 1
+    WHERE NOT EXISTS (
+      SELECT 1 FROM attendees
+       WHERE id = ${attendeeId}
+         AND pii_blob = ${snapshot.piiBlob}
+         AND service_date IS ${snapshot.serviceDate}
+         AND ${holdsSql} = ${snapshot.holdsSignature}
+    )`;
+};

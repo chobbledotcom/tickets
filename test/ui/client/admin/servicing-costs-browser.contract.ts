@@ -1,13 +1,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { Locator } from "#scripts/playwright.ts";
-import { addListing, openShop } from "#test/blackbox/seed.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   createServiceEvent,
   recordCost,
   SERVICING_PATH,
 } from "#test/blackbox/servicing/cost-forms.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
+import { testCookie } from "#test-utils/session.ts";
 
 const expectFocus = async (control: Locator) => {
   expect(
@@ -17,11 +18,9 @@ const expectFocus = async (control: Locator) => {
 
 describeWithBrowser("service event costs", { db: true }, (contract) => {
   it("edits one of two identical costs, cancels a reversal and then confirms it by keyboard", async () => {
-    const { app, api } = await openShop();
-    const hall = await addListing(api, { max_attendees: 5, name: "Workshop" });
+    const app = createApp(inProcess, await testCookie());
     const { id } = await createServiceEvent(app, {
       name: "Van repair",
-      [`quantity${hall.id}`]: "1",
       startDate: "2099-02-10",
     });
     const cost = {

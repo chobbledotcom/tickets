@@ -3,15 +3,10 @@
  *
  * Deleting a servicing event reuses `deleteAttendee` (it's an attendee row):
  * the attendee, its `listing_attendees`, and its `attendee_answers` are
- * cleared, and capacity is restored (§2). The orphan purge — which removes an
- * attendee whose only listing was deleted — sweeps servicing events past the
- * cutoff too, parity with attendee orphan handling.
- *
- * Implementation contract (test-first):
- *   - `deleteServicingEvent(id)` delegates to the shared `deleteAttendee` (no
- *     bespoke cascade).
- *   - `purgeOrphanedAttendees` is kind-agnostic: a servicing row with no
- *     `listing_attendees` link is swept on the same cutoff as an attendee.
+ * cleared, and capacity is restored (§2). The orphan purge — which removes a
+ * customer attendee whose only listing was deleted — never counts or deletes
+ * servicing events (`kind = 'servicing'`), because unlinked servicing events
+ * represent general business costs and must not be silently purged.
  */
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
@@ -48,17 +43,15 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect((await servicingRowsForListing(listing.id)).length).toBe(0);
   });
 
-  it("orphan purge sweeps a servicing event with no bookings past the cutoff", async () => {
+  it("orphan purge never counts or deletes a servicing event with no bookings", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
-    expect(
-      await countPurgeableOrphanedAttendees(nowIso()),
-    ).toBeGreaterThanOrEqual(1);
-    await purgeOrphanedAttendees(nowIso());
-    expect(await attendeeExists(id)).toBe(false);
+    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+    expect(await purgeOrphanedAttendees(nowIso())).toBe(0);
+    expect(await attendeeExists(id)).toBe(true);
   });
 
-  it("an orphaned servicing event can still be loaded for repair before purge", async () => {
+  it("an unlinked servicing event can still be loaded after its bookings are dropped", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     const event = await getServicingEvent(id);
@@ -66,13 +59,11 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect(event?.bookings).toEqual([]);
   });
 
-  it("a servicing orphan's kind is preserved by the purge check (kind-agnostic sweep)", async () => {
+  it("a servicing event with no bookings keeps its kind and stays out of orphan counts", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     expect(await kindOf(id)).toBe(SERVICING_KIND);
-    expect(
-      await countPurgeableOrphanedAttendees(nowIso()),
-    ).toBeGreaterThanOrEqual(1);
+    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
   });
 
   it("deleting a servicing event also clears its service_costs rows", async () => {

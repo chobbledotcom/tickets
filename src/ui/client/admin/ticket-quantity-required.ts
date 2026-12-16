@@ -35,7 +35,7 @@ const buildErrorBanner = (form: HTMLFormElement): HTMLDivElement => {
 };
 
 export const initTicketQuantityRequired = enhanceAll<HTMLFormElement>(
-  "form",
+  "form[data-ticket-order]",
   (form) => {
     const qtyInputs = [
       ...form.querySelectorAll<QuantityInput>(

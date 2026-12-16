@@ -1,18 +1,19 @@
 /**
- * An orphan has no surviving `listing_attendees` link, because `deleteListing`
- * removes the bookings but deliberately leaves the attendee. They still hold
- * encrypted personal data, which is why the Privacy page can purge them.
+ * An orphan is a customer attendee with no surviving `listing_attendees` link,
+ * because `deleteListing` removes the bookings but deliberately leaves the
+ * attendee. They still hold encrypted personal data, which is why the Privacy
+ * page can purge them. Servicing events (`kind = 'servicing'`) are never
+ * orphans and are never swept here.
  *
  * No listing aggregate needs restoring: an orphan contributes to no totals.
  *
- * The `transfers` ledger is append-only and never touched. A servicing event's
- * legs stay as orphaned history, and the ledger UI labels the missing row
- * "Deleted listing".
+ * The `transfers` ledger is append-only and never touched.
  */
 
 import { attendeesRemoval } from "#db/attendees/delete.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { executeBatchWithResults, queryAll, requireOne } from "#db/client.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { refundAuthorityWorkSql } from "#payment/refund-authority-lifecycle.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -48,7 +49,8 @@ const HAS_PAYMENT_WORK = sql`EXISTS (
  */
 const orphanIds = (cutoffIso: string): SqlStatement => sql`SELECT attendee.id
      FROM attendees AS attendee
-    WHERE attendee.created < ${cutoffIso}
+    WHERE attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}
+      AND attendee.created < ${cutoffIso}
       AND ${HAS_NO_BOOKINGS}
       AND NOT ${HAS_PAYMENT_WORK}`;
 
