@@ -8,6 +8,7 @@ import { t } from "#i18n";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { rescuingPageSetup } from "#test-utils/listing-parents/helpers.ts";
 import { ownerPagePost } from "./parity/helpers.ts";
 
 describeWithEnv("listing page toggle refusals", { db: true }, () => {
@@ -40,5 +41,19 @@ describeWithEnv("listing page toggle refusals", { db: true }, () => {
       false,
     )(repeat);
     expect((await getListingWithCount(listing.id))?.active).toBe(true);
+  });
+
+  it("checks the typed name before running the transactional deactivation guard", async () => {
+    const { thatPage } = await rescuingPageSetup();
+    const wrong = await ownerPagePost(
+      `/admin/listing/${thatPage.id}/deactivate`,
+      { confirmIdentifier: "Wrong Name" },
+    );
+    await expectFlashRedirect(
+      `/admin/listing/${thatPage.id}/deactivate`,
+      "Listing name does not match. Please type the exact listing name to confirm deactivateion.",
+      false,
+    )(wrong);
+    expect((await getListingWithCount(thatPage.id))?.active).toBe(true);
   });
 });

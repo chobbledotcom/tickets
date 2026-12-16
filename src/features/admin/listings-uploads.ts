@@ -1,21 +1,20 @@
 /**
  * Listing file uploads and deletions.
  *
- * Handles the attachment field on the create/edit forms (validate, replace the
- * old file, upload, persist) plus standalone attachment removal. First-class
- * images are linked from the image admin and item Images tabs.
+ * Handles the attachment field on the create and edit forms (validate, replace
+ * the old file, upload, persist) plus standalone attachment removal.
+ * First-class images link from the image admin and item Images tabs.
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { CONTENT_FORM, formGuard } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
-import type { ListingInput } from "#shared/records/listing-fields.ts";
 import {
   ATTACHMENT_ERROR_MESSAGES,
   deleteFile,
@@ -25,80 +24,58 @@ import {
   validateAttachment,
 } from "#shared/storage.ts";
 import { tryDeleteFile } from "#shared/storage-cleanup.ts";
-import type { ListingWithCount } from "#types";
-import { type ListingCommand, listingFormRoute } from "./listing-entity.ts";
+import { listingWithCountHandler } from "./listing-entity.ts";
 
-/** Generic form file processor: extract, validate, replace old, upload, update listing */
-const processFormFile = async (opts: {
-  formData: FormData;
-  fieldName: string;
-  listingId: number;
-  existingUrl?: string | undefined;
-  validate: (data: Uint8Array, file: File) => string | null;
-  upload: (data: Uint8Array, file: File) => Promise<Partial<ListingInput>>;
-  label: string;
-}): Promise<string | null> => {
+/** Upload a multipart attachment for a listing, or say why it was rejected. */
+const processFormAttachment = async (
+  formData: FormData,
+  listingId: number,
+  existingAttachmentUrl?: string,
+): Promise<string | null> => {
   if (!isStorageEnabled()) return null;
-  const entry = opts.formData.get(opts.fieldName);
+  const entry = formData.get("attachment");
   if (!(entry instanceof File) || entry.size === 0) {
     if (entry !== null && !(entry instanceof File)) {
       logDebug(
         "Storage",
-        `${opts.label} field "${opts.fieldName}" is ${typeof entry}, not File`,
+        `Attachment field "attachment" is ${typeof entry}, not File`,
       );
     }
     return null;
   }
 
   const data = new Uint8Array(await entry.arrayBuffer());
-  const error = opts.validate(data, entry);
-  if (error) return error;
+  const checked = validateAttachment(data);
+  if (!checked.valid) return ATTACHMENT_ERROR_MESSAGES[checked.error];
 
-  if (opts.existingUrl) {
+  if (existingAttachmentUrl) {
     await tryDeleteFile(
-      opts.existingUrl,
-      opts.listingId,
-      `old ${opts.label} cleanup`,
+      existingAttachmentUrl,
+      listingId,
+      "old Attachment cleanup",
     );
   }
 
-  const [uploadResult] = await Promise.allSettled([opts.upload(data, entry)]);
+  const filename = generateAttachmentFilename(entry.name);
+  const [uploadResult] = await Promise.allSettled([
+    uploadAttachment(data, filename),
+  ]);
   if (uploadResult.status === "fulfilled") {
-    await updateListing(opts.listingId, uploadResult.value);
-    await logActivity(`${opts.label} uploaded for listing`, opts.listingId);
+    await updateListing(listingId, {
+      attachmentName: entry.name,
+      attachmentUrl: filename,
+    });
+    await logActivity("Attachment uploaded for listing", listingId);
     return null;
   }
-  const detail = `${opts.label} upload failed: ${String(uploadResult.reason)}`;
+  const detail = `Attachment upload failed: ${String(uploadResult.reason)}`;
   logError({
     code: ErrorCode.STORAGE_UPLOAD,
     detail,
-    listingId: opts.listingId,
+    listingId,
   });
   return detail;
 };
-
-/** Attaches a multipart upload to a listing, or says why it was rejected. */
-const processFormAttachment = (
-  formData: FormData,
-  listingId: number,
-  existingAttachmentUrl?: string,
-): Promise<string | null> =>
-  processFormFile({
-    existingUrl: existingAttachmentUrl,
-    fieldName: "attachment",
-    formData,
-    label: "Attachment",
-    listingId,
-    upload: async (data, file) => {
-      const filename = generateAttachmentFilename(file.name);
-      await uploadAttachment(data, filename);
-      return { attachmentName: file.name, attachmentUrl: filename };
-    },
-    validate: (data) => {
-      const v = validateAttachment(data);
-      return v.valid ? null : ATTACHMENT_ERROR_MESSAGES[v.error];
-    },
-  });
 
 /** Process attachment upload and redirect, reporting any upload errors.
  *
@@ -134,45 +111,34 @@ export const processUploadsAndRedirect = async (
   return redirect(redirectUrl, successMessage, true);
 };
 
-/** Generic handler for deleting a listing's uploaded file. */
-const handleFileDelete = (
-  label: string,
-  getUrl: (e: ListingWithCount) => string,
-  clearFields: Partial<ListingInput>,
-): TypedRouteHandler<`POST /admin/listing/:id/${string}/delete`> => {
-  const removeFile: ListingCommand = async (listing, id) => {
-    const returnPath = entityReturnPath("/admin/listings", id);
-    const url = getUrl(listing);
-    if (url) {
-      const [deleteResult] = await Promise.allSettled([deleteFile(url)]);
-      if (deleteResult.status !== "fulfilled") {
-        const detail = `${label} removal failed: ${String(deleteResult.reason)}`;
-        logError({
-          code: ErrorCode.STORAGE_DELETE,
-          detail,
-          listingId: listing.id,
-        });
-        return redirect(
-          returnPath,
-          t("listings_table.file_removal_failed", { label }),
-          false,
-        );
+/** Handle POST /admin/listing/:id/attachment/delete. */
+export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/attachment/delete"> =
+  listingWithCountHandler(formGuardAt("/admin/listing/:id/attachment/delete"))(
+    async (listing, _session, _form, _request, { id }) => {
+      const returnPath = entityReturnPath("/admin/listings", id);
+      const url = listing.attachmentUrl;
+      if (url) {
+        const [deleteResult] = await Promise.allSettled([deleteFile(url)]);
+        if (deleteResult.status !== "fulfilled") {
+          const detail = `Attachment removal failed: ${String(deleteResult.reason)}`;
+          logError({
+            code: ErrorCode.STORAGE_DELETE,
+            detail,
+            listingId: listing.id,
+          });
+          return redirect(
+            returnPath,
+            t("listings_table.file_removal_failed", { label: "Attachment" }),
+            false,
+          );
+        }
+        await updateListing(id, { attachmentName: "", attachmentUrl: "" });
+        await logActivity(`Attachment removed for '${listing.name}'`, listing);
       }
-      await updateListing(id, clearFields);
-      await logActivity(`${label} removed for '${listing.name}'`, listing);
-    }
-    return redirect(
-      returnPath,
-      t("listings_table.file_removed", { label }),
-      true,
-    );
-  };
-  return listingFormRoute(formGuard(CONTENT_FORM), removeFile);
-};
-
-/** Handle POST /admin/listing/:id/attachment/delete (delete listing attachment) */
-export const handleAttachmentDelete = handleFileDelete(
-  "Attachment",
-  (e) => e.attachmentUrl,
-  { attachmentName: "", attachmentUrl: "" },
-);
+      return redirect(
+        returnPath,
+        t("listings_table.file_removed", { label: "Attachment" }),
+        true,
+      );
+    },
+  );
