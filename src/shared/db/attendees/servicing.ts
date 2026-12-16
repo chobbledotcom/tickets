@@ -15,7 +15,6 @@ import {
   postServiceCostAdjustment,
   postServiceCostRecord,
   serviceCostTransfer,
-  servicingHoldsListingSql,
 } from "#db/attendees/service-cost-store.ts";
 import {
   assertServicingInput,
@@ -28,7 +27,6 @@ import {
   resolvedServiceDate,
   servicingPii,
 } from "#db/attendees/servicing-rules.ts";
-import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
@@ -345,17 +343,6 @@ export type RecordServiceCostInput = {
   occurredAt: string;
   memo: string;
   reference?: string | undefined;
-};
-
-/** True when the servicing event holds a booking for `listingId`. */
-export const servicingHoldsListing = async (
-  servicingId: number,
-  listingId: number,
-): Promise<boolean> => {
-  const row = await queryOne<{ one: number }>(
-    servicingHoldsListingSql(servicingId, listingId),
-  );
-  return row !== null;
 };
 
 export const recordServiceCost = async (

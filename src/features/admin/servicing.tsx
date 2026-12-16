@@ -13,9 +13,9 @@ import {
   getServicingEvent,
   recordServiceCost,
   type ServicingEvent,
-  servicingHoldsListing,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
+import { ListingNotHeldError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { identity, mapById, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
@@ -168,14 +168,6 @@ const handleCostPost = async (
     );
   }
   const listingId = target.kind === "listing" ? target.listingId : null;
-  if (listingId !== null && !(await servicingHoldsListing(id, listingId))) {
-    return adminRedirect(
-      "servicingEdit",
-      { id },
-      t("servicing.error.listing_not_held"),
-      false,
-    );
-  }
   const occurredAt = event.date
     ? normalizeDatetime(event.date, "service date")
     : nowIso();
@@ -189,7 +181,14 @@ const handleCostPost = async (
       servicingId: id,
     });
   } catch (err) {
-    return servicingErrorRedirect(id, err);
+    return err instanceof ListingNotHeldError
+      ? adminRedirect(
+          "servicingEdit",
+          { id },
+          t("servicing.error.listing_not_held"),
+          false,
+        )
+      : servicingErrorRedirect(id, err);
   }
   return adminRedirect(
     "servicingEdit",

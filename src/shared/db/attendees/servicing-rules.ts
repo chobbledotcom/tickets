@@ -28,6 +28,7 @@ import type {
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
+import { namedError } from "#shared/named-error.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
@@ -219,7 +220,8 @@ export const buildDuplicateServicingInput = (
 export const costReferenceParts = (input: RecordServiceCostInput) =>
   [
     KIND.serviceCost,
-    input.reference ?? input.servicingId,
+    input.servicingId,
+    input.reference ?? "",
     input.listingId ?? BUSINESS_COST,
     input.occurredAt,
     input.amount,
@@ -229,3 +231,31 @@ export const costReferenceParts = (input: RecordServiceCostInput) =>
 export const COST_REPLAY_MISMATCH =
   "A different service cost was already recorded for this request. " +
   "Reload the page and re-enter the cost.";
+
+/** Error message for a service cost that targets a listing not held by the event. */
+export const LISTING_NOT_HELD = "service cost must target a held listing";
+
+/** Thrown when a service cost targets a listing the event does not hold. */
+export class ListingNotHeldError extends namedError("ListingNotHeldError") {}
+
+/** Stored transfer and cost columns checked when replaying a cost reference. */
+export type StoredCostReplay = {
+  readonly amount: number;
+  readonly listingId: number | null;
+  readonly memo: string | null;
+  readonly servicingId: number | null;
+  readonly transferId: number;
+};
+
+/** True when an existing transfer still belongs to the exact same live service cost. */
+export const matchesStoredCostReplay = (
+  stored: StoredCostReplay,
+  input: Pick<
+    RecordServiceCostInput,
+    "amount" | "listingId" | "memo" | "servicingId"
+  >,
+): boolean =>
+  stored.servicingId === input.servicingId &&
+  stored.amount === input.amount &&
+  stored.listingId === input.listingId &&
+  stored.memo === input.memo;

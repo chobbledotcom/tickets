@@ -84,6 +84,7 @@ The command turns on every admin feature. It then adds the example records:
 - stock items, with status moves that add rows to their history
 - stock-to-listing links, including one bulk item that serves two listings with different needed quantities
 - kit accessory links, including one shared accessory linked to two parent items
+- two service events: one linked to a listing with a listing cost, and one holding no places with an other business cost
 
 The command runs on every deploy and keeps each record that already has the
 same name, path, or SKU. A later deploy therefore does not add a second copy.

@@ -16,6 +16,7 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
+import { PREVIEW_SERVICING_EVENTS } from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
@@ -239,6 +240,24 @@ describeWithEnv(
       expectIncludesAll(unlinkedListingStock.html, [
         t("stock.listing_stock.none"),
         t("stock.listing_stock.attach"),
+      ]);
+
+      const servicingRows = await listRows(owner, "/admin/servicing");
+      expect(
+        servicingRows.map(([name, , listings, qty]) => [name, listings, qty]),
+      ).toEqual([
+        [PREVIEW_SERVICING_EVENTS[1].name, t("servicing.no_places_held"), "0"],
+        [PREVIEW_SERVICING_EVENTS[0].name, "Acoustic Night", "1"],
+      ]);
+      const listingCostLedger = (await owner.get("/admin/ledger?scope=cost"))
+        .html;
+      expectIncludesAll(listingCostLedger, ["Acoustic Night", "−£45"]);
+      const businessCostLedger = (
+        await owner.get("/admin/ledger?scope=business_cost")
+      ).html;
+      expectIncludesAll(businessCostLedger, [
+        PREVIEW_SERVICING_EVENTS[1].name,
+        "−£120",
       ]);
 
       expect(

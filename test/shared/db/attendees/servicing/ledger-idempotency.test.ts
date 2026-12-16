@@ -3,7 +3,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
-import { COST_REPLAY_MISMATCH } from "#db/attendees/servicing-rules.ts";
+import {
+  COST_REPLAY_MISMATCH,
+  costReferenceParts,
+} from "#db/attendees/servicing-rules.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashError,
@@ -14,6 +17,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import {
   createServicingHold,
+  deleteServicingEvent,
   expectRejects,
   listingCostOf,
   recordServiceCost,
@@ -182,5 +186,47 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     }
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
     expect(await listingCostOf(cost.listingId)).toBe(9000);
+  });
+
+  it("rejects reusing a cost reference after the original service event was deleted", async () => {
+    const first = await costForHold();
+    const businessCost = {
+      ...first,
+      listingId: null,
+      reference: `business-${first.servicingId}`,
+    };
+    await recordServiceCost(businessCost);
+    await deleteServicingEvent(first.servicingId);
+    const second = await createServicingHold();
+
+    for (const attempt of [
+      { ...businessCost, servicingId: second.id },
+      {
+        amount: 2500,
+        listingId: second.listing.id,
+        memo: "Different cost",
+        occurredAt: SERVICE_DATE,
+        reference: businessCost.reference,
+        servicingId: second.id,
+      },
+    ]) {
+      await expectRejects(recordServiceCost(attempt), COST_REPLAY_MISMATCH);
+    }
+    expect(await getServicingCosts(second.id)).toEqual([]);
+    expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
+    expect(await listingCostOf(second.listing.id)).toBe(0);
+  });
+
+  it("includes servicingId in costReferenceParts even when a reference is supplied", () => {
+    const shared = {
+      amount: 1000,
+      listingId: null,
+      memo: "Note",
+      occurredAt: SERVICE_DATE,
+      reference: "shared-key",
+    };
+    expect(costReferenceParts({ ...shared, servicingId: 1 })).not.toEqual(
+      costReferenceParts({ ...shared, servicingId: 2 }),
+    );
   });
 });

@@ -26,6 +26,7 @@ import {
   type RootSeeder,
   rootSeeder,
 } from "#scripts/preview/records.ts";
+import { ensureServicing } from "#scripts/preview/servicing.ts";
 import {
   csrfTokenOrNull,
   formEntriesOrNull,
@@ -396,6 +397,7 @@ const seedSignedIn = async (
   });
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
+  const servicing = await ensureServicing({ client, listingIdByName });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
@@ -411,6 +413,7 @@ const seedSignedIn = async (
     ...customers,
     ...reviews,
     ...warehouse.lines,
+    ...servicing,
   ]);
 };
 

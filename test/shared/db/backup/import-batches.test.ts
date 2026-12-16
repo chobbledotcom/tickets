@@ -164,23 +164,26 @@ describeWithEnv("restored record ids", { db: true }, () => {
     });
   };
 
+  const deletedRoofRepairBackup = async () => {
+    const app = await loggedInWithFeatures();
+    const { id } = await createServiceEvent(app, {
+      name: "Roof repair",
+      startDate: "2099-07-21",
+    });
+    const recorded = await recordCost(app, id, {
+      amount: "35.00",
+      memo: "New tiles",
+      targetListingId: "business_cost",
+    });
+    const path = `${SERVICING_PATH}/${id}`;
+    await app.submitPage(recorded, `${path}/delete`);
+    expect((await app.get(path)).status).toBe(404);
+    return { app, id, zip: await createBackupZip() };
+  };
+
   for (const format of ["current", "legacy"]) {
     it(`keeps a deleted service event's costs separate after a ${format} zip restore`, async () => {
-      const app = await loggedInWithFeatures();
-      const { id } = await createServiceEvent(app, {
-        name: "Roof repair",
-        startDate: "2099-07-21",
-      });
-      const recorded = await recordCost(app, id, {
-        amount: "35.00",
-        memo: "New tiles",
-        targetListingId: "business_cost",
-      });
-      const path = `${SERVICING_PATH}/${id}`;
-      await app.submitPage(recorded, `${path}/delete`);
-      expect((await app.get(path)).status).toBe(404);
-
-      const zip = await createBackupZip();
+      const { app, id, zip } = await deletedRoofRepairBackup();
       await restoreFromSql("");
       await restoreFromZip(
         format === "legacy" ? withSequences(zip, undefined) : zip,
@@ -283,5 +286,70 @@ describeWithEnv("restored record ids", { db: true }, () => {
     expect(await queryAll(sql`SELECT max_attendees FROM listings`)).toEqual([
       { max_attendees: 10 },
     ]);
+  });
+
+  it("keeps ledger ids reserved when manifest sequences lag behind transfers or are empty", async () => {
+    const { id, zip } = await deletedRoofRepairBackup();
+
+    for (const stale of [{}, { attendees: 0 }]) {
+      await restoreFromSql("");
+      await restoreFromZip(withSequences(zip, stale));
+      expect(
+        await queryOne<{ seq: number }>(
+          sql`SELECT seq FROM sqlite_sequence WHERE name = 'attendees'`,
+        ),
+      ).toEqual({ seq: id });
+    }
+  });
+
+  it("reports a newer build when a newer backup adds an empty autoincrement table", async () => {
+    const zip = await createBackupZip();
+    const { manifest } = inspectBackupZip(zip);
+    const files = unzipSync(zip);
+    const encoder = new TextEncoder();
+    const migrations = new TextDecoder().decode(files["schema_migrations.sql"]);
+    const newerMigration =
+      'INSERT INTO "schema_migrations" ("id", "description", "applied_at") VALUES (\'2099-01-01_future_items\', \'Future\', \'2099-01-01T00:00:00.000Z\');';
+    const newerZip = zipSync({
+      ...files,
+      "future_items.sql": encoder.encode(""),
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          ...manifest,
+          sequences: { ...manifest?.sequences, future_items: 4 },
+          tables: { ...manifest?.tables, future_items: 0 },
+        }),
+      ),
+      "schema_migrations.sql": encoder.encode(
+        `${migrations}\n${newerMigration}`,
+      ),
+    });
+
+    await expect(restoreFromZip(newerZip)).rejects.toThrow(
+      "Backup is from a newer version of the app",
+    );
+  });
+
+  it("ignores sequences for dropped legacy tables recorded in manifest.tables", async () => {
+    const zip = await createBackupZip();
+    const { manifest } = inspectBackupZip(zip);
+    const files = unzipSync(zip);
+    const legacyZip = zipSync({
+      ...files,
+      "manifest.json": new TextEncoder().encode(
+        JSON.stringify({
+          ...manifest,
+          sequences: { ...manifest?.sequences, retired_records: 7 },
+          tables: { ...manifest?.tables, retired_records: 0 },
+        }),
+      ),
+    });
+
+    await restoreFromZip(legacyZip);
+    expect(
+      await queryOne(
+        sql`SELECT seq FROM sqlite_sequence WHERE name = 'retired_records'`,
+      ),
+    ).toBeNull();
   });
 });

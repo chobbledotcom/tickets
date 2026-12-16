@@ -20,6 +20,7 @@ import {
   LEDGER_PATH,
   recordCost,
   SERVICING_PATH,
+  submitFormByButton,
 } from "./cost-forms.ts";
 
 const insurance = async () => {
@@ -144,5 +145,70 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect(statement.status).toBe(200);
     expect(statement.html).toContain(`Service event #${customerId}`);
     expect(statement.html).not.toContain("Ada Lovelace");
+  });
+
+  it("accepts an idempotent cost retry after unlinking the listing while refusing new costs for it", async () => {
+    const { app, api } = await openShop();
+    const listing = await addListing(api, { max_attendees: 5, name: "Stage" });
+    const { id } = await createServiceEvent(app, {
+      name: "Stage check",
+      [`quantity${listing.id}`]: "1",
+    });
+    const path = `${SERVICING_PATH}/${id}`;
+    const originalPage = await app.get(path);
+    const fields = {
+      amount: "40.00",
+      memo: "Cable swap",
+      targetListingId: String(listing.id),
+    };
+    const recorded = await followed(
+      app,
+      await submitFormByButton(
+        app,
+        originalPage,
+        "Record service event cost",
+        fields,
+      ),
+    );
+    expect(recorded.html).toContain("£40");
+
+    const unlinked = await followed(
+      app,
+      await app.submitPage(recorded, path, {
+        name: "Stage check",
+        [`quantity${listing.id}`]: "0",
+      }),
+    );
+    expect(unlinked.status).toBe(200);
+
+    const retried = await followed(
+      app,
+      await submitFormByButton(
+        app,
+        originalPage,
+        "Record service event cost",
+        fields,
+      ),
+    );
+    expect(retried.html).not.toContain(
+      "This service event does not hold that listing.",
+    );
+    expect(retried.html).toContain("Service event cost of 40.00 recorded.");
+
+    const freshAttempt = await followed(
+      app,
+      await submitFormByButton(
+        app,
+        unlinked,
+        "Record service event cost",
+        fields,
+      ),
+    );
+    expect(freshAttempt.html).toContain(
+      "This service event does not hold that listing.",
+    );
+
+    const statement = await app.get(`${LEDGER_PATH}/cost/${listing.id}`);
+    expect(statement.html).toContain("Total service event costs: £40");
   });
 });

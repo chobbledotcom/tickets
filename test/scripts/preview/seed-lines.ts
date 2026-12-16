@@ -12,6 +12,10 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
+  PREVIEW_SERVICING_EVENTS,
+  servicingLine,
+} from "#scripts/preview/servicing-plan.ts";
+import {
   groupLinksBySku,
   planStatusTrail,
   stockLinkLine,
@@ -139,5 +143,9 @@ export const seedLines = (
       .map(({ accessorySku, parentSku }) =>
         stockLinkLine("Kit link", parentSku, accessorySku, created),
       ),
+    ...PREVIEW_SERVICING_EVENTS.flatMap((event) => [
+      servicingLine("event", event.name, created),
+      ...event.costs.map((cost) => servicingLine("cost", cost.memo, created)),
+    ]),
   ];
 };

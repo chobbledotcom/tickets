@@ -19,6 +19,10 @@ import {
   costAccountForTarget,
   costReferenceParts,
   costTargetForInput,
+  LISTING_NOT_HELD,
+  ListingNotHeldError,
+  matchesStoredCostReplay,
+  type StoredCostReplay,
 } from "#db/attendees/servicing-rules.ts";
 import {
   insertedRowId,
@@ -35,7 +39,7 @@ import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 
 /** SQL probe that returns one row when `servicingId` holds `listingId`. */
-export const servicingHoldsListingSql = (
+const servicingHoldsListingSql = (
   servicingId: number,
   listingId: number,
 ): SqlStatement =>
@@ -68,7 +72,7 @@ const assertCostTargetTx = async (
     servicingHoldsListingSql(input.servicingId, input.listingId),
   );
   if (held.rows.length === 0) {
-    throw new Error("service cost must target a held listing");
+    throw new ListingNotHeldError(LISTING_NOT_HELD);
   }
 };
 
@@ -87,7 +91,8 @@ export const serviceCostTransfer = async (
   source: costAccountForTarget(costTargetForInput(input)),
 });
 
-/** A new reference has no cost. An undated event gets a new time on each retry. */
+/** A new reference has no transfer. Any existing transfer must still belong to
+ * the same live service cost, even after the original event was deleted. */
 const costReplayIdOrNull = async (
   tx: TxScope,
   input: RecordServiceCostInput,
@@ -97,24 +102,28 @@ const costReplayIdOrNull = async (
     sql`SELECT transfer.id AS transfer_id, transfer.amount,
             cost.servicing_attendee_id, cost.listing_id, cost.memo
        FROM transfers AS transfer
-       JOIN service_costs AS cost ON cost.transfer_id = transfer.id
+       LEFT JOIN service_costs AS cost ON cost.transfer_id = transfer.id
       WHERE transfer.reference = ${reference}`,
   );
   const [stored] = resultRows<{
     transfer_id: number;
     amount: number;
-    servicing_attendee_id: number;
+    servicing_attendee_id: number | null;
     listing_id: number | null;
-    memo: EnvKeyEncrypted;
+    memo: EnvKeyEncrypted | null;
   }>(result);
   if (!stored) return null;
-  const matches =
-    stored.amount === input.amount &&
-    stored.servicing_attendee_id === input.servicingId &&
-    stored.listing_id === input.listingId &&
-    (await decrypt(stored.memo)) === input.memo;
-  if (!matches) throw new Error(COST_REPLAY_MISMATCH);
-  return stored.transfer_id;
+  const replay: StoredCostReplay = {
+    amount: stored.amount,
+    listingId: stored.listing_id,
+    memo: stored.memo === null ? null : await decrypt(stored.memo),
+    servicingId: stored.servicing_attendee_id,
+    transferId: stored.transfer_id,
+  };
+  if (!matchesStoredCostReplay(replay, input)) {
+    throw new Error(COST_REPLAY_MISMATCH);
+  }
+  return replay.transferId;
 };
 
 /** Post a service cost transfer and its `service_costs` row atomically. */

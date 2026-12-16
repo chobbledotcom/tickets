@@ -11,7 +11,11 @@
  */
 
 import * as v from "valibot";
-import { restoreSequences, SEQUENCE_TABLES } from "#db/backup-sequences.ts";
+import {
+  BackupSequencesSchema,
+  hasValidManifestSequences,
+  restoreSequences,
+} from "#db/backup-sequences.ts";
 import {
   BACKUP_TABLE_NAMES,
   backupDumpDatabaseCalls,
@@ -70,16 +74,17 @@ export class PostResetError extends namedError("PostResetError") {}
 // ─── Types ──────────────────────────────────────────────────────
 
 /** Metadata stored in manifest.json inside the backup zip. */
-const BackupManifestSchema = v.object({
-  /** @unread-fields persisted-format: Backup manifest.json stores this field. */
-  latestUpdate: v.string(),
-  schemaHash: v.string(),
-  sequences: v.optional(
-    v.record(v.picklist(SEQUENCE_TABLES), integerAtLeast(0)),
-  ),
-  tables: v.record(v.string(), integerAtLeast(0)),
-  timestamp: v.string(),
-});
+const BackupManifestSchema = v.pipe(
+  v.object({
+    /** @unread-fields persisted-format: Backup manifest.json stores this field. */
+    latestUpdate: v.string(),
+    schemaHash: v.string(),
+    sequences: v.optional(BackupSequencesSchema),
+    tables: v.record(v.string(), integerAtLeast(0)),
+    timestamp: v.string(),
+  }),
+  v.check((manifest) => hasValidManifestSequences(manifest)),
+);
 
 export type BackupManifest = v.InferOutput<typeof BackupManifestSchema>;
 

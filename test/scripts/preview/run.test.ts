@@ -12,6 +12,7 @@ import {
   type PreviewIo,
   runPreview,
 } from "#scripts/preview/run.ts";
+import { PREVIEW_SERVICING_EVENTS } from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -337,6 +338,12 @@ describe("runPreview", () => {
       const firstItem = PREVIEW_STOCK_ITEMS[0];
       expect(err[0]).toContain(
         `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
+      );
+      expect(err[0]).toContain(
+        `Service event ${PREVIEW_SERVICING_EVENTS[0].name} created.`,
+      );
+      expect(err[0]).toContain(
+        `Service event ${PREVIEW_SERVICING_EVENTS[1].name} created.`,
       );
     });
 
