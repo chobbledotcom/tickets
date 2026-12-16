@@ -61,6 +61,7 @@ export const STOCK_ACCESSORY_FAILURE_STATUS = {
 /** Why an accessory link command writes nothing. */
 export type StockAccessoryFailure = keyof typeof STOCK_ACCESSORY_FAILURE_STATUS;
 
+/* jscpd:ignore-start -- static schema declarations */
 /** One kit link as the admin API answers with it. */
 export const StockItemAccessoryRowSchema = v.object({
   accessory_item_id: PositiveWholeNumber,
@@ -73,6 +74,7 @@ export const StockItemAccessoryRowSchema = v.object({
 /** The body of a request that attaches an accessory to a parent item. */
 export const AttachAccessoryBodySchema = v.object({
   accessory_item_id: PositiveWholeNumber,
+  confirm_impact: v.optional(v.string()),
   packed_inside_parent: v.optional(v.boolean(), false),
   quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
   required_in_kit: v.optional(v.boolean(), false),
@@ -80,10 +82,12 @@ export const AttachAccessoryBodySchema = v.object({
 
 /** The body of a request that updates the options of one kit link. */
 export const UpdateAccessoryBodySchema = v.object({
+  confirm_impact: v.optional(v.string()),
   packed_inside_parent: v.optional(v.boolean()),
   quantity_required: v.optional(StockQuantitySchema),
   required_in_kit: v.optional(v.boolean()),
 });
+/* jscpd:ignore-end */
 
 /** Read and validate the HTML Attach accessory form against the API body
  *  schema so both doors apply the same whole-number and default rules. */

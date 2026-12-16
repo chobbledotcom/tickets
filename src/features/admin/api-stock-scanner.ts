@@ -4,6 +4,7 @@
  * (`GET /api/admin/warehouse/inspect`). Accessible to `DOOR_ADMIN_LEVELS`.
  */
 
+import type * as v from "valibot";
 import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
@@ -117,14 +118,26 @@ const wireInspectedRecord = (
   });
 };
 
+/** Bind a stock-item JSON body route sharing the primary existence probe and label. */
+export const stockItemRowBodyRoute = <Schema extends v.GenericSchema>(
+  policy: ReturnType<typeof recordJsonPolicy>,
+  schema: Schema,
+  run: (id: number, body: v.InferOutput<Schema>) => Promise<Response>,
+): RouteHandlerFn =>
+  apiRowBodyRoute(
+    {
+      exists: stockRowExistsPrimary(tables.stock_items),
+      label: stockItemRecord.api.label,
+      policy,
+      schema,
+    },
+    (id, body) => run(id, body),
+  );
+
 /** `POST /api/admin/stock-items/:itemId/move` (`DOOR_ADMIN_LEVELS`). */
-export const handleStockItemMove: RouteHandlerFn = apiRowBodyRoute(
-  {
-    exists: stockRowExistsPrimary(tables.stock_items),
-    label: stockItemRecord.api.label,
-    policy: recordJsonPolicy("stockScanner"),
-    schema: StockItemMoveCommandSchema,
-  },
+export const handleStockItemMove: RouteHandlerFn = stockItemRowBodyRoute(
+  recordJsonPolicy("stockScanner"),
+  StockItemMoveCommandSchema,
   async (id, command) => {
     const moved = await moveStockItem(id, command);
     if (!moved.ok) {

@@ -1,16 +1,16 @@
 /** Reserve or check out the root item and its required kit in one transaction. */
 
 import { logActivity } from "#db/activity-log.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { equalIf, valued } from "#db/select/expression.ts";
+import { equalIf } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { sql } from "#db/sql.ts";
 import { kitDescendantLinksQuery } from "#db/stock/accessories.ts";
 import {
+  allocationsByKeyGlobOn,
   customerBookingFields,
   customerBookingRows,
   type LiveAllocationItem,
@@ -118,15 +118,12 @@ const accessoryKey = (rootId: number, itemId: number | "*") =>
   `accessory:${rootId}:${itemId}`;
 
 /** Return surviving live accessory allocation rows from a keyed kit creation. */
-const replayAccessoriesOn = async (tx: TxScope, root: StockAllocation) => {
-  const pattern = accessoryKey(root.id, "*");
-  const rows = from(allocTable)
-    .where({ listingAttendeeId: root.listingAttendeeId })
-    .where((row) => valued<boolean>(sql`${row.idempotencyKey} GLOB ${pattern}`))
-    .sortedBy("id")
-    .everyColumn();
-  return resultRows(await tx.execute(rows));
-};
+const replayAccessoriesOn = (tx: TxScope, root: StockAllocation) =>
+  allocationsByKeyGlobOn(
+    tx,
+    accessoryKey(root.id, "*"),
+    root.listingAttendeeId,
+  );
 
 const resolveIdempotentReplayOn = async (
   tx: TxScope,

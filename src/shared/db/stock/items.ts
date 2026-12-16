@@ -7,7 +7,7 @@
  * write.
  */
 
-import type { TxScope } from "#db/client.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -26,6 +26,8 @@ import {
   savedSnapshotResultOn,
   stockSnapshotOn,
 } from "#db/stock/attribute-snapshot.ts";
+import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
+import { stockPoolChoicesQuery } from "#db/stock/catalog-reads.ts";
 import {
   itemListingLinksQuery,
   multiUnitListingLinkQuery,
@@ -34,7 +36,6 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { stockPoolChoicesQuery } from "#db/stock/listing-links.ts";
 import { checkedOutQuantitiesQuery } from "#db/stock/on-hand.ts";
 import {
   clearStockRecordLinks,
@@ -59,7 +60,9 @@ import {
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
@@ -80,6 +83,7 @@ import {
   stockKeyText,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
+import { revisionIsStale } from "#shared/stock/revision.ts";
 
 const table = tables.stock_items;
 
@@ -87,7 +91,10 @@ export type StockItem = DecodedRowOf<"stock_items">;
 
 /** An item to write. An update names the revision that its page read. A
  *  create names none. */
-export type StockItemInput = StockItemFieldsInput & RevisionChecked;
+export type StockItemInput = StockItemFieldsInput &
+  RevisionChecked & {
+    readonly confirmImpact?: string | undefined;
+  };
 
 const allRows = requestCachedTable(table, "id");
 
@@ -144,10 +151,10 @@ const saveBySku = keyedSave(
   newScanTokenColumns,
 );
 
-/** The location, quantity, mode, revision, and status before a save. */
+/** The location, pool, quantity, mode, revision, and status before a save. */
 type StoredItem = Pick<
   StockItem,
-  "locationId" | "quantity" | "revision" | "status" | "trackingMode"
+  "locationId" | "poolId" | "quantity" | "revision" | "status" | "trackingMode"
 >;
 
 /** The values of a save with a default for each one that it left out. */
@@ -240,52 +247,99 @@ const skuWrite = (
   };
 };
 
+const readStoredItemOn = (
+  tx: TxScope,
+  id: number,
+): Promise<StoredItem | undefined> =>
+  firstRowOn(
+    tx,
+    from(table)
+      .where({ id })
+      .pick(
+        "locationId",
+        "poolId",
+        "quantity",
+        "revision",
+        "status",
+        "trackingMode",
+      ),
+  );
+
+const saveItemCheckedOn = async <Extra = never>(
+  tx: TxScope,
+  id: number | null,
+  input: StockItemInput,
+  stored: StoredItem | undefined,
+  revision: number,
+  checkImpact?: () => Promise<Extra | null>,
+): Promise<Result<StockItem, StockItemSaveFailure | Extra>> => {
+  const values = stockItemValues(input);
+  const refusal = stockItemRefusalOrNull(
+    await savedFacts(tx, id, input, values, stored),
+  );
+  if (refusal !== null) return errorResult(refusal);
+  const impact = checkImpact ? await checkImpact() : null;
+  if (impact !== null) return errorResult(impact);
+  const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
+  if (!saved.ok) return saved;
+  await saveStockAttributesOn(
+    tx,
+    "stock_item",
+    saved.value.id,
+    input.attributeOptionIds,
+    input.attributeRefusalMessage,
+  );
+  const movement = savedMovementOrNull(stored, saved.value);
+  if (movement !== null) await recordMovement(tx, saved.value, movement);
+  return savedSnapshotResultOn("stock_item")(tx, saved.value, id, input);
+};
+
+/** Update one stock item inside a transaction, logging on success and returning
+ *  structured impact confirmation details if changing its pool alters orders. */
+export const updateStockItemWithImpact = (
+  id: number,
+  expectedRevision: number | null,
+  loadInput: (tx: TxScope) => Promise<StockItemInput>,
+): Promise<Result<StockItem, StockItemSaveFailure | CatalogImpactRefusal>> =>
+  withTransaction(async (tx) => {
+    const stored = await readStoredItemOn(tx, id);
+    if (stored === undefined) return errorResult("notFound");
+    if (revisionIsStale(stored, expectedRevision)) return errorResult("stale");
+    const input = await loadInput(tx);
+    const nextPoolId = input.poolId ?? null;
+    const saved = await saveItemCheckedOn(
+      tx,
+      id,
+      input,
+      stored,
+      stored.revision + 1,
+      stored.poolId !== nextPoolId
+        ? () =>
+            checkCatalogImpactOn(
+              tx,
+              { itemId: id, kind: "item_pool", nextPoolId },
+              input.confirmImpact,
+            )
+        : undefined,
+    );
+    if (saved.ok) {
+      await logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
+        saved.value.name,
+        "updated",
+        tx,
+      );
+    }
+    return saved;
+  });
+
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
-  read: async (tx, id) => {
-    const stored: StoredItem | undefined =
-      id === null
-        ? undefined
-        : await firstRowOn(
-            tx,
-            from(table)
-              .where({ id })
-              .pick(
-                "locationId",
-                "quantity",
-                "revision",
-                "status",
-                "trackingMode",
-              ),
-          );
-    return { stored };
-  },
-  save: async (
-    tx,
-    id,
-    input: StockItemInput,
-    { stored },
-    revision,
-  ): Promise<Result<StockItem, StockItemSaveFailure>> => {
-    const values = stockItemValues(input);
-    const refusal = stockItemRefusalOrNull(
-      await savedFacts(tx, id, input, values, stored),
-    );
-    if (refusal !== null) return errorResult(refusal);
-    const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
-    if (!saved.ok) return saved;
-    await saveStockAttributesOn(
-      tx,
-      "stock_item",
-      saved.value.id,
-      input.attributeOptionIds,
-      input.attributeRefusalMessage,
-    );
-    const movement = savedMovementOrNull(stored, saved.value);
-    if (movement !== null) await recordMovement(tx, saved.value, movement);
-    return savedSnapshotResultOn("stock_item")(tx, saved.value, id, input);
-  },
+  read: async (tx, id) => ({
+    stored: id === null ? undefined : await readStoredItemOn(tx, id),
+  }),
+  save: (tx, id, input: StockItemInput, { stored }, revision) =>
+    saveItemCheckedOn(tx, id, input, stored, revision),
 });
 
 /** Look up an existing movement row by client idempotency key on an open tx. */

@@ -368,6 +368,11 @@ const BookingStockLinePanel = ({
           ))}
         </ul>
       ) : null}
+      {line.forecastHref !== null ? (
+        <p class="small">
+          <a href={line.forecastHref}>{t("stock.plan.open_in_forecast")}</a>
+        </p>
+      ) : null}
       {allocationActions({ returnTo, rows: line.allocations })}
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"

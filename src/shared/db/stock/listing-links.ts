@@ -22,7 +22,11 @@ import {
   tables,
 } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
-import { allKitLinksQuery } from "#db/stock/accessories.ts";
+import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
+import {
+  idNameChoicesQuery,
+  STOCK_SUPPLY_COLUMNS,
+} from "#db/stock/catalog-reads.ts";
 import {
   commitLinkWrite,
   LINK_ACTIVITY_NAMES,
@@ -38,18 +42,10 @@ import {
 import { type ColumnName, insertInto, type NewValues } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
-
-const idNameChoicesQuery =
-  <Row extends { readonly id: Expr<number>; readonly name: Expr<string> }>(
-    base: Query<Row>,
-  ) =>
-  () =>
-    base
-      .orderBy((row) => [row.id])
-      .select((row) => ({
-        id: row.id,
-        name: row.name,
-      }));
+import type {
+  CatalogEditChange,
+  CatalogImpactRefusal,
+} from "#shared/stock/catalog-impact.ts";
 
 /** The id and the name of each listing, for a list of choices. */
 export const listingChoicesQuery = idNameChoicesQuery(from(tables.listings));
@@ -60,27 +56,9 @@ export const stockPoolsWhere = (
 ) =>
   from(tables.stock_pools).where(predicate).sortedBy("id").pick("id", "name");
 
-/** Narrow pool id + name choices for pickers and overview queries. */
-export const stockPoolChoicesQuery = idNameChoicesQuery(
-  from(tables.stock_pools),
-);
-
 /** Query stock items whose id appears in a SQL id set statement. */
 export const stockItemsInQuery = (ids: SqlStatement) =>
   from(tables.stock_items).where((item) => inStatement(item.id, ids));
-
-/** Catalog link and pool tables read together by forecast. */
-export const stockCatalogLinkReads = (): readonly [
-  RowsStatement<DecodedRowOf<"stock_pool_listings">>,
-  RowsStatement<DecodedRowOf<"stock_item_listings">>,
-  RowsStatement<DecodedRowOf<"stock_item_accessories">>,
-  RowsStatement<{ readonly id: number; readonly name: string }>,
-] => [
-  from(tables.stock_pool_listings).everyColumn(),
-  from(tables.stock_item_listings).everyColumn(),
-  allKitLinksQuery(),
-  stockPoolChoicesQuery(),
-];
 
 export const itemsAtLocations = () =>
   from(tables.stock_items, { location: {} });
@@ -89,22 +67,6 @@ export type StockAtLocation = StockItemCoreFields &
   Pick<StockMemberSummary, "locationPath"> & {
     readonly poolId: number | null;
   };
-
-/* jscpd:ignore-start -- static data, not code */
-export const DEMAND_COLUMNS = [
-  "id",
-  "poolId",
-  "status",
-  "trackingMode",
-] as const;
-
-export const STOCK_SUPPLY_COLUMNS = [
-  ...DEMAND_COLUMNS,
-  "name",
-  "quantity",
-  "sku",
-] as const;
-/* jscpd:ignore-end */
 
 export const selectItemAtLocation = (
   item: Node<"stock_items", { location: Record<never, never> }>,
@@ -122,10 +84,11 @@ export const stockItemsWithLocationsQuery = (
     .select(selectItemAtLocation);
 
 /** Transactional parent-to-listing link write function (attach or update). */
-export type ListingLinkWrite<Row, Failure extends string> = (
+export type ListingLinkWrite<Row, Failure> = (
   parentId: number,
   listingId: number,
   quantityRequired: number,
+  confirmImpact?: string | undefined,
 ) => Promise<Result<Row, Failure>>;
 
 type ListingLinkTableName = "stock_item_listings" | "stock_pool_listings";
@@ -137,7 +100,7 @@ type ListingLinkResource<
 > = {
   readonly attach: ListingLinkWrite<
     DecodedRowOf<Name>,
-    Failure | "listing_missing" | "notFound"
+    Failure | "listing_missing" | "notFound" | CatalogImpactRefusal
   >;
   readonly getLinks: (parentId: number) => Promise<DecodedRowOf<Name>[] | null>;
   readonly linkedParentIds: (
@@ -146,7 +109,7 @@ type ListingLinkResource<
   readonly ops: PairLinkOps<Name, Stored>;
   readonly update: ListingLinkWrite<
     DecodedRowOf<Name>,
-    Failure | "listing_missing" | "notFound"
+    Failure | "listing_missing" | "notFound" | CatalogImpactRefusal
   >;
   readonly withNames: (
     parentId?: number,
@@ -209,8 +172,26 @@ const bindListingTable = <
     listingId: number,
     quantityRequired: number,
   ) => DecodedRowOf<Name> & NewValues<Name>,
+  impactChanges: {
+    readonly detach: (parentId: number, listingId: number) => CatalogEditChange;
+    readonly save: (
+      parentId: number,
+      listingId: number,
+      quantityRequired: number,
+    ) => CatalogEditChange;
+  },
 ) => {
-  const ops = pairLinkOps(table, "listing", select);
+  const ops = pairLinkOps(
+    table,
+    "listing",
+    select,
+    (tx, parentId, listingId, _stored, confirmImpact) =>
+      checkCatalogImpactOn(
+        tx,
+        impactChanges.detach(parentId, listingId),
+        confirmImpact,
+      ),
+  );
   const named = links.join("listing", tables.listings, (link) =>
     equal(link.listingId, link.listing.id),
   );
@@ -247,25 +228,44 @@ const bindListingTable = <
     spec: ListingLinkSpec<ParentTableName, Parent, Stored, Failure>,
   ) => {
     type Row = DecodedRowOf<Name>;
-    type CommandFailure = Failure | "listing_missing" | "notFound";
+    type CommandFailure =
+      | Failure
+      | "listing_missing"
+      | "notFound"
+      | CatalogImpactRefusal;
 
     const writeCommand =
       (
         verb: "attached" | "updated",
         plan: (
           tx: TxScope,
-          parentId: number,
-          listingId: number,
-          quantityRequired: number,
+          target: {
+            readonly listingId: number;
+            readonly parentId: number;
+            readonly quantityRequired: number;
+          },
         ) => Promise<
           { readonly refusal: CommandFailure } | PlannedLinkWrite<Row>
         >,
       ): ListingLinkWrite<Row, CommandFailure> =>
-      (parentId, listingId, quantityRequired) =>
+      (parentId, listingId, quantityRequired, confirmImpact) =>
         commitLinkWrite({
           activityName: LINK_ACTIVITY_NAMES[table.name],
           kind: "listing",
-          run: (tx) => plan(tx, parentId, listingId, quantityRequired),
+          run: async (tx) => {
+            const planned = await plan(tx, {
+              listingId,
+              parentId,
+              quantityRequired,
+            });
+            if ("refusal" in planned) return planned;
+            const impact = await checkCatalogImpactOn(
+              tx,
+              impactChanges.save(parentId, listingId, quantityRequired),
+              confirmImpact,
+            );
+            return impact !== null ? { refusal: impact } : planned;
+          },
           verb,
         });
 
@@ -277,7 +277,7 @@ const bindListingTable = <
 
     const attach = writeCommand(
       "attached",
-      async (tx, parentId, listingId, quantityRequired) => {
+      async (tx, { listingId, parentId, quantityRequired }) => {
         const [parents, listings, existing] = await readBatchOn(tx, [
           spec.parentQuery(parentId),
           from(tables.listings).where({ id: listingId }).pick("id", "name"),
@@ -303,7 +303,7 @@ const bindListingTable = <
 
     const update = writeCommand(
       "updated",
-      async (tx, parentId, listingId, quantityRequired) => {
+      async (tx, { listingId, parentId, quantityRequired }) => {
         const stored = await ops.read(tx, parentId, listingId);
         if (stored === undefined) return { refusal: "notFound" };
         const refusal = spec.checkUpdate?.(stored, quantityRequired) ?? null;
@@ -333,6 +333,26 @@ const listingPair = <
     ...parent(link),
     targetName: link.listing.name,
   }));
+
+const listingImpactChanges = <Key extends "poolId" | "stockItemId">(
+  parentKey: Key,
+  detachKind: "item_listing_detach" | "pool_listing_detach",
+  saveKind: "item_listing_save" | "pool_listing_save",
+) => ({
+  detach: (parentId: number, listingId: number) =>
+    ({
+      [parentKey]: parentId,
+      kind: detachKind,
+      listingId,
+    }) as CatalogEditChange,
+  save: (parentId: number, listingId: number, quantityRequired: number) =>
+    ({
+      [parentKey]: parentId,
+      kind: saveKind,
+      listingId,
+      quantityRequired,
+    }) as CatalogEditChange,
+});
 
 export const listingLinkResource: {
   readonly stock_item_listings: ListingLinkBinder<
@@ -368,6 +388,11 @@ export const listingLinkResource: {
       quantityRequired,
       stockItemId,
     }),
+    listingImpactChanges(
+      "stockItemId",
+      "item_listing_detach",
+      "item_listing_save",
+    ),
   ),
   stock_pool_listings: bindListingTable(
     linkTableOps.stock_pool_listings,
@@ -378,5 +403,6 @@ export const listingLinkResource: {
       poolId,
       quantityRequired,
     }),
+    listingImpactChanges("poolId", "pool_listing_detach", "pool_listing_save"),
   ),
 };

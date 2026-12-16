@@ -165,6 +165,21 @@ When(
   },
 );
 
+Given(
+  "the owner attaches {string} with quantity {string} as required to {string}",
+  function (
+    this: TicketsWorld,
+    accessoryName: string,
+    quantityRequired: string,
+    parentName: string,
+  ) {
+    return attachAccessory(this, accessoryName, parentName, {
+      quantityRequired,
+      requiredInKit: "true",
+    });
+  },
+);
+
 Then(
   "{string} lists these parent items:",
   async function (

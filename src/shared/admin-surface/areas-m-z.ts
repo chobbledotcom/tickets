@@ -279,11 +279,17 @@ export const AREAS_M_Z = {
     prefix: "review",
     singular: "review",
   }),
-  // Staff review upcoming-day stock demand/supply and print QR label sheets.
+  // Staff review upcoming-day stock demand/supply and approve suggested plans.
+  stockForecast: {
+    audience: STAFF_ADMIN_LEVELS,
+    feature: "warehouse",
+    view: { stockForecast: "/admin/stock/forecast" },
+    write: { stockForecastApprove: "/admin/stock/forecast/approve" },
+  },
+  // Staff print QR label sheets.
   ...onePageAreas(
     STAFF_ADMIN_LEVELS,
     {
-      stockForecast: "/admin/stock/forecast",
       stockLabels: "/admin/stock/labels",
     },
     "warehouse",

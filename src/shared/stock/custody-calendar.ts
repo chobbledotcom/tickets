@@ -2,7 +2,7 @@
 /** Half-open calendar custody intervals and sweep-line overlap math shared by
  *  availability checks, pickers, forecast supply, and anomaly scans. */
 
-import { requiredMapValue, sumOf } from "#fp";
+import { requiredMapValue, sumByKey, sumOf } from "#fp";
 import {
   type ActiveAllocationInterval,
   type BookingWindow,
@@ -164,17 +164,11 @@ const collectSpanEvents = (
       clipSpanToTarget(span, row.quantity, target),
     ),
   );
-  const grouped = Map.groupBy(
-    clipped.flatMap((entry) => entry.events),
-    (event) => event.day,
-  );
   return {
-    deltasByDay: new Map(
-      [...grouped.entries()].map(([day, list]) => [
-        day,
-        sumOf((event: DayDelta) => event.delta)(list),
-      ]),
-    ),
+    deltasByDay: sumByKey(
+      (event: DayDelta) => event.day,
+      (event) => event.delta,
+    )(clipped.flatMap((entry) => entry.events)),
     unbounded: sumOf((entry: (typeof clipped)[number]) => entry.unbounded)(
       clipped,
     ),

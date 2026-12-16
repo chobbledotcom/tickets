@@ -68,16 +68,17 @@ export const CreateStockAllocationBodySchema = v.object({
   ),
 });
 
-/** Reviewed calendar-day range `[start_day, end_day)`, or explicit null for undated. */
-export const ReviewedDatesSchema = v.nullable(
-  v.pipe(
-    v.strictObject({ end_day: IsoDateSchema, start_day: IsoDateSchema }),
-    v.check(
-      ({ end_day, start_day }) => start_day < end_day,
-      "The end day must follow the start day.",
-    ),
+/** Non-null calendar-day range `[start_day, end_day)` where end follows start. */
+export const DatedWindowSchema = v.pipe(
+  v.strictObject({ end_day: IsoDateSchema, start_day: IsoDateSchema }),
+  v.check(
+    ({ end_day, start_day }) => start_day < end_day,
+    "The end day must follow the start day.",
   ),
 );
+
+/** Reviewed calendar-day range `[start_day, end_day)`, or explicit null for undated. */
+export const ReviewedDatesSchema = v.nullable(DatedWindowSchema);
 
 /** Reviewed assignment fields shared by hold transfers and reviewed assignments. */
 const REVIEWED_ASSIGNMENT_FIELDS = {

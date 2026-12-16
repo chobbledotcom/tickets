@@ -12,6 +12,7 @@ import {
   type StockResourceKey,
 } from "#shared/stock/demand.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
+import { upcomingWeekendRange } from "#shared/stock/forecast-wire.ts";
 import { allocationActions } from "#templates/admin/stock/allocation-actions.tsx";
 import { testDate } from "#test-utils/dates.ts";
 import {
@@ -249,6 +250,25 @@ describe("physical supply partitioning and forecast invariants", () => {
     expect(
       requirements({ listingId: 1, quantity: 0, refunded: false }).size,
     ).toBe(0);
+
+    // Committed pool allocations exceeding needed cap exact kit expansion to `needed`.
+    expect(
+      requirements({
+        committedAllocations: [
+          { quantity: 2, stockItemId: 1 },
+          { quantity: 2, stockItemId: 2 },
+        ],
+        listingId: 1,
+        quantity: 1,
+        refunded: false,
+      }),
+    ).toEqual(
+      new Map<StockResourceKey, number>([
+        ["pool:10", 2],
+        ["item:4", 4],
+        ["item:5", 2],
+      ]),
+    );
   });
 
   it("never double-counts a shared pool member and surfaces undated alerts in alertCount", () => {
@@ -303,6 +323,35 @@ describe("physical supply partitioning and forecast invariants", () => {
       "out_of_service_assigned",
     ]);
     expect(forecast.alertCount).toBe(2);
+    expect(upcomingWeekendRange(SUN)).toEqual({ from: SUN, to: SUN });
+
+    // Proven shortage on an asymmetric kit accessory absent from shared pool minimum.
+    const asymmetric = computeStockForecast({
+      allocations: [],
+      bookings: [
+        stockForecastBooking(1, { listingId: 1, window: SAT_WIN }),
+        stockForecastBooking(2, { listingId: 2, window: SAT_WIN }),
+      ],
+      days: [SAT],
+      itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
+      items: [
+        stockDemandItem(1, { name: "Spk A", poolId: 10, sku: "SPK-A" }),
+        stockDemandItem(2, { name: "Spk B", poolId: 10, sku: "SPK-B" }),
+        stockDemandItem(3, {
+          name: "Special Lead",
+          quantity: 1,
+          sku: "SPL-1",
+          trackingMode: "bulk",
+        }),
+      ],
+      kitLinks: [stockKitLink(2, 3, { quantityRequired: 2 })],
+      poolLinks: [{ listingId: 1, poolId: 10, quantityRequired: 1 }],
+      pools: [{ id: 10, name: "Speakers" }],
+      today: SAT,
+    });
+    expect(asymmetric.days[0]?.resources.find((r) => r.id === 3)).toMatchObject(
+      { allocated: 0, needed: 2, shortage: 1, usableSupply: 1 },
+    );
   });
 
   it("caps bulk allocation forms at MAX_TRANSITION_TARGETS with honest batch labels", () => {

@@ -10,7 +10,10 @@ import {
 import { transferManualHoldToBooking } from "#db/stock/allocations.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
-import { stockItemChoices } from "#db/stock/items.ts";
+import {
+  stockItemChoices,
+  updateStockItemWithImpact,
+} from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -35,7 +38,12 @@ import {
   type IdParam,
   orNotFound,
 } from "#routes/entity.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#routes/response.ts";
 import {
   authResponsePageAt,
   formGuardAt,
@@ -43,12 +51,14 @@ import {
   pageGuardAt,
 } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { checkedValues } from "#shared/forms/validation.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { formatAllocateError } from "#shared/records/stock-allocations.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
   stockItemRecord,
+  stockItemRefusals,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
@@ -58,6 +68,7 @@ import {
   readAllocationTransitionForm,
   readTransferHoldForm,
 } from "#shared/stock/allocation-wire.ts";
+import { isCatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -79,6 +90,10 @@ import {
 import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
+import {
+  catalogImpactHtmlResponse,
+  formConfirmImpact,
+} from "./stock-impact-response.ts";
 import {
   applyAllocationTransitionRedirect,
   parentLinkHandlers,
@@ -175,8 +190,10 @@ const handleStockItemsListGet = authResponsePageAt("stockItems")(
   },
 );
 
+const itemForm = revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm);
+
 const pages = recordPages(stockItemRecord, {
-  ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
+  ...itemForm,
   renderDelete: stockItemDeletePage,
   renderEditError: stockItemPage.renderEditError,
   renderNew: async (...args) =>
@@ -185,11 +202,60 @@ const pages = recordPages(stockItemRecord, {
 
 const stockItemExists = stockRowExistsPrimary(tables.stock_items);
 
+/** Handle stock item edits and show affected orders before a pool change. */
+const handleStockItemEditPost = (
+  request: Request,
+  { id }: IdParam,
+): Promise<Response> =>
+  formGuardAt("stockItemEdit")(request, async (session, form) => {
+    const checked = checkedValues(itemForm.form.validate(form));
+    if (!checked.ok) {
+      return stockItemPage.renderEditError(id, session, form, checked.error);
+    }
+    const input = {
+      ...itemForm.toInput(checked.value, form),
+      confirmImpact: formConfirmImpact(form),
+    };
+    const saved = await updateStockItemWithImpact(
+      id,
+      input.expectedRevision,
+      () => Promise.resolve(input),
+    );
+    if (saved.ok) {
+      return redirect(
+        adminPath("stockItem", { id }),
+        `${stockItemRecord.activityName} updated`,
+        true,
+      );
+    }
+    if (isCatalogImpactRefusal(saved.error)) {
+      return catalogImpactHtmlResponse({
+        action: adminPath("stockItemEdit", { id }),
+        cancelHref: adminPath("stockItem", { id }),
+        form,
+        impact: saved.error.impact,
+        route: "stockItem",
+        session,
+      });
+    }
+    if (saved.error === "notFound") return notFoundResponse();
+    return stockItemPage.renderEditError(
+      id,
+      session,
+      form,
+      stockItemRefusals.message(saved.error),
+    );
+  });
+
 const accessoryHandlers = parentLinkHandlers({
-  attach: attachStockItemAccessory,
+  attach: (parentId, input, confirmImpact) =>
+    attachStockItemAccessory(parentId, { ...input, confirmImpact }),
+  attachAction: (id) => adminPath("stockItemAccessoryAttach", { id }),
   attachDestination: "stockItemAccessoryAttach",
   attachSuccessKey: "stock.item.success.accessory_attached",
   detach: kitLinkOps.detach,
+  detachAction: (id, accessoryId) =>
+    adminPath("stockItemAccessoryDetach", { accessoryId, id }),
   detachDestination: "stockItemAccessoryDetach",
   detachReturnPath: (itemId, form, accessoryId) =>
     adminPath("stockItem", {
@@ -199,6 +265,7 @@ const accessoryHandlers = parentLinkHandlers({
   exists: stockItemExists,
   param: "accessoryId",
   parentPath: (id) => adminPath("stockItem", { id }),
+  parentRoute: "stockItem",
   read: readAttachAccessoryForm,
   refusals: stockItemAccessoryRefusals,
 });
@@ -385,6 +452,7 @@ export const adminHandlers = defineAdminRoutes({
     stockAllocationTransition: { post: handleAllocationTransition },
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
+    stockItemEdit: { post: handleStockItemEditPost },
     stockItemListingAttach: { post: listingHandlers.attach },
     stockItemListingDetach: { post: listingHandlers.detach },
     stockItems: { get: handleStockItemsListGet },

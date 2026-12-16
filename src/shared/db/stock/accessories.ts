@@ -22,6 +22,8 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
+import { checkCatalogImpactOn } from "#db/stock/catalog-impact.ts";
+import { allKitLinksQuery } from "#db/stock/catalog-reads.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
@@ -49,6 +51,7 @@ import {
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import {
   type KitRollup,
   kitQuantitiesExceedLimit,
@@ -171,8 +174,6 @@ export const itemKitReads = (
   ] as const;
 };
 
-export const allKitLinksQuery = () => from(linksTable).everyColumn();
-
 /** Only packed-inside kit links, for location and listing rollups. */
 export const packedKitLinksQuery = (
   accessoryItemIds?: ValuesStatement<number>,
@@ -285,9 +286,10 @@ const encodedOptions = (options: KitLinkOptions) => ({
 type EncodedLinkOptions = ReturnType<typeof encodedOptions>;
 
 type PlannedKitLink =
-  | { readonly refusal: StockAccessoryFailure }
+  | { readonly refusal: StockAccessoryFailure | CatalogImpactRefusal }
   | {
       readonly accessoryName: string;
+      readonly checkImpact: boolean;
       readonly existingEdges: readonly StockItemAccessory[];
       readonly options: KitLinkOptions;
       readonly parentName: string;
@@ -298,9 +300,12 @@ const saveKitLink = (
   parentItemId: number,
   accessoryItemId: number,
   verb: "attached" | "updated",
+  confirmImpact: string | undefined,
   prepare: (tx: TxScope) => Promise<PlannedKitLink>,
   write: (encoded: EncodedLinkOptions) => Parameters<TxScope["execute"]>[0],
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+): Promise<
+  Result<StockItemAccessory, StockAccessoryFailure | CatalogImpactRefusal>
+> =>
   commitLinkWrite({
     kind: "accessory",
     run: async (tx) => {
@@ -324,6 +329,20 @@ const saveKitLink = (
       if (kitQuantitiesExceedLimit(nextEdges, parentItemId)) {
         return { refusal: "kit_quantity_overflow" };
       }
+      if (planned.checkImpact) {
+        const impact = await checkCatalogImpactOn(
+          tx,
+          {
+            accessoryItemId,
+            kind: "kit_save",
+            parentItemId,
+            quantityRequired: planned.options.quantityRequired,
+            requiredInKit: planned.options.requiredInKit,
+          },
+          confirmImpact,
+        );
+        if (impact !== null) return { refusal: impact };
+      }
       return {
         itemName: planned.parentName,
         row: { accessoryItemId, parentItemId, ...planned.options },
@@ -337,12 +356,18 @@ const saveKitLink = (
 /** Attach `input.accessoryItemId` to `parentId` inside a write transaction. */
 export const attachStockItemAccessory = (
   parentId: number,
-  input: KitLinkOptions & { readonly accessoryItemId: number },
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+  input: KitLinkOptions & {
+    readonly accessoryItemId: number;
+    readonly confirmImpact?: string | undefined;
+  },
+): Promise<
+  Result<StockItemAccessory, StockAccessoryFailure | CatalogImpactRefusal>
+> =>
   saveKitLink(
     parentId,
     input.accessoryItemId,
     "attached",
+    input.confirmImpact,
     async (tx) => {
       const [parents, accessories, existingEdges] = await readBatchOn(tx, [
         itemSummaryQuery(parentId),
@@ -364,6 +389,7 @@ export const attachStockItemAccessory = (
       );
       return {
         accessoryName: accessory.name,
+        checkImpact: options.requiredInKit,
         existingEdges,
         options,
         parentName: parent.name,
@@ -392,6 +418,7 @@ export const attachStockItemAccessory = (
 
 /** The fields that an update of one kit link can change. */
 type KitLinkPatch = {
+  readonly confirmImpact?: string | undefined;
   readonly packedInsideParent?: boolean | undefined;
   readonly quantityRequired?: number | undefined;
   readonly requiredInKit?: boolean | undefined;
@@ -414,6 +441,14 @@ export const kitLinkOps = pairLinkOps(
   linksTable,
   "accessory",
   kitLinkRowSelect,
+  (tx, parentItemId, accessoryItemId, stored, confirmImpact) =>
+    stored?.requiredInKit === false
+      ? Promise.resolve(null)
+      : checkCatalogImpactOn(
+          tx,
+          { accessoryItemId, kind: "kit_detach", parentItemId },
+          confirmImpact,
+        ),
 );
 
 /** Update the options of an existing kit link inside a write transaction. */
@@ -421,11 +456,14 @@ export const updateStockItemAccessory = (
   parentId: number,
   accessoryId: number,
   patch: KitLinkPatch,
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+): Promise<
+  Result<StockItemAccessory, StockAccessoryFailure | CatalogImpactRefusal>
+> =>
   saveKitLink(
     parentId,
     accessoryId,
     "updated",
+    patch.confirmImpact,
     async (tx) => {
       const [[stored], existingEdges] = await readBatchOn(tx, [
         kitLinkRowSelect(
@@ -442,6 +480,7 @@ export const updateStockItemAccessory = (
       };
       return {
         accessoryName: stored.targetName,
+        checkImpact: stored.requiredInKit || options.requiredInKit,
         existingEdges,
         options,
         parentName: stored.itemName,

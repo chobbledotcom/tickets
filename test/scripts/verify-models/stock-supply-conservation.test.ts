@@ -8,13 +8,13 @@ const { controls, data } = registeredModel("StockSupplyConservation");
 type Fact = Record<string, string | boolean | number>;
 
 describe("stock supply conservation checker data", () => {
-  it("writes the module header, unit weight constant, and all twelve scenario facts", async () => {
+  it("writes the module header, unit weight constant, and all seventeen scenario facts", async () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");
     expect(rendered).toContain("BULK_UNIT_WEIGHT_G == 100");
-    expect(rendered).toContain("SupplyFactsCount == 12");
+    expect(rendered).toContain("SupplyFactsCount == 17");
     const parsed = records(rendered, "SupplyFacts") as Fact[];
-    expect(parsed).toHaveLength(12);
+    expect(parsed).toHaveLength(17);
 
     // Scenario 1: shared pool + direct demand conserves physical capacity (1 + 1 = 2).
     expect(parsed[0]).toMatchObject({
@@ -98,16 +98,75 @@ describe("stock supply conservation checker data", () => {
       poolSupply: 1,
       shortage: 0,
     });
+    // Scenarios 13-17: cross-order two-kit planner vs independent enumeration.
+    expect(parsed[12]).toMatchObject({
+      enumFeasible: true,
+      planOutcome: "suggested",
+      proposedCables: 5,
+      proposedSpkA: 1,
+      proposedSpkB: 1,
+      provenShort: 0,
+    });
+    expect(parsed[13]).toMatchObject({
+      enumFeasible: false,
+      enumMinShort: 1,
+      planOutcome: "short",
+      provenShort: 1,
+      shortage: 1,
+    });
+    expect(parsed[14]).toMatchObject({
+      enumFeasible: true,
+      planOutcome: "suggested",
+      proposedCables: 2,
+      proposedSpkA: 0,
+      proposedSpkB: 1,
+    });
+    expect(parsed[15]).toMatchObject({
+      enumFeasible: false,
+      enumMinShort: 0,
+      planOutcome: "incompatible",
+      provenShort: 0,
+    });
+    expect(parsed[16]).toMatchObject({
+      budgetLimited: true,
+      enumFeasible: true,
+      planOutcome: "not_verified",
+      provenShort: 0,
+    });
   });
 
-  it("corrupts only the target regression scenario in each of the five controls", async () => {
+  it("corrupts only the target regression scenario in each of the eight controls", async () => {
     const clean = records(await data(), "SupplyFacts") as Fact[];
-    const expectedPatches: readonly [number, Record<string, number>][] = [
+    const expectedPatches: readonly [
+      number,
+      Record<string, number | string>,
+    ][] = [
       [0, { poolSupply: 2 }],
       [4, { onHandQty: 5, onHandWeightG: 500 }],
       [5, { alertCount: 0, undatedAlertCount: 0 }],
       [7, { tabRequired: 1 }],
       [8, { poolSupply: 1, shortage: 0, targetSupply: 1 }],
+      [12, { proposedCables: 4, proposedSpkA: 2, proposedSpkB: 0 }],
+      [
+        13,
+        {
+          planOutcome: "suggested",
+          proposedCables: 4,
+          proposedSpkA: 1,
+          proposedSpkB: 1,
+          provenShort: 0,
+        },
+      ],
+      [
+        14,
+        {
+          planOutcome: "short",
+          proposedCables: 0,
+          proposedSpkA: 0,
+          proposedSpkB: 0,
+          provenShort: 2,
+        },
+      ],
     ];
     expect(controls).toHaveLength(expectedPatches.length);
     for (const [

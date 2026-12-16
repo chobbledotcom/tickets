@@ -10,8 +10,8 @@ import {
   type BookingDateBounds,
   itemIdsWithActiveAllocationsQuery,
 } from "#db/stock/allocation-guards.ts";
+import { DEMAND_COLUMNS } from "#db/stock/catalog-reads.ts";
 import {
-  DEMAND_COLUMNS,
   itemsAtLocations,
   type StockAtLocation,
   selectItemAtLocation,

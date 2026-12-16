@@ -2,11 +2,11 @@ import { mapValues } from "@std/collections/map-values";
 import { executeReturningRow } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import {
-  allKitLinksQuery,
   attachStockItemAccessory,
   kitLinkOps,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
+import { allKitLinksQuery } from "#db/stock/catalog-reads.ts";
 import { insertInto } from "#db/write.ts";
 import {
   findLinkPair,

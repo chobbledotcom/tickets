@@ -11,6 +11,7 @@ import type {
 import type { DemandItem } from "#shared/stock/demand.ts";
 import type { computeStockForecast } from "#shared/stock/forecast.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
+import type { PlanBooking } from "#shared/stock/plan-result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 export type StockForecastBooking = Parameters<
@@ -121,6 +122,16 @@ export const JUNE_FRI = juneWindow(12, 13);
 export const JUNE_SAT = juneWindow(13, 14);
 export const JUNE_SUN = juneWindow(14, 15);
 export const JUNE_WEEKEND = juneWindow(13, 15);
+
+export const stockPlanBooking = (
+  id: number,
+  listingId: number,
+  window: NonNullable<BookingWindow> = JUNE_SAT,
+  quantity = 1,
+): PlanBooking => ({
+  ...stockForecastBooking(id, { listingId, quantity, window }),
+  window,
+});
 
 export const STOCK_CHECK_ITEMS = {
   bulk: stockMeasureItem(2, { quantity: 20, trackingMode: "bulk" }),

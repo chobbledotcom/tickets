@@ -22,6 +22,7 @@ import {
   addLocation,
   commandSides,
   itemForm,
+  type ModelWriteResult,
   withStockDb,
   writeOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
@@ -168,7 +169,7 @@ export const observeLinkTrail =
       command: Command,
       before: NoInfer<Snapshot>,
       fault?: Fault,
-    ) => Promise<Result<unknown, string>>;
+    ) => Promise<ModelWriteResult>;
     readonly stored: (fixture: Fixture) => Promise<Snapshot>;
   }) =>
   (commands: readonly Command[], fault?: Fault) =>

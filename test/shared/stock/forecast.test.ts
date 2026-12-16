@@ -381,7 +381,7 @@ describe("stock forecast pure rules", () => {
     expect(past.days[0]?.resources[0]?.usableSupply).toBe(2);
   });
 
-  it("credits direct member links without double-counting, expands shared pool kits, and avoids false shortages on broken refunded stock", () => {
+  it("credits direct member links without double-counting, expands exact committed pool-member kits, and avoids false shortages on broken refunded stock", () => {
     const forecast = computeStockForecast({
       allocations: [
         allocation(501, 70, "reserved", 3),
@@ -432,8 +432,8 @@ describe("stock forecast pure rules", () => {
     ).toEqual([
       ["pool", 10, 1, 1, 0],
       ["item", 70, 2, 2, 0],
-      ["item", 73, 10, 0, 10],
-      ["item", 74, 2, 0, 2],
+      ["item", 73, 12, 0, 12],
+      ["item", 74, 3, 0, 3],
     ]);
     expect(forecast.days[0]?.alerts.map((a) => a.kind)).toEqual([
       "refunded_with_stock",

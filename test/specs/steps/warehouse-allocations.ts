@@ -23,7 +23,10 @@ import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { setTestSession } from "#test-utils/internal.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
-import { selectForm } from "#test-utils/test-browser/pressing.ts";
+import {
+  type SelectedForm,
+  selectForm,
+} from "#test-utils/test-browser/pressing.ts";
 
 Given(
   "the owner creates a stock pool named {string}",
@@ -320,5 +323,94 @@ Then(
     expect(forecastStatusOnDay(browser.page, day, resourceName), day).toBe(
       status,
     );
+  },
+);
+
+const [savedPlanForm, setSavedPlanForm] = lazyRef<SelectedForm | null>(
+  () => null,
+);
+
+Given(
+  "the owner adds a {string}-day hire listing named {string}",
+  async function (this: TicketsWorld, days: string, name: string) {
+    await putsOnSaleByTheDay(this, name, {
+      durationDays: Number(days),
+      maxAttendees: 10,
+      maxQuantity: 5,
+    });
+  },
+);
+
+When(
+  "the owner opens the suggested stock plan on {string}",
+  async function (this: TicketsWorld, day: string) {
+    const browser = await openAdminPage(
+      this,
+      `/admin/stock/forecast?from=${day}&to=${day}`,
+    );
+    setSavedPlanForm(browser.selectForm(t("stock.plan.approve_action")));
+  },
+);
+
+Then(
+  "the suggested plan proposes {string} for {string} and {string} for {string}",
+  function (
+    this: TicketsWorld,
+    firstSku: string,
+    firstCustomer: string,
+    secondSku: string,
+    secondCustomer: string,
+  ) {
+    const planPanel = recordPanel(
+      scenarioBrowser(this).page,
+      t("stock.plan.heading"),
+    );
+    const items = [...planPanel.querySelectorAll('li[id^="plan-booking-"]')];
+    const textFor = (customer: string) =>
+      requireValue(
+        items.find((el) => el.textContent?.includes(customer)),
+        `No plan row for ${customer}`,
+      ).textContent ?? "";
+    expect(textFor(firstCustomer)).toContain(firstSku);
+    expect(textFor(secondCustomer)).toContain(secondSku);
+  },
+);
+
+const assertNoAssignedStock = async (
+  world: TicketsWorld,
+  customers: readonly string[],
+) => {
+  for (const customer of customers) {
+    const browser = await openCustomerStockTab(world, customer);
+    expect(browser.pageText).toContain(t("stock.allocation.none_for_line"));
+  }
+};
+
+Then(
+  "neither {string} nor {string} has assigned stock yet",
+  function (this: TicketsWorld, firstCustomer: string, secondCustomer: string) {
+    return assertNoAssignedStock(this, [firstCustomer, secondCustomer]);
+  },
+);
+
+When(
+  "the owner submits the previously opened stock plan approval",
+  async function (this: TicketsWorld) {
+    const form = requireValue(savedPlanForm(), "No stock plan form was opened");
+    await scenarioBrowser(this).sendSelectedForm(form, {});
+  },
+);
+
+Then(
+  "the stale plan approval is refused and neither {string} nor {string} has assigned stock",
+  async function (
+    this: TicketsWorld,
+    firstCustomer: string,
+    secondCustomer: string,
+  ) {
+    expect(scenarioBrowser(this).pageText).toContain(
+      t("stock.plan.error.changed"),
+    );
+    await assertNoAssignedStock(this, [firstCustomer, secondCustomer]);
   },
 );

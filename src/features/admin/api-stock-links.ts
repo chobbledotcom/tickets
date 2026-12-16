@@ -40,7 +40,15 @@ import {
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
+import {
+  type CatalogImpactRefusal,
+  isCatalogImpactRefusal,
+} from "#shared/stock/catalog-impact.ts";
 import { wireKitSummary } from "#shared/stock/wire.ts";
+import {
+  bodyConfirmImpact,
+  catalogImpactApiResponse,
+} from "./stock-impact-response.ts";
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
@@ -82,13 +90,19 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
   >(
     key: "accessory" | "listing",
     refusals: RefusalWords<Failure>,
-    result: Result<Row, Failure>,
+    result: Result<Row, Failure | CatalogImpactRefusal>,
     status: number,
+    staleImpact: boolean,
     linkParentId?: number,
-  ): Response | Promise<Response> =>
-    result.ok
-      ? jsonResponse({ [key]: wireStockLink(result.value) }, status)
-      : childFailure(refusals, result.error, linkParentId);
+  ): Response | Promise<Response> => {
+    if (result.ok) {
+      return jsonResponse({ [key]: wireStockLink(result.value) }, status);
+    }
+    if (isCatalogImpactRefusal(result.error)) {
+      return catalogImpactApiResponse(result.error.impact, staleImpact);
+    }
+    return childFailure(refusals, result.error, linkParentId);
+  };
 
   const parentRoute =
     (
@@ -117,8 +131,8 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
     readonly create: (
       parentId: number,
       parsed: v.InferOutput<CreateSchema>,
-    ) => Promise<Result<Row, Failure>>;
-    readonly detach: DetachConfirmed<Failure>;
+    ) => Promise<Result<Row, Failure | CatalogImpactRefusal>>;
+    readonly detach: DetachConfirmed<Failure | CatalogImpactRefusal>;
     readonly label: string;
     readonly refusals: RefusalWords<Failure>;
     readonly responseKey: "accessory" | "listing";
@@ -126,7 +140,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       parentId: number,
       childId: number,
       parsed: v.InferOutput<UpdateSchema>,
-    ) => Promise<Result<Row, Failure>>;
+    ) => Promise<Result<Row, Failure | CatalogImpactRefusal>>;
   }) => ({
     create: apiRowBodyRoute(
       { ...parent, schema: spec.childSpec.createBodySchema },
@@ -136,16 +150,25 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
           spec.refusals,
           await spec.create(parentId, parsed),
           201,
+          bodyConfirmImpact(parsed as Record<string, unknown>) !== undefined,
         ),
     ),
     delete: parentRoute(async (parentId, params, body) => {
       const parsed = v.safeParse(DeleteBodySchema, body);
+      const confirmImpact = bodyConfirmImpact(body);
       const detached = await spec.detach(
         parentId,
         params[spec.childSpec.idParam] as number,
         parsed.success ? parsed.output.confirm_identifier : null,
+        confirmImpact,
       );
       if (detached.ok) return jsonResponse({ status: "ok" });
+      if (isCatalogImpactRefusal(detached.error)) {
+        return catalogImpactApiResponse(
+          detached.error.impact,
+          confirmImpact !== undefined,
+        );
+      }
       return detached.error === "confirmation_mismatch"
         ? apiErrorResponse(identifierMismatchMessage(spec.label))
         : childFailure(spec.refusals, detached.error, parentId);
@@ -162,6 +185,7 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
             parsed,
           ),
           200,
+          bodyConfirmImpact(parsed as Record<string, unknown>) !== undefined,
           parentId,
         ),
     ),
@@ -190,12 +214,14 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       custom: { listings: { responseSchema: v.GenericSchema } };
     },
     links: {
-      readonly attach: ListingLinkWrite<Row, Failure>;
+      readonly attach: ListingLinkWrite<Row, Failure | CatalogImpactRefusal>;
       readonly getLinks: (parentId: number) => Promise<Row[] | null>;
       readonly ops: {
-        readonly detachConfirmed: DetachConfirmed<Failure>;
+        readonly detachConfirmed: DetachConfirmed<
+          Failure | CatalogImpactRefusal
+        >;
       };
-      readonly update: ListingLinkWrite<Row, Failure>;
+      readonly update: ListingLinkWrite<Row, Failure | CatalogImpactRefusal>;
     },
     refusals: RefusalWords<Failure>,
   ) => ({
@@ -209,13 +235,23 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
     write: childHandlers({
       childSpec: api.children.listings,
       create: (parentId, parsed) =>
-        links.attach(parentId, parsed.listing_id, parsed.quantity_required),
+        links.attach(
+          parentId,
+          parsed.listing_id,
+          parsed.quantity_required,
+          parsed.confirm_impact,
+        ),
       detach: links.ops.detachConfirmed,
       label: "Listing name",
       refusals,
       responseKey: "listing",
       update: (parentId, listingId, parsed) =>
-        links.update(parentId, listingId, parsed.quantity_required),
+        links.update(
+          parentId,
+          listingId,
+          parsed.quantity_required,
+          parsed.confirm_impact,
+        ),
     }),
   });
 

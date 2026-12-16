@@ -115,8 +115,18 @@ export const addPool = async (api: Api, name: string) =>
 
 const linkListing =
   (base: string) =>
-  (api: Api, id: number, listing_id: number, quantity_required = 1) =>
-    api.post(`${base}/${id}/listings`, { listing_id, quantity_required });
+  (
+    api: Api,
+    id: number,
+    listing_id: number,
+    quantity_required = 1,
+    confirm_impact?: string,
+  ) =>
+    api.post(`${base}/${id}/listings`, {
+      ...(confirm_impact === undefined ? {} : { confirm_impact }),
+      listing_id,
+      quantity_required,
+    });
 
 export const linkPoolListing = linkListing(POOLS_PATH);
 export const linkItemListing = linkListing(PATH);

@@ -31,6 +31,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { apiFaultText, readParam } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
+  stockItemRefusals,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
 import {
@@ -56,6 +57,7 @@ import {
   customResourceRoutes,
   gatedByFeature,
 } from "#shared/rest/resource-feature.ts";
+import { isCatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
@@ -71,6 +73,7 @@ import {
 import { isStaffRole } from "#types";
 import {
   handleWarehouseForecast,
+  handleWarehouseForecastApprove,
   stockAllocationApiRoutes,
 } from "./api-stock-allocations.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
@@ -80,9 +83,14 @@ import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
+  stockItemRowBodyRoute,
   stockRecordNotFound,
 } from "./api-stock-scanner.ts";
-import { STOCK_EDITS } from "./stock-edit.ts";
+import { STOCK_EDITS, updateStockItemFromApiBody } from "./stock-edit.ts";
+import {
+  bodyConfirmImpact,
+  catalogImpactApiResponse,
+} from "./stock-impact-response.ts";
 
 /** The row that a status command answers. `replayed` says that an earlier
  *  command with the same replay key wrote it. */
@@ -265,6 +273,34 @@ const handleStockItemList = jsonReadRoute(
   },
 );
 
+const handleStockItemUpdate = stockItemRowBodyRoute(
+  recordJsonPolicy(stockItemRecord.list),
+  ADMIN_API_RESOURCES["stock-items"].updateBodySchema,
+  async (id, parsed) => {
+    const body = parsed as Record<string, unknown>;
+    const saved = await updateStockItemFromApiBody(id, body);
+    if (!saved.ok) {
+      if ("validationError" in saved) {
+        return apiErrorResponse(saved.validationError);
+      }
+      if (isCatalogImpactRefusal(saved.error)) {
+        return catalogImpactApiResponse(
+          saved.error.impact,
+          bodyConfirmImpact(body) !== undefined,
+        );
+      }
+      return apiRefusalResponse(
+        stockItemRecord.api.label,
+        stockItemRefusals,
+        saved.error,
+      );
+    }
+    return jsonResponse({
+      item: recordWireRow(saved.value, STOCK_PRIVATE_KEYS.stock_item),
+    });
+  },
+);
+
 const stockItemApiRoutes = {
   ...recordApi(
     {
@@ -285,6 +321,7 @@ const stockItemApiRoutes = {
   ),
   ...gatedByFeature(ADMIN_API_RESOURCES["stock-items"], {
     "GET /api/admin/stock-items": handleStockItemList,
+    "PUT /api/admin/stock-items/:itemId": handleStockItemUpdate,
   }),
 };
 
@@ -299,6 +336,7 @@ const warehouseSettingsPayload = () =>
 
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
+    approveForecast: handleWarehouseForecastApprove,
     forecast: handleWarehouseForecast,
     inspect: handleWarehouseInspect,
     labels: jsonReadRoute(stockItemRecord.list, async (request) => {

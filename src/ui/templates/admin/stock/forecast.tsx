@@ -1,6 +1,7 @@
 // effects: pure
 /** Future-day stock forecast page (`/admin/stock/forecast`). */
 
+import type { ForecastPlanMeta } from "#db/stock/forecast.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -13,9 +14,14 @@ import type {
 } from "#shared/stock/forecast.ts";
 import { upcomingWeekendRange } from "#shared/stock/forecast-wire.ts";
 import { stockItemLabel } from "#shared/stock/format.ts";
+import type { PlanChangeDiff } from "#shared/stock/plan-result.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  ForecastPlanGroupsSection,
+  PlanDriftAlert,
+} from "#templates/admin/stock/forecast-plans.tsx";
 import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";
 import { Panel, StatStrip } from "#templates/components/dashboard.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
@@ -26,13 +32,22 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
+type ForecastPlanData = {
+  readonly approveKeys: ReadonlyMap<string, string>;
+  readonly meta: ForecastPlanMeta;
+};
+
 export type StockForecastPageView = {
   readonly error?: string | undefined;
-  readonly forecast: StockForecast | null;
   readonly from: string;
+  readonly planDiffs?: readonly PlanChangeDiff[] | undefined;
+  readonly success?: string | undefined;
   readonly to: string;
   readonly today: DateString;
-};
+} & (
+  | { readonly forecast: null }
+  | { readonly forecast: StockForecast; readonly plan: ForecastPlanData }
+);
 
 const forecastHref = (from: DateString, to: DateString): string =>
   `${adminPath("stockForecast", {})}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
@@ -194,50 +209,95 @@ const ForecastFilterBar = ({
   );
 };
 
+const ForecastBanner = ({
+  error,
+  planDiffs,
+}: Pick<StockForecastPageView, "error" | "planDiffs">): JSX.Element | null => {
+  if (planDiffs && planDiffs.length > 0) {
+    return <PlanDriftAlert diffs={planDiffs} />;
+  }
+  return error ? <ErrorAlert>{error}</ErrorAlert> : null;
+};
+
+const ForecastDetails = ({
+  forecast,
+  from,
+  plan,
+  returnTo,
+  to,
+}: {
+  readonly forecast: StockForecast;
+  readonly from: string;
+  readonly plan: ForecastPlanData;
+  readonly returnTo: string;
+  readonly to: string;
+}): JSX.Element => {
+  const activeDays = forecast.days.filter(
+    (day) => day.resources.length > 0 || day.alerts.length > 0,
+  );
+  return (
+    <>
+      <StatStrip
+        items={FORECAST_STATS.map(([labelKey, key]) => ({
+          label: t(labelKey),
+          value: forecast[key],
+        }))}
+      />
+      {forecast.undatedActiveAllocations > 0 ? (
+        <p class="small">
+          {t("stock.forecast.undated_note", {
+            count: forecast.undatedActiveAllocations,
+          })}
+        </p>
+      ) : null}
+      <ForecastAlertsList alerts={forecast.undatedAlerts} />
+      <ForecastPlanGroupsSection
+        approveKeys={plan.approveKeys}
+        from={from}
+        groups={forecast.planGroups}
+        meta={plan.meta}
+        returnTo={returnTo}
+        to={to}
+      />
+      {activeDays.length === 0 ? (
+        <p>{t("stock.forecast.none")}</p>
+      ) : (
+        activeDays.map((day) => <ForecastDayPanel day={day} />)
+      )}
+    </>
+  );
+};
+
 export const stockForecastPage = (
   view: StockForecastPageView,
   session: AdminSession,
 ): string => {
-  const { forecast } = view;
-  const activeDays =
-    forecast?.days.filter(
-      (day) => day.resources.length > 0 || day.alerts.length > 0,
-    ) ?? [];
+  const returnTo =
+    view.from !== "" && view.to !== ""
+      ? `${adminPath("stockForecast", {})}?from=${encodeURIComponent(view.from)}&to=${encodeURIComponent(view.to)}`
+      : adminPath("stockForecast", {});
 
   return renderAdminPageSpec({
     body: (
       <>
         <p>{t("stock.forecast.intro")}</p>
         <ForecastFilterBar from={view.from} to={view.to} today={view.today} />
-        {view.error ? <ErrorAlert>{view.error}</ErrorAlert> : null}
-        {forecast !== null ? (
-          <>
-            <StatStrip
-              items={FORECAST_STATS.map(([labelKey, key]) => ({
-                label: t(labelKey),
-                value: forecast[key],
-              }))}
-            />
-            {forecast.undatedActiveAllocations > 0 ? (
-              <p class="small">
-                {t("stock.forecast.undated_note", {
-                  count: forecast.undatedActiveAllocations,
-                })}
-              </p>
-            ) : null}
-            <ForecastAlertsList alerts={forecast.undatedAlerts} />
-            {activeDays.length === 0 ? (
-              <p>{t("stock.forecast.none")}</p>
-            ) : (
-              activeDays.map((day) => <ForecastDayPanel day={day} />)
-            )}
-          </>
+        <ForecastBanner error={view.error} planDiffs={view.planDiffs} />
+        {view.forecast !== null ? (
+          <ForecastDetails
+            forecast={view.forecast}
+            from={view.from}
+            plan={view.plan}
+            returnTo={returnTo}
+            to={view.to}
+          />
         ) : null}
       </>
     ),
     guide: true,
     route: "stockForecast",
     session,
+    ...(view.success ? { success: view.success } : {}),
     title: t("stock.forecast.title"),
   });
 };

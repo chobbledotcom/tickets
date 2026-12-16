@@ -29,6 +29,8 @@ import {
   WAREHOUSE_DOC_FIXTURES,
 } from "./stock.ts";
 import {
+  APPROVE_PLAN_BODY_EXAMPLE,
+  APPROVE_PLAN_RESPONSE_EXAMPLE,
   FORECAST_EXAMPLE,
   stockAllocationDocs,
   stockPoolDocs,
@@ -64,8 +66,14 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.forecast,
-      "Read day-by-day stock demand, usable supply, out-of-service supply, shortages, alerts, and unassigned orders for ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 14 days, max 90 days)",
+      "Read day-by-day stock demand, usable supply, out-of-service supply, shortages, alerts, unassigned orders, and cross-order plan groups for ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 14 days, max 90 days)",
       FORECAST_EXAMPLE,
+    ),
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.approveForecast,
+      "Atomically approve a suggested cross-order plan from the forecast. Rechecks all reviewed facts and feasibility in one transaction; returns 201 on new commit, 200 on matching replay, or 409 with plan_changed diffs when orders or stock changed",
+      APPROVE_PLAN_RESPONSE_EXAMPLE,
+      APPROVE_PLAN_BODY_EXAMPLE,
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.inspect,

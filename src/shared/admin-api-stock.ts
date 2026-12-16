@@ -36,6 +36,11 @@ import {
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
+  ApproveStockPlanBodySchema,
+  ApproveStockPlanConflictSchema,
+  ApproveStockPlanResponseSchema,
+} from "#shared/stock/plan-result.ts";
+import {
   PositiveWholeNumber,
   StockScanTokenSchema,
 } from "#shared/stock/primitives.ts";
@@ -193,6 +198,7 @@ const stockResource = <
 >(spec: {
   extraBodyFields?: ExtraBody;
   extraRow?: Extra;
+  extraUpdateOnly?: Record<string, v.GenericSchema>;
   fields: Specs;
   responseKey: ResponseKey;
   status: Status;
@@ -207,7 +213,12 @@ const stockResource = <
       ...(spec.extraBodyFields ?? ({} as ExtraBody)),
       attribute_option_ids: idListField("attribute_option_ids"),
     },
-    UPDATE_READS_REVISION,
+    {
+      updateOnly: {
+        ...UPDATE_READS_REVISION.updateOnly,
+        ...(spec.extraUpdateOnly ?? {}),
+      },
+    },
   );
   const extra = (spec.extraRow ?? {}) as Extra;
   const row = idRow({
@@ -273,6 +284,9 @@ const itemResource = stockResource({
       create: v.optional(v.never(FORBIDDEN_LISTING_ID_MESSAGE)),
       update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
     },
+  },
+  extraUpdateOnly: {
+    confirm_impact: v.optional(v.string()),
   },
   fields: STOCK_SYSTEM.fields.item,
   responseKey: "item",
@@ -369,6 +383,13 @@ export const stockApiResources = {
   ...stockPoolAndAllocationResources,
   warehouse: {
     custom: {
+      approveForecast: {
+        bodySchema: ApproveStockPlanBodySchema,
+        conflictSchema: ApproveStockPlanConflictSchema,
+        method: "POST",
+        responseSchema: ApproveStockPlanResponseSchema,
+        subpath: "forecast/approve",
+      },
       forecast: warehouseGetRoute("forecast", StockForecastResponseSchema),
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
       labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),

@@ -25,11 +25,11 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
-  allKitLinksQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
   STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
+import { allKitLinksQuery } from "#db/stock/catalog-reads.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import {
   type LinkOptionChoice,

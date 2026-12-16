@@ -1,21 +1,24 @@
 ---------------------- MODULE StockSupplyConservation ----------------------
 \* Physical warehouse stock cannot be counted twice across a pool and its
 \* individual items, forecast shortages must agree with the allocation engine,
-\* the Attendee Stock tab must agree with the forecast on kits and refunds,
-\* location capacity must subtract physically checked-out bulk stock, and
-\* alerts on undated active allocations must stay visible in the total count.
+\* cross-order kit plans and proven shortages must agree with independent
+\* small-domain enumeration, the Attendee Stock tab must agree with the forecast
+\* on single-order kits and refunds, location capacity must subtract physically
+\* checked-out bulk stock, and undated active alerts must stay counted.
 EXTENDS Apalache, Integers, StockSupplyConservationData
 
 \* scripts/verify-models/stock-supply-conservation.ts produces SupplyFacts by
 \* running computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
-\* checkNewAllocationForItem, and locationCapacities across twelve concrete
-\* scenarios: shared pool/direct demand, held direct item, saturated pool,
-\* maintenance member, bulk physical checkout vs future reservation, undated
-\* out-of-service alert, refunded booking parity, kit accessory parity, and
-\* multi-day early and overdue custody with an independent site today.
+\* checkNewAllocationForItem, locationCapacities, and an independent small-domain
+\* enumerator across seventeen scenarios: shared pool/direct demand, held direct
+\* item, saturated pool, maintenance member, bulk physical checkout vs future
+\* reservation, undated out-of-service alert, refunded booking parity, kit
+\* accessory parity, adjacent-day early and overdue custody with an independent
+\* site today, and competing two-kit orders sharing a scarce accessory (suggested,
+\* proven short, backtracking, incompatible, and budget-limited not_verified).
 \* Observed: pure production outputs for each scenario.
 \* Assumed: each scenario represents one consistent snapshot on the observed day.
-\* The model covers two pooled unit items, one standalone bulk item, and
+\* The model covers two pooled unit items, scarce shared bulk accessories, and
 \* adjacent days with independent today. It does not check SQL locking or HTTP.
 VARIABLES
   \* Index of the scenario fact currently verified by the abstract walk.
@@ -46,13 +49,41 @@ ShortageMatchesEngine(f) ==
   /\ f.shortage = NonNegative(f.targetNeeded - f.targetSupply)
   /\ (f.checkEngine => ((f.targetSupply > f.targetAllocated) <=> f.engineCanAssign))
 
-\* Attendee Stock tab "still to assign" count always matches forecast unassigned,
-\* and when no refunded/extra hold ties up stock beyond requirements, tab required
-\* and allocated totals equal forecast needed and allocated totals.
+\* Attendee Stock tab totals match forecast on single-order views without an
+\* unapproved cross-order pool suggestion.
 \* @type: ($supplyFactsFact) => Bool;
 TabMatchesForecast(f) ==
-  /\ f.tabUnassigned = f.forecastUnassigned
-  /\ (~f.hasExtraHold => f.tabRequired = f.forecastNeeded /\ f.tabAllocated = f.forecastAllocated)
+  f.checkTab =>
+    /\ f.tabUnassigned = f.forecastUnassigned
+    /\ (~f.hasExtraHold => f.tabRequired = f.forecastNeeded /\ f.tabAllocated = f.forecastAllocated)
+
+\* Cross-order kit proposals respect per-item and per-day capacity and exact kit
+\* arithmetic, proven shortages match independent small-domain enumeration, and
+\* a search budget stop proves neither feasibility nor shortage.
+\* @type: ($supplyFactsFact) => Bool;
+PlanMatchesEnumeration(f) ==
+  f.checkPlan =>
+    /\ (f.planOutcome = "suggested" =>
+         /\ f.enumFeasible
+         /\ f.proposedSpkA >= 0 /\ f.proposedSpkA <= f.spkACap
+         /\ f.proposedSpkB >= 0 /\ f.proposedSpkB <= f.spkBCap
+         /\ f.proposedCables >= 0 /\ f.proposedCables <= f.cableCap
+         /\ f.proposedSpkA + f.proposedSpkB = f.speakersNeeded
+         /\ f.proposedCables = f.proposedSpkA * f.cablesPerA + f.proposedSpkB * f.cablesPerB
+         /\ f.provenShort = 0)
+    /\ (f.planOutcome = "short" =>
+         /\ ~f.enumFeasible
+         /\ f.provenShort > 0
+         /\ f.provenShort = f.enumMinShort)
+    /\ (f.planOutcome = "incompatible" =>
+         /\ ~f.enumFeasible
+         /\ f.provenShort = 0
+         /\ f.enumMinShort = 0)
+    /\ (f.planOutcome = "not_verified" =>
+         /\ f.budgetLimited
+         /\ f.proposedSpkA = 0 /\ f.proposedSpkB = 0 /\ f.proposedCables = 0
+         /\ f.provenShort = 0)
+    /\ (~f.budgetLimited => (f.planOutcome = "suggested" <=> f.enumFeasible))
 
 \* Physical on-hand bulk occupancy subtracts checked-out units only.
 \* @type: ($supplyFactsFact) => Bool;
@@ -71,6 +102,7 @@ ScenarioHolds(f) ==
   /\ SupplyConserved(f)
   /\ ShortageMatchesEngine(f)
   /\ TabMatchesForecast(f)
+  /\ PlanMatchesEnumeration(f)
   /\ BulkShelfConserved(f)
   /\ AlertsAccounted(f)
 

@@ -1,4 +1,8 @@
 // test-groups: run-alone
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { writeOutcome } from "#scripts/verify-models/stock-fixtures.ts";
+import { errorResult } from "#shared/result.ts";
 import { describeLinkEvidence } from "./stock-command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -170,4 +174,17 @@ describeLinkEvidence("stock kit link", {
   keys: ["A", "B", "C", "AB", "AC", "BA", "BC", "CA", "CB"],
   module: "StockKitLinks",
   outcomes,
+});
+
+it("renders structured catalog impact refusals as impact_confirmation_required", () => {
+  expect(
+    writeOutcome(
+      errorResult({
+        impact: {
+          affected: [],
+          fingerprint: "fp",
+        },
+      }),
+    ),
+  ).toBe("impact_confirmation_required");
 });

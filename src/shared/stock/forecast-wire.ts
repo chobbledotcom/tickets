@@ -11,6 +11,7 @@ import {
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { StockResourceKindSchema } from "#shared/stock/demand.ts";
 import { ForecastAlertKindSchema } from "#shared/stock/forecast.ts";
+import { ForecastPlanGroupSchema } from "#shared/stock/plan-result.ts";
 import {
   NonNegativeWholeNumber,
   PositiveWholeNumber,
@@ -114,6 +115,7 @@ export const StockForecastResponseSchema = v.object({
   ),
   from: IsoDateSchema,
   out_of_service_items: NonNegativeWholeNumber,
+  plan_groups: v.array(ForecastPlanGroupSchema),
   shortage_days: NonNegativeWholeNumber,
   to: IsoDateSchema,
   undated_active_allocations: NonNegativeWholeNumber,

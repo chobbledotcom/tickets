@@ -236,3 +236,49 @@ Feature: The owner keeps stock in the warehouse
       When the owner moves "PA-01" on customer "Alice" with "Return"
       Then the stock picker for customer "Carol" offers "PA-01"
       And the stock forecast on "2026-12-20" shows "PA Speaker" as "Ready"
+
+  @rule:warehouse.cross-order-plan
+  @surface:admin
+  Rule: The forecast proposes feasible kit assignments across competing orders
+    When competing orders share a pool and a scarce accessory across single or
+    multi-day hires, Forecast proposes a feasible assignment without modifying
+    orders until approval, proves real shortages, and refuses stale approvals.
+
+    @case:warehouse.cross-order-five-cable-plan-and-drift
+    Scenario: Five cables allow a suggested plan across competing speakers, and breaking B before approval reserves neither
+      Given the site date is "2026-12-17"
+      And the owner creates a stock pool named "Speakers"
+      And the owner adds stock named "Speaker A" with SKU "SPK-A" to "B1" in pool "Speakers"
+      And the owner adds stock named "Speaker B" with SKU "SPK-B" to "B1" in pool "Speakers"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner attaches "Power Cables" with quantity "2" as required to "Speaker A"
+      And the owner attaches "Power Cables" with quantity "3" as required to "Speaker B"
+      And the owner adds a "2"-day hire listing named "Any Speaker"
+      And the owner adds a daily hire listing named "Speaker A Only"
+      And the owner links pool "Speakers" to listing "Any Speaker" with needed quantity "1"
+      And the owner links "Speaker A" to listing "Speaker A Only" with needed quantity "1"
+      And the owner records a daily booking on "Any Speaker" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "Speaker A Only" for "Bob" on "2026-12-20"
+      When the owner opens the suggested stock plan on "2026-12-19"
+      Then the suggested plan proposes "SPK-B" for "Alice" and "SPK-A" for "Bob"
+      And neither "Alice" nor "Bob" has assigned stock yet
+      When the owner changes the status of "Speaker B" with "Report as damaged"
+      And the owner submits the previously opened stock plan approval
+      Then the stale plan approval is refused and neither "Alice" nor "Bob" has assigned stock
+
+    @case:warehouse.cross-order-four-cable-shortage
+    Scenario: Four cables prove a shortage of one cable across competing speaker kits
+      Given the site date is "2026-12-17"
+      And the owner creates a stock pool named "Speakers"
+      And the owner adds stock named "Speaker A" with SKU "SPK-A" to "B1" in pool "Speakers"
+      And the owner adds stock named "Speaker B" with SKU "SPK-B" to "B1" in pool "Speakers"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-01" and quantity "4" to "B1"
+      And the owner attaches "Power Cables" with quantity "2" as required to "Speaker A"
+      And the owner attaches "Power Cables" with quantity "3" as required to "Speaker B"
+      And the owner adds a daily hire listing named "Any Speaker"
+      And the owner adds a daily hire listing named "Speaker A Only"
+      And the owner links pool "Speakers" to listing "Any Speaker" with needed quantity "1"
+      And the owner links "Speaker A" to listing "Speaker A Only" with needed quantity "1"
+      And the owner records a daily booking on "Any Speaker" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "Speaker A Only" for "Bob" on "2026-12-19"
+      Then the stock forecast on "2026-12-19" shows "CBL-01 — Power Cables" as "Short by 1"

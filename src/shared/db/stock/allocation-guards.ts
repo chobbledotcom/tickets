@@ -18,12 +18,14 @@ import {
   type Condition,
   type Expr,
   equal,
+  equalIf,
   greaterThan,
   inQuery,
   lessThan,
   literal,
   not,
   or,
+  valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Column, Node, Query, Where } from "#db/select/shape.ts";
@@ -97,6 +99,24 @@ export const allocationWindowSelect = (
 
 export const activeAllocationRowsQuery = () =>
   from(tables.stock_allocations).where(activeAllocation);
+
+/** Read allocations whose `idempotency_key` matches a SQLite `GLOB` pattern. */
+export const allocationsByKeyGlobOn = async (
+  tx: TxScope,
+  pattern: string,
+  listingAttendeeId?: number,
+) =>
+  resultRows(
+    await tx.execute(
+      from(tables.stock_allocations)
+        .where((row) => [
+          equalIf(row.listingAttendeeId, listingAttendeeId),
+          valued<boolean>(sql`${row.idempotencyKey} GLOB ${pattern}`),
+        ])
+        .sortedBy("id")
+        .everyColumn(),
+    ),
+  );
 
 /** Half-open calendar day bounds `[minStart, maxEndExclusive)` for SQL pre-filtering. */
 export type BookingDateBounds = {

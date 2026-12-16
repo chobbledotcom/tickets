@@ -1,6 +1,11 @@
 import type { TxScope } from "#db/client.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { readStockItemOn, stockItemWrites } from "#db/stock/items.ts";
+import {
+  readStockItemOn,
+  type StockItem,
+  stockItemWrites,
+  updateStockItemWithImpact,
+} from "#db/stock/items.ts";
 import {
   readStockLocationOn,
   stockLocationWrites,
@@ -27,8 +32,12 @@ import {
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { type RefusalWords, writeLogged } from "#shared/rest/record-command.ts";
+import { catchValidationRefusal } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
+import type { StockItemSaveFailure } from "#shared/stock/items.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { bodyConfirmImpact } from "./stock-impact-response.ts";
 
 const ATTRIBUTES_FEATURE_REFUSAL =
   "attribute_option_ids needs attributes turned on";
@@ -57,6 +66,51 @@ const withRevisionAndAttributes = <Values extends object>(
     body.attributeRefusalMessage ?? API_ATTRIBUTE_OPTION_REFUSAL,
   expectedRevision,
 });
+
+const readSparseInput =
+  <const Fields extends readonly OpenField[], Row extends { name: string }>(
+    fields: Fields,
+    load: (tx: TxScope, id: number) => Promise<Row>,
+    id: number,
+    body: StockBody,
+    revision: number | null,
+  ) =>
+  async (tx: TxScope) => {
+    const read = readOpenBody(fields, body, await load(tx, id));
+    if (!read.ok) throw new TransactionValidationError(read.error);
+    refuseTheWriteOn(attributesClosedError(body));
+    refuseTheWriteOn(fieldsTooLongErrorOrNull(fields, read.value));
+    return withRevisionAndAttributes(read.value, body, revision);
+  };
+
+/** Update one stock item via sparse JSON body, surfacing structured catalog
+ *  impact details if moving pools changes active orders. */
+export const updateStockItemFromApiBody = async (
+  id: number,
+  body: StockBody,
+): Promise<
+  | Result<StockItem, StockItemSaveFailure | CatalogImpactRefusal>
+  | { readonly ok: false; readonly validationError: string }
+> => {
+  const revision = body.revision ?? null;
+  const confirmImpact = bodyConfirmImpact(body);
+  const loadInput = readSparseInput(
+    STOCK_SYSTEM.fields.item,
+    readStockItemOn,
+    id,
+    body,
+    revision,
+  );
+  const outcome = await catchValidationRefusal(() =>
+    updateStockItemWithImpact(id, revision, async (tx) => ({
+      ...(await loadInput(tx)),
+      confirmImpact,
+    })),
+  );
+  return "kind" in outcome
+    ? { ok: false, validationError: outcome.message }
+    : outcome;
+};
 
 const stockEditsFor = <
   const Fields extends readonly OpenField[],
@@ -87,13 +141,7 @@ const stockEditsFor = <
     },
     updateFromBody: (id: number, body: StockBody) => {
       const revision = body.revision ?? null;
-      const input = async (tx: TxScope) => {
-        const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
-        if (!read.ok) throw new TransactionValidationError(read.error);
-        refuseTheWriteOn(attributesClosedError(body));
-        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
-        return withRevisionAndAttributes(read.value, body, revision);
-      };
+      const input = readSparseInput(spec.fields, spec.load, id, body, revision);
       return writeLogged<Row, Failure>({
         log: (row, tx) => log(row.name, "updated", tx),
         words: { ...spec.words, transaction: "shared" },

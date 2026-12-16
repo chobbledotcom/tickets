@@ -61,6 +61,61 @@ const ALLOCATION_EXAMPLE = {
   updated_at: "2026-06-12T17:30:00.000Z",
 } satisfies v.InferOutput<typeof StockAllocationRowSchema>;
 
+const PLAN_REVIEW_EXAMPLE = {
+  allocations: [
+    {
+      id: ALLOCATION_EXAMPLE.id,
+      listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
+      quantity: 1,
+      revision: 1,
+      status: "reserved" as const,
+      stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
+    },
+  ],
+  bookings: [
+    {
+      attendee_id: 9,
+      listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
+      listing_id: 3,
+      quantity: 1,
+      refunded: false,
+      window: { end_day: "2026-06-14", start_day: forecastDay },
+    },
+  ],
+  item_links: [],
+  items: [
+    {
+      id: WAREHOUSE_DOC_FIXTURES.item.id,
+      pool_id: POOL_EXAMPLE.id,
+      quantity: 1,
+      revision: 1,
+      status: "available" as const,
+      tracking_mode: "unit" as const,
+    },
+  ],
+  kit_links: [],
+  pool_links: [POOL_LISTING_ROW],
+  today: "2026-06-12",
+};
+
+export const APPROVE_PLAN_BODY_EXAMPLE = {
+  booking_ids: [ALLOCATION_FIELDS.listing_attendee_id],
+  idempotency_key: "approve-plan-42",
+  picks: [
+    {
+      listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
+      quantity: 1,
+      stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
+    },
+  ],
+  review: PLAN_REVIEW_EXAMPLE,
+};
+
+export const APPROVE_PLAN_RESPONSE_EXAMPLE = {
+  allocations: [ALLOCATION_EXAMPLE],
+  replayed: false,
+};
+
 export const FORECAST_EXAMPLE = {
   alert_count: 0,
   bookings_needing_stock: 1,
@@ -95,6 +150,19 @@ export const FORECAST_EXAMPLE = {
   ],
   from: forecastDay,
   out_of_service_items: 0,
+  plan_groups: [
+    {
+      booking_ids: [ALLOCATION_FIELDS.listing_attendee_id],
+      dates: [forecastDay],
+      group_id: `plan-${ALLOCATION_FIELDS.listing_attendee_id}`,
+      notes: [],
+      result: {
+        kind: "suggested" as const,
+        picks: APPROVE_PLAN_BODY_EXAMPLE.picks,
+      },
+      review: PLAN_REVIEW_EXAMPLE,
+    },
+  ],
   shortage_days: 0,
   to: forecastDay,
   undated_active_allocations: 0,

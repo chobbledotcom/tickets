@@ -35,6 +35,8 @@ import {
   uniqueBy,
 } from "#fp";
 import { sortedByString } from "#fp-strings";
+import { adminPath } from "#shared/admin-surface.ts";
+import { addDays } from "#shared/dates.ts";
 import {
   type BookingWindow,
   bookingWindowOf,
@@ -92,6 +94,7 @@ export type AttendeeStockLineView = StockBookingDates & {
   readonly endAgentName: string | null;
   readonly endDone: boolean;
   readonly endTime: string;
+  readonly forecastHref: string | null;
   readonly listingAttendeeId: number;
   readonly listingName: string;
   readonly manualHolds: readonly ManualHoldCandidate[];
@@ -214,6 +217,7 @@ export const loadAttendeeStockTabData = async (
     const activeLineAllocs = lineAllocs.filter(isAllocationActive);
     const needs = readKitQuantity(() =>
       requirementsFor({
+        committedAllocations: activeLineAllocs,
         listingId: line.listingId,
         quantity: line.quantity,
         refunded: Boolean(line.refunded),
@@ -283,6 +287,14 @@ export const loadAttendeeStockTabData = async (
       pick(item, ["id", "locationPath", "name", "quantity", "revision", "sku"]),
     );
 
+    const hasUnassigned = requirements.some(
+      (req) => req.allocated < req.required,
+    );
+    const forecastHref =
+      window !== null && hasUnassigned
+        ? `${adminPath("stockForecast", {})}?from=${encodeURIComponent(window.startDay)}&to=${encodeURIComponent(addDays(window.endDay, -1))}#plan-booking-${line.id}`
+        : null;
+
     return {
       ...pick(line, [
         "endAt",
@@ -297,6 +309,7 @@ export const loadAttendeeStockTabData = async (
       candidates,
       endAgentName: agentNameOf(line.endAgentId),
       endDone: line.endDone === 1,
+      forecastHref,
       listingAttendeeId: line.id,
       manualHolds,
       overflowItemId,

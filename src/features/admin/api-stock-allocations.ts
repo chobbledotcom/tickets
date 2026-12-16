@@ -12,7 +12,9 @@ import {
   allocateStockToBooking,
   transferManualHoldToBooking,
 } from "#db/stock/allocations.ts";
+import { approveStockPlan } from "#db/stock/plan-approve.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { t } from "#i18n";
 import { respondStockForecast } from "#routes/admin/stock-forecast.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
@@ -20,6 +22,8 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   stockAllocationApi,
+  wireApproveStockPlan,
+  wireApproveStockPlanConflict,
   wireStockAllocation,
   wireStockAllocationConflict,
   wireStockAllocationCreate,
@@ -49,6 +53,11 @@ import {
 } from "#shared/stock/allocation-wire.ts";
 import type { AllocateStockError } from "#shared/stock/allocations.ts";
 import { readStockFilters } from "#shared/stock/filter-parse.ts";
+import {
+  ApproveStockPlanBodySchema,
+  approveStockPlanCommandFromWire,
+  planApprovalErrorKey,
+} from "#shared/stock/plan-result.ts";
 
 const allocationPolicy = recordJsonPolicy("stockItems");
 const allocationExistsPrimary = stockRowExistsPrimary(tables.stock_allocations);
@@ -124,19 +133,25 @@ const respondAllocationWrite = (
       )
     : allocationCreateErrorResponse(result.error);
 
-const allocationWriteRoute =
+const allocationBodyRoute =
   <Schema extends v.GenericSchema>(
     schema: Schema,
-    run: (
-      value: v.InferOutput<Schema>,
-    ) => ReturnType<typeof allocateStockToBooking>,
+    respond: (value: v.InferOutput<Schema>) => Promise<Response>,
   ): RouteHandlerFn =>
   (request) =>
     withAuth(request, allocationPolicy, (_session, body) =>
-      answerParsed(parseApiBody(schema, body), async (value) =>
-        respondAllocationWrite(await run(value)),
-      ),
+      answerParsed(parseApiBody(schema, body), respond),
     );
+
+const allocationWriteRoute = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  run: (
+    value: v.InferOutput<Schema>,
+  ) => ReturnType<typeof allocateStockToBooking>,
+): RouteHandlerFn =>
+  allocationBodyRoute(schema, async (value) =>
+    respondAllocationWrite(await run(value)),
+  );
 
 const handleCreateAllocation = allocationWriteRoute(
   stockAllocationApi.createBodySchema,
@@ -210,3 +225,39 @@ export const handleWarehouseForecast = jsonReadRoute(
         ),
     }),
 );
+
+const respondApprovePlan = (
+  saved: Awaited<ReturnType<typeof approveStockPlan>>,
+): Response => {
+  if (saved.ok) {
+    return jsonResponse(
+      wireApproveStockPlan(saved.value),
+      saved.value.replayed ? 200 : 201,
+    );
+  }
+  if (saved.error.code === "plan_changed") {
+    return jsonResponse(
+      wireApproveStockPlanConflict({
+        code: "plan_changed",
+        diffs: saved.error.diffs,
+        error: t("stock.plan.error.changed"),
+      }),
+      409,
+    );
+  }
+  return jsonResponse(
+    wireApproveStockPlanConflict({
+      code: saved.error.code,
+      error: t(planApprovalErrorKey(saved.error.code)),
+    }),
+    409,
+  );
+};
+
+/** `POST /api/admin/warehouse/forecast/approve`. */
+export const handleWarehouseForecastApprove: RouteHandlerFn =
+  allocationBodyRoute(ApproveStockPlanBodySchema, async (raw) =>
+    respondApprovePlan(
+      await approveStockPlan(approveStockPlanCommandFromWire(raw)),
+    ),
+  );

@@ -18,11 +18,19 @@ import {
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import { STOCK_ITEM_DEFAULTS } from "#shared/stock/primitives.ts";
 
+/** Result shape accepted by stock model observers (plain string or impact refusal). */
+export type ModelWriteResult = Result<unknown, string | CatalogImpactRefusal>;
+
 /** One write result rendered as its TLA outcome word (`written` or its error). */
-export const writeOutcome = (result: Result<unknown, string>): string =>
-  result.ok ? "written" : result.error;
+export const writeOutcome = (result: ModelWriteResult): string =>
+  result.ok
+    ? "written"
+    : typeof result.error === "string"
+      ? result.error
+      : "impact_confirmation_required";
 
 /** The form of one location with no limit. A location at the top is a site. */
 export const locationForm = (
@@ -151,7 +159,7 @@ const observeCommand = async <
     send: (
       action: Action | "save",
       revision: number,
-    ) => Promise<Result<unknown, string>>;
+    ) => Promise<ModelWriteResult>;
     stale: boolean;
   } & RowAccess<State>,
 ): Promise<Observed<State, Action>> => {

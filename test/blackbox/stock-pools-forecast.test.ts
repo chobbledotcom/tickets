@@ -299,7 +299,20 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       { api, bin },
       { name: "Tent one", quantity: 2, sku: "TENT-01" },
     );
-    await linkItemListing(api, item.id, listing.id);
+    const preview = await linkItemListing(api, item.id, listing.id);
+    expect(preview.status).toBe(409);
+    const { confirm_impact } = wireAnswer(
+      preview,
+      v.looseObject({
+        code: v.literal("impact_confirmation_required"),
+        confirm_impact: v.string(),
+      }),
+      409,
+    );
+    expect(
+      (await linkItemListing(api, item.id, listing.id, 1, confirm_impact))
+        .status,
+    ).toBe(201);
     const order = `/admin/attendees/${buyer.id}`;
     const line = bookingLine(await owner.get(`${order}/stock`));
     await allocations(api).reserve(line, item, 2);

@@ -28,6 +28,10 @@ import {
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
+  ApproveStockPlanConflictSchema,
+  ApproveStockPlanResponseSchema,
+} from "#shared/stock/plan-result.ts";
+import {
   StockPoolListingRowSchema,
   StockPoolRowSchema,
 } from "#shared/stock/pools.ts";
@@ -121,3 +125,9 @@ export const wireStockForecast = serializeWire<
   typeof StockForecastResponseSchema,
   StockForecast & { readonly from: DateString; readonly to: DateString }
 >(StockForecastResponseSchema);
+export const wireApproveStockPlan = serializeWire(
+  ApproveStockPlanResponseSchema,
+);
+export const wireApproveStockPlanConflict = serializeWire(
+  ApproveStockPlanConflictSchema,
+);

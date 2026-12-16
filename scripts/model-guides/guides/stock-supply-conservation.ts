@@ -29,14 +29,14 @@ export const stockSupplyConservation: ModelGuide = {
     },
   ],
   claim:
-    "Across every observed warehouse scenario, partitioned supply conserves physical stock, forecast spare supply agrees with the allocation engine, the Attendee Stock tab matches the forecast, shelf capacity reflects physical on-hand bulk units, and undated hold alerts remain counted.",
+    "Across every observed warehouse scenario, partitioned supply conserves physical stock, forecast spare supply agrees with the allocation engine, cross-order kit proposals and proven shortages match independent enumeration, the Attendee Stock tab matches the forecast, shelf capacity reflects physical on-hand bulk units, and undated hold alerts remain counted.",
   limits: [
-    "The scenarios test two pooled unit items, one standalone bulk item, and adjacent days with independent site today.",
+    "The scenarios test two pooled unit items, scarce shared bulk accessories, and adjacent days with independent site today.",
     "Facts come from pure production functions rather than SQL locking or HTTP requests.",
   ],
   module: "StockSupplyConservation",
   safety:
-    "Item-level and pool-level usable supply never exceed physical usable stock minus extra early or overdue custody covering that day, and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Attendee Stock tab requirements and credits equal forecast totals. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
+    "Item-level and pool-level usable supply never exceed physical usable stock minus extra early or overdue custody covering that day, and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Cross-order proposals respect per-item capacity and exact kit arithmetic, proven shortages match independent enumeration, and a search budget stop proves neither. Attendee Stock tab totals match forecast on single-order views. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
   steps: [
     {
       code: [
@@ -104,8 +104,20 @@ export const stockSupplyConservation: ModelGuide = {
     },
     {
       code: [
+        { path: "src/shared/stock/planner.ts", symbol: "planForecastGroups" },
+        { path: "src/shared/stock/plan-verify.ts", symbol: "verifyGroupPlan" },
+      ],
+      rules: ["PlanMatchesEnumeration"],
+      title: "Match cross-order plans and proven shortages to enumeration",
+      what: "Each proposed item and accessory respects per-day capacity and exact kit counts, proven shortages agree with independent small-domain enumeration, and hitting the node budget reports not_verified without claiming feasibility or shortage.",
+    },
+    {
+      code: [
         { path: producer, symbol: "doubleCountedSupplyData" },
         { path: producer, symbol: "ignoreEarlyLoanData" },
+        { path: producer, symbol: "reuseSpeakerTwiceData" },
+        { path: producer, symbol: "fourCablesInsteadOfFiveData" },
+        { path: producer, symbol: "shortageAfterFirstFailedChoiceData" },
       ],
       rules: [
         "ScenarioHolds",
@@ -115,8 +127,8 @@ export const stockSupplyConservation: ModelGuide = {
         "AdvanceCursor",
         "Next",
       ],
-      title: "Verify all scenarios and reject five regression controls",
-      what: "The checker verifies every scenario fact inductively and proves five controls fail: double-counted pool supply, shelf capacity ignoring bulk check-outs, dropped undated alerts, a tab/forecast kit mismatch, and ignoring an early loan on an intervening day.",
+      title: "Verify all scenarios and reject eight regression controls",
+      what: "The checker verifies every scenario fact inductively and proves eight controls fail: double-counted pool supply, shelf capacity ignoring bulk check-outs, dropped undated alerts, a tab/forecast kit mismatch, ignoring an early loan, reusing one speaker twice, using four cables instead of five, and claiming a shortage after the first failed choice.",
     },
   ],
   title: "Conserve physical stock supply, parity, capacity, and alerts",

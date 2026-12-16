@@ -404,13 +404,35 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       `/admin/stock/items/${unit.id}/transfer-hold?attendeeId=${openBuyer.attendeeId}&listingAttendeeId=${openBuyer.listingAttendeeId}`,
     );
     expect(unitConfirm.status).toBe(200);
-    await room.itemEvent(heldUnit, "release");
+    // Invalid target ids and missing bookings redirect cleanly back to the item.
+    const badTarget = await pressStock(
+      room.app,
+      unitConfirm,
+      t("stock.allocation.transfer_hold_confirm"),
+      { attendeeId: "" },
+    );
+    expect(badTarget.status).toBe(302);
+    const missingLinePost = await pressStock(
+      room.app,
+      unitConfirm,
+      t("stock.allocation.transfer_hold_confirm"),
+      { listingAttendeeId: "999999" },
+    );
+    expect(missingLinePost.status).toBe(302);
+    const releasedUnit = await room.itemEvent(heldUnit, "release");
     const stalePost = await pressStock(
       room.app,
       unitConfirm,
       t("stock.allocation.transfer_hold_confirm"),
     );
     expect(stalePost.status).toBe(302);
+    const notHeldPost = await pressStock(
+      room.app,
+      unitConfirm,
+      t("stock.allocation.transfer_hold_confirm"),
+      { revision: String(releasedUnit.revision) },
+    );
+    expect(notHeldPost.status).toBe(302);
     expect(
       (
         await room.api.post(`${PATH}/${unit.id}/transition`, {

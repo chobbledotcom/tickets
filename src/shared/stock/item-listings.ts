@@ -43,12 +43,14 @@ export const StockItemListingRowSchema = listingLinkRowSchema("stock_item_id");
 
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
+  confirm_impact: v.optional(v.string()),
   listing_id: PositiveWholeNumber,
   quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
 export const UpdateItemListingBodySchema = v.object({
+  confirm_impact: v.optional(v.string()),
   quantity_required: StockQuantitySchema,
 });
 

@@ -22,11 +22,14 @@ export type SupplyScenario = {
   readonly allocations: readonly ForecastAllocation[];
   readonly bookings: readonly ForecastBooking[];
   readonly checkEngine: boolean;
+  readonly checkPlan: boolean;
+  readonly checkTab: boolean;
   readonly hasExtraHold: boolean;
   readonly itemLinks: ForecastInput["itemLinks"];
   readonly items: readonly ForecastItem[];
   readonly kitLinks: readonly StockKitLink[];
   readonly name: string;
+  readonly nodeBudget?: number | undefined;
   readonly observedDay: DateString;
   readonly poolLinks: ForecastInput["poolLinks"];
   readonly targetId: number;
@@ -102,6 +105,8 @@ const scenario = (
   ...SHARED_LINKS,
   allocations: [],
   checkEngine: true,
+  checkPlan: false,
+  checkTab: true,
   hasExtraHold: false,
   kitLinks: [],
   observedDay: DAY,
@@ -110,6 +115,16 @@ const scenario = (
   ...spec,
   name,
 });
+
+const bulkCables = (quantity: number, id = 3): ForecastItem =>
+  stockDemandItem(id, {
+    name: `Cables ${id}`,
+    quantity,
+    sku: `CBL-${id}`,
+    trackingMode: "bulk",
+  });
+
+const weekendWindow = { endDay: addDays(NEXT_DAY, 1), startDay: DAY } as const;
 
 /* jscpd:ignore-start -- static data, not code */
 export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
@@ -229,6 +244,88 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
     itemLinks: [],
     items: [unit(1, "checked_out"), BULK],
     observedDay: WED,
+    targetId: SUPPLY_POOL.id,
+    targetKind: "pool",
+    today: THU,
+  }),
+  scenario("cross_order_five_cables_suggested", {
+    bookings: [
+      order(1, 1, { window: weekendWindow }),
+      order(2, 2, { window: dayWindow(NEXT_DAY) }),
+    ],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    items: [unit(1), unit(2), bulkCables(5)],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 2 }),
+      stockKitLink(2, 3, { quantityRequired: 3 }),
+    ],
+    observedDay: NEXT_DAY,
+    targetId: 3,
+    targetKind: "item",
+    today: THU,
+  }),
+  scenario("cross_order_four_cables_short", {
+    bookings: [order(1, 1), order(2, 2)],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    items: [unit(1), unit(2), bulkCables(4)],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 2 }),
+      stockKitLink(2, 3, { quantityRequired: 3 }),
+    ],
+    observedDay: DAY,
+    targetId: 3,
+    targetKind: "item",
+    today: THU,
+  }),
+  scenario("cross_order_backtrack_succeeds", {
+    bookings: [order(1, 1)],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    itemLinks: [],
+    items: [unit(1), unit(2), bulkCables(2)],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 4 }),
+      stockKitLink(2, 3, { quantityRequired: 2 }),
+    ],
+    observedDay: DAY,
+    targetId: 3,
+    targetKind: "item",
+    today: THU,
+  }),
+  scenario("cross_order_incompatible_no_shortage", {
+    bookings: [order(1, 1)],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    itemLinks: [],
+    items: [unit(1), unit(2), bulkCables(1, 3), bulkCables(1, 4)],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 2 }),
+      stockKitLink(2, 4, { quantityRequired: 2 }),
+    ],
+    observedDay: DAY,
+    targetId: SUPPLY_POOL.id,
+    targetKind: "pool",
+    today: THU,
+  }),
+  scenario("cross_order_budget_not_verified", {
+    bookings: [order(1, 1)],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    itemLinks: [],
+    items: [unit(1), unit(2), bulkCables(2)],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 4 }),
+      stockKitLink(2, 3, { quantityRequired: 2 }),
+    ],
+    nodeBudget: 3,
+    observedDay: DAY,
     targetId: SUPPLY_POOL.id,
     targetKind: "pool",
     today: THU,

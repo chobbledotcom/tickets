@@ -171,7 +171,6 @@ describeWithEnv(
       const room = await hire("Old kit");
       const parent = await room.unit("OLD-KIT");
       await linkItemListing(room.api, parent.id, room.daily.id, 1);
-      const customer = await room.book("Repair", SAT);
       const a = await room.bulk("OLD-A", 5);
       const b = await room.bulk("OLD-B", 5);
       const c = await room.bulk("OLD-C", 5);
@@ -180,6 +179,7 @@ describeWithEnv(
       await room.requireAccessory(a, b);
       await room.requireAccessory(b, c);
       await room.requireAccessory(c, d);
+      const customer = await room.book("Repair", SAT);
       await runWrite(
         sql`UPDATE stock_item_accessories SET quantity_required = 9999`,
       );
@@ -208,6 +208,45 @@ describeWithEnv(
       const forecast = await room.app.get(
         `${FORECAST_PAGE}?from=${SAT}&to=${SAT}`,
       );
+      expect(
+        (
+          await room.api.post("/api/admin/warehouse/forecast/approve", {
+            booking_ids: [customer.listingAttendeeId],
+            idempotency_key: "approve-overflow-kit",
+            picks: [
+              {
+                listing_attendee_id: customer.listingAttendeeId,
+                quantity: 1,
+                stock_item_id: parent.id,
+              },
+            ],
+            review: {
+              allocations: [],
+              bookings: [
+                {
+                  attendee_id: customer.attendeeId,
+                  listing_attendee_id: customer.listingAttendeeId,
+                  listing_id: room.daily.id,
+                  quantity: 1,
+                  refunded: false,
+                  window: { end_day: "2026-12-20", start_day: SAT },
+                },
+              ],
+              item_links: [
+                {
+                  listing_id: room.daily.id,
+                  quantity_required: 1,
+                  stock_item_id: parent.id,
+                },
+              ],
+              items: [],
+              kit_links: [],
+              pool_links: [],
+              today: SAT,
+            },
+          })
+        ).status,
+      ).toBe(409);
       expect(forecast.status).toBe(400);
       expect(forecast.html).toContain(overflowCopy);
     });

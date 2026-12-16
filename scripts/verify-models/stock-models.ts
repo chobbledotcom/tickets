@@ -28,6 +28,11 @@ export const STOCK_VERIFICATION_MODULES = [
         "src/shared/stock/custody-calendar.ts",
         "src/shared/stock/demand.ts",
         "src/shared/stock/forecast.ts",
+        "src/shared/stock/plan-explain.ts",
+        "src/shared/stock/plan-groups.ts",
+        "src/shared/stock/plan-result.ts",
+        "src/shared/stock/plan-verify.ts",
+        "src/shared/stock/planner.ts",
       ],
       controls: [
         [
@@ -54,6 +59,21 @@ export const STOCK_VERIFICATION_MODULES = [
           "forecast ignoring an early loan on the intervening day",
           "initial",
           "ignoreEarlyLoanData",
+        ],
+        [
+          "cross-order planner reusing one speaker twice",
+          "initial",
+          "reuseSpeakerTwiceData",
+        ],
+        [
+          "cross-order planner using four cables instead of five",
+          "initial",
+          "fourCablesInsteadOfFiveData",
+        ],
+        [
+          "cross-order planner claiming a shortage after the first failed choice",
+          "initial",
+          "shortageAfterFirstFailedChoiceData",
         ],
       ],
       data: "stockSupplyConservationModelData",

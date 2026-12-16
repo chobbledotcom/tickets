@@ -18,6 +18,7 @@ import { type ColumnName, deleteFrom, update } from "#db/write.ts";
 import { byId, fieldById, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
@@ -83,7 +84,7 @@ export type PlannedLinkWrite<Row> = {
 };
 
 /** Run a planned link write inside a transaction and log the change. */
-export const commitLinkWrite = <Row, Failure extends string>(spec: {
+export const commitLinkWrite = <Row, Failure>(spec: {
   readonly activityName?: string | undefined;
   readonly kind: "accessory" | "listing";
   readonly run: (
@@ -241,10 +242,11 @@ export type LinkPairSelect<Name extends LinkTableName, Stored> = (
 ) => RowsStatement<Stored>;
 
 /** Confirmed detach handler for a parent-to-child stock link pair. */
-export type DetachConfirmed<Failure extends string = "notFound"> = (
+export type DetachConfirmed<Failure = "notFound" | CatalogImpactRefusal> = (
   parentId: number,
   childId: number,
   confirmation: string | null,
+  confirmImpact?: string | undefined,
 ) => Promise<Result<void, Failure | "confirmation_mismatch">>;
 
 /** Transactional reader, updater, and detachers for one stock link table. */
@@ -252,7 +254,8 @@ export type PairLinkOps<Name extends LinkTableName, Stored> = {
   readonly detach: (
     itemId: number,
     childId: number,
-  ) => Promise<Result<void, "notFound">>;
+    confirmImpact?: string | undefined,
+  ) => Promise<Result<void, "notFound" | CatalogImpactRefusal>>;
   readonly detachConfirmed: DetachConfirmed;
   readonly read: (
     tx: TxScope,
@@ -271,6 +274,13 @@ export const pairLinkOps = <
   table: TableHandle<Name>,
   kind: "accessory" | "listing",
   select: LinkPairSelect<Name, Stored>,
+  checkDetach: (
+    tx: TxScope,
+    itemId: number,
+    childId: number,
+    stored: Stored | undefined,
+    confirmImpact?: string | undefined,
+  ) => Promise<CatalogImpactRefusal | null>,
 ): PairLinkOps<Name, Stored> => {
   const ops = linkTableOps[table.name];
   const activityName = LINK_ACTIVITY_NAMES[table.name];
@@ -283,44 +293,62 @@ export const pairLinkOps = <
         >,
       ),
     );
-  const runDetach = <Failure extends string>(
+  const resolveDetachTargetOn = async (
+    tx: TxScope,
+    itemId: number,
+    childId: number,
+  ) => {
+    const stored = await read(tx, itemId, childId);
+    if (stored !== undefined) return { resolved: stored, stored };
+    const exists =
+      resultRows(await tx.execute(ops.probe(itemId, childId))).length > 0;
+    return exists
+      ? {
+          resolved: { itemName: `#${itemId}`, targetName: `#${childId}` },
+          stored: undefined,
+        }
+      : null;
+  };
+  const runDetach = <Failure>(
     itemId: number,
     childId: number,
     refusal: (targetName: string) => Failure | null,
-  ): Promise<Result<void, "notFound" | Failure>> =>
+    confirmImpact?: string | undefined,
+  ): Promise<Result<void, "notFound" | CatalogImpactRefusal | Failure>> =>
     withTransaction(async (tx) => {
-      const stored = await read(tx, itemId, childId);
-      const resolved =
-        stored ??
-        (resultRows(await tx.execute(ops.probe(itemId, childId))).length > 0
-          ? { itemName: `#${itemId}`, targetName: `#${childId}` }
-          : undefined);
-      if (resolved === undefined) return errorResult("notFound" as const);
-      const error = refusal(resolved.targetName);
+      const found = await resolveDetachTargetOn(tx, itemId, childId);
+      if (found === null) return errorResult("notFound" as const);
+      const error = refusal(found.resolved.targetName);
       if (error !== null) return errorResult(error);
+      const impact = await checkDetach(
+        tx,
+        itemId,
+        childId,
+        found.stored,
+        confirmImpact,
+      );
+      if (impact !== null) return errorResult(impact);
       await tx.execute(ops.remove(itemId, childId));
       await logItemLinkActivity(
         tx,
-        resolved.itemName,
+        found.resolved.itemName,
         "detached",
         kind,
-        resolved.targetName,
+        found.resolved.targetName,
         activityName,
       );
       return okResult(undefined);
     });
   return {
-    detach: (
-      itemId: number,
-      childId: number,
-    ): Promise<Result<void, "notFound">> =>
-      runDetach<never>(itemId, childId, () => null),
-    detachConfirmed: (
-      itemId: number,
-      childId: number,
-      confirmation: string | null,
-    ): Promise<Result<void, "notFound" | "confirmation_mismatch">> =>
-      runDetach(itemId, childId, confirmLinkDetach(confirmation)),
+    detach: (itemId, childId, confirmImpact) =>
+      runDetach<never>(itemId, childId, () => null, confirmImpact),
+    detachConfirmed: (itemId, childId, confirmation, confirmImpact) =>
+      runDetach(
+        itemId,
+        childId,
+        confirmLinkDetach(confirmation),
+        confirmImpact,
+      ),
     read,
     update: ops.update as (typeof linkTableOps)[Name]["update"],
   };
