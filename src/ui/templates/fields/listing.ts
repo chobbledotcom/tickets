@@ -22,7 +22,6 @@ import {
   fieldOfKey,
 } from "#shared/rest/field-specs.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
 import {
   type ListingCopy,
@@ -181,9 +180,9 @@ const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) =>
     boxedField("listingType", "type", "basics"),
     {
       ...fieldOfKey(LISTING_FIELDS, "description"),
+      formattingHelp: true as const,
       hint: listingKey("description_hint_field"),
       hintFirst: true as const,
-      hintHtml: formattingHint(),
       label: listingKey("description"),
       max: MAX_TEXTAREA_LENGTH,
       placeholder: listingKey("description_placeholder"),
@@ -285,4 +284,4 @@ const listingEditFields = (view: ListingFormView = openView()) =>
 
 export const getListingEditForm = defineFieldsForm(listingEditFields);
 
-export type ListingFormValues = FormValues<ReturnType<typeof getListingForm>>;
+export type ListingFormValues = FormValues<typeof getListingForm>;

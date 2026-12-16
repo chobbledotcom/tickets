@@ -15,7 +15,7 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
-import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import {
   getTicketFields,
@@ -54,8 +54,8 @@ const fieldGroups: { label: string; fields: readonly Field[] }[] = [
   { fields: getListingForm().fields, label: "listing" },
   { fields: getHolidayForm().fields, label: "holiday" },
   { fields: getBuiltSiteForm().fields, label: "builtSite" },
-  { fields: getGroupCreateForm().fields, label: "groupCreate" },
-  { fields: getGroupForm().fields, label: "group" },
+  { fields: groupForms.create().fields, label: "groupCreate" },
+  { fields: groupForms.edit().fields, label: "group" },
   { fields: [getSlugField()], label: "slug" },
   { fields: getStripeKeyFields(), label: "stripe" },
   { fields: squareAccessTokenFields(), label: "squareToken" },

@@ -20,27 +20,20 @@ import {
   PICKER_TITLE_COPY,
   type PickerNote,
 } from "#shared/images/picker.ts";
+import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
+import type { FormField } from "#shared/rest/field-specs.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
+
+const PICKER_IMAGE_FIELDS: readonly FormField[] = IMAGE_FIELDS.map((field) =>
+  field.key === "altText" ? { ...field, multiline: true as const } : field,
+);
 
 /** The name and alt text that every image form edits. */
-const imageFieldsFor = (altTextType: "text" | "textarea"): Field[] => [
-  {
-    label: t("images.field.name"),
-    name: "name",
-    required: true,
-    type: "text",
-  },
-  {
-    label: t("images.field.alt_text"),
-    name: "altText",
-    type: altTextType,
-  },
-];
-
-export const imageFields = (): Field[] => imageFieldsFor("text");
+export const imageFields = (): readonly Field[] => fieldsToBoxes(IMAGE_FIELDS);
 
 /** The picker's alt text box is a textarea, because it can run past one line. */
-const pickerFields = (): Field[] => imageFieldsFor("textarea");
+const pickerFields = (): readonly Field[] => fieldsToBoxes(PICKER_IMAGE_FIELDS);
 
 // No `required`: file inputs never render the attribute (renderFieldInput
 // omits it) and the upload POST checks the file's presence itself.

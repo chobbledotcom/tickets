@@ -30,7 +30,6 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { withinCaps } from "#shared/forms/text-cap.ts";
 import {
   byNameThenUpload,
   type ImageAccessBlock,
@@ -46,9 +45,10 @@ import {
   isWarehouseItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
+import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
+import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import {
   type DeleteVerdict,
@@ -99,20 +99,9 @@ export const imageMetadata = (
 ): Result<ImageMetadata> => {
   const name = submittedName.trim();
   if (name === "") return errorResult(t("images.error.name_required"));
-  const altText = submittedAltText.trim();
-  // The rendered inputs cap length in the browser, but a crafted POST skips
-  // the browser, so the parser carries the same limit for both fields.
-  return withinCaps(
-    [
-      { label: t("images.field.name"), max: MAX_INPUT_LENGTH, text: name },
-      {
-        label: t("images.field.alt_text"),
-        max: MAX_INPUT_LENGTH,
-        text: altText,
-      },
-    ],
-    { altText, name },
-  );
+  const metadata = { altText: submittedAltText.trim(), name };
+  const tooLong = fieldsTooLongErrorOrNull(IMAGE_FIELDS, metadata);
+  return tooLong === null ? okResult(metadata) : errorResult(tooLong);
 };
 
 /** Store one file pair and answer the names it wrote. */
@@ -369,6 +358,7 @@ export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
 >()({
   api: ADMIN_API_RESOURCES.images,
+  fields: IMAGE_FIELDS,
   getAll: async () => sortByName(await getAllImages(), byNameThenUpload),
   load: records.images.find,
   nameLabel: "images.delete.confirm_label",

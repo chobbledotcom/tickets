@@ -2,20 +2,16 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  contentSlugField,
-  defineContentForms,
-} from "#routes/admin/content-form-fields.ts";
+  getSitePageEditForm,
+  getSitePageForm,
+} from "#routes/admin/site-pages-form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { builderForm } from "#templates/fields/builder.ts";
 import { inputNamed } from "#test-utils/assertions.ts";
+import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const content = defineContentForms({
-  createSlugFields: [contentSlugField()],
-  extraFields: [],
-  nameLabel: "Name",
-  publicLinkPath: (slug) => `/page/${slug}`,
-});
+await allEnglishMessages();
 
 const contentCaps = {
   metaDescription: 160,
@@ -26,8 +22,8 @@ const contentCaps = {
 describe("single-line form limits", () => {
   for (const [label, form, caps] of [
     ["Builder", builderForm, { siteName: MAX_INPUT_LENGTH }],
-    ["Create content", content.createForm, contentCaps],
-    ["Edit content", content.editForm, contentCaps],
+    ["Create content", getSitePageForm(), contentCaps],
+    ["Edit content", getSitePageEditForm(), contentCaps],
   ] as const) {
     for (const [field, cap] of Object.entries(caps)) {
       it(`${label} accepts ${field} at its declared cap`, () => {

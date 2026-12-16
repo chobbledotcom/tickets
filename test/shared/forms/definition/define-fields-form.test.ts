@@ -48,7 +48,7 @@ describe("defineFieldsForm", () => {
           },
         ] as const,
     );
-    type AgeValues = FormValues<ReturnType<typeof getAgeForm>>;
+    type AgeValues = FormValues<typeof getAgeForm>;
     const readAge = (values: AgeValues): number => values.age;
 
     const result = getAgeForm().validate(new FormParams({ age: "25" }));

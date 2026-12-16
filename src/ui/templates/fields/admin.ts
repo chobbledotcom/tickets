@@ -395,6 +395,4 @@ const getInviteUserFields = () =>
 
 export const getInviteUserForm = defineFieldsForm(getInviteUserFields);
 
-export type InviteUserFormValues = FormValues<
-  ReturnType<typeof getInviteUserForm>
->;
+export type InviteUserFormValues = FormValues<typeof getInviteUserForm>;

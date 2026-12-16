@@ -11,7 +11,7 @@ import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import {
   availableDayCounts,
   type Category,
@@ -38,7 +38,7 @@ const groupToFieldValues = (
 
 const groupSections = (group?: Group): JSX.Element => {
   const { fields } =
-    group === undefined ? getGroupCreateForm() : getGroupForm();
+    group === undefined ? groupForms.create() : groupForms.edit();
   return groupedRecordFields(
     fields,
     (field) =>

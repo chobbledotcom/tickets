@@ -8,12 +8,13 @@
 
 import * as v from "valibot";
 import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
+import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import {
   apiBodyPair,
   nonEmptyTextField,
-  optionalTextField,
   textField,
 } from "#shared/rest/api-body-fields.ts";
+import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
 /** One image as the admin API answers with it: the stored name and alt text,
@@ -30,7 +31,7 @@ export const ImageRowSchema = v.looseObject({
  *  messages are the wire answers, so the route and the schema cannot drift. */
 const imageBodies = apiBodyPair(
   {
-    alt_text: optionalTextField("alt_text"),
+    ...apiFieldsOf(IMAGE_FIELDS),
     name: textField("name", "Image name is required"),
   },
   {

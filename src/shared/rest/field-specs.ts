@@ -95,6 +95,8 @@ export type FieldSpec = {
     readonly why: string;
   };
   readonly feature?: Feature;
+  /** Append the shared Markdown formatting help link as the field's HTML hint. */
+  readonly formattingHelp?: true;
   readonly header?: string;
   readonly hint?: string;
   /** Literal text shown before the translated `hint`. */
@@ -124,6 +126,8 @@ export type FieldSpec = {
    *  count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
+  /** Render a plain text field as a textarea rather than a single-line input. */
+  readonly multiline?: true;
   /** The catalog key of the legend of the fieldset that holds the box. A
    *  form whose fields name sections draws one fieldset for each. */
   readonly section?: string;

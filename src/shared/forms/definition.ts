@@ -51,10 +51,11 @@ export type FormValuesFor<TFields extends FormFieldDefinitions> = {
   [F in TFields[number] as F["name"]]: NormalizedFieldValue<F>;
 };
 
-export type FormValues<TForm> =
-  TForm extends FormDefinition<infer TFields, infer _TContext>
-    ? FormValuesFor<TFields>
-    : never;
+export type FormValues<TForm> = TForm extends
+  | FormDefinition<infer TFields, infer _TContext>
+  | ((...args: never[]) => FormDefinition<infer TFields, infer _TContext>)
+  ? FormValuesFor<TFields>
+  : never;
 
 type FormSectionId<TFields extends FormFieldDefinitions> =
   TFields[number] extends infer TField
