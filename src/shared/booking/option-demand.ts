@@ -13,6 +13,10 @@
 
 import * as v from "valibot";
 import {
+  type ChildChoices,
+  EMPTY_CHILD_CHOICES,
+} from "#booking/child-choices.ts";
+import {
   childSelectableForSpan,
   foldChild,
   resolveChildSelections,
@@ -35,7 +39,6 @@ import {
 import type { Holiday } from "#db/holidays.ts";
 import { addToTotal, requiredMapValue } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { firstOf } from "#shared/required-value.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
@@ -76,7 +79,7 @@ export type OptionVerdict = v.InferOutput<typeof OptionVerdictSchema>;
  * empty-form fold (auto-select or buyer-must-choose). */
 export type OptionDemandQuestion = {
   childrenByParentId: ChildrenByParent;
-  choices?: FormParams | undefined;
+  choices?: ChildChoices | undefined;
   date: string | null;
   holidays: Holiday[];
   isPackage: boolean;
@@ -141,7 +144,7 @@ const parentFoldsAtSpan = (
   durationDays: number,
   date: string | null,
   holidays: Holiday[],
-  choices: FormParams,
+  choices: ChildChoices,
 ): SpanFold => {
   // The parent's own booking must hold the span at the chosen date, exactly
   // as the form's submit validates the day count.
@@ -289,7 +292,7 @@ const spanOutcome = (
       durationDays,
       question.date,
       question.holidays,
-      question.choices ?? new FormParams(),
+      question.choices ?? EMPTY_CHILD_CHOICES,
     );
     if (!fold.ok) return fold;
     mergeUnits(

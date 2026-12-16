@@ -4,9 +4,12 @@
  * ./drivers.ts; the suite that runs the table lives in ./surfaces.test.ts.
  */
 
+import {
+  type ChildChoices,
+  EMPTY_CHILD_CHOICES,
+} from "#booking/child-choices.ts";
 import type { OptionRefusal } from "#booking/option-refusal.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { nextWeekday, orderDate } from "#test/features/public/order/helpers.ts";
 import {
   createDailyTestListing,
@@ -60,13 +63,13 @@ export const foldFor = (
   dayCount: number,
 ) => formFold(built, dayCount, submitFormFor(testCase, built));
 
-/** The form one case's surface submits: the buyer's own choice when the
- * option carries one, else the empty form. */
+/** The choices one case's surface submits: the buyer's own choice when the
+ * option carries one, else empty choices. */
 export const submitFormFor = (
   testCase: DemandCase,
   built: BuiltCase,
-): FormParams =>
-  testCase.fold === "explicit-choice" ? choiceForm(built) : new FormParams();
+): ChildChoices =>
+  testCase.fold === "explicit-choice" ? choiceForm(built) : EMPTY_CHILD_CHOICES;
 
 export const CASES: DemandCase[] = [
   {

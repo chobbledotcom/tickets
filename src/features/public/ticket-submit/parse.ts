@@ -45,10 +45,10 @@ import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
-  type TicketFormValues,
-  tryValidateTicketFields,
+  formContactReader,
+  tryValidateTicketContact,
 } from "#templates/fields/ticket.ts";
-import type { ListingWithCount } from "#types";
+import type { ContactInfo, ListingWithCount } from "#types";
 
 /** The page-wide refusal when no listing can take a submission. */
 const pageWideRefusal = (ctx: TicketCtx): string | null => {
@@ -168,9 +168,9 @@ export const validateTicketFields = (
   form: FormParams,
   ctx: TicketCtx,
   requiresPayment: boolean,
-): Response | TicketFormValues =>
-  tryValidateTicketFields(
-    form,
+): Response | ContactInfo =>
+  tryValidateTicketContact(
+    formContactReader(form),
     getTicketFieldsSetting(ctx.listings),
     ticketFormErrorResponse(ctx),
     requiresPayment,

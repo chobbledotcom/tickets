@@ -8,6 +8,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { ChildChoices } from "#booking/child-choices.ts";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import {
@@ -18,7 +19,6 @@ import { loadChildrenByParentId } from "#routes/public/child-listings.ts";
 import { foldSelectedChildren } from "#routes/public/ticket-payment.ts";
 import type { ChildrenByParentId, TicketCtx } from "#routes/public/types.ts";
 import { addDays } from "#shared/dates.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,7 +55,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
     it("returns a single day when no selected listing is customisable", async () => {
       const result = await resolveDayCount(
         [line(testListingWithCount({ id: 1 }))],
-        new FormParams({}),
+        "",
         null,
       );
       expect(result).toEqual({ dayCount: 1 });
@@ -64,7 +64,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
     it("rejects a missing day count", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
-        new FormParams({}),
+        "",
         null,
       );
       expect(result).toEqual({ error: "Please choose how many days to book" });
@@ -73,7 +73,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
     it("rejects malformed day counts instead of parsing their prefix", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
-        new FormParams({ dayCount: "2x" }),
+        "2x",
         null,
       );
       expect(result).toEqual({
@@ -84,7 +84,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
     it("rejects a day count with no configured price", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1, name: "Pass" }))],
-        new FormParams({ dayCount: "5" }),
+        "5",
         null,
       );
       expect(result).toEqual({
@@ -95,7 +95,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
     it("accepts a valid day count for a standard customisable listing", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
-        new FormParams({ dayCount: "2" }),
+        "2",
         null,
       );
       expect(result).toEqual({ dayCount: 2 });
@@ -114,7 +114,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
       const result = await resolveDayCount(
         [line(listing)],
-        new FormParams({ dayCount: "5" }),
+        "5",
         todayInTz("UTC"),
       );
       expect(result).toEqual({
@@ -135,7 +135,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
       const result = await resolveDayCount(
         [line(listing)],
-        new FormParams({ dayCount: "3" }),
+        "3",
         todayInTz("UTC"),
       );
       expect(result).toEqual({ dayCount: 3 });
@@ -203,10 +203,10 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
 
     const doFold = (
       ctx: TicketCtx,
-      form: FormParams,
+      choices: ChildChoices,
       quantities: Map<number, number>,
     ) =>
-      foldSelectedChildren(ctx, form, {
+      foldSelectedChildren(ctx, choices, {
         customPrices: new Map(),
         date: null,
         dayCount: 1,
@@ -223,10 +223,10 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       await ticketListingFor(child.id);
       const childrenByParentId = await loadChildrenByParentId([parentListing]);
       const ctx = stubCtx([parentListing], childrenByParentId);
-      const form = new FormParams({
-        [`childQty${parent.id}_${child.id}`]: "1",
-      });
-      const fold = await doFold(ctx, form, new Map([[parent.id, 1]]));
+      const choices: ChildChoices = new Map([
+        [parent.id, new Map([[child.id, { quantity: 1 }]])],
+      ]);
+      const fold = await doFold(ctx, choices, new Map([[parent.id, 1]]));
       expect(fold.ok).toBe(true);
       if (!fold.ok) return;
       expect(fold.allocations).toHaveLength(1);
@@ -266,13 +266,13 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
         parentBListing,
       ]);
       const ctx = stubCtx([parentAListing, parentBListing], childrenByParentId);
-      const form = new FormParams({
-        [`childQty${parentA.id}_${child.id}`]: "1",
-        [`childQty${parentB.id}_${child.id}`]: "1",
-      });
+      const choices: ChildChoices = new Map([
+        [parentA.id, new Map([[child.id, { quantity: 1 }]])],
+        [parentB.id, new Map([[child.id, { quantity: 1 }]])],
+      ]);
       const fold = await doFold(
         ctx,
-        form,
+        choices,
         new Map([
           [parentA.id, 1],
           [parentB.id, 1],

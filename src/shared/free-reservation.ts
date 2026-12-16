@@ -44,7 +44,7 @@ type FreeReservationParams = {
   listings: readonly { listing: ListingWithCount }[];
   contact: ContactInfo;
   date: string | null;
-  dayCount?: number;
+  dayCount?: number | undefined;
   paidByItem?: Map<CheckoutItem, number> | undefined;
   remainingBalance?: number | undefined;
   /** Modifier stock to consume in the create transaction. Amounts are zeroed when

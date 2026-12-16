@@ -10,7 +10,6 @@ import {
 } from "#routes/api/folded-booking.ts";
 import { handleBookPackage } from "#routes/api/packages.ts";
 import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import type { BookResponseBody } from "#test-utils/api/helpers.ts";
@@ -257,6 +256,16 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     );
   });
 
+  const singleListingFold = (listing: ListingWithCount) => ({
+    allocations: [],
+    customPrices: new Map<number, number>(),
+    dayCount: 1,
+    hasCustomisable: false,
+    listings: [buildTicketListing(listing, false, undefined)],
+    ok: true as const,
+    quantities: new Map([[listing.id, 1]]),
+  });
+
   it("completes a one-listing folded booking without error", async () => {
     // A one-listing fold (e.g. a one-member package with no children) produces
     // one attendee entry. completeFoldedBooking reads entries[0], so the mutant
@@ -268,29 +277,44 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
       maxAttendees: 10,
       unitPrice: 0,
     });
-    const ticketListing = buildTicketListing(listing, false, undefined);
-    const fold = {
-      allocations: [],
-      customPrices: new Map<number, number>(),
-      dayCount: 1,
-      hasCustomisable: false,
-      listings: [ticketListing],
-      ok: true as const,
-      quantities: new Map([[listing.id, 1]]),
-      selectedListingIds: new Set([listing.id]),
-    };
-    const items = [checkoutItem(listing, 1, 0)];
-    const form = new FormParams();
-    form.set("email", "a@b.com");
-    form.set("name", "Ada");
-    const response = await finishFoldedBooking(bookRequest(), form, false, {
-      date: null,
-      fold,
-      items,
-    });
+    const response = await finishFoldedBooking(
+      bookRequest(),
+      { email: "a@b.com", name: "Ada" },
+      false,
+      {
+        date: null,
+        fold: singleListingFold(listing),
+        items: [checkoutItem(listing, 1, 0)],
+      },
+    );
     expect(response.status).toBe(200);
     const body = (await response.json()) as BookResponseBody;
     expect(body.booking?.ticketUrl).toMatch(/^\/t\//);
+  });
+
+  it("omits parentThankYouUrl on a one-listing folded checkout intent", async () => {
+    const listing = await createTestListing({
+      fields: "email",
+      maxAttendees: 10,
+      thankYouUrl: "https://example.com/thanks",
+      unitPrice: 1000,
+    });
+    await setupStripe();
+    const { checkout, getCaptured } = stubCheckout("sess_single_fold");
+    using _checkout = checkout;
+    const response = await finishFoldedBooking(
+      bookRequest(),
+      { email: "a@b.com", name: "Ada" },
+      true,
+      {
+        date: null,
+        fold: singleListingFold(listing),
+        items: [checkoutItem(listing, 1, 1000)],
+        parentThankYouUrl: listing.thankYouUrl,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect("thankYouUrl" in (getCaptured() ?? {})).toBe(false);
   });
 
   it("sells a monthly package member as ordinary tickets", async () => {

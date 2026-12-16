@@ -3,6 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import {
+  type ChildChoices,
+  childChoicesFromForm,
+} from "#booking/child-choices.ts";
+import {
   childSelectableForSpan,
   type FoldBase,
   foldBookingTree,
@@ -24,8 +28,8 @@ import type { ListingWithCount } from "#types";
 const tl = (id: number, over: Partial<ListingWithCount> = {}): TicketListing =>
   resolved({ id, ...over });
 
-const formFrom = (record: Record<string, string>): FormParams =>
-  new FormParams(new URLSearchParams(record));
+const formFrom = (record: Record<string, string>): ChildChoices =>
+  childChoicesFromForm(new FormParams(new URLSearchParams(record)));
 
 const baseOrder = (
   quantities: Map<number, number>,
@@ -50,7 +54,7 @@ const freshState = () => ({
 
 const foldOf = (
   input: BuildTreeInput,
-  form: FormParams,
+  choices: ChildChoices,
   base: FoldBase,
   holidays: Holiday[] = [],
 ) => {
@@ -60,7 +64,7 @@ const foldOf = (
     input.childrenByParentId ?? new Map(),
     tree,
   );
-  return foldBookingTree(tree, resolved, form, base, holidays);
+  return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 
 const foldOneChild = (
@@ -269,6 +273,21 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold.ok).toBe(true);
     if (!fold.ok) return;
     expect(fold.customPrices.get(9)).toBe(2000);
+  });
+
+  it("handles a pay-more child submitted without a custom price field", () => {
+    const missing = foldOneChild(PAY_MORE_CHILD, { childQty1_9: "1" }, 1);
+    expect(missing).toEqual({
+      error: "Test Listing: Please enter a price",
+      ok: false,
+    });
+    const freePayMore = foldOneChild(
+      { ...PAY_MORE_CHILD, unitPrice: 0 },
+      { childQty1_9: "1" },
+      1,
+    );
+    expectFoldOk(freePayMore);
+    expect(freePayMore.customPrices.get(9)).toBe(0);
   });
 
   it("names the package in an invalid pay-more child price", () => {
