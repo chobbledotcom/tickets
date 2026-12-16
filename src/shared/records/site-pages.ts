@@ -14,6 +14,7 @@ import {
 } from "#db/site-pages.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { SITE_PAGE_RECORD_FIELDS } from "#shared/records/content-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { indexedResultWrites } from "#shared/rest/record-command.ts";
@@ -32,6 +33,7 @@ export const sitePageRecord = defineNamedRowRecord<
   RecordShapeOf<SitePage, SitePageWriteInput, SitePage, never, SitePageNavRow>
 >()({
   api: ADMIN_API_RESOURCES["site-pages"],
+  fields: SITE_PAGE_RECORD_FIELDS,
   // The list page shows the nav columns only.
   getAll: () => sitePages.getAll(),
   load: records.site_pages.find,

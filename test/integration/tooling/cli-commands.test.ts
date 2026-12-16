@@ -140,11 +140,11 @@ describe("CLI describe", () => {
     // visible page, so describe names only the name and the slug required.
     expect(doc.resources["site-pages"]!.verbs.create).toEqual(
       fieldsBody(
-        ["content", "string", false],
-        ["hidden", "boolean", false],
-        ["meta_description", "string", false],
-        ["meta_title", "string", false],
         ["name", "string", true],
+        ["meta_title", "string", false],
+        ["meta_description", "string", false],
+        ["hidden", "boolean", false],
+        ["content", "string", false],
         ["slug", "string", true],
       ),
     );

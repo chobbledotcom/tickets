@@ -6,7 +6,10 @@
  */
 
 import { t } from "#i18n";
-import { newsPostEditForm, newsPostForm } from "#routes/admin/news-form.ts";
+import {
+  getNewsPostEditForm,
+  getNewsPostForm,
+} from "#routes/admin/news-form.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -58,12 +61,12 @@ export const getNewsListPage = (introText: string) =>
 
 /** The news create page. */
 export const newsNewPage = defineRecordPages(newsRecord, {
-  renderFields: formFields(() => newsPostForm),
+  renderFields: formFields(getNewsPostForm),
 }).newPage;
 
 export const newsEditPanel = contentEntityEditPanel<NewsPost>(
   LIST,
-  newsPostEditForm,
+  getNewsPostEditForm,
 );
 
 export const adminNewsDeletePage = recordDeletePage<{

@@ -11,6 +11,7 @@ import {
   updateNewsPost,
 } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
+import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { indexedResultWrites } from "#shared/rest/record-command.ts";
@@ -38,6 +39,7 @@ export const newsRecord = defineNamedRowRecord<
   >
 >()({
   activityName: "News post",
+  fields: NEWS_FIELDS,
   getAll: getNewsPostSummaries,
   load: records.news_posts.find,
   nameLabel: "news.name_label",

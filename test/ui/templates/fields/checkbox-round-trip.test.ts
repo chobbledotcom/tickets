@@ -12,7 +12,7 @@ import { fieldName } from "#shared/column-names.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import { getListingEditForm } from "#templates/fields/listing.ts";
 import { getModifierForm } from "#templates/fields/modifier.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
@@ -52,8 +52,8 @@ const drawnAsYes = (field: Field, html: string): boolean =>
 /** The edit forms that draw a stored row, by the name a failure names. The
  * listing view turns every gated box on, so each stored yes/no is drawn. */
 const editForms: readonly (readonly [string, readonly Field[]])[] = [
-  ["group create", getGroupCreateForm().fields],
-  ["group edit", getGroupForm().fields],
+  ["group create", groupForms.create().fields],
+  ["group edit", groupForms.edit().fields],
   [
     "listing edit",
     getListingEditForm({ closed: new Map(), storage: true }).fields,

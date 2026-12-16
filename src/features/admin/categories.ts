@@ -41,6 +41,7 @@ import {
   categoryTree,
 } from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { FormValues } from "#shared/forms/definition.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
@@ -49,7 +50,7 @@ import {
   type CategoryInput,
 } from "#shared/records/category-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
@@ -63,12 +64,7 @@ import {
 } from "#templates/admin/categories.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { LinkList } from "#templates/components/item-list.tsx";
-import {
-  type CategoryCreateFormValues,
-  type CategoryFormValues,
-  getCategoryCreateForm,
-  getCategoryForm,
-} from "#templates/fields/category.ts";
+import { categoryForms } from "#templates/fields/category.ts";
 import { MarkdownProse } from "#templates/public/shared.tsx";
 import type { Category } from "#types";
 
@@ -116,24 +112,23 @@ const validateExtraFields = (form: FormParams): string | null => {
     : t("categories.groups_bad_choice");
 };
 
-const shownCategoryFields = (): ReadonlySet<string> =>
-  shownFieldKeys(CATEGORY_FIELDS, getCategoryCreateForm().fields, []);
+const categoryFieldsInput = formInput(CATEGORY_FIELDS);
 
 /** One category write input from a form and its generated or submitted slug. */
 const categoryInput = (
-  values: CategoryCreateFormValues,
+  values: FormValues<typeof categoryForms.create>,
   form: FormParams,
   slug: string,
   links?: { groupIds: readonly number[]; listingIds: readonly number[] },
 ): CategoryInput => ({
-  ...formFieldsInput(CATEGORY_FIELDS, values, shownCategoryFields()),
+  ...categoryFieldsInput(values),
   ...links,
   parentCategoryId: parentIdOf(form),
   slug,
 });
 
 const toCreateInput = async (
-  values: CategoryCreateFormValues,
+  values: FormValues<typeof categoryForms.create>,
   form: FormParams,
 ): Promise<CategoryInput> => {
   const { slug } = await generateUniqueEntitySlug(isCategorySlugTaken);
@@ -141,7 +136,7 @@ const toCreateInput = async (
 };
 
 const toEditInput = (
-  values: CategoryFormValues,
+  values: FormValues<typeof categoryForms.edit>,
   form: FormParams,
 ): CategoryInput =>
   categoryInput(values, form, normalizeSlug(values.slug), {
@@ -302,8 +297,8 @@ const pages = recordPages(categoryRecord, {
       ? t("error.category_has_children")
       : null,
   deleteGuardInTx: true,
-  editForm: getCategoryForm(),
-  form: getCategoryCreateForm(),
+  editForm: categoryForms.edit(),
+  form: categoryForms.create(),
   renderDelete: categoryDeletePage,
   renderEditError: editErrorRenderer(
     () => categoryPage,
