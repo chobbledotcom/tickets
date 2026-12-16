@@ -14,8 +14,10 @@ const model = {
     "src/shared/db/stock/allocation-transitions.ts",
     "src/shared/db/stock/allocations.ts",
     "src/shared/db/stock/items.ts",
+    "src/shared/db/stock/transition-sync.ts",
     "src/shared/stock/allocation-checks.ts",
     "src/shared/stock/allocations.ts",
+    "src/shared/stock/custody-calendar.ts",
     "src/shared/stock/items.ts",
     "src/shared/stock/machines.ts",
   ],
@@ -26,6 +28,11 @@ const model = {
       "releaseBeforeFailedTransfer",
     ],
     ["overlapping unit reservation accepted", "step", "overlapAllowed"],
+    [
+      "early Sunday checkout accepted while Saturday is reserved",
+      "step",
+      "earlyCheckoutAllowed",
+    ],
     ["second simultaneous physical unit check-out", "step", "doubleCheckout"],
     [
       "bulk loss without decrementing stored quantity",

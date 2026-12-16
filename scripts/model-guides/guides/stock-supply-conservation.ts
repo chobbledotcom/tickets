@@ -31,12 +31,12 @@ export const stockSupplyConservation: ModelGuide = {
   claim:
     "Across every observed warehouse scenario, partitioned supply conserves physical stock, forecast spare supply agrees with the allocation engine, the Attendee Stock tab matches the forecast, shelf capacity reflects physical on-hand bulk units, and undated hold alerts remain counted.",
   limits: [
-    "The scenarios test two pooled unit items, one standalone bulk item, and one forecast day.",
+    "The scenarios test two pooled unit items, one standalone bulk item, and adjacent days with independent site today.",
     "Facts come from pure production functions rather than SQL locking or HTTP requests.",
   ],
   module: "StockSupplyConservation",
   safety:
-    "Item-level and pool-level usable supply never exceed physical usable stock and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Attendee Stock tab requirements and credits equal forecast totals. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
+    "Item-level and pool-level usable supply never exceed physical usable stock minus extra early or overdue custody covering that day, and sum to it whenever the pool is shown. Forecast shortage equals max(0, needed - supply) and spare supply agrees with checkNewAllocationForItem. Attendee Stock tab requirements and credits equal forecast totals. On-hand bulk capacity subtracts checked-out units only. Undated hold problems always raise undated alerts.",
   steps: [
     {
       code: [
@@ -45,11 +45,20 @@ export const stockSupplyConservation: ModelGuide = {
           path: "src/shared/stock/demand.ts",
           symbol: "partitionPhysicalSupply",
         },
+        {
+          path: "src/shared/stock/custody-calendar.ts",
+          symbol: "extraCustodyCoversDay",
+        },
       ],
-      rules: ["NonNegative", "SupplyConserved"],
-      title: "Conserve physical supply across direct and pooled demand",
-      values: [{ name: "itemSupply + poolSupply", value: "physicalUsable" }],
-      what: "Each physical pool member is allocated to direct item rows first and only its remaining capacity enters the pool row, preventing double-counting when one listing links an item directly and another links its pool.",
+      rules: ["NonNegative", "AvailablePhysical", "SupplyConserved"],
+      title: "Conserve physical supply across direct, pooled, and custody days",
+      values: [
+        {
+          name: "itemSupply + poolSupply",
+          value: "max(0, physicalUsable - extraCustodyHeld)",
+        },
+      ],
+      what: "Each physical pool member subtracts early or overdue custody covering that day (without rewriting past days), then allocates to direct item rows first and passes only remaining capacity to the pool row.",
     },
     {
       code: [
@@ -94,7 +103,10 @@ export const stockSupplyConservation: ModelGuide = {
       what: "Location capacity subtracts physically checked-out bulk allocations while keeping future reservations on the shelf. Undated active allocations that are out of service or refunded remain visible in undatedAlerts and alertCount.",
     },
     {
-      code: [{ path: producer, symbol: "doubleCountedSupplyData" }],
+      code: [
+        { path: producer, symbol: "doubleCountedSupplyData" },
+        { path: producer, symbol: "ignoreEarlyLoanData" },
+      ],
       rules: [
         "ScenarioHolds",
         "CursorInBounds",
@@ -103,8 +115,8 @@ export const stockSupplyConservation: ModelGuide = {
         "AdvanceCursor",
         "Next",
       ],
-      title: "Verify all scenarios and reject four regression controls",
-      what: "The checker verifies every scenario fact inductively and proves four controls fail: double-counted pool supply, shelf capacity ignoring bulk check-outs, dropped undated alerts, and a tab/forecast kit mismatch.",
+      title: "Verify all scenarios and reject five regression controls",
+      what: "The checker verifies every scenario fact inductively and proves five controls fail: double-counted pool supply, shelf capacity ignoring bulk check-outs, dropped undated alerts, a tab/forecast kit mismatch, and ignoring an early loan on an intervening day.",
     },
   ],
   title: "Conserve physical stock supply, parity, capacity, and alerts",

@@ -28,6 +28,7 @@ const fields = {
 
 const failedKitTransferCommand: AllocCommand = ["transferHoldFailKit", 1, 1];
 const overlapCommand: AllocCommand = ["reserve", 1, 2];
+const earlyCheckoutCommand: AllocCommand = ["checkOut", 1, 3];
 const doubleCheckoutCommand: AllocCommand = ["checkOut", 1, 3];
 const bulkLostCommand: AllocCommand = ["markLost", 2, 1];
 const replaySpoofCommand: AllocCommand = ["replayCheckedOut", 1, 1];
@@ -58,7 +59,9 @@ const trail: readonly AllocCommand[] = [
   ["manualRelease", 2, 0],
   ["reserveKey", 1, 1],
   overlapCommand,
+  ["checkoutNow", 1, 3],
   ["reserve", 1, 3],
+  earlyCheckoutCommand,
   ["startMaint", 1, 0],
   ["reserve", 1, 2],
   ["checkoutNow", 1, 2],
@@ -73,6 +76,7 @@ const trail: readonly AllocCommand[] = [
   ["returnAlloc", 1, 1],
   ["checkoutNow", 1, 2],
   ["checkOut", 1, 3],
+  ["reserve", 1, 1],
   ["cancelAlloc", 1, 3],
   ["returnAlloc", 1, 3],
   ["checkoutNow", 1, 2],
@@ -93,6 +97,9 @@ const trail: readonly AllocCommand[] = [
   ["cancelAlloc", 2, 3],
   ["reserve", 2, 1],
   ["reserve", 2, 2],
+  ["reserve", 2, 3],
+  ["checkOut", 2, 3],
+  ["cancelAlloc", 2, 3],
   ["returnAlloc", 2, 1],
   ["cancelAlloc", 2, 1],
   ["manualReserve", 2, 0],
@@ -118,6 +125,14 @@ export const stockAllocationsModel = patchedTrailModel(
       doubleCheckout: [
         doubleCheckoutCommand,
         { afterU3: "checked_out", outcome: "written" },
+      ],
+      earlyCheckoutAllowed: [
+        earlyCheckoutCommand,
+        {
+          afterU3: "checked_out",
+          afterUnitStatus: "checked_out",
+          outcome: "written",
+        },
       ],
       lostNoDecrement: [bulkLostCommand, { afterBulkQty: 2 }],
       overlapAllowed: [

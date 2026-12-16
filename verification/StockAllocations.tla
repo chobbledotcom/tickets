@@ -99,28 +99,40 @@ UnitManualHold(s) == s.us = "reserved" /\ UnitReserved(s) = 0 /\ UnitOut(s) = 0
 BulkManualHold(s) == s.bs = "reserved" /\ BulkActive(s) = 0
 
 \* Slot 1 (Sat) overlaps slot 2 (Sat-Sun). Slot 3 (Sun) overlaps slot 2.
-\* Slots 1 and 3 are adjacent and do not overlap.
+\* Slots 1 and 3 are adjacent and do not overlap unless slot 3 is checked out
+\* early on Friday, which extends custody across Friday and Saturday.
 \* @type: (Int, Int) => Bool;
 Overlaps(a, b) == a = b \/ a = 2 \/ b = 2
 
-\* Peak active bulk count on any day covered by `slot`.
-\* @type: ($allocState, Int) => Int;
-BulkPeakFor(s, slot) ==
-  LET sat == CountActive(s.b1) + CountActive(s.b2)
+\* Peak active bulk count on any day covered by a new allocation on `slot`.
+\* On Friday, a checked-out Sunday loan occupies Saturday too, and checking out
+\* Sunday early covers both Saturday and Sunday.
+\* @type: ($allocState, Int, Bool) => Int;
+BulkPeakFor(s, slot, needCheckout) ==
+  LET sat == CountActive(s.b1) + CountActive(s.b2) + CountOut(s.b3)
       sun == CountActive(s.b2) + CountActive(s.b3)
   IN IF slot = 1 THEN sat
-     ELSE IF slot = 3 THEN sun
+     ELSE IF slot = 3 /\ ~needCheckout THEN sun
      ELSE IF sat >= sun THEN sat ELSE sun
 
-\* Core warehouse invariants: no overlapping active unit allocations, at most
-\* one physical check-out on the unit, synchronised unit status, bulk manual
-\* hold has no active order claims, bulk maintenance has no physical check-outs,
-\* and bulk checked-out count bounded by bulkQty.
+\* Whether transitioning an existing reserved bulk slot to checked_out on Friday
+\* exceeds physical checkout capacity or peak simultaneous day capacity.
+\* @type: ($allocState, Int) => Bool;
+BulkCheckOutExceeds(s, slot) ==
+  LET satAfter == CountActive(s.b1) + CountActive(s.b2) + OneIf(s.b3 = "checked_out" \/ slot = 3)
+      sunAfter == CountActive(s.b2) + CountActive(s.b3)
+  IN BulkOut(s) + 1 > s.bq \/ satAfter > s.bq \/ (slot /= 1 /\ sunAfter > s.bq)
+
+\* Core warehouse invariants: no overlapping active unit allocations, no early
+\* Sunday checkout while Saturday is active, at most one physical check-out on
+\* the unit, synchronised unit status, bulk manual hold has no active order
+\* claims, bulk maintenance has no physical check-outs, and bulk check-outs <= bq.
 \* @type: ($allocState) => Bool;
 ValidAllocations(s) ==
   /\ s \in StateSpace
   /\ ~(IsActive(s.u1) /\ IsActive(s.u2))
   /\ ~(IsActive(s.u2) /\ IsActive(s.u3))
+  /\ ~(s.u3 = "checked_out" /\ IsActive(s.u1))
   /\ UnitOut(s) <= 1
   /\ (UnitOut(s) = 1 => s.us = "checked_out")
   /\ (s.us = "available" => UnitOut(s) = 0 /\ UnitReserved(s) = 0)
@@ -149,11 +161,18 @@ FactDomain ==
 
 \* @type: ($allocState, Int) => Bool;
 UnitHasOverlap(s, slot) ==
-  \E other \in Slots : Overlaps(slot, other) /\ IsActive(UnitSlot(s, other))
+  \/ \E other \in Slots : Overlaps(slot, other) /\ IsActive(UnitSlot(s, other))
+  \/ (slot = 1 /\ s.u3 = "checked_out")
 
-\* @type: ($allocState, Int) => Str;
-UnitOverlapVerdict(s, slot) ==
-  IF UnitHasOverlap(s, slot) THEN "date_conflict" ELSE "written"
+\* @type: ($allocState, Int) => Bool;
+UnitEarlyCheckoutConflict(s, slot) ==
+  slot = 3 /\ IsActive(s.u1)
+
+\* @type: ($allocState, Int, Bool) => Str;
+UnitOverlapVerdict(s, slot, isCheckout) ==
+  IF UnitHasOverlap(s, slot) \/ (isCheckout /\ UnitEarlyCheckoutConflict(s, slot))
+  THEN "date_conflict"
+  ELSE "written"
 
 \* @type: ($allocState, Str) => Str;
 UnitCheckoutVerdict(s, onReady) ==
@@ -173,7 +192,7 @@ TerminalVerdict(cur, action) ==
 BulkCapacityVerdict(s, slot, needCheckout) ==
   IF BulkManualHold(s) THEN "manual_hold"
   ELSE IF s.bs /= "available" THEN "item_unavailable"
-  ELSE IF (needCheckout /\ BulkOut(s) + 1 > s.bq) \/ BulkPeakFor(s, slot) + 1 > s.bq
+  ELSE IF (needCheckout /\ BulkOut(s) + 1 > s.bq) \/ BulkPeakFor(s, slot, needCheckout) + 1 > s.bq
   THEN "insufficient_quantity"
   ELSE "written"
 
@@ -215,12 +234,12 @@ UnitVerdict(s, f) ==
             IF f.action = "reserveKey" /\ s.ki /= "none" THEN "idempotency_conflict"
             ELSE IF UnitManualHold(s) THEN "manual_hold"
             ELSE IF s.us \notin {"available", "reserved", "checked_out"} THEN "item_unavailable"
-            ELSE UnitOverlapVerdict(s, f.slot)
+            ELSE UnitOverlapVerdict(s, f.slot, FALSE)
        [] f.action = "replayReserved" -> ReplayVerdict(s, "reserved")
        [] f.action = "replayCheckedOut" -> ReplayVerdict(s, "checked_out")
        [] f.action = "checkoutNow" ->
             IF UnitManualHold(s) THEN "manual_hold"
-            ELSE UnitCheckoutVerdict(s, UnitOverlapVerdict(s, f.slot))
+            ELSE UnitCheckoutVerdict(s, UnitOverlapVerdict(s, f.slot, TRUE))
        [] f.action = "transferHold" ->
             IF ~UnitManualHold(s) THEN "not_manual_hold" ELSE "written"
        [] f.action = "transferHoldFailKit" ->
@@ -233,7 +252,7 @@ UnitVerdict(s, f) ==
             IF s.ti = "transferred" THEN "replayed" ELSE "not_manual_hold"
        [] f.action = "checkOut" ->
             IF cur /= "reserved" THEN "refused"
-            ELSE UnitCheckoutVerdict(s, "written")
+            ELSE UnitCheckoutVerdict(s, IF UnitEarlyCheckoutConflict(s, f.slot) THEN "date_conflict" ELSE "written")
        [] f.action \in {"startMaint", "finishMaint"} ->
             MaintVerdict(s.us, UnitOut(s), f.action)
        [] f.action \in {"manualReserve", "manualRelease", "manualCheckout", "manualCheckIn"} ->
@@ -252,7 +271,7 @@ BulkVerdict(s, f) ==
        [] f.action = "checkOut" ->
             IF cur /= "reserved" THEN "refused"
             ELSE IF s.bs /= "available" THEN "item_unavailable"
-            ELSE IF BulkOut(s) + 1 > s.bq THEN "insufficient_quantity"
+            ELSE IF BulkCheckOutExceeds(s, f.slot) THEN "insufficient_quantity"
             ELSE "written"
        [] f.action \in {"startMaint", "finishMaint"} ->
             MaintVerdict(s.bs, BulkOut(s), f.action)

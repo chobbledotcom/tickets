@@ -1,4 +1,6 @@
 import { expect } from "@std/expect";
+import { FakeTime } from "@std/testing/time";
+import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -7,13 +9,19 @@ import {
   recordPanel,
   recordRows,
 } from "#test/blackbox/record-pages.ts";
-import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  openAdminPage,
+  resetScenarioBrowser,
+  scenarioBrowser,
+} from "#test/specs/support/browser.ts";
 import { organiserAddsBooking } from "#test/specs/support/by-hand.ts";
 import { choicesOffered } from "#test/specs/support/form-controls/reading.ts";
 import { putsOnSaleByTheDay } from "#test/specs/support/listings.ts";
 import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
+import { setTestSession } from "#test-utils/internal.ts";
+import { loginAsAdmin } from "#test-utils/session.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 import { selectForm } from "#test-utils/test-browser/pressing.ts";
 
@@ -61,22 +69,87 @@ Given(
   },
 );
 
+const [currentClock, setCurrentClock] = lazyRef<FakeTime | null>(() => null);
+
+const restoreScenarioClock = (clock?: FakeTime): void => {
+  const active = currentClock();
+  if (active !== null && (clock === undefined || active === clock)) {
+    active.restore();
+    setCurrentClock(null);
+  }
+};
+
+const setScenarioDate = async (
+  world: TicketsWorld,
+  date: string,
+): Promise<void> => {
+  restoreScenarioClock();
+  const clock = new FakeTime(`${date}T10:00:00.000Z`);
+  setCurrentClock(clock);
+  // single-assignment-ignore: register FakeTime restore on scenario cleanup
+  world.cleanup.add(() => {
+    restoreScenarioClock(clock);
+  });
+  resetScenarioBrowser(world);
+  setTestSession(await loginAsAdmin());
+};
+
+Given("the site date is {string}", function (this: TicketsWorld, date: string) {
+  return setScenarioDate(this, date);
+});
+
+When(
+  "the site date becomes {string}",
+  function (this: TicketsWorld, date: string) {
+    return setScenarioDate(this, date);
+  },
+);
+
+const assignFromCustomerTab = async (
+  world: TicketsWorld,
+  sku: string,
+  customerName: string,
+  button: string,
+  status: "reserved" | "checked_out",
+) => {
+  const browser = await openCustomerStockTab(world, customerName);
+  const selected = browser.selectForm(button, ["stockItemId"]);
+  const item = requireValue(
+    choicesOffered(selected.form, "stockItemId").find(({ label }) =>
+      label.includes(sku),
+    ),
+    `The stock picker does not offer ${sku}`,
+  );
+  await browser.sendSelectedForm(selected, {
+    quantity: "1",
+    status,
+    stockItemId: item.value,
+  });
+};
+
 When(
   "the owner reserves {string} for customer {string}",
-  async function (this: TicketsWorld, sku: string, customerName: string) {
-    const browser = await openCustomerStockTab(this, customerName);
-    const selected = browser.selectForm("Reserve", ["stockItemId"]);
-    const item = requireValue(
-      choicesOffered(selected.form, "stockItemId").find(({ label }) =>
-        label.includes(sku),
-      ),
-      `The stock picker does not offer ${sku}`,
+  function (this: TicketsWorld, sku: string, customerName: string) {
+    return assignFromCustomerTab(
+      this,
+      sku,
+      customerName,
+      "Reserve",
+      "reserved",
     );
-    await browser.sendSelectedForm(selected, {
-      quantity: "1",
-      status: "reserved",
-      stockItemId: item.value,
-    });
+  },
+);
+
+When(
+  "the owner checks out {string} now for customer {string}",
+  function (this: TicketsWorld, sku: string, customerName: string) {
+    return assignFromCustomerTab(
+      this,
+      sku,
+      customerName,
+      t("stock.allocation.checkout_now_action"),
+      "checked_out",
+    );
   },
 );
 
@@ -106,6 +179,16 @@ When(
   },
 );
 
+const forecastStatusOnDay = (
+  page: Parameters<typeof recordPanel>[0],
+  day: string,
+  resourceName: string,
+): string | undefined => {
+  const panel = recordPanel(page, formatDateLabel(day));
+  const rows = recordRows(panel).map(({ cells }) => cells.map(cellText));
+  return rows.find(([name]) => name?.includes(resourceName))?.at(-1);
+};
+
 Then(
   "the stock forecast from {string} to {string} shows {string} ready on both days",
   async function (
@@ -119,9 +202,7 @@ Then(
       `/admin/stock/forecast?from=${from}&to=${to}`,
     );
     for (const day of [from, to]) {
-      const panel = recordPanel(browser.page, formatDateLabel(day));
-      const rows = recordRows(panel).map(({ cells }) => cells.map(cellText));
-      expect(rows.find(([name]) => name === poolName)?.at(-1), day).toBe(
+      expect(forecastStatusOnDay(browser.page, day, poolName), day).toBe(
         "Ready",
       );
     }
@@ -181,5 +262,63 @@ Then(
     const browser = await openWarehouse(this, itemName);
     expect(recordFacts(browser.page).Status).toBe("Reserved");
     expect(browser.pageText).toContain(t("stock.item.manual_hold_note"));
+  },
+);
+
+Then(
+  "the page shows conflict day {string} and {string} stays {string}",
+  async function (
+    this: TicketsWorld,
+    day: string,
+    itemName: string,
+    status: string,
+  ) {
+    expect(scenarioBrowser(this).pageText).toContain(day);
+    const browser = await openWarehouse(this, itemName);
+    expect(recordFacts(browser.page).Status).toBe(status);
+  },
+);
+
+const pickerOffersSku = async (
+  world: TicketsWorld,
+  customerName: string,
+  sku: string,
+): Promise<boolean> => {
+  const browser = await openCustomerStockTab(world, customerName);
+  if (!browser.currentHtml.includes('name="stockItemId"')) return false;
+  return choicesOffered(browser.currentHtml, "stockItemId").some(({ label }) =>
+    label.includes(sku),
+  );
+};
+
+Then(
+  "the stock picker for customer {string} does not offer {string}",
+  async function (this: TicketsWorld, customerName: string, sku: string) {
+    expect(await pickerOffersSku(this, customerName, sku)).toBe(false);
+  },
+);
+
+Then(
+  "the stock picker for customer {string} offers {string}",
+  async function (this: TicketsWorld, customerName: string, sku: string) {
+    expect(await pickerOffersSku(this, customerName, sku)).toBe(true);
+  },
+);
+
+Then(
+  "the stock forecast on {string} shows {string} as {string}",
+  async function (
+    this: TicketsWorld,
+    day: string,
+    resourceName: string,
+    status: string,
+  ) {
+    const browser = await openAdminPage(
+      this,
+      `/admin/stock/forecast?from=${day}&to=${day}`,
+    );
+    expect(forecastStatusOnDay(browser.page, day, resourceName), day).toBe(
+      status,
+    );
   },
 );

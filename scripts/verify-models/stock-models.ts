@@ -21,9 +21,11 @@ export const STOCK_VERIFICATION_MODULES = [
     {
       context: [
         "scripts/verify-models/stock-supply-conservation.ts",
+        "scripts/verify-models/stock-supply-scenarios.ts",
         "src/shared/stock/allocation-checks.ts",
         "src/shared/stock/allocations.ts",
         "src/shared/stock/calculators.ts",
+        "src/shared/stock/custody-calendar.ts",
         "src/shared/stock/demand.ts",
         "src/shared/stock/forecast.ts",
       ],
@@ -47,6 +49,11 @@ export const STOCK_VERIFICATION_MODULES = [
           "Attendee Stock tab omitting kit demand shown in forecast",
           "initial",
           "tabForecastMismatchData",
+        ],
+        [
+          "forecast ignoring an early loan on the intervening day",
+          "initial",
+          "ignoreEarlyLoanData",
         ],
       ],
       data: "stockSupplyConservationModelData",

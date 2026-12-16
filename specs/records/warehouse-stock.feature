@@ -197,3 +197,42 @@ Feature: The owner keeps stock in the warehouse
       And the owner moves "PA-01" on customer "Alice" with "Cancel"
       And the owner opens stock item "PA Speaker"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Reserved"
+
+  @rule:warehouse.custody-calendar-alignment
+  @surface:admin
+  Rule: Physical custody and the calendar stay aligned across adjacent days
+    Early checkouts test the gap from today until the booked start, and early
+    or late loans update both the stock picker and the forecast.
+
+    @case:warehouse.early-handover-refused-for-reserved-day
+    Scenario: On Thursday, the owner cannot hand Saturday's speaker to Alice while Bob has Friday reserved
+      Given the site date is "2026-12-17"
+      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds a daily hire listing named "PA Hire"
+      And the owner links "PA Speaker" to listing "PA Hire" with needed quantity "1"
+      And the owner records a daily booking on "PA Hire" for "Bob" on "2026-12-18"
+      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
+      And the owner reserves "PA-01" for customer "Bob"
+      And the owner reserves "PA-01" for customer "Alice"
+      When the owner moves "PA-01" on customer "Alice" with "Check out"
+      Then the page shows conflict day "2026-12-18" and "PA Speaker" stays "Reserved"
+
+    @case:warehouse.early-and-late-loans-update-forecast-and-stock
+    Scenario: An early checkout blocks Friday, and a late return updates Forecast and Stock
+      Given the site date is "2026-12-17"
+      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds a daily hire listing named "PA Hire"
+      And the owner links "PA Speaker" to listing "PA Hire" with needed quantity "1"
+      And the owner records a daily booking on "PA Hire" for "Bob" on "2026-12-18"
+      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "PA Hire" for "Carol" on "2026-12-20"
+      When the owner checks out "PA-01" now for customer "Alice"
+      Then the stock picker for customer "Bob" does not offer "PA-01"
+      And the stock forecast on "2026-12-18" shows "PA Speaker" as "Short by 1"
+      And the stock forecast on "2026-12-19" shows "PA Speaker" as "Ready"
+      When the site date becomes "2026-12-20"
+      Then the stock picker for customer "Carol" does not offer "PA-01"
+      And the stock forecast on "2026-12-20" shows "PA Speaker" as "Short by 1"
+      When the owner moves "PA-01" on customer "Alice" with "Return"
+      Then the stock picker for customer "Carol" offers "PA-01"
+      And the stock forecast on "2026-12-20" shows "PA Speaker" as "Ready"

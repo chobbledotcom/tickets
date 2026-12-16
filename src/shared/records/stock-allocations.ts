@@ -22,8 +22,17 @@ const reviewedDatesLabel = (window: BookingWindow): string =>
     ? t("stock.allocation.undated")
     : formatDateRangeLabel(window.startDay, window.endDay);
 
-/** Format a detailed human-readable refusal message for an allocate error. */
-export const formatAllocateError = (error: AllocateStockError): string => {
+/** Format a refusal message for an allocate or transition error. */
+export const formatAllocateError = (
+  error:
+    | AllocateStockError
+    | {
+        readonly code: Exclude<
+          StockAllocationFailure,
+          AllocateStockError["code"]
+        >;
+      },
+): string => {
   if (error.code === "kit_quantity_overflow") {
     return t("stock.allocation.error.kit_quantity_overflow", {
       id: error.itemId,

@@ -8,13 +8,13 @@ const { controls, data } = registeredModel("StockSupplyConservation");
 type Fact = Record<string, string | boolean | number>;
 
 describe("stock supply conservation checker data", () => {
-  it("writes the module header, unit weight constant, and all eight scenario facts", async () => {
+  it("writes the module header, unit weight constant, and all twelve scenario facts", async () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");
     expect(rendered).toContain("BULK_UNIT_WEIGHT_G == 100");
-    expect(rendered).toContain("SupplyFactsCount == 8");
+    expect(rendered).toContain("SupplyFactsCount == 12");
     const parsed = records(rendered, "SupplyFacts") as Fact[];
-    expect(parsed).toHaveLength(8);
+    expect(parsed).toHaveLength(12);
 
     // Scenario 1: shared pool + direct demand conserves physical capacity (1 + 1 = 2).
     expect(parsed[0]).toMatchObject({
@@ -68,15 +68,46 @@ describe("stock supply conservation checker data", () => {
       tabAllocated: 3,
       tabRequired: 3,
     });
+    // Scenario 9: early loan checked out Thursday for Saturday blocks Friday.
+    expect(parsed[8]).toMatchObject({
+      engineCanAssign: false,
+      extraCustodyHeld: 1,
+      poolSupply: 0,
+      shortage: 1,
+    });
+    // Scenario 10: early loan counted once on its own booked Saturday.
+    expect(parsed[9]).toMatchObject({
+      engineCanAssign: false,
+      extraCustodyHeld: 0,
+      poolSupply: 1,
+      shortage: 0,
+      targetAllocated: 1,
+    });
+    // Scenario 11: overdue Tuesday loan blocks Thursday (today) with alert.
+    expect(parsed[10]).toMatchObject({
+      dayAlertCount: 1,
+      engineCanAssign: false,
+      extraCustodyHeld: 1,
+      poolSupply: 0,
+      shortage: 1,
+    });
+    // Scenario 12: overdue Tuesday loan does not rewrite past Wednesday.
+    expect(parsed[11]).toMatchObject({
+      engineCanAssign: true,
+      extraCustodyHeld: 0,
+      poolSupply: 1,
+      shortage: 0,
+    });
   });
 
-  it("corrupts only the target regression scenario in each of the four controls", async () => {
+  it("corrupts only the target regression scenario in each of the five controls", async () => {
     const clean = records(await data(), "SupplyFacts") as Fact[];
     const expectedPatches: readonly [number, Record<string, number>][] = [
       [0, { poolSupply: 2 }],
       [4, { onHandQty: 5, onHandWeightG: 500 }],
       [5, { alertCount: 0, undatedAlertCount: 0 }],
       [7, { tabRequired: 1 }],
+      [8, { poolSupply: 1, shortage: 0, targetSupply: 1 }],
     ];
     expect(controls).toHaveLength(expectedPatches.length);
     for (const [

@@ -5,6 +5,7 @@ import { describeLinkEvidence } from "./stock-command-evidence.ts";
 const outcomes = {
   cancelAlloc: ["refused", "written"],
   checkOut: [
+    "date_conflict",
     "insufficient_quantity",
     "item_checked_out",
     "item_unavailable",
@@ -55,6 +56,14 @@ const controls = [
   [
     { action: "reserve", item: 1, outcome: "date_conflict", slot: 2 },
     { afterU2: "reserved", outcome: "written" },
+  ],
+  [
+    { action: "checkOut", item: 1, outcome: "date_conflict", slot: 3 },
+    {
+      afterU3: "checked_out",
+      afterUnitStatus: "checked_out",
+      outcome: "written",
+    },
   ],
   [
     { action: "checkOut", item: 1, outcome: "item_checked_out", slot: 3 },
@@ -175,6 +184,21 @@ const examples = [
     item: 1,
     outcome: "written",
     slot: 3,
+  },
+  {
+    action: "checkOut",
+    beforeU1: "reserved",
+    beforeU3: "reserved",
+    item: 1,
+    outcome: "date_conflict",
+    slot: 3,
+  },
+  {
+    action: "reserve",
+    beforeU3: "checked_out",
+    item: 1,
+    outcome: "date_conflict",
+    slot: 1,
   },
   {
     action: "finishMaint",

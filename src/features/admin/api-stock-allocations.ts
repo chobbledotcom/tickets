@@ -161,11 +161,15 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
       targets: [{ id, revision: command.revision }],
     });
     if (!moved.ok) {
-      return apiRefusalResponse(
-        stockAllocationApi.label,
-        stockAllocationRefusals,
-        moved.error.code,
-      );
+      return moved.error.code === "notFound" ||
+        moved.error.code === "not_yours" ||
+        moved.error.code === "refused"
+        ? apiRefusalResponse(
+            stockAllocationApi.label,
+            stockAllocationRefusals,
+            moved.error.code,
+          )
+        : allocationCreateErrorResponse(moved.error);
     }
     const updated = requireValue(
       moved.value.allocations[0],

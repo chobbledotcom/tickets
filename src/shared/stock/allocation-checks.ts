@@ -2,6 +2,7 @@
 /** Pure availability, manual-hold transfer, checkout, and kit-planning checks
  *  for stock allocations. */
 
+import { sumOf } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type ActiveAllocationInterval,
@@ -10,7 +11,6 @@ import {
   bookingWindowsEqual,
   checkedOutQuantityOf,
   type OrderChangeConflict,
-  peakOverlappingQuantity,
   type StockAllocationBlocker,
   windowStartDay,
 } from "#shared/stock/allocations.ts";
@@ -18,6 +18,7 @@ import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
+import { findAllocationCapacityConflict } from "#shared/stock/custody-calendar.ts";
 import {
   requiredKitAccessories,
   safeKitQuantity,
@@ -34,7 +35,7 @@ import { revisionIsStale } from "#shared/stock/revision.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 const insufficientQuantityError = (
-  item: StockItemCoreFields,
+  item: Pick<StockItemCoreFields, "quantity">,
   used: number,
   requested: number,
   conflictDay: DateString | null,
@@ -46,61 +47,100 @@ const insufficientQuantityError = (
     requested,
   });
 
-/** Check whether an existing `reserved` allocation on `item` can physically
- *  enter `checked_out` right now. */
-export const checkOutTransitionRefusal = (input: {
-  readonly allocationQuantity: number;
-  readonly existingActive: readonly Pick<
+type CheckableStockItem = Pick<
+  StockItemCoreFields,
+  "quantity" | "status" | "trackingMode"
+>;
+
+const checkPhysicalCheckout = (
+  item: CheckableStockItem,
+  remainingActive: readonly Pick<
     ActiveAllocationInterval,
     "quantity" | "status"
-  >[];
-  readonly item: Pick<
-    StockItemCoreFields,
-    "quantity" | "status" | "trackingMode"
-  >;
-}):
-  | "insufficient_quantity"
-  | "item_checked_out"
-  | "item_unavailable"
-  | null => {
-  const { allocationQuantity, existingActive, item } = input;
+  >[],
+  requestedQuantity: number,
+  fallbackDay: DateString | null,
+): Result<void, AllocationCheckFailure> => {
   const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
-  if (isUnit && item.status === "checked_out") return "item_checked_out";
-  if (!isStockItemUsable(item)) return "item_unavailable";
-  const checkedOut = checkedOutQuantityOf(existingActive);
-  if (checkedOut + allocationQuantity > item.quantity) {
-    return isUnit ? "item_checked_out" : "insufficient_quantity";
+  if (isUnit && item.status === "checked_out") {
+    return errorResult({ code: "item_checked_out" });
   }
-  return null;
+  if (!isStockItemUsable(item)) {
+    return errorResult({ code: "item_unavailable" });
+  }
+  const checkedOut = checkedOutQuantityOf(remainingActive);
+  if (checkedOut + requestedQuantity > item.quantity) {
+    return isUnit
+      ? errorResult({ code: "item_checked_out" })
+      : insufficientQuantityError(
+          item,
+          checkedOut,
+          requestedQuantity,
+          fallbackDay,
+        );
+  }
+  return okResult(undefined);
 };
 
-const checkItemAvailability = (
-  item: StockItemCoreFields,
-  existingActive: readonly ActiveAllocationInterval[],
-  requestedQuantity: number,
-  targetStatus: AllocationCreateStatus,
-  targetWindow: BookingWindow,
+type CalendarCheckBase = {
+  readonly item: CheckableStockItem;
+  readonly proposals: readonly ActiveAllocationInterval[];
+  readonly today: DateString;
+};
+
+const checkCalendarCapacity = (
+  input: CalendarCheckBase & {
+    readonly existing: readonly ActiveAllocationInterval[];
+  },
 ): Result<void, AllocationCheckFailure> => {
-  if (targetStatus === "checked_out") {
-    const refusal = checkOutTransitionRefusal({
-      allocationQuantity: requestedQuantity,
-      existingActive,
-      item,
-    });
-    if (refusal === "insufficient_quantity") {
-      return insufficientQuantityError(
-        item,
-        checkedOutQuantityOf(existingActive),
-        requestedQuantity,
-        windowStartDay(targetWindow),
+  const conflict = findAllocationCapacityConflict({
+    capacity: input.item.quantity,
+    existing: input.existing,
+    proposals: input.proposals,
+    today: input.today,
+  });
+  if (conflict === null) return okResult(undefined);
+  return input.item.trackingMode === UNIT_TRACKING_MODE
+    ? errorResult({ code: "date_conflict", conflictDay: conflict.conflictDay })
+    : insufficientQuantityError(
+        input.item,
+        conflict.existingUsed,
+        conflict.proposalRequested,
+        conflict.conflictDay,
       );
-    }
-    if (refusal !== null) return errorResult({ code: refusal });
-    return okResult(undefined);
-  }
-  return isStockItemUsable(item)
-    ? okResult(undefined)
-    : errorResult({ code: "item_unavailable" });
+};
+
+const earliestProposalDay = (
+  proposals: readonly ActiveAllocationInterval[],
+): DateString | null =>
+  proposals
+    .map((row) => windowStartDay(row.window))
+    .filter((day): day is DateString => day !== null)
+    .toSorted()[0] ?? null;
+
+/** Check whether one or more existing `reserved` allocations on `item` can
+ *  physically enter `checked_out` together on site date `today`. */
+export const checkOutTransitionRefusal = (
+  input: CalendarCheckBase & {
+    readonly remainingActive: readonly ActiveAllocationInterval[];
+  },
+): Result<void, AllocationCheckFailure> => {
+  const totalQuantity = sumOf((row: ActiveAllocationInterval) => row.quantity)(
+    input.proposals,
+  );
+  const physical = checkPhysicalCheckout(
+    input.item,
+    input.remainingActive,
+    totalQuantity,
+    earliestProposalDay(input.proposals),
+  );
+  if (!physical.ok) return physical;
+  return checkCalendarCapacity({
+    existing: input.remainingActive,
+    item: input.item,
+    proposals: input.proposals,
+    today: input.today,
+  });
 };
 
 type AllocationCheckBase<
@@ -122,38 +162,38 @@ const withUnitQuantityCheck =
       : check(input);
 
 /** Check whether `item` can accept a new allocation of `requestedQuantity`
- *  starting in `targetStatus` over `targetWindow`. */
+ *  starting in `targetStatus` over `targetWindow` on site date `today`. */
 export const checkNewAllocationForItem = withUnitQuantityCheck<
   AllocationCheckBase & {
     readonly existingActive: readonly ActiveAllocationInterval[];
     readonly targetStatus: AllocationCreateStatus;
+    readonly today: DateString;
   },
   AllocationCheckFailure
 >((input) => {
   if (input.manualHold) return errorResult({ code: "manual_hold" });
-  const availability = checkItemAvailability(
-    input.item,
-    input.existingActive,
-    input.requestedQuantity,
-    input.targetStatus,
-    input.targetWindow,
-  );
-  if (!availability.ok) return availability;
-  const { conflictDay, peak } = peakOverlappingQuantity(
-    input.existingActive,
-    input.targetWindow,
-  );
-  if (peak + input.requestedQuantity > input.item.quantity) {
-    return input.item.trackingMode === UNIT_TRACKING_MODE
-      ? errorResult({ code: "date_conflict", conflictDay })
-      : insufficientQuantityError(
-          input.item,
-          peak,
-          input.requestedQuantity,
-          conflictDay,
-        );
+  const proposal: ActiveAllocationInterval = {
+    quantity: input.requestedQuantity,
+    status: input.targetStatus,
+    window: input.targetWindow,
+  };
+  if (input.targetStatus === "checked_out") {
+    return checkOutTransitionRefusal({
+      item: input.item,
+      proposals: [proposal],
+      remainingActive: input.existingActive,
+      today: input.today,
+    });
   }
-  return okResult(undefined);
+  if (!isStockItemUsable(input.item)) {
+    return errorResult({ code: "item_unavailable" });
+  }
+  return checkCalendarCapacity({
+    existing: input.existingActive,
+    item: input.item,
+    proposals: [proposal],
+    today: input.today,
+  });
 });
 
 /** Check whether `item` can atomically transfer its manual hold to an order. */

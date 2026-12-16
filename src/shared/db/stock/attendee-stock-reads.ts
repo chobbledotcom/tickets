@@ -40,13 +40,13 @@ import {
   bookingWindowOf,
   groupAllocationsByItem,
   hasManualHold,
-  peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import {
   onHandQuantityOf,
   type StockItemCoreFields,
 } from "#shared/stock/calculators.ts";
+import { peakOverlappingQuantity } from "#shared/stock/custody-calendar.ts";
 import {
   bookingRequirementsOf,
   creditableAllocationOf,
@@ -63,6 +63,7 @@ import {
   isAllocationActive,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
   readonly freeQuantity: number;
@@ -185,6 +186,7 @@ export const loadAttendeeStockTabData = async (
     hasManualHold(item, activeItemIds.has(item.id)),
   )(sortedItems);
   const usableItems = ordinaryItems.filter(isStockItemUsable);
+  const today = todayDateInTz(timezone);
   // Compute overlap peaks once per distinct booking window across all lines.
   const freeByWindowKey = new Map(
     uniqueBy(bookingWindowKey)(lineWindows).map((window) => [
@@ -196,6 +198,7 @@ export const loadAttendeeStockTabData = async (
             peakOverlappingQuantity(
               activeIntervalsByItem.get(item.id) ?? [],
               window,
+              today,
             ).peak,
         ]),
       ),

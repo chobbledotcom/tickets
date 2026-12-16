@@ -2,14 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   checkNewAllocationForItem,
-  checkOutTransitionRefusal,
   checkTransferHoldForItem,
   planAllocationItems,
 } from "#shared/stock/allocation-checks.ts";
 import {
-  type ActiveAllocationInterval,
   allocationReplayMatches,
-  type BookingWindow,
   bookingWindowOf,
   bookingWindowsEqual,
   checkedOutQuantityOf,
@@ -17,45 +14,29 @@ import {
   hasManualHold,
   isWindowOverdueOn,
   manualReservationOf,
-  peakOverlappingQuantity,
   STOCK_ALLOCATION_FAILURE_STATUS,
   windowCoversDay,
   windowsOverlap,
 } from "#shared/stock/allocations.ts";
+import { peakOverlappingQuantity } from "#shared/stock/custody-calendar.ts";
 import {
   listingEditShiftsBookingDates,
   nextFixedDailyDuration,
 } from "#shared/stock/listing-schedule.ts";
-import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 import {
-  type DateString,
-  parseDateStringOrThrow,
-} from "#shared/validation/date-string.ts";
-import { stockKitLink, stockMeasureItem } from "#test-utils/stock-fixtures.ts";
+  activeInterval,
+  JUNE_SAT,
+  JUNE_SUN,
+  JUNE_WEEKEND,
+  juneDay,
+  juneWindow,
+  STOCK_CHECK_ITEMS,
+  stockKitLink,
+} from "#test-utils/stock-fixtures.ts";
 
-const day = (date: number) =>
-  parseDateStringOrThrow(`2026-06-${date}`, "test day");
-const win = (start: number, end: number) => ({
-  endDay: day(end),
-  startDay: day(start),
-});
-const fri = win(12, 13);
-const sat = win(13, 14);
-const sun = win(14, 15);
-const weekend = win(13, 15);
-const alloc = (
-  quantity: number,
-  window: BookingWindow,
-  status: AllocationCreateStatus = "reserved",
-): ActiveAllocationInterval => ({ quantity, status, window });
-
-const unit = stockMeasureItem(1);
-const reserved = stockMeasureItem(1, { status: "reserved" });
-const checkedOut = stockMeasureItem(1, { status: "checked_out" });
-const repairUnit = stockMeasureItem(1, { status: "maintenance" });
-const bulk = stockMeasureItem(2, { quantity: 20, trackingMode: "bulk" });
-const unitOut = [alloc(1, sat, "checked_out")];
-const bulkOut = [alloc(15, fri, "checked_out")];
+const { bulk, bulkOut, checkedOut, repairUnit, reserved, unit, unitOut } =
+  STOCK_CHECK_ITEMS;
 
 describe("stock allocation pure rules", () => {
   it("maps every allocation refusal to its HTTP status", () => {
@@ -91,14 +72,14 @@ describe("stock allocation pure rules", () => {
     const start = "2026-06-13T00:00:00Z";
     const end = "2026-06-15T00:00:00.000Z";
     const london = "Europe/London";
-    expect(windowOf(start, end, "", london)).toEqual(weekend);
+    expect(windowOf(start, end, "", london)).toEqual(JUNE_WEEKEND);
     for (const endAt of [null, "", start]) {
-      expect(windowOf(start, endAt)).toEqual(sat);
+      expect(windowOf(start, endAt)).toEqual(JUNE_SAT);
     }
     for (const startAt of [null, ""]) {
       expect(windowOf(startAt)).toBe(null);
       expect(windowOf(startAt, null, "2026-06-13T23:30:00Z", london)).toEqual(
-        sun,
+        JUNE_SUN,
       );
     }
     for (const [startAt, endAt, listingDate, source] of [
@@ -114,28 +95,28 @@ describe("stock allocation pure rules", () => {
 
   it("excludes the end day and treats undated bookings as unbounded", () => {
     for (const [left, right, overlap] of [
-      [sat, sun, false],
-      [sun, sat, false],
-      [sat, weekend, true],
-      [weekend, sun, true],
-      [null, sat, true],
-      [sat, null, true],
+      [JUNE_SAT, JUNE_SUN, false],
+      [JUNE_SUN, JUNE_SAT, false],
+      [JUNE_SAT, JUNE_WEEKEND, true],
+      [JUNE_WEEKEND, JUNE_SUN, true],
+      [null, JUNE_SAT, true],
+      [JUNE_SAT, null, true],
       [null, null, true],
     ] as const) {
       expect(windowsOverlap(left, right)).toBe(overlap);
     }
     for (const [window, date, covered, overdue] of [
-      [weekend, 12, false, false],
-      [weekend, 13, true, false],
-      [weekend, 14, true, false],
-      [weekend, 15, false, true],
-      [sat, 13, true, false],
-      [sat, 14, false, true],
-      [sat, 15, false, true],
+      [JUNE_WEEKEND, 12, false, false],
+      [JUNE_WEEKEND, 13, true, false],
+      [JUNE_WEEKEND, 14, true, false],
+      [JUNE_WEEKEND, 15, false, true],
+      [JUNE_SAT, 13, true, false],
+      [JUNE_SAT, 14, false, true],
+      [JUNE_SAT, 15, false, true],
       [null, 13, false, false],
       [null, 15, false, false],
     ] as const) {
-      const today = day(date);
+      const today = juneDay(date);
       expect(windowCoversDay(window, today)).toBe(covered);
       expect(isWindowOverdueOn(window, today)).toBe(overdue);
     }
@@ -143,19 +124,19 @@ describe("stock allocation pure rules", () => {
 
   it("finds the first peak without adding adjacent reservations", () => {
     const existing = [
-      alloc(9, sun),
-      alloc(12, sat),
-      alloc(5, weekend, "checked_out"),
+      activeInterval(9, JUNE_SUN),
+      activeInterval(12, JUNE_SAT),
+      activeInterval(5, JUNE_WEEKEND, "checked_out"),
     ];
-    const tied = [alloc(10, sun), alloc(10, sat)];
-    const undated = alloc(3, null);
+    const tied = [activeInterval(10, JUNE_SUN), activeInterval(10, JUNE_SAT)];
+    const undated = activeInterval(3, null);
     for (const [rows, target, conflictDay, peak] of [
-      [existing, weekend, day(13), 17],
-      [tied, weekend, day(13), 10],
-      [existing, sun, day(14), 14],
-      [existing, win(15, 16), day(15), 0],
-      [existing, null, day(13), 17],
-      [[...existing, undated], sun, day(14), 17],
+      [existing, JUNE_WEEKEND, juneDay(13), 17],
+      [tied, JUNE_WEEKEND, juneDay(13), 10],
+      [existing, JUNE_SUN, juneDay(14), 14],
+      [existing, juneWindow(15, 16), juneDay(15), 0],
+      [existing, null, juneDay(13), 17],
+      [[...existing, undated], JUNE_SUN, juneDay(14), 17],
       [[undated], null, null, 3],
     ] as const) {
       const result = peakOverlappingQuantity(rows, target);
@@ -165,8 +146,8 @@ describe("stock allocation pure rules", () => {
   });
 
   it("checks dates and physical stock before a new allocation", () => {
-    const held = [alloc(1, sat)];
-    const conflict = { code: "date_conflict", conflictDay: day(13) };
+    const held = [activeInterval(1, JUNE_SAT)];
+    const conflict = { code: "date_conflict", conflictDay: juneDay(13) };
     const unavailable = { code: "item_unavailable" };
     const out = { code: "item_checked_out" };
     const unitOnly = { code: "quantity_unit" };
@@ -175,35 +156,35 @@ describe("stock allocation pure rules", () => {
       requested: number,
       conflictDay: DateString | null,
     ) => ({ available, code: "insufficient_quantity", conflictDay, requested });
-    const noneLeft = shortage(0, 1, day(13));
-    const undated = [alloc(22, null, "checked_out")];
+    const noneLeft = shortage(0, 1, juneDay(13));
+    const undated = [activeInterval(22, null, "checked_out")];
     const repairBulk = { ...bulk, status: "maintenance" } as const;
     const cases = [
-      [reserved, held, 1, "reserved", sun, null, false],
-      [reserved, held, 1, "reserved", weekend, conflict, false],
-      [reserved, [], 1, "reserved", sat, { code: "manual_hold" }, true],
-      [reserved, [], 1, "checked_out", sat, { code: "manual_hold" }, true],
+      [reserved, held, 1, "reserved", JUNE_SUN, null, false],
+      [reserved, held, 1, "reserved", JUNE_WEEKEND, conflict, false],
+      [reserved, [], 1, "reserved", JUNE_SAT, { code: "manual_hold" }, true],
+      [reserved, [], 1, "checked_out", JUNE_SAT, { code: "manual_hold" }, true],
       [
         { ...bulk, status: "reserved" },
         [],
         1,
         "reserved",
-        sat,
+        JUNE_SAT,
         { code: "manual_hold" },
         true,
       ],
-      [checkedOut, unitOut, 1, "reserved", sun, null, false],
-      [checkedOut, unitOut, 1, "checked_out", sun, out, false],
-      [unit, unitOut, 1, "checked_out", sun, out, false],
-      [unit, [], 2, "reserved", sat, unitOnly, false],
-      [repairUnit, [], 1, "reserved", sat, unavailable, false],
-      [repairBulk, [], 1, "reserved", sat, unavailable, false],
+      [checkedOut, unitOut, 1, "reserved", JUNE_SUN, null, false],
+      [checkedOut, unitOut, 1, "checked_out", JUNE_SUN, out, false],
+      [unit, unitOut, 1, "checked_out", JUNE_SUN, out, false],
+      [unit, [], 2, "reserved", JUNE_SAT, unitOnly, false],
+      [repairUnit, [], 1, "reserved", JUNE_SAT, unavailable, false],
+      [repairBulk, [], 1, "reserved", JUNE_SAT, unavailable, false],
       [
         { ...bulk, status: "reserved" },
         [],
         1,
         "reserved",
-        sat,
+        JUNE_SAT,
         unavailable,
         false,
       ],
@@ -212,22 +193,46 @@ describe("stock allocation pure rules", () => {
         [],
         1,
         "checked_out",
-        sat,
+        JUNE_SAT,
         unavailable,
         false,
       ],
       [
         bulk,
-        [alloc(12, sat)],
+        [activeInterval(12, JUNE_SAT)],
         10,
         "reserved",
-        weekend,
-        shortage(8, 10, day(13)),
+        JUNE_WEEKEND,
+        shortage(8, 10, juneDay(13)),
         false,
       ],
-      [bulk, [alloc(20, sat)], 1, "reserved", sat, noneLeft, false],
-      [bulk, [alloc(22, sat)], 1, "reserved", sat, noneLeft, false],
-      [bulk, bulkOut, 8, "checked_out", sun, shortage(5, 8, day(14)), false],
+      [
+        bulk,
+        [activeInterval(20, JUNE_SAT)],
+        1,
+        "reserved",
+        JUNE_SAT,
+        noneLeft,
+        false,
+      ],
+      [
+        bulk,
+        [activeInterval(22, JUNE_SAT)],
+        1,
+        "reserved",
+        JUNE_SAT,
+        noneLeft,
+        false,
+      ],
+      [
+        bulk,
+        bulkOut,
+        8,
+        "checked_out",
+        JUNE_SUN,
+        shortage(5, 8, juneDay(14)),
+        false,
+      ],
       [bulk, undated, 1, "checked_out", null, shortage(0, 1, null), false],
     ] as const;
     for (const [
@@ -246,6 +251,7 @@ describe("stock allocation pure rules", () => {
         requestedQuantity,
         targetStatus,
         targetWindow,
+        today: juneDay(13),
       });
       expect(result).toEqual(
         error === null ? { ok: true, value: undefined } : { error, ok: false },
@@ -258,12 +264,14 @@ describe("stock allocation pure rules", () => {
     expect(hasManualHold(reserved, true)).toBe(false);
     expect(hasManualHold(unit, false)).toBe(false);
     expect(manualReservationOf(reserved, [])).toBe(true);
-    expect(manualReservationOf(reserved, [alloc(1, sat)])).toBe(false);
+    expect(manualReservationOf(reserved, [activeInterval(1, JUNE_SAT)])).toBe(
+      false,
+    );
     expect(bookingWindowsEqual(null, null)).toBe(true);
-    expect(bookingWindowsEqual(null, sat)).toBe(false);
-    expect(bookingWindowsEqual(sat, null)).toBe(false);
-    expect(bookingWindowsEqual(sat, sat)).toBe(true);
-    expect(bookingWindowsEqual(sat, sun)).toBe(false);
+    expect(bookingWindowsEqual(null, JUNE_SAT)).toBe(false);
+    expect(bookingWindowsEqual(JUNE_SAT, null)).toBe(false);
+    expect(bookingWindowsEqual(JUNE_SAT, JUNE_SAT)).toBe(true);
+    expect(bookingWindowsEqual(JUNE_SAT, JUNE_SUN)).toBe(false);
 
     const revReserved = { ...reserved, revision: 2 };
     const revBulk = {
@@ -278,7 +286,7 @@ describe("stock allocation pure rules", () => {
         item: revReserved,
         manualHold: true,
         requestedQuantity: 1,
-        targetWindow: sat,
+        targetWindow: JUNE_SAT,
       }),
     ).toEqual({ ok: true, value: undefined });
     expect(
@@ -287,7 +295,7 @@ describe("stock allocation pure rules", () => {
         item: revReserved,
         manualHold: true,
         requestedQuantity: 2,
-        targetWindow: sat,
+        targetWindow: JUNE_SAT,
       }),
     ).toEqual({ error: { code: "quantity_unit" }, ok: false });
     expect(
@@ -296,7 +304,7 @@ describe("stock allocation pure rules", () => {
         item: revReserved,
         manualHold: true,
         requestedQuantity: 1,
-        targetWindow: sat,
+        targetWindow: JUNE_SAT,
       }),
     ).toEqual({ error: { code: "stale" }, ok: false });
     expect(
@@ -305,7 +313,7 @@ describe("stock allocation pure rules", () => {
         item: revReserved,
         manualHold: false,
         requestedQuantity: 1,
-        targetWindow: sat,
+        targetWindow: JUNE_SAT,
       }),
     ).toEqual({ error: { code: "not_manual_hold" }, ok: false });
     expect(
@@ -314,33 +322,17 @@ describe("stock allocation pure rules", () => {
         item: revBulk,
         manualHold: true,
         requestedQuantity: 5,
-        targetWindow: sat,
+        targetWindow: JUNE_SAT,
       }),
     ).toEqual({
       error: {
         available: 3,
         code: "insufficient_quantity",
-        conflictDay: day(13),
+        conflictDay: juneDay(13),
         requested: 5,
       },
       ok: false,
     });
-  });
-
-  it("checks physical stock before checkout of an existing reservation", () => {
-    const cases = [
-      [reserved, [alloc(1, sun)], 1, null],
-      [checkedOut, unitOut, 1, "item_checked_out"],
-      [reserved, unitOut, 1, "item_checked_out"],
-      [repairUnit, [], 1, "item_unavailable"],
-      [{ ...bulk, status: "damaged" }, [], 5, "item_unavailable"],
-      [bulk, bulkOut, 10, "insufficient_quantity"],
-      [bulk, bulkOut, 5, null],
-    ] as const;
-    for (const [item, existingActive, allocationQuantity, expected] of cases) {
-      const input = { allocationQuantity, existingActive, item };
-      expect(checkOutTransitionRefusal(input)).toBe(expected);
-    }
   });
 
   it("sums both paths to a shared accessory and skips optional ones", () => {

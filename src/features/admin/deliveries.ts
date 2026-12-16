@@ -43,7 +43,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { stockAllocationRefusals } from "#shared/records/stock-allocations.ts";
+import { formatAllocateError } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
@@ -407,10 +407,10 @@ const handleDeliveriesStock = deliveryPost(
     return applyAllocationTransitionRedirect(
       { deliveryScope: { date, userId: session.userId }, event, targets },
       deliveriesPath(selectedDate),
-      (code) =>
-        code === "not_yours"
+      (error) =>
+        error.code === "not_yours"
           ? t("deliveries.not_yours")
-          : stockAllocationRefusals.message(code),
+          : formatAllocateError(error),
     );
   },
 );

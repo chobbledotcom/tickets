@@ -95,6 +95,10 @@ export const stockAllocations: ModelGuide = {
           path: "src/shared/stock/allocation-checks.ts",
           symbol: "checkTransferHoldForItem",
         },
+        {
+          path: "src/shared/stock/custody-calendar.ts",
+          symbol: "findAllocationCapacityConflict",
+        },
       ],
       rules: [
         "IsActive",
@@ -112,16 +116,19 @@ export const stockAllocations: ModelGuide = {
         "BulkManualHold",
         "Overlaps",
         "BulkPeakFor",
+        "BulkCheckOutExceeds",
         "UnitHasOverlap",
+        "UnitEarlyCheckoutConflict",
       ],
       title:
-        "Derive manual holds and separate date overlap from physical check-out",
+        "Derive manual holds and align date overlap with early physical check-out",
       values: [
         { name: "Overlaps(1, 2)", value: "TRUE" },
         { name: "Overlaps(1, 3)", value: "FALSE" },
         { name: "UnitManualHold", value: "reserved with zero active orders" },
+        { name: "site today", value: "Friday (2026-06-12)" },
       ],
-      what: "A reserved item with zero active order claims is a manual hold. Saturday (slot 1) and Sunday (slot 3) are adjacent half-open days, so both can reserve the same unit item once transferred to an order. Slot 2 spans Saturday and Sunday, so it overlaps both and is refused when either holds the unit. Bulk checks peak simultaneous demand across overlapping days.",
+      what: "A reserved item with zero active order claims is a manual hold. Saturday (slot 1) and Sunday (slot 3) are adjacent half-open days, so both can reserve the same unit item once transferred to an order. On Friday, checking out Sunday early occupies Friday through Saturday and conflicts with an active Saturday claim; once Sunday is out early, Saturday cannot reserve it.",
     },
     {
       code: [
@@ -173,8 +180,8 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all seven negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Seven controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
+      title: "Verify safety and reject all eight negative controls",
+      what: "The checker verifies Init and inductive steps from any safe state. Eight controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
     },
   ],
   title:

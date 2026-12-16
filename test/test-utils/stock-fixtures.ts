@@ -1,4 +1,8 @@
-import type { AllocationCoreFields } from "#shared/stock/allocations.ts";
+import type {
+  ActiveAllocationInterval,
+  AllocationCoreFields,
+  BookingWindow,
+} from "#shared/stock/allocations.ts";
 import type {
   StockCapacityLocation,
   StockKitLink,
@@ -6,6 +10,8 @@ import type {
 } from "#shared/stock/calculators.ts";
 import type { DemandItem } from "#shared/stock/demand.ts";
 import type { computeStockForecast } from "#shared/stock/forecast.ts";
+import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 export type StockForecastBooking = Parameters<
   typeof computeStockForecast
@@ -96,3 +102,32 @@ export const stockAllocation = (
   stockItemId,
   ...overrides,
 });
+
+export const juneDay = (date: number) =>
+  parseDateStringOrThrow(`2026-06-${date}`, "test day");
+
+export const juneWindow = (start: number, end: number) => ({
+  endDay: juneDay(end),
+  startDay: juneDay(start),
+});
+
+export const activeInterval = (
+  quantity: number,
+  window: BookingWindow,
+  status: AllocationCreateStatus = "reserved",
+): ActiveAllocationInterval => ({ quantity, status, window });
+
+export const JUNE_FRI = juneWindow(12, 13);
+export const JUNE_SAT = juneWindow(13, 14);
+export const JUNE_SUN = juneWindow(14, 15);
+export const JUNE_WEEKEND = juneWindow(13, 15);
+
+export const STOCK_CHECK_ITEMS = {
+  bulk: stockMeasureItem(2, { quantity: 20, trackingMode: "bulk" }),
+  bulkOut: [activeInterval(15, JUNE_FRI, "checked_out")],
+  checkedOut: stockMeasureItem(1, { status: "checked_out" }),
+  repairUnit: stockMeasureItem(1, { status: "maintenance" }),
+  reserved: stockMeasureItem(1, { status: "reserved" }),
+  unit: stockMeasureItem(1),
+  unitOut: [activeInterval(1, JUNE_SAT, "checked_out")],
+} as const;

@@ -23,6 +23,10 @@ import {
   windowCoversDay,
 } from "#shared/stock/allocations.ts";
 import {
+  extraCustodyCoversDay,
+  extraCustodyDays,
+} from "#shared/stock/custody-calendar.ts";
+import {
   bookingRequirementsOf,
   type CreditedItemAllocation,
   creditableAllocationOf,
@@ -238,8 +242,7 @@ const netItemCapacitiesOn = (
   items: readonly DemandItem[],
   activeByItem: ReadonlyMap<number, readonly AllocationCoreFields[]>,
   undatedHeld: ReadonlyMap<number, number>,
-  overdueHeld: ReadonlyMap<number, number>,
-  includeOverdue: boolean,
+  extraCustodyHeld: ReadonlyMap<number, number>,
 ): ReadonlyMap<number, number> =>
   new Map(
     items.map((item) => {
@@ -249,8 +252,7 @@ const netItemCapacitiesOn = (
       );
       const usable = isStockItemUsable(item) && !manualHold ? item.quantity : 0;
       const held =
-        (undatedHeld.get(item.id) ?? 0) +
-        (includeOverdue ? (overdueHeld.get(item.id) ?? 0) : 0);
+        (undatedHeld.get(item.id) ?? 0) + (extraCustodyHeld.get(item.id) ?? 0);
       return [item.id, Math.max(0, usable - held)] as const;
     }),
   );
@@ -271,25 +273,19 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     "listingAttendeeId",
     identity<ForecastBooking>,
   )(input.bookings);
-  const overdueBookingOf = (
-    row: AllocationCoreFields,
-  ): ForecastBooking | null => {
+  const checkedOutWithBooking = mapNotNullish((row: AllocationCoreFields) => {
     if (row.status !== "checked_out") return null;
     const booking = bookingsById.get(row.listingAttendeeId);
-    return booking && isWindowOverdueOn(booking.window, input.today)
-      ? booking
-      : null;
-  };
+    return booking === undefined ? null : { booking, row };
+  })(input.allocations);
   const undatedAllocations = input.allocations.filter(
     (row) => bookingsById.get(row.listingAttendeeId)?.window === null,
   );
-  const overdueEntries = mapNotNullish((row: AllocationCoreFields) => {
-    const booking = overdueBookingOf(row);
-    return booking ? { booking, row } : null;
-  })(input.allocations);
-  const overdueAlerts = overdueEntries.map(({ booking, row }) =>
-    alertFor(booking, "overdue_return", items.get(row.stockItemId)),
-  );
+  const overdueAlerts = checkedOutWithBooking
+    .filter(({ booking }) => isWindowOverdueOn(booking.window, input.today))
+    .map(({ booking, row }) =>
+      alertFor(booking, "overdue_return", items.get(row.stockItemId)),
+    );
   const overdueAnchorDay: DateString | null = input.days.includes(input.today)
     ? input.today
     : input.days[0] !== undefined && input.days[0] > input.today
@@ -297,29 +293,32 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
       : null;
   const undatedAlerts = undatedBookings.flatMap(({ read }) => read().alerts);
   const undatedHeld = heldByItem(undatedAllocations, items);
-  const overdueHeld = heldByItem(
-    overdueEntries.map(({ row }) => row),
-    items,
-  );
+  const extraCustodyEntries = checkedOutWithBooking
+    .filter(
+      ({ booking }) =>
+        extraCustodyDays(booking.window, input.today).kind !== "none",
+    )
+    .map(({ booking, row }) => ({ row, window: booking.window }));
   const activeByItem = Map.groupBy(input.allocations, (row) => row.stockItemId);
-  const netCapacityPast = once(() =>
-    netItemCapacitiesOn(
-      input.items,
-      activeByItem,
-      undatedHeld,
-      overdueHeld,
-      false,
-    ),
+  const baseNetCapacity = once(() =>
+    netItemCapacitiesOn(input.items, activeByItem, undatedHeld, new Map()),
   );
-  const netCapacityCurrent = once(() =>
-    netItemCapacitiesOn(
-      input.items,
-      activeByItem,
-      undatedHeld,
-      overdueHeld,
-      true,
-    ),
-  );
+  const netCapacityForDay = (date: DateString): ReadonlyMap<number, number> => {
+    const activeExtra = extraCustodyEntries.filter(({ window }) =>
+      extraCustodyCoversDay(window, input.today, date),
+    );
+    return activeExtra.length === 0
+      ? baseNetCapacity()
+      : netItemCapacitiesOn(
+          input.items,
+          activeByItem,
+          undatedHeld,
+          heldByItem(
+            activeExtra.map(({ row }) => row),
+            items,
+          ),
+        );
+  };
   const days = input.days.map((date): ForecastDay => {
     const active = mapNotNullish(
       ({ booking, read }: (typeof datedBookings)[number]) =>
@@ -364,8 +363,7 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
       allocatedPoolByItem,
       demandedKeys: allocatedByResource,
       items: relevantItems,
-      netCapacityByItem:
-        date >= input.today ? netCapacityCurrent() : netCapacityPast(),
+      netCapacityByItem: netCapacityForDay(date),
       unassignedDirectByItem,
     });
     const resources = mapNotNullish(

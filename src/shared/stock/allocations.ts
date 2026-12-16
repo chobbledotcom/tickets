@@ -169,72 +169,8 @@ export type ActiveAllocationInterval = {
   readonly window: BookingWindow;
 };
 
-type SweepEvent = {
-  readonly day: DateString;
-  readonly delta: number;
-  /** 0 = end (processed first on boundary day), 1 = start. */
-  readonly kind: 0 | 1;
-};
-
-const clampWindow = (
-  window: NonNullable<BookingWindow>,
-  target: BookingWindow,
-): NonNullable<BookingWindow> =>
-  target === null
-    ? window
-    : {
-        endDay: window.endDay < target.endDay ? window.endDay : target.endDay,
-        startDay:
-          window.startDay > target.startDay ? window.startDay : target.startDay,
-      };
-
 export const windowStartDay = (window: BookingWindow): DateString | null =>
   window === null ? null : window.startDay;
-
-/** Exact simultaneous peak quantity across active allocations whose windows
- *  overlap `target`. When `target` is `null`, computes the global peak across
- *  all dates (used when checking item quantity edits and undated bookings). */
-export const peakOverlappingQuantity = (
-  existing: readonly ActiveAllocationInterval[],
-  target: BookingWindow,
-): { readonly conflictDay: DateString | null; readonly peak: number } => {
-  const overlapping = existing.filter((row) =>
-    windowsOverlap(row.window, target),
-  );
-  const unboundedSum = sumOf((row: ActiveAllocationInterval) =>
-    row.window === null ? row.quantity : 0,
-  )(overlapping);
-  const events = overlapping
-    .flatMap((row): readonly SweepEvent[] => {
-      if (row.window === null) return [];
-      const clamped = clampWindow(row.window, target);
-      return [
-        { day: clamped.startDay, delta: row.quantity, kind: 1 },
-        { day: clamped.endDay, delta: -row.quantity, kind: 0 },
-      ];
-    })
-    .toSorted((a, b) =>
-      a.day < b.day ? -1 : a.day > b.day ? 1 : a.kind - b.kind,
-    );
-  const sweep = events.reduce<{
-    readonly conflictDay: DateString | null;
-    readonly current: number;
-    readonly peak: number;
-  }>(
-    (state, event) => {
-      const current = state.current + event.delta;
-      return current > state.peak
-        ? { conflictDay: event.day, current, peak: current }
-        : { conflictDay: state.conflictDay, current, peak: state.peak };
-    },
-    { conflictDay: null, current: 0, peak: 0 },
-  );
-  return {
-    conflictDay:
-      sweep.conflictDay !== null ? sweep.conflictDay : windowStartDay(target),
-    peak: unboundedSum + sweep.peak,
-  };
-};
 
 /** Total quantity currently physically checked out on one stock item. */
 export const checkedOutQuantityOf = (

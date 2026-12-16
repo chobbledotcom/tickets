@@ -8,14 +8,15 @@ EXTENDS Apalache, Integers, StockSupplyConservationData
 
 \* scripts/verify-models/stock-supply-conservation.ts produces SupplyFacts by
 \* running computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
-\* checkNewAllocationForItem, and locationCapacities across eight concrete
+\* checkNewAllocationForItem, and locationCapacities across twelve concrete
 \* scenarios: shared pool/direct demand, held direct item, saturated pool,
 \* maintenance member, bulk physical checkout vs future reservation, undated
-\* out-of-service alert, refunded booking parity, and kit accessory parity.
+\* out-of-service alert, refunded booking parity, kit accessory parity, and
+\* multi-day early and overdue custody with an independent site today.
 \* Observed: pure production outputs for each scenario.
-\* Assumed: each scenario represents one consistent snapshot on the forecast day.
-\* The model covers two pooled unit items, one standalone bulk item, and one
-\* forecast day. It does not check SQL locking, HTTP parsing, or multi-day loops.
+\* Assumed: each scenario represents one consistent snapshot on the observed day.
+\* The model covers two pooled unit items, one standalone bulk item, and
+\* adjacent days with independent today. It does not check SQL locking or HTTP.
 VARIABLES
   \* Index of the scenario fact currently verified by the abstract walk.
   \* @type: Int;
@@ -24,13 +25,19 @@ VARIABLES
 \* @type: (Int) => Int;
 NonNegative(n) == IF n > 0 THEN n ELSE 0
 
+\* Usable pool stock on the observed day after subtracting early or overdue
+\* physical loans covering that day outside their booked window.
+\* @type: ($supplyFactsFact) => Int;
+AvailablePhysical(f) == NonNegative(f.physicalUsable - f.extraCustodyHeld)
+
 \* Pooled items partitioned across item-level and pool-level rows never exceed
-\* physical usable capacity, and conserve it exactly whenever the pool is shown.
+\* available physical capacity, and conserve it exactly whenever the pool shows.
 \* @type: ($supplyFactsFact) => Bool;
 SupplyConserved(f) ==
-  /\ f.itemSupply >= 0 /\ f.poolSupply >= 0
-  /\ f.itemSupply + f.poolSupply <= f.physicalUsable
-  /\ (f.poolDemanded => f.itemSupply + f.poolSupply = f.physicalUsable)
+  LET avail == AvailablePhysical(f)
+  IN /\ f.itemSupply >= 0 /\ f.poolSupply >= 0
+     /\ f.itemSupply + f.poolSupply <= avail
+     /\ (f.poolDemanded => f.itemSupply + f.poolSupply = avail)
 
 \* Forecast shortage matches needed minus supply, and spare supply agrees with
 \* whether checkNewAllocationForItem accepts another assignment on that day.

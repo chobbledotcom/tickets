@@ -21,6 +21,7 @@ import {
   greaterThan,
   inQuery,
   lessThan,
+  literal,
   not,
   or,
 } from "#db/select/expression.ts";
@@ -40,13 +41,14 @@ import {
   type ActiveAllocationInterval,
   checkedOutQuantityOf,
   groupAllocationsByItem,
-  peakOverlappingQuantity,
   type StockBookingDates,
   withBookingWindows,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import { peakOverlappingQuantity } from "#shared/stock/custody-calendar.ts";
 import { listingEditShiftsBookingDates } from "#shared/stock/listing-schedule.ts";
 import type { StockAllocationStatus } from "#shared/stock/machines.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 type ActiveAllocationWindowRow = StockBookingDates & {
@@ -134,6 +136,7 @@ export const activeAllocationsWithWindowsQuery = (
       among(alloc.stockItemId, itemIds),
       bounds === undefined ||
         or(
+          equal(alloc.status, literal("checked_out")),
           equal(alloc.listingAttendee.startAt, null),
           dailyBookingOverlapsRange(alloc.listingAttendee, bounds),
         ),
@@ -174,7 +177,11 @@ export const itemAllocationFactsFromRows = (
   timezone: string,
 ) => {
   const active = withBookingWindows(rows, timezone);
-  const peak = peakOverlappingQuantity(active, null).peak;
+  const peak = peakOverlappingQuantity(
+    active,
+    null,
+    todayDateInTz(timezone),
+  ).peak;
   const checkedOutQuantity = checkedOutQuantityOf(active);
   return {
     activeAllocationCount: active.length,

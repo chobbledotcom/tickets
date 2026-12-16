@@ -344,6 +344,22 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
     expect(flashed.html).toContain(t("stock.kit.quantity_invalid"));
     expect((await room.current(heldBulk)).status).toBe("reserved");
 
+    // Drifted order facts (undated and dated) flash the old vs current values.
+    for (const drift of [
+      { expectedOrderQuantity: "9" },
+      { expectedDated: "1", expectedEndDay: SUN, expectedStartDay: SAT },
+    ]) {
+      const drifted = await pressStock(
+        room.app,
+        confirmPage,
+        t("stock.allocation.transfer_hold_confirm"),
+        drift,
+      );
+      expect(drifted.status).toBe(302);
+      const driftPage = await room.app.get(drifted.location ?? confirmPath);
+      expect(driftPage.html).toContain(t("stock.allocation.undated"));
+    }
+
     // Invalid form (missing expectedDated) redirects back with invalid request.
     const missingDate = await pressStock(
       room.app,

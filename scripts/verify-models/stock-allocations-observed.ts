@@ -6,6 +6,7 @@
  * and item status commands in sequence and captures exact before/after snapshots.
  */
 
+import { FakeTime } from "@std/testing/time";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -26,7 +27,12 @@ import {
   observeLinkTrail,
 } from "#scripts/verify-models/stock-link-model.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  requireSuccess,
+} from "#shared/result.ts";
 import {
   isAllocationActive,
   type StockItemEvent,
@@ -107,19 +113,20 @@ const prepare = async () => {
     slug: "hire-tent",
   });
   const missingPeg = await addItem("PEG-01", homeId, { itemKind: "accessory" });
-  const attached = await attachStockItemAccessory(unitId, {
-    accessoryItemId: missingPeg.id,
-    packedInsideParent: false,
-    quantityRequired: 1,
-    requiredInKit: true,
-  });
-  if (!attached.ok) throw new Error(`Accessory link failed: ${attached.error}`);
-  const missing = await transitionStockItem(missingPeg.id, {
-    event: "report_missing",
-    revision: missingPeg.revision,
-  });
-  if (!missing.ok)
-    throw new Error(`Missing transition failed: ${missing.error}`);
+  requireSuccess(
+    await attachStockItemAccessory(unitId, {
+      accessoryItemId: missingPeg.id,
+      packedInsideParent: false,
+      quantityRequired: 1,
+      requiredInKit: true,
+    }),
+  );
+  requireSuccess(
+    await transitionStockItem(missingPeg.id, {
+      event: "report_missing",
+      revision: missingPeg.revision,
+    }),
+  );
 
   const bulk = await addItem("CHAIRS", homeId, {
     quantity: 2,
@@ -343,9 +350,16 @@ const send = async (
   );
 };
 
-export const observeAllocations = observeLinkTrail({
+const observeRaw = observeLinkTrail({
   fieldsOf: ([action, item, slot]: AllocCommand) => ({ action, item, slot }),
   prepare,
   send,
   stored,
 });
+
+/** Pin site date to Friday before Saturday/Sunday slots so early handovers on
+ *  Sunday are observed against Saturday reservations. */
+export const observeAllocations = async (commands: readonly AllocCommand[]) => {
+  using _clock = new FakeTime("2026-06-12T10:00:00.000Z");
+  return await observeRaw(commands);
+};

@@ -55,6 +55,7 @@ import {
   STOCK_ALLOCATION_ACTIVITY_NAME,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const allocTable = tables.stock_allocations;
 const allocRecords = recordsOf(allocTable);
@@ -212,6 +213,7 @@ const validatePlannedAllocationsOn = async (
     await readAllocationLiveStateOn(tx, itemIds, timezone, bounds);
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
+  const today = todayDateInTz(timezone);
   const check = (item: LiveAllocationItem, requestedQuantity: number) =>
     checkNewAllocationForItem({
       existingActive: activeByItem.get(item.id) ?? [],
@@ -220,6 +222,7 @@ const validatePlannedAllocationsOn = async (
       requestedQuantity,
       targetStatus: input.status,
       targetWindow,
+      today,
     });
   const rootCheck =
     input.transfer !== undefined

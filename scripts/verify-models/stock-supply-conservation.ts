@@ -1,8 +1,8 @@
 /**
  * Pure production-function observer for `verification/StockSupplyConservation.tla`.
  * Runs `computeStockForecast`, `bookingRequirementsOf`, `creditBookingAllocations`,
- * `checkNewAllocationForItem`, and `locationCapacities` across eight warehouse
- * scenarios and emits TLA+ facts plus four regression negative controls.
+ * `checkNewAllocationForItem`, and `locationCapacities` across twelve warehouse
+ * scenarios and emits TLA+ facts plus five regression negative controls.
  */
 
 import { pick } from "@std/collections/pick";
@@ -12,6 +12,16 @@ import {
   type TlaFact,
   tlaFactModuleFor,
 } from "#scripts/verify-models/data.ts";
+import {
+  BULK_UNIT_WEIGHT_G,
+  type ForecastAllocation,
+  type ForecastItem,
+  SUPPLY_LOCATION,
+  SUPPLY_POOL,
+  SUPPLY_SCENARIOS,
+  type SupplyScenario,
+} from "#scripts/verify-models/stock-supply-scenarios.ts";
+import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { checkNewAllocationForItem } from "#shared/stock/allocation-checks.ts";
 import {
@@ -19,10 +29,8 @@ import {
   manualReservationOf,
   windowCoversDay,
 } from "#shared/stock/allocations.ts";
-import {
-  locationCapacities,
-  type StockKitLink,
-} from "#shared/stock/calculators.ts";
+import { locationCapacities } from "#shared/stock/calculators.ts";
+import { extraCustodyCoversDay } from "#shared/stock/custody-calendar.ts";
 import {
   bookingRequirementsOf,
   creditableAllocationOf,
@@ -30,26 +38,6 @@ import {
 } from "#shared/stock/demand.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
-import { testDate } from "#test-utils/dates.ts";
-import {
-  stockAllocation,
-  stockCapacityLocation,
-  stockDemandItem,
-  stockForecastBooking,
-  stockKitLink,
-} from "#test-utils/stock-fixtures.ts";
-
-type ForecastInput = Parameters<typeof computeStockForecast>[0];
-type ForecastAllocation = ForecastInput["allocations"][number];
-type ForecastBooking = ForecastInput["bookings"][number];
-type ForecastItem = ForecastInput["items"][number];
-
-const BULK_UNIT_WEIGHT_G = 100;
-const DAY = testDate("2026-06-13");
-const NEXT_DAY = testDate("2026-06-14");
-const DAY_AFTER = testDate("2026-06-15");
-const DAY_WINDOW = { endDay: NEXT_DAY, startDay: DAY } as const;
-const NEXT_WINDOW = { endDay: DAY_AFTER, startDay: NEXT_DAY } as const;
 
 /* jscpd:ignore-start -- static TLA schema fields */
 const supplyFields = {
@@ -59,6 +47,7 @@ const supplyFields = {
   checkEngine: "Bool",
   dayAlertCount: "Int",
   engineCanAssign: "Bool",
+  extraCustodyHeld: "Int",
   forecastAllocated: "Int",
   forecastNeeded: "Int",
   forecastUnassigned: "Int",
@@ -83,169 +72,17 @@ const supplyFields = {
 
 type SupplyFact = TlaFact<typeof supplyFields>;
 
-type SupplyScenario = {
-  readonly allocations: readonly ForecastAllocation[];
-  readonly bookings: readonly ForecastBooking[];
-  readonly checkEngine: boolean;
-  readonly hasExtraHold: boolean;
-  readonly itemLinks: ForecastInput["itemLinks"];
-  readonly items: readonly ForecastItem[];
-  readonly kitLinks: readonly StockKitLink[];
-  readonly name: string;
-  readonly poolLinks: ForecastInput["poolLinks"];
-  readonly targetId: number;
-  readonly targetKind: "item" | "pool";
-  readonly undatedBadHold: boolean;
-};
-
-const POOL = { id: 1, name: "Bell Tents" } as const;
-const LOCATION = stockCapacityLocation(1, { maxWeightG: 5000 });
-
-const unit = (
-  id: number,
-  status: ForecastItem["status"] = "available",
-): ForecastItem =>
-  stockDemandItem(id, {
-    name: `Tent ${id}`,
-    poolId: POOL.id,
-    sku: `TENT-${id}`,
-    status,
-  });
-
-const BULK: ForecastItem = stockDemandItem(3, {
-  name: "Folding Chairs",
-  quantity: 5,
-  sku: "CHAIRS",
-  trackingMode: "bulk",
-});
-
-const order = (
-  id: number,
-  listingId: number,
-  opts?: Partial<Pick<ForecastBooking, "quantity" | "refunded" | "window">>,
-): ForecastBooking =>
-  stockForecastBooking(id, {
-    listingId,
-    listingName: `Listing ${listingId}`,
-    window: DAY_WINDOW,
-    ...opts,
-  });
-
-const alloc = (
-  listingAttendeeId: number,
-  stockItemId: number,
-  quantity = 1,
-  status: ForecastAllocation["status"] = "reserved",
-): ForecastAllocation =>
-  stockAllocation(listingAttendeeId, stockItemId, { quantity, status });
-
-const SHARED_LINKS = {
-  itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
-  poolLinks: [{ listingId: 1, poolId: POOL.id, quantityRequired: 1 }],
-} as const;
-
-const scenario = (
-  name: string,
-  spec: Partial<SupplyScenario> &
-    Pick<SupplyScenario, "bookings" | "items" | "targetId" | "targetKind">,
-): SupplyScenario => ({
-  ...SHARED_LINKS,
-  allocations: [],
-  checkEngine: true,
-  hasExtraHold: false,
-  kitLinks: [],
-  undatedBadHold: false,
-  ...spec,
-  name,
-});
-
-/* jscpd:ignore-start -- static data, not code */
-const SCENARIOS: readonly SupplyScenario[] = [
-  scenario("shared_unallocated", {
-    bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1), unit(2), BULK],
-    targetId: POOL.id,
-    targetKind: "pool",
-  }),
-  scenario("shared_direct_held", {
-    allocations: [alloc(2, 1)],
-    bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1, "reserved"), unit(2), BULK],
-    targetId: POOL.id,
-    targetKind: "pool",
-  }),
-  scenario("shared_pool_saturated", {
-    allocations: [alloc(1, 2), alloc(2, 1)],
-    bookings: [order(1, 1), order(2, 2), order(3, 1)],
-    items: [unit(1, "reserved"), unit(2, "reserved"), BULK],
-    targetId: POOL.id,
-    targetKind: "pool",
-  }),
-  scenario("member_out_of_service", {
-    allocations: [alloc(2, 1)],
-    bookings: [order(1, 1), order(2, 2)],
-    items: [unit(1, "maintenance"), unit(2), BULK],
-    targetId: 1,
-    targetKind: "item",
-  }),
-  scenario("bulk_checkout_vs_future_reserved", {
-    allocations: [alloc(1, 3, 2, "checked_out"), alloc(2, 3, 2)],
-    bookings: [
-      order(1, 3, { quantity: 2 }),
-      order(2, 3, { quantity: 2, window: NEXT_WINDOW }),
-      order(3, 3, { quantity: 1 }),
-    ],
-    itemLinks: [{ listingId: 3, quantityRequired: 1, stockItemId: 3 }],
-    items: [unit(1), unit(2), BULK],
-    poolLinks: [],
-    targetId: 3,
-    targetKind: "item",
-  }),
-  scenario("undated_out_of_service_alert", {
-    allocations: [alloc(1, 1)],
-    bookings: [order(1, 2, { window: null })],
-    checkEngine: false,
-    items: [unit(1, "maintenance"), unit(2), BULK],
-    targetId: 1,
-    targetKind: "item",
-    undatedBadHold: true,
-  }),
-  scenario("refunded_booking_parity", {
-    allocations: [alloc(1, 1)],
-    bookings: [order(1, 2, { refunded: true })],
-    checkEngine: false,
-    hasExtraHold: true,
-    items: [unit(1, "reserved"), unit(2), BULK],
-    targetId: 1,
-    targetKind: "item",
-  }),
-  scenario("kit_accessory_parity", {
-    allocations: [alloc(1, 1), alloc(1, 3, 2)],
-    bookings: [order(1, 2)],
-    itemLinks: [{ listingId: 2, quantityRequired: 1, stockItemId: 1 }],
-    items: [unit(1, "reserved"), unit(2), BULK],
-    kitLinks: [stockKitLink(1, 3, { quantityRequired: 2 })],
-    poolLinks: [],
-    targetId: 1,
-    targetKind: "item",
-  }),
-];
-/* jscpd:ignore-end */
-
 const activeIntervalsByItem = (
-  entry: SupplyScenario,
-): ReadonlyMap<number, readonly ActiveAllocationInterval[]> => {
-  const bookingById = new Map(
-    entry.bookings.map((row) => [row.listingAttendeeId, row]),
-  );
-  return Map.groupBy(
-    entry.allocations.map((row) => ({
+  allocations: readonly ForecastAllocation[],
+  bookingById: ReadonlyMap<number, SupplyScenario["bookings"][number]>,
+): ReadonlyMap<number, readonly ActiveAllocationInterval[]> =>
+  Map.groupBy(
+    allocations.map((row) => ({
       ...pick(row, ["quantity", "status", "stockItemId"]),
       window: requiredMapValue(bookingById, row.listingAttendeeId).window,
     })),
     (row) => row.stockItemId,
   );
-};
 
 const observeScenario = (entry: SupplyScenario): SupplyFact => {
   const catalogLinks = pick(entry, [
@@ -258,19 +95,22 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
     ...catalogLinks,
     allocations: entry.allocations,
     bookings: entry.bookings,
-    days: [DAY],
-    pools: [POOL],
-    today: DAY,
+    days: [entry.observedDay],
+    pools: [SUPPLY_POOL],
+    today: entry.today,
   });
   const day = requireValue(forecast.days[0], "Missing forecast day");
   const itemById = byId(entry.items);
+  const bookingById = new Map(
+    entry.bookings.map((row) => [row.listingAttendeeId, row]),
+  );
   const requirementsFor = bookingRequirementsOf(catalogLinks, itemById);
   const allocsByBooking = Map.groupBy(
     entry.allocations,
     (row) => row.listingAttendeeId,
   );
   const dayBookings = entry.bookings.filter((row) =>
-    windowCoversDay(row.window, DAY),
+    windowCoversDay(row.window, entry.observedDay),
   );
   const tabTotals = dayBookings.reduce(
     (acc, row) => {
@@ -304,20 +144,36 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
 
   const dayResources = day.resources;
   const physicalUsable = sumOf((item: ForecastItem) =>
-    item.poolId === POOL.id && isStockItemUsable(item) ? item.quantity : 0,
+    item.poolId === SUPPLY_POOL.id && isStockItemUsable(item)
+      ? item.quantity
+      : 0,
   )(entry.items);
+  const extraCustodyHeld = sumOf((row: ForecastAllocation) => {
+    if (row.status !== "checked_out") return 0;
+    const item = requiredMapValue(itemById, row.stockItemId);
+    if (item.poolId !== SUPPLY_POOL.id || !isStockItemUsable(item)) return 0;
+    const booking = requiredMapValue(bookingById, row.listingAttendeeId);
+    return extraCustodyCoversDay(booking.window, entry.today, entry.observedDay)
+      ? row.quantity
+      : 0;
+  })(entry.allocations);
   const itemSupply = sumOf((res: (typeof dayResources)[number]) =>
-    res.kind === "item" && requiredMapValue(itemById, res.id).poolId === POOL.id
+    res.kind === "item" &&
+    requiredMapValue(itemById, res.id).poolId === SUPPLY_POOL.id
       ? res.usableSupply
       : 0,
   )(dayResources);
   const poolRow = dayResources.find(
-    (res) => res.kind === "pool" && res.id === POOL.id,
+    (res) => res.kind === "pool" && res.id === SUPPLY_POOL.id,
   );
   const targetRow = dayResources.find(
     (res) => res.kind === entry.targetKind && res.id === entry.targetId,
   );
-  const intervals = activeIntervalsByItem(entry);
+  const intervals = activeIntervalsByItem(entry.allocations, bookingById);
+  const observedWindow = {
+    endDay: addDays(entry.observedDay, 1),
+    startDay: entry.observedDay,
+  };
   const candidateItems =
     entry.targetKind === "pool"
       ? entry.items.filter((item) => item.poolId === entry.targetId)
@@ -330,7 +186,8 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
       manualHold: manualReservationOf(item, existingActive),
       requestedQuantity: 1,
       targetStatus: "reserved",
-      targetWindow: DAY_WINDOW,
+      targetWindow: observedWindow,
+      today: entry.today,
     }).ok;
   });
 
@@ -348,13 +205,13 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
   );
   const cap = requiredMapValue(
     locationCapacities(
-      [LOCATION],
+      [SUPPLY_LOCATION],
       [
         {
           ...bulkRow,
           heightMm: null,
           lengthMm: null,
-          locationId: LOCATION.id,
+          locationId: SUPPLY_LOCATION.id,
           weightG: BULK_UNIT_WEIGHT_G,
           widthMm: null,
         },
@@ -362,7 +219,7 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
       [],
       checkedOutByItem,
     ),
-    LOCATION.id,
+    SUPPLY_LOCATION.id,
   );
 
   const targetMetrics =
@@ -382,6 +239,7 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
     checkEngine: entry.checkEngine,
     dayAlertCount: day.alerts.length,
     engineCanAssign,
+    extraCustodyHeld,
     forecastAllocated: sumOf(
       (res: (typeof dayResources)[number]) => res.allocated,
     )(dayResources),
@@ -407,8 +265,9 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
   };
 };
 
-/** Production facts for all eight scenarios, in scenario order. */
-const SUPPLY_FACTS: readonly SupplyFact[] = SCENARIOS.map(observeScenario);
+/** Production facts for all twelve scenarios, in scenario order. */
+const SUPPLY_FACTS: readonly SupplyFact[] =
+  SUPPLY_SCENARIOS.map(observeScenario);
 
 const moduleFor = tlaFactModuleFor(
   "StockSupplyConservationData",
@@ -419,7 +278,7 @@ const moduleFor = tlaFactModuleFor(
 
 const supplyControl = (name: string, patch: Partial<SupplyFact>) =>
   modelDataFor(() => {
-    const index = SCENARIOS.findIndex((entry) => entry.name === name);
+    const index = SUPPLY_SCENARIOS.findIndex((entry) => entry.name === name);
     const target = requireValue(
       SUPPLY_FACTS[index],
       `Missing scenario ${name}`,
@@ -451,4 +310,11 @@ export const undatedAlertDroppedData = supplyControl(
 /** Control 4 (P2.1): Attendee Stock tab omits required kit accessory demand. */
 export const tabForecastMismatchData = supplyControl("kit_accessory_parity", {
   tabRequired: 1,
+});
+
+/** Control 5 (Slice B): forecast ignores an early loan on the intervening day. */
+export const ignoreEarlyLoanData = supplyControl("early_loan_blocks_friday", {
+  poolSupply: 1,
+  shortage: 0,
+  targetSupply: 1,
 });

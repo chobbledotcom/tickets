@@ -6,6 +6,7 @@
 import { queryOnePrimary } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import {
+  type TransitionAllocationsError,
   type TransitionAllocationsInput,
   transitionStockAllocations,
 } from "#db/stock/allocation-transitions.ts";
@@ -19,15 +20,14 @@ import { formGuardAt } from "#routes/route-gates.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
+  formatAllocateError,
   formatAllocationWarnings,
-  stockAllocationRefusals,
 } from "#shared/records/stock-allocations.ts";
 import { stockItemListingRefusals } from "#shared/records/stock-items.ts";
 import { stockPoolListingRefusals } from "#shared/records/stock-pools.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageRefusalResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
-import type { StockAllocationFailure } from "#shared/stock/allocations.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 
 /** Wrap a boolean primary existence probe as an `EntityLoader<number>` so POST
@@ -202,12 +202,13 @@ export const parentListingLinkHandlers = <Failure extends string>(
 export const applyAllocationTransitionRedirect = async (
   command: TransitionAllocationsInput,
   returnTo: string,
-  errorMessage: (code: StockAllocationFailure) => string = (code) =>
-    stockAllocationRefusals.message(code),
+  errorMessage: (
+    error: TransitionAllocationsError,
+  ) => string = formatAllocateError,
 ): Promise<Response> => {
   const moved = await transitionStockAllocations(command);
   if (!moved.ok) {
-    return errorRedirect(returnTo, errorMessage(moved.error.code));
+    return errorRedirect(returnTo, errorMessage(moved.error));
   }
   const warning = formatAllocationWarnings(moved.value.warnings);
   const base = t(`stock.allocation.success.${command.event}`);
