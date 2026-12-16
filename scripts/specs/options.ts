@@ -1,4 +1,4 @@
-import { requireFlagValues } from "#scripts/flag-values.ts";
+import { validateFlagValue } from "#scripts/flag-values.ts";
 import { unfold } from "#scripts/fp.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
@@ -30,13 +30,6 @@ export const shouldCheckUnusedSteps = (selection: SpecSelection): boolean =>
 
 const TAGS_ERROR = "--tags needs a tag expression";
 
-const tagExpression = (value: string | undefined): string => {
-  if (!value || value.startsWith("--")) {
-    throw new Error(TAGS_ERROR);
-  }
-  return value;
-};
-
 const DIRECT_OPTIONS_WITH_VALUES = new Set([
   "--cert",
   "--conditions",
@@ -63,54 +56,84 @@ const directArgumentCount = (args: string[], index: number): number => {
   return value !== undefined && !value.startsWith("--") ? 2 : 1;
 };
 
-export const parseSpecArgs = (args: string[]): SpecCliOptions => {
-  const { rest, values } = requireFlagValues(args, "--tags", TAGS_ERROR);
-  const unknown = rest.find((value) => value.startsWith("--"));
-  if (unknown) throw new Error(`Unknown specs option ${unknown}`);
-  // Every occurrence is checked, and like repeated flags anywhere, the last wins.
-  const tags = values.at(-1);
-  return { paths: rest, ...(tags === undefined ? {} : { tags }) };
+type TaggedPiece<Kind extends string> = {
+  kind: Kind | "tags";
+  values: string[];
 };
 
-type TargetPiece =
-  | { kind: "spec"; values: string[] }
-  | { kind: "tags"; values: string[] }
-  | { kind: "test"; values: string[] };
-
-const readTargetPiece = (
+/** Scan args left-to-right, validating every `--tags` option where it appears. */
+const scanTaggedArgs = <Kind extends string>(
   args: string[],
-  index: number,
-): { next: number; value: TargetPiece } => {
-  const arg = args[index]!;
-  if (arg === "--tags") {
-    return {
-      next: index + 2,
-      value: { kind: "tags", values: [tagExpression(args[index + 1])] },
-    };
-  }
-  const directCount = directArgumentCount(args, index);
-  if (directCount > 0) {
-    return {
-      next: index + directCount,
-      value: { kind: "test", values: args.slice(index, index + directCount) },
-    };
-  }
-  if (isFeaturePath(arg) || isSpecPath(arg)) {
-    return { next: index + 1, value: { kind: "spec", values: [arg] } };
-  }
-  return { next: index + 1, value: { kind: "test", values: [arg] } };
+  readOther: (
+    args: string[],
+    index: number,
+    arg: string,
+  ) => { next: number; value: TaggedPiece<Kind> },
+): {
+  tagFields: { tags?: string };
+  valuesOf: (kind: Kind) => string[];
+} => {
+  const pieces = unfold<number, TaggedPiece<Kind>>(0, (index) => {
+    const arg = args[index];
+    if (arg === undefined) return null;
+    if (arg === "--tags") {
+      return {
+        next: index + 2,
+        value: {
+          kind: "tags",
+          values: [validateFlagValue(args[index + 1], TAGS_ERROR)],
+        },
+      };
+    }
+    return readOther(args, index, arg);
+  });
+  const valuesOf = (kind: Kind | "tags"): string[] =>
+    pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
+  // Like repeated flags anywhere, the last --tags value wins.
+  const tags = valuesOf("tags").at(-1);
+  return {
+    tagFields: tags === undefined ? {} : { tags },
+    valuesOf: (kind) => valuesOf(kind),
+  };
+};
+
+export const parseSpecArgs = (args: string[]): SpecCliOptions => {
+  const { tagFields, valuesOf } = scanTaggedArgs<"path">(
+    args,
+    (_all, index, arg) => {
+      if (arg.startsWith("--")) throw new Error(`Unknown specs option ${arg}`);
+      return { next: index + 1, value: { kind: "path", values: [arg] } };
+    },
+  );
+  return { ...tagFields, paths: valuesOf("path") };
 };
 
 export const focusedTargets = (args: string[]): FocusedTargets => {
-  const pieces = unfold(0, (index) =>
-    index >= args.length ? null : readTargetPiece(args, index),
+  const { tagFields, valuesOf } = scanTaggedArgs<"spec" | "test">(
+    args,
+    (all, index, arg) => {
+      const directCount = directArgumentCount(all, index);
+      if (directCount > 0) {
+        return {
+          next: index + directCount,
+          value: {
+            kind: "test",
+            values: all.slice(index, index + directCount),
+          },
+        };
+      }
+      return {
+        next: index + 1,
+        value: {
+          kind: isFeaturePath(arg) || isSpecPath(arg) ? "spec" : "test",
+          values: [arg],
+        },
+      };
+    },
   );
-  const valuesOf = (kind: TargetPiece["kind"]): string[] =>
-    pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
-  const tags = valuesOf("tags").at(-1);
   return {
+    ...tagFields,
     specPaths: valuesOf("spec"),
     testArgs: valuesOf("test"),
-    ...(tags === undefined ? {} : { tags }),
   };
 };

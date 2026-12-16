@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { getHolidayForm } from "#templates/fields/admin.ts";
-import { getGroupCreateForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import {
   validateBookableDays,
   validateDate,
@@ -12,9 +12,9 @@ import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 
 describe("group create form", () => {
   it("rejects terms_and_conditions exceeding MAX_TEXTAREA_LENGTH", () => {
-    const termsField = getGroupCreateForm().fields.find(
-      (f) => f.name === "termsAndConditions",
-    )!;
+    const termsField = groupForms
+      .create()
+      .fields.find((f) => f.name === "termsAndConditions")!;
     assertStringIncludes(
       termsField.validate?.("x".repeat(MAX_TEXTAREA_LENGTH + 1)) ?? "",
       `${MAX_TEXTAREA_LENGTH} characters or fewer`,
@@ -22,9 +22,9 @@ describe("group create form", () => {
   });
 
   it("accepts terms_and_conditions within MAX_TEXTAREA_LENGTH", () => {
-    const termsField = getGroupCreateForm().fields.find(
-      (f) => f.name === "termsAndConditions",
-    )!;
+    const termsField = groupForms
+      .create()
+      .fields.find((f) => f.name === "termsAndConditions")!;
     expect(termsField.validate?.("x".repeat(MAX_TEXTAREA_LENGTH))).toBeNull();
   });
 });

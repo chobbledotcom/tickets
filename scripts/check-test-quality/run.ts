@@ -8,6 +8,7 @@
 import { unique } from "#fp";
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
+import { mapFileIo, mapSubprocessIo } from "#scripts/fp.ts";
 import {
   gitStdoutOrThrow,
   type MergeBaseListReader,
@@ -59,17 +60,15 @@ const auditChangedFiles = async (
   readHead: (path: string) => Promise<string>,
 ): Promise<{ base: TestQualityFinding[]; head: TestQualityFinding[] }> => {
   const head = (
-    await Promise.all(
-      changed.map(async (path) => auditTestContent(path, await readHead(path))),
-    )
+    await mapFileIo(async (path: string) =>
+      auditTestContent(path, await readHead(path)),
+    )(changed)
   ).flat();
   const base = (
-    await Promise.all(
-      changed.map(async (path) => {
-        const content = await fileAtRevision(run, mergeBase, path);
-        return content === undefined ? [] : auditTestContent(path, content);
-      }),
-    )
+    await mapSubprocessIo(async (path: string) => {
+      const content = await fileAtRevision(run, mergeBase, path);
+      return content === undefined ? [] : auditTestContent(path, content);
+    })(changed)
   ).flat();
   return { base, head };
 };

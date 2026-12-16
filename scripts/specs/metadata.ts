@@ -25,6 +25,7 @@ export interface ParsedTag {
 }
 
 export interface ValidationState {
+  claimId: (id: string) => boolean;
   registry: SpecRegistry;
   uri: string;
 }
@@ -105,6 +106,9 @@ export const validateId = (
 ): void => {
   if (!ID_PATTERN.test(id)) {
     invalidSpec(state.uri, line, `Invalid ${kind} id ${id}`);
+  }
+  if (!state.claimId(id)) {
+    invalidSpec(state.uri, line, `Duplicate @${kind}:${id}`);
   }
 };
 

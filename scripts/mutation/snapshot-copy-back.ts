@@ -113,8 +113,13 @@ export const writeCheckedFiles = async <Entry extends CopyBackFile>(
         await assertUnchanged(root, entry);
         if (after === entry.before) return { done: false, next: written };
         await writeWholeOrNotAtAll(join(root, entry.file), after);
-        onWrite?.(entry.file);
-        return { done: false, next: [...written, { ...entry, after }] };
+        const nextWritten = [...written, { ...entry, after }];
+        try {
+          onWrite?.(entry.file);
+          return { done: false, next: nextWritten };
+        } catch (error) {
+          return { done: true, value: writeFailed(error, nextWritten) };
+        }
       } catch (error) {
         return { done: true, value: writeFailed(error, written) };
       }

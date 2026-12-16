@@ -3,14 +3,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();
 
 describe("group fields", () => {
   it("the create form has every field in order, with no slug", () => {
-    const form = getGroupCreateForm();
+    const form = groupForms.create();
     expect(form.fields.map((f) => f.name)).toEqual([
       "name",
       "description",
@@ -25,7 +25,7 @@ describe("group fields", () => {
   });
 
   it("the edit form is the create form with the slug in second place", () => {
-    const form = getGroupForm();
+    const form = groupForms.edit();
     expect(form.fields.map((f) => f.name)).toEqual([
       "name",
       "slug",
@@ -41,7 +41,7 @@ describe("group fields", () => {
   });
 
   it("the name is required text and max attendees is a number box", () => {
-    const form = getGroupCreateForm();
+    const form = groupForms.create();
     expect(form.fields[0]).toMatchObject({
       name: "name",
       required: true,
@@ -56,7 +56,7 @@ describe("group fields", () => {
   });
 
   it("refuses a blank max attendees box instead of reading it as 0", () => {
-    const form = getGroupCreateForm();
+    const form = groupForms.create();
     const blank = new FormParams({
       description: "",
       maxAttendees: "",
@@ -75,7 +75,7 @@ describe("group fields", () => {
   });
 
   it("the package checkboxes each offer exactly one tick worth 1", () => {
-    const form = getGroupCreateForm();
+    const form = groupForms.create();
     const isPackage = form.fields.find((f) => f.name === "isPackage");
     const hideListings = form.fields.find(
       (f) => f.name === "hidePackageListings",
@@ -97,7 +97,7 @@ describe("group fields", () => {
   });
 
   it("terms are a markdown textarea that rejects only over-long text", () => {
-    const form = getGroupCreateForm();
+    const form = groupForms.create();
     const terms = form.fields.find((f) => f.name === "termsAndConditions");
     expect(terms).toMatchObject({
       markdown: true,

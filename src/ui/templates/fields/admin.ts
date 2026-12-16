@@ -17,7 +17,6 @@ import {
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
-import { checkboxField } from "#templates/fields/checkbox-field.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import {
@@ -148,11 +147,13 @@ const getBuiltSiteFields = (visitUrl?: string) =>
       ],
     }),
     /* jscpd:ignore-end */
-    checkboxField("assignable", {
+    {
       hint: t("fields.built_site.assignable_hint"),
       label: t("fields.built_site.assignable"),
-      optionLabel: t("fields.built_site.assignable_label"),
-    }),
+      name: "assignable",
+      options: [{ label: t("fields.built_site.assignable_label"), value: "1" }],
+      type: "checkbox-group",
+    },
     {
       hint: t("fields.built_site.updates_hint"),
       label: t("fields.built_site.updates"),
@@ -395,6 +396,4 @@ const getInviteUserFields = () =>
 
 export const getInviteUserForm = defineFieldsForm(getInviteUserFields);
 
-export type InviteUserFormValues = FormValues<
-  ReturnType<typeof getInviteUserForm>
->;
+export type InviteUserFormValues = FormValues<typeof getInviteUserForm>;

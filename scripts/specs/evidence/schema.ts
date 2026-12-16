@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { firstDuplicateBy } from "#scripts/fp.ts";
+import { claimUnique } from "#scripts/fp.ts";
 import { SCREENSHOT_PROFILE_NAMES } from "#scripts/screenshots/profile.ts";
 import {
   type SpecCatalog,
@@ -200,18 +200,15 @@ export const parseEvidenceDeclarations = (
   catalog: SpecCatalog,
 ): EvidenceCaptureDeclaration[] => {
   const declarations = v.parse(EvidenceCaptureDeclarationsSchema, input);
-  const duplicate = firstDuplicateBy(
-    (declaration: EvidenceCaptureDeclaration) => declaration.id,
-  )(declarations);
-  if (duplicate) {
-    throw new Error(`Duplicate evidence capture id ${duplicate}`);
-  }
+  const claimId = claimUnique<string>();
   const caseIds = catalogCaseIds(catalog);
-  const unknown = declarations.find(
-    (declaration) => !caseIds.has(declaration.caseId),
-  );
-  if (unknown) {
-    throw new Error(`Unknown @case:${unknown.caseId} in evidence`);
+  for (const declaration of declarations) {
+    if (!claimId(declaration.id)) {
+      throw new Error(`Duplicate evidence capture id ${declaration.id}`);
+    }
+    if (!caseIds.has(declaration.caseId)) {
+      throw new Error(`Unknown @case:${declaration.caseId} in evidence`);
+    }
   }
   return declarations;
 };

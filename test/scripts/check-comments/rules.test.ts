@@ -177,6 +177,19 @@ describe("comment-width rule", () => {
       [],
     );
   });
+
+  it("measures the indented opening line before picking the widest line", () => {
+    // Line 0 is 98 raw chars at column 4 (102 columns). Line 1 is 99 raw chars.
+    const opener = `/* ${"a".repeat(95)}`;
+    const continuation = `     * ${"b".repeat(89)} */`;
+    expect(opener).toHaveLength(98);
+    expect(continuation).toHaveLength(99);
+    const source = `    ${opener}\n${continuation}\n`;
+    const issue = onlyIssue(source, { maxColumns: 100, maxLines: 10 });
+    expect(issue.rule).toBe("comment-width");
+    expect(issue.line).toBe(1);
+    expect(issue.problem).toBe("comment line is 102 columns (limit 100)");
+  });
 });
 
 describe("findCommentIssues", () => {

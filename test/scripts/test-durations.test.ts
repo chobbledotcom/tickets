@@ -154,6 +154,18 @@ describe("parseJunitDurations", () => {
     expect(parsed[0]?.name).toBe(`a & b > c < d "e" 'f'`);
   });
 
+  it("keeps unknown XML entities matching Object.prototype keys verbatim", () => {
+    const parsed = parseCases(
+      testcase({
+        classname: "t.ts",
+        line: "1",
+        name: "keeps &constructor; and &toString; verbatim",
+        time: "0.0",
+      }),
+    );
+    expect(parsed[0]?.name).toBe("keeps &constructor; and &toString; verbatim");
+  });
+
   it("treats internal classnames (ext:/http/node:) as no user file", () => {
     const parsed = parseCases(
       testcase({

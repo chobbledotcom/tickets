@@ -11,7 +11,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { lazyRef, once } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
-import { makeScratchDir } from "#scripts/scratch.ts";
+import { withCleanup, withTempDirectory } from "#scripts/cleanup.ts";
 import { resetAllCaches } from "#shared/cache-registry.ts";
 import type {
   StripePaidInvoice,
@@ -62,30 +62,35 @@ export const withSubscriptionDb = <Result>(
     await modelDbTail().catch(() => undefined);
     maybeReclaimLeakedFds();
     await ensureMessageGroups(MESSAGE_GROUPS);
-    const directory = await makeScratchDir("subscription-model-");
-    const path = join(directory, "model.db");
-    const image = schemaImageOrNull();
-    if (image !== null) await Deno.writeFile(path, image);
-    // The model client is explicit. Do not publish its URL through Deno.env:
-    // test workers share the process environment, and a parallel suite would
-    // connect to this file and contend for its write lock.
-    const client = await createTestDbClient(path);
-    setEncryptionKeyForTest(MODEL_KEY);
-    setDb(client);
-    resetAllCaches();
-    try {
-      if (image === null) {
-        await rebuildWipedSchema();
-        setSchemaImage(await Deno.readFile(path));
-      }
-      return await work();
-    } finally {
-      resetAllCaches();
-      setDb(null);
-      setEncryptionKeyForTest(null);
-      client.close();
-      await Deno.remove(directory, { recursive: true });
-    }
+    return await withTempDirectory(
+      { prefix: "tickets-subscription-model-" },
+      async (directory) => {
+        const path = join(directory, "model.db");
+        const image = schemaImageOrNull();
+        if (image !== null) await Deno.writeFile(path, image);
+        // The model client is explicit. Do not publish its URL through Deno.env:
+        // test workers share the process environment, and a parallel suite would
+        // connect to this file and contend for its write lock.
+        const client = await createTestDbClient(path);
+        setEncryptionKeyForTest(MODEL_KEY);
+        setDb(client);
+        resetAllCaches();
+        return await withCleanup(async () => {
+          if (image === null) {
+            await rebuildWipedSchema();
+            setSchemaImage(await Deno.readFile(path));
+          }
+          return await work();
+        }, [
+          () => {
+            resetAllCaches();
+            setDb(null);
+            setEncryptionKeyForTest(null);
+            client.close();
+          },
+        ]);
+      },
+    );
   })();
   setModelDbTail(queued);
   return queued;

@@ -44,16 +44,19 @@ export const denoExitDetail = async (
   }).spawn();
   const kill = (): void => killGroup(child.pid);
   signal?.addEventListener("abort", kill, { once: true });
-  if (signal?.aborted === true) kill();
-  const stdout = text(child.stdout);
-  const stderr = text(child.stderr);
-  const status = await child.status;
-  signal?.removeEventListener("abort", kill);
-  if (signal !== undefined) killGroup(child.pid);
-  return {
-    code: status.code,
-    output: (await stdout) + (await stderr),
-  };
+  try {
+    if (signal?.aborted === true) kill();
+    const statusPromise =
+      signal === undefined ? child.status : child.status.finally(kill);
+    const [status, out, err] = await Promise.all([
+      statusPromise,
+      text(child.stdout),
+      text(child.stderr),
+    ]);
+    return { code: status.code, output: out + err };
+  } finally {
+    signal?.removeEventListener("abort", kill);
+  }
 };
 
 /** Run `deno <args>` to completion and return its exit code. */

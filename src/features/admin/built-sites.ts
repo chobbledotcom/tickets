@@ -49,7 +49,7 @@ import { answerTab, refuseTab } from "./built-site-tab.ts";
  * resets the channel. On create, the table layer applies DEFAULT_UPDATE_TIER
  * for the absent key.
  */
-type BuiltSiteFormValues = FormValues<ReturnType<typeof getBuiltSiteForm>>;
+type BuiltSiteFormValues = FormValues<typeof getBuiltSiteForm>;
 
 const extractBuiltSiteInput = (
   values: BuiltSiteFormValues,

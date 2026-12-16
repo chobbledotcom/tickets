@@ -1,15 +1,18 @@
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { sumOf } from "#fp";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
-import { captureOutput, removeTree } from "#scripts/process.ts";
-import { makeScratchDir } from "#scripts/scratch.ts";
+import { readTextFileOrNull } from "#scripts/not-found.ts";
+import { captureOutput } from "#scripts/process.ts";
+import { makeScratchDir, withScratchDir } from "#scripts/scratch.ts";
 import { collectTlaSources } from "#scripts/tla/files.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
 import { jscpdEnv } from "./jscpd/scans.ts";
 import {
+  jscpdFailureError,
   type PreparedSource,
-  prepareSource,
+  parseJscpdReportJson,
+  prepareSourceFiles,
   translateReport,
 } from "./tla-cpd/prepare.ts";
 
@@ -24,23 +27,11 @@ export const checkTla = async (
 ): Promise<number> => {
   const out = options.output ?? consoleOutput;
   const files = await collectTlaSources(inputs);
-  const work = await makeScratchDir("tla-cpd-");
-  try {
+  return await withScratchDir("tla-cpd-", async (work) => {
     const preparedDirectory = resolve(work, "tokens");
     const outputDirectory = resolve(work, "report");
     await Deno.mkdir(preparedDirectory);
-    const preparedEntries = await Promise.all(
-      files.map(async (file, index): Promise<[string, PreparedSource]> => {
-        const prepared = prepareSource(
-          relative(Deno.cwd(), file),
-          await Deno.readTextFile(file),
-        );
-        const path = join(preparedDirectory, `${index}.txt`);
-        await Deno.writeTextFile(path, prepared.encoded);
-        return [path, prepared];
-      }),
-    );
-    const sources = new Map(preparedEntries);
+    const sources = await prepareSourceFiles(files, preparedDirectory);
     const tokenCount = sumOf(
       (prepared: PreparedSource) => prepared.tokens.length,
     )(sources.values());
@@ -73,7 +64,7 @@ export const checkTla = async (
     );
     const reportPath = join(outputDirectory, "jscpd-report.json");
     const report = translateReport(
-      JSON.parse(await Deno.readTextFile(reportPath)),
+      parseJscpdReportJson(await readTextFileOrNull(reportPath), result),
       sources,
     );
     const publishedPath = join(
@@ -96,18 +87,12 @@ export const checkTla = async (
       );
       return 1;
     }
-    if (!result.success) {
-      throw new Error(
-        `jscpd failed (${result.code}): ${result.stderr}${result.stdout}`,
-      );
-    }
+    if (!result.success) throw jscpdFailureError(result);
     out.log(
       `TLA CPD: ${files.length} sources, ${tokenCount} tokens, no clones`,
     );
     return 0;
-  } finally {
-    await removeTree(work);
-  }
+  });
 };
 
 if (import.meta.main) {

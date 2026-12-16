@@ -30,6 +30,15 @@ export const splitFlagValues = (
   };
 };
 
+/** Require a flag value to be present and not another `--` option. */
+export const validateFlagValue = (
+  value: string | undefined,
+  message: string,
+): string => {
+  if (!value || value.startsWith("--")) throw new Error(message);
+  return value;
+};
+
 /** Split argv on `flag`, requiring every occurrence to carry a non-flag value. */
 export const requireFlagValues = (
   args: string[],
@@ -39,9 +48,6 @@ export const requireFlagValues = (
   const { rest, values } = splitFlagValues(args, flag);
   return {
     rest,
-    values: values.map((value) => {
-      if (!value || value.startsWith("--")) throw new Error(message);
-      return value;
-    }),
+    values: values.map((value) => validateFlagValue(value, message)),
   };
 };

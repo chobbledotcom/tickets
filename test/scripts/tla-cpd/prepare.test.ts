@@ -1,9 +1,14 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { join } from "node:path";
+import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { stub } from "@std/testing/mock";
 import {
+  parseJscpdReportJson,
   prepareSource,
+  prepareSourceFiles,
   sourceRange,
   translateReport,
 } from "#scripts/tla-cpd/prepare.ts";
+import { withTempDir } from "#test-utils/files.ts";
 
 const generatedRange = (start: number, end: number, endColumn: number) => ({
   endLoc: { column: endColumn, line: end, position: 0 },
@@ -122,4 +127,87 @@ Deno.test("Malformed TLA diagnostics name the source and location", () => {
     Error,
     "verification/broken.tla:1:1",
   );
+});
+
+Deno.test("prepareSourceFiles writes encoded tokens for each source in order", async () => {
+  await withTempDir(
+    async (dir) => {
+      const first = join(dir, "a.tla");
+      const second = join(dir, "b.tla");
+      const preparedDir = join(dir, "tokens");
+      await Deno.mkdir(preparedDir);
+      await Deno.writeTextFile(first, "a = b");
+      await Deno.writeTextFile(second, "c = d");
+
+      const sources = await prepareSourceFiles([first, second], preparedDir);
+      const firstPath = join(preparedDir, "0.txt");
+      const secondPath = join(preparedDir, "1.txt");
+
+      assertEquals([...sources.keys()], [firstPath, secondPath]);
+      assertEquals(
+        await Deno.readTextFile(firstPath),
+        sources.get(firstPath)?.encoded,
+      );
+      assertEquals(
+        await Deno.readTextFile(secondPath),
+        sources.get(secondPath)?.encoded,
+      );
+    },
+    { prefix: "tla-cpd-prepare-" },
+  );
+});
+
+Deno.test("prepareSourceFiles stops at the first invalid file without concurrent writes", async () => {
+  using read = stub(Deno, "readTextFile", async (path) => {
+    if (String(path) === "first.tla") return '"unfinished';
+    await Promise.resolve();
+    return "a = b";
+  });
+  using write = stub(Deno, "writeTextFile", () => Promise.resolve());
+
+  await assertRejects(
+    () => prepareSourceFiles(["first.tla", "second.tla"], "/tmp/prepared"),
+    Error,
+    "first.tla:1:1",
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assertEquals(
+    read.calls.map(({ args }) => String(args[0])),
+    ["first.tla"],
+  );
+  assertEquals(write.calls, []);
+});
+
+Deno.test("parseJscpdReportJson prefers jscpd failure output when report is missing or invalid", () => {
+  const failed = {
+    code: 2,
+    stderr: "fatal crash\n",
+    stdout: "details",
+    success: false,
+  };
+  const succeeded = { code: 0, stderr: "", stdout: "", success: true };
+
+  assertThrows(
+    () => parseJscpdReportJson(null, failed),
+    Error,
+    "jscpd failed (2): fatal crash\ndetails",
+  );
+  assertThrows(
+    () => parseJscpdReportJson("{truncated", failed),
+    Error,
+    "jscpd failed (2): fatal crash\ndetails",
+  );
+  assertThrows(
+    () => parseJscpdReportJson(null, succeeded),
+    Error,
+    "jscpd did not write jscpd-report.json",
+  );
+  assertThrows(
+    () => parseJscpdReportJson("{truncated", succeeded),
+    SyntaxError,
+  );
+  assertEquals(parseJscpdReportJson('{"duplicates":[]}', succeeded), {
+    duplicates: [],
+  });
 });

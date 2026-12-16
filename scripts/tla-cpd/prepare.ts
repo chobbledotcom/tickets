@@ -1,5 +1,8 @@
+import { join, relative } from "node:path";
 import * as v from "valibot";
-import { range } from "#fp";
+import { mapSequential, range } from "#fp";
+import type { CapturedOutput } from "#scripts/process.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
@@ -66,6 +69,26 @@ const encodeToken = (token: TlaToken): string =>
 export const prepareSource = (name: string, source: string): PreparedSource => {
   const tokens = tokenizeTla(source, name);
   return { encoded: tokens.map(encodeToken).join("\n"), name, source, tokens };
+};
+
+export const prepareSourceFiles = async (
+  files: readonly string[],
+  preparedDirectory: string,
+): Promise<Map<string, PreparedSource>> => {
+  const entries = await mapSequential(
+    async ([index, file]: readonly [number, string]): Promise<
+      [string, PreparedSource]
+    > => {
+      const prepared = prepareSource(
+        relative(Deno.cwd(), file),
+        await Deno.readTextFile(file),
+      );
+      const path = join(preparedDirectory, `${index}.txt`);
+      await Deno.writeTextFile(path, prepared.encoded);
+      return [path, prepared];
+    },
+  )([...files.entries()]);
+  return new Map(entries);
 };
 
 export const sourceRange = (
@@ -135,4 +158,19 @@ export const translateReport = (
     };
   });
   return { ...report, duplicates };
+};
+
+export const jscpdFailureError = (result: CapturedOutput): Error =>
+  new Error(`jscpd failed (${result.code}): ${result.stderr}${result.stdout}`);
+
+/** Parse raw jscpd JSON output, preferring jscpd's own error on failed runs. */
+export const parseJscpdReportJson = (
+  rawReport: string | null,
+  result: CapturedOutput,
+): unknown => {
+  const parsed = rawReport === null ? null : parseJsonResult(rawReport);
+  if (parsed?.ok) return parsed.value;
+  if (!result.success) throw jscpdFailureError(result);
+  if (parsed === null) throw new Error("jscpd did not write jscpd-report.json");
+  throw parsed.error;
 };

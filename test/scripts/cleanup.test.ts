@@ -7,7 +7,10 @@ import {
   removeIfPresent,
   runCleanups,
   withCleanup,
+  withTempDirectory,
 } from "#scripts/cleanup.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
+import { pathExists } from "#scripts/not-found.ts";
 
 const failingCleanup =
   (calls: string[], name: string, error: unknown) => () => {
@@ -148,6 +151,78 @@ describe("script cleanup", () => {
     await removeIfPresent("generated.js");
 
     expect(paths).toEqual(["generated.js"]);
+  });
+
+  it("starts the task synchronously before awaiting cleanup", async () => {
+    const { items: events, result } = await collectItemsAsync<string, string>(
+      (emit) => {
+        const pending = withCleanup(() => {
+          emit("task started");
+          return Promise.resolve("done");
+        }, [
+          () => {
+            emit("cleaned");
+          },
+        ]);
+        emit("after call");
+        return pending;
+      },
+    );
+
+    expect(result).toBe("done");
+    expect(events).toEqual(["task started", "after call", "cleaned"]);
+  });
+
+  it("runs cleanups when the task throws synchronously", async () => {
+    const syncError = new Error("sync boom");
+    const { items: events, result: error } = await collectItemsAsync<
+      string,
+      unknown
+    >((emit) =>
+      withCleanup((): Promise<never> => {
+        emit("task threw");
+        throw syncError;
+      }, [
+        () => {
+          emit("cleaned");
+        },
+      ]).catch((thrown: unknown) => thrown),
+    );
+
+    expect(error).toBe(syncError);
+    expect(events).toEqual(["task threw", "cleaned"]);
+  });
+
+  it("creates and cleans up a temporary directory even when body removes it", async () => {
+    const created = await withTempDirectory(
+      { prefix: "tickets-cleanup-test-" },
+      async (dir) => {
+        expect(await pathExists(dir)).toBe(true);
+        return dir;
+      },
+    );
+    expect(await pathExists(created)).toBe(false);
+
+    const removedByBody = await withTempDirectory(
+      { prefix: "tickets-cleanup-gone-" },
+      async (dir) => {
+        await Deno.remove(dir, { recursive: true });
+        return dir;
+      },
+    );
+    expect(await pathExists(removedByBody)).toBe(false);
+  });
+
+  it("removes the temporary directory even when body throws", async () => {
+    const seen: string[] = [];
+    await expect(
+      withTempDirectory({ prefix: "tickets-cleanup-throw-" }, async (dir) => {
+        seen.push(dir);
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(seen).toHaveLength(1);
+    expect(await pathExists(seen[0]!)).toBe(false);
   });
 });
 

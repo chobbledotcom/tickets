@@ -48,11 +48,68 @@ describe("defineFieldsForm", () => {
           },
         ] as const,
     );
-    type AgeValues = FormValues<ReturnType<typeof getAgeForm>>;
+    type AgeValues = FormValues<typeof getAgeForm>;
     const readAge = (values: AgeValues): number => values.age;
 
     const result = getAgeForm().validate(new FormParams({ age: "25" }));
     expect(result.valid).toBe(true);
     if (result.valid) expect(readAge(result.values)).toBe(25);
+  });
+
+  it("infers checkbox, secret, radio, and allowUnknown select values in FormValues", () => {
+    const getControlForm = defineFieldsForm(
+      () =>
+        [
+          { label: "Enabled", name: "enabled", type: "checkbox" },
+          {
+            label: "API key",
+            name: "apiKey",
+            secret: true,
+            type: "password",
+          },
+          {
+            label: "Theme",
+            name: "theme",
+            options: [
+              { label: "Light", value: "light" },
+              { label: "Dark", value: "dark" },
+            ],
+            required: true,
+            type: "radio",
+          },
+          {
+            allowUnknown: true,
+            label: "Group by",
+            name: "groupBy",
+            options: [{ label: "Listings", value: "listings" }],
+            type: "select",
+          },
+        ] as const,
+    );
+    type ControlValues = FormValues<typeof getControlForm>;
+    const summarise = (values: ControlValues) => ({
+      apiKeyAction: values.apiKey.action,
+      enabled: values.enabled,
+      groupBy: values.groupBy,
+      theme: values.theme,
+    });
+
+    const result = getControlForm().validate(
+      new FormParams({
+        apiKey: "secret-123",
+        enabled: "true",
+        groupBy: "other",
+        theme: "dark",
+      }),
+    );
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      expect(summarise(result.values)).toEqual({
+        apiKeyAction: "provided",
+        enabled: true,
+        groupBy: "other",
+        theme: "dark",
+      });
+    }
   });
 });

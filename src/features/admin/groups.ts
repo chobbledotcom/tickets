@@ -22,9 +22,10 @@ import {
   GROUP_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { FormValues } from "#shared/forms/definition.ts";
 import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
 import { groupRecord, soldHiddenPackageError } from "#shared/records/groups.ts";
-import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
@@ -32,12 +33,7 @@ import {
   adminGroupNewPage,
   groupPages,
 } from "#templates/admin/groups/pages.tsx";
-import {
-  type GroupCreateFormValues,
-  type GroupFormValues,
-  getGroupCreateForm,
-  getGroupForm,
-} from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { withEntityLoader } from "./entity-handlers.ts";
 import { groupPage } from "./group-page.ts";
@@ -48,13 +44,7 @@ import {
 } from "./package-member-rules.ts";
 import { bindNoteRoutes } from "./record-notes.ts";
 
-/** The group fields the group pages show. The create and edit pages show the
- *  same field boxes. */
-const shownGroupFields = (): ReadonlySet<string> =>
-  shownFieldKeys(GROUP_FIELDS, getGroupCreateForm().fields, []);
-
-const sharedGroupFields = (values: GroupCreateFormValues) =>
-  formFieldsInput(GROUP_FIELDS, values, shownGroupFields());
+const sharedGroupFields = formInput(GROUP_FIELDS);
 
 const categoryIdsFromForm = (
   form: FormParams,
@@ -78,7 +68,7 @@ const validateGroupForm = (form: FormParams): string | null => {
 };
 
 const extractGroupCreateInput = async (
-  values: GroupCreateFormValues,
+  values: FormValues<typeof groupForms.create>,
   form: FormParams,
 ): Promise<GroupInput> => {
   const { slug, slugIndex } = await generateUniqueGroupSlug();
@@ -93,7 +83,7 @@ const extractGroupCreateInput = async (
 /** The edit input carries the submitted slug and the package members read from
  * the raw form. The record's package write runs on it. */
 const extractGroupEditInput = async (
-  values: GroupFormValues,
+  values: FormValues<typeof groupForms.edit>,
   form: FormParams,
 ): Promise<GroupInput> => {
   const slug = normalizeSlug(values.slug);
@@ -109,8 +99,8 @@ const extractGroupEditInput = async (
 
 const pages = recordPages(groupRecord, {
   deleteGuard: (group) => soldHiddenPackageError(group.id),
-  editForm: getGroupForm(),
-  form: getGroupCreateForm(),
+  editForm: groupForms.edit(),
+  form: groupForms.create(),
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
   renderList: groupPages.listPage,

@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { CompactTapReporter } from "#scripts/compact-test-reporter.ts";
+import { collectItems } from "#scripts/fp.ts";
 import { hasReporterArg } from "#scripts/tap-estimate.ts";
 
 const consume = (reporter: CompactTapReporter, lines: string[]): void => {
@@ -290,4 +291,30 @@ Deno.test("compact TAP reporter caps dropped stdout lines to the trailing 50", (
   expect(summary.droppedLines.length).toBe(50);
   expect(summary.droppedLines[0]).toBe("noise 6");
   expect(summary.droppedLines[49]).toBe("noise 55");
+});
+
+Deno.test("compact TAP reporter does not double-print a flushed failure if stdout throws", () => {
+  const errLines = collectItems<string>((emitErr) => {
+    const reporter = new CompactTapReporter({
+      cwd: Deno.cwd(),
+      hideProgress: true,
+      stderr: (line) => emitErr(line),
+      stdout: () => {
+        throw new Error("stdout broken");
+      },
+    });
+
+    reporter.consumeLine("not ok 1 - first failed");
+    expect(() => reporter.consumeLine("ok 2 - next passed")).toThrow(
+      "stdout broken",
+    );
+
+    const summary = reporter.finish();
+    expect(summary.failed).toBe(1);
+    expect(summary.failures.map((item) => item.name)).toEqual(["first failed"]);
+  });
+
+  expect(errLines.filter((line) => line.startsWith("fail "))).toEqual([
+    "fail first failed",
+  ]);
 });

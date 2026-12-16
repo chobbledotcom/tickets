@@ -52,6 +52,28 @@ describe("check-copy runner", () => {
     ]);
   });
 
+  it("orders catalog entries with localeCompare rather than UTF-16 code units", () => {
+    Deno.writeTextFileSync(
+      `${dir.path}/B.json`,
+      JSON.stringify({ "k.1": "upper file" }),
+    );
+    Deno.writeTextFileSync(
+      `${dir.path}/a.json`,
+      JSON.stringify(
+        Object.fromEntries([
+          ["k.1", "dot key"],
+          ["k_1", "underscore key"],
+        ]),
+      ),
+    );
+
+    expect(readCatalog(dir.path)).toEqual([
+      { file: "a.json", key: "k_1", value: "underscore key" },
+      { file: "a.json", key: "k.1", value: "dot key" },
+      { file: "B.json", key: "k.1", value: "upper file" },
+    ]);
+  });
+
   it("returns 0 and logs success when the catalog is clean", () => {
     const { code, out, errors } = checkCatalog("ok.json", {
       "ok.msg": "View your ticket now.",

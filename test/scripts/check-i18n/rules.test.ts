@@ -82,6 +82,24 @@ describe("leftoverLiterals", () => {
     const commented = "// e.g. header: `No results`\nconst table = {};";
     expect(leftoverLiterals(commented, false)).toEqual([]);
   });
+
+  it("scans code after an inline block comment and ignores trailing or block comments", () => {
+    expect(
+      leftoverLiterals(
+        '/* note */ <input placeholder="Hardcoded text" />',
+        false,
+      ),
+    ).toEqual(['L1 placeholder="Hardcoded text"']);
+    expect(
+      leftoverLiterals('const x = 1; // placeholder="Enter name"', false),
+    ).toEqual([]);
+    expect(
+      leftoverLiterals(
+        '/*\nplaceholder="Enter name"\nheader: `No results`\n*/',
+        false,
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("isI18nScanTarget", () => {
@@ -181,5 +199,29 @@ describe("flashLiterals", () => {
     expect(flashLiterals(`redirect(url, "123", true);`)).toEqual([]);
     expect(flashLiterals(`redirect("/x");`)).toEqual([]);
     expect(flashLiterals(`redirect(url, "never closed, true);`)).toEqual([]);
+  });
+
+  it("ignores flash helper names inside string or template literals", () => {
+    const okExpression = `${String.fromCodePoint(36)}{ok(id)}`;
+    expect(flashLiterals('log("redirect()", "Something went wrong");')).toEqual(
+      [],
+    );
+    expect(
+      flashLiterals(`log(\`/items/${okExpression}\`, "Operation completed");`),
+    ).toEqual([]);
+    expect(
+      flashLiterals(
+        `redirect(\`/items/${okExpression}\`, "Saved successfully");`,
+      ),
+    ).toEqual(['L1 flash "Saved successfully"']);
+  });
+
+  it("ignores calls closed by a mismatched bracket or brace", () => {
+    expect(flashLiterals('if (x) { redirect("/a", "Bad message" }')).toEqual(
+      [],
+    );
+    expect(flashLiterals('const xs = [redirect("/a", "Bad message"];')).toEqual(
+      [],
+    );
   });
 });

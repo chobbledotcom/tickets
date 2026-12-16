@@ -14,6 +14,7 @@
 
 import { dirname, relative, resolve } from "@std/path";
 import { flatMap, groupToMap, sumOf } from "#fp";
+import { mapFileIo } from "#scripts/fp.ts";
 import { projectRoot } from "./project-root.ts";
 import { collectSourceFiles } from "./walk-files.ts";
 
@@ -192,24 +193,22 @@ const resolveSrcTarget = (resolved: string): string =>
   ) ?? resolved;
 
 const importRecords = (
-  await Promise.all(
-    allFiles.map(async (file) =>
-      (
-        await extractImports(file)
-      ).flatMap(({ specifier, names }) => {
-        const resolved = resolveImport(specifier, file);
-        if (!resolved?.startsWith("src/")) return [];
-        const target = resolveSrcTarget(resolved);
-        const info: ImportInfo = { file, names };
-        const bucket = file.startsWith("test/")
-          ? "test"
-          : file.startsWith("src/") || file.startsWith("scripts/")
-            ? "src"
-            : null;
-        return bucket === null ? [] : [{ bucket, info, target }];
-      }),
-    ),
-  )
+  await mapFileIo(async (file: string) =>
+    (
+      await extractImports(file)
+    ).flatMap(({ specifier, names }) => {
+      const resolved = resolveImport(specifier, file);
+      if (!resolved?.startsWith("src/")) return [];
+      const target = resolveSrcTarget(resolved);
+      const info: ImportInfo = { file, names };
+      const bucket = file.startsWith("test/")
+        ? "test"
+        : file.startsWith("src/") || file.startsWith("scripts/")
+          ? "src"
+          : null;
+      return bucket === null ? [] : [{ bucket, info, target }];
+    }),
+  )(allFiles)
 ).flat();
 
 const importersByBucket = (bucket: "src" | "test"): Map<string, ImportInfo[]> =>
@@ -287,22 +286,28 @@ const sharedSrcFiles = withImporters(srcFiles).filter(
 );
 
 const testOnlyExportReports = (
-  await Promise.all(
-    sharedSrcFiles.map(
-      async ({ src: srcImporters, srcFile, test: testImporters }) => {
-        const fileExports = await extractExports(srcFile);
-        if (fileExports.length === 0) return null;
-        const namesUsedBySrc = new Set(srcImporters.flatMap((i) => i.names));
-        const namesUsedByTest = new Set(testImporters.flatMap((i) => i.names));
-        const testOnlyExports = fileExports.filter(
-          (name) => !namesUsedBySrc.has(name) && namesUsedByTest.has(name),
-        );
-        return testOnlyExports.length === 0
-          ? null
-          : { srcFile, testImporters, testOnlyExports };
-      },
-    ),
-  )
+  await mapFileIo(
+    async ({
+      src: srcImporters,
+      srcFile,
+      test: testImporters,
+    }: {
+      src: ImportInfo[];
+      srcFile: string;
+      test: ImportInfo[];
+    }) => {
+      const fileExports = await extractExports(srcFile);
+      if (fileExports.length === 0) return null;
+      const namesUsedBySrc = new Set(srcImporters.flatMap((i) => i.names));
+      const namesUsedByTest = new Set(testImporters.flatMap((i) => i.names));
+      const testOnlyExports = fileExports.filter(
+        (name) => !namesUsedBySrc.has(name) && namesUsedByTest.has(name),
+      );
+      return testOnlyExports.length === 0
+        ? null
+        : { srcFile, testImporters, testOnlyExports };
+    },
+  )(sharedSrcFiles)
 ).filter((report) => report !== null);
 
 for (const {

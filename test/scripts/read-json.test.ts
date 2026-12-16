@@ -3,6 +3,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  nullableOr,
+  nullishField,
+  parseJsonSchemaOrNull,
   readJsonOrNull,
   readJsonOrThrow,
   writeJsonFile,
@@ -127,6 +130,40 @@ describe("a schema that accepts JSON null", () => {
       const path = join(folder, "null.json");
       Deno.writeTextFileSync(path, '{ "note": "hel');
       await expect(readJsonOrNull(path, v.null())).resolves.toBeNull();
+    });
+  });
+
+  it("returns null from parseJsonSchemaOrNull on torn JSON even for defaulting schemas", () => {
+    const nullableWithDefault = v.nullable(v.string(), "fallback");
+    const fallbackSchema = v.fallback(v.string(), "fallback");
+
+    expect(parseJsonSchemaOrNull(NoteSchema, '{ "note": "hello" }')).toEqual({
+      note: "hello",
+    });
+    expect(parseJsonSchemaOrNull(NoteSchema, '{ "other": 1 }')).toBe(null);
+    expect(parseJsonSchemaOrNull(nullableWithDefault, "null")).toBe("fallback");
+    expect(parseJsonSchemaOrNull(nullableWithDefault, '{ "note": "hel')).toBe(
+      null,
+    );
+    expect(parseJsonSchemaOrNull(fallbackSchema, '{ "note": "hel')).toBe(null);
+  });
+
+  it("normalizes null external fields with nullishField and nullableOr", () => {
+    const schema = v.object({
+      items: nullableOr(v.array(v.string()), []),
+      label: nullishField(v.string()),
+    });
+    expect(v.parse(schema, { items: null, label: null })).toEqual({
+      items: [],
+      label: undefined,
+    });
+    expect(v.parse(schema, { items: ["a"], label: "ok" })).toEqual({
+      items: ["a"],
+      label: "ok",
+    });
+    expect(v.parse(schema, { items: [] })).toEqual({
+      items: [],
+      label: undefined,
     });
   });
 });

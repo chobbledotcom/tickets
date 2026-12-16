@@ -9,7 +9,7 @@ import sharp from "sharp";
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { removeTreeIfPresent } from "#scripts/cleanup.ts";
-import { uniqueMapBy } from "#scripts/fp.ts";
+import { claimUnique } from "#scripts/fp.ts";
 import { writeJsonFile } from "#scripts/read-json.ts";
 import { SCREENSHOT_PROFILES } from "#scripts/screenshots/profile.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
@@ -115,12 +115,8 @@ const parseAttachment = (
   catalog: SpecCatalog,
   index: IndexedMessages,
   expected: ReadonlySet<string>,
-): {
-  attachment: NonNullable<Envelope["attachment"]>;
-  filename: string;
-  key: string;
-  scenario: ReturnType<typeof resolveEvidenceScenario>;
-} | null => {
+  claimKey: (key: string) => boolean,
+): readonly [string, CollectedAttachment] | null => {
   const attachment = message.attachment;
   if (!attachment) return null;
   const filename = attachment.fileName;
@@ -134,7 +130,10 @@ const parseAttachment = (
   if (!expected.has(key)) {
     throw new Error(`Unexpected evidence attachment ${filename}`);
   }
-  return { attachment, filename, key, scenario };
+  if (!claimKey(key)) {
+    throw new Error(`Duplicate evidence attachment ${filename}`);
+  }
+  return [key, { bytes: attachmentBytes(attachment), scenario }];
 };
 
 const collectAttachments = (
@@ -148,27 +147,11 @@ const collectAttachments = (
     ),
   );
   const index = indexMessages(input.messages);
-  const parsed = mapNotNullish((message: Envelope) =>
-    parseAttachment(message, input.catalog, index, expected),
-  )(input.messages);
-  const byKey = uniqueMapBy(
-    parsed,
-    (entry) => entry.key,
-    (_key, group) => {
-      throw new Error(`Duplicate evidence attachment ${group[1]!.filename}`);
-    },
-  );
+  const claimKey = claimUnique<string>();
   const collected = new Map(
-    [...byKey].map(
-      ([key, entry]) =>
-        [
-          key,
-          {
-            bytes: attachmentBytes(entry.attachment),
-            scenario: entry.scenario,
-          },
-        ] as const,
-    ),
+    mapNotNullish((message: Envelope) =>
+      parseAttachment(message, input.catalog, index, expected, claimKey),
+    )(input.messages),
   );
   for (const key of expected) {
     if (collected.has(key)) continue;

@@ -99,6 +99,7 @@ export const listingRecord = defineNamedRowRecord<
   load: getListingWithCount,
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
+  nameLabel: "listings_table.name_label",
   readState: readListingRangeStateTx,
   rule: listingRule,
   surface: { deleteDestination: "listingDelete", list: "listings" },

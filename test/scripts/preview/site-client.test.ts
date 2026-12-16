@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stateCell } from "#scripts/fp.ts";
 import {
   createSiteClient,
   csrfTokenOrNull,
@@ -252,6 +253,75 @@ describe("createSiteClient", () => {
       null,
       "a=1; b=2",
       "b=2",
+    ]);
+  });
+
+  it("merges cookies across concurrent responses without dropping earlier ones", async () => {
+    const second = Promise.withResolvers<Response>();
+    const third = Promise.withResolvers<Response>();
+    const sentCookies = stateCell<readonly (string | null)[]>([]);
+    const send: Send = (request) => {
+      sentCookies.update((list) => [...list, request.headers.get("cookie")]);
+      const { pathname } = new URL(request.url);
+      if (pathname === "/first") {
+        return Promise.resolve(
+          new Response("", { headers: { "set-cookie": "a=1; Path=/" } }),
+        );
+      }
+      if (pathname === "/second") return second.promise;
+      if (pathname === "/third") return third.promise;
+      return Promise.resolve(new Response("ok"));
+    };
+    const client = createSiteClient("https://s.example", send);
+
+    const firstDone = client.get("/first");
+    const secondDone = client.get("/second");
+    const thirdDone = client.get("/third");
+
+    await firstDone;
+    second.resolve(
+      new Response("", { headers: { "set-cookie": "b=2; Path=/" } }),
+    );
+    await secondDone;
+    third.resolve(new Response("plain"));
+    await Promise.all([firstDone, secondDone, thirdDone]);
+    await client.get("/after");
+
+    expect(sentCookies.get()).toEqual([null, null, null, "a=1; b=2"]);
+  });
+
+  it("keeps form input values whose names match Object.prototype keys", async () => {
+    const { requests, send } = site();
+    const html =
+      '<form action="/save"><input name="toString" value="abc"></form>';
+
+    await createSiteClient("https://s.example", send).submitHtml(
+      html,
+      {},
+      "/save",
+    );
+
+    expect(await bodyOf(requests[0])).toBe("toString=abc");
+  });
+
+  it("ignores malformed Set-Cookie headers lacking a name=value pair", async () => {
+    const { requests, send } = site((request) => {
+      if (new URL(request.url).pathname === "/malformed") {
+        const headers = new Headers();
+        headers.append("set-cookie", "foo; Path=/");
+        headers.append("set-cookie", "=bar; Path=/");
+        return new Response("", { headers });
+      }
+      return null;
+    });
+    const client = createSiteClient("https://s.example", send);
+
+    await client.get("/malformed");
+    await client.get("/after");
+
+    expect(requests.map((request) => request.headers.get("cookie"))).toEqual([
+      null,
+      null,
     ]);
   });
 });

@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { SNAPSHOT_PROGRESS } from "#scripts/database-snapshot-lib.ts";
-import { createSnapshotProgressOutput } from "#scripts/database-snapshot-output.ts";
+import {
+  createSnapshotProgressOutput,
+  type SnapshotProgressOutput,
+} from "#scripts/database-snapshot-output.ts";
+import { collectItems, stateCell } from "#scripts/fp.ts";
 
 describe("database snapshot progress output", () => {
   it("writes stable progress lines when output is redirected", () => {
@@ -53,5 +57,42 @@ describe("database snapshot progress output", () => {
     });
 
     expect(() => progress.stop()).not.toThrow();
+  });
+
+  const writesAroundFailingFinish = (
+    trigger: (progress: SnapshotProgressOutput) => void,
+  ): string[] => {
+    using _time = new FakeTime(0);
+    const shouldFail = stateCell(false);
+    return collectItems<string>((emit) => {
+      const progress = createSnapshotProgressOutput({
+        terminal: true,
+        write: (text) => {
+          emit(text);
+          if (shouldFail.get()) throw new Error("broken pipe");
+        },
+      });
+
+      progress.report(SNAPSHOT_PROGRESS.checking);
+      shouldFail.write(true);
+      expect(() => trigger(progress)).toThrow("broken pipe");
+      shouldFail.write(false);
+      progress.stop();
+    });
+  };
+
+  it("does not re-run a stale finish closure on stop after write throws in report", () => {
+    expect(
+      writesAroundFailingFinish((progress) =>
+        progress.report(SNAPSHOT_PROGRESS.syncing),
+      ),
+    ).toEqual([`\r\x1b[2K${SNAPSHOT_PROGRESS.checking}`, "\n"]);
+  });
+
+  it("does not re-run a stale finish closure on a second stop after write throws", () => {
+    expect(writesAroundFailingFinish((progress) => progress.stop())).toEqual([
+      `\r\x1b[2K${SNAPSHOT_PROGRESS.checking}`,
+      "\n",
+    ]);
   });
 });

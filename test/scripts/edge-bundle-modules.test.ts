@@ -373,3 +373,12 @@ describe("threeJsGuard", () => {
     assertStringIncludes(threeJsGuard.message, "build-time intermediate");
   });
 });
+
+describe("edge-bundle-lib esbuild cleanup", () => {
+  it("awaits esbuild.stop via withCleanup even when build or emit throws", async () => {
+    const source = await Deno.readTextFile("scripts/edge-bundle-lib.ts");
+    expect(source).toContain("withCleanup(");
+    expect(source).toContain("[() => esbuild.stop()]");
+    expect(source).not.toMatch(/^\s*esbuild\.stop\(\);$/m);
+  });
+});

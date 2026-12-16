@@ -9,6 +9,7 @@ import { filterKeys } from "@std/collections/filter-keys";
 import { join } from "@std/path";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
 import { denoEnvWithout } from "#scripts/environment-values.ts";
+import { hasOwnKey } from "#scripts/fp.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
 import { type CapturedOutput, removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -39,7 +40,8 @@ const CHECKOUT_CONTEXT: Record<string, true> = {
  * directory, and the base worktree stands on its own gitdir. */
 export const withoutCheckoutContext = (
   env: Record<string, string>,
-): Record<string, string> => filterKeys(env, (key) => !CHECKOUT_CONTEXT[key]);
+): Record<string, string> =>
+  filterKeys(env, (key) => !hasOwnKey(CHECKOUT_CONTEXT, key));
 
 export interface DriftDeps {
   readonly copyDumpModule: (worktreeDir: string) => Promise<void>;

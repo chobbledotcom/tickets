@@ -6,7 +6,7 @@ import {
   type Rule,
   type Scenario,
 } from "@cucumber/messages";
-import { uniqueMapBy } from "#scripts/fp.ts";
+import { claimUnique } from "#scripts/fp.ts";
 import { allUnique } from "#shared/all-unique.ts";
 import { invalidSpec } from "./errors.ts";
 import { parseGherkinSource } from "./gherkin.ts";
@@ -322,35 +322,12 @@ export const validateSpecSources = (
 ): SpecCatalog => {
   const sorted = sources.toSorted((a, b) => a.uri.localeCompare(b.uri));
   const newId = IdGenerator.incrementing();
+  const claimId = claimUnique<string>();
   const stories = sorted.map((source) => {
     const document = parseGherkinSource(source, newId);
     const feature = document.feature;
     if (!feature) return invalidSpec(source.uri, 1, "Feature is required");
-    return storyFromFeature(feature, { registry, uri: source.uri });
+    return storyFromFeature(feature, { claimId, registry, uri: source.uri });
   });
-  const declaredIds = stories.flatMap((story) => [
-    { id: story.id, kind: "story" as const, line: story.line, uri: story.uri },
-    ...story.rules.flatMap((rule) => [
-      { id: rule.id, kind: "rule" as const, line: rule.line, uri: story.uri },
-      ...rule.cases.map((specCase) => ({
-        id: specCase.id,
-        kind: "case" as const,
-        line: specCase.line,
-        uri: story.uri,
-      })),
-    ]),
-  ]);
-  uniqueMapBy(
-    declaredIds,
-    (entry) => entry.id,
-    (_id, group) => {
-      const duplicate = group[1]!;
-      return invalidSpec(
-        duplicate.uri,
-        duplicate.line,
-        `Duplicate @${duplicate.kind}:${duplicate.id}`,
-      );
-    },
-  );
   return { stories };
 };

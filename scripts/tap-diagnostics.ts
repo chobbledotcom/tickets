@@ -3,20 +3,20 @@
 import { takeWhile } from "@std/collections/take-while";
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
-import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
+import { nullishField, parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
 
 const TapDiagnosticSchema = v.object({
-  at: v.optional(
+  at: nullishField(
     v.object({
-      column: v.optional(v.number()),
-      file: v.optional(v.string()),
-      line: v.optional(v.number()),
+      column: nullishField(v.number()),
+      file: nullishField(v.string()),
+      line: nullishField(v.number()),
     }),
   ),
-  message: v.optional(v.string()),
-  severity: v.optional(v.string()),
+  message: nullishField(v.string()),
+  severity: nullishField(v.string()),
 });
 
 export type TapDiagnostic = v.InferOutput<typeof TapDiagnosticSchema>;

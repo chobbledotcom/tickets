@@ -29,7 +29,7 @@ const shownNow = async (app: App): Promise<Shown> => {
   const select = html.match(
     /<select\b[^>]*name="calendarFeedsGroupBy"[^>]*>[\s\S]*?<\/select>/,
   );
-  const chosen = select?.[0].match(/<option selected value="([^"]*)"/)?.[1];
+  const chosen = select?.[0].match(/<option value="([^"]*)" selected>/)?.[1];
   if (chosen === undefined) throw new Error("The page shows no grouping.");
   return {
     enabled: boxTicked(html, "calendarFeedsEnabled"),

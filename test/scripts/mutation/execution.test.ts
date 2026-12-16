@@ -1,7 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stateCell } from "#scripts/fp.ts";
 import { TEST_FILE_BATCH_SIZE } from "#scripts/mutation/batch.ts";
 import {
+  type BatchFailure,
   type BatchRunResult,
   createStaticGates,
   mutantTestEnv,
@@ -52,23 +54,41 @@ const runCapturedMutation = async (
   return { captured, result };
 };
 
+const onAbortResolve =
+  (result: BatchRunResult) =>
+  (signal: AbortSignal): Promise<BatchRunResult> =>
+    new Promise((resolve) =>
+      signal.addEventListener("abort", () => resolve(result), { once: true }),
+    );
+
 const runConcurrentFailure = async (
   firstBatch: (signal: AbortSignal) => Promise<BatchRunResult>,
-): Promise<{ calls: number; outcome: string }> => {
-  let calls = 0;
+  secondOutput = "",
+): Promise<{
+  batches: string[][];
+  calls: number;
+  failure: BatchFailure | undefined;
+  outcome: string;
+}> => {
+  const batches = stateCell<string[][]>([]);
   const result = await runTests(
     { ...config, batchJobs: 2, testFiles: testFilesAcrossBatches },
     new AbortController().signal,
     {
-      runBatch: (_batch, signal) => {
-        calls += 1;
-        return calls === 2
-          ? Promise.resolve({ code: 1, output: "" })
+      runBatch: (batch, signal) => {
+        const next = batches.update((seen) => [...seen, batch]);
+        return next.length === 2
+          ? Promise.resolve({ code: 1, output: secondOutput })
           : firstBatch(signal);
       },
     },
   );
-  return { calls, outcome: result.outcome };
+  return {
+    batches: batches.get(),
+    calls: batches.get().length,
+    failure: result.failure,
+    outcome: result.outcome,
+  };
 };
 
 describe("mutation test execution", () => {
@@ -330,7 +350,7 @@ describe("mutation test execution", () => {
   });
 
   it("stops concurrent batches after the first test failure", async () => {
-    const result = await runConcurrentFailure(
+    const { calls, outcome } = await runConcurrentFailure(
       (signal) =>
         new Promise((_, reject) =>
           signal.addEventListener(
@@ -340,19 +360,27 @@ describe("mutation test execution", () => {
           ),
         ),
     );
-    expect(result).toEqual({ calls: 2, outcome: "failed" });
+    expect({ calls, outcome }).toEqual({ calls: 2, outcome: "failed" });
   });
 
   it("accepts a concurrent batch that finishes while another fails", async () => {
-    const result = await runConcurrentFailure(
-      (signal) =>
-        new Promise((resolve) =>
-          signal.addEventListener("abort", () => resolve(passingBatch()), {
-            once: true,
-          }),
-        ),
+    const { calls, outcome } = await runConcurrentFailure(
+      onAbortResolve(passingBatch()),
     );
-    expect(result).toEqual({ calls: 2, outcome: "failed" });
+    expect({ calls, outcome }).toEqual({ calls: 2, outcome: "failed" });
+  });
+
+  it("keeps the first failing batch when an aborted sibling exits non-zero", async () => {
+    const result = await runConcurrentFailure(
+      onAbortResolve({ code: 137, output: "" }),
+      "AssertionError",
+    );
+    expect(result.calls).toBe(2);
+    expect(result.outcome).toBe("failed");
+    expect(result.failure).toEqual({
+      batch: result.batches[1],
+      output: "AssertionError",
+    });
   });
 
   it("maps every process outcome to its mutation status", () => {

@@ -177,4 +177,30 @@ describe("check-single-assignment treeFindings", () => {
       "scripts/check-single-assignment/counts.json names a tree that the check does not read: vendor",
     );
   });
+
+  it("treats inherited Object.prototype tree names without an own entry as zero", () => {
+    expect(
+      treeFindings({
+        accepted: {},
+        added: new Set(),
+        changed: new Set(),
+        scans: [{ files: [file("toString/a.ts")], tree: "toString" }],
+      }),
+    ).toEqual([]);
+    expect(
+      treeFindings({
+        accepted: {},
+        added: new Set(),
+        changed: new Set(),
+        scans: [
+          {
+            files: [file("constructor/a.ts", [letSite(1)])],
+            tree: "constructor",
+          },
+        ],
+      }),
+    ).toEqual([
+      "constructor [raised]: holds 1 unmarked site(s), more than the 0 recorded — convert the sites that the branch added, or mark a site that must stay",
+    ]);
+  });
 });

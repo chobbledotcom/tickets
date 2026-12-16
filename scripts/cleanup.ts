@@ -53,12 +53,20 @@ const settlePromise = <T>(promise: Promise<T>): Promise<Settled<T>> =>
     (error: unknown) => ({ error }),
   );
 
+const startTask = <T>(task: () => Promise<T>): Promise<T> => {
+  try {
+    return Promise.resolve(task());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+};
+
 /** Run a task and all cleanup work without letting either hide another error. */
 export const withCleanup = async <T>(
   task: () => Promise<T>,
   cleanups: readonly CleanupTask[],
 ): Promise<T> => {
-  const outcome = await settlePromise(Promise.resolve().then(task));
+  const outcome = await settlePromise(startTask(task));
 
   const cleanupErrors = await collectCleanupErrors(cleanups);
   if ("error" in outcome) {
@@ -105,3 +113,15 @@ export const failAfterCleanups = (
   error: unknown,
   cleanups: readonly CleanupTask[],
 ): Promise<never> => withCleanup<never>(() => Promise.reject(error), cleanups);
+
+export type TempDirBody<Result> = (dir: string) => Promise<Result>;
+
+/** Create a temporary directory, run `body`, and remove the tree afterwards
+ * without masking any error from `body`. */
+export const withTempDirectory = async <Result>(
+  options: Deno.MakeTempOptions,
+  body: TempDirBody<Result>,
+): Promise<Result> => {
+  const dir = await Deno.makeTempDir(options);
+  return await withCleanup(() => body(dir), [() => removeTreeIfPresent(dir)]);
+};

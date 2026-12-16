@@ -8,26 +8,24 @@
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
-import type { FormValues } from "#shared/forms/definition.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import type { FieldSpec, FormField } from "#shared/rest/field-specs.ts";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
-import {
-  fieldsFormFrom,
-  fieldsToBoxes,
-  withSlugAfterName,
-} from "#templates/fields/record-fields.ts";
+import type { FormField } from "#shared/rest/field-specs.ts";
+import { sluggedFieldsForms } from "#templates/fields/record-fields.ts";
 import { validateDescription } from "#templates/fields/validators.ts";
 
 /** The group fields by key. The list is static, so every key is present. */
-const GROUP_BY_KEY: ReadonlyMap<string, FieldSpec> = new Map(
-  GROUP_FIELDS.map((field) => [field.key, field]),
-);
+const GROUP_BY_KEY: ReadonlyMap<string, (typeof GROUP_FIELDS)[number]> =
+  new Map(GROUP_FIELDS.map((field) => [field.key, field]));
 
-/** One field of the group list. */
-const groupField = (key: string): FieldSpec =>
-  requiredMapValue(GROUP_BY_KEY, key);
+/** One field of the group list, preserving its literal key and kind. */
+const groupField = <const K extends (typeof GROUP_FIELDS)[number]["key"]>(
+  key: K,
+): Extract<(typeof GROUP_FIELDS)[number], { readonly key: K }> =>
+  requiredMapValue(GROUP_BY_KEY, key) as Extract<
+    (typeof GROUP_FIELDS)[number],
+    { readonly key: K }
+  >;
 
 /** The catalog keys of the group form. */
 /* jscpd:ignore-start -- static data, not code */
@@ -47,23 +45,18 @@ const GROUP_COPY = {
 } as const;
 /* jscpd:ignore-end */
 
-/** The catalog keys of one group toggle. */
-const toggleCopy = (name: string) => {
+/** One group toggle field with its catalog copy keys. */
+const toggleField = <const K extends (typeof GROUP_FIELDS)[number]["key"]>(
+  name: K,
+) => {
   const key = columnName(name);
   return {
+    ...groupField(name),
     hint: `fields.group.${key}_hint`,
     label: `fields.group.${key}`,
     optionLabel: `fields.group.${key}_label`,
   };
 };
-
-/** The group toggles, in display order. */
-const GROUP_TOGGLE_NAMES = [
-  "isPackage",
-  "hidePackageListings",
-  "scanChecksInAllListings",
-  "showHiddenListings",
-] as const;
 
 /** The refusal of text past the terms cap. */
 const validateTerms = (value: string): string | null =>
@@ -72,65 +65,49 @@ const validateTerms = (value: string): string | null =>
     : null;
 
 /** The group form fields, in display order. */
-const groupFormFields = (): FormField[] => {
-  const formatting = formattingHint();
-  return [
-    {
-      ...groupField("name"),
-      label: GROUP_COPY.name,
-      placeholder: GROUP_COPY.namePlaceholder,
-      required: true,
-    },
-    {
-      ...groupField("description"),
-      hint: GROUP_COPY.descriptionHint,
-      hintFirst: true,
-      hintHtml: formatting,
-      label: GROUP_COPY.descriptionText,
-      max: MAX_TEXTAREA_LENGTH,
-      placeholder: GROUP_COPY.descriptionPlaceholder,
-      required: false,
-      validate: validateDescription,
-    },
-    {
-      ...groupField("maxAttendees"),
-      hint: GROUP_COPY.maxAttendeesHint,
-      label: GROUP_COPY.maxAttendees,
-      required: true,
-    },
-    {
-      ...groupField("termsAndConditions"),
-      hint: GROUP_COPY.termsHint,
-      hintHtml: formatting,
-      label: GROUP_COPY.terms,
-      max: MAX_TEXTAREA_LENGTH,
-      required: false,
-      validate: validateTerms,
-    },
-    {
-      ...groupField("hidden"),
-      hint: GROUP_COPY.hiddenHint,
-      legendLabel: GROUP_COPY.hidden,
-      optionLabel: GROUP_COPY.hiddenLabel,
-    },
-    ...GROUP_TOGGLE_NAMES.map((name) => ({
-      ...groupField(name),
-      ...toggleCopy(name),
-    })),
-  ] as FormField[];
-};
+const GROUP_FORM_FIELDS = [
+  {
+    ...groupField("name"),
+    label: GROUP_COPY.name,
+    placeholder: GROUP_COPY.namePlaceholder,
+    required: true,
+  },
+  {
+    ...groupField("description"),
+    formattingHelp: true,
+    hint: GROUP_COPY.descriptionHint,
+    hintFirst: true,
+    label: GROUP_COPY.descriptionText,
+    max: MAX_TEXTAREA_LENGTH,
+    placeholder: GROUP_COPY.descriptionPlaceholder,
+    required: false,
+    validate: validateDescription,
+  },
+  {
+    ...groupField("maxAttendees"),
+    hint: GROUP_COPY.maxAttendeesHint,
+    label: GROUP_COPY.maxAttendees,
+    required: true,
+  },
+  {
+    ...groupField("termsAndConditions"),
+    formattingHelp: true,
+    hint: GROUP_COPY.termsHint,
+    label: GROUP_COPY.terms,
+    max: MAX_TEXTAREA_LENGTH,
+    required: false,
+    validate: validateTerms,
+  },
+  {
+    ...groupField("hidden"),
+    hint: GROUP_COPY.hiddenHint,
+    label: GROUP_COPY.hiddenLabel,
+    legendLabel: GROUP_COPY.hidden,
+  },
+  toggleField("isPackage"),
+  toggleField("hidePackageListings"),
+  toggleField("scanChecksInAllListings"),
+  toggleField("showHiddenListings"),
+] as const satisfies readonly [FormField, ...FormField[]];
 
-const groupCreateFields = () => fieldsToBoxes(groupFormFields());
-
-export const getGroupCreateForm = fieldsFormFrom(groupCreateFields);
-
-/** The edit form: the create form with the slug after the name. */
-const groupEditFields = () =>
-  withSlugAfterName(groupCreateFields(), "The group form has no name field");
-
-export const getGroupForm = fieldsFormFrom(groupEditFields);
-
-export type GroupCreateFormValues = FormValues<
-  ReturnType<typeof getGroupCreateForm>
->;
-export type GroupFormValues = FormValues<ReturnType<typeof getGroupForm>>;
+export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);

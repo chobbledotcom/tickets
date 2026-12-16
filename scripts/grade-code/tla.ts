@@ -8,8 +8,8 @@ import { errorMessage } from "#shared/error-message.ts";
 import {
   atLine,
   type CheckEntry,
-  findingsVerdict,
   type MechanicalCheckResult,
+  type Verdict,
 } from "./checks.ts";
 import { approvedContextPath } from "./tla-context.ts";
 import { TLA_QUESTIONS, type TlaCheck } from "./tla-questions.ts";
@@ -86,18 +86,25 @@ export const activeTlaChecks = (facts: TlaFacts): CheckEntry[] =>
     (check) => !check.modelOnly || facts.declaration.kind === "model",
   );
 
+const STRUCTURE_PASS_NOTE =
+  "Lexical/module policy only; no full syntax, model-check or production-fidelity claim";
+
 /** The very same module policy used by check:tla, with original diagnostics. */
 export const runTlaMechanical = (
   facts: TlaFacts,
 ): Record<string, MechanicalCheckResult> => {
   const issues = findModuleIssues(facts.file, facts.content, facts.declaration);
+  const verdict: Verdict =
+    issues.length === 0
+      ? { goodness: 1, note: STRUCTURE_PASS_NOTE, status: "PASS" }
+      : {
+          goodness: 0,
+          note: issues.map((issue) => atLine(issue, issue.problem)).join("; "),
+          status: "FAIL",
+        };
   return {
     [STRUCTURE.id]: {
-      ...findingsVerdict(
-        issues,
-        (issue) => atLine(issue, issue.problem),
-        "Lexical/module policy only; no full syntax, model-check or production-fidelity claim",
-      ),
+      ...verdict,
       critical: true,
       engine: "code",
       label: STRUCTURE.label,

@@ -6,6 +6,7 @@
  */
 
 import { relative } from "@std/path";
+import { removeIfPresent, withCleanup } from "#scripts/cleanup.ts";
 import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import {
   INHERIT_STDIO,
@@ -125,10 +126,11 @@ const forceStopChild = (
   // after the removal. The child was just killed, so the guard frees in
   // moments even if that touch held it. Without the claim the run reads as
   // over at once instead of after a whole stale window.
-  void withRunClaimGuard(record, () => {
-    Deno.removeSync(runClaimPath(record));
-    return Promise.resolve();
-  }).finally(() => Deno.exit(130));
+  void withRunClaimGuard(record, () => removeIfPresent(runClaimPath(record)))
+    .catch(() => {
+      // The process exits next.
+    })
+    .finally(() => Deno.exit(130));
 };
 
 const killChildQuietly = (child: Deno.ChildProcess | null): void => {
@@ -285,17 +287,16 @@ export const runInSnapshot = async (
       killChildQuietly(child);
     };
     onTerminationSignals(stopChild);
-
-    const exitCode = await runSnapshotProcess(
-      run,
-      root,
-      initialRecord,
-      copyBack,
-      state,
-    ).catch((error) => recoverSnapshotFailure(error, state));
-    offTerminationSignals(stopChild);
-    await removeWorkSnapshot(state.get().record);
-    return exitCode;
+    return await withCleanup(
+      () =>
+        runSnapshotProcess(run, root, initialRecord, copyBack, state).catch(
+          (error) => recoverSnapshotFailure(error, state),
+        ),
+      [
+        () => offTerminationSignals(stopChild),
+        () => removeWorkSnapshot(state.get().record),
+      ],
+    );
   });
 };
 

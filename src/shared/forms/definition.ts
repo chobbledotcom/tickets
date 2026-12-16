@@ -7,6 +7,7 @@ import {
   requireChoiceOptions,
 } from "#shared/forms/field.ts";
 import { renderField, renderFields } from "#shared/forms/rendering.tsx";
+import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import {
   type ValidationResult,
   validateForm,
@@ -20,26 +21,40 @@ export type FormRenderValuesFor<TFields extends FormFieldDefinitions> = Partial<
   Record<TFields[number]["name"], string | number | null>
 >;
 
-type SelectOptionValue<F extends FormFieldDefinition> = F extends {
-  type: "select";
+type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
+  type: "radio" | "select";
   options: readonly { value: infer TValue extends string }[];
 }
   ? Exclude<TValue, "">
   : never;
 
-type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
-  parse: (...args: never[]) => infer T;
+type ChoiceFieldValue<F extends FormFieldDefinition> = F extends {
+  allowUnknown: true;
 }
-  ? T
-  : F["type"] extends "select"
-    ? SelectOptionValue<F> | null
-    : F["type"] extends "number"
-      ? number | null
-      : F["type"] extends "file"
-        ? null
-        : string;
+  ? string
+  : ChoiceOptionValue<F> | null;
 
-type NormalizedFieldValue<F extends FormFieldDefinition> = F extends {
+type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
+  | "radio"
+  | "select"
+  ? ChoiceFieldValue<F>
+  : F["type"] extends "number"
+    ? number | null
+    : F["type"] extends "file"
+      ? null
+      : string;
+
+type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
+  type: "checkbox";
+}
+  ? boolean
+  : F extends { secret: true }
+    ? SecretFieldResult
+    : F extends { parse: (...args: never[]) => infer T }
+      ? T
+      : ScalarFieldValue<F>;
+
+export type FormFieldValue<F extends FormFieldDefinition> = F extends {
   required: true;
 }
   ? Exclude<ParsedFieldValue<F>, null>
@@ -48,13 +63,14 @@ type NormalizedFieldValue<F extends FormFieldDefinition> = F extends {
     : ParsedFieldValue<F>;
 
 export type FormValuesFor<TFields extends FormFieldDefinitions> = {
-  [F in TFields[number] as F["name"]]: NormalizedFieldValue<F>;
+  [F in TFields[number] as F["name"]]: FormFieldValue<F>;
 };
 
-export type FormValues<TForm> =
-  TForm extends FormDefinition<infer TFields, infer _TContext>
-    ? FormValuesFor<TFields>
-    : never;
+export type FormValues<TForm> = TForm extends
+  | FormDefinition<infer TFields, infer _TContext>
+  | ((...args: never[]) => FormDefinition<infer TFields, infer _TContext>)
+  ? FormValuesFor<TFields>
+  : never;
 
 type FormSectionId<TFields extends FormFieldDefinitions> =
   TFields[number] extends infer TField

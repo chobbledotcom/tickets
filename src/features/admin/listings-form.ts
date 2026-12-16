@@ -1,9 +1,9 @@
 /**
- * Listing form parsing and resource builders.
+ * Listing form parsing and create/update form saves.
  *
- * Turns the raw create/edit form into a {@link ListingInput}. It wraps the
- * shared listing fields into per-request create/update REST resources, so the
- * dynamic `dayPrice<n>` inputs can be read alongside the validated values.
+ * Turns the raw create/edit form into a {@link ListingInput} and writes it
+ * through {@link listingRecord} with the page form's join plans, reading
+ * dynamic `dayPrice<n>` inputs alongside the validated values.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -288,21 +288,17 @@ const writeListingJoins = async (
   await persistListingJoins(tx, id, prepareListingJoins(input));
 };
 
-/** Create-only afterWrite. Persist the joins. For a duplicate, copy the
+/** Create-only join write. Persist the joins. For a duplicate, copy the
  * source's package overrides and attribute selections onto the new rows in the
  * SAME transaction. The duplicate then never commits as a live package member
  * at the default price when the override copy fails. */
-/** One listing join write, run inside the row's transaction. */
-type ListingJoinWriter = (
+const writeCreateListingJoins = async (
   tx: TxScope,
   id: number,
   input: ListingInput,
-) => Promise<void>;
-
-const writeCreateListingJoins: (
   form: FormParams,
   imageIds: readonly number[],
-) => ListingJoinWriter = (form, imageIds) => async (tx, id, input) => {
+): Promise<void> => {
   await writeListingJoins(tx, id, input);
   const sourceId = form.getOptionalInt("duplicatedFrom");
   if (sourceId !== null) {
@@ -340,83 +336,74 @@ export type ListingWriteResult =
   | { ok: true; row: ListingWithCount }
   | { ok: false; error: string };
 
-/** Parse the create form into the record's input. Write it through the
+/** Parse the create form into the record's input and write it through the
  * record with the create door's join plan. `imageIds` are the pictures the
  * physical-product form collected. They link in the same transaction. */
-export const buildCreateListingResource = (
+export const createListingFromForm = async (
   form: FormParams,
   view: ListingFormView,
   imageIds: readonly number[] = [],
-) => ({
-  create: async (submitted: FormParams): Promise<ListingWriteResult> => {
-    const parsed = await extractListingInput(view, submitted);
-    if (!parsed.ok) return parsed;
-    const input = parsed.value;
-    const verdict = await listingRecord.create(input, {
-      persist: (tx, id) =>
-        writeCreateListingJoins(form, imageIds)(tx, id, input),
-    });
-    if (verdict.kind === "written") return { ok: true, row: verdict.row };
-    return {
-      error: verdict.kind === "refused" ? verdict.message : "Listing not found",
-      ok: false,
-    };
-  },
-});
+): Promise<ListingWriteResult> => {
+  const parsed = await extractListingInput(view, form);
+  if (!parsed.ok) return parsed;
+  const input = parsed.value;
+  const verdict = await listingRecord.create(input, {
+    persist: (tx, id) => writeCreateListingJoins(tx, id, input, form, imageIds),
+  });
+  if (verdict.kind === "written") return { ok: true, row: verdict.row };
+  return {
+    error: verdict.kind === "refused" ? verdict.message : "Listing not found",
+    ok: false,
+  };
+};
 
-/** Build a per-request listings update command (includes the slug field).
+/** Parse the edit form into the record's input (including the slug field).
  * `stored` is the row the save must not clobber: a daily listing's hidden date
- * box submits empty, and that empty date keeps the stored one. `assign` is the
- * confirmed switch move: date every undated booking, then let the save commit
- * the type flip. Without it, a bare switch is refused while undated bookings
- * remain. */
-export const buildUpdateListingResource = (
+ * box submits empty, and that empty date keeps the stored one. */
+export const parseListingUpdateForm = async (
   stored: ListingWithCount,
   view: ListingFormView,
-  assign?: AssignPlan,
-) => {
-  /** The validated edit input, with the stored daily date kept when the form
-   * sends an empty date box. */
-  const parseInput = async (
-    submitted: FormParams,
-  ): Promise<Result<ListingInput>> => {
-    const parsed = await extractListingUpdateInput(view, submitted);
-    return parsed.ok
-      ? okResult({
-          ...parsed.value,
-          date: keepDailyListingDate(
-            parsed.value.date,
-            stored,
-            parsed.value.listingType,
-          ),
-        })
-      : parsed;
-  };
+  submitted: FormParams,
+): Promise<Result<ListingInput>> => {
+  const parsed = await extractListingUpdateInput(view, submitted);
+  return parsed.ok
+    ? okResult({
+        ...parsed.value,
+        date: keepDailyListingDate(
+          parsed.value.date,
+          stored,
+          parsed.value.listingType,
+        ),
+      })
+    : parsed;
+};
 
-  return {
-    parseInput,
-    update: async (
-      id: number,
-      submitted: FormParams,
-    ): Promise<WriteVerdict<ListingWithCount>> => {
-      if (!(await records.listings.has(id))) return { kind: "not-found" };
-      const parsed = await parseInput(submitted);
-      if (!parsed.ok) return { kind: "refused", message: parsed.error };
-      const dated = parsed.value;
-      return listingRecord.update(id, dated, {
-        // The add-on reachability half of the save refuses inside the row
-        // write's transaction, so two concurrent page-removing saves cannot
-        // both commit. Without a confirmed move, a type switch that leaves
-        // undated bookings behind is refused here too.
-        checkTx: (tx, rowId) =>
-          refuseUndatedListingSwitch(tx, rowId, dated, assign !== undefined),
-        persist: (tx, rowId) =>
-          assign === undefined
-            ? writeListingJoins(tx, rowId, dated)
-            : moveAssignedListing(tx, rowId, dated, stored, assign),
-      });
-    },
-  };
+/** Validate and save a listing edit form through {@link listingRecord}.
+ * `assign` is the confirmed switch move: date every undated booking, then let
+ * the save commit the type flip. Without it, a bare switch is refused while
+ * undated bookings remain. */
+export const updateListingFromForm = async (
+  stored: ListingWithCount,
+  view: ListingFormView,
+  submitted: FormParams,
+  assign?: AssignPlan,
+): Promise<WriteVerdict<ListingWithCount>> => {
+  if (!(await records.listings.has(stored.id))) return { kind: "not-found" };
+  const parsed = await parseListingUpdateForm(stored, view, submitted);
+  if (!parsed.ok) return { kind: "refused", message: parsed.error };
+  const dated = parsed.value;
+  return listingRecord.update(stored.id, dated, {
+    // The add-on reachability half of the save refuses inside the row
+    // write's transaction, so two concurrent page-removing saves cannot
+    // both commit. Without a confirmed move, a type switch that leaves
+    // undated bookings behind is refused here too.
+    checkTx: (tx, rowId) =>
+      refuseUndatedListingSwitch(tx, rowId, dated, assign !== undefined),
+    persist: (tx, rowId) =>
+      assign === undefined
+        ? writeListingJoins(tx, rowId, dated)
+        : moveAssignedListing(tx, rowId, dated, stored, assign),
+  });
 };
 
 /** The update's join write when the operator confirmed a type switch: write

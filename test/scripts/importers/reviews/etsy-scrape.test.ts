@@ -127,6 +127,21 @@ describe("Etsy review scrape", () => {
     }
   });
 
+  it("accepts null _type and shop_name fields from the review actor", async () => {
+    const { result } = scrape([
+      { ...reviewData(7), _type: null, shop_name: null },
+    ]);
+    expect(await result).toMatchObject([
+      {
+        externalId: "7",
+        fields: {
+          url: "https://www.etsy.com/shop/someshop/reviews#review-7",
+        },
+        row: 1,
+      },
+    ]);
+  });
+
   it("refuses the dataset before reading reviews if a row is invalid", async () => {
     const { result } = scrape([reviewData(1), { review_id: "" }]);
     await expect(result).rejects.toThrow(/invalid review/);

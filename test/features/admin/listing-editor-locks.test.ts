@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getStoredListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { buildUpdateListingResource } from "#routes/admin/listings-form.ts";
+import { parseListingUpdateForm } from "#routes/admin/listings-form.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -30,10 +30,7 @@ const readEdit = async (
     unitPrice: "0",
     ...extra,
   });
-  return buildUpdateListingResource(
-    stored,
-    listingFormView(adminLevel),
-  ).parseInput(form);
+  return parseListingUpdateForm(stored, listingFormView(adminLevel), form);
 };
 
 describeWithEnv("listing editor field locks", { db: true }, () => {

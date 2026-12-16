@@ -185,4 +185,23 @@ describe("the worker inside a snapshot", () => {
       return Promise.resolve();
     });
   });
+
+  it("preserves both body and claim-aging errors in an AggregateError", async () => {
+    await withTempDir(async (runRoot) => {
+      setRunVars(runRoot, DEAD_SUPERVISOR_PID);
+      await writeAgedSupervisorClaim(runRoot);
+      const bodyError = new Error("work failed");
+
+      const thrown = await runSnapshotChild(async () => {
+        await Deno.remove(runClaimPath({ root: runRoot }));
+        throw bodyError;
+      }).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(AggregateError);
+      const errors = (thrown as AggregateError).errors;
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toBe(bodyError);
+      expect(String(errors[1])).toContain("was lost while the work ran");
+    });
+  });
 });

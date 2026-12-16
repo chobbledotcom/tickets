@@ -5,7 +5,7 @@
  * redirect: the caller reads the address that the site names.
  */
 
-import { stateCell } from "#scripts/fp.ts";
+import { hasOwnKey, stateCell } from "#scripts/fp.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -136,7 +136,7 @@ const withFields = (
   const known = new Set(entries.map(([name]) => name));
   const replaced = entries.map(([name, value]): [string, string | null] => [
     name,
-    fields[name] === undefined ? value : fields[name],
+    hasOwnKey(fields, name) ? fields[name]! : value,
   ]);
   const added = Object.entries(fields).filter(([name]) => !known.has(name));
   return [...replaced, ...added, ...extra].filter(
@@ -150,15 +150,18 @@ const updatedCookies = (
   response: Response,
 ): Map<string, string> => {
   const changes = new Map<string, string | null>(
-    response.headers.getSetCookie().map((line) => {
-      const [pair = "", ...attributes] = line.split(";");
-      const at = pair.indexOf("=");
-      const name = pair.slice(0, at);
-      const expired = attributes.some((part) =>
-        /^\s*max-age=0\s*$/i.test(part),
-      );
-      return [name, expired ? null : pair.slice(at + 1)];
-    }),
+    response.headers
+      .getSetCookie()
+      .flatMap((line): [string, string | null][] => {
+        const [pair = "", ...attributes] = line.split(";");
+        const at = pair.indexOf("=");
+        if (at <= 0) return [];
+        const name = pair.slice(0, at);
+        const expired = attributes.some((part) =>
+          /^\s*max-age=0\s*$/i.test(part),
+        );
+        return [[name, expired ? null : pair.slice(at + 1)]];
+      }),
   );
   return new Map(
     [...new Map<string, string | null>([...jar, ...changes])].flatMap(
@@ -185,7 +188,7 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     const response = await send(
       new Request(`${origin}${path}`, { ...init, headers }),
     );
-    jar.write(updatedCookies(currentJar, response));
+    jar.update((latest) => updatedCookies(latest, response));
     return response;
   };
 

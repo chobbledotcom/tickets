@@ -165,6 +165,27 @@ describe("contract drift lines", () => {
       ),
     ).toEqual([]);
   });
+
+  it("handles machine, node, and event names matching Object.prototype keys", () => {
+    expect(
+      driftLines(contracts({}), contracts({ constructor: machine() })),
+    ).toEqual(["+ machine added: constructor"]);
+    expect(
+      driftLines(contracts({ toString: machine() }), contracts({})),
+    ).toEqual(["- machine removed: toString"]);
+    expect(driftOf(withTable({}), withTable({ toString: { e: "b" } }))).toEqual(
+      ["+ declared move allowed: m.toString --e--> b"],
+    );
+    expect(
+      driftOf(withTable({ constructor: { e: "b" } }), withTable({})),
+    ).toEqual(["- declared move refused: m.constructor --e--> b"]);
+    expect(
+      driftOf(withTable({ a: {} }), withTable({ a: { toString: "b" } })),
+    ).toEqual(["+ declared move allowed: m.a --toString--> b"]);
+    expect(
+      driftOf(withTable({ a: { constructor: "b" } }), withTable({ a: {} })),
+    ).toEqual(["- declared move refused: m.a --constructor--> b"]);
+  });
 });
 
 describe("contract drift report", () => {
