@@ -1,4 +1,5 @@
 // effects: pure
+import { replacing } from "#shared/replacements.ts";
+
 /** Strip trailing slashes from a path while keeping root `"/"` intact. */
-export const normalizePath = (path: string): string =>
-  path.replace(/(?!^)\/+$/, "");
+export const normalizePath = replacing([/(?!^)\/+$/, ""]);
