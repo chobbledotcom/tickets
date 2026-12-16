@@ -1,0 +1,542 @@
+# Deep review: [PR #3442 — Reserve warehouse stock by date and show shortages on the forecast](https://github.com/chobbledotcom/tickets/pull/3442)
+
+## Verdict
+
+**Block merge.** The reservation engine is largely sound, but the forecast can promise the same physical stock twice, booking edits can invalidate existing reservations, and bulk check-outs leave warehouse capacity figures wrong. There is also an upgrade compatibility regression.
+
+The green CI results do not cover these failures.
+
+## Scope and method
+
+| | Reviewed |
+|---|---|
+| Branch | `stock-pools-allocations-forecast` |
+| Base | `0d39f7a74` |
+| Head | `98bbee3d1` |
+| Changed files | 229 |
+| Additions | 15,276 |
+| Deletions | 2,057 |
+| Review workers | 29 |
+| Independent verifiers | 18 |
+
+- Reviewed the branch against the PR's actual base and confirmed that the local and remote heads match.
+- Applied all 52 checks in `docs/review-checklist.md`, plus the supplementary 68-item deep-review checklist.
+- Checked the implementation against [the agreed requirements for #3222](https://github.com/chobbledotcom/tickets/issues/3222#issuecomment-7680773328), related PRs, recent history and existing implementations.
+- Reviewed the reservation, forecast, transition, migration, authorisation and booking paths in depth. Sampled lower-risk templates, generated records and supporting test infrastructure.
+- All workers used `deepseek-v4.1-flash-flex:high`.
+- Post-review filter: 0 trusted-supplier hypotheticals, 1 implausible regression-test proposal and 0 undocumented third-party assumptions retained as findings after filtering. False positives were separately discarded.
+
+---
+
+# 1. Blocking findings
+
+## P1.1 — The forecast counts the same physical stock twice
+
+**Checklist:** C2, C25, C34, C42  
+**Confidence:** High
+
+**Locations**
+
+- `src/shared/stock/forecast.ts:108-141`
+- `src/shared/stock/forecast.ts:218-233,282-300`
+- `src/shared/stock/demand.ts:54-89`
+
+The forecast calculates supply independently for pools and directly linked items. A stock item can belong to both.
+
+Consider a warehouse with one tent, `TENT-01`, which also belongs to the Bell Tents pool.
+
+| Saturday | Needed | Forecast supply | Reported shortage |
+|---|---:|---:|---:|
+| Alice — specific TENT-01 | 1 | 1 | 0 |
+| Bob — any Bell Tent | 1 | 1 | 0 |
+
+Both rows report **Ready**. There is only one tent.
+
+The allocation engine correctly rejects the second reservation with `date_conflict`. The forecast, whose purpose is to discover this problem in advance, does not.
+
+The same problem applies when a pooled item is also a required kit accessory.
+
+The existing test at `test/shared/stock/forecast.test.ts:397-456` checks allocation credits, not the consistency of shared physical supply.
+
+**Preferred fix:** Calculate availability against physical item identities first. Account for actual allocations and specific-item requirements before offering the remaining interchangeable supply to pools.
+
+Test both assignment orders, no assignments, partial assignments and a pool with sufficient spare stock.
+
+---
+
+## P1.2 — A listing duration edit can create overlapping reservations
+
+**Checklist:** C17, C18, C19  
+**Confidence:** High
+
+**Locations**
+
+- `src/shared/db/stock/allocation-guards.ts:241-270`
+- `src/features/admin/listings-edit.ts:407-420`
+- `src/features/admin/listings-edit-save.ts:53-68`
+- `src/shared/db/attendees/update.ts:100-115`
+
+The new listing guard correctly checks for active allocations inside the listing update transaction.
+
+However, the existing booking-range recalculation happens **after that transaction commits**.
+
+```mermaid
+sequenceDiagram
+    participant A as Listing editor
+    participant DB as Database
+    participant B as Warehouse operator
+    A->>DB: Change Saturday hire from 1 day to 2
+    DB->>DB: Check active allocations: none
+    DB-->>A: Commit listing change
+    B->>DB: Reserve tent for Saturday booking
+    DB-->>B: Accepted using original one-day range
+    A->>DB: Recalculate booking end dates
+    DB->>DB: Saturday reservation now covers Sunday
+```
+
+If another booking already holds that tent on Sunday, the database now contains overlapping reservations which neither original reservation request could have created.
+
+This is particularly significant because the allocation table derives its reservation window from the booking. Changing the booking changes the allocation.
+
+**Preferred fix:** Move `recomputeListingBookingRanges` into the same transaction as the listing change and stock guard. Keep the operator warning and presentation work outside the transaction.
+
+---
+
+## P1.3 — An otherwise unchanged attendee edit can overwrite a protected booking range
+
+**Checklist:** C17, C19, C38  
+**Confidence:** Medium-high; static interleaving, not runtime reproduced.
+
+**Locations**
+
+- `src/shared/db/attendees/atomic-update.ts:140-153,164-193`
+- `src/shared/db/attendees/atomic-update.ts:208-240,302-315,390-424`
+- `src/shared/db/attendees/booking-rows.ts:25-32`
+
+The edit planner adds a stock guard only when the **previously read** booking dates differ from the submitted dates, or quantity becomes zero.
+
+But the eventual SQL update writes `startAt` and `endAt` even for unchanged lines. Its row predicate pins the old start date, not the old end date.
+
+A concrete interleaving:
+
+1. An attendee edit reads a two-day Saturday booking.
+2. Another operator shortens it to Saturday only.
+3. Warehouse staff reserve the same tent separately for Saturday and Sunday.
+4. The first edit saves an unrelated change using its original booking data.
+
+The first request classified the booking as unchanged. Its batch therefore has no stock guard for that line. It can restore the original two-day duration over the newly protected reservation.
+
+The ordinary moved-line regression tests do not address this case.
+
+**Preferred fix:** Do not rewrite unchanged booking dates. Where a write must replace dates, check the original end date or evaluate the proposed change against the live row inside the atomic batch. Abort the entire edit on conflict.
+
+---
+
+## P1.4 — Checked-out bulk items still occupy warehouse capacity
+
+**Checklist:** C2, C8, C34, C40  
+**Confidence:** High
+
+**Locations**
+
+- `src/shared/db/stock/allocation-transitions.ts:212-223`
+- `src/shared/db/stock/query.ts:92-104`
+- `src/shared/db/stock/scanner-inspect.ts:159-195`
+- `src/shared/stock/calculators.ts:298-325`
+
+Bulk allocations deliberately leave the stock item's status as `available`. That makes sense: part of the batch can remain available.
+
+The existing physical inventory calculations, however, use the item's status and **entire stored quantity**.
+
+For a batch of five chairs weighing 5 kg each:
+
+| State | Physically in warehouse | Reported warehouse weight |
+|---|---:|---:|
+| Before checkout | 25 kg | 25 kg |
+| Three checked out | 10 kg | 25 kg |
+| All five checked out | 0 kg | 25 kg |
+
+This affects location capacity, scanner inventory and the overload decision during putaway.
+
+It directly contradicts `src/locales/en/guide-operations.json:106`, which says checked-out stock does not count towards location capacity.
+
+**Preferred fix:** Introduce one shared physical-on-hand quantity projection:
+
+- Unit items follow their existing status rule.
+- Bulk items subtract physically checked-out allocations.
+- Future reservations do not reduce physical warehouse occupancy.
+
+Use that projection in capacity, putaway, location summaries and scanner audit reads. Do not change the stored quantity merely because stock is temporarily out.
+
+---
+
+## P1.5 — Previously valid stock links become unreadable after upgrade
+
+**Checklist:** C31, C35, C49, C50  
+**Confidence:** High
+
+**Locations**
+
+- `src/shared/stock/accessories.ts:72-90`
+- `src/shared/stock/item-listings.ts:40-55`
+- `src/shared/stock/primitives.ts:11-20`
+- `src/features/admin/api-stock-links.ts:167-176`
+- `src/shared/db/migrations/2026-12-19_stock_pools_and_allocations.ts:8-20`
+
+The branch introduces a maximum link quantity of 10,000. The limit is applied to request schemas **and stored-row response schemas**.
+
+On the base branch, a bulk accessory or listing link with `quantity_required = 10001` is valid. The database also accepts it.
+
+The migration does not change these existing rows.
+
+After deployment, a GET of the affected item's listing or accessory collection reaches:
+
+```typescript
+jsonResponse(v.parse(responseSchema, format(loaded)));
+```
+
+The response parser rejects the stored quantity. One legacy link breaks the entire collection response.
+
+This is not hypothetical malformed data. It is data that the previous production API explicitly accepted.
+
+**Preferred fix:** Keep the stored-row schema compatible with existing positive whole numbers. Apply the new maximum to new values submitted through write boundaries. If existing quantities must change, require an explicit migration policy rather than silently reducing an operator's requirements.
+
+Add an upgrade test with a real pre-migration link above the new maximum.
+
+---
+
+# 2. Other correctness and contract findings
+
+These are worth fixing in the same PR. Several are direct consequences of having different implementations of the same domain decision.
+
+| Severity | Location | Finding | Evidence and preferred fix |
+|---|---|---|---|
+| P2 | `src/shared/db/stock/allocation-reads.ts:303-353` | **Attendee Stock and Forecast disagree about required stock.** | The tab rebuilds expected quantities from direct and pool links. It omits required kit expansion and ignores refunded status. Reserve a speaker without its required lead: the tab shows the speaker fully assigned while Forecast still requires the lead. Use `bookingRequirementsOf` from `src/shared/stock/demand.ts:156-215` for both surfaces. |
+| P2 | `src/features/admin/deliveries.ts:120-148`; `src/ui/templates/admin/deliveries/run-sheet.tsx:183-231` | **Driver actions are calculated for the wrong booking identity.** | Two hires for the same customer and listing can have a collection and a drop-off on the same day. The renderer combines their permitted events, exposing Return on an item not yet due. A bulk return then fails entirely. Derive actions per `listingAttendeeId` before grouping. |
+| P2 | `src/shared/stock/forecast.ts:170-179,258-290` | **Undated stock can cause an unexplained shortage.** | An undated refunded order with an active allocation reduces supply every day, but the alert code requires a dated window. Out-of-service assignments on undated orders also lose their individual alerts. Present undated alerts once, with links to the affected customers. |
+| P2 | `src/ui/templates/admin/stock/shared.tsx:40-45` | **The stock panel can show the wrong calendar day.** | A standard listing at 00:30 British summer time is stored as 23:30 UTC on the previous day. The panel returns the raw timestamp while the reservation rule uses the local calendar day. Use the existing timezone-aware date formatter. |
+| P2 | `src/shared/db/stock/allocation-transitions.ts:193-208`; `src/locales/en/stock.json:408` | **The bulk-loss warning uses the wrong unit.** | One future reservation needs four cables. A loss leaves two. The code calculates a shortfall of two units, but the message says two upcoming reservations are short. Report units short, or calculate the number of affected reservations separately. |
+| P2 | `src/features/admin/deliveries.ts:241-249,286-287,358-365` | **Staff lose their selected delivery date after a stock action.** | A member of staff checks out an item on a future run sheet and is redirected to today's deliveries. Preserve the validated selected date through the redirect, including on refusal. |
+| P2 | `src/ui/templates/admin/stock/allocation-actions.tsx:42-49,102-124` | **Mark lost has no confirmation.** | One click permanently closes the allocation and reduces bulk quantity or marks a unit missing. The danger styling is not an interlock. Use the existing confirmation pattern and name the item and quantity. |
+| P2 | `src/ui/templates/admin/stock/allocation-actions.tsx:128-133`; `src/shared/stock/allocation-wire.ts:97,161-163` | **The bulk action UI can generate a request its own parser refuses.** | The renderer sends every row in a status group. The parser rejects more than 200. A line with 201 separately reserved units produces a dead Check out all button. Render bounded, clearly labelled batches. |
+| P2 | `src/shared/db/stock/allocation-transitions.ts:405-413` | **A multi-booking transition records activity against only the first booking.** | The command accepts a list of allocation IDs, but the activity entry takes its listing and attendee from the first target. Either enforce one booking per command or record one entry per affected booking inside the transaction. |
+
+### Retry semantics need a clearer contract
+
+Two smaller issues surfaced in the replay implementation.
+
+**`src/shared/stock/allocations.ts:366-373`**
+
+The replay check compares the requested status with the *current reachable status*, not necessarily the original creation request.
+
+A direct `checked_out` creation followed by a request with the same key and `reserved` can return a successful replay. This does not duplicate stock, but it cannot distinguish a changed creation request from a legitimate retry after a status transition.
+
+Retain enough immutable request identity to make that distinction if exact-request idempotency is the intended contract.
+
+**`src/shared/db/stock/allocations.ts:93-106`; `src/shared/db/stock/items.ts:359-363`**
+
+The PR promises to return the original accessory assignments on a kit retry. The implementation reconstructs them from surviving allocation rows.
+
+Cancel a kit accessory, detach it, retire it and delete it. A retry of the original keyed reservation can now return fewer accessories while reporting `replayed: true`.
+
+Either preserve the original response identity for the supported replay lifetime or explicitly define the API as returning surviving current assignments. The current PR claim is stronger than the implementation.
+
+---
+
+# 3. Shared design and maintainability
+
+The most important architectural problem is **not the amount of code**. It is that the branch has multiple authorities for the meaning of available and required stock.
+
+```mermaid
+flowchart TD
+    B[Booking and catalogue]
+    B --> F[Forecast demand]
+    B --> T[Attendee Stock requirements]
+    B --> R[Reservation validation]
+    B --> P[Physical warehouse capacity]
+
+    F --> A[Expands required kits and excludes refunds]
+    T --> C[Direct and pool links only]
+    R --> D[Checks physical item and booking windows]
+    P --> E[Uses stored item status and quantity]
+```
+
+These paths serve different purposes, but their shared facts should not differ.
+
+### Recommended consolidation
+
+| Existing implementation | Use as the authority for |
+|---|---|
+| `bookingWindowOf` | Calendar days and booking intervals |
+| `bookingRequirementsOf` | Required stock, kits, pools and refund treatment |
+| `creditBookingAllocations` | Assignment credits against requirements |
+| `peakOverlappingQuantity` | Simultaneous committed quantities |
+| `checkedOutQuantityOf` | Physical quantity currently away |
+| `STOCK_ALLOCATION_MACHINE` | Legal lifecycle events |
+
+Keep separate **projections** for Forecast, Stock and physical location capacity. Do not keep separate versions of the rules that feed those projections.
+
+### Additional design findings
+
+| Severity | Location | Finding | Preferred fix |
+|---|---|---|---|
+| P2 | `src/features/auth.ts:214-235` | `WAREHOUSE_AREAS` repeats warehouse ownership already represented in the admin surface and navigation. A newly added area can miss the feature gate without a type error. | Declare feature ownership on the destination or area and derive the gate. Include warehouse actions in mixed areas such as Deliveries and Attendees. |
+| P2 | `src/features/admin/api-stock-allocations.ts:79-96` | Only `kit_blocked` has a validated conflict envelope. Ordinary date and quantity conflicts construct their own response objects. | Declare a discriminated conflict schema and derive handler answers and API examples from it. |
+| P2 | `src/shared/stock/forecast-wire.ts:80,107-110` | Forecast dates use unrestricted `v.string()` fields despite an existing real-calendar-day schema. | Reuse `IsoDateSchema` from `src/shared/validation/date-string.ts:25`. |
+| P2 | `src/shared/stock/kit-rollup.ts:114-129` | The individual link maximum does not guarantee exact arithmetic across nested kits. Four links of 9,999 already exceed JavaScript's safe integer range. | Validate accumulated products and sums before accepting a kit graph. Otherwise a valid-looking graph can make the blocker response fail schema validation instead of returning 409. |
+
+The warehouse feature-gate finding is a **structural drift risk**, not a demonstrated bypass of a current route. The current warehouse routes I traced do enforce the feature switch.
+
+---
+
+# 4. Database and performance
+
+## P2 — Forecast cost grows with the entire booking history
+
+`src/shared/db/stock/forecast.ts:54-84`
+
+The daily booking query applies the selected date range in SQL. The standard-listing branch only requires:
+
+- A null booking start.
+- A non-empty listing date.
+- A stock-linked listing.
+
+Consequently, a seven-day forecast can read every historical booking for every dated, stock-linked standard listing. Each selected row also carries the ledger-derived refund check.
+
+The subsequent forecast calculation filters those rows in memory.
+
+**Fix:** Apply a timezone-correct date bound to standard listings in SQL. Preserve the separate active-allocation branch for overdue and undated holds.
+
+The 90-day range limit does not bound this query's historical work.
+
+## P2 — The attendee Stock tab loads the entire warehouse
+
+`src/shared/db/stock/allocation-reads.ts:250-288,299-377`
+
+Opening one customer's Stock tab loads:
+
+- Every stock item and location path.
+- Every active allocation in the warehouse.
+- Every item, pool and accessory relationship.
+- All logistics agents.
+
+It then calculates the available quantity for every usable item for each booking line.
+
+The batch avoids an N+1 query problem, which is good. It does not avoid unbounded transfer, repeated calculation or very large HTML selects.
+
+**Fix:** Scope allocation reads to relevant dates and candidate items. Calculate availability once per distinct booking window. Keep access to other stock through a deliberate search or bounded picker.
+
+The listing Stock tab has a smaller version of the same problem at `src/shared/db/stock/pools.ts:185-203`: it reads supply information for every pool member when it only needs the listing's linked pools.
+
+---
+
+# 5. Tests, formal verification and CI
+
+## The mutation gate skips this branch
+
+**P2 — material verification gap**
+
+`scripts/precommit/mutation-step.ts:65,298-304`
+
+The existing gate treats more than 100 changed source files as evidence of a stale base. It prints a notice and returns success without running mutation testing.
+
+| Measurement | Count |
+|---|---:|
+| Changed TypeScript source files | 121 |
+| Stale-base skip threshold | 100 |
+| Recorded mutation runs at the reviewed head | 0 |
+
+Here, the base is current. The branch is genuinely that large.
+
+The four new entries in `scripts/mutation/runs.jsonl` refer to `db70c7abd`, before substantial subsequent source changes.
+
+This is a pre-existing limitation of the gate exposed by the PR's approved size exception. It does not mean the tests are bad. It means a successful branch mutation command is not proof that this branch was mutation-tested.
+
+**Before merge:** Run targeted mutation batches against the final source, especially the allocation, forecast, stock guards and demand modules. Do not treat the skip as a successful mutation result.
+
+## The formal model is useful, but its evidence is narrower than it appears
+
+`verification/StockAllocations.tla:153-189`  
+`scripts/verify-models/stock-allocations.ts:33-60`
+
+The model observes actual production operations and independently describes expected transitions. Its negative controls are worthwhile.
+
+However, the observed trail does not exercise:
+
+- Direct bulk check-out through `checkoutNow`.
+- Refused terminal operations such as returning a reservation.
+- Changes to bulk item availability status.
+
+The stock allocation model passing does not establish correctness of these paths, nor does it cover booking-duration races or shared supply across forecast resources.
+
+Extend the observed trail where the model already defines the corresponding verdict. Document the remaining assumptions explicitly.
+
+## Highest-value missing regression tests
+
+These are the tests I would require before approving the fixes.
+
+| Priority | Scenario | Required assertion |
+|---|---|---|
+| P1 | One physical unit satisfies both a direct link and a pool link | Forecast reports a shortage of one across two same-day orders. |
+| P1 | Reservation competes with a fixed-duration listing edit | Either the reservation or date change is refused. No overlapping allocation survives. |
+| P1 | Stale attendee save follows a duration change and reservation | The current booking window and protected allocation remain intact. |
+| P1 | Partial and complete bulk check-outs | Capacity and scanner quantities reflect actual stock on hand. Returns restore them. |
+| P1 | Upgrade with a previously valid 10,001-unit link | Both link collection APIs remain readable without losing quantity. |
+| P2 | Required kit omitted during reservation | Forecast and the attendee Stock tab report the same missing accessory. |
+| P2 | Same customer and listing have different delivery legs on one day | Each allocation exposes only its own valid actions. Bulk actions contain only eligible rows. |
+| P2 | Active and terminal allocations during attendee merge | Submitted merge refuses active stock and correctly repoints terminal history. |
+| P2 | Bulk transition boundary | 200 valid targets succeed. A larger set gets a usable bounded interface. |
+
+One specific evidence gap: `test/blackbox/stock-allocations-guards.test.ts:107-119` checks the attendee delete page and merge panel, not the actual submitted stock-protected operations. The transaction guard itself looks correct, but the tests should reach it.
+
+---
+
+# 6. PR description accuracy
+
+The [current hosted CI run](https://github.com/chobbledotcom/tickets/actions/runs/49429656500) passed at `98bbee3d1`, including all four test shards, browser contracts, specifications and model checks.
+
+The PR description links to an earlier run at `fd40e52a4`.
+
+The size figures are stale too. The review's read-only size calculation reported:
+
+| Metric | PR description | Reviewed head |
+|---|---:|---:|
+| Source code lines | 7,152 | 8,200 |
+| Source code tokens | 40,812 | 46,417 |
+| Test code lines | 3,731 | 4,362 |
+| Test code tokens | 26,467 | 30,486 |
+
+The owner explicitly authorised one large PR. I would **not** request a split solely because it exceeds the normal 1,000-line limit.
+
+I would update the description to state the actual scope, cite the final-head CI run, and distinguish targeted mutation evidence from the skipped branch-wide gate.
+
+---
+
+# 7. Repository checklist coverage
+
+Each numbered item from `docs/review-checklist.md` is accounted for below. A pass means no concrete defect was found in the inspected paths, not an exhaustive proof.
+
+| Checklist | Status | Assessment |
+|---|---|---|
+| C1 — Declare cases once | Fail | Warehouse feature membership and stock requirement rules have multiple declarations. |
+| C2 — Reuse the rule | Fail | Forecast, attendee progress and physical availability diverge. |
+| C3 — Preserve caller differences | Pass | The listing-link resource preserves item-specific and pool-specific checks. |
+| C4 — Structural drift | Fail | Warehouse area membership can drift without a type error. |
+| C5 — Test-only code and generalisations | Uncertain | Production callers sampled, not exhaustively resolved. |
+| C6 — Remove old paths | Pass | Existing item-listing queries and commands moved to the shared resource. |
+| C7 — Load code where used | Uncertain | No bundle-size or cold-start measurement. |
+| C8 — Classify valid states | Fail | Bulk inventory status alone does not describe physical presence. |
+| C9 — Validate external data | Pass | Allocation bodies, form targets and filters parse at entry. |
+| C10 — Do not manufacture invariants | Pass | No demonstrated normal-path violation. |
+| C11 — Distinguish failures | Pass | Principal conflicts and missing resources have separate outcomes. |
+| C12 — Reach authority checks | Pass | Driver refusal tests use valid requests and exercise authorised controls. |
+| C13 — Authoritative side effects | Fail | Multi-booking activity is attributed to the first target. |
+| C14 — Delegated authority | Pass | The transition checks each booking's own agent, leg and date. |
+| C15 — Sensitive data minimisation | Pass | Scanner responses omit customer details. Forecast names are decrypted late. |
+| C16 — Secrets in diagnostics | Pass | No new secret exposure identified. |
+| C17 — Guard inside the write | Fail | Listing and attendee range changes have race windows. |
+| C18 — Commit related facts together | Fail | Listing duration and existing booking ranges commit separately. |
+| C19 — Protect new work | Fail | A stale booking save can replace a newer protected range. |
+| C20 — Replay protection | Uncertain | Exact replay semantics after accessory deletion need definition. |
+| C21 — Independent cleanup | Fail | Kit replay depends on surviving accessory rows. |
+| C22 — External obligation lifetime | N/A | No new external provider lifecycle. |
+| C23 — Separate obligations | Pass | Delivery completion and stock transitions remain separate operations. |
+| C24 — Expected transition states | Pass | Stale, unavailable and physically checked-out states remain distinct. |
+| C25 — Full identity | Fail | Run-sheet event grouping loses booking-line identity. |
+| C26 — Enforce uniqueness | Pass | Partial unique indexes protect allocation keys and pool identities. |
+| C27 — Explicit writable fields | Pass | Allocation writes project stored fields explicitly. |
+| C28 — Omission versus change | Pass | No confirmed sparse-update data loss. |
+| C29 — Indirect deletion | Pass | Active allocations block destructive attendee and listing operations. |
+| C30 — Historical records | Uncertain | Terminal deletion is deliberate, but its effect on retry history is unresolved. |
+| C31 — Old records and requests | Fail | Legacy quantities above 10,000 break collection reads. |
+| C32 — Warm readers | Pass | Primary reads and existing invalidation mechanisms retained in inspected paths. |
+| C33 — Resource growth | Fail | Unbounded dated booking history and warehouse-wide picker reads. |
+| C34 — Allocation basis and total | Fail | Shared physical supply is counted twice. Bulk shortage units are mislabeled. |
+| C35 — Consistent input rules | Fail | Bulk form generation exceeds parser limits; legacy and new quantity contracts differ. |
+| C36 — Whole response contract | Uncertain | Hosted contract checks passed; headers not independently exercised. |
+| C37 — Creation defaults | Pass | Transitions do not reset creation-only fields. |
+| C38 — No false success | Pass | Guarded writes check returned rows and propagate failures. |
+| C39 — Dynamic interaction | Uncertain | Browser interaction was not independently exercised. |
+| C40 — Display vocabulary | Fail | Bulk-loss warnings and standard-listing dates disagree with their underlying facts. |
+| C41 — Meaningful exclusions | Pass | Reviewed exclusion tests use populated responses and positive controls. |
+| C42 — Assert promised outcomes | Fail | Shared-supply tests omit the shortage outcome. |
+| C43 — Both sides of boundaries | Fail | Bulk transition cap and legacy upgrade boundary lack complete coverage. |
+| C44 — Completion synchronisation | Pass | Reviewed asynchronous tests await actual operations. |
+| C45 — Independent tests | Pass | Reviewed tests use isolated fixtures and environments. |
+| C46 — Live regression paths | Fail | Merge and delete stock protection is tested principally through page inspection. |
+| C47 — Production decisions | Pass | The formal observer executes production allocation commands. |
+| C48 — Reachable evidence | Fail | Several declared model verdicts do not occur in the observed trail. |
+| C49 — Domain schemas | Fail | Forecast date outputs accept arbitrary strings. |
+| C50 — Wire responses and examples | Fail | Ordinary allocation conflicts lack shared response schemas. |
+| C51 — Standard helpers | Pass | Existing collection, validation and query helpers are extensively reused. |
+| C52 — Merge parallel paths | Fail | Attendee requirements duplicate rather than consume the forecast demand rule. |
+
+### Supplementary deep-review checklist
+
+| Items | Status | Evidence |
+|---|---|---|
+| B1–2, B6–7 | Pass | Existing implementations, related PRs, link builders and preview fixtures reviewed. |
+| B3 | Uncertain | Historical removal search was not exhaustive. |
+| B4–5 | Fail | Repeated requirement calculations and feature ownership. |
+| B8, B11 | Fail | Mutation skip and incomplete physical stock invariants. |
+| B9–10 | N/A | No relevant new syntax gate or denylist. |
+| B12 | Pass | Existing central authorisation and response infrastructure retained. |
+| B13–14 | Fail | Missing behavioural partitions and incomplete forecast assertions. |
+| B15–16 | Pass | Final-head hosted route, contract and scenario checks passed. |
+| B17 | Uncertain | Local and hosted execution parity not independently established. |
+| B18 | Fail | Mutation evidence predates the final changes. |
+| B19–26 | N/A | No relevant runtime pin, process management or mutation-runner implementation changes. |
+| B27 | Fail | Final branch mutation evidence unavailable. |
+| B28 | N/A | No new external advisory integration. |
+| B29, B36 | Pass | Role checks and sensitive response handling reviewed. |
+| B30–32, B34–35, B39–40 | N/A | No relevant authentication, credential or infrastructure changes. |
+| B33 | Fail | Activity attribution for mixed-target batches. |
+| B37–38 | Uncertain | Database-level authorisation backstops and long-term retention not independently established. |
+| B41, B43, B46 | Uncertain | No independent browser, contrast or header verification. |
+| B42, B44–45, B48 | N/A | No material stylesheet or animation changes. |
+| B47, B49–50, B54 | Pass | Declared routes, navigation, guide and discoverability generally consistent. |
+| B51–53, B55–58 | Fail | Inconsistent stock model, feedback, destructive actions and invalid bulk controls. |
+| B59–60, B62 | Fail | Stale PR figures, verification evidence and inaccurate operator guarantees. |
+| B61 | Uncertain | No separate status-document update established as necessary. |
+| B63, B65 | Pass | No significant documentation debris or file-size violation identified. |
+| B64 | N/A | No new external architecture exception. |
+| B66–67 | Uncertain | Minor redundancy candidates not conclusively established. |
+| B68 | Fail | The link quantity cap does not guarantee exact nested arithmetic as claimed. |
+
+---
+
+# 8. What looks sound
+
+There is substantial good engineering here.
+
+- **Reservation concurrency:** Creation and transition commands use write transactions, live allocation reads and guarded updates. The ordinary double-reservation path is well protected.
+- **Half-open date intervals:** Adjacent reservations remain possible. A physical check-out still prevents a second simultaneous physical check-out.
+- **Kit allocation atomicity:** Required accessories are planned and validated before writes. Shared descendants accumulate quantities rather than disappearing through deduplication.
+- **Lost-stock handling:** Unit loss preserves future reservations for operator intervention. Bulk loss reduces stored quantity and surfaces shortages.
+- **Authorisation:** The driver endpoint restricts events to check-out and return and checks each target's own delivery leg. The run-sheet issue is a rendering and grouping defect, not a demonstrated authorisation bypass.
+- **Merge protection:** `src/shared/merge/attendee-merge.ts:228` checks both source and target inside the transaction. The suspected active-allocation orphaning path is blocked.
+- **Sensitive data:** Scanner inspection exposes allocation counts rather than customer details. Forecast customer decryption happens after selecting visible results.
+- **Shared infrastructure:** The new listing-link resource is a genuine consolidation of the existing item-link implementation.
+- **Formal verification:** The production observer and negative controls provide meaningful evidence within their declared scope.
+
+## Not verified
+
+This was a read-only review. No source changes, commits, PR comments or local test runs were made.
+
+I inspected the hosted CI results rather than rerunning the suite. The size calculation was performed during review. LSP access was denied by the environment, so caller analysis relied on source inspection and repository searches.
+
+I did not independently reproduce the concurrency interleavings, exercise the deployed preview, benchmark a production-sized warehouse, or run the mutation gate.
+
+---
+
+## Recommended merge order
+
+1. Fix physical supply accounting, including direct versus pool demand and checked-out bulk quantities.
+2. Close both booking-range race windows.
+3. Restore compatibility with existing stock links.
+4. Unify attendee and forecast requirements.
+5. Correct the run-sheet actions, operator feedback and bulk boundaries.
+6. Add the missing regression cases and obtain final-head mutation evidence.
+7. Refresh the PR description.
+
+**Bottom line:** I would retain the overall architecture and request changes. The principal problem is not the reservation write engine. It is that several surrounding systems can report or create a state that the reservation engine itself would refuse.
