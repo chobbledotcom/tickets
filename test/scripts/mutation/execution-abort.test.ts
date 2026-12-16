@@ -39,16 +39,16 @@ describe("mutation test execution worker errors", () => {
         },
       },
     );
-    const outcome = running.then(
-      () => {
-        runSettled.write(true);
+    const outcome = (async (): Promise<unknown> => {
+      try {
+        await running;
         return null;
-      },
-      (error: unknown) => {
-        runSettled.write(true);
+      } catch (error) {
         return error;
-      },
-    );
+      } finally {
+        runSettled.write(true);
+      }
+    })();
 
     try {
       const worker2Signal = await worker2Started.promise;
