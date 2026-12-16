@@ -301,7 +301,7 @@ const ANSWERS: Answer[] = [
     },
     name: "refuses a database config with no primary region",
     run: (api) => api.createDatabase("n"),
-    text: { primary_regions: [] },
+    text: { primary_regions: [], replica_regions: [] },
   },
 ];
 
