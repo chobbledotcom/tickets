@@ -70,10 +70,16 @@ export const stockBookingGuards: ModelGuide = {
           symbol: "listingStockEditRefusalTx",
         },
       ],
-      rules: ["CanAssignA1", "IsLiveAlloc", "SnapshotFresh", "GuardValid"],
+      rules: [
+        "AnyLiveAlloc",
+        "CanAssignA1",
+        "IsLiveAlloc",
+        "SnapshotFresh",
+        "GuardValid",
+      ],
       title:
-        "Refuse stale forms, stale quantity edits, and unsafe shifts while active",
-      what: "After Attendee 1's quantity rises from 1 to 2 on the same start date, both a stale quantity edit and a stale reviewed allocation form fail closed. Fresh review reserves once, an identical retry replays without duplication, and active stock blocks schedule shifts, date shifts, deletes, and merges.",
+        "Refuse stale forms, stale quantity edits, unsafe shifts, and off-state writes",
+      what: "After Attendee 1's quantity rises from 1 to 2 on the same start date, both a stale quantity edit and a stale reviewed allocation form fail closed. Fresh review reserves once, an identical retry replays without duplication, active stock blocks schedule shifts, date shifts, deletes, merges, and disabling Warehouse, and turning Warehouse off after stock clears blocks new assignments.",
     },
     {
       code: [
@@ -96,8 +102,8 @@ export const stockBookingGuards: ModelGuide = {
       code: [{ path: producer, symbol: "stockBookingGuardsModel" }],
       rules: ["GuardStepPasses", "ApplyGuardCommand", "Next", "Safety"],
       title:
-        "Verify every step inductively and reject all seven negative controls",
-      what: "The checker proves every transition inductively and confirms seven controls fail: dropping the quantity comparison, accepting a stale form, bypassing a listing shift, clobbering a moved end_at, bypassing an active delete, orphaning a merge allocation, and starting from an invalid state.",
+        "Verify every step inductively and reject all eight negative controls",
+      what: "The checker proves every transition inductively and confirms eight controls fail: dropping the quantity comparison, accepting a stale form, bypassing a listing shift, clobbering a moved end_at, bypassing an active delete, orphaning a merge allocation, allowing a hidden assignment while Warehouse is off, and starting from an invalid state.",
     },
   ],
   title:

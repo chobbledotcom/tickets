@@ -14,7 +14,10 @@ import { tables } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import { ALLOCATION_ROW_COLS } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
+import { checkedOutMapOf } from "#db/stock/on-hand.ts";
+import { capacityReads } from "#db/stock/query.ts";
 import {
+  type PlanItemSyncsError,
   type PlannedItemSync,
   planItemSyncsOn,
 } from "#db/stock/transition-sync.ts";
@@ -39,12 +42,15 @@ import type {
   AllocationTransitionTarget,
   StockAllocationWarning,
 } from "#shared/stock/allocation-wire.ts";
-import type { AllocationCheckFailure } from "#shared/stock/allocations.ts";
 import {
   type DeliveryAllocationEvent,
   STOCK_ALLOCATION_MACHINE,
   type StockAllocationEvent,
 } from "#shared/stock/machines.ts";
+import {
+  findReturnLocationOverloads,
+  type ReturnLocationOverload,
+} from "#shared/stock/return-overload.ts";
 import type { StoredStatus } from "#shared/stock/status-machine.ts";
 import {
   type DateString,
@@ -65,10 +71,12 @@ export type TransitionAllocationsInput = (
   | {
       readonly deliveryScope?: undefined;
       readonly event: StockAllocationEvent;
+      readonly expectedPreviewToken?: string | undefined;
     }
   | {
       readonly deliveryScope: DeliveryTransitionScope;
       readonly event: DeliveryAllocationEvent;
+      readonly expectedPreviewToken?: undefined;
     }
 ) & {
   readonly targets: readonly AllocationTransitionTarget[];
@@ -76,6 +84,7 @@ export type TransitionAllocationsInput = (
 
 type TransitionAllocationsSuccess = {
   readonly allocations: readonly StockAllocation[];
+  readonly locationOverloads: readonly ReturnLocationOverload[];
   readonly warnings: readonly StockAllocationWarning[];
 };
 
@@ -86,7 +95,7 @@ type TransitionTargetError =
   | { readonly code: "stale" };
 
 export type TransitionAllocationsError =
-  | AllocationCheckFailure
+  | PlanItemSyncsError
   | TransitionTargetError;
 
 const deliveryOwnsBookingOnDate = (
@@ -130,6 +139,7 @@ type StoredTransitionTarget =
     : never;
 
 type ValidTransitionTarget = {
+  readonly expectedLocationId?: number | undefined;
   readonly next: StoredStatus<StockAllocation["status"]>;
   readonly stored: StoredTransitionTarget;
 };
@@ -167,7 +177,11 @@ const planOneTarget = (
       plan.error === "refused" ? { code: "refused" } : { code: "stale" },
     );
   }
-  return okResult({ next: plan.value, stored });
+  return okResult({
+    expectedLocationId: target.expectedLocationId,
+    next: plan.value,
+    stored,
+  });
 };
 
 const transitionQuantitiesByItem = sumByKey(
@@ -203,6 +217,41 @@ const planTargetsOn = async (
   return okResult(planned.map((entry) => requireSuccess(entry)));
 };
 
+const previewExpectationFor = (
+  token: string | undefined,
+  validTargets: readonly ValidTransitionTarget[],
+) => {
+  if (token === undefined) return;
+  const [{ stored }] = firstOf(
+    validTargets,
+    "Mark lost preview requires one target",
+  );
+  return {
+    losingAllocationId: stored.id,
+    losingRevision: stored.revision,
+    token,
+  };
+};
+
+const returnOverloadsOn = async (
+  tx: TxScope,
+  quantitiesByItem: ReadonlyMap<number, number>,
+  returnedUnitIds: ReadonlySet<number>,
+): Promise<readonly ReturnLocationOverload[]> => {
+  const [locations, itemsAfter, links, checkedOutRows] = await readBatchOn(
+    tx,
+    capacityReads(),
+  );
+  return findReturnLocationOverloads({
+    checkedOutAfter: checkedOutMapOf(checkedOutRows),
+    itemsAfter,
+    links,
+    locations,
+    returnedByItem: quantitiesByItem,
+    returnedUnitIds,
+  });
+};
+
 const transitionStockAllocationsOn = async (
   tx: TxScope,
   input: TransitionAllocationsInput,
@@ -217,12 +266,23 @@ const transitionStockAllocationsOn = async (
   const targetsResult = await planTargetsOn(tx, input, targetIds);
   if (!targetsResult.ok) return targetsResult;
   const validTargets = targetsResult.value;
-  const syncsResult = await planItemSyncsOn(
-    tx,
-    input.event,
-    transitionQuantitiesByItem(validTargets),
+  const quantitiesByItem = transitionQuantitiesByItem(validTargets);
+  const expectedLocations = mapNotNullish(
+    ({ expectedLocationId, stored }: ValidTransitionTarget) =>
+      expectedLocationId === undefined
+        ? null
+        : { expectedLocationId, stockItemId: stored.stockItemId },
+  )(validTargets);
+  const syncsResult = await planItemSyncsOn(tx, {
+    event: input.event,
+    expectedLocations,
+    expectedPreview: previewExpectationFor(
+      input.expectedPreviewToken,
+      validTargets,
+    ),
+    quantitiesByItem,
     transitioningIds,
-  );
+  });
   if (!syncsResult.ok) return syncsResult;
 
   const now = nowIso();
@@ -236,9 +296,10 @@ const transitionStockAllocationsOn = async (
       ),
     })),
   );
-  const allWrites = syncsResult.value.flatMap((sync) => sync.writes);
+  const { returnedUnitIds, syncs } = syncsResult.value;
+  const allWrites = syncs.flatMap((sync) => sync.writes);
   const warnings = mapNotNullish((sync: PlannedItemSync) => sync.warning)(
-    syncsResult.value,
+    syncs,
   );
   const updatedAllocations = await writtenBatchOn(
     tx,
@@ -246,6 +307,11 @@ const transitionStockAllocationsOn = async (
     movementStatementsFor(allWrites, now),
     plaintextStockItemEntries(allWrites),
   );
+
+  const locationOverloads =
+    input.event === "return"
+      ? await returnOverloadsOn(tx, quantitiesByItem, returnedUnitIds)
+      : [];
 
   const byBooking = Map.groupBy(
     validTargets,
@@ -267,6 +333,7 @@ const transitionStockAllocationsOn = async (
 
   return okResult({
     allocations: updatedAllocations,
+    locationOverloads,
     warnings,
   });
 };

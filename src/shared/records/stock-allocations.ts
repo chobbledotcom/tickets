@@ -1,5 +1,6 @@
 /** Stock allocation messages for admin pages, run sheets, and the API. */
 
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
@@ -10,6 +11,10 @@ import {
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
+import {
+  formatReturnLocationOverloads,
+  type ReturnLocationOverload,
+} from "#shared/stock/return-overload.ts";
 
 /** Base refusal messages and HTTP statuses for stock allocation commands. */
 export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(
@@ -22,17 +27,33 @@ const reviewedDatesLabel = (window: BookingWindow): string =>
     ? t("stock.allocation.undated")
     : formatDateRangeLabel(window.startDay, window.endDay);
 
+/** @unread-fields external-output: serialized by wireStockAllocationConflict. */
+export type ReturnDestinationConflict = {
+  readonly code: "return_destination_changed";
+  readonly currentLocationId: number;
+  readonly currentLocationPath: string;
+  readonly expectedLocationId: number;
+  readonly sku: string;
+};
+
 /** Format a refusal message for an allocate or transition error. */
 export const formatAllocateError = (
   error:
     | AllocateStockError
+    | ReturnDestinationConflict
     | {
         readonly code: Exclude<
           StockAllocationFailure,
-          AllocateStockError["code"]
+          AllocateStockError["code"] | "return_destination_changed"
         >;
       },
 ): string => {
+  if (error.code === "return_destination_changed") {
+    return t("stock.allocation.error.return_destination_changed_detail", {
+      path: error.currentLocationPath,
+      sku: error.sku,
+    });
+  }
   if (error.code === "kit_quantity_overflow") {
     return t("stock.allocation.error.kit_quantity_overflow", {
       id: error.itemId,
@@ -73,9 +94,13 @@ export const formatAllocateError = (
 
 export const formatAllocationWarnings = (
   warnings: readonly StockAllocationWarning[],
+  locationOverloads: readonly ReturnLocationOverload[] = [],
 ): string =>
-  warnings
-    .map(({ affectedCount, kind, sku }) =>
+  compact([
+    ...warnings.map(({ affectedCount, kind, sku }) =>
       t(`stock.allocation.warning.${kind}`, { count: affectedCount, sku }),
-    )
-    .join(" ");
+    ),
+    locationOverloads.length > 0
+      ? formatReturnLocationOverloads(locationOverloads)
+      : null,
+  ]).join(" ");

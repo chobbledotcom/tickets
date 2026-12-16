@@ -1,29 +1,31 @@
 ----------------------- MODULE StockBookingGuards -----------------------
 \* Two-actor concurrency guards between warehouse stock allocations and
-\* listing/booking edits, reviewed forms, line replacements, deletes, and merges.
-\* Active stock allocations block listing schedule shifts, booking date shifts,
-\* attendee deletes, and attendee merges so one unit item can never be forced
-\* into overlapping windows or orphaned. Stale quantity, date, and removal edits
-\* fail closed on pinned end_at and quantity, reviewed allocation forms refuse
-\* drifted orders, retries replay without duplication, line replacements clear
-\* terminal rows with zero orphans, and merges repoint returned allocations onto
-\* the surviving attendee.
+\* listing/booking edits, reviewed forms, line replacements, deletes, merges,
+\* and the Warehouse feature switch. Active stock allocations block listing
+\* schedule shifts, booking date shifts, attendee deletes, attendee merges, and
+\* turning Warehouse off so one unit item can never be forced into overlapping
+\* windows or orphaned. Stale quantity, date, and removal edits fail closed on
+\* pinned end_at and quantity, reviewed allocation forms refuse drifted orders
+\* or a disabled Warehouse, retries replay without duplication, line
+\* replacements clear terminal rows with zero orphans, and merges repoint
+\* returned allocations onto the surviving attendee.
 EXTENDS Apalache, Integers, ModelRules, StockBookingGuardsData
 
 \* scripts/verify-models/stock-booking-guards.ts supplies GuardFacts by running
 \* commitReviewedStockAssignment, transitionStockAllocations, listingRecord.update,
 \* applyAttendeeAtomicEdit, buildAttendeeEditBatch (stale snapshot),
-\* deleteAttendee, and applyAttendeeMerge against an isolated SQLite database.
+\* deleteAttendee, applyAttendeeMerge, and setAdminFeatureEnabled against an
+\* isolated SQLite database.
 \* Observed: the outcome and stored listing duration, attendee-1 booking span
 \* and quantity, stale snapshot span/quantity, allocation statuses, allocation
-\* owner, and orphan count before and after each command.
+\* owner, orphan count, and Warehouse switch before and after each command.
 \* Assumed: each transaction commits or rolls back atomically; stale edits and
 \* stale forms represent a second actor whose pre-read raced with a commit.
-\* The model covers one daily listing, one unit stock item, and two attendees.
-\* It does not cover HTTP middleware, email delivery, or payment provider APIs.
+\* The model covers one daily listing, one unit stock item, two attendees, and
+\* the Warehouse feature switch. It does not cover HTTP middleware or email.
 VARIABLES
-  \* Stored snapshot of listing duration, attendee 1, reviewed snapshot, and orphans.
-  \* @typeAlias: guardState = { a1Exists: Bool, a1Days: Int, a1Qty: Int, a1Alloc: Str, a2Alloc: Str, duration: Int, staleDays: Int, staleQty: Int, allocOwner: Int, orphanAllocs: Int };
+  \* Stored snapshot of listing duration, attendee 1, reviewed snapshot, orphans, and Warehouse flag.
+  \* @typeAlias: guardState = { a1Exists: Bool, a1Days: Int, a1Qty: Int, a1Alloc: Str, a2Alloc: Str, duration: Int, staleDays: Int, staleQty: Int, allocOwner: Int, orphanAllocs: Int, warehouseOn: Bool };
   \* @type: $guardState;
   guardState,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -37,28 +39,33 @@ GuardStateSpace ==
   [a1Exists : BOOLEAN, a1Days : 0..2, a1Qty : 0..2,
    a1Alloc : AllocStates, a2Alloc : A2AllocStates,
    duration : 1..2, staleDays : 0..2, staleQty : 0..2,
-   allocOwner : 0..2, orphanAllocs : 0..1]
+   allocOwner : 0..2, orphanAllocs : 0..1, warehouseOn : BOOLEAN]
 
-\* @type: (Bool, Int, Int, Str, Str, Int, Int, Int, Int, Int) => $guardState;
-GuardSnap(ex, days, qty, a1a, a2a, dur, sDays, sQty, owner, orphans) ==
+\* @type: (Bool, Int, Int, Str, Str, Int, Int, Int, Int, Int, Bool) => $guardState;
+GuardSnap(ex, days, qty, a1a, a2a, dur, sDays, sQty, owner, orphans, whOn) ==
   [a1Exists |-> ex, a1Days |-> days, a1Qty |-> qty, a1Alloc |-> a1a,
    a2Alloc |-> a2a, duration |-> dur, staleDays |-> sDays, staleQty |-> sQty,
-   allocOwner |-> owner, orphanAllocs |-> orphans]
+   allocOwner |-> owner, orphanAllocs |-> orphans, warehouseOn |-> whOn]
 
 \* @type: ($guardFactsFact) => $guardState;
 PreGuard(f) ==
   GuardSnap(f.beforeA1Exists, f.beforeA1Days, f.beforeA1Qty, f.beforeA1Alloc,
             f.beforeA2Alloc, f.beforeDuration, f.beforeStaleDays,
-            f.beforeStaleQty, f.beforeAllocOwner, f.beforeOrphanAllocs)
+            f.beforeStaleQty, f.beforeAllocOwner, f.beforeOrphanAllocs,
+            f.beforeWarehouseOn)
 
 \* @type: ($guardFactsFact) => $guardState;
 PostGuard(f) ==
   GuardSnap(f.afterA1Exists, f.afterA1Days, f.afterA1Qty, f.afterA1Alloc,
             f.afterA2Alloc, f.afterDuration, f.afterStaleDays,
-            f.afterStaleQty, f.afterAllocOwner, f.afterOrphanAllocs)
+            f.afterStaleQty, f.afterAllocOwner, f.afterOrphanAllocs,
+            f.afterWarehouseOn)
 
 \* @type: (Str) => Bool;
 IsLiveAlloc(st) == st \in {"reserved", "checked_out"}
+
+\* @type: ($guardState) => Bool;
+AnyLiveAlloc(s) == IsLiveAlloc(s.a1Alloc) \/ s.a2Alloc = "reserved"
 
 \* @type: ($guardState) => Bool;
 SnapshotFresh(s) ==
@@ -66,11 +73,13 @@ SnapshotFresh(s) ==
 
 \* Core booking-stock guard invariants: zero orphan allocations, no forced
 \* overlap between Attendee 1's stretched span and Attendee 2's Sunday hold,
-\* consistent attendee existence and ownership, and synchronized fixed duration.
+\* consistent attendee existence and ownership, synchronized fixed duration,
+\* and an off Warehouse holds no active assignments.
 \* @type: ($guardState) => Bool;
 GuardValid(s) ==
   /\ s \in GuardStateSpace
   /\ s.orphanAllocs = 0
+  /\ (~s.warehouseOn => ~AnyLiveAlloc(s))
   /\ ~(IsLiveAlloc(s.a1Alloc) /\ s.a2Alloc = "reserved" /\ s.a1Days >= 2)
   /\ (~s.a1Exists => s.a1Days = 0 /\ s.a1Qty = 0 /\ ~IsLiveAlloc(s.a1Alloc))
   /\ (s.a1Exists => s.a1Days = s.duration /\ s.a1Qty >= 1)
@@ -82,7 +91,8 @@ GuardActions ==
   {"captureStaleA1", "editA1QtyUp", "staleQtyEdit", "staleReviewedAssign",
    "reviewedAssign", "retryReviewedAssign", "checkoutA1", "returnA1",
    "cancelA2", "editDuration2", "editA1Date", "staleDateEdit",
-   "staleRemoveLine", "replaceA1Line", "deleteA1", "mergeA1IntoA2"}
+   "staleRemoveLine", "replaceA1Line", "deleteA1", "mergeA1IntoA2",
+   "disableWarehouse", "enableWarehouse"}
 
 GuardFactDomain ==
   /\ GuardFactsCount > 0
@@ -106,12 +116,15 @@ GuardVerdict(s, act) ==
     [] act = "staleRemoveLine" ->
          IF SnapshotFresh(s) /\ ~IsLiveAlloc(s.a1Alloc) THEN "written" ELSE "stale"
     [] act = "staleReviewedAssign" ->
-         IF ~SnapshotFresh(s) THEN "order_changed"
+         IF ~s.warehouseOn THEN "warehouse_disabled"
+         ELSE IF ~SnapshotFresh(s) THEN "order_changed"
          ELSE IF CanAssignA1(s) THEN "written" ELSE "refused"
     [] act = "reviewedAssign" ->
-         IF s.a1Exists /\ CanAssignA1(s) THEN "written" ELSE "refused"
+         IF ~s.warehouseOn THEN "warehouse_disabled"
+         ELSE IF s.a1Exists /\ CanAssignA1(s) THEN "written" ELSE "refused"
     [] act = "retryReviewedAssign" ->
-         IF s.a1Exists /\ s.a1Alloc /= "none" THEN "replayed" ELSE "refused"
+         IF ~s.warehouseOn THEN "warehouse_disabled"
+         ELSE IF s.a1Exists /\ s.a1Alloc /= "none" THEN "replayed" ELSE "refused"
     [] act = "checkoutA1" ->
          IF s.a1Alloc = "reserved" THEN "written" ELSE "refused"
     [] act = "returnA1" ->
@@ -119,8 +132,7 @@ GuardVerdict(s, act) ==
     [] act = "cancelA2" ->
          IF s.a2Alloc = "reserved" THEN "written" ELSE "refused"
     [] act = "editDuration2" ->
-         IF IsLiveAlloc(s.a1Alloc) \/ s.a2Alloc = "reserved"
-         THEN "refused" ELSE "written"
+         IF AnyLiveAlloc(s) THEN "refused" ELSE "written"
     [] act = "editA1Date" ->
          IF IsLiveAlloc(s.a1Alloc) THEN "stock_allocated" ELSE "written"
     [] act = "replaceA1Line" ->
@@ -129,6 +141,9 @@ GuardVerdict(s, act) ==
          IF IsLiveAlloc(s.a1Alloc) THEN "PaymentRowsBusyError" ELSE "written"
     [] act = "mergeA1IntoA2" ->
          IF IsLiveAlloc(s.a1Alloc) THEN "PaymentRowsBusyError" ELSE "written"
+    [] act = "disableWarehouse" ->
+         IF AnyLiveAlloc(s) THEN "refused" ELSE "written"
+    [] act = "enableWarehouse" -> "written"
     [] OTHER -> "refused"
 
 \* @type: ($guardState, Str, Str) => $guardState;
@@ -153,10 +168,14 @@ GuardExpected(s, act, verdict) ==
          [] act = "mergeA1IntoA2" ->
               [s EXCEPT !.a1Exists = FALSE, !.a1Days = 0, !.a1Qty = 0,
                         !.allocOwner = IF s.a1Alloc = "returned" THEN 2 ELSE s.allocOwner]
+         [] act = "disableWarehouse" ->
+              [s EXCEPT !.warehouseOn = FALSE]
+         [] act = "enableWarehouse" ->
+              [s EXCEPT !.warehouseOn = TRUE]
          [] OTHER -> s
 
 Init ==
-  /\ guardState := GuardSnap(TRUE, 1, 1, "none", "reserved", 1, 0, 0, 0, 0)
+  /\ guardState := GuardSnap(TRUE, 1, 1, "none", "reserved", 1, 0, 0, 0, 0, TRUE)
   /\ guardSafe := TRUE
 
 \* @type: ($guardState, $guardFactsFact, $guardState, Bool) => Bool;

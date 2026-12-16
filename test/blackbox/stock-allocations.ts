@@ -297,7 +297,7 @@ const stockRoomOps = (
     bulk: (
       sku: string,
       quantity: number,
-      extra?: Partial<Pick<Row, "name" | "weight_g">>,
+      extra?: Partial<Pick<Row, "location_id" | "name" | "weight_g">>,
     ) => addBulkItem(room, { quantity, sku, ...extra }),
     current,
     daily,
@@ -321,7 +321,9 @@ const stockRoomOps = (
     },
     unit: (
       sku: string,
-      extra?: Partial<Pick<Row, "name" | "pool_id" | "item_kind">>,
+      extra?: Partial<
+        Pick<Row, "location_id" | "name" | "pool_id" | "item_kind" | "weight_g">
+      >,
     ) => addItem(api, itemBody(room, { sku, ...extra })),
   };
 };

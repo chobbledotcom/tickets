@@ -12,6 +12,7 @@ import {
 import { abortUnless } from "#db/guarded-writes.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { notNullGuardFailure } from "#db/query.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import {
@@ -235,6 +236,18 @@ const disableLogisticsFeature = async (): Promise<boolean> => {
   }
   throw new Error("Listing defaults changed too often to disable Logistics");
 };
+
+/** Read the stored enabled-features JSON inside a transaction so writes
+ *  serialize against a concurrent feature switch. */
+export const enabledFeaturesSettingQuery = () =>
+  from(tables.settings)
+    .where({ key: CONFIG_KEYS.ENABLED_FEATURES })
+    .pick("value");
+
+/** Whether Warehouse is enabled according to `enabledFeaturesSettingQuery`. */
+export const isWarehouseEnabledFromRows = (
+  rows: readonly { readonly value: string }[],
+): boolean => parseEnabledFeatures(rows[0]?.value ?? "").warehouse;
 
 /** Change one feature without replacing other feature choices that were
  * saved at the same time. Logistics also removes its listing default in the

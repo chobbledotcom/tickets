@@ -330,5 +330,19 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
     targetKind: "pool",
     today: THU,
   }),
+  scenario("five_cables_three_out_one_reserved_friday", {
+    allocations: [alloc(1, 3, 3, "checked_out"), alloc(2, 3, 1, "reserved")],
+    bookings: [
+      order(1, 3, { quantity: 3, window: dayWindow(FRI) }),
+      order(2, 3, { quantity: 1, window: dayWindow(FRI) }),
+    ],
+    itemLinks: [{ listingId: 3, quantityRequired: 1, stockItemId: 3 }],
+    items: [unit(1), unit(2), BULK],
+    observedDay: FRI,
+    poolLinks: [],
+    targetId: 3,
+    targetKind: "item",
+    today: THU,
+  }),
 ];
 /* jscpd:ignore-end */

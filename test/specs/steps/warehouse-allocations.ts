@@ -46,7 +46,7 @@ Given(
   },
 );
 
-const openCustomerStockTab = async (
+export const openCustomerStockTab = async (
   world: TicketsWorld,
   customerName: string,
 ) => {
@@ -108,12 +108,13 @@ When(
   },
 );
 
-const assignFromCustomerTab = async (
+export const assignFromCustomerTab = async (
   world: TicketsWorld,
   sku: string,
   customerName: string,
   button: string,
   status: "reserved" | "checked_out",
+  quantity = "1",
 ) => {
   const browser = await openCustomerStockTab(world, customerName);
   const selected = browser.selectForm(button, ["stockItemId"]);
@@ -124,7 +125,7 @@ const assignFromCustomerTab = async (
     `The stock picker does not offer ${sku}`,
   );
   await browser.sendSelectedForm(selected, {
-    quantity: "1",
+    quantity,
     status,
     stockItemId: item.value,
   });

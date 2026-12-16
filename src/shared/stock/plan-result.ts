@@ -181,7 +181,11 @@ export const ApproveStockPlanConflictSchema = v.variant("code", [
     error: v.string(),
   }),
   v.object({
-    code: v.picklist(["idempotency_conflict", "invalid_plan"]),
+    code: v.picklist([
+      "idempotency_conflict",
+      "invalid_plan",
+      "warehouse_disabled",
+    ]),
     error: v.string(),
   }),
 ]);
@@ -362,11 +366,15 @@ export const planGroupId = (bookingIds: readonly number[]): string =>
 
 /** Locale key for non-drift plan approval failures. */
 export const planApprovalErrorKey = (
-  code: "idempotency_conflict" | "invalid_plan",
-): string =>
-  code === "idempotency_conflict"
-    ? "stock.plan.error.idempotency_conflict"
+  code: "idempotency_conflict" | "invalid_plan" | "warehouse_disabled",
+): string => {
+  if (code === "idempotency_conflict") {
+    return "stock.plan.error.idempotency_conflict";
+  }
+  return code === "warehouse_disabled"
+    ? "stock.allocation.error.warehouse_disabled"
     : "stock.plan.error.invalid";
+};
 
 /** Sort proposed picks in canonical `(listingAttendeeId, stockItemId)` order. */
 export const sortProposedPicks = (

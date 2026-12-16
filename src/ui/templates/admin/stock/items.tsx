@@ -223,7 +223,12 @@ export const StockItemEditPanel = ({
   );
 };
 
-const itemAllocationColumns: readonly TableColumn<ItemAllocationView>[] = [
+type ItemAllocationRow = ItemAllocationView & {
+  readonly locationId: number;
+  readonly locationPath: string;
+};
+
+const itemAllocationColumns: readonly TableColumn<ItemAllocationRow>[] = [
   translatedTableColumn("terms.attendee", (row) => (
     <a href={attendeeStockHref(row.attendeeId)}>{row.attendeeName}</a>
   )),
@@ -237,7 +242,7 @@ const itemAllocationColumns: readonly TableColumn<ItemAllocationView>[] = [
 ];
 
 const itemAllocationsTable = (returnTo: string) =>
-  defineWritableActionTable(
+  defineWritableActionTable<ItemAllocationRow>(
     itemAllocationColumns,
     allocationActionsColumn(returnTo),
   );
@@ -293,7 +298,11 @@ export const StockItemOverviewPanel = (
       />
       <TablePanel
         emptyKey="stock.allocation.none_for_item"
-        rows={overview.allocations}
+        rows={overview.allocations.map((row) => ({
+          ...row,
+          locationId: overview.location.id,
+          locationPath: overview.location.path,
+        }))}
         table={itemAllocationsTable(itemHref)}
         titleKey="stock.allocation.heading"
       />

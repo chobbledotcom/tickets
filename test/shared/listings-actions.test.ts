@@ -486,7 +486,7 @@ describeWithEnv("refuseUndatedListingSwitch", { db: true }, () => {
         inputFor({ groupIds: [], listingType: "daily" }),
         true,
       );
-      expect(refusal).toBe(t("error.listing_date_has_stock_allocations"));
+      expect(refusal).toBe(t("error.stock_allocated_restricted"));
     });
   });
 });

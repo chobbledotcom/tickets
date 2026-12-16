@@ -39,10 +39,7 @@ const nonEmptyLineKeys = (
 ): ReadonlySet<string> =>
   new Set(lines.filter((line) => line.key !== "").map((line) => line.key));
 
-const reviewedSnapshot = (
-  line: AttendeeFormLine,
-  live: ListingAttendeeRow,
-): { readonly endAt: string | null; readonly quantity: number } =>
+const reviewedSnapshot = (line: AttendeeFormLine, live: ListingAttendeeRow) =>
   line.reviewed ?? { endAt: live.end_at, quantity: live.quantity };
 
 type ReviewContext = {

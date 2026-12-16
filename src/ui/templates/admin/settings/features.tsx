@@ -1,4 +1,5 @@
 // effects: pure
+import type { WarehouseBlockingOrders } from "#db/stock/allocation-reads.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -6,6 +7,7 @@ import {
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -57,6 +59,7 @@ export const FeaturesTable = ({
 );
 
 export const adminFeaturePage = ({
+  blockingOrders,
   enabled,
   error,
   feature,
@@ -65,6 +68,7 @@ export const adminFeaturePage = ({
   success,
   theme,
 }: {
+  blockingOrders?: WarehouseBlockingOrders | undefined;
   enabled: boolean;
   error?: string | undefined;
   feature: AdminFeatureDefinition;
@@ -91,7 +95,40 @@ export const adminFeaturePage = ({
           {inUse && (
             <>
               <p>{t("features.in_use")}</p>
-              <p>{t("features.in_use_help")}</p>
+              <p>
+                {t(
+                  feature.key === "warehouse"
+                    ? "features.warehouse.in_use_help"
+                    : "features.in_use_help",
+                )}
+              </p>
+              {blockingOrders !== undefined && (
+                <>
+                  <h2>{t("features.warehouse.active_orders_heading")}</h2>
+                  <p>{t("features.warehouse.active_orders_intro")}</p>
+                  <ul>
+                    {blockingOrders.orders.map((order) => (
+                      <li>
+                        <a
+                          href={adminPath("attendeeStock", {
+                            attendeeId: order.attendeeId,
+                          })}
+                        >
+                          {order.attendeeName}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  {blockingOrders.total > blockingOrders.orders.length && (
+                    <p>
+                      {t("features.warehouse.active_orders_more", {
+                        count:
+                          blockingOrders.total - blockingOrders.orders.length,
+                      })}
+                    </p>
+                  )}
+                </>
+              )}
             </>
           )}
         </div>

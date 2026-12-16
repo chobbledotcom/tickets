@@ -28,7 +28,10 @@ import {
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
-import { stockItemRefSchema } from "#shared/stock/wire.ts";
+import {
+  LocationCapacitySchema,
+  stockItemRefSchema,
+} from "#shared/stock/wire.ts";
 import {
   IsoDateSchema,
   parseDateStringOrThrow,
@@ -107,7 +110,6 @@ export const ReviewedAssignmentSchema = v.variant("kind", [
   ReviewedAssignBodySchema,
   TransferHoldBodySchema,
 ]);
-export type ReviewedAssignment = v.InferOutput<typeof ReviewedAssignmentSchema>;
 
 /** One required accessory that blocked a kit allocation. */
 const StockAllocationBlockerSchema = stockItemRefSchema({
@@ -154,14 +156,36 @@ export const StockAllocationConflictSchema = v.variant("code", [
     expected_order_quantity: PositiveWholeNumber,
   }),
   v.object({
+    code: v.literal("return_destination_changed"),
+    current_location_id: PositiveWholeNumber,
+    current_location_path: v.string(),
+    error: v.string(),
+    expected_location_id: PositiveWholeNumber,
+    sku: v.string(),
+  }),
+  v.object({
     code: v.picklist([
       ...SIMPLE_ALLOCATION_CHECK_CODES,
       ...SIMPLE_ALLOCATION_CREATE_CODES,
+      "loss_preview_changed",
       "stale",
     ]),
     error: v.string(),
   }),
 ]);
+
+/** Request body for `POST /api/admin/stock-allocations/:allocationId/transition`. */
+export const AllocationTransitionBodySchema = v.object({
+  ...STOCK_ALLOCATION_MACHINE.TransitionSchema.entries,
+  expected_location_id: v.optional(PositiveWholeNumber),
+});
+
+/** Non-blocking location overload returned on a committed stock return. */
+export const ReturnLocationOverloadSchema = v.object({
+  capacity: LocationCapacitySchema,
+  location_id: PositiveWholeNumber,
+  location_path: v.string(),
+});
 
 /** Non-blocking warning returned when a loss affects upcoming reservations. */
 export const StockAllocationWarningSchema = v.object({
@@ -176,6 +200,7 @@ export type StockAllocationWarning = CamelCasedDeep<
 
 /** Target pair of an allocation transition command. */
 export type AllocationTransitionTarget = {
+  readonly expectedLocationId?: number | undefined;
   readonly id: number;
   readonly revision: number;
 };
@@ -337,15 +362,24 @@ export const readTransferHoldForm = (
     : reviewedFormFieldError(parsed.issues, { quantity: "quantity_invalid" });
 };
 
-const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {
+const parseIdPair = (raw: string): readonly [number, number] | null => {
   const sep = raw.indexOf(":");
   if (sep === -1) return null;
-  const id = parsePositiveInt(raw.slice(0, sep));
-  const revision = parsePositiveInt(raw.slice(sep + 1));
-  return id === null || revision === null ? null : { id, revision };
+  const first = parsePositiveInt(raw.slice(0, sep));
+  const second = parsePositiveInt(raw.slice(sep + 1));
+  return first === null || second === null ? null : [first, second];
 };
 
-/** A bulk form gives one `id:revision` pair per target. */
+const parseTargetLocationMap = (
+  raws: readonly string[],
+): ReadonlyMap<number, number> | null => {
+  const pairs = raws.map(parseIdPair);
+  if (!pairs.every(isNotNullish)) return null;
+  return new Map(pairs);
+};
+
+/** A bulk form gives one `id:revision` pair per target, plus optional
+ *  `targetLocation` (`id:locationId`) or single `expectedLocationId`. */
 export const readAllocationTransitionForm = (
   form: FormParams,
 ): Result<
@@ -368,8 +402,28 @@ export const readAllocationTransitionForm = (
   if (candidates.length > MAX_TRANSITION_TARGETS) {
     return errorResult("invalid_targets");
   }
-  const targets = candidates.map(parseTargetPair);
-  return targets.every(isNotNullish)
-    ? okResult({ event: eventParsed.output, targets })
-    : errorResult("invalid_targets");
+  const pairs = candidates.map(parseIdPair);
+  if (!pairs.every(isNotNullish)) return errorResult("invalid_targets");
+  const rawLocations = form.getAll("targetLocation");
+  const locationById =
+    rawLocations.length > 0 ? parseTargetLocationMap(rawLocations) : null;
+  if (rawLocations.length > 0 && locationById === null) {
+    return errorResult("invalid_targets");
+  }
+  const singleLocRaw = form.getString("expectedLocationId");
+  const singleLocationId =
+    rawTargets.length === 0 && singleLocRaw !== ""
+      ? parsePositiveInt(singleLocRaw)
+      : undefined;
+  if (singleLocationId === null) return errorResult("invalid_targets");
+  const targets: readonly AllocationTransitionTarget[] = pairs.map(
+    ([id, revision]) => {
+      const expectedLocationId =
+        locationById !== null ? locationById.get(id) : singleLocationId;
+      return expectedLocationId === undefined
+        ? { id, revision }
+        : { expectedLocationId, id, revision };
+    },
+  );
+  return okResult({ event: eventParsed.output, targets });
 };

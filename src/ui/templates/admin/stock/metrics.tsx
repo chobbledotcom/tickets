@@ -28,6 +28,7 @@ import {
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import {
   Panel,
   type StatItem,
@@ -226,20 +227,32 @@ export const StockSummaryBanner = ({
 /** Capacity of this location and its children. */
 export const LocationCapacityPanel = (
   props: LocationCapacityProps,
-): JSX.Element => (
-  <Panel title={t("stock.location.capacity_heading")}>
-    <StatStrip
-      items={[
-        itemCountStat(props.capacity, "stock.metrics.on_hand"),
-        ...CAPACITY_METERS.map((kind) => ({
-          label: t(kind.labelKey),
-          value: <CapacityMeter {...props} kind={kind} />,
-        })),
-        footprintStat(props.capacity.footprintCm2),
-      ]}
-    />
-  </Panel>
-);
+): JSX.Element => {
+  const overloaded =
+    props.capacity.weightG.overloaded || props.capacity.volumeCm3.overloaded;
+  return (
+    <Panel title={t("stock.location.capacity_heading")}>
+      {overloaded && (
+        <p class="notice" role="alert">
+          {t("stock.location.overloaded_notice")}{" "}
+          <ActionButton href={locationStockHref(props.locationId)}>
+            {t("stock.location.move_stock")}
+          </ActionButton>
+        </p>
+      )}
+      <StatStrip
+        items={[
+          itemCountStat(props.capacity, "stock.metrics.on_hand"),
+          ...CAPACITY_METERS.map((kind) => ({
+            label: t(kind.labelKey),
+            value: <CapacityMeter {...props} kind={kind} />,
+          })),
+          footprintStat(props.capacity.footprintCm2),
+        ]}
+      />
+    </Panel>
+  );
+};
 
 const kitReadinessLabel = catalogLabel("stock.kit.state");
 

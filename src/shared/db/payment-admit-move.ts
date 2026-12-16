@@ -13,7 +13,10 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
-import { attendeeActiveAllocationsStatement } from "#db/stock/allocation-guards.ts";
+import {
+  attendeeActiveAllocationsStatement,
+  stockGuardMessage,
+} from "#db/stock/allocation-guards.ts";
 import { liveBookingOfAttendees } from "#db/subscriptions.ts";
 import { t } from "#i18n";
 import {
@@ -77,7 +80,9 @@ const moveSnapshot = (
   const subscriptionRefusal = holdsLiveSubscription
     ? t("error.subscription_live")
     : null;
-  const stockRefusal = holdsActiveStock ? t("error.stock_allocated") : null;
+  const stockRefusal = holdsActiveStock
+    ? stockGuardMessage(t("error.stock_allocated"))
+    : null;
   const refusalFor = (move: RowMove): string | null =>
     (move === "delete" ? subscriptionRefusal : null) ??
     mirroredMoveRefusalOrNull(mirrors, move) ??

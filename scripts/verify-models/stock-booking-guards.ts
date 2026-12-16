@@ -21,6 +21,7 @@ const fields = {
     OrphanAllocs: "Int",
     StaleDays: "Int",
     StaleQty: "Int",
+    WarehouseOn: "Bool",
   }),
   action: "Str",
   outcome: "Str",
@@ -31,12 +32,14 @@ const staleFormCommand: GuardCommand = ["staleReviewedAssign", 1];
 const durationRefusedCommand: GuardCommand = ["editDuration2", 1];
 const staleDateCommand: GuardCommand = ["staleDateEdit", 1];
 const deleteRefusedCommand: GuardCommand = ["deleteA1", 1];
+const assignWhileOffCommand: GuardCommand = ["reviewedAssign", 3];
 const mergeCommitCommand: GuardCommand = ["mergeA1IntoA2", 2];
 
 /** Two-actor trail proving active allocations block schedule shifts, date
- *  shifts, deletes, and merges; stale edits and stale reviewed forms fail
- *  closed on pinned quantity and end_at; retries replay once; line replacement
- *  leaves zero orphans; and merge repoints returned allocations cleanly. */
+ *  shifts, deletes, merges, and disabling Warehouse; stale edits and stale
+ *  reviewed forms fail closed on pinned quantity and end_at; retries replay
+ *  once; an off Warehouse blocks new assignments; line replacement leaves zero
+ *  orphans; and merge repoints returned allocations cleanly. */
 const trail: readonly GuardCommand[] = [
   ["captureStaleA1", 1],
   ["editA1QtyUp", 1],
@@ -44,6 +47,7 @@ const trail: readonly GuardCommand[] = [
   staleFormCommand,
   ["reviewedAssign", 1],
   ["retryReviewedAssign", 1],
+  ["disableWarehouse", 1],
   durationRefusedCommand,
   ["editA1Date", 1],
   deleteRefusedCommand,
@@ -57,6 +61,9 @@ const trail: readonly GuardCommand[] = [
   staleDateCommand,
   ["staleRemoveLine", 1],
   ["replaceA1Line", 1],
+  ["disableWarehouse", 2],
+  assignWhileOffCommand,
+  ["enableWarehouse", 1],
   ["reviewedAssign", 2],
   ["checkoutA1", 2],
   ["returnA1", 2],
@@ -72,6 +79,10 @@ const patches = {
     afterA1Exists: false,
     afterA1Qty: 0,
     afterOrphanAllocs: 1,
+  }),
+  allowHiddenAssignment: writtenPatch(assignWhileOffCommand, {
+    afterA1Alloc: "reserved",
+    afterAllocOwner: 1,
   }),
   dropQuantityComparison: writtenPatch(staleQtySameStartCommand, {
     afterA1Qty: 1,

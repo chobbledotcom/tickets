@@ -358,11 +358,15 @@ describe("physical supply partitioning and forecast invariants", () => {
     const total = MAX_TRANSITION_TARGETS + 5;
     const reservedRows = Array.from({ length: total }, (_, index) => ({
       id: index + 1,
+      locationId: 1,
+      locationPath: "WH/A",
       revision: 1,
       status: "reserved" as const,
     }));
     const checkedOutRows = Array.from({ length: total }, (_, index) => ({
       id: index + 1001,
+      locationId: index === 0 ? 1 : 2,
+      locationPath: index === 0 ? "WH/A" : "WH/B",
       revision: 1,
       status: "checked_out" as const,
     }));

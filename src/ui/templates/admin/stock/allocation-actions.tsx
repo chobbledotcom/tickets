@@ -1,11 +1,15 @@
 // effects: pure
 
-import type { StockAllocationConfirmView } from "#db/stock/allocation-reads.ts";
+import type {
+  ItemAllocationView,
+  StockAllocationMarkLostReady,
+} from "#db/stock/allocation-reads.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Fragment, SafeHtml } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { formatDateLabel, formatDateRangeLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
@@ -13,6 +17,7 @@ import {
   type AllocationTransitionTarget,
   MAX_TRANSITION_TARGETS,
 } from "#shared/stock/allocation-wire.ts";
+import type { LossAffectedRange } from "#shared/stock/loss-impact.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   type DeliveryAllocationEvent,
@@ -24,6 +29,10 @@ import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import {
+  allocationDateText,
+  attendeeStockHref,
+} from "#templates/admin/stock/shared.tsx";
 import { ParagraphLink } from "#templates/admin/writable-only.tsx";
 import {
   ActionButton,
@@ -36,6 +45,8 @@ import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import type { AdminSession } from "#types";
 
 type AllocationActionRow = AllocationTransitionTarget & {
+  readonly locationId: number;
+  readonly locationPath: string;
   readonly status: StockAllocationStatus;
 };
 
@@ -105,6 +116,13 @@ const originHiddenEntries = (
       ])
     : [["returnTo", origin.returnTo]];
 
+const returnBinLabel = (paths: readonly string[]): string => {
+  const distinct = [...new Set(paths)];
+  return distinct.length === 1
+    ? t("stock.allocation.return_to_bin", { path: distinct[0] })
+    : t("stock.allocation.return_to_bins", { paths: distinct.join(", ") });
+};
+
 const AllocationTransitionForm = ({
   children,
   origin,
@@ -126,6 +144,28 @@ const AllocationTransitionForm = ({
   </AdminPostForm>
 );
 
+const AllocationActionForm = ({
+  button,
+  event,
+  fields,
+  origin,
+  returnPaths,
+}: {
+  readonly button: JSX.Element;
+  readonly event: StockAllocationEvent;
+  readonly fields: readonly (readonly [string, string])[];
+  readonly origin: ActionOrigin;
+  readonly returnPaths: readonly string[];
+}): JSX.Element => (
+  <AllocationTransitionForm origin={origin}>
+    {hiddenInputs([...fields, ["event", event]])}
+    {button}
+    {event === "return" && (
+      <span class="small"> {returnBinLabel(returnPaths)}</span>
+    )}
+  </AllocationTransitionForm>
+);
+
 const singleFormFor = (
   origin: ActionOrigin,
   row: AllocationActionRow,
@@ -145,20 +185,27 @@ const singleFormFor = (
       </ActionButton>
     );
   }
-  const delivery = origin.kind === "delivery";
+  const fields: readonly (readonly [string, string])[] = [
+    ["allocationId", String(row.id)],
+    [REVISION_FIELD, String(row.revision)],
+    ...(event === "return"
+      ? ([["expectedLocationId", String(row.locationId)]] as const)
+      : []),
+  ];
+  const button =
+    origin.kind === "delivery" ? (
+      <button type="submit">{label}</button>
+    ) : (
+      <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
+    );
   return (
-    <AllocationTransitionForm origin={origin}>
-      {hiddenInputs([
-        ["allocationId", String(row.id)],
-        [REVISION_FIELD, String(row.revision)],
-        ["event", event],
-      ])}
-      {delivery ? (
-        <button type="submit">{label}</button>
-      ) : (
-        <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
-      )}
-    </AllocationTransitionForm>
+    <AllocationActionForm
+      button={button}
+      event={event}
+      fields={fields}
+      origin={origin}
+      returnPaths={[row.locationPath]}
+    />
   );
 };
 
@@ -171,17 +218,26 @@ const bulkFormFor = (
   if (eligible.length < 2) return null;
   const label = bulkLabel(bulk, eligible.length);
   const batch = eligible.slice(0, MAX_TRANSITION_TARGETS);
+  const fields: readonly (readonly [string, string])[] = [
+    ...batch.map(({ id, revision }): readonly [string, string] => [
+      "target",
+      `${id}:${revision}`,
+    ]),
+    ...(event === "return"
+      ? batch.map(({ id, locationId }): readonly [string, string] => [
+          "targetLocation",
+          `${id}:${locationId}`,
+        ])
+      : []),
+  ];
   return (
-    <AllocationTransitionForm origin={origin}>
-      {hiddenInputs([
-        ...batch.map(({ id, revision }): readonly [string, string] => [
-          "target",
-          `${id}:${revision}`,
-        ]),
-        ["event", event],
-      ])}
-      <SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>
-    </AllocationTransitionForm>
+    <AllocationActionForm
+      button={<SubmitButton icon={CONTROLS[event].icon}>{label}</SubmitButton>}
+      event={event}
+      fields={fields}
+      origin={origin}
+      returnPaths={batch.map((row) => row.locationPath)}
+    />
   );
 };
 
@@ -249,18 +305,78 @@ export const allocationActionsColumn = <Row extends AllocationActionRow>(
     allocationActions({ returnTo, rows: row }),
   );
 
+const lossRangeDatesLabel = (range: LossAffectedRange): string => {
+  if (range.startDay === null) return t("stock.allocation.undated");
+  if (range.endDay === null) {
+    return t("stock.allocation.mark_lost_from_today", {
+      day: formatDateLabel(range.startDay),
+    });
+  }
+  return formatDateRangeLabel(range.startDay, range.endDay);
+};
+
+const MarkLostOrderList = ({
+  orders,
+}: {
+  readonly orders: readonly ItemAllocationView[];
+}) => (
+  <ul>
+    {orders.map((order) => (
+      <li>
+        <a href={attendeeStockHref(order.attendeeId)}>{order.attendeeName}</a>
+        {" — "}
+        {order.listingName} ×{order.quantity} (
+        {allocationDateText(order) || t("stock.allocation.undated")})
+      </li>
+    ))}
+  </ul>
+);
+
 /** Server-rendered confirmation page before permanently marking stock lost. */
 export const stockAllocationMarkLostPage = (
-  row: StockAllocationConfirmView,
+  preview: StockAllocationMarkLostReady,
   session: AdminSession,
   returnTo: string,
+  error?: string,
 ): string => {
-  const remaining = Math.max(0, row.itemQuantity - row.quantity);
+  const { affectedOrders, allocation: row, impact, pastOrders } = preview;
   return ConfirmPage({
     action: adminPath("stockAllocationMarkLost", { id: row.id }),
     buttonText: t("stock.allocation.mark_lost_button"),
     children: (
-      <ParagraphLink href={returnTo}>{t("common.cancel")}</ParagraphLink>
+      <>
+        <h2>{t("stock.allocation.mark_lost_upcoming_heading")}</h2>
+        {impact.affectedRanges.length === 0 ? (
+          <p>{t("stock.allocation.mark_lost_no_upcoming")}</p>
+        ) : (
+          <ul>
+            {impact.affectedRanges.map((range) => (
+              <li>
+                {t("stock.allocation.mark_lost_shortage_change", {
+                  after: range.afterShortage,
+                  before: range.beforeShortage,
+                  dates: lossRangeDatesLabel(range),
+                  demand: range.demand,
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+        {affectedOrders.length > 0 && (
+          <>
+            <h3>{t("stock.allocation.mark_lost_affected_orders")}</h3>
+            <MarkLostOrderList orders={affectedOrders} />
+          </>
+        )}
+        {pastOrders.length > 0 && (
+          <>
+            <h3>{t("stock.allocation.mark_lost_past_heading")}</h3>
+            <p class="small">{t("stock.allocation.mark_lost_past_note")}</p>
+            <MarkLostOrderList orders={pastOrders} />
+          </>
+        )}
+        <ParagraphLink href={returnTo}>{t("common.cancel")}</ParagraphLink>
+      </>
     ),
     confirm: {
       args: { name: escapeHtml(row.itemName), sku: escapeHtml(row.sku) },
@@ -268,8 +384,12 @@ export const stockAllocationMarkLostPage = (
     },
     confirmName: false,
     danger: true,
+    error,
     heading: t("stock.allocation.mark_lost_heading"),
-    hiddenFields: { [REVISION_FIELD]: String(row.revision) },
+    hiddenFields: {
+      previewToken: preview.previewToken,
+      [REVISION_FIELD]: String(row.revision),
+    },
     label: "",
     name: "",
     note:
@@ -277,9 +397,9 @@ export const stockAllocationMarkLostPage = (
         ? { key: "stock.allocation.mark_lost_unit_impact" }
         : {
             args: {
-              current: row.itemQuantity,
+              current: impact.beforeSupply,
               quantity: row.quantity,
-              remaining,
+              remaining: impact.afterSupply,
               sku: row.sku,
             },
             key: "stock.allocation.mark_lost_bulk_impact",

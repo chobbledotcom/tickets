@@ -34,6 +34,7 @@ import { camelCaseKeys, type SnakeWord } from "#shared/column-names.ts";
 import { apiFaultText } from "#shared/param-faults.ts";
 import {
   formatAllocateError,
+  type ReturnDestinationConflict,
   stockAllocationRefusals,
 } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -94,7 +95,12 @@ const handleGetAllocation: RouteHandlerFn = (request, params) =>
     Promise.resolve(jsonResponse({ allocation: wireStockAllocation(row) })),
   );
 
-const conflictWireInput = (failure: AllocateStockError) => {
+type ApiAllocationConflictError =
+  | AllocateStockError
+  | ReturnDestinationConflict
+  | { readonly code: "loss_preview_changed" | "stale" };
+
+const conflictWireInput = (failure: ApiAllocationConflictError) => {
   const error = formatAllocateError(failure);
   if (failure.code === "order_changed") {
     return {
@@ -117,7 +123,9 @@ const conflictWireInput = (failure: AllocateStockError) => {
   return { ...failure, error };
 };
 
-const allocationCreateErrorResponse = (failure: AllocateStockError): Response =>
+const allocationCreateErrorResponse = (
+  failure: ApiAllocationConflictError,
+): Response =>
   jsonResponse(
     wireStockAllocationConflict(conflictWireInput(failure)),
     stockAllocationRefusals.status(failure.code),
@@ -173,7 +181,15 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
   async (id, command) => {
     const moved = await transitionStockAllocations({
       event: command.event,
-      targets: [{ id, revision: command.revision }],
+      targets: [
+        {
+          ...(command.expected_location_id === undefined
+            ? {}
+            : { expectedLocationId: command.expected_location_id }),
+          id,
+          revision: command.revision,
+        },
+      ],
     });
     if (!moved.ok) {
       return moved.error.code === "notFound" ||
@@ -193,6 +209,9 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
     return jsonResponse(
       wireStockAllocationTransition({
         allocation: updated,
+        ...(moved.value.locationOverloads.length > 0
+          ? { locationOverloads: moved.value.locationOverloads }
+          : {}),
         warnings: moved.value.warnings,
       }),
     );
@@ -250,7 +269,7 @@ const respondApprovePlan = (
       code: saved.error.code,
       error: t(planApprovalErrorKey(saved.error.code)),
     }),
-    409,
+    saved.error.code === "warehouse_disabled" ? 403 : 409,
   );
 };
 

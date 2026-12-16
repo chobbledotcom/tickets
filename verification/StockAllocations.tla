@@ -4,27 +4,30 @@
 \* Sunday), but never for overlapping days and never physically checked out
 \* twice at once. A manual hold blocks ordinary order assignments until staff
 \* explicitly transfer it in one atomic step, and a failed kit transfer keeps
-\* the manual hold intact. Marking a batch item lost lowers its stored quantity,
-\* bulk maintenance blocks new assignments and check-outs, and replay keys stay
-\* bound to their original command even after status transitions.
+\* the manual hold intact. Two distinct bulk claims on the same booking line
+\* keep separate allocation IDs so a command on one cannot clear the other,
+\* competing terminal events cannot apply loss twice, bulk maintenance blocks
+\* new assignments and check-outs, and replay keys stay bound to their original
+\* command even after status transitions.
 EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 
 \* stockAllocationsModel in scripts/verify-models/stock-allocations.ts supplies
 \* AllocFacts. It runs allocateStockToBooking, commitReviewedStockAssignment,
 \* transitionStockAllocations, and transitionStockItem against a real database
 \* with one unit item (linked to one missing required accessory), one bulk item
-\* of quantity two, and three dated order slots: slot 1 (Saturday), slot 2
-\* (Saturday to Sunday), and slot 3 (Sunday).
+\* of quantity two, and three dated order slots: slot 1 (Saturday, tracking two
+\* distinct bulk claim IDs), slot 2 (Saturday to Sunday), and slot 3 (Sunday).
 \* Observed: the outcome and the stored item, replay-key, and slot states before
 \* and after each command. The expected result below uses no production guard.
 \* Assumed: each transaction finishes before the next command starts.
 \* The model covers one unit item, one missing required accessory, one bulk
-\* item, quantity one per allocation, one ordinary replay key and one transfer
+\* item, quantity one per allocation, two bulk claims on slot 1, competing
+\* terminal events on a lost claim ID, one ordinary replay key and one transfer
 \* replay key on slot 1, and three fixed date slots. It does not check HTTP
-\* responses, stale revisions, database locks, or eventual progress.
+\* responses, database locks, or eventual progress.
 VARIABLES
-  \* Stored snapshot of unit/bulk status, bulk qty, active slots, and replay keys.
-  \* @typeAlias: allocState = { us: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b2: Str, b3: Str, ki: Str, ti: Str };
+  \* Stored snapshot of unit/bulk status, bulk qty, active claims, and replay keys.
+  \* @typeAlias: allocState = { us: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str };
   \* @type: $allocState;
   state,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -41,22 +44,24 @@ Items == {1, 2}
 
 StateSpace ==
   [us : UnitStatuses, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
-   bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b2 : SlotStates,
-   b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates]
+   bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b1b : SlotStates,
+   b2 : SlotStates, b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates]
 
-\* @type: (Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str) => $allocState;
-Snapshot(us, s1, s2, s3, bs, bq, k1, k2, k3, ki, ti) ==
+\* @type: (Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str) => $allocState;
+Snapshot(us, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti) ==
   [us |-> us, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
-   b1 |-> k1, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti]
+   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti]
 
 \* @type: ($allocFactsFact) => $allocState;
 Before(f) == Snapshot(f.beforeUnitStatus, f.beforeU1, f.beforeU2, f.beforeU3,
-                      f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1, f.beforeB2,
-                      f.beforeB3, f.beforeKeyInit, f.beforeTransferKey)
+                      f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1,
+                      f.beforeB1b, f.beforeB2, f.beforeB3, f.beforeKeyInit,
+                      f.beforeTransferKey)
 \* @type: ($allocFactsFact) => $allocState;
 After(f) == Snapshot(f.afterUnitStatus, f.afterU1, f.afterU2, f.afterU3,
-                     f.afterBulkStatus, f.afterBulkQty, f.afterB1, f.afterB2,
-                     f.afterB3, f.afterKeyInit, f.afterTransferKey)
+                     f.afterBulkStatus, f.afterBulkQty, f.afterB1,
+                     f.afterB1b, f.afterB2, f.afterB3, f.afterKeyInit,
+                     f.afterTransferKey)
 
 \* @type: (Str) => Bool;
 IsActive(st) == st /= "none"
@@ -86,10 +91,15 @@ UnitReserved(s) == CountReserved(s.u1) + CountReserved(s.u2) + CountReserved(s.u
 UnitOut(s) == CountOut(s.u1) + CountOut(s.u2) + CountOut(s.u3)
 
 \* @type: ($allocState) => Int;
-BulkActive(s) == CountActive(s.b1) + CountActive(s.b2) + CountActive(s.b3)
+BulkSatActive(s) ==
+  CountActive(s.b1) + CountActive(s.b1b) + CountActive(s.b2)
 
 \* @type: ($allocState) => Int;
-BulkOut(s) == CountOut(s.b1) + CountOut(s.b2) + CountOut(s.b3)
+BulkActive(s) == BulkSatActive(s) + CountActive(s.b3)
+
+\* @type: ($allocState) => Int;
+BulkOut(s) ==
+  CountOut(s.b1) + CountOut(s.b1b) + CountOut(s.b2) + CountOut(s.b3)
 
 \* Manual hold: reserved item with zero active order allocations.
 \* @type: ($allocState) => Bool;
@@ -109,7 +119,7 @@ Overlaps(a, b) == a = b \/ a = 2 \/ b = 2
 \* Sunday early covers both Saturday and Sunday.
 \* @type: ($allocState, Int, Bool) => Int;
 BulkPeakFor(s, slot, needCheckout) ==
-  LET sat == CountActive(s.b1) + CountActive(s.b2) + CountOut(s.b3)
+  LET sat == BulkSatActive(s) + CountOut(s.b3)
       sun == CountActive(s.b2) + CountActive(s.b3)
   IN IF slot = 1 THEN sat
      ELSE IF slot = 3 /\ ~needCheckout THEN sun
@@ -119,7 +129,7 @@ BulkPeakFor(s, slot, needCheckout) ==
 \* exceeds physical checkout capacity or peak simultaneous day capacity.
 \* @type: ($allocState, Int) => Bool;
 BulkCheckOutExceeds(s, slot) ==
-  LET satAfter == CountActive(s.b1) + CountActive(s.b2) + OneIf(s.b3 = "checked_out" \/ slot = 3)
+  LET satAfter == BulkSatActive(s) + OneIf(s.b3 = "checked_out" \/ slot = 3)
       sunAfter == CountActive(s.b2) + CountActive(s.b3)
   IN BulkOut(s) + 1 > s.bq \/ satAfter > s.bq \/ (slot /= 1 /\ sunAfter > s.bq)
 
@@ -152,6 +162,8 @@ CommandInScope(f) ==
     [] f.action \in {"reserveKey", "replayReserved", "replayCheckedOut",
                      "transferHoldFailKit", "transferHoldKey", "replayTransfer"} ->
          f.item = 1 /\ f.slot = 1
+    [] f.action \in {"staleMarkLost", "returnAfterLost"} ->
+         f.item = 2 /\ f.slot = 1
     [] OTHER -> FALSE
 
 FactDomain ==
@@ -187,6 +199,16 @@ TerminalVerdict(cur, action) ==
     [] action = "cancelAlloc" ->
          IF cur = "reserved" THEN "written" ELSE "refused"
     [] OTHER -> "refused"
+
+\* Pick the target claim on bulk slot 1 (b1 first, else b1b) matching an action.
+\* @type: ($allocState, Int, Str) => Str;
+BulkTargetState(s, slot, action) ==
+  IF slot /= 1 THEN BulkSlot(s, slot)
+  ELSE IF action \in {"returnAlloc", "markLost"} THEN
+         IF s.b1 = "checked_out" THEN s.b1 ELSE s.b1b
+       ELSE IF action \in {"checkOut", "cancelAlloc"} THEN
+         IF s.b1 = "reserved" THEN s.b1 ELSE s.b1b
+       ELSE s.b1
 
 \* @type: ($allocState, Int, Bool) => Str;
 BulkCapacityVerdict(s, slot, needCheckout) ==
@@ -261,8 +283,9 @@ UnitVerdict(s, f) ==
 
 \* @type: ($allocState, $allocFactsFact) => Str;
 BulkVerdict(s, f) ==
-  LET cur == BulkSlot(s, f.slot)
-  IN CASE f.action = "reserve" -> BulkCapacityVerdict(s, f.slot, FALSE)
+  LET cur == BulkTargetState(s, f.slot, f.action)
+  IN CASE f.action \in {"staleMarkLost", "returnAfterLost"} -> "stale"
+       [] f.action = "reserve" -> BulkCapacityVerdict(s, f.slot, FALSE)
        [] f.action = "checkoutNow" -> BulkCapacityVerdict(s, f.slot, TRUE)
        [] f.action = "transferHold" ->
             IF ~BulkManualHold(s) THEN "not_manual_hold"
@@ -298,10 +321,26 @@ WrittenUnitSlot(s, f, slot) ==
   IF f.item = 1 /\ f.slot = slot THEN NextSlotState(UnitSlot(s, slot), f.action)
   ELSE UnitSlot(s, slot)
 
+\* Whether a bulk slot-1 command acts on claim A (b1) rather than claim B (b1b).
+\* @type: ($allocState, Str) => Bool;
+TargetsBulkB1(s, action) ==
+  CASE action \in {"reserve", "checkoutNow", "transferHold"} -> s.b1 = "none"
+    [] action \in {"returnAlloc", "markLost"} -> s.b1 = "checked_out"
+    [] action \in {"checkOut", "cancelAlloc"} -> s.b1 = "reserved"
+    [] OTHER -> FALSE
+
 \* @type: ($allocState, $allocFactsFact, Int) => Str;
 WrittenBulkSlot(s, f, slot) ==
-  IF f.item = 2 /\ f.slot = slot THEN NextSlotState(BulkSlot(s, slot), f.action)
-  ELSE BulkSlot(s, slot)
+  IF f.item /= 2 \/ f.slot /= slot THEN BulkSlot(s, slot)
+  ELSE IF slot = 1 THEN
+         IF TargetsBulkB1(s, f.action) THEN NextSlotState(s.b1, f.action) ELSE s.b1
+       ELSE NextSlotState(BulkSlot(s, slot), f.action)
+
+\* @type: ($allocState, $allocFactsFact) => Str;
+WrittenBulkB1b(s, f) ==
+  IF f.item = 2 /\ f.slot = 1 /\ ~TargetsBulkB1(s, f.action)
+  THEN NextSlotState(s.b1b, f.action)
+  ELSE s.b1b
 
 \* @type: ($allocState, $allocFactsFact, Str, Str, Str) => Str;
 WrittenUnitStatus(s, f, n1, n2, n3) ==
@@ -338,11 +377,12 @@ Expected(s, f, verdict) ==
            nti == IF f.action = "transferHoldKey" THEN "transferred" ELSE s.ti
        IN Snapshot(WrittenUnitStatus(s, f, n1, n2, n3), n1, n2, n3,
                    WrittenBulkStatus(s, f), nbq,
-                   WrittenBulkSlot(s, f, 1), WrittenBulkSlot(s, f, 2),
-                   WrittenBulkSlot(s, f, 3), nki, nti)
+                   WrittenBulkSlot(s, f, 1), WrittenBulkB1b(s, f),
+                   WrittenBulkSlot(s, f, 2), WrittenBulkSlot(s, f, 3),
+                   nki, nti)
 
 Init ==
-  /\ state := Snapshot("available", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none")
+  /\ state := Snapshot("available", "none", "none", "none", "available", 2, "none", "none", "none", "none", "none", "none")
   /\ safeSoFar := TRUE
 
 \* @type: ($allocState, $allocFactsFact, $allocState, Bool) => Bool;

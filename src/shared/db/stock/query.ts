@@ -93,6 +93,7 @@ const locationCapacityQuery = () =>
     "maxVolumeCm3",
     "maxWeightG",
     "parentId",
+    "path",
   );
 
 const onHandMeasureItemsQuery = () =>

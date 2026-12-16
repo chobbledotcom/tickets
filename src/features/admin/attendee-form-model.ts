@@ -55,6 +55,12 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 // Domain types
 // ---------------------------------------------------------------------------
 
+/** Reviewed snapshot of an existing booking line carried across edit submit. */
+export type ReviewedLineSnapshot = {
+  readonly endAt: string | null;
+  readonly quantity: number;
+};
+
 /** One row of the listing editor, and its quantity. The row is one booking
  * PATH of a listing: its own standalone row, one package's row, or an
  * existing folded-child row. */
@@ -87,13 +93,7 @@ export type AttendeeFormLine = {
   /** Stable key of the existing row (`${listingId}|${startAt}`). Empty when new. */
   key: string;
   /** Reviewed snapshot of an existing row read from hidden form fields on edit submit. */
-  reviewed?:
-    | {
-        readonly endAt: string | null;
-        readonly quantity: number;
-      }
-    | null
-    | undefined;
+  reviewed?: ReviewedLineSnapshot | null | undefined;
   /** Line-level validation error (set by validateParsedForm). */
   error: string | null;
 };

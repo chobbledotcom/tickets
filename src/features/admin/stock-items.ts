@@ -3,10 +3,6 @@
 import { pick } from "@std/collections/pick";
 import { tables } from "#db/select/tables.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
-import {
-  getStockAllocationForConfirm,
-  getStockAllocationItemId,
-} from "#db/stock/allocation-reads.ts";
 import { commitReviewedStockAssignment } from "#db/stock/allocations.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
@@ -48,7 +44,7 @@ import {
   authResponsePageAt,
   formGuardAt,
   gatedPostAt,
-  pageGuardAt,
+  idPageGuardAt,
 } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
@@ -69,10 +65,8 @@ import {
   readTransferHoldForm,
 } from "#shared/stock/allocation-wire.ts";
 import { isCatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
-import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import { stockAllocationMarkLostPage } from "#templates/admin/stock/allocation-actions.tsx";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -100,6 +94,10 @@ import {
   parentListingLinkHandlers,
   probeEntityId,
 } from "./stock-link-actions.ts";
+import {
+  handleAllocationMarkLostGet,
+  handleAllocationMarkLostPost,
+} from "./stock-mark-lost.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
@@ -297,60 +295,40 @@ const handleAllocationTransition = gatedPostAt("stockAllocationTransition")(
   },
 );
 
-/** Render the confirmation page before marking a checked-out allocation lost. */
-const handleAllocationMarkLostGet = createIdEntityHandler(
-  getStockAllocationForConfirm,
-)(pageGuardAt("stockAllocationMarkLost"))((row, session, request) => {
-  const returnTo =
-    returnPathFromQuery(request) ??
-    adminPath("stockItem", { id: row.stockItemId });
-  return Promise.resolve(
-    row.status !== "checked_out"
-      ? errorRedirect(returnTo, t("stock.allocation.mark_lost_not_checked_out"))
-      : htmlResponse(stockAllocationMarkLostPage(row, session, returnTo)),
-  );
-});
-
 const itemReturnUrl = (
   form: { getString(name: string): string },
   id: number,
 ): string => formReturnPath(form, "returnUrl", adminPath("stockItem", { id }));
 
-/** Commit `mark_lost` from its confirmation page. */
-const handleAllocationMarkLostPost = createIdEntityHandler(
-  getStockAllocationItemId,
-)(formGuardAt("stockAllocationMarkLost"))((row, _session, form) => {
-  const returnTo = itemReturnUrl(form, row.stockItemId);
-  const revision = formRevisionOrNull(form);
-  return revision === null
-    ? invalidAllocationRedirect(returnTo)
-    : applyAllocationTransitionRedirect(
-        { event: "mark_lost", targets: [{ id: row.id, revision }] },
-        returnTo,
-      );
-});
+const transferTargetFromUrl = (
+  url: string,
+): {
+  readonly attendeeId: number;
+  readonly listingAttendeeId: number;
+} | null => {
+  const params = new URL(url).searchParams;
+  const attendeeId = parsePositiveInt(params.get("attendeeId") ?? "");
+  const listingAttendeeId = parsePositiveInt(
+    params.get("listingAttendeeId") ?? "",
+  );
+  return attendeeId !== null && listingAttendeeId !== null
+    ? { attendeeId, listingAttendeeId }
+    : null;
+};
 
 /** Render the order-picker or confirmation screen for transferring a manual
  *  hold on one stock item to a named customer order. */
-const handleItemTransferHoldGet = (
-  request: Request,
-  { id }: IdParam,
-): Promise<Response> =>
-  pageGuardAt("stockItemTransferHold")(request, (session) => {
-    const params = new URL(request.url).searchParams;
+const handleItemTransferHoldGet = idPageGuardAt("stockItemTransferHold")(
+  (id, session, request) => {
     const returnTo =
       returnPathFromQuery(request) ?? adminPath("stockItem", { id });
     const flash = applyFlash(request);
-    const attendeeId = parsePositiveInt(params.get("attendeeId") ?? "");
-    const listingAttendeeId = parsePositiveInt(
-      params.get("listingAttendeeId") ?? "",
-    );
-    const target =
-      attendeeId !== null && listingAttendeeId !== null
-        ? { attendeeId, listingAttendeeId }
-        : null;
     return orNotFound(
-      loadTransferHoldView(id, target, requireRequestPrivateKey),
+      loadTransferHoldView(
+        id,
+        transferTargetFromUrl(request.url),
+        requireRequestPrivateKey,
+      ),
       (loaded) => {
         if (!loaded.item.manualHold) {
           return errorRedirect(
@@ -388,7 +366,8 @@ const handleItemTransferHoldGet = (
         );
       },
     );
-  });
+  },
+);
 
 const transferReviewReturnPath = (
   itemId: number,

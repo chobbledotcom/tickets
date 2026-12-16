@@ -259,6 +259,23 @@ export const parentListingLinkHandlers = <Failure extends string>(
   });
 };
 
+/** Redirect after a committed stock allocation transition with any warnings. */
+export const allocationTransitionSuccessRedirect = (
+  event: TransitionAllocationsInput["event"],
+  moved: {
+    readonly locationOverloads: Parameters<typeof formatAllocationWarnings>[1];
+    readonly warnings: Parameters<typeof formatAllocationWarnings>[0];
+  },
+  returnTo: string,
+): Response => {
+  const warning = formatAllocationWarnings(
+    moved.warnings,
+    moved.locationOverloads,
+  );
+  const base = t(`stock.allocation.success.${event}`);
+  return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+};
+
 /** Transition stock allocations and redirect back with success, warnings,
  *  or refusal flash. */
 export const applyAllocationTransitionRedirect = async (
@@ -272,9 +289,11 @@ export const applyAllocationTransitionRedirect = async (
   if (!moved.ok) {
     return errorRedirect(returnTo, errorMessage(moved.error));
   }
-  const warning = formatAllocationWarnings(moved.value.warnings);
-  const base = t(`stock.allocation.success.${command.event}`);
-  return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+  return allocationTransitionSuccessRedirect(
+    command.event,
+    moved.value,
+    returnTo,
+  );
 };
 
 const listingExistsPrimary = async (id: number): Promise<boolean> =>

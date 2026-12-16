@@ -1,12 +1,17 @@
 /** Atomic approval of a reviewed cross-order stock forecast plan. */
 
 import { logActivity } from "#db/activity-log.ts";
+import {
+  enabledFeaturesSettingQuery,
+  isWarehouseEnabledFromRows,
+} from "#db/admin-features.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { allocationsByKeyGlobOn } from "#db/stock/allocation-guards.ts";
+import { allocationsByKeyGlobQuery } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
 import { toStockBooking } from "#db/stock/catalog-reads.ts";
 import { readForecastSnapshotOn } from "#db/stock/forecast.ts";
@@ -61,6 +66,7 @@ const allocRecords = recordsOf(allocTable);
 export type ApproveStockPlanError =
   | { readonly code: "idempotency_conflict" }
   | { readonly code: "invalid_plan" }
+  | { readonly code: "warehouse_disabled" }
   | {
       readonly code: "plan_changed";
       readonly diffs: readonly PlanChangeDiff[];
@@ -78,14 +84,17 @@ const planPickKey = (
 ): string =>
   `plan:${idempotencyKey}:${pick.listingAttendeeId}:${pick.stockItemId}`;
 
-const replayPlanOn = async (
+const checkAuthorityAndReplayOn = async (
   tx: TxScope,
   command: ApproveStockPlanCommand,
 ): Promise<Result<ApproveStockPlanSuccess, ApproveStockPlanError> | null> => {
-  const priors = await allocationsByKeyGlobOn(
-    tx,
-    `plan:${command.idempotencyKey}:*`,
-  );
+  const [featureRows, priors] = await readBatchOn(tx, [
+    enabledFeaturesSettingQuery(),
+    allocationsByKeyGlobQuery(`plan:${command.idempotencyKey}:*`),
+  ]);
+  if (!isWarehouseEnabledFromRows(featureRows)) {
+    return errorResult({ code: "warehouse_disabled" });
+  }
   if (priors.length === 0) return null;
   const priorPicks: readonly ProposedPick[] = priors.map((row) => ({
     listingAttendeeId: row.listingAttendeeId,
@@ -277,8 +286,8 @@ export const approveStockPlan = (
   command: ApproveStockPlanCommand,
 ): Promise<Result<ApproveStockPlanSuccess, ApproveStockPlanError>> =>
   withTransaction(async (tx) => {
-    const replay = await replayPlanOn(tx, command);
-    if (replay !== null) return replay;
+    const early = await checkAuthorityAndReplayOn(tx, command);
+    if (early !== null) return early;
 
     const timezone = settingsRead.timezone;
     const liveToday = todayDateInTz(timezone);

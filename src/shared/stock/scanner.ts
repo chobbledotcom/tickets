@@ -29,6 +29,7 @@ import {
   type SkippedAccessoryReason,
   SkippedAccessoryReasonSchema,
 } from "#shared/stock/primitives.ts";
+import { addsLocationOverload } from "#shared/stock/return-overload.ts";
 import type {
   AuditItemSummary,
   SkippedAccessory,
@@ -48,16 +49,6 @@ export const StockScanModeSchema = v.picklist(STOCK_SCAN_MODES);
 export type StockScanMode = v.InferOutput<typeof StockScanModeSchema>;
 /* jscpd:ignore-end */
 
-const addsOverload = (
-  before: LocationCapacity,
-  after: LocationCapacity,
-): boolean =>
-  (after.weightG.overloaded && after.weightG.used > before.weightG.used) ||
-  (after.volumeCm3.overloaded && after.volumeCm3.used > before.volumeCm3.used);
-
-/** Project capacities along the destination ancestor chain after moving
- *  `movingItemIds` into `destinationId`. Return the nearest location whose
- *  weight or volume limit is newly or further exceeded. */
 export const findMoveOverload = (
   locations: readonly StockCapacityLocation[],
   items: readonly StockPhysicalItem[],
@@ -94,7 +85,10 @@ export const findMoveOverload = (
     chainSet,
   );
   const overloadedId = chain.find((id) =>
-    addsOverload(requiredMapValue(before, id), requiredMapValue(after, id)),
+    addsLocationOverload(
+      requiredMapValue(before, id),
+      requiredMapValue(after, id),
+    ),
   );
   if (overloadedId === undefined) return { after, overload: null };
   const cap = requiredMapValue(after, overloadedId);

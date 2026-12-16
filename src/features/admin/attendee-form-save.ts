@@ -17,6 +17,7 @@ import {
 } from "#db/logistics.ts";
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
+import { stockGuardMessage } from "#db/stock/allocation-guards.ts";
 import { t } from "#i18n";
 import {
   type AttendeeEditFailure,
@@ -200,10 +201,14 @@ export const applyEdit = async (
     taxPlan,
   });
   if (!outcome.ok) {
+    const rawError = t(EDIT_SAVE_ERRORS[outcome.reason]);
     return {
       ok: false,
       reason: outcome.reason,
-      saveError: t(EDIT_SAVE_ERRORS[outcome.reason]),
+      saveError:
+        outcome.reason === "stock_allocated"
+          ? stockGuardMessage(rawError)
+          : rawError,
     };
   }
   await applyLogisticsPlan(attendeeId, logisticsPlan);

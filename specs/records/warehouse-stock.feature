@@ -315,3 +315,50 @@ Feature: The owner keeps stock in the warehouse
       Then the stale edit is refused showing current quantity "2" and retaining proposed quantity "3"
       When the owner saves the reviewed edit form
       Then customer "Alice" has quantity "3" on the Edit tab
+
+  @rule:warehouse.returns-loss-switch
+  @surface:admin
+  Rule: Returns flag bin overloads, loss impact starts from today, and Warehouse disables after the last return
+    Returns record stock in its named bin and flag overloads with a move action,
+    marking a batch lost separates past unresolved reservations from upcoming
+    deficits, and Warehouse can be disabled once no active assignments remain.
+
+    @case:warehouse.return-overload-with-move-action
+    Scenario: Returning three cables to a two-cable bin shows five on hand, over limit, and a move action
+      Given the site date is "2026-12-16"
+      And the owner creates a warehouse bin named "SMALL" with weight limit "2000" grams
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-5" quantity "5" and weight "1000" grams to "B1"
+      And the owner adds a daily hire listing named "Cable Hire"
+      And the owner records a daily booking on "Cable Hire" for "Alice" on "2026-12-18"
+      And the owner checks out "3" of "CBL-5" now for customer "Alice"
+      When the owner moves stock item "Power Cables" to bin "SMALL"
+      And the owner moves "CBL-5" on customer "Alice" with "Return"
+      Then warehouse bin "SMALL" shows "5 total" as "Over limit" with a "Move stock" action
+
+    @case:warehouse.mark-lost-separates-past-from-upcoming
+    Scenario: Marking a batch lost with one past and one future reservation shows only the future deficit as upcoming
+      Given the site date is "2026-12-16"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-LOSS" and quantity "5" to "B1"
+      And the owner adds a daily hire listing named "Cable Hire"
+      And the owner records a daily booking on "Cable Hire" for "Alice" on "2026-12-16"
+      And the owner records a daily booking on "Cable Hire" for "Bob" on "2026-12-14"
+      And the owner records a daily booking on "Cable Hire" for "Carol" on "2026-12-19"
+      And the owner checks out "3" of "CBL-LOSS" now for customer "Alice"
+      And the owner reserves "5" of "CBL-LOSS" for customer "Bob"
+      And the owner reserves "4" of "CBL-LOSS" for customer "Carol"
+      When the owner opens mark lost for "CBL-LOSS" on customer "Alice"
+      Then the mark-lost preview lists "Carol" under upcoming shortages and "Bob" under past unresolved reservations
+      When the owner confirms marking the stock lost
+      Then the page warns of an upcoming shortage of "2" on "CBL-LOSS"
+
+    @case:warehouse.disable-before-and-after-last-return
+    Scenario: Warehouse stays locked while stock is assigned and disables after the last return
+      Given the site date is "2026-12-16"
+      And the owner adds stock named "Marquee Tent" with SKU "TENT-SW" to "B1"
+      And the owner adds a daily hire listing named "Tent Hire"
+      And the owner records a daily booking on "Tent Hire" for "Alice" on "2026-12-19"
+      And the owner checks out "TENT-SW" now for customer "Alice"
+      Then the Warehouse feature page blocks disabling and lists customer "Alice"
+      When the owner moves "TENT-SW" on customer "Alice" with "Return"
+      And the owner disables "Warehouse" on its feature page
+      Then the "Warehouse" feature is disabled and hidden from the admin menu

@@ -40,6 +40,11 @@ const model = {
       "lostNoDecrement",
     ],
     [
+      "stale competing mark-lost decrementing bulk quantity twice",
+      "step",
+      "duplicateDebit",
+    ],
+    [
       "replayed checked_out accepted after reserved check-out",
       "step",
       "replayStatusSpoof",

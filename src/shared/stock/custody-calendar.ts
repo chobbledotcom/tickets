@@ -2,7 +2,8 @@
 /** Half-open calendar custody intervals and sweep-line overlap math shared by
  *  availability checks, pickers, forecast supply, and anomaly scans. */
 
-import { requiredMapValue, sumByKey, sumOf } from "#fp";
+import { lazyRef, requiredMapValue, sumByKey, sumOf } from "#fp";
+import { firstOf } from "#shared/required-value.ts";
 import {
   type ActiveAllocationInterval,
   type BookingWindow,
@@ -51,7 +52,7 @@ export const extraCustodyCoversDay = (
   return extra.kind === "until_return" && extra.startDay <= date;
 };
 
-type CustodySpan =
+export type CustodySpan =
   | { readonly kind: "unbounded" }
   | {
       readonly endDay: DateString;
@@ -60,7 +61,7 @@ type CustodySpan =
     }
   | { readonly kind: "from"; readonly startDay: DateString };
 
-const allocationOccupancySpans = (
+export const allocationOccupancySpans = (
   row: Pick<ActiveAllocationInterval, "status" | "window">,
   today?: DateString,
 ): readonly CustodySpan[] => {
@@ -139,41 +140,58 @@ const clipBoundedSpan = (
   ]);
 };
 
-const clipSpanToTarget = (
-  span: CustodySpan,
-  quantity: number,
-  target: BookingWindow,
-): ClippedSpan => {
-  if (span.kind === "unbounded") return clipped([], quantity);
-  if (span.kind === "from") {
-    return clipFromSpan(span.startDay, quantity, target);
-  }
-  return clipBoundedSpan(span.startDay, span.endDay, quantity, target);
+type SpanClipper = {
+  readonly bounded: (
+    startDay: DateString,
+    endDay: DateString,
+    quantity: number,
+  ) => ClippedSpan;
+  readonly from: (startDay: DateString, quantity: number) => ClippedSpan;
 };
 
-const collectSpanEvents = (
+const clipSpan = (
+  span: CustodySpan,
+  quantity: number,
+  clipper: SpanClipper,
+): ClippedSpan => {
+  if (span.kind === "unbounded") return clipped([], quantity);
+  return span.kind === "from"
+    ? clipper.from(span.startDay, quantity)
+    : clipper.bounded(span.startDay, span.endDay, quantity);
+};
+
+const collectClippedEvents = (
   rows: readonly ActiveAllocationInterval[],
-  target: BookingWindow,
-  today?: DateString,
+  today: DateString | undefined,
+  clipper: SpanClipper,
 ): {
   readonly deltasByDay: ReadonlyMap<DateString, number>;
   readonly unbounded: number;
 } => {
-  const clipped = rows.flatMap((row) =>
+  const parts = rows.flatMap((row) =>
     allocationOccupancySpans(row, today).map((span) =>
-      clipSpanToTarget(span, row.quantity, target),
+      clipSpan(span, row.quantity, clipper),
     ),
   );
   return {
     deltasByDay: sumByKey(
       (event: DayDelta) => event.day,
       (event) => event.delta,
-    )(clipped.flatMap((entry) => entry.events)),
-    unbounded: sumOf((entry: (typeof clipped)[number]) => entry.unbounded)(
-      clipped,
-    ),
+    )(parts.flatMap((entry) => entry.events)),
+    unbounded: sumOf((entry: ClippedSpan) => entry.unbounded)(parts),
   };
 };
+
+const collectSpanEvents = (
+  rows: readonly ActiveAllocationInterval[],
+  target: BookingWindow,
+  today?: DateString,
+) =>
+  collectClippedEvents(rows, today, {
+    bounded: (startDay, endDay, quantity) =>
+      clipBoundedSpan(startDay, endDay, quantity, target),
+    from: (startDay, quantity) => clipFromSpan(startDay, quantity, target),
+  });
 
 /** Exact simultaneous peak quantity across active allocations whose occupancy
  *  overlaps `target`. When `today` is supplied, checked-out rows include their
@@ -256,4 +274,51 @@ export const findAllocationCapacityConflict = (input: {
     { conflict: null, existing: ex.unbounded, proposal: pr.unbounded },
   );
   return step.conflict;
+};
+
+/** One contiguous demand plateau from `fromDay` onwards. `endDay === null`
+ *  means ongoing (overdue loan or undated hold). Both null means undated-only. */
+export type CustodyDemandInterval = {
+  readonly demand: number;
+  readonly endDay: DateString | null;
+  readonly startDay: DateString | null;
+};
+
+/** Sweep active allocation demand from `today` onwards into contiguous
+ *  positive-demand intervals. Keeps overdue loans and undated holds in the
+ *  sweep while excluding past reservations that ended on or before `today`. */
+export const sweepCustodyIntervalsFrom = (
+  rows: readonly ActiveAllocationInterval[],
+  today: DateString,
+): readonly CustodyDemandInterval[] => {
+  const { deltasByDay, unbounded } = collectClippedEvents(rows, today, {
+    bounded: (startDay, endDay, quantity) =>
+      endDay <= today
+        ? EMPTY_CLIPPED
+        : clipped([
+            { day: startDay > today ? startDay : today, delta: quantity },
+            { day: endDay, delta: -quantity },
+          ]),
+    from: (startDay, quantity) => clipped([{ day: startDay, delta: quantity }]),
+  });
+  const days = [...deltasByDay.keys()].toSorted();
+  if (days.length === 0) {
+    return unbounded > 0
+      ? [{ demand: unbounded, endDay: null, startDay: null }]
+      : [];
+  }
+  const [firstDay] = firstOf(days, "Expected sweep day");
+  const initial: readonly CustodyDemandInterval[] =
+    unbounded > 0 && firstDay > today
+      ? [{ demand: unbounded, endDay: firstDay, startDay: today }]
+      : [];
+  const [getCurrent, setCurrent] = lazyRef(() => 0);
+  const swept = days.flatMap((day, index): CustodyDemandInterval[] => {
+    const current = getCurrent() + requiredMapValue(deltasByDay, day);
+    setCurrent(current);
+    const demand = unbounded + current;
+    const nextDay = days[index + 1] ?? null;
+    return demand > 0 ? [{ demand, endDay: nextDay, startDay: day }] : [];
+  });
+  return [...initial, ...swept];
 };

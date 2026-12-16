@@ -309,6 +309,8 @@
   "error.no_payment_to_refresh": "No payment to refresh",
   "error.booking_changed": "The booking changed. Nothing was saved. Check the dates and quantities before you try again.",
   "error.stock_allocated": "This order still has assigned stock. Return or cancel its stock before making this change.",
+  "error.stock_allocated_warehouse_off_owner": "This record still has assigned stock, but Warehouse is turned off. Turn Warehouse on in Settings → Features to return or cancel those assignments.",
+  "error.stock_allocated_restricted": "This record cannot be changed right now. Ask the site owner for help.",
   "success.attendee_deleted": "Customer deleted",
   "success.incomplete_removed": "Incomplete registration removed",
   "success.refund_issued": "Refund issued",

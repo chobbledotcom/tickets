@@ -12,6 +12,7 @@ import {
 const fields = {
   ...beforeAfterFields({
     B1: "Str",
+    B1b: "Str",
     B2: "Str",
     B3: "Str",
     BulkQty: "Int",
@@ -34,6 +35,7 @@ const overlapCommand: AllocCommand = ["reserve", 1, 2];
 const earlyCheckoutCommand: AllocCommand = ["checkOut", 1, 3];
 const doubleCheckoutCommand: AllocCommand = ["checkOut", 1, 3];
 const bulkLostCommand: AllocCommand = ["markLost", 2, 1];
+const staleMarkLostCommand: AllocCommand = ["staleMarkLost", 2, 1];
 const replaySpoofCommand: AllocCommand = ["replayCheckedOut", 1, 1];
 const bulkMaintReserveCommand: AllocCommand = ["reserve", 2, 1];
 
@@ -89,6 +91,8 @@ const trail: readonly AllocCommand[] = [
   ["checkoutNow", 2, 1],
   ["finishMaint", 2, 0],
   ["checkoutNow", 2, 1],
+  ["reserve", 2, 1],
+  ["cancelAlloc", 2, 1],
   ["startMaint", 2, 0],
   ["reserve", 2, 2],
   ["reserve", 2, 3],
@@ -96,6 +100,8 @@ const trail: readonly AllocCommand[] = [
   ["checkOut", 2, 3],
   ["checkoutNow", 2, 3],
   bulkLostCommand,
+  staleMarkLostCommand,
+  ["returnAfterLost", 2, 1],
   ["returnAlloc", 2, 2],
   ["cancelAlloc", 2, 3],
   ["reserve", 2, 1],
@@ -117,6 +123,9 @@ const patches = {
   }),
   doubleCheckout: writtenPatch(doubleCheckoutCommand, {
     afterU3: "checked_out",
+  }),
+  duplicateDebit: writtenPatch(staleMarkLostCommand, {
+    afterBulkQty: 0,
   }),
   earlyCheckoutAllowed: writtenPatch(earlyCheckoutCommand, {
     afterU3: "checked_out",

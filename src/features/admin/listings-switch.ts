@@ -22,7 +22,10 @@ import {
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
-import { listingActiveAllocationsProbe } from "#db/stock/allocation-guards.ts";
+import {
+  listingActiveAllocationsProbe,
+  stockGuardMessage,
+} from "#db/stock/allocation-guards.ts";
 import { t } from "#i18n";
 import type { AuthSession } from "#routes/auth.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
@@ -223,7 +226,7 @@ export const planListingTypeSwitch = async (
     (await queryAllPrimary(listingActiveAllocationsProbe(stored.id))).length > 0
   ) {
     return {
-      error: t("error.listing_date_has_stock_allocations"),
+      error: stockGuardMessage(t("error.listing_date_has_stock_allocations")),
       kind: "invalid",
     };
   }

@@ -6,6 +6,7 @@ import {
   extraCustodyDays,
   findAllocationCapacityConflict,
   peakOverlappingQuantity,
+  sweepCustodyIntervalsFrom,
 } from "#shared/stock/custody-calendar.ts";
 import {
   activeInterval,
@@ -102,6 +103,18 @@ describe("stock custody calendar pure rules", () => {
       existingUsed: 1,
       proposalRequested: 1,
     });
+
+    // Undated hold plus a future dated reservation emits an initial [today, firstDay) segment.
+    expect(
+      sweepCustodyIntervalsFrom(
+        [activeInterval(1, null), activeInterval(2, JUNE_SAT)],
+        thu,
+      ),
+    ).toEqual([
+      { demand: 1, endDay: juneDay(13), startDay: thu },
+      { demand: 3, endDay: juneDay(14), startDay: juneDay(13) },
+      { demand: 1, endDay: null, startDay: juneDay(14) },
+    ]);
   });
 
   it("refuses early single and batch checkouts when an intervening day is reserved", () => {

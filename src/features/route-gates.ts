@@ -28,6 +28,19 @@ import {
 export const pageGuardAt = (route: string): SessionGuard<AuthSession> =>
   pageGuardFor(adminDestinationAt(route));
 
+/** A GET page route for an `:id` destination, guarded by that route's roles. */
+export const idPageGuardAt =
+  (route: string) =>
+  (
+    run: (
+      id: number,
+      session: AuthSession,
+      request: Request,
+    ) => Promise<Response>,
+  ) =>
+  (request: Request, { id }: { readonly id: number }): Promise<Response> =>
+    pageGuardAt(route)(request, (session) => run(id, session, request));
+
 /** A form POST's policy at a declared route. */
 export const formPolicyAt = (route: string): AuthPolicy<"form"> =>
   formPolicyFor(adminDestinationAt(route));

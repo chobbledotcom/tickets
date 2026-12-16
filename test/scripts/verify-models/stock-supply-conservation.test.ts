@@ -8,13 +8,13 @@ const { controls, data } = registeredModel("StockSupplyConservation");
 type Fact = Record<string, string | boolean | number>;
 
 describe("stock supply conservation checker data", () => {
-  it("writes the module header, unit weight constant, and all seventeen scenario facts", async () => {
+  it("writes the module header, unit weight constant, and all eighteen scenario facts", async () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");
     expect(rendered).toContain("BULK_UNIT_WEIGHT_G == 100");
-    expect(rendered).toContain("SupplyFactsCount == 17");
+    expect(rendered).toContain("SupplyFactsCount == 18");
     const parsed = records(rendered, "SupplyFacts") as Fact[];
-    expect(parsed).toHaveLength(17);
+    expect(parsed).toHaveLength(18);
 
     // Scenario 1: shared pool + direct demand conserves physical capacity (1 + 1 = 2).
     expect(parsed[0]).toMatchObject({
@@ -132,6 +132,19 @@ describe("stock supply conservation checker data", () => {
       enumFeasible: true,
       planOutcome: "not_verified",
       provenShort: 0,
+    });
+    // Scenario 18 (Slice E five-cable identity): 5 stored, 3 checked out through Friday,
+    // 2 on hand in the bin, 1 reserved for Friday -> 1 free on Friday (engineCanAssign true).
+    expect(parsed[17]).toMatchObject({
+      bulkCheckedOutQty: 3,
+      bulkStoredQty: 5,
+      engineCanAssign: true,
+      onHandQty: 2,
+      onHandWeightG: 200,
+      shortage: 0,
+      targetAllocated: 4,
+      targetNeeded: 4,
+      targetSupply: 5,
     });
   });
 

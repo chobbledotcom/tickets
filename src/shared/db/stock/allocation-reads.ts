@@ -6,7 +6,7 @@
 import { pick } from "@std/collections/pick";
 import { decryptAttendeeNames } from "#db/attendees/queries.ts";
 import { queryOnePrimary } from "#db/client.ts";
-import { readRows } from "#db/read.ts";
+import { readBatchPrimary, readRows, readRowsPrimary } from "#db/read.ts";
 import {
   type Condition,
   desc,
@@ -15,12 +15,13 @@ import {
   equalIf,
   inQuery,
   literal,
+  valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, NodeOf } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { RowsStatement } from "#db/sql.ts";
+import { type RowsStatement, sql } from "#db/sql.ts";
 import {
   ALLOCATION_ROW_COLS,
   allocationWindowSelect,
@@ -29,13 +30,23 @@ import type { StockAllocation } from "#db/stock/allocations.ts";
 import { activeAllocation } from "#db/stock/on-hand.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
-import type { StockBookingDates } from "#shared/stock/allocations.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  type StockBookingDates,
+  withBookingWindows,
+} from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import {
+  analyzeAllocationLossImpact,
+  type LossImpactAnalysis,
+  lossImpactPreviewToken,
+} from "#shared/stock/loss-impact.ts";
 import {
   isAllocationActive,
   type StockAllocationStatus,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const allocTable = tables.stock_allocations;
 export const newestFirst = (alloc: { readonly id: Expr<number> }) => [
@@ -68,12 +79,12 @@ const allocationSummaryColumns = (
 const allocWithItem = () => from(allocTable, { stockItem: {} });
 
 /** Minimal primary-read details rendered on the `mark_lost` confirmation page. */
-export type StockAllocationConfirmView = AllocationSummaryFields & {
+type StockAllocationConfirmView = AllocationSummaryFields & {
   readonly itemQuantity: number;
 };
 
 /** Read one stock allocation with its item's SKU, name, and stock quantity. */
-export const getStockAllocationForConfirm = (
+const getStockAllocationForConfirm = (
   id: number,
 ): Promise<StockAllocationConfirmView | null> =>
   queryOnePrimary(
@@ -140,6 +151,7 @@ export const bookingAllocationColumns = (
   ...allocationSummaryColumns(alloc),
   itemStatus: alloc.stockItem.status,
   listingAttendeeId: alloc.listingAttendeeId,
+  locationId: alloc.stockItem.locationId,
   locationPath: alloc.stockItem.location.path,
   poolId: alloc.stockItem.poolId,
 });
@@ -149,6 +161,7 @@ export const bookingAllocationColumns = (
 export type ActiveBookingAllocation = AllocationSummaryFields & {
   readonly itemStatus: StockItemStatus;
   readonly listingAttendeeId: number;
+  readonly locationId: number;
   readonly locationPath: string;
   readonly poolId: number | null;
 };
@@ -217,6 +230,9 @@ export type ItemAllocationView = StockBookingDates & {
   readonly status: StockAllocationStatus;
 };
 
+const itemAllocationsBase = () =>
+  from(allocTable, { listingAttendee: { attendee: {}, listing: {} } });
+
 /** The item Overview shows the 50 most recent allocations with sealed PII for
  *  in-memory attendee name decryption (no second DB round-trip). */
 export const itemAllocationsQuery = (
@@ -224,7 +240,7 @@ export const itemAllocationsQuery = (
 ): RowsStatement<
   Omit<ItemAllocationView, "attendeeName"> & { readonly piiBlob: string }
 > =>
-  from(allocTable, { listingAttendee: { attendee: {}, listing: {} } })
+  itemAllocationsBase()
     .where({ stockItemId })
     .orderBy(newestFirst)
     .limit(50)
@@ -253,4 +269,129 @@ export const decryptAttendeeRows = async <
   return rows.map(({ piiBlob: _piiBlob, ...row }) =>
     withAttendeeName(names)(row),
   );
+};
+
+/** Live mark-lost confirmation preview with before/after shortage impact. */
+export type StockAllocationMarkLostReady = {
+  readonly affectedOrders: readonly ItemAllocationView[];
+  readonly allocation: StockAllocationConfirmView;
+  readonly impact: LossImpactAnalysis;
+  readonly kind: "ready";
+  readonly pastOrders: readonly ItemAllocationView[];
+  readonly previewToken: string;
+};
+
+export type StockAllocationMarkLostPreview =
+  | StockAllocationMarkLostReady
+  | {
+      readonly allocation: StockAllocationConfirmView;
+      readonly kind: "not_checked_out";
+    };
+
+/** Load live mark-lost confirmation data and its exact preview token. */
+export const loadStockAllocationMarkLostPreview = async (
+  id: number,
+  getPrivateKey: () => Promise<CryptoKey>,
+): Promise<StockAllocationMarkLostPreview | null> => {
+  const allocation = await getStockAllocationForConfirm(id);
+  if (allocation === null) return null;
+  if (allocation.status !== "checked_out") {
+    return { allocation, kind: "not_checked_out" };
+  }
+  const activeRows = await readRowsPrimary(
+    itemAllocationsBase()
+      .where((alloc) => [
+        equal(alloc.stockItemId, allocation.stockItemId),
+        activeAllocation(alloc),
+      ])
+      .sortedBy("id")
+      .select(itemAllocationColumns),
+  );
+  const remainingRows = activeRows.filter((row) => row.id !== allocation.id);
+  const timezone = settingsRead.timezone;
+  const today = todayDateInTz(timezone);
+  const impact = analyzeAllocationLossImpact({
+    item: {
+      quantity: allocation.itemQuantity,
+      sku: allocation.sku,
+      trackingMode: allocation.trackingMode,
+    },
+    losingQuantity: allocation.quantity,
+    remainingActive: withBookingWindows(remainingRows, timezone),
+    today,
+  });
+  const affectedSet = new Set(impact.affectedAllocationIds);
+  const pastSet = new Set(impact.pastUnresolvedIds);
+  const neededRows = remainingRows.filter(
+    (row) => affectedSet.has(row.id) || pastSet.has(row.id),
+  );
+  const decrypted = await decryptAttendeeRows(neededRows, getPrivateKey);
+  return {
+    affectedOrders: decrypted.filter((row) => affectedSet.has(row.id)),
+    allocation,
+    impact,
+    kind: "ready",
+    pastOrders: decrypted.filter((row) => pastSet.has(row.id)),
+    previewToken: lossImpactPreviewToken({
+      impact,
+      itemId: allocation.stockItemId,
+      losingAllocationId: allocation.id,
+      losingQuantity: allocation.quantity,
+      losingRevision: allocation.revision,
+      today,
+    }),
+  };
+};
+
+const WAREHOUSE_BLOCKING_ORDERS_LIMIT = 25;
+
+/** One customer order holding active stock that blocks turning Warehouse off. */
+export type WarehouseBlockingOrder = {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+};
+
+/** Bounded active-order probe shown on `/admin/features/warehouse`. */
+export type WarehouseBlockingOrders = {
+  readonly orders: readonly WarehouseBlockingOrder[];
+  readonly total: number;
+};
+
+const activeOrderSampleQuery = (limit: number) =>
+  from(allocTable, { listingAttendee: { attendee: {} } })
+    .where(activeAllocation)
+    .groupBy((alloc) => [alloc.listingAttendee.attendeeId])
+    .orderBy((alloc) => [alloc.listingAttendee.attendeeId])
+    .limit(limit)
+    .select((alloc) => ({
+      attendeeId: alloc.listingAttendee.attendeeId,
+      piiBlob: alloc.listingAttendee.attendee.piiBlob,
+    }));
+
+const activeOrderCountQuery = () =>
+  from(allocTable, { listingAttendee: {} })
+    .where(activeAllocation)
+    .select((alloc) => ({
+      total: valued<number>(
+        sql`COUNT(DISTINCT ${alloc.listingAttendee.attendeeId})`,
+      ),
+    }));
+
+/** Read up to `limit` distinct orders holding active stock plus the exact total
+ *  distinct order count in one primary batch. */
+export const loadWarehouseBlockingOrders = async (
+  getPrivateKey: () => Promise<CryptoKey>,
+  limit = WAREHOUSE_BLOCKING_ORDERS_LIMIT,
+): Promise<WarehouseBlockingOrders> => {
+  const [sampleRows, countRows] = await readBatchPrimary([
+    activeOrderSampleQuery(limit),
+    activeOrderCountQuery(),
+  ]);
+  const orders = await decryptAttendeeRows(sampleRows, getPrivateKey);
+  return {
+    orders,
+    total: Number(
+      requireValue(countRows[0], "Active order count missing").total,
+    ),
+  };
 };

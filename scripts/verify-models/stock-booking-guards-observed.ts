@@ -7,6 +7,11 @@
  */
 
 import { importPrivateKey } from "#crypto/hybrid.ts";
+import {
+  enabledFeaturesSettingQuery,
+  isWarehouseEnabledFromRows,
+  setAdminFeatureEnabled,
+} from "#db/admin-features.ts";
 import type {
   DesiredListingLine,
   ListingAttendeeRow,
@@ -17,20 +22,22 @@ import {
   lineKeyFromBooking,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
-import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
-import { queryAllPrimary, withTransaction } from "#db/client.ts";
+import { withTransaction } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
 import {
   allocateStockToBooking,
   commitReviewedStockAssignment,
 } from "#db/stock/allocations.ts";
 import { byId, lazyRef, requiredMapValue } from "#fp";
 import {
+  blankAttendeePii,
   bookDailySlot,
   dailyListingInput,
+  type LiveBookingRow,
+  liveBookingRows,
+  mergeAttendeesKeepingTarget,
   seedDailyStockRoom,
   transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
@@ -38,10 +45,6 @@ import { keyedWriteOutcome } from "#scripts/verify-models/stock-fixtures.ts";
 import { observeLinkTrail } from "#scripts/verify-models/stock-link-model.ts";
 import { modelOwnerPrivateKey } from "#scripts/verify-models/subscriptions/environment.ts";
 import { addDays } from "#shared/dates.ts";
-import {
-  applyAttendeeMerge,
-  buildAttendeeMergeDiff,
-} from "#shared/merge/attendee-merge.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -53,6 +56,7 @@ import {
 import type { ReviewedAssignCommand } from "#shared/stock/allocation-wire.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 type GuardAction =
   | "captureStaleA1"
   | "editA1QtyUp"
@@ -69,7 +73,10 @@ type GuardAction =
   | "staleRemoveLine"
   | "replaceA1Line"
   | "deleteA1"
-  | "mergeA1IntoA2";
+  | "mergeA1IntoA2"
+  | "disableWarehouse"
+  | "enableWarehouse";
+/* jscpd:ignore-end */
 
 export type GuardCommand = readonly [GuardAction, number];
 
@@ -166,30 +173,33 @@ type EditRunner = (
 ) => GuardResult;
 
 const stored = async (fixture: GuardFixture) => {
-  const [attendees, allBookingRows, allocs, listings] = await readBatchPrimary([
-    from(tables.attendees).where({ id: fixture.a1.attendeeId }).pick("id"),
-    from(tables.listing_attendees).pick(
-      "attendeeId",
-      "endAt",
-      "id",
-      "quantity",
-      "startAt",
-    ),
-    from(tables.stock_allocations).pick(
-      "id",
-      "listingAttendeeId",
-      "revision",
-      "status",
-    ),
-    from(tables.listings).where({ id: fixture.listingId }).pick("durationDays"),
-  ]);
-  const a1AllocId = fixture.getA1AllocId();
+  const [attendees, allBookingRows, allocs, listings, featureRows] =
+    await readBatchPrimary([
+      from(tables.attendees).where({ id: fixture.a1.attendeeId }).pick("id"),
+      from(tables.listing_attendees).pick(
+        "attendeeId",
+        "endAt",
+        "id",
+        "quantity",
+        "startAt",
+      ),
+      from(tables.stock_allocations).pick(
+        "id",
+        "listingAttendeeId",
+        "revision",
+        "status",
+      ),
+      from(tables.listings)
+        .where({ id: fixture.listingId })
+        .pick("durationDays"),
+      enabledFeaturesSettingQuery(),
+    ]);
   const a1Row = allBookingRows.find(
     (row) => row.attendeeId === fixture.a1.attendeeId,
   );
   const bookingById = byId(allBookingRows);
   const allocById = byId(allocs);
-  const a1Alloc = allocById.get(a1AllocId);
+  const a1Alloc = allocById.get(fixture.getA1AllocId());
   const a2Alloc = allocById.get(fixture.a2AllocId);
   const ownerAttendeeId =
     a1Alloc === undefined
@@ -201,10 +211,6 @@ const stored = async (fixture: GuardFixture) => {
       : ownerAttendeeId === fixture.a1.attendeeId
         ? 1
         : 2;
-  const orphanCount = allocs.filter(
-    (row) => !bookingById.has(row.listingAttendeeId),
-  ).length;
-  const listing = requireValue(listings[0], "Missing fixture listing");
   const stale = fixture.getStale();
   return {
     revision: (id: number) => requiredMapValue(allocById, id).revision,
@@ -215,24 +221,19 @@ const stored = async (fixture: GuardFixture) => {
       A1Qty: a1Row?.quantity ?? 0,
       A2Alloc: a2Alloc?.status === "reserved" ? "reserved" : "none",
       AllocOwner: allocOwner,
-      Duration: listing.durationDays,
-      OrphanAllocs: orphanCount,
+      Duration: requireValue(listings[0], "Missing fixture listing")
+        .durationDays,
+      OrphanAllocs: allocs.filter((r) => !bookingById.has(r.listingAttendeeId))
+        .length,
       StaleDays: stale?.days ?? 0,
       StaleQty: stale?.qty ?? 0,
+      WarehouseOn: isWarehouseEnabledFromRows(featureRows),
     },
   };
 };
 
-const blankPii = (name: string) => ({
-  address: "",
-  email: `${name}@example.test`,
-  name,
-  phone: "",
-  special_instructions: "",
-});
-
 const a1Pii = {
-  ...blankPii("alice"),
+  ...blankAttendeePii("alice"),
   lat: "",
   lng: "",
   payment_id: "",
@@ -254,13 +255,6 @@ const a1Transition =
   (event: "check_out" | "return") =>
   (fixture: GuardFixture, revision: RevisionLookup): GuardResult =>
     transitionOne(fixture.getA1AllocId(), event, revision);
-
-type LiveBookingRow = ListingAttendeeRow & { readonly id: number };
-
-const liveBookingRows = (attendeeId: number) =>
-  queryAllPrimary<LiveBookingRow>(
-    sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS} FROM listing_attendees WHERE attendee_id = ${attendeeId}`,
-  );
 
 const rowDays = (row: ListingAttendeeRow): number =>
   daySpanOf({ endAt: row.end_at, startAt: row.start_at });
@@ -378,45 +372,16 @@ const reviewedCommandFor = (
   stockItemId: fixture.unitId,
 });
 
-const runMergeA1IntoA2 = async (fixture: GuardFixture): GuardResult => {
-  const [sourceBookings, targetBookings] = await Promise.all([
-    liveBookingRows(fixture.a1.attendeeId),
-    liveBookingRows(fixture.a2.attendeeId),
-  ]);
-  const diff = await buildAttendeeMergeDiff(
-    {
-      sourceBookings,
-      sourceId: fixture.a1.attendeeId,
-      sourcePii: a1Pii,
-      targetBookings,
-      targetId: fixture.a2.attendeeId,
-      targetPii: blankPii("bob"),
-    },
-    [],
-  );
-  return runGuardedMove(() =>
-    applyAttendeeMerge({
-      decision: {
-        answers: {},
-        bookings: {},
-        money: {},
-        pii: {
-          address: "target",
-          email: "target",
-          name: "target",
-          phone: "target",
-          special_instructions: "target",
-        },
-        version: diff.version,
-      },
-      diff,
+const runMergeA1IntoA2 = (fixture: GuardFixture): GuardResult =>
+  runGuardedMove(() =>
+    mergeAttendeesKeepingTarget({
       privateKey: fixture.privateKey,
       sourceId: fixture.a1.attendeeId,
+      sourcePii: a1Pii,
       targetId: fixture.a2.attendeeId,
-      updateTargetPii: () => Promise.resolve(),
+      targetPii: blankAttendeePii("bob"),
     }),
   );
-};
 
 const GUARD_HANDLERS: Readonly<
   Record<
@@ -442,6 +407,10 @@ const GUARD_HANDLERS: Readonly<
   checkoutA1: a1Transition("check_out"),
   deleteA1: (fixture) =>
     runGuardedMove(() => deleteAttendee(fixture.a1.attendeeId)),
+  disableWarehouse: async () =>
+    (await setAdminFeatureEnabled("warehouse", false))
+      ? okResult(undefined)
+      : errorResult("refused"),
   editA1Date: (fixture) => runEditA1(fixture, { date: SUN }),
   editA1QtyUp: (fixture) => runEditA1(fixture, { quantity: 2 }),
   editDuration2: async (fixture) => {
@@ -452,6 +421,10 @@ const GUARD_HANDLERS: Readonly<
     return verdict.kind === "written"
       ? okResult(verdict.row)
       : errorResult("refused");
+  },
+  enableWarehouse: async () => {
+    await setAdminFeatureEnabled("warehouse", true);
+    return okResult(undefined);
   },
   mergeA1IntoA2: runMergeA1IntoA2,
   replaceA1Line: (fixture) =>
@@ -466,10 +439,11 @@ const GUARD_HANDLERS: Readonly<
   reviewedAssign: async (fixture, _revision, seq) => {
     const { live } = await liveA1Snapshot(fixture);
     const cmd = reviewedCommandFor(fixture, live, `guard-assign-${seq}`);
+    const res = await commitReviewedStockAssignment(cmd);
+    if (!res.ok) return errorResult(res.error.code);
     fixture.setLastAssign(cmd);
-    const res = requireSuccess(await commitReviewedStockAssignment(cmd));
-    fixture.setA1AllocId(res.allocation.id);
-    return okResult(res);
+    fixture.setA1AllocId(res.value.allocation.id);
+    return okResult(res.value);
   },
   staleDateEdit: (fixture) => runStaleEdit(fixture, { date: SUN }),
   staleQtyEdit: (fixture) =>

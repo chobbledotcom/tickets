@@ -32,6 +32,7 @@ import { tables } from "#db/select/tables.ts";
 import {
   listingActiveAllocationsProbe,
   listingStockEditRefusalTx,
+  stockGuardMessage,
 } from "#db/stock/allocation-guards.ts";
 import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
@@ -318,7 +319,7 @@ const stockLinkDeleteChecks = (
 ).map((linkTable) =>
   refusalWhileRows(
     (listingId) => from(linkTable).where({ listingId }).probe(),
-    () => t("error.listing_has_stock"),
+    () => stockGuardMessage(t("error.listing_has_stock")),
   ),
 );
 
@@ -326,7 +327,7 @@ const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
   ...stockLinkDeleteChecks,
   refusalWhileRows(listingActiveAllocationsProbe, () =>
-    t("error.stock_allocated"),
+    stockGuardMessage(t("error.stock_allocated")),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
 ];

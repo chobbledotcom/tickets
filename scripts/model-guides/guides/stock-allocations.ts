@@ -110,6 +110,7 @@ export const stockAllocations: ModelGuide = {
         "BulkSlot",
         "UnitReserved",
         "UnitOut",
+        "BulkSatActive",
         "BulkActive",
         "BulkOut",
         "UnitManualHold",
@@ -136,6 +137,9 @@ export const stockAllocations: ModelGuide = {
         { path: itemsDb, symbol: "transitionStockItem" },
       ],
       rules: [
+        "BulkTargetState",
+        "TargetsBulkB1",
+        "WrittenBulkB1b",
         "UnitOverlapVerdict",
         "UnitCheckoutVerdict",
         "UnitManualVerdict",
@@ -180,8 +184,8 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["Safety"],
-      title: "Verify safety and reject all eight negative controls",
-      what: "The checker verifies Init and inductive steps from any safe state. Eight controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
+      title: "Verify safety and reject all nine negative controls",
+      what: "The checker verifies Init and inductive steps from any safe state. Nine controls must produce counterexamples: releasing a manual hold before a failed kit transfer, an accepted overlapping unit reservation, an accepted early Sunday check-out while Saturday is reserved, a second simultaneous physical check-out, a bulk loss that leaves bulkQty unchanged, a competing mark-lost applying loss twice, a spoofed replay after transition, a bulk reservation during maintenance, and a start outside the domain.",
     },
   ],
   title:

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
   getAdminFeatureUsage,
+  isWarehouseEnabledFromRows,
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -428,5 +429,6 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect(await setAdminFeatureEnabled("logistics", false)).toBe(true);
 
     expect(settings.publicKey).toBe(publicKeyBefore);
+    expect(isWarehouseEnabledFromRows([])).toBe(false);
   });
 });

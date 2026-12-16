@@ -10,7 +10,7 @@ EXTENDS Apalache, Integers, StockSupplyConservationData
 \* scripts/verify-models/stock-supply-conservation.ts produces SupplyFacts by
 \* running computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
 \* checkNewAllocationForItem, locationCapacities, and an independent small-domain
-\* enumerator across seventeen scenarios: shared pool/direct demand, held direct
+\* enumerator across eighteen scenarios: shared pool/direct demand, held direct
 \* item, saturated pool, maintenance member, bulk physical checkout vs future
 \* reservation, undated out-of-service alert, refunded booking parity, kit
 \* accessory parity, adjacent-day early and overdue custody with an independent

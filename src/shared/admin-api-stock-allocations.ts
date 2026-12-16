@@ -7,7 +7,9 @@ import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import { apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
+  AllocationTransitionBodySchema,
   CreateStockAllocationBodySchema,
+  ReturnLocationOverloadSchema,
   StockAllocationConflictSchema,
   StockAllocationRowSchema,
   StockAllocationWarningSchema,
@@ -23,10 +25,7 @@ import {
   listingLinkChildApi,
   listingLinkListApi,
 } from "#shared/stock/item-listings.ts";
-import {
-  STOCK_ALLOCATION_MACHINE,
-  StockAllocationStatusSchema,
-} from "#shared/stock/machines.ts";
+import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
 import {
   ApproveStockPlanConflictSchema,
   ApproveStockPlanResponseSchema,
@@ -66,6 +65,7 @@ const StockAllocationCreateResponseSchema = v.object({
 /** Response envelope for `POST /api/admin/stock-allocations/:allocationId/transition`. */
 const StockAllocationTransitionResponseSchema = v.object({
   allocation: StockAllocationRowSchema,
+  location_overloads: v.optional(v.array(ReturnLocationOverloadSchema)),
   warnings: v.array(StockAllocationWarningSchema),
 });
 
@@ -89,7 +89,7 @@ export const stockAllocationApi = {
       subpath: "transfer-hold",
     },
     transition: {
-      bodySchema: STOCK_ALLOCATION_MACHINE.TransitionSchema,
+      bodySchema: AllocationTransitionBodySchema,
       method: "POST",
       responseSchema: StockAllocationTransitionResponseSchema,
       subpath: ":allocationId/transition",

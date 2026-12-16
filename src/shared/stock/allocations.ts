@@ -33,6 +33,7 @@ export const SIMPLE_ALLOCATION_CREATE_CODES = [
   "idempotency_conflict",
   "item_missing",
   "not_manual_hold",
+  "warehouse_disabled",
 ] as const;
 
 /** All reasons a single required kit accessory can block a kit allocation. */
@@ -55,11 +56,14 @@ export const STOCK_ALLOCATION_FAILURE_STATUS = {
   item_unavailable: 409,
   kit_blocked: 409,
   kit_quantity_overflow: 409,
+  loss_preview_changed: 409,
   manual_hold: 409,
   not_manual_hold: 409,
   not_yours: 403,
   order_changed: 409,
   quantity_unit: 400,
+  return_destination_changed: 409,
+  warehouse_disabled: 403,
 } as const;
 /* jscpd:ignore-end */
 

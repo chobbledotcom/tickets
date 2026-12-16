@@ -38,6 +38,7 @@ import { byId } from "#fp";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { getCachedSession } from "#shared/session-context.ts";
 import {
   type ActiveAllocationInterval,
   checkedOutQuantityOf,
@@ -99,6 +100,29 @@ export const allocationWindowSelect = (
 export const activeAllocationRowsQuery = () =>
   from(tables.stock_allocations).where(activeAllocation);
 
+/** Role-aware refusal wording when a stock guard blocks an action. While
+ *  Warehouse is off, owners learn how to restore access and other roles get a
+ *  neutral refusal with zero hidden warehouse details. */
+export const stockGuardMessage = (visibleMessage: string): string => {
+  if (settingsRead.features.warehouse) return visibleMessage;
+  return getCachedSession()?.adminLevel === "owner"
+    ? t("error.stock_allocated_warehouse_off_owner")
+    : t("error.stock_allocated_restricted");
+};
+
+/** Query allocations whose `idempotency_key` matches a SQLite `GLOB` pattern. */
+export const allocationsByKeyGlobQuery = (
+  pattern: string,
+  listingAttendeeId?: number,
+) =>
+  from(tables.stock_allocations)
+    .where((row) => [
+      equalIf(row.listingAttendeeId, listingAttendeeId),
+      valued<boolean>(sql`${row.idempotencyKey} GLOB ${pattern}`),
+    ])
+    .sortedBy("id")
+    .everyColumn();
+
 /** Read allocations whose `idempotency_key` matches a SQLite `GLOB` pattern. */
 export const allocationsByKeyGlobOn = async (
   tx: TxScope,
@@ -106,15 +130,7 @@ export const allocationsByKeyGlobOn = async (
   listingAttendeeId?: number,
 ) =>
   resultRows(
-    await tx.execute(
-      from(tables.stock_allocations)
-        .where((row) => [
-          equalIf(row.listingAttendeeId, listingAttendeeId),
-          valued<boolean>(sql`${row.idempotencyKey} GLOB ${pattern}`),
-        ])
-        .sortedBy("id")
-        .everyColumn(),
-    ),
+    await tx.execute(allocationsByKeyGlobQuery(pattern, listingAttendeeId)),
   );
 
 /** Half-open calendar day bounds `[minStart, maxEndExclusive)` for SQL pre-filtering. */
@@ -303,7 +319,7 @@ export const listingStockEditRefusalTx = async (
     return null;
   }
   return (await listingHasActiveAllocationsOn(tx, check.listingId))
-    ? t("error.listing_date_has_stock_allocations")
+    ? stockGuardMessage(t("error.listing_date_has_stock_allocations"))
     : null;
 };
 

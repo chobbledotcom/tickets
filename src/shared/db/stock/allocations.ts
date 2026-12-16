@@ -1,6 +1,10 @@
 /** Reserve or check out the root item and its required kit in one transaction. */
 
 import { logActivity } from "#db/activity-log.ts";
+import {
+  enabledFeaturesSettingQuery,
+  isWarehouseEnabledFromRows,
+} from "#db/admin-features.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
@@ -302,14 +306,21 @@ const readInitialAllocationStateOn = async (
     .where({ idempotencyKey: keys?.both ?? [] })
     .everyColumn();
   if (input.includeKit) {
-    const [bookings, priors, kitLinks] = await readBatchOn(tx, [
+    const [featureRows, bookings, priors, kitLinks] = await readBatchOn(tx, [
+      enabledFeaturesSettingQuery(),
       targetBookingQuery(input),
       priorQuery,
       kitDescendantLinksQuery(input.stockItemId),
     ]);
-    return { bookings, kitLinks, priors };
+    return {
+      bookings,
+      kitLinks,
+      priors,
+      warehouseEnabled: isWarehouseEnabledFromRows(featureRows),
+    };
   }
-  const [bookings, priors] = await readBatchOn(tx, [
+  const [featureRows, bookings, priors] = await readBatchOn(tx, [
+    enabledFeaturesSettingQuery(),
     targetBookingQuery(input),
     priorQuery,
   ]);
@@ -317,6 +328,7 @@ const readInitialAllocationStateOn = async (
     bookings,
     kitLinks: [] as DecodedRowOf<"stock_item_accessories">[],
     priors,
+    warehouseEnabled: isWarehouseEnabledFromRows(featureRows),
   };
 };
 
@@ -377,70 +389,77 @@ const validateBookingTarget = (
   return drift !== null ? errorResult(drift) : okResult(targetWindow);
 };
 
+const commitStockAllocationOn = async (
+  tx: TxScope,
+  input: CommitAllocationInput,
+): Promise<Result<AllocateStockSuccess, AllocateStockError>> => {
+  const keys = allocationKeys(input);
+  const { bookings, kitLinks, priors, warehouseEnabled } =
+    await readInitialAllocationStateOn(tx, input, keys);
+  if (!warehouseEnabled) return errorResult({ code: "warehouse_disabled" });
+  const [booking] = bookings;
+  if (booking === undefined) return errorResult({ code: "booking_missing" });
+  if (keys !== null && priors[0] !== undefined) {
+    return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
+  }
+  const timezone = settingsRead.timezone;
+  const bookingCheck = validateBookingTarget(booking, input.review, timezone);
+  if (!bookingCheck.ok) return bookingCheck;
+  const planned = readKitQuantity(() =>
+    planAllocationItems({
+      includeKit: input.includeKit === true,
+      kitLinks,
+      quantity: input.quantity,
+      rootItemId: input.stockItemId,
+    }),
+  );
+  if (planned instanceof KitQuantityOverflow) {
+    return errorResult({
+      code: "kit_quantity_overflow",
+      itemId: planned.itemId,
+    });
+  }
+  const validated = await validatePlannedAllocationsOn(
+    tx,
+    planned,
+    input,
+    bookingCheck.value,
+    timezone,
+  );
+  if (!validated.ok) return validated;
+  const { itemsById, rootItem } = validated.value;
+
+  const now = nowIso();
+  const { accessoryAllocations, savedRoot } = await insertPlannedAllocationsOn(
+    tx,
+    planned,
+    input,
+    keys,
+    now,
+  );
+  const itemWrites = itemWritesForCommit(planned, itemsById, input);
+  await writtenBatchOn(
+    tx,
+    plaintextStockItemEntries(itemWrites),
+    movementStatementsFor(itemWrites, now),
+  );
+  await logActivity(
+    commitActivityMessage(input, rootItem.sku, booking.listingName),
+    booking.listingId,
+    booking.attendeeId,
+    tx,
+  );
+  return okResult({
+    accessoryAllocations,
+    allocation: savedRoot,
+    replayed: false,
+  });
+};
+
 const commitStockAllocation = (
   input: CommitAllocationInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
-  withTransaction(async (tx) => {
-    const keys = allocationKeys(input);
-    const { bookings, kitLinks, priors } = await readInitialAllocationStateOn(
-      tx,
-      input,
-      keys,
-    );
-    const [booking] = bookings;
-    if (booking === undefined) return errorResult({ code: "booking_missing" });
-    if (keys !== null && priors[0] !== undefined) {
-      return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
-    }
-    const timezone = settingsRead.timezone;
-    const bookingCheck = validateBookingTarget(booking, input.review, timezone);
-    if (!bookingCheck.ok) return bookingCheck;
-    const targetWindow = bookingCheck.value;
-    const planned = readKitQuantity(() =>
-      planAllocationItems({
-        includeKit: input.includeKit === true,
-        kitLinks,
-        quantity: input.quantity,
-        rootItemId: input.stockItemId,
-      }),
-    );
-    if (planned instanceof KitQuantityOverflow) {
-      return errorResult({
-        code: "kit_quantity_overflow",
-        itemId: planned.itemId,
-      });
-    }
-    const validated = await validatePlannedAllocationsOn(
-      tx,
-      planned,
-      input,
-      targetWindow,
-      timezone,
-    );
-    if (!validated.ok) return validated;
-    const { itemsById, rootItem } = validated.value;
-
-    const now = nowIso();
-    const { accessoryAllocations, savedRoot } =
-      await insertPlannedAllocationsOn(tx, planned, input, keys, now);
-    const itemWrites = itemWritesForCommit(planned, itemsById, input);
-    await writtenBatchOn(
-      tx,
-      plaintextStockItemEntries(itemWrites),
-      movementStatementsFor(itemWrites, now),
-    );
-    await logActivity(
-      commitActivityMessage(input, rootItem.sku, booking.listingName),
-      booking.listingId,
-      booking.attendeeId,
-      tx,
-    );
-    return okResult({
-      accessoryAllocations,
-      allocation: savedRoot,
-      replayed: false,
-    });
-  });
+  withTransaction((tx) => commitStockAllocationOn(tx, input));
 
 const reviewedCommitBase = (
   input: ReviewedAssignCommand | TransferHoldCommand,
