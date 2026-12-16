@@ -63,8 +63,7 @@ const recordLegacyCost = async (cost: RecordServiceCostInput) => {
   const receipt = await recordServiceCost(cost);
   const parts = [
     KIND.serviceCost,
-    cost.servicingId,
-    cost.reference ?? "",
+    cost.reference ?? cost.servicingId,
     cost.listingId ?? BUSINESS_COST,
     cost.occurredAt,
     cost.amount,

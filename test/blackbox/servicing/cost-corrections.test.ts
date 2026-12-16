@@ -277,4 +277,28 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       "Already recorded against Deleted listing for ",
     );
   });
+
+  it("shows the saved state with No start date when a dateless edit fails", async () => {
+    const { app, api } = await openShop();
+    const listing = await addListing(api, { max_attendees: 5, name: "Stage" });
+    const { id } = await createServiceEvent(app, {
+      name: "Stage check",
+      [`quantity${listing.id}`]: "1",
+    });
+    const path = `${SERVICING_PATH}/${id}`;
+    const page = await app.get(path);
+    const failed = await followed(
+      app,
+      await app.submitPage(page, path, {
+        dayCount: "0",
+        name: "Renamed draft",
+        [`quantity${listing.id}`]: "1",
+      }),
+    );
+    expectIncludesAll(failed.html, [
+      "Saved holds right now: Stage (1). Saved start date: No start date. Review your draft below.",
+      "Discard my draft and load the saved event",
+      'value="Renamed draft"',
+    ]);
+  });
 });
