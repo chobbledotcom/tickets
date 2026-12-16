@@ -177,6 +177,7 @@ export const AREAS_M_Z = {
     },
     write: {
       servicingCost: "/admin/servicing/:id/cost/:costId",
+      servicingCostReverse: "/admin/servicing/:id/cost/:costId/reverse",
       servicingDelete: "/admin/servicing/:id/delete",
       servicingDuplicate: "/admin/servicing/:id/duplicate",
       servicingEdit: "/admin/servicing/:id",

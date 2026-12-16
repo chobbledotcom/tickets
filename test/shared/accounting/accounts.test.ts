@@ -3,8 +3,10 @@ import { describe, it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   BOOKING_FEE_INCOME,
+  businessCostAccount,
   costAccount,
   isRowAccountType,
+  isServiceCostAccountType,
   isSingletonAccountType,
   modifierAccount,
   ROW_ACCOUNT_CONSTRUCTORS,
@@ -31,6 +33,7 @@ describe("accounting > accounts", () => {
     type: string,
   ][] = [
     ["attendeeAccount", attendeeAccount, "attendee"],
+    ["businessCostAccount", businessCostAccount, "business_cost"],
     ["revenueAccount", revenueAccount, "revenue"],
     ["costAccount", costAccount, "cost"],
     ["modifierAccount", modifierAccount, "modifier"],
@@ -63,7 +66,13 @@ describe("accounting > accounts", () => {
 
   describe("account-type guards", () => {
     it("isRowAccountType accepts the row-backed types only", () => {
-      for (const type of ["attendee", "cost", "modifier", "revenue"]) {
+      for (const type of [
+        "attendee",
+        "business_cost",
+        "cost",
+        "modifier",
+        "revenue",
+      ]) {
         expect(isRowAccountType(type)).toBe(true);
       }
       for (const type of ["external", "fee_income", "writeoff", "", "nope"]) {
@@ -71,11 +80,24 @@ describe("accounting > accounts", () => {
       }
     });
 
+    it("isServiceCostAccountType accepts cost and business_cost only", () => {
+      expect(isServiceCostAccountType("cost")).toBe(true);
+      expect(isServiceCostAccountType("business_cost")).toBe(true);
+      expect(isServiceCostAccountType("revenue")).toBe(false);
+    });
+
     it("isSingletonAccountType accepts the singleton types only", () => {
       for (const type of ["external", "fee_income", "tax", "writeoff"]) {
         expect(isSingletonAccountType(type)).toBe(true);
       }
-      for (const type of ["attendee", "cost", "modifier", "revenue", "nope"]) {
+      for (const type of [
+        "attendee",
+        "business_cost",
+        "cost",
+        "modifier",
+        "revenue",
+        "nope",
+      ]) {
         expect(isSingletonAccountType(type)).toBe(false);
       }
     });
@@ -93,6 +115,10 @@ describe("accounting > accounts", () => {
       expect(ROW_ACCOUNT_CONSTRUCTORS.attendee(5)).toEqual({
         id: "5",
         type: "attendee",
+      });
+      expect(ROW_ACCOUNT_CONSTRUCTORS.business_cost(5)).toEqual({
+        id: "5",
+        type: "business_cost",
       });
       expect(ROW_ACCOUNT_CONSTRUCTORS.cost(5)).toEqual({
         id: "5",

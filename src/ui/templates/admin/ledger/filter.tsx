@@ -5,9 +5,10 @@ import { t } from "#i18n";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   ALL_LEDGER_SCOPE,
+  BUSINESS_COST_LEDGER_SCOPE,
   type LedgerScope,
+  ledgerScopeParam,
   ledgerScopeSelected,
-  setLedgerScopeParam,
 } from "#shared/ledger-scope.ts";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
@@ -45,13 +46,11 @@ const ledgerHref = (
   fragment = "",
 ): string => {
   const merged = { ...filters, ...overrides };
-  const scopeParams = new URLSearchParams();
-  setLedgerScopeParam(scopeParams, merged.scope);
   const params = new URLSearchParams(
     compact<[string, string]>([
       merged.from ? ["from", merged.from] : null,
       merged.to ? ["to", merged.to] : null,
-      ...scopeParams.entries(),
+      ledgerScopeParam(merged.scope),
       merged.view === "dual" ? ["view", "dual"] : null,
       merged.fromMonth ? ["fromCal", merged.fromMonth] : null,
       merged.toMonth ? ["toCal", merged.toMonth] : null,
@@ -129,7 +128,10 @@ export const LedgerDateRange = ({ data }: LedgerFilterProps): SafeHtml => (
   </div>
 );
 
-type NamedLedgerScopeKind = Exclude<LedgerScope["kind"], "all">;
+type NamedLedgerScopeKind = Exclude<
+  LedgerScope["kind"],
+  "all" | "business_cost"
+>;
 
 const NAMED_SCOPE_FACTORIES: Record<
   NamedLedgerScopeKind,
@@ -156,7 +158,8 @@ const scopeOptions = (
     );
   })(options);
 
-/** The scope filter: everything, one listing, or one group's current listings. */
+/** The scope filter: everything, other business costs, one listing, or one
+ *  group's current listings. */
 export const ScopeFilter = ({ data }: LedgerFilterProps): SafeHtml => (
   <TableActionRow>
     {t("admin.ledger.filter.scope")}{" "}
@@ -166,6 +169,15 @@ export const ScopeFilter = ({ data }: LedgerFilterProps): SafeHtml => (
         value={ledgerHref(data.filters, { scope: ALL_LEDGER_SCOPE })}
       >
         {t("admin.ledger.filter.all")}
+      </option>
+      <option
+        selected={ledgerScopeSelected(
+          data.filters.scope,
+          BUSINESS_COST_LEDGER_SCOPE,
+        )}
+        value={ledgerHref(data.filters, { scope: BUSINESS_COST_LEDGER_SCOPE })}
+      >
+        {t("admin.ledger.filter.other_business_costs")}
       </option>
       <optgroup label={t("admin.ledger.filter.listings")}>
         {scopeOptions("listing", data.listings, data.filters)}

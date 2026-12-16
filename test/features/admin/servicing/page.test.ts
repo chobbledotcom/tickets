@@ -22,6 +22,7 @@ import {
   renderAdminPage,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 const testSession = (adminLevel: "owner" | "editor" = "owner") => ({
   adminLevel,
@@ -86,10 +87,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     );
   });
 
-  it("hides cost controls when no listing can receive the cost", () => {
+  it("shows Other business cost in cost controls when no listing is held", () => {
     const body = renderServicingPage({
       event: {
         bookings: [],
+        date: "2026-07-01",
         id: 1,
         name: "Finished service",
         ticketToken: "test-token",
@@ -98,8 +100,13 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       session: testSession(),
     });
 
-    assert(!body.includes('name="targetListingId"'));
-    assert(!body.includes("Record service event cost"));
+    expectIncludesAll(body, [
+      'name="targetListingId"',
+      'value="business_cost"',
+      "Other business cost",
+      "Record service event cost",
+      'value="2026-07-01"',
+    ]);
   });
 
   it("keeps only held inactive listings and reports deleted holds", () => {
@@ -126,6 +133,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           { listingId: 3, quantity: 1 },
           { listingId: 9, quantity: 1 },
         ],
+        date: null,
         id: 7,
         name: "Service",
         ticketToken: "tok",
@@ -153,9 +161,10 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "Create service event",
       '<input autocomplete="off" maxlength="250" name="name" required type="text">',
       '<input name="startDate" type="date">',
-      '<input min="1" name="dayCount" type="number" value="1">',
+      '<input max="90" min="1" name="dayCount" type="number" value="1">',
       '<use href="/icons.svg#plus">',
-      '<input min="0" name="quantity3" type="number" value="0">',
+      'aria-label="Places held for Main hall"',
+      'min="0" name="quantity3" type="number" value="0"',
     ]);
     // No stored event yet, so none of the event-only sections render.
     assert(!body.includes('class="warning"'));
@@ -172,6 +181,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           id: 44,
           listingId: 3,
           memo: "Boiler part",
+          revision: 44,
         },
       ],
       deletedHolds: [12],
@@ -184,13 +194,19 @@ describeWithEnv("servicing cost page", { db: true }, () => {
             quantity: 2,
           },
         ],
+        date: "2026-07-01",
         id: 7,
         name: "Annual service",
         ticketToken: "tok",
       },
       listings: [
         testListingWithCount({ id: 3, name: "Main hall" }),
-        testListingWithCount({ active: false, id: 4, name: "Storage room" }),
+        testListingWithCount({
+          active: false,
+          id: 4,
+          listingType: "daily",
+          name: "Storage room",
+        }),
       ],
       session: testSession(),
     });
@@ -203,9 +219,18 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       'name="startDate" type="date" value="2026-07-01"',
       '<use href="/icons.svg#save">',
       "<td>Main hall</td>",
-      "<td>Storage room<em> (inactive)</em></td>",
-      '<input min="0" name="quantity3" type="number" value="2">',
+      '<td>Storage room <span class="muted">(Daily — needs a start date)</span><em> (inactive)</em></td>',
+      'aria-label="Places held for Main hall"',
+      'min="0" name="quantity3" type="number" value="2"',
       "Save service event",
+      'name="servicingFormKind" type="hidden" value="correction"',
+      'aria-label="Amount for Main hall (Boiler part), cost 44"',
+      "Save amount",
+      "<details><summary>Reverse cost",
+      `Warning: This sets the cost of ${formatCurrency(9000)} for Main hall to zero. You cannot undo this. Close this section to cancel.`,
+      'action="/admin/servicing/7/cost/44/reverse"',
+      "Confirm reversal",
+      "Choose where this cost belongs",
     ]);
     assert(!body.includes("Create service event"));
     expectIncludesAll(body, [
@@ -227,10 +252,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       costs: [
         {
           amount: 9000,
-          date: "2026-07-01T00:00:00.000Z",
+          date: "2026-06-30T23:00:00.000Z",
           id: 44,
           listingId: 3,
           memo: "Boiler part",
+          revision: 44,
         },
         {
           amount: 250,
@@ -238,10 +264,12 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           id: 45,
           listingId: 99,
           memo: "Spare keys",
+          revision: 45,
         },
       ],
       event: {
         bookings: [{ listingId: 3, quantity: 1 }],
+        date: null,
         id: 7,
         name: "Annual service",
         ticketToken: "tok",
@@ -250,12 +278,16 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       session: testSession(adminLevel),
     });
 
-  it("renders the costs table with its date, note, and money links", () => {
-    const ownerBody = renderCostsPage("owner");
+  it("renders the costs table with its date, note, and money links", async () => {
+    const ownerBody = await withSetting(
+      { timezone: "Europe/London" },
+      async () => renderCostsPage("owner"),
+    );
 
     expectIncludesAll(ownerBody, [
       'href="/admin/ledger?listing=3">Main hall</a>',
-      "Deleted listing",
+      'href="/admin/ledger/cost/99">Deleted listing</a>',
+      'aria-label="Amount for Deleted listing (Spare keys), cost 45"',
       `<td>${formatDateLabel("2026-07-01")}</td>`,
       `<td>${formatDateLabel("2026-07-02")}</td>`,
       `<td class="col-amount">${formatCurrency(9000)}</td>`,
@@ -275,6 +307,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     // stays off their table.
     assertStringIncludes(editorBody, "Main hall");
     assert(!editorBody.includes("/admin/ledger?listing="));
+    assert(!editorBody.includes("/admin/ledger/cost/99"));
   });
 
   it("renders the servicing list's rows, deleted listings, and empty state", () => {

@@ -5,6 +5,7 @@ import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { adjustListingIncome } from "#db/listings/aggregates.ts";
 import { account } from "#shared/ledger/account.ts";
+import { READ_ONLY_ENV } from "#test/blackbox/settings.ts";
 import {
   ledgerPageHtml,
   postAttendeePayment,
@@ -14,6 +15,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { postAttendeeRefund, postModifierLeg, tx } from "#test-utils/ledger.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 import { adminGet } from "#test-utils/session.ts";
@@ -62,6 +64,10 @@ describeWithEnv(
         `<a href="/admin/servicing/${hold.id}">Boiler Service</a>`,
       );
       assert(!html.includes(`/admin/attendees/${hold.id}`));
+      using _env = withEnv(READ_ONLY_ENV);
+      const locked = await ledgerPageHtml(`/admin/ledger/attendee/${hold.id}`);
+      expect(locked).toContain("Boiler Service");
+      expect(locked).not.toContain(`href="/admin/servicing/${hold.id}"`);
     });
 
     it("renders a listing's servicing-cost statement", async () => {

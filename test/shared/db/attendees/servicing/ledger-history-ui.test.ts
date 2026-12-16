@@ -87,16 +87,26 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
     assert(!body.includes("View money changes"));
   });
 
-  it("shows a deleted cost listing as plain text without a dead ledger link", async () => {
+  it("links a deleted listing to its cost statement for the owner only", async () => {
     const { id, listing } = await createServicingHold();
     await recordBoilerCost(id, listing.id);
     await deleteListing(listing.id);
 
     const body = await renderAdminPage(`/admin/servicing/${id}`);
 
-    assertStringIncludes(body, "Deleted listing");
+    const path = `/admin/ledger/cost/${listing.id}`;
+    assertStringIncludes(body, `href="${path}">View money changes</a>`);
     assert(!body.includes(`/admin/ledger?listing=${listing.id}`));
-    assert(!body.includes("View money changes"));
+    expectIncludesAll(await renderAdminPage(path), [
+      `Listing #${listing.id}`,
+      formatCurrency(9000),
+    ]);
+    const manager = await awaitTestRequest(`/admin/servicing/${id}`, {
+      cookie: await createTestManagerSession(),
+    });
+    const text = await manager.text();
+    assertStringIncludes(text, "Deleted listing");
+    assert(!text.includes(path));
   });
 
   it("getServicingCosts returns records in (occurred_at, transfer_id) order with each memo on its own row", async () => {

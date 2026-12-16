@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import {
   type RowAccountType,
   RowAccountTypeSchema,
@@ -25,6 +26,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
  *  the account types come from, so a new type must decide its page here. */
 const ROW_ACCOUNT_PAGE: Record<RowAccountType, AdminDestinationId> = {
   attendee: "attendee",
+  business_cost: "servicingEdit",
   cost: "listing",
   modifier: "modifier",
   revenue: "listing",
@@ -37,6 +39,7 @@ const ROW_ACCOUNT_ROWS: Record<
   { name: string; rowId: number }
 > = {
   attendee: { name: "Ada Lovelace", rowId: 7 },
+  business_cost: { name: "Van MOT", rowId: 6 },
   cost: { name: "Boiler Hire", rowId: 4 },
   modifier: { name: "Early bird", rowId: 5 },
   revenue: { name: "Summer Concert", rowId: 3 },
@@ -71,9 +74,13 @@ describe("money account labels", () => {
   });
 
   it("links each row-backed account to the record page the routes declare", () => {
-    const { attendee, cost, modifier, revenue } = ROW_ACCOUNT_ROWS;
+    const { attendee, business_cost, cost, modifier, revenue } =
+      ROW_ACCOUNT_ROWS;
     const refs = names({
-      attendees: attendeeLinkRefs([[attendee.rowId, attendee.name]]),
+      attendees: attendeeLinkRefs([
+        [attendee.rowId, attendee.name],
+        [business_cost.rowId, business_cost.name, SERVICING_KIND],
+      ]),
       listings: new Map([
         [revenue.rowId, revenue.name],
         [cost.rowId, cost.name],
@@ -130,6 +137,29 @@ describe("money account labels", () => {
     assert(!html.includes("/admin/attendees/4"));
   });
 
+  it("checks business costs by id without a scan of unrelated names per row", () => {
+    const attendees = attendeeLinkRefs([
+      [6, "Van MOT", SERVICING_KIND],
+      [7, "Private customer"],
+      [8, "Other service", SERVICING_KIND],
+    ]);
+    const costs = [6, 7, 11].map((id) =>
+      transfer({
+        destination: account("external", "world"),
+        source: account("business_cost", id),
+      }),
+    );
+    using reads = spy(attendees.kinds, "get");
+    const html = renderLedger(costs, names({ attendees }), "dual");
+    expectIncludesAll(html, [
+      '<a href="/admin/servicing/6">Van MOT</a>',
+      "Service event #7",
+      "Service event #11",
+    ]);
+    expectExcludesAll(html, ["Private customer", "/admin/servicing/7"]);
+    expect(reads.calls.length).toBeLessThanOrEqual(costs.length);
+  });
+
   it("throws when an account type has no presentation", () => {
     expect(() =>
       renderLedger(
@@ -151,11 +181,24 @@ describe("money account labels", () => {
           destination: account("cost", 9),
           source: account("modifier", 8),
         }),
+        transfer({
+          destination: account("external", "world"),
+          source: account("business_cost", 11),
+        }),
       ],
       names(),
       "dual",
     );
-    expectIncludesAll(html, ["Customer #42", "Listing #9", "Modifier #8"]);
-    expectExcludesAll(html, ["/admin/attendees/42", "/admin/modifiers/8"]);
+    expectIncludesAll(html, [
+      "Customer #42",
+      "Listing #9",
+      "Modifier #8",
+      "Service event #11",
+    ]);
+    expectExcludesAll(html, [
+      "/admin/attendees/42",
+      "/admin/modifiers/8",
+      "/admin/servicing/11",
+    ]);
   });
 });

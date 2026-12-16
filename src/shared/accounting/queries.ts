@@ -12,11 +12,13 @@
 
 import {
   ATTENDEE,
+  BUSINESS_COST,
   COST,
   EXTERNAL,
   FEE_INCOME,
   MODIFIER,
   REVENUE,
+  SERVICE_COST_ACCOUNT_TYPES,
 } from "#accounting/accounts.ts";
 import {
   figureOf,
@@ -32,6 +34,7 @@ import {
   amountOf,
   attendeeOwedSubquery,
   balanceIn,
+  everyAccountAmong,
   everyAccountOf,
   type Leg,
   ledgerLegs,
@@ -70,6 +73,7 @@ import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import type { TransferListScope } from "#shared/ledger-scope.ts";
 import { firstOf } from "#shared/required-value.ts";
 
 /** Newest first by business time, ties broken by id so the order is stable. */
@@ -192,37 +196,42 @@ const VISIBLE_TRANSFER_SCOPE = wholeCondition(
   sql`(source_type != ${sqlLiteral(EXTERNAL)} AND dest_type != ${sqlLiteral(EXTERNAL)} OR kind LIKE 'manual\\_%' ESCAPE '\\' OR kind = ${sqlLiteral(KIND.serviceCost)})`,
 );
 
-/** The legs that touch the revenue account or the cost account of one of
- *  these listings, for the by-listing filter. A null keeps every leg. A
- *  service cost leg sits on the cost account, so both types are read. An
- *  empty list matches no leg, so the read is skipped. */
-const listingLegScope =
-  (listingIds: readonly number[] | null) =>
+/** The legs that match `scope`. An empty listing list matches no leg, so the
+ *  read skips the database. */
+const transferLegScope =
+  (scope: TransferListScope) =>
   (leg: Leg): Condition => {
-    if (listingIds === null) return true;
-    const ids = listingIds.map((id) => String(id));
-    return or(
-      touching(accountsAmong(literal(REVENUE), ids))(leg),
-      touching(accountsAmong(literal(COST), ids))(leg),
-    );
+    switch (scope.kind) {
+      case "all":
+        return true;
+      case "business_cost":
+        return touching(everyAccountOf(BUSINESS_COST))(leg);
+      case "listings": {
+        const ids = scope.ids.map((id) => String(id));
+        return or(
+          touching(accountsAmong(literal(REVENUE), ids))(leg),
+          touching(accountsAmong(literal(COST), ids))(leg),
+        );
+      }
+    }
   };
 
 /**
  * The visible transfer list for the operator ledger: newest first, capped at
- * `limit`, bounded to `range`, and optionally scoped to one listing's `revenue`
- * account. It hides routine `external:world` cash legs. Owner-entered manual
- * external rows stay visible. Ordering + limit run in SQL so the whole ledger is
+ * `limit`, bounded to `range`, and scoped by `scope`. It hides routine
+ * `external:world` cash legs. Owner-entered manual external rows and service
+ * cost legs stay visible. Order and limit run in SQL so the whole ledger is
  * never loaded.
  */
 export const visibleTransfers = (
   range: LedgerRange,
-  listingIds: readonly number[] | null,
+  scope: TransferListScope,
   limit: number,
 ): Promise<Transfer[]> =>
   newestTransfers(limit, (leg) => [
     VISIBLE_TRANSFER_SCOPE,
     ...occurredAtRange(range),
-    listingLegScope(listingIds)(leg),
+    transferLegScope(scope)(leg),
   ]);
 
 /** Distinct-day bounds (earliest/latest `occurred_at`) over the whole ledger, or
@@ -253,8 +262,7 @@ export type LedgerTotals = {
   refunded: number;
   /** Net booking-fee income (`fee` credits − `refund_fee` debits). */
   fees: number;
-  /** Net service-event costs (Σ cost-account debits − credits for
-   * `service_cost` legs). Profit reads as `income − servicingCosts`. */
+  /** Net costs of service events across listings and other business costs. */
   servicingCosts: number;
 };
 
@@ -270,10 +278,27 @@ export const ledgerTotals = (range: LedgerRange): Promise<LedgerTotals> =>
       fees: balanceIn(everyAccountOf(FEE_INCOME)),
       income: recognisedIncomeOf(everyAccountOf(REVENUE)),
       refunded: amountOf(ofKind(KIND.refundCash)),
-      servicingCosts: figureOf("servicingCosts", everyAccountOf(COST)),
+      servicingCosts: figureOf(
+        "servicingCosts",
+        everyAccountAmong(SERVICE_COST_ACCOUNT_TYPES),
+      ),
     },
     range,
   );
+
+/** Total other business costs (on `business_cost:*` accounts) over `range`. */
+export const businessCostTotal = async (range: LedgerRange): Promise<number> =>
+  (
+    await readMeasures(
+      {
+        servicingCosts: figureOf(
+          "servicingCosts",
+          everyAccountOf(BUSINESS_COST),
+        ),
+      },
+      range,
+    )
+  ).servicingCosts;
 
 /**
  * Read a single projected money figure (a scalar `transfers` subquery) THROUGH an

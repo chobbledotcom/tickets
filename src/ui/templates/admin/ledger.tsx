@@ -21,8 +21,9 @@ import {
   isManualLedgerTransfer,
   manualLedgerEntryOptionsFor,
 } from "#accounting/manual-entries.ts";
+import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
@@ -50,6 +51,7 @@ import {
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
 import type { AdminSession } from "#types";
 
@@ -71,7 +73,7 @@ export interface LedgerNames {
 type AccountLabel = { text: string; href?: string };
 
 type RowAccountKind = {
-  names: (refs: LedgerNames) => Map<number, string>;
+  name: (id: number, refs: LedgerNames) => string | undefined;
   href: (id: number, refs: LedgerNames) => string;
   fallbackKey: string;
 };
@@ -81,7 +83,7 @@ type RowAccountKind = {
 const listingBackedKind: RowAccountKind = {
   fallbackKey: "admin.ledger.fallback.revenue",
   href: (id) => adminRecordPath("listing", id),
-  names: (refs) => refs.listings,
+  name: (id, refs) => refs.listings.get(id),
 };
 
 /** Row-backed account resolvers keyed by ledger account type. Exhaustive over
@@ -96,23 +98,31 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
     // between the attendee page and the service event page.
     href: (id, refs) =>
       attendeeAdminPath({ id, kind: refs.attendees.kinds.get(id) }),
-    names: (refs) => refs.attendees.names,
+    name: (id, refs) => refs.attendees.names.get(id),
+  },
+  business_cost: {
+    fallbackKey: "admin.ledger.fallback.business_cost",
+    href: (id) => adminRecordPath("servicingEdit", id),
+    name: (id, refs) =>
+      isServicing(refs.attendees.kinds.get(id))
+        ? refs.attendees.names.get(id)
+        : undefined,
   },
   cost: listingBackedKind,
   modifier: {
     fallbackKey: "admin.ledger.fallback.modifier",
     href: (id) => adminRecordPath("modifier", id),
-    names: (refs) => refs.modifiers,
+    name: (id, refs) => refs.modifiers.get(id),
   },
   revenue: listingBackedKind,
 };
 
-/** The bounded id→name lookup for one row-backed account type — the accessor
- * the route layer's existence checks read. */
-export const ledgerNamesForAccountType = (
+/** A deleted record can still have a ledger account. */
+export const ledgerNameOrNull = (
   type: RowAccountType,
+  id: number,
   names: LedgerNames,
-): Map<number, string> => ROW_ACCOUNT_KINDS[type].names(names);
+): string | null => ROW_ACCOUNT_KINDS[type].name(id, names) ?? null;
 
 /** Singleton accounts get a friendly, link-free name from i18n, matched on the
  * account type alone (`writeoff:*` is one logical account regardless of id).
@@ -143,8 +153,8 @@ const resolveAccountLabel = (
   }
   const kind = ROW_ACCOUNT_KINDS[account.type];
   const id = Number(account.id);
-  const name = kind.names(names).get(id);
-  return name === undefined
+  const name = ledgerNameOrNull(account.type, id, names);
+  return name === null
     ? { text: t(kind.fallbackKey, { id }) }
     : { href: kind.href(id, names), text: name };
 };
@@ -163,7 +173,11 @@ export const accountCellFor =
   (names: LedgerNames) =>
   (account: AccountRef): JSX.Element | string => {
     const { text, href } = resolveAccountLabel(account, names);
-    return href === undefined ? text : <a href={href}>{text}</a>;
+    if (href === undefined) return text;
+    if (isReadOnly() && href === adminRecordPath("servicingEdit", account.id)) {
+      return text;
+    }
+    return <a href={href}>{text}</a>;
   };
 
 export const canAddLedgerEntry = (
@@ -335,6 +349,13 @@ export const adminLedgerPage = (
         <PageBlock>
           <LedgerDateRange data={data} />
           <ScopeFilter data={data} />
+          {!isReadOnly() && (
+            <TableActionRow>
+              <a href={adminPath("servicingNew", {})}>
+                {t("admin.ledger.record_business_cost")}
+              </a>
+            </TableActionRow>
+          )}
           <LedgerViewToggle data={data} />
           {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
             names: data.names,

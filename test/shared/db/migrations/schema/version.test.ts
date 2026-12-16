@@ -19,6 +19,8 @@ describe("db > migrations > schema version", () => {
   });
 
   it("labels the newest update with its stored sentence", () => {
-    expect(LATEST_UPDATE).toBe("Give public pages a database revision.");
+    // The sentence is what an upgrading site reads as its last applied
+    // update, so the label is the migration's identity, not a comment.
+    expect(LATEST_UPDATE).toBe("Allow service events without linked listings.");
   });
 });

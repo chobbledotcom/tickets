@@ -27,10 +27,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { QTY_PREFIX } from "#routes/admin/attendee-form-lines.ts";
-import {
-  DAY_COUNT_FIELD,
-  parseAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+import { parseAttendeeForm } from "#routes/admin/attendee-form-model.ts";
 import { validateAttendeeBlock } from "#routes/admin/attendee-form-validation.ts";
 import {
   buildServicingFieldSchema,
@@ -39,7 +36,7 @@ import {
 } from "#routes/admin/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 
 const EXCLUDED_FIELD_NAMES = [
   "email",
@@ -130,6 +127,29 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     expect(input).not.toHaveProperty("special_instructions");
   });
 
+  it("does not drop a quantity with an invalid listing number", () => {
+    const form = new FormParams({ name: "Repair", quantity0: "1" });
+    expect(() => parseServicingForm(form, listingsById)).toThrow(
+      "A listing no longer exists. Reload the page and choose again.",
+    );
+  });
+
+  it("ignores an obsolete zero but not the requested hold", () => {
+    const form = new FormParams({
+      name: "Inspection",
+      noqty0: "1",
+      quantity1: "2",
+      quantity2: "0",
+      [START_DATE_BOX]: "2099-06-24",
+    });
+    const input = normalizeServicingForSave(
+      parseServicingForm(form, listingsById),
+    );
+    expect(input.bookings).toEqual([
+      expect.objectContaining({ listingId: 1, quantity: 2 }),
+    ]);
+  });
+
   it("a crafted servicing POST smuggling contact/payment fields is normalised away (kind owns state, not the template)", () => {
     // The smuggler the §3/§19 contract guards against: extra email/phone/etc
     // in the POST body must not survive into the create input.
@@ -204,7 +224,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     statusId: 3, // smuggled — must be ignored
   } as const;
 
-  it("the saved shape carries only name + bookings — no customer fields", () => {
+  it("the saved shape carries only name and bookings — no customer fields", () => {
     // The exact keys of the saved input: a mutant that forwards a smuggled
     // statusId / remainingBalance / balanceNotice adds a key and fails here.
     // (`?? null` on a missing key would hide that leak.)
