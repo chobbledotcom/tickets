@@ -7,7 +7,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { escapeIcs } from "#routes/feeds.ts";
+import { escapeIcs } from "#routes/feeds/syndication.ts";
 import { escapeXml } from "#shared/xml.ts";
 import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -83,7 +83,7 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
     });
   });
 
-  it("syndicates a package and its standalone member", async () => {
+  it("syndicates a package in place of its member", async () => {
     await enablePublicSite();
     const group = await createHiddenPackageGroup("Bundle");
     await createTestListing({
@@ -92,8 +92,8 @@ const feedExclusionTests = (feedPath: string, emptyMarker: string) => {
       name: "Hidden Member",
     });
     await expectHtml(await handleRequest(mockRequest(feedPath)), {
-      contains: ["Bundle", `/ticket/${group.slug}`, "Hidden Member"],
-      notContains: [],
+      contains: ["Bundle", `/ticket/${group.slug}`],
+      notContains: ["Hidden Member"],
     });
   });
 
@@ -143,7 +143,7 @@ describeWithEnv("feeds", { db: true }, () => {
         "PRODID:-//Chobble Tickets//EN",
         "END:VCALENDAR",
       ]);
-      assert(!body.includes("BEGIN:VLISTING"));
+      assert(!body.includes("BEGIN:VEVENT"));
     });
 
     it("uses website title as calendar name", async () => {
@@ -161,7 +161,7 @@ describeWithEnv("feeds", { db: true }, () => {
       assertStringIncludes(body, "X-WR-CALNAME:Listings");
     });
 
-    it("includes VLISTING for active listings", async () => {
+    it("includes VEVENT for active listings", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         maxAttendees: 100,
@@ -170,10 +170,10 @@ describeWithEnv("feeds", { db: true }, () => {
       const response = await handleRequest(mockRequest("/feeds/listings.ics"));
       const body = await response.text();
       expectIncludesAll(body, [
-        "BEGIN:VLISTING",
+        "BEGIN:VEVENT",
         "SUMMARY:Concert",
         `/ticket/${listing.slug}`,
-        "END:VLISTING",
+        "END:VEVENT",
       ]);
     });
 
@@ -225,17 +225,17 @@ describeWithEnv("feeds", { db: true }, () => {
     });
 
     it("excludes inactive listings", async () => {
-      await expectExcludesInactive("/feeds/listings.ics", "BEGIN:VLISTING");
+      await expectExcludesInactive("/feeds/listings.ics", "BEGIN:VEVENT");
     });
 
     it("excludes listings with closed registration", async () => {
       await expectExcludesClosedRegistration(
         "/feeds/listings.ics",
-        "BEGIN:VLISTING",
+        "BEGIN:VEVENT",
       );
     });
 
-    feedExclusionTests("/feeds/listings.ics", "BEGIN:VLISTING");
+    feedExclusionTests("/feeds/listings.ics", "BEGIN:VEVENT");
 
     it("escapes special characters in listing fields", async () => {
       await enablePublicSite();

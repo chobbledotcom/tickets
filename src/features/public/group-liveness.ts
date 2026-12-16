@@ -42,7 +42,7 @@ type MembersByGroup = ReadonlyMap<number, readonly ListingWithCount[]>;
 
 type PublicGroupSummary = Pick<Group, "description" | "name" | "slug">;
 
-export const publicGroupSummary = ({
+const publicGroupSummary = ({
   group,
 }: GroupWithMembers): PublicGroupSummary => ({
   description: group.description,

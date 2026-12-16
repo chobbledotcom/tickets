@@ -6,7 +6,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { escapeIcs } from "#routes/feeds.ts";
+import { escapeIcs } from "#routes/feeds/syndication.ts";
 import { escapeXml } from "#shared/xml.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -81,12 +81,12 @@ describeWithEnv("listing feed contracts", { db: true }, () => {
     assert(!body.includes(`UID:listing-${child.id}@`));
 
     const packageEntry = body
-      .split("BEGIN:VLISTING\r\n")
+      .split("BEGIN:VEVENT\r\n")
       .find((entry) => entry.includes(`UID:package-${bundle.id}@`));
-    const listed = packageEntry!.split("\r\nEND:VLISTING")[0]!;
+    const listed = packageEntry!.split("\r\nEND:VEVENT")[0]!;
     assertStringIncludes(listed, "SUMMARY:Weekend bundle");
     assert(!listed.includes("LOCATION:"));
-    assertStringIncludes(packageEntry!, "\r\nEND:VLISTING");
+    assertStringIncludes(packageEntry!, "\r\nEND:VEVENT");
   });
 
   it("uses newlines between RSS documents, items, and details", async () => {

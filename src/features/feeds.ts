@@ -13,15 +13,22 @@ import {
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { compact, identity, map, mapById, pipe } from "#fp";
-import type { CoreListingFields } from "#routes/api/public-listing.ts";
+import { identity, mapById, requiredMapValue, uniqueBy } from "#fp";
 import { withAuth } from "#routes/auth.ts";
+import {
+  buildFeedItems,
+  buildIcs,
+  buildIcsCalendar,
+  buildNewsRss,
+  buildRss,
+  escapeIcs,
+  type FeedData,
+  formatIcsDate,
+  itemScheduleLines,
+} from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { classifyForDiscovery } from "#routes/public/discovery.ts";
-import {
-  loadBookablePackages,
-  publicGroupSummary,
-} from "#routes/public/group-liveness.ts";
+import { loadDecidedGroups } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
@@ -33,218 +40,55 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
-import { replacing } from "#shared/replacements.ts";
-import { itemAt } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ListingWithCount,
   loadSortedListings,
 } from "#shared/sort-listings.ts";
-import { escapeXml } from "#shared/xml.ts";
-import type { Attendee, NewsPostSummary } from "#types";
+import type { Attendee } from "#types";
 
-/** Escape text for ICS (RFC 5545): backslash-escape special characters */
-export const escapeIcs = replacing(
-  [/\\/g, "\\\\"],
-  [/;/g, "\\;"],
-  [/,/g, "\\,"],
-  [/\n/g, "\\n"],
-);
-
-/** Format a date string as ICS UTC timestamp (YYYYMMDDTHHMMSSZ) */
-const formatIcsDate = (dateStr: string): string =>
-  new Date(dateStr)
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "");
-
-/** Format a date string as RFC 822 (for RSS pubDate) */
-const formatRfc822 = (dateStr: string): string =>
-  new Date(dateStr).toUTCString();
-
-/** One syndicated item — a standalone listing or a bookable package bundle,
- * both linking to their `/ticket/<slug>` page. `uid` keeps listing and package
- * ids from colliding in the ICS UID namespace. */
-type FeedItem = CoreListingFields & {
-  uid: string;
-  location: string;
-} & ({ created: string } | { created: null; members: ListingWithCount[] });
-
-const listingFeedItem = (listing: ListingWithCount): FeedItem => ({
-  created: listing.created,
-  date: listing.date || null,
-  description: listing.description,
-  location: listing.location,
-  name: listing.name,
-  slug: listing.slug,
-  uid: `listing-${listing.id}`,
-});
-
-/** Feed context: items, domain, and title */
-type FeedData = { items: FeedItem[]; domain: string; title: string };
-
-/** Load feed data: active open listings plus bookable packages. Children are
- * never syndicated because a feed item is a standalone `/ticket/<slug>` link
- * that a booking cannot start from. A parent with no bookable child is also
- * omitted because the gate rejects its link as sold out. Packages are
- * first-class products, so the bundle itself is syndicated at
- * `/ticket/<group-slug>`. */
+/** Load feed data: open standalone listings plus public bookable groups. Each
+ *  syndicated public group replaces its member listings so calendar and RSS
+ *  consumers see one entry per group rather than every ticket tier separately.
+ *  Children and sold-out parents stay excluded because their links cannot start
+ *  a booking. */
 const loadFeedData = async (): Promise<FeedData> => {
-  const { listings } = await loadSortedListings(
-    (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
+  const [{ listings }, publicGroups] = await Promise.all([
+    loadSortedListings(
+      (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
+    ),
+    loadDecidedGroups("bookable"),
+  ]);
+  const openMembersByGroupId = new Map(
+    publicGroups.map(({ group, members }) => [
+      group.id,
+      members.filter(
+        (member) => !member.purchaseOnly && !isRegistrationClosed(member),
+      ),
+    ]),
   );
-  const { nonStandaloneChildIds, soldOutParentIds } =
-    await classifyForDiscovery(listings);
-  const packages = (await loadBookablePackages()).map(
-    (loaded): FeedItem => ({
-      created: null,
-      date: null,
-      location: "",
-      members: loaded.members,
-      ...publicGroupSummary(loaded),
-      uid: `package-${loaded.group.id}`,
-    }),
+  const regularOpenMembers = publicGroups.flatMap(({ group }) =>
+    group.isPackage ? [] : requiredMapValue(openMembersByGroupId, group.id),
   );
+  const { childIds, nonStandaloneChildIds, soldOutParentIds } =
+    await classifyForDiscovery(
+      uniqueBy((listing: ListingWithCount) => listing.id)([
+        ...listings,
+        ...regularOpenMembers,
+      ]),
+    );
   return {
     domain: getEffectiveDomain(),
-    items: [
-      ...listings
-        .filter(
-          (e) =>
-            !nonStandaloneChildIds.has(e.id) && !soldOutParentIds.has(e.id),
-        )
-        .map(listingFeedItem),
-      ...packages,
-    ],
+    items: buildFeedItems({
+      childIds,
+      listings,
+      nonStandaloneChildIds,
+      openMembersByGroupId,
+      publicGroups,
+      soldOutParentIds,
+    }),
     title: settingsRead.websiteTitle || "Listings",
   };
-};
-
-/** Return the shared DTSTART/LOCATION lines for anything carrying a date and
- * location — feed items and (via the admin calendar's VEVENTs) listings. */
-const itemScheduleLines = (item: {
-  date: string | null;
-  location: string;
-}): string[] =>
-  compact([
-    item.date ? `DTSTART:${formatIcsDate(item.date)}` : null,
-    item.location ? `LOCATION:${escapeIcs(item.location)}` : null,
-  ]);
-
-/** getListingsByGroupIds returns members newest first. A package has no
- * RSS publication date, but its newest member supplies the calendar stamp. */
-const calendarStamp = (item: FeedItem): string => {
-  if (item.created !== null) return item.created;
-  const newest = itemAt(item.members, 0, "The package has no members.");
-  return newest.created;
-};
-
-const buildVListing = (item: FeedItem, domain: string): string =>
-  [
-    "BEGIN:VLISTING",
-    `UID:${item.uid}@${domain}`,
-    `DTSTAMP:${formatIcsDate(calendarStamp(item))}`,
-    `SUMMARY:${escapeIcs(item.name)}`,
-    `URL:https://${domain}/ticket/${item.slug}`,
-    ...(item.description ? [`DESCRIPTION:${escapeIcs(item.description)}`] : []),
-    ...itemScheduleLines(item),
-    "END:VLISTING",
-  ].join("\r\n");
-
-/** Build the full ICS calendar document */
-const buildIcs = ({ items, domain, title }: FeedData): string => {
-  const vlistings = items.map((item) => buildVListing(item, domain));
-
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Chobble Tickets//EN",
-    `X-WR-CALNAME:${escapeIcs(title)}`,
-    ...vlistings,
-    "END:VCALENDAR",
-  ].join("\r\n");
-};
-
-/** Build a rich description for RSS items, including date and location */
-const buildRssDescription = (item: FeedItem): string =>
-  compact([
-    item.description || null,
-    item.date ? `Date: ${formatRfc822(item.date)}` : null,
-    item.location ? `Location: ${item.location}` : null,
-  ]).join("\n");
-
-/** One `<item>` of any RSS channel — listings and news share this shape. */
-type RssItem = {
-  title: string;
-  link: string;
-  description: string;
-  pubDate: string | null;
-};
-
-/** Build a single RSS item */
-const buildRssItem = (item: RssItem): string =>
-  [
-    "    <item>",
-    `      <title>${escapeXml(item.title)}</title>`,
-    `      <link>${item.link}</link>`,
-    `      <guid isPermaLink="true">${item.link}</guid>`,
-    `      <description>${escapeXml(item.description)}</description>`,
-    ...(item.pubDate
-      ? [`      <pubDate>${formatRfc822(item.pubDate)}</pubDate>`]
-      : []),
-    "    </item>",
-  ].join("\n");
-
-/** Build a full RSS document from its channel header and items. */
-const buildRssDocument = (
-  channel: { title: string; link: string; description: string },
-  items: RssItem[],
-): string =>
-  [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0">',
-    "  <channel>",
-    `    <title>${escapeXml(channel.title)}</title>`,
-    `    <link>${channel.link}</link>`,
-    `    <description>${escapeXml(channel.description)}</description>`,
-    ...pipe(map(buildRssItem))(items),
-    "  </channel>",
-    "</rss>",
-  ].join("\n");
-
-/** The listings RSS document: every syndicated listing/package as an item. */
-const buildRss = ({ items: feedItems, domain, title }: FeedData): string =>
-  buildRssDocument(
-    {
-      description: `Listings from ${title}`,
-      link: `https://${domain}/listings`,
-      title,
-    },
-    feedItems.map((item) => ({
-      description: buildRssDescription(item),
-      link: `https://${domain}/ticket/${item.slug}`,
-      pubDate: item.created,
-      title: item.name,
-    })),
-  );
-
-/** The news RSS document: every post, newest first, linking to `/news/:slug`
- * with the plain-text snippet as the description. */
-const buildNewsRss = (posts: NewsPostSummary[], domain: string): string => {
-  const title = settingsRead.websiteTitle || "News";
-  return buildRssDocument(
-    {
-      description: `News from ${title}`,
-      link: `https://${domain}/news`,
-      title,
-    },
-    posts.map((post) => ({
-      description: post.snippet,
-      link: `https://${domain}/news/${post.slug}`,
-      pubDate: post.created,
-      title: post.name,
-    })),
-  );
 };
 
 const eventUrl = (domain: string, attendee: Attendee): string =>
@@ -333,14 +177,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
           : [];
       });
       return icsResponse(
-        [
-          "BEGIN:VCALENDAR",
-          "VERSION:2.0",
-          "PRODID:-//Chobble Tickets//EN",
-          `X-WR-CALNAME:${escapeIcs(settingsRead.websiteTitle || "Listings")}`,
-          ...events,
-          "END:VCALENDAR",
-        ].join("\r\n"),
+        buildIcsCalendar(settingsRead.websiteTitle || "Listings", events),
       );
     },
   );
@@ -348,8 +185,8 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
 /* jscpd:ignore-end */
 
 /** A feed route: build the body, then send it, but only on a public site. A
- * builder with nothing to syndicate returns `null`, and the route sends the
- * site's not-found page instead. */
+ *  builder with nothing to syndicate returns `null`, and the route sends the
+ *  site's not-found page instead. */
 const feedRoute =
   (send: (body: string) => Response, build: () => Promise<string | null>) =>
   (): Promise<Response> =>
@@ -369,10 +206,16 @@ const handleRss = feedRoute(rssResponse, async () =>
 );
 
 /** Handle GET /feeds/news.rss — a site with no posts has no news feed, the
- * same answer `/news` gives. */
+ *  same answer `/news` gives. */
 const handleNewsRss = feedRoute(rssResponse, async () => {
   const posts = await getNewsPostSummaries();
-  return posts.length === 0 ? null : buildNewsRss(posts, getEffectiveDomain());
+  return posts.length === 0
+    ? null
+    : buildNewsRss(
+        posts,
+        getEffectiveDomain(),
+        settingsRead.websiteTitle || "News",
+      );
 });
 
 /** Feed routes */

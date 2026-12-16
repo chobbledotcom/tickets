@@ -24,6 +24,7 @@ import {
   categoryChildren,
   categoryTree,
 } from "#shared/category-tree.ts";
+import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import {
   effectivePublicListingsMode,
   type PublicListingsMode,
@@ -106,8 +107,10 @@ const resolveTargets = async (
           nonStandaloneChildIds: new Set<number>(),
           soldOutParentIds: new Set<number>(),
         };
-  const bookableLeaf = (listing: { id: number }): boolean =>
-    !nonStandaloneChildIds.has(listing.id) && !soldOutParentIds.has(listing.id);
+  const bookableLeaf = isStandaloneBookable(
+    nonStandaloneChildIds,
+    soldOutParentIds,
+  );
   // A group is live iff its /ticket/<group> page serves via the shared
   // groupBookable gate. A regular group needs one standalone-bookable visible
   // member, and a package needs the whole bundle to fit. This matches what the
