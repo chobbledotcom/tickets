@@ -7,7 +7,7 @@
  */
 
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { executeBatch, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import type {
   AnswerRowIdentity,
   BookingAnswers,
@@ -401,18 +401,6 @@ export const saveAttendeeAnswersTx = async (
 export const attendeeAnswerSaveStatements = (
   prepared: PreparedAnswerSave,
 ): SqlStatement[] => answerSaveStatements(prepared, idsRef);
-
-/** Save answers in one atomic batch. Prepared text resolves to string ids
- * in the same batch that interns it. `alongside` runs after the answers in the
- * same write, even when there are no answers to save. */
-export const saveAttendeeAnswers = async (
-  answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
-  alongside: readonly SqlStatement[] = [],
-): Promise<void> => {
-  if (answersByAttendee.size === 0 && alongside.length === 0) return;
-  const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
-  await executeBatch(answerSaveStatements(prepared, idsRef, alongside));
-};
 
 /** The save's statements for a reservation boundary. The attendee resolves
  * from the ticket token the booking batch inserts, so the answer rows commit

@@ -4,6 +4,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
+import { formatReturnLocationOverloads } from "#shared/records/stock-return-overload.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocation-wire.ts";
 import {
   type AllocateStockError,
@@ -11,10 +12,7 @@ import {
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
-import {
-  formatReturnLocationOverloads,
-  type ReturnLocationOverload,
-} from "#shared/stock/return-overload.ts";
+import type { ReturnLocationOverload } from "#shared/stock/return-overload.ts";
 
 /** Base refusal messages and HTTP statuses for stock allocation commands. */
 export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(

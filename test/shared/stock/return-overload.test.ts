@@ -3,13 +3,13 @@ import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { ADMIN_FEATURES_BY_KEY } from "#shared/admin-features.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { formatReturnLocationOverloads } from "#shared/records/stock-return-overload.ts";
 import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
 import type { StockPhysicalItem } from "#shared/stock/calculators.ts";
 import { planApprovalErrorKey } from "#shared/stock/plan-result.ts";
 import {
   addsLocationOverload,
   findReturnLocationOverloads,
-  formatReturnLocationOverloads,
   type ReturnLocationOverload,
 } from "#shared/stock/return-overload.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";

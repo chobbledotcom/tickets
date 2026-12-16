@@ -12,8 +12,8 @@ import {
   PLAN_NOTE_KEYS,
   PLAN_STATUS_KEYS,
   PlanResultSchema,
+  PlanReviewSnapshotSchema,
   planReviewFromWire,
-  planReviewToWire,
 } from "#shared/stock/plan-result.ts";
 import {
   buildGroupReviewFacts,
@@ -25,6 +25,7 @@ import {
   type PlanCatalog,
   verifyGroupPlan,
 } from "#shared/stock/plan-verify.ts";
+import { serializeWire } from "#shared/stock/wire.ts";
 import {
   JUNE_SAT,
   JUNE_SUN,
@@ -193,9 +194,9 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
         review: validReview,
       }).success,
     ).toBe(false);
-    expect(planReviewToWire(planReviewFromWire(validReview))).toEqual(
-      validReview,
-    );
+    expect(
+      serializeWire(PlanReviewSnapshotSchema)(planReviewFromWire(validReview)),
+    ).toEqual(validReview);
   });
 
   it("rejects every invalid pick failure mode in verifyGroupPlan", () => {

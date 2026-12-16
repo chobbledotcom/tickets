@@ -266,7 +266,7 @@ export type PlanBooking = {
 /**
  * Canonical review facts compared at plan approval time (stable ID order).
  * @unread-fields dynamic-read: diffStatusRows and diffListingLinks read shared
- *   fields generically, and planReviewToWire serializes every field.
+ *   fields generically, and Forecast/approval wire serializers read every field.
  */
 export type PlanReviewFacts = {
   readonly allocations: readonly {
@@ -341,9 +341,6 @@ export const planReviewFromWire = (
   poolLinks: wire.pool_links.map(camelCaseKeys),
   today: parseDateStringOrThrow(wire.today, "review today"),
 });
-
-/** Convert internal camelCase review facts into the strict wire shape. */
-export const planReviewToWire = serializeWire(PlanReviewSnapshotSchema);
 
 /** Convert a camelCase plan approval command into the strict wire body. */
 export const wireApproveStockPlanBody = serializeWire(

@@ -1,10 +1,14 @@
 import { expect } from "@std/expect";
 import type { Answer, Question } from "#db/question-types.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
+import {
+  type AttendeeAnswerSet,
+  attendeeAnswerSaveStatements,
+  prepareAttendeeAnswerSave,
+} from "#db/questions/attendee-answers/save.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
@@ -13,6 +17,7 @@ import {
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { executeStatements } from "#test-utils/db/migration-test-helpers.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendee,
@@ -190,6 +195,19 @@ export const attendeeAnswerIds = async (
     texts: false,
   });
   return answers.get(attendeeId) ?? [];
+};
+
+/** Save answers in one atomic batch for test setup and DB-level answer tests. */
+export const saveAttendeeAnswers = async (
+  answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
+  alongside: readonly SqlStatement[] = [],
+): Promise<void> => {
+  if (answersByAttendee.size === 0 && alongside.length === 0) return;
+  const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
+  await executeStatements([
+    ...attendeeAnswerSaveStatements(prepared),
+    ...alongside,
+  ]);
 };
 
 /** Save one answer id for a single attendee (the one-answer setup shared by

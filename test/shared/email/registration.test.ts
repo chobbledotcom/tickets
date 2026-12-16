@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { sendRegistrationEmails } from "#shared/email/registration.ts";
@@ -15,6 +14,7 @@ import {
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

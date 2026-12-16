@@ -15,7 +15,10 @@ import {
 import { stockImpactConfirmPage } from "#templates/admin/stock/impact-confirm.tsx";
 import type { AdminSession } from "#types";
 
-const IGNORED_REPOST_FIELDS = new Set(["confirmImpact", "csrf_token"]);
+const IGNORED_REPOST_FIELDS: readonly string[] = [
+  "confirmImpact",
+  "csrf_token",
+];
 
 /** Read the optional HTML impact confirmation token from a posted form. */
 export const formConfirmImpact = (form: FormParams): string | undefined => {
@@ -70,7 +73,7 @@ export const catalogImpactHtmlResponse = async (input: {
   );
   const fields: (readonly [string, string])[] = [
     ...input.form.entries(),
-  ].filter(([name]) => !IGNORED_REPOST_FIELDS.has(name));
+  ].filter(([name]) => !IGNORED_REPOST_FIELDS.includes(name));
   return htmlResponse(
     stockImpactConfirmPage(
       {

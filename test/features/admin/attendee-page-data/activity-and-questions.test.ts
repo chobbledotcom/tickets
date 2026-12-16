@@ -5,10 +5,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { loadExistingLines } from "#db/attendees/atomic-update.ts";
 import { execute } from "#db/client.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswers,
-} from "#db/questions/attendee-answers/save.ts";
+import { prepareAttendeeAnswerSave } from "#db/questions/attendee-answers/save.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
 import { loadAttendeeActivity } from "#routes/admin/attendee-page-data.ts";
 import {
@@ -17,6 +14,7 @@ import {
 } from "#routes/admin/attendee-questions.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

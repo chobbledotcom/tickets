@@ -388,3 +388,58 @@ Feature: The owner keeps stock in the warehouse
       And the owner puts away "SPK-MV" in "B3" with the warehouse scanner
       And the owner retries the interrupted scanner putaway
       Then the replayed scanner receipt shows destination "B2", "2" moved with "3" out for "CBL-MV", "MIC-MV" left in place as "None on hand.", and current location "B3"
+
+  @rule:warehouse.weekend-rehearsal
+  @surface:admin
+  Rule: Two weekend hires share a kit across early handover, late return, damage, shortage recovery, and scanner retry
+    One connected weekend rehearsal checks that early handover refusal, overdue
+    custody, damaged accessory recovery, shortage resolution, partial batch
+    putaway, and scanner replay receipts agree at every handoff.
+
+    @case:warehouse.weekend-rehearsal-handoffs
+    Scenario: Two weekend hires share a kit through early refusal, late return, damaged mic, swap, and scanner receipt recovery
+      Given the site date is "2026-12-17"
+      And the owner creates a warehouse bin named "B2"
+      And the owner creates a warehouse bin named "B3"
+      And the owner creates a warehouse bin named "REPAIR"
+      And the owner creates a stock pool named "Speakers"
+      And the owner adds stock named "Speaker A" with SKU "SPK-A" to "B1" in pool "Speakers"
+      And the owner adds stock named "Speaker B" with SKU "SPK-B" to "B1" in pool "Speakers"
+      And the owner changes the status of "Speaker B" with "Start maintenance"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-W" and quantity "5" to "B1"
+      And the owner adds stock named "Radio Mic" with SKU "MIC-W" to "B1"
+      And the owner attaches "Power Cables" with quantity "2" as required to "Speaker A"
+      And the owner attaches "Power Cables" with quantity "2" as required to "Speaker B"
+      And the owner attaches "Radio Mic" as required to "Speaker A"
+      And the owner adds a daily hire listing named "Weekend PA"
+      And the owner links pool "Speakers" to listing "Weekend PA" with needed quantity "1"
+      And the owner records a daily booking on "Weekend PA" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "Weekend PA" for "Bob" on "2026-12-20"
+      And the owner reserves "SPK-A" for customer "Alice"
+      And the owner reserves "SPK-A" for customer "Bob"
+      When the owner moves "SPK-A" on customer "Bob" with "Check out"
+      Then the page shows conflict day "2026-12-19" and "Speaker A" stays "Reserved"
+      When the site date becomes "2026-12-19"
+      And the owner moves "SPK-A" on customer "Alice" with "Check out"
+      And the owner moves "CBL-W" on customer "Alice" with "Check out"
+      And the owner moves "MIC-W" on customer "Alice" with "Check out"
+      And the site date becomes "2026-12-20"
+      Then the stock picker for customer "Bob" does not offer "SPK-A"
+      And the stock forecast on "2026-12-20" shows "Speakers" as "Short by 1"
+      When the owner moves "SPK-A" on customer "Alice" with "Return"
+      And the owner moves "CBL-W" on customer "Alice" with "Return"
+      And the owner moves "MIC-W" on customer "Alice" with "Return"
+      And the owner changes the status of "Radio Mic" with "Report as damaged"
+      And the owner moves stock item "Radio Mic" to bin "REPAIR"
+      And the owner changes the status of "Speaker B" with "Finish maintenance"
+      And the owner moves "SPK-A" on customer "Bob" with "Cancel"
+      And the owner checks out "SPK-B" now for customer "Bob"
+      Then the stock forecast on "2026-12-20" shows "Speakers" as "Ready"
+      When the owner opens stock item "Speaker B"
+      Then Overview shows "Speaker B" with SKU "SPK-B" in "B1" as "Checked out"
+      When the owner starts a scanner putaway of "SPK-A" with accessories to "B2" and loses the reply
+      And the owner puts away "SPK-A" in "B3" with the warehouse scanner
+      And the owner retries the interrupted scanner putaway
+      Then the replayed scanner receipt shows destination "B2", "3" moved with "2" out for "CBL-W", "MIC-W" left in place as "Stored at another location.", and current location "B3"
+      When the owner opens stock item "Speaker A"
+      Then Overview shows "Speaker A" with SKU "SPK-A" in "B3" as "Available"

@@ -288,23 +288,3 @@ export const desiredLineFor = (
     parentListingId: line.parentListingId,
   };
 };
-
-/**
- * Desired final-state lines for the atomic edit — one per retained editor
- * line. The editor renders one line per booking PATH (every stored row plus
- * the blank standalone/package lines), so the retained set IS the complete
- * desired state. A line that already has a row keeps that row's key (an
- * in-place UPDATE, even across a date move). A blank line given a quantity
- * INSERTs on its chosen path. A stored row whose line was zeroed or omitted
- * falls out and is deleted.
- */
-export const toDesiredLines = (
-  parsed: ParsedAttendeeForm,
-  preserveStoredDates = false,
-): DesiredListingLine[] =>
-  // Retained lines, not just booked lines: a checked quantity-0 line must
-  // persist (become/stay a quantity-0 row) rather than fall out and be
-  // deleted.
-  parsed.lines
-    .filter(isRetainedLine)
-    .map((line) => desiredLineFor(line, parsed, preserveStoredDates));

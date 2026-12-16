@@ -91,7 +91,7 @@ describeWithEnv(
       const { textQuestionId, choiceAnswerId } =
         await attachTextAndChoiceQuestions(listing.id);
       const { saveAttendeeAnswers } = await import(
-        "#db/questions/attendee-answers/save.ts"
+        "#test-utils/attendees/helpers.ts"
       );
       const { getAttendeeTextAnswers } = await import(
         "#db/questions/attendee-answers/reads.ts"
