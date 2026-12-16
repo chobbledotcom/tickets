@@ -27,19 +27,17 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { QTY_PREFIX } from "#routes/admin/attendee-form-lines.ts";
-import {
-  DAY_COUNT_FIELD,
-  parseAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+import { parseAttendeeForm } from "#routes/admin/attendee-form-model.ts";
 import { validateAttendeeBlock } from "#routes/admin/attendee-form-validation.ts";
 import {
   buildServicingFieldSchema,
   normalizeServicingForSave,
+  parseCostTarget,
   parseServicingForm,
 } from "#routes/admin/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 
 const EXCLUDED_FIELD_NAMES = [
   "email",
@@ -130,6 +128,29 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     expect(input).not.toHaveProperty("special_instructions");
   });
 
+  it("does not drop a quantity with an invalid listing number", () => {
+    const form = new FormParams({ name: "Repair", quantity0: "1" });
+    expect(() => parseServicingForm(form, listingsById)).toThrow(
+      "A listing no longer exists. Reload the page and choose again.",
+    );
+  });
+
+  it("ignores an obsolete zero but not the requested hold", () => {
+    const form = new FormParams({
+      name: "Inspection",
+      noqty0: "1",
+      quantity1: "2",
+      quantity2: "0",
+      [START_DATE_BOX]: "2099-06-24",
+    });
+    const input = normalizeServicingForSave(
+      parseServicingForm(form, listingsById),
+    );
+    expect(input.bookings).toEqual([
+      expect.objectContaining({ listingId: 1, quantity: 2 }),
+    ]);
+  });
+
   it("a crafted servicing POST smuggling contact/payment fields is normalised away (kind owns state, not the template)", () => {
     // The smuggler the §3/§19 contract guards against: extra email/phone/etc
     // in the POST body must not survive into the create input.
@@ -154,6 +175,58 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     // statusId and remainingBalance are coerced null/0.
     expect(normalised).not.toHaveProperty("statusId");
     expect(normalised).not.toHaveProperty("remainingBalance");
+  });
+
+  it("rejects non-whole-number quantities and positive holds for missing listings", () => {
+    const badQty = parseServicingForm(
+      new FormParams({ name: "Repair", quantity1: "abc" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(badQty)).toThrow(
+      "Enter a whole number of 0 or more for each quantity.",
+    );
+
+    const missingListing = parseServicingForm(
+      new FormParams({ name: "Repair", quantity99: "1" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(missingListing)).toThrow(
+      "A listing no longer exists. Reload the page and choose again.",
+    );
+  });
+
+  it("rejects malformed start dates and missing daily dates while allowing a blank undated save", () => {
+    const badDate = parseServicingForm(
+      new FormParams({ name: "Repair", [START_DATE_BOX]: "2026-02-30" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(badDate)).toThrow(
+      "Enter a valid start date.",
+    );
+
+    const missingDailyDate = parseServicingForm(
+      new FormParams({ name: "Repair", quantity1: "1", [START_DATE_BOX]: "" }),
+      listingsById,
+    );
+    expect(() => normalizeServicingForSave(missingDailyDate)).toThrow(
+      "Choose a start date for daily listings.",
+    );
+
+    const blankDate = parseServicingForm(
+      new FormParams({ name: "Repair", [START_DATE_BOX]: "" }),
+      listingsById,
+    );
+    expect(normalizeServicingForSave(blankDate)).toEqual(
+      expect.objectContaining({ bookings: [], name: "Repair" }),
+    );
+  });
+
+  it("parses valid cost targets and rejects blank or non-positive values", () => {
+    expect(parseCostTarget("business_cost")).toEqual({ kind: "business" });
+    expect(parseCostTarget("42")).toEqual({ kind: "listing", listingId: 42 });
+    expect(parseCostTarget("")).toBeNull();
+    expect(parseCostTarget("0")).toBeNull();
+    expect(parseCostTarget("abc")).toBeNull();
   });
 });
 
@@ -204,7 +277,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     statusId: 3, // smuggled — must be ignored
   } as const;
 
-  it("the saved shape carries only name + bookings — no customer fields", () => {
+  it("the saved shape carries only name and bookings — no customer fields", () => {
     // The exact keys of the saved input: a mutant that forwards a smuggled
     // statusId / remainingBalance / balanceNotice adds a key and fails here.
     // (`?? null` on a missing key would hide that leak.)

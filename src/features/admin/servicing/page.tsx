@@ -1,8 +1,9 @@
+import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { quantityFieldName } from "#booking/tree.ts";
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import {
   type ServicingBookingSummary,
   type ServicingEvent,
-  type ServicingEventInput,
   type ServicingEventSummary,
   serviceBookingKey,
 } from "#db/attendees/servicing.ts";
@@ -18,11 +19,9 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { listingLedgerHref } from "#shared/ledger-links.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
@@ -40,28 +39,27 @@ import {
 } from "#templates/components/admin-form.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import type { ListingWithCount } from "#types";
+import { ServicingCosts } from "./cost-table.tsx";
 import {
-  dateLabelColumn,
-  translatedTableColumn,
-} from "#templates/components/translated-table-column.ts";
-import { isOwnerRole, type ListingWithCount } from "#types";
+  costFields,
+  emptyServicingPrefill,
+  eventFormFieldValues,
+  eventFormQuantities,
+  formatCurrentHoldsSummary,
+  heldListingsForCost,
+  restoreServicingDraft,
+  SERVICING_COST_FORM_ID,
+  SERVICING_FIELDS,
+  SERVICING_FORM_ID,
+  SERVICING_FORM_KIND_FIELD,
+  SERVICING_FORM_KINDS,
+  SERVICING_REVISION_FIELD,
+  type ServicingCostDraft,
+  type ServicingPrefill,
+} from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
-
-const SERVICING_FORM_ID = "servicing-form";
-
-/** The costs already recorded against this hold. Named so a screenshot can be
- * pointed at the costs alone, without the form that records them. */
-const SERVICING_COSTS_ID = "servicing-costs";
-
-export type ServicingPrefill = {
-  quantities: Map<number, number>;
-  startDate: string;
-};
-
-const emptyServicingPrefill = (): ServicingPrefill => ({
-  quantities: new Map(),
-  startDate: "",
-});
 
 export const activeServicingListings = (
   listings: ListingWithCount[],
@@ -75,11 +73,7 @@ export const listingsForServicingEdit = (
   event: ServicingEvent,
 ): { deletedHolds: number[]; listings: ListingWithCount[] } => {
   const listingById = mapById(identity<ListingWithCount>)(allListings);
-  const heldIds = new Set(
-    map((booking: ServicingEvent["bookings"][number]) => booking.listingId)(
-      event.bookings,
-    ),
-  );
+  const heldIds = new Set(event.bookings.map((booking) => booking.listingId));
   const inactiveHolds = filter(
     (listing: ListingWithCount) => !listing.active && heldIds.has(listing.id),
   )(allListings);
@@ -89,128 +83,31 @@ export const listingsForServicingEdit = (
   };
 };
 
-const firstBookingDate = (
-  event: ServicingEvent | null,
-  prefill: ServicingPrefill,
-): string =>
-  event?.bookings.find((booking) => booking.date)?.date ?? prefill.startDate;
-
-const firstBookingDuration = (event: ServicingEvent | null): number =>
-  event?.bookings.find((booking) => booking.durationDays)?.durationDays ?? 1;
-
-const listingFormQuantities = (
-  listings: ListingWithCount[],
-  bookings: ServicingEvent["bookings"],
-  quantities: Map<number, number>,
-): Map<number, number> =>
-  new Map([
-    ...map((listing: ListingWithCount) => [listing.id, 0] as const)(listings),
-    ...quantities,
-    ...map(
-      (booking: ServicingEvent["bookings"][number]) =>
-        [
-          booking.listingId,
-          requireValue(booking.quantity, "Servicing booking has a quantity"),
-        ] as const,
-    )(bookings),
-  ]);
-
 const servicingListingsTable = defineTable<
   ListingWithCount,
-  ReadonlyMap<number, number>
+  ReadonlyMap<number, string>
 >([
   translatedTableColumn("servicing.column.listing", (listing) => (
     <>
       {listing.name}
+      {listing.listingType === "daily" && (
+        <>
+          {" "}
+          <span class="muted">{t("servicing.daily_requires_date")}</span>
+        </>
+      )}
       {listing.active ? "" : <em> {t("servicing.inactive")}</em>}
     </>
   )),
   translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
     <input
+      aria-label={t("servicing.field.quantity_for", { listing: listing.name })}
       min="0"
-      name={`quantity${listing.id}`}
+      name={quantityFieldName(listing.id)}
       type="number"
-      value={String(requiredMapValue(quantities, listing.id))}
+      value={requiredMapValue(quantities, listing.id)}
     />
   )),
-]);
-
-const costFields = (listings: ListingWithCount[]): Field[] => [
-  {
-    label: t("servicing.field.note"),
-    name: "memo",
-    type: "text",
-  },
-  {
-    label: t("servicing.field.listing"),
-    name: "targetListingId",
-    options: requireChoiceOptions(
-      t("servicing.field.listing"),
-      map((listing: ListingWithCount) => ({
-        label: listing.name,
-        value: String(listing.id),
-      }))(listings),
-    ),
-    type: "select",
-  },
-];
-
-type ServicingCostTableContext = {
-  eventId: number;
-  listingNames: ReadonlyMap<number, string>;
-  session: AuthSession;
-};
-
-const costListingDisplay = (
-  cost: ServicingCostRecord,
-  context: ServicingCostTableContext,
-): { ledgerHref: string | null; name: string } => {
-  const listingName = context.listingNames.get(cost.listingId);
-  return {
-    ledgerHref:
-      isOwnerRole(context.session.adminLevel) && listingName !== undefined
-        ? listingLedgerHref(cost.listingId)
-        : null,
-    name: listingName ?? t("servicing.deleted_listing"),
-  };
-};
-
-const servicingCostsTable = defineTable<
-  ServicingCostRecord,
-  ServicingCostTableContext
->([
-  translatedTableColumn("servicing.column.listing", (cost, context) => {
-    const listing = costListingDisplay(cost, context);
-    return listing.ledgerHref === null ? (
-      listing.name
-    ) : (
-      <a href={listing.ledgerHref}>{listing.name}</a>
-    );
-  }),
-  dateLabelColumn("servicing.column.date", (cost) => cost.date),
-  translatedTableColumn(
-    "servicing.column.amount",
-    (cost) => formatCurrency(cost.amount),
-    { class: "amount" },
-  ),
-  translatedTableColumn("servicing.column.note", (cost) => cost.memo),
-  translatedTableColumn("servicing.column.actions", (cost, context) => {
-    const { ledgerHref } = costListingDisplay(cost, context);
-    return (
-      <>
-        <AdminPostForm
-          action={`/admin/servicing/${context.eventId}/cost/${cost.id}`}
-          layout="inline"
-        >
-          <PriceInput name="amount" value={toMajorUnits(cost.amount)} />
-          <SubmitButton icon="save">{t("servicing.action.edit")}</SubmitButton>
-        </AdminPostForm>
-        {ledgerHref !== null && (
-          <a href={ledgerHref}>{t("servicing.action.view_money_history")}</a>
-        )}
-      </>
-    );
-  }),
 ]);
 
 const servicingEventsTable = defineTable<
@@ -224,10 +121,13 @@ const servicingEventsTable = defineTable<
     servicingEventDateLabel(event.date),
   ),
   translatedTableColumn("servicing.column.listings", (event, listingNames) =>
-    map(
-      (booking: ServicingBookingSummary) =>
-        listingNames.get(booking.listingId) ?? t("servicing.deleted_listing"),
-    )(event.bookings).join(", "),
+    event.bookings.length === 0
+      ? t("servicing.no_places_held")
+      : map(
+          (booking: ServicingBookingSummary) =>
+            listingNames.get(booking.listingId) ??
+            t("servicing.deleted_listing"),
+        )(event.bookings).join(", "),
   ),
   translatedTableColumn(
     "servicing.column.quantity",
@@ -235,16 +135,91 @@ const servicingEventsTable = defineTable<
   ),
 ]);
 
-const serviceDetails = (
-  event: ServicingEvent | null,
-  prefill: ServicingPrefill,
-  retry?: ServicingEventInput,
-) =>
-  renderFields(buildServicingFieldSchema(), {
-    dayCount: firstBookingDuration(event),
-    name: retry?.name ?? event?.name ?? "",
-    startDate: firstBookingDate(event, prefill),
-  });
+const ServicingEditExtras = ({
+  costDraft,
+  costListingNames,
+  costs,
+  event,
+  heldForCost,
+  session,
+}: {
+  costDraft: ServicingCostDraft | null;
+  costListingNames: Map<number, string>;
+  costs: ServicingCostRecord[];
+  event: ServicingEvent;
+  heldForCost: ListingWithCount[];
+  session: AuthSession;
+}) => (
+  <>
+    <AdminSaveForm
+      action={`/admin/servicing/${event.id}/duplicate`}
+      layout="inline"
+      submitIcon="rotate-ccw"
+      submitLabel={t("servicing.action.duplicate")}
+    />
+    <AdminPostForm
+      action={`/admin/servicing/${event.id}`}
+      id={SERVICING_COST_FORM_ID}
+      legend={t("servicing.money_out")}
+    >
+      <p>{t("servicing.money_out_intro")}</p>
+      {hiddenInputs([
+        [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.cost],
+        [SERVICING_FIELDS.costIdempotencyKey, crypto.randomUUID()],
+      ])}
+      {heldForCost.length === 0 && (
+        <>
+          {hiddenInputs([[SERVICING_FIELDS.targetListingId, BUSINESS_COST]])}
+          <p>
+            <strong>{t("servicing.field.charge_to")}:</strong>{" "}
+            {t("servicing.other_business_cost")}
+          </p>
+        </>
+      )}
+      <label>
+        {t("servicing.field.amount")}
+        <PriceInput
+          name={SERVICING_FIELDS.amount}
+          {...(costDraft?.amount ? { value: costDraft.amount } : {})}
+        />
+      </label>
+      <Raw
+        html={renderFields(costFields(heldForCost), {
+          memo: costDraft?.memo ?? "",
+          targetListingId: costDraft?.targetListingId ?? "",
+        })}
+      />
+      <SubmitButton icon="plus">
+        {t("servicing.action.record_cost")}
+      </SubmitButton>
+    </AdminPostForm>
+    <ServicingCosts
+      costs={costs}
+      eventId={event.id}
+      listingNames={costListingNames}
+      session={session}
+    />
+    <section>
+      <p class="muted">{t("servicing.delete_hint")}</p>
+      <AdminSaveForm
+        action={`/admin/servicing/${event.id}/delete`}
+        layout="inline"
+        submitClass="danger"
+        submitIcon="trash-2"
+        submitLabel={t("servicing.action.delete_event")}
+      />
+    </section>
+  </>
+);
+
+const servicingDraftForPage = (retry: boolean) => {
+  const draft = restoreServicingDraft(getSavedFormData(), null);
+  if (!retry || !draft.event) return draft;
+  return {
+    ...draft,
+    event: { ...draft.event, dayCount: null, startDate: null },
+  };
+};
 
 export const renderServicingPage = ({
   costListingNames = new Map(),
@@ -253,7 +228,7 @@ export const renderServicingPage = ({
   event,
   listings,
   prefill = emptyServicingPrefill(),
-  retry,
+  retry = false,
   session,
 }: {
   costListingNames?: Map<number, string>;
@@ -262,13 +237,14 @@ export const renderServicingPage = ({
   event: ServicingEvent | null;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
-  retry?: ServicingEventInput | undefined;
+  retry?: boolean;
   session: AuthSession;
 }): string => {
   const title = event?.name ?? t("servicing.new_title");
   const action = event
     ? `/admin/servicing/${event.id}`
     : "/admin/servicing/new";
+  const { cost, event: eventDraft } = servicingDraftForPage(retry);
   return String(
     <AdminPage
       active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
@@ -286,24 +262,42 @@ export const renderServicingPage = ({
           {t("servicing.deleted_holds_warning", { count: deletedHolds.length })}
         </p>
       )}
+      {event && eventDraft !== null && (
+        <p class="warning">
+          {t("servicing.saved_state_notice", {
+            date: servicingEventDateLabel(event.date) || t("servicing.no_date"),
+            holds: formatCurrentHoldsSummary(
+              event,
+              fieldById("name")(listings),
+            ),
+          })}{" "}
+          <a href={action}>{t("servicing.action.reload_saved")}</a>
+        </p>
+      )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
-        {event && (
-          <input
-            name="originalBookings"
-            type="hidden"
-            value={serviceBookingKey(event)}
-          />
-        )}
+        {event &&
+          hiddenInputs([[SERVICING_REVISION_FIELD, serviceBookingKey(event)]])}
+        {hiddenInputs([
+          [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.event],
+        ])}
         <AdminFieldset legend={t("servicing.details_heading")}>
-          <Raw html={serviceDetails(event, prefill, retry)} />
+          <Raw
+            html={renderFields(
+              buildServicingFieldSchema(),
+              eventFormFieldValues(event, prefill, eventDraft),
+            )}
+          />
         </AdminFieldset>
         <AdminFieldset legend={t("servicing.column.listings")}>
+          <p>{t("servicing.listings_hint")}</p>
           {renderTable(servicingListingsTable, listings, {
-            context: listingFormQuantities(
+            context: eventFormQuantities(
               listings,
-              retry?.bookings ?? event?.bookings ?? [],
+              event,
               prefill.quantities,
+              eventDraft,
             ),
+            empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
         <SubmitButton icon={event ? "save" : "plus"}>
@@ -315,54 +309,14 @@ export const renderServicingPage = ({
         </SubmitButton>
       </AdminPostForm>
       {event && (
-        <>
-          <AdminSaveForm
-            action={`/admin/servicing/${event.id}/duplicate`}
-            layout="inline"
-            submitIcon="rotate-ccw"
-            submitLabel={t("servicing.action.duplicate")}
-          />
-          <AdminSaveForm
-            action={`/admin/servicing/${event.id}/delete`}
-            layout="inline"
-            submitClass="danger"
-            submitIcon="trash-2"
-            submitLabel={t("servicing.action.delete_event")}
-          />
-          {listings.length > 0 && (
-            <AdminPostForm
-              action={`/admin/servicing/${event.id}`}
-              legend={t("servicing.money_out")}
-            >
-              <p>{t("servicing.money_out_intro")}</p>
-              <input
-                name="costIdempotencyKey"
-                type="hidden"
-                value={crypto.randomUUID()}
-              />
-              <label>
-                {t("servicing.field.amount")}
-                <PriceInput name="amount" />
-              </label>
-              <Raw html={renderFields(costFields(listings))} />
-              <SubmitButton icon="plus">
-                {t("servicing.action.record_cost")}
-              </SubmitButton>
-            </AdminPostForm>
-          )}
-          {costs.length > 0 && (
-            <section id={SERVICING_COSTS_ID}>
-              <h2>{t("servicing.recorded_costs")}</h2>
-              {renderTable(servicingCostsTable, costs, {
-                context: {
-                  eventId: event.id,
-                  listingNames: costListingNames,
-                  session,
-                },
-              })}
-            </section>
-          )}
-        </>
+        <ServicingEditExtras
+          costDraft={cost}
+          costListingNames={costListingNames}
+          costs={costs}
+          event={event}
+          heldForCost={heldListingsForCost(listings, event)}
+          session={session}
+        />
       )}
     </AdminPage>,
   );

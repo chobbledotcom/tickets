@@ -12,14 +12,17 @@ import { compact, range } from "#fp";
 import { t } from "#i18n";
 import {
   ATTENDEE_FORM_ID,
-  DAY_COUNT_FIELD,
   resolveStatusId,
   STATUS_FIELD,
 } from "#routes/admin/attendee-form-model.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { START_DATE_BOX, START_DATE_FIELD } from "#shared/order-select.ts";
+import {
+  DAY_COUNT_FIELD,
+  START_DATE_BOX,
+  START_DATE_FIELD,
+} from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

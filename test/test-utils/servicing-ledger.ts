@@ -6,7 +6,6 @@
  */
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { KIND } from "#accounting/kinds.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import {
   getListingWithCount,
@@ -16,11 +15,7 @@ import type { Transfer } from "#shared/ledger/types.ts";
 import { expectFlashError } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import {
-  createServicingHold,
-  editServiceCost,
-  recordServiceCost,
-} from "#test-utils/servicing.ts";
+import { recordServiceCost } from "#test-utils/servicing.ts";
 
 /** The default service date every cost-recording fixture stamps its leg with. */
 export const SERVICE_DATE = "2026-07-01T00:00:00.000Z";
@@ -37,27 +32,18 @@ export const listingProfitOf = async (listingId: number): Promise<number> => {
 };
 
 /** Record a £90 "Boiler part" cost against the servicing event. */
-export const recordBoilerCost = (
+export const recordBoilerCost = async (
   servicingId: number,
   listingId: number,
-): Promise<number> =>
-  recordServiceCost({
+): Promise<number> => {
+  const { id } = await recordServiceCost({
     amount: 9000,
     listingId,
     memo: "Boiler part",
     occurredAt: SERVICE_DATE,
     servicingId,
   });
-
-export const editBoilerCostTo = async (...amounts: number[]) => {
-  const fixture = await createServicingHold();
-  const costId = await recordBoilerCost(fixture.id, fixture.listing.id);
-  const beforeRows = (await transfersOfKind(KIND.serviceCost)).length;
-  for (const amount of amounts) {
-    await editServiceCost(costId, { amount });
-  }
-  const afterRows = (await transfersOfKind(KIND.serviceCost)).length;
-  return { ...fixture, afterRows, beforeRows, costId };
+  return id;
 };
 
 /** Post a £200 customer sale against `listingId` (the income side of a profit
@@ -71,19 +57,25 @@ export const postCustomerSale = async (listingId: number): Promise<void> => {
   await postListingSale({ attendeeId: attendee.id, gross: 20000, listingId });
 };
 
-/** Assert a cost POST was rejected as a recoverable form error: a 302 back to
- *  the event page with an error flash, and NO new ledger leg of any kind (not
- *  just no `service_cost`). `before` is the total transfer count before the
- *  POST. */
+/** Neither a refused new cost nor a refused correction can post any ledger leg. */
 export const expectCostFormError = async (
   response: Response,
   servicingId: number,
   before: number,
+  kind: "create" | "edit",
 ): Promise<void> => {
-  expect(response.status).toBe(302);
-  const location = response.headers.get("location");
-  assertExists(location);
-  assertStringIncludes(location, `/admin/servicing/${servicingId}`);
-  expectFlashError(response);
+  const path = `/admin/servicing/${servicingId}`;
+  if (kind === "create") {
+    expect(response.status).toBe(422);
+    const body = await response.text();
+    assertStringIncludes(body, `action="${path}"`);
+    assertStringIncludes(body, 'role="alert"');
+  } else {
+    expect(response.status).toBe(302);
+    const location = response.headers.get("location");
+    assertExists(location);
+    assertStringIncludes(location, path);
+    expectFlashError(response);
+  }
   expect((await allTransfers()).length).toBe(before);
 };

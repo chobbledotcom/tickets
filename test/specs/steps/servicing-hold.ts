@@ -148,6 +148,7 @@ When(
   "the organiser records a cost of 90.00 for Boiler Service",
   async function (this: TicketsWorld): Promise<void> {
     const id = requiredWorldValue(this.servicingEventId, "service event id");
+    const listingId = requiredWorldValue(this.holdListingId, "hold listing id");
     const browser = await submitRenderedAdminForm(
       this,
       `/admin/servicing/${id}`,
@@ -155,6 +156,7 @@ When(
       {
         amount: "90.00",
         memo: "Boiler part",
+        targetListingId: String(listingId),
       },
     );
     expect(browser.currentUrl).toBe(`/admin/servicing/${id}`);
