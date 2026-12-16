@@ -18,6 +18,8 @@ import {
 import { takeOffSale } from "#test/specs/support/shown-code.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then } from "#test-utils/cucumber.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 Given(
   "the site sells a {word} that nobody attends",
@@ -188,9 +190,14 @@ Then("the list is empty", function (this: TicketsWorld): void {
 });
 
 Then(
-  "the list is headed {string}",
+  "the list page title names {string}",
   function (this: TicketsWorld, title: string): void {
-    assertStringIncludes(whatTheCustomerSees(this), title);
+    const browser = browserSeenBy(this, CUSTOMER);
+    assertStringIncludes(
+      pageText(pageRegion(browser.page, "title", "page title")),
+      title,
+    );
+    expect(pageRoot(browser.page).querySelector("h1")).toBeNull();
   },
 );
 

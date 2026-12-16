@@ -12,7 +12,6 @@ import type {
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
-import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
 import {
@@ -106,7 +105,7 @@ const stockDocs =
       readonly TransitionSchema: v.GenericSchema;
     },
     one: string,
-    createBody: { readonly name: string },
+    createBody: object,
     example: object,
     newName: string,
     event: NoInfer<Event>,
@@ -134,9 +133,6 @@ const stockDocs =
     return shownFor(view)(resource, [
       ...recordDocsFor(view.access)(path, one, {
         createBody,
-        deleteBody: {
-          confirm_identifier: createBody.name,
-        } satisfies DeleteBody,
         example: startRow,
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
@@ -303,7 +299,7 @@ const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
   ...childWriteDocs([ITEM_RESOURCE, child], {
     createBody: spec.createBody,
     created: { [spec.responseKey]: spec.row },
-    deleteBody: { confirm_identifier: spec.deleteName } satisfies DeleteBody,
+    deleteBody: { confirm_identifier: spec.deleteName },
     desc: [spec.desc[1], spec.desc[2], spec.desc[3]],
     updateBody: spec.updateBody,
     updated: { [spec.responseKey]: { ...spec.row, ...spec.updateBody } },
@@ -359,14 +355,13 @@ const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
 );
 /* jscpd:ignore-end */
 
+const { parent_item_id: _parentItemId, ...ACCESSORY_CREATE_BODY } =
+  ACCESSORY_ROW;
+const { stock_item_id: _stockItemId, ...LISTING_CREATE_BODY } = LISTING_ROW;
+
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   ...itemChildEndpoints("accessories", {
-    createBody: {
-      accessory_item_id: ACCESSORY_ROW.accessory_item_id,
-      packed_inside_parent: ACCESSORY_ROW.packed_inside_parent,
-      quantity_required: ACCESSORY_ROW.quantity_required,
-      required_in_kit: ACCESSORY_ROW.required_in_kit,
-    },
+    createBody: ACCESSORY_CREATE_BODY,
     deleteName: "Tent pegs",
     desc: [
       "List accessories attached to a stock item, its parents, and its kit summary",
@@ -384,10 +379,7 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     updateBody: { packed_inside_parent: false, quantity_required: 1 },
   }),
   ...itemChildEndpoints("listings", {
-    createBody: {
-      listing_id: LISTING_ROW.listing_id,
-      quantity_required: LISTING_ROW.quantity_required,
-    },
+    createBody: LISTING_CREATE_BODY,
     deleteName: "Weekend camping",
     desc: [
       "List listings linked to a stock item",

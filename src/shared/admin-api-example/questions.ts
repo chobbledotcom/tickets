@@ -10,7 +10,6 @@ import {
   type AdminApiCreateQuestionBody,
   type AdminApiUpdateQuestionBody,
 } from "#shared/admin-api-resources.ts";
-import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import {
   choiceWriteDocs,
   crudDocs,
@@ -18,10 +17,17 @@ import {
   json,
 } from "./endpoint-doc.ts";
 
+const QUESTION_CREATE_BODY = {
+  answer_level: DEFAULT_ANSWER_LEVEL,
+  assign_all: false,
+  display_type: "radio",
+  text: "What is your T-shirt size?",
+} satisfies AdminApiCreateQuestionBody;
+
 /** Example question response: the question and its answers in display order,
  *  each answer with its stored selection total. */
 const ADMIN_API_EXAMPLE_QUESTION = {
-  answer_level: DEFAULT_ANSWER_LEVEL,
+  ...QUESTION_CREATE_BODY,
   answers: [
     {
       active: true,
@@ -40,26 +46,12 @@ const ADMIN_API_EXAMPLE_QUESTION = {
       times_selected: 2,
     },
   ],
-  assign_all: false,
-  display_type: "radio",
   id: 9,
-  text: "What is your T-shirt size?",
 };
-
-const ADMIN_API_QUESTION_CREATE_BODY = {
-  answer_level: DEFAULT_ANSWER_LEVEL,
-  assign_all: false,
-  display_type: "radio",
-  text: "What is your T-shirt size?",
-} satisfies AdminApiCreateQuestionBody;
 
 const ADMIN_API_QUESTION_UPDATE_BODY = {
   text: "Which T-shirt size do you wear?",
 } satisfies AdminApiUpdateQuestionBody;
-
-const ADMIN_API_QUESTION_DELETE_BODY = {
-  confirm_identifier: "What is your T-shirt size?",
-} satisfies DeleteBody;
 
 /** The documented base path of the question routes. */
 const QUESTIONS_BASE = `/api/admin/${ADMIN_API_RESOURCES.questions.path}`;
@@ -94,8 +86,8 @@ const ADMIN_API_EXAMPLE_QUESTION_BOOKINGS = {
 /* jscpd:ignore-start -- static question API documentation spec */
 export const QUESTION_ENDPOINTS: EndpointDoc[] = [
   ...crudDocs({
-    createBody: ADMIN_API_QUESTION_CREATE_BODY,
-    deleteBody: ADMIN_API_QUESTION_DELETE_BODY,
+    createBody: QUESTION_CREATE_BODY,
+    deleteBody: { confirm_identifier: QUESTION_CREATE_BODY.text },
     desc: [
       "List all questions with their answers and each answer's selection total (owner only)",
       "Get a single question by ID, with its answers and their selection totals (owner only)",

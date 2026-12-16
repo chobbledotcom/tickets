@@ -9,7 +9,10 @@ import {
   isValidMemberPrice,
   isValidMemberQuantity,
 } from "#shared/groups/package-member-values.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import {
+  GROUP_FIELDS,
+  GROUP_WRITE_KEYS,
+} from "#shared/records/group-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
@@ -88,9 +91,11 @@ const groupBodies = apiBodyPair(
   { updateOnly: UPDATE_SLUG_FIELD },
 );
 
-/** The write bodies of the groups resource. */
+/** The write bodies, fields, and access rules of the groups resource. */
 export const groupApi = {
+  access: GROUP_WRITE_KEYS,
   createBodySchema: groupBodies.create,
+  fields: GROUP_FIELDS,
   updateBodySchema: groupBodies.update,
 } as const;
 

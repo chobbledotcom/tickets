@@ -22,10 +22,11 @@ describeWithEnv("server public > home", { db: true, triggers: true }, () => {
       await assertPublicHtml("/", "Home", "/admin/login");
     });
 
-    it("shows website title on homepage", async () => {
+    it("puts website title in the homepage title without a site-name heading", async () => {
       await enablePublicSite();
       await settings.update.websiteTitle("My Cool Site");
-      await assertPublicHtml("/", "My Cool Site");
+      const html = await assertPublicHtml("/", "<title>My Cool Site</title>");
+      expect(html).not.toContain("<h1>My Cool Site</h1>");
     });
 
     it("shows homepage text when configured", async () => {

@@ -70,7 +70,7 @@ const createRow = (field: FieldSpec): FieldDocRow => {
 export type ExtraField = {
   /** The one verb that takes the key. Absent means both verbs take it. */
   only?: "create" | "update";
-  /** The key that the named verb or a create must supply. */
+  /** Whether a create must supply the key. */
   required?: boolean;
   value: ValueForm;
 };
@@ -89,50 +89,77 @@ const extraRow = (
 ): FieldDocRow => ({
   defaultJson: null,
   key,
-  required: field.required === true && (field.only ?? "create") === verb,
+  required: verb === "create" && field.required === true,
   value: field.value,
 });
 
 /** An update keeps each stored field that the body does not name. */
 const UPDATE_FACTS = { defaultJson: null, required: false };
 
-/** Whether a verb takes one declared key: the viewer can set it, and no other
- *  verb owns it. */
+/** Whether a verb takes one declared key: no other verb owns it. */
 const takesKey =
-  (verb: "create" | "update", closed: ReadonlySet<string>) =>
-  ([key, field]: readonly [string, ExtraField]): boolean =>
-    !closed.has(key) && (field.only === undefined || field.only === verb);
+  (verb: "create" | "update") =>
+  ([, field]: readonly [string, ExtraField]): boolean =>
+    field.only === undefined || field.only === verb;
 
-/** The rows of the body keys that a write declares for itself, after the rows
- *  of its field list. A key that the viewer cannot set has no row. */
-export const extraFieldDocs = (
-  extras: ExtraFieldMap,
-  closed: ReadonlySet<string>,
-  listed: readonly FieldDocRow[] = [],
-): FieldDocs => {
-  const rowsFor = (verb: "create" | "update"): FieldDocRow[] => [
-    ...(verb === "create"
-      ? listed
-      : listed.map((row) => ({ ...row, ...UPDATE_FACTS }))),
-    ...Object.entries(extras).flatMap((entry) =>
-      takesKey(verb, closed)(entry) ? [extraRow(verb, ...entry)] : [],
-    ),
-  ];
+/** The rows of the body keys that a write declares for itself. */
+export const extraFieldDocs = (extras: ExtraFieldMap): FieldDocs => {
+  const rowsFor = (verb: "create" | "update"): FieldDocRow[] =>
+    Object.entries(extras)
+      .filter(takesKey(verb))
+      .map((entry) => extraRow(verb, ...entry));
   return { create: byKey(rowsFor("create")), update: byKey(rowsFor("update")) };
 };
 
-/** The field rows of a resource that a field list declares. A key that the
- *  viewer cannot set has no row. */
+/** Body schemas and update-required keys for body keys outside a field list. */
+export type ExtraBodySchemas = {
+  create?: v.GenericSchema | undefined;
+  update?: v.GenericSchema | undefined;
+  updateRequired?: readonly string[] | undefined;
+};
+
+/** Rows from one write body schema that sit outside the field list and are open
+ *  to this viewer, marking any key in `required` as required. */
+const extraSchemaRows = (
+  schema: v.GenericSchema | undefined,
+  exclude: ReadonlySet<string>,
+  required: ReadonlySet<string>,
+): FieldDocRow[] =>
+  schema === undefined
+    ? []
+    : schemaRows(schema, exclude).map((row) =>
+        required.has(row.key) ? { ...row, required: true } : row,
+      );
+
+/** The field rows of a resource that a field list declares, plus any extra keys
+ *  declared on its body schemas. A key that the viewer cannot set has no row. */
 export const specFieldDocs = (
   fields: FieldSpecs,
-  extras: ExtraFieldMap,
   closed: ReadonlySet<string>,
-): FieldDocs =>
-  extraFieldDocs(
-    extras,
-    closed,
-    fields.filter((field) => !closed.has(columnName(field.key))).map(createRow),
-  );
+  schemas: ExtraBodySchemas = {},
+): FieldDocs => {
+  const listed = fields
+    .filter((field) => !closed.has(columnName(field.key)))
+    .map(createRow);
+  const exclude = new Set([
+    ...fields.map((field) => columnName(field.key)),
+    ...closed,
+  ]);
+  return {
+    create: byKey([
+      ...listed,
+      ...extraSchemaRows(schemas.create, exclude, new Set()),
+    ]),
+    update: byKey([
+      ...listed.map((row) => ({ ...row, ...UPDATE_FACTS })),
+      ...extraSchemaRows(
+        schemas.update,
+        exclude,
+        new Set(schemas.updateRequired),
+      ),
+    ]),
+  };
+};
 
 /** The value form of one schema shape. A shape with no form here stops the
  *  docs page, so a new body shape cannot go undocumented. */
@@ -157,23 +184,30 @@ const formOf = (shape: SchemaShape): ValueForm => {
       return { form: "one_of", names: shape.options };
     case "string":
       return TEXT;
+    case "whole_number":
+      return { form: "whole_number", min: shape.min };
     case "unknown":
       throw new Error(`No documented value form for a ${shape.type} schema`);
   }
 };
 
-/** The field rows of one write body schema. */
-export const schemaRows = (schema: v.GenericSchema): FieldDocRow[] => {
+/** The field rows of one write body schema, skipping any key in `exclude`. */
+export const schemaRows = (
+  schema: v.GenericSchema,
+  exclude: ReadonlySet<string> = new Set(),
+): FieldDocRow[] => {
   const shape = schemaShape(schema);
   if (shape.kind !== "object") {
     throw new Error(`A documented body must be an object, not ${schema.type}`);
   }
   return byKey(
-    Object.entries(shape.entries).map(([key, entry]) => ({
-      defaultJson: null,
-      key,
-      required: entry.kind !== "optional",
-      value: formOf(entry),
-    })),
+    Object.entries(shape.entries)
+      .filter(([key]) => !exclude.has(key))
+      .map(([key, entry]) => ({
+        defaultJson: null,
+        key,
+        required: entry.kind !== "optional",
+        value: formOf(entry),
+      })),
   );
 };

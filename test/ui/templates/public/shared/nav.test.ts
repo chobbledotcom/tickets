@@ -77,13 +77,13 @@ describe("PublicNav (leaf-current render)", () => {
   it("stays a direct main child beside the public page layout", () => {
     const html = publicPage(
       "Example",
-      "Website",
       props(true),
     )(Raw({ html: "<p>Page body</p>" }));
 
     expectIncludesAll(html, [
-      '<h1>Website</h1><div class="admin-nav-group">',
+      '<main id="main-content" tabindex="-1"><div class="admin-nav-group">',
       '</nav></div><div class="page-regions public-page"><p>Page body</p></div>',
     ]);
+    expect(html).not.toContain("<h1");
   });
 });

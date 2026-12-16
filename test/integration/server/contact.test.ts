@@ -154,15 +154,13 @@ describeWithEnv(
         ]);
       });
 
-      it("shows the website title heading when one is configured", async () => {
+      it("puts the website title in the page title without a site-name heading", async () => {
         await activateContactForm();
         await settings.update.websiteTitle("Acme Tickets");
         const response = await handleRequest(mockRequest("/contact"));
         const html = await response.text();
-        expectIncludesAll(html, [
-          "<h1>Acme Tickets</h1>",
-          "<title>Contact - Acme Tickets</title>",
-        ]);
+        assertStringIncludes(html, "<title>Contact - Acme Tickets</title>");
+        expect(html).not.toContain("<h1>Acme Tickets</h1>");
       });
 
       it("renders a success flash after a redirect", async () => {

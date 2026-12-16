@@ -119,11 +119,14 @@ describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
       assertStringIncludes(html, 'href="/order"');
     });
 
-    it("shows the website title as a heading", async () => {
+    it("puts the website title in the page title without a site-name heading", async () => {
       await createTestListing({ name: "Tote" });
       await settings.update.websiteTitle("Acme Shop");
-      const html = await assertPublicHtml("/order");
-      assertStringIncludes(html, "<h1>Acme Shop</h1>");
+      const html = await assertPublicHtml(
+        "/order",
+        "<title>Order - Acme Shop</title>",
+      );
+      assert(!html.includes("<h1>Acme Shop</h1>"));
     });
 
     it("shows a price for priced listings", async () => {

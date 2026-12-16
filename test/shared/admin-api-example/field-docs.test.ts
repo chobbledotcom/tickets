@@ -141,6 +141,7 @@ describe("documented request fields", () => {
       max_price: "0",
       maximum_days_after: "90",
       name: null,
+      recurring_interval: null,
     });
   });
 
@@ -186,7 +187,6 @@ describe("documented request fields", () => {
   it("a count with no smallest value of its own starts at zero", () => {
     const { create } = specFieldDocs(
       [{ key: "seats", kind: "count" }],
-      {},
       new Set(),
     );
 
@@ -206,7 +206,6 @@ describe("documented request fields", () => {
         { key: "rating", kind: "rating" },
         { key: "url", kind: "optionalUrl" },
       ],
-      {},
       new Set(),
     );
 
@@ -230,7 +229,7 @@ describe("documented request fields", () => {
   });
 
   it("a group write names its package members by their keys", () => {
-    const { create, update } = specFieldDocs(GROUP_FIELDS, {}, new Set());
+    const { create, update } = specFieldDocs(GROUP_FIELDS, new Set());
     const groupCreate = rowsOf("POST", "/api/admin/groups");
 
     expect(keysOf(groupCreate)).toEqual(
@@ -245,6 +244,39 @@ describe("documented request fields", () => {
         form: "object",
         names: ["day_prices", "listing_id", "price", "quantity"],
       },
+    });
+  });
+
+  it("a category write derives its linked ids, parent id, and update slug from its schemas", () => {
+    const create = rowsOf("POST", "/api/admin/categories");
+    const update = rowsOf("PUT", "/api/admin/categories/:categoryId");
+
+    expect(rowOf(create, "parent_category_id").value).toEqual({
+      form: "or_null",
+      of: { form: "whole_number", min: 1 },
+    });
+    expect(rowOf(create, "listing_ids").value).toEqual({
+      form: "list_of",
+      of: { form: "whole_number", min: 1 },
+    });
+    expect(keysOf(create)).not.toContain("slug");
+    expect(rowOf(update, "slug").value).toEqual(TEXT);
+  });
+
+  it("a stock location update requires revision and accepts attribute options", () => {
+    const create = rowsOf("POST", "/api/admin/stock-locations");
+    const update = rowsOf("PUT", "/api/admin/stock-locations/:locationId");
+
+    expect(keysOf(create)).not.toContain("revision");
+    expect(rowOf(update, "revision")).toEqual({
+      defaultJson: null,
+      key: "revision",
+      required: true,
+      value: { form: "whole_number", min: 1 },
+    });
+    expect(rowOf(create, "attribute_option_ids").value).toEqual({
+      form: "list_of",
+      of: { form: "whole_number", min: 1 },
     });
   });
 
@@ -282,7 +314,7 @@ describe("documented request fields", () => {
 
   it("the question field list documents the rows of its body schema", () => {
     const schemaRows = rowsOf("POST", "/api/admin/questions");
-    const { create } = specFieldDocs(QUESTION_FIELDS, {}, new Set());
+    const { create } = specFieldDocs(QUESTION_FIELDS, new Set());
 
     expect(create).toEqual(
       schemaRows.map((row) =>

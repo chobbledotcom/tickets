@@ -1,7 +1,7 @@
 {
   "site.home.heading": "Home page",
   "site.home.title_label": "Website title",
-  "site.home.title_hint": "Displayed as the main heading on all public pages (max {max} characters).",
+  "site.home.title_hint": "Used in browser tab titles and feeds (max {max} characters).",
   "site.home.text_label": "Homepage text",
   "site.home.text_hint": "Text displayed on the public homepage (max {max} characters).",
   "site.home.text_placeholder": "Welcome to our site...",
@@ -28,6 +28,9 @@
   "site.listings.category_menu_preview_shows": "Shows",
   "site.listings.category_menu_preview_music": "Music",
   "site.listings.invalid_category_menu": "Choose what the Listings link does.",
+  "site.news.text_label": "News page intro",
+  "site.news.text_hint": "Shown at the top of the public news page (max {max} characters).",
+  "site.news.text_placeholder": "Read our latest updates...",
   "site.order.text_label": "Order page intro",
   "site.order.text_hint": "Shown at the top of the public order page (max {max} characters).",
   "site.order.text_placeholder": "Pick the items you're interested in...",

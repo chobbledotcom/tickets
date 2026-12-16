@@ -74,6 +74,7 @@ const EXPECTED_CONFIG_KEY_NAMES = lines(`
   LISTINGS_INTRO_TEXT
   LOGISTICS_RUN_SHEET_BODY
   LOGISTICS_RUN_SHEET_HEADING
+  NEWS_INTRO_TEXT
   ORDER_ENABLED
   ORDER_INTRO_TEXT
   ORPHAN_PURGE_RETENTION
@@ -157,6 +158,7 @@ const EXPECTED_SETTING_ROWS = [
   ["HOMEPAGE_TEXT", "encrypted", "homepageText"],
   ["CONTACT_PAGE_TEXT", "encrypted", "contactPageText"],
   ["LISTINGS_INTRO_TEXT", "encrypted", "listingsIntroText"],
+  ["NEWS_INTRO_TEXT", "encrypted", "newsIntroText"],
   ["ORDER_INTRO_TEXT", "encrypted", "orderIntroText"],
   ["REVIEWS_INTRO_TEXT", "encrypted", "reviewsIntroText"],
   ["SITE_FOOTER", "encrypted", "siteFooter"],
