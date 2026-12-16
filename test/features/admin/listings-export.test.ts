@@ -2,8 +2,8 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { moveTickets } from "#db/attendees/update.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestAttendee,

@@ -1,5 +1,5 @@
 import type { Client } from "@libsql/client";
-import { execute, getDb } from "#db/client.ts";
+import { execute, executeBatch, getDb } from "#db/client.ts";
 import type { SqlStatement } from "#db/sql.ts";
 
 /** The libsql client behind `getDb()`, with the SDK's own text methods. Only
@@ -11,4 +11,11 @@ export const rawDbClient = (): Client => getDb() as Client;
  * The test has no use for the result, so none comes back. */
 export const runWrite = async (statement: SqlStatement): Promise<void> => {
   await execute(statement);
+};
+
+/** Runs one atomic write batch that a test uses to seed or mutate stored data. */
+export const runWriteBatch = async (
+  statements: SqlStatement[],
+): Promise<void> => {
+  await executeBatch(statements);
 };

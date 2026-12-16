@@ -10,7 +10,6 @@ import {
 import {
   type AttendeeAnswerSet,
   prepareAttendeeAnswerSave,
-  saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
@@ -22,6 +21,7 @@ import {
   createQuestion,
   seedChoiceAndTextQuestions,
 } from "#test/shared/db/questions/helpers.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { runUpgradeFromRelease } from "#test-utils/migrations.ts";

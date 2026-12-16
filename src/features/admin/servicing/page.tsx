@@ -6,6 +6,7 @@ import type {
   ServicingEvent,
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import {
   fieldById,
   filter,
@@ -54,6 +55,7 @@ import {
   SERVICING_FORM_ID,
   SERVICING_FORM_KIND_FIELD,
   SERVICING_FORM_KINDS,
+  SERVICING_REVISION_FIELD,
   type ServicingCostDraft,
   type ServicingPrefill,
 } from "./draft.ts";
@@ -210,11 +212,33 @@ const ServicingEditExtras = ({
   </>
 );
 
+const RevisionChoice = ({
+  conflict,
+  revision,
+}: {
+  conflict: boolean;
+  revision: string;
+}) =>
+  conflict ? (
+    <label>
+      <input
+        name={SERVICING_REVISION_FIELD}
+        required
+        type="checkbox"
+        value={revision}
+      />
+      {t("servicing.action.replace_saved")}
+    </label>
+  ) : (
+    <input name={SERVICING_REVISION_FIELD} type="hidden" value={revision} />
+  );
+
 export const renderServicingPage = ({
   costListingNames = new Map(),
   costs = [],
   deletedHolds = [],
   event,
+  guardConflict = false,
   listings,
   prefill = emptyServicingPrefill(),
   session,
@@ -223,6 +247,7 @@ export const renderServicingPage = ({
   costs?: ServicingCostRecord[];
   deletedHolds?: number[];
   event: ServicingEvent | null;
+  guardConflict?: boolean;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
   session: AuthSession;
@@ -231,10 +256,12 @@ export const renderServicingPage = ({
   const action = event
     ? `/admin/servicing/${event.id}`
     : "/admin/servicing/new";
-  const { cost, event: eventDraft } = restoreServicingDraft(
-    getSavedFormData(),
-    null,
-  );
+  const revision = event ? servicingStateRevision(event) : null;
+  const {
+    conflict,
+    cost,
+    event: eventDraft,
+  } = restoreServicingDraft(getSavedFormData(), revision);
   return String(
     <AdminPage
       active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
@@ -283,6 +310,12 @@ export const renderServicingPage = ({
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
+        {revision && (
+          <RevisionChoice
+            conflict={guardConflict || conflict}
+            revision={revision}
+          />
+        )}
         <SubmitButton icon={event ? "save" : "plus"}>
           {t(
             event

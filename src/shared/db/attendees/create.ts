@@ -23,7 +23,11 @@ import {
   writeAsLedgerBatch,
   writeWithCreationWork,
 } from "#db/attendees/create-batch.ts";
-import { ATTENDEE_KIND, type AttendeeKind } from "#db/attendees/kind.ts";
+import {
+  ATTENDEE_KIND,
+  type AttendeeKind,
+  SERVICING_KIND,
+} from "#db/attendees/kind.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { encryptAttendeeFields } from "#db/attendees/pii.ts";
 import { orderActivityStatements } from "#db/contact-tokens.ts";
@@ -43,6 +47,7 @@ import { type Attendee, type ContactInfo, clampDurationDays } from "#types";
 type AttendeeOrderFields = {
   emailPending?: PendingNotificationFlag | undefined;
   kind?: AttendeeKind | undefined;
+  serviceDate?: string | null | undefined;
   statusId: number | null;
   webhooksPending?: PendingNotificationFlag | undefined;
 };
@@ -58,6 +63,7 @@ export const buildAttendeeInsert = (
     kind: order.kind ?? ATTENDEE_KIND,
     piiBlob: enc.encryptedPiiBlob,
     piiPaymentSessionId,
+    serviceDate: order.serviceDate ?? null,
     statusId: order.statusId,
     ticketTokenIndex: enc.ticketTokenIndex,
     webhooksPending: order.webhooksPending ?? PENDING_NOTIFICATION.none,
@@ -119,7 +125,7 @@ const prepareAttendeeWrite = async (
     allowOverbook = false,
   } = input;
   if (
-    rawBookings.length === 0 ||
+    (rawBookings.length === 0 && input.kind !== SERVICING_KIND) ||
     rawBookings.some((booking) => (booking.quantity ?? 1) < 0) ||
     hasDuplicateBookingSlot(rawBookings)
   ) {
@@ -173,6 +179,7 @@ const prepareAttendeeWrite = async (
         {
           emailPending: input.emailPending,
           kind: input.kind,
+          serviceDate: input.serviceDate,
           statusId,
           webhooksPending: input.webhooksPending,
         },
@@ -192,8 +199,12 @@ const finishAttendeeWrite = (
   bookings: ListingBooking[],
 ): CreateAttendeeResult => {
   const contactInfo = contactInfoFromInput(input);
+  const lines: readonly ListingBooking[] =
+    bookings.length === 0
+      ? [{ date: input.serviceDate ?? null, listingId: 0, quantity: 0 }]
+      : bookings;
   return {
-    attendees: bookings.map((booking) =>
+    attendees: lines.map((booking) =>
       buildAttendeeResult({
         insertId: written.insertId,
         listingId: booking.listingId,
@@ -248,13 +259,8 @@ const createWith =
       : strategy.noBooking();
   };
 
-/** The refusal a failed write answers with. The guarded batch cannot say
- * which statement it aborted on, so the order is asked again on the primary.
- * The retry walks every prefix of a typical order in one snapshot batch, or
- * a longer one narrowing a bracket over a few stride batches. The first line
- * that does not fit at the last batch's snapshot is named. Capacity that
- * changed between batches is honoured: a room freed names none, and a room
- * consumed names the earlier line it made unfit. */
+/** Recheck the order on the primary. If capacity changed after the refusal,
+ * name the first line that no longer fits, or none if the order now fits. */
 const capacityFailure = async (
   bookings: AttendeeInput["bookings"],
 ): Promise<CreateAttendeeResult> => ({

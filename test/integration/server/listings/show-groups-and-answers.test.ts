@@ -1,11 +1,11 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

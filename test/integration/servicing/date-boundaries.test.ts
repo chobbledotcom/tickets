@@ -92,6 +92,52 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     assert(!body.includes("Ancient Service"));
   });
 
+  it("orders whole events by their earliest dated hold and keeps all their quantities", async () => {
+    const daily = await createDailyTestListing({
+      maxAttendees: 20,
+      name: "Day",
+    });
+    const later = await createDailyTestListing({
+      maxAttendees: 20,
+      name: "Later",
+    });
+    const fixed = await createTestListing({ maxAttendees: 20, name: "Room" });
+    const mixed = (name: string, date: string) =>
+      createTestServicingEvent({
+        bookings: [
+          { listingId: fixed.id, quantity: 3 },
+          { date: "2099-05-03", listingId: later.id, quantity: 1 },
+          { date, listingId: daily.id, quantity: 2 },
+        ],
+        name,
+      });
+    await mixed("Past mixed", "2000-01-01");
+    await mixed("Future mixed", "2099-05-02");
+    await createTestServicingEvent({
+      bookings: [],
+      date: "2099-05-01",
+      name: "Unlinked first",
+    });
+    await mixed("Same day mixed", "2099-05-01");
+    await mixed("Today mixed", new Date().toISOString().slice(0, 10));
+
+    const dashboard = await renderAdminPage("/admin/");
+    const events = dashboard.match(
+      /(?:Past|Today|Same day|Future) mixed|Unlinked first/g,
+    );
+    expect(events).toEqual([
+      "Today mixed",
+      "Unlinked first",
+      "Same day mixed",
+      "Future mixed",
+    ]);
+    expect(dashboard.match(/3 listings · 6/g)).toEqual([
+      "3 listings · 6",
+      "3 listings · 6",
+      "3 listings · 6",
+    ]);
+  });
+
   it("an undated servicing event always appears in upcoming regardless of created date", async () => {
     // Old filter: COALESCE(DATE(ea.start_at), SUBSTR(a.created, 1, 10)) >= ?
     // Ages out undated events whose `created` timestamp falls before today.
