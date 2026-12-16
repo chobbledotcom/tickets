@@ -8,6 +8,7 @@
  */
 
 import { dirname } from "@std/path";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { nullIfNotFound, statOrNull } from "#scripts/not-found.ts";
 
 /** A task run while a lock or claim is held, giving back its result. */
@@ -43,25 +44,30 @@ const sameFileAt = async (
   return atPath.ino === null || fileNumber === atPath.ino;
 };
 
+type LockAttempt<Result> = { ran: false } | { ran: true; value: Result };
+
 /**
  * Hold the lock at `path` while `body` runs, waiting as long as it takes and
  * making the folder the lock lives in. A clear-up can take that folder away
  * mid-wait, leaving a lock with nothing pointing at it, so it makes the folder
  * and takes the lock again until it has the one at the path.
  */
-export const withFileLock: PathLockHolder = async (path, body) => {
+export const withFileLock: PathLockHolder = async <Result>(
+  path: string,
+  body: LockBody<Result>,
+): Promise<Result> => {
   for (;;) {
     await Deno.mkdir(dirname(path), { recursive: true });
     const file = await openLockFileOrNull(path);
-    if (file !== null) {
+    if (file === null) continue;
+    const attempt = await withCleanup<LockAttempt<Result>>(async () => {
       await file.lock(true);
-      try {
+      return await withCleanup<LockAttempt<Result>>(async () => {
         const { ino } = await file.stat();
-        if (await sameFileAt(path, Number(ino))) return await body();
-      } finally {
-        await file.unlock();
-        file.close();
-      }
-    }
+        if (!(await sameFileAt(path, Number(ino)))) return { ran: false };
+        return { ran: true, value: await body() };
+      }, [() => file.unlock()]);
+    }, [() => file.close()]);
+    if (attempt.ran) return attempt.value;
   }
 };

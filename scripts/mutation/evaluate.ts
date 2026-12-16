@@ -183,7 +183,7 @@ const runIntegrationTestStage = async (
       timings: [measured.timing],
     };
   }
-  try {
+  return await withCleanup(async () => {
     const tested = await runTestFiles(
       context,
       "integration-tests",
@@ -193,9 +193,7 @@ const runIntegrationTestStage = async (
     // Carry the batch's whole result: the timings are the only field this
     // stage adds. A field copied by hand can go missing.
     return { ...tested, timings: [measured.timing, ...tested.timings] };
-  } finally {
-    await state.state.cleanup();
-  }
+  }, [() => state.state.cleanup()]);
 };
 
 const runTestStage =

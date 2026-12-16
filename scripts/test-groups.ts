@@ -20,9 +20,9 @@
 
 import { isAbsolute, join, relative } from "node:path";
 import { isOneOf, iterateUntil, range } from "#fp";
-import { follow } from "#scripts/fp.ts";
+import { follow, mapFileIo } from "#scripts/fp.ts";
 import { removeIfPresent } from "./cleanup.ts";
-import { skipCommentOrString } from "./typescript-lex.ts";
+import { blankSpans } from "./typescript-lex.ts";
 import { isSourcePath, isTestPath } from "./unit-tests-report-lib.ts";
 import { collectFiles } from "./walk-files.ts";
 import { parseWorkerCount } from "./workers.ts";
@@ -71,23 +71,125 @@ const isOpener = isOneOf(["(", "[", "{"]);
 
 const isCloser = isOneOf([")", "]", "}"]);
 
-/** The arrow-body state after one code character: a braceless arrow opens a
+const CONTROL_FLOW_KEYWORDS: ReadonlySet<string> = new Set([
+  "await",
+  "catch",
+  "for",
+  "if",
+  "switch",
+  "while",
+  "with",
+]);
+
+const FUNCTION_HEAD_TAILS: ReadonlySet<string> = new Set(["*", ">", "]"]);
+
+const ARROW_BLOCK_OPEN = /^\s*\{/;
+
+/** The arrow-body state after one code character: a braceless `=>` opens a
  *  body, and the statement's `;` closes it. */
 const arrowStateAfter = (
-  char: string,
-  next: string,
+  code: string,
+  index: number,
   inArrowBody: boolean,
-): boolean => (char === ";" ? false : inArrowBody || next === ">");
-
-/** Whether the brace at `index` opens a function body: the previous code
- *  character is a signature's `)` or an arrow's `>`. Any other brace is an
- *  object, block, or class literal whose body still runs at module load. */
-const opensFunctionBody = (source: string, index: number): boolean => {
-  const look = follow(index - 1, (pos) =>
-    pos >= 0 && /\s/.test(source[pos]!) ? pos - 1 : undefined,
+): boolean => {
+  const char = code[index]!;
+  if (char === ";") return false;
+  if (inArrowBody) return true;
+  return (
+    char === "=" &&
+    code[index + 1] === ">" &&
+    !ARROW_BLOCK_OPEN.test(code.slice(index + 2))
   );
-  const char = source[look];
-  return char === ")" || char === ">";
+};
+
+const prevNonSpace = (code: string, from: number): number =>
+  follow(from, (pos) =>
+    pos >= 0 && /\s/.test(code[pos]!) ? pos - 1 : undefined,
+  );
+
+type BackScan = { depth: number; pos: number };
+
+const scanBackwards = (
+  code: string,
+  initial: BackScan,
+  step: (char: string, state: BackScan) => number | BackScan,
+): number =>
+  iterateUntil<BackScan, number>(initial, (state) => {
+    if (state.pos < 0) return { done: true, value: -1 };
+    const next = step(code[state.pos]!, state);
+    return typeof next === "number"
+      ? { done: true, value: next }
+      : { done: false, next };
+  });
+
+const stopsReturnType = (code: string, pos: number, char: string): boolean =>
+  char === ";" || (char === "=" && code[pos + 1] !== ">");
+
+const stepReturnTypeChar = (
+  code: string,
+  pos: number,
+  char: string,
+): number | BackScan => {
+  if (char === ":") {
+    const before = prevNonSpace(code, pos - 1);
+    return code[before] === ")" ? before : -1;
+  }
+  return stopsReturnType(code, pos, char) ? -1 : { depth: 0, pos: pos - 1 };
+};
+
+/** Walk backwards across a return type annotation to find the `)` that closes
+ *  a function's parameter list, or -1 if no parameter list precedes `{`. */
+const findParameterListEnd = (code: string, prev: number): number => {
+  if (code[prev] === ")") return prev;
+  if (code[prev] === ":") return -1;
+  return scanBackwards(
+    code,
+    { depth: 0, pos: prev },
+    (char, { depth, pos }) => {
+      if (isCloser(char)) return { depth: depth + 1, pos: pos - 1 };
+      if (isOpener(char)) {
+        return depth === 0 ? -1 : { depth: depth - 1, pos: pos - 1 };
+      }
+      return depth === 0
+        ? stepReturnTypeChar(code, pos, char)
+        : { depth, pos: pos - 1 };
+    },
+  );
+};
+
+const matchingOpenParen = (code: string, closeParen: number): number =>
+  scanBackwards(
+    code,
+    { depth: 1, pos: closeParen - 1 },
+    (char, { depth, pos }) => {
+      const nextDepth = depth + (char === ")" ? 1 : char === "(" ? -1 : 0);
+      return nextDepth === 0 ? pos : { depth: nextDepth, pos: pos - 1 };
+    },
+  );
+
+const wordEndingAt = (code: string, end: number): string => {
+  const start = follow(end, (pos) =>
+    pos >= 0 && /[A-Za-z0-9_$]/.test(code[pos]!) ? pos - 1 : undefined,
+  );
+  return code.slice(start + 1, end + 1);
+};
+
+/** Whether the brace at `index` opens a function body: it follows `=>` or a
+ *  function parameter list (with optional return type), never a control-flow
+ *  header or an expression block. */
+const opensFunctionBody = (code: string, index: number): boolean => {
+  const prev = prevNonSpace(code, index - 1);
+  if (prev < 0) return false;
+  if (code[prev] === ">" && code[prev - 1] === "=") return true;
+  const closeParen = findParameterListEnd(code, prev);
+  if (closeParen < 0) return false;
+  const openParen = matchingOpenParen(code, closeParen);
+  const beforeParen = prevNonSpace(code, openParen - 1);
+  if (beforeParen < 0) return false;
+  const word = wordEndingAt(code, beforeParen);
+  return word.length > 0
+    ? !CONTROL_FLOW_KEYWORDS.has(word)
+    : FUNCTION_HEAD_TAILS.has(code[beforeParen]!);
 };
 
 /** One scanner state: the open delimiters (each true when it opened a
@@ -100,16 +202,16 @@ type ScanState = {
 };
 
 /** The state after the code character at `index`: delimiters push and pop
- *  their scopes, a brace opens a function body when it follows `)` or `=>`,
- *  and a braceless arrow's body runs to the statement's `;`. */
+ *  their scopes, a brace opens a function body when it follows a function
+ *  header or `=>`, and a braceless arrow's body runs to the statement's `;`. */
 const scanStateAfter = (
-  source: string,
+  code: string,
   index: number,
   state: ScanState,
 ): ScanState => {
-  const char = source[index]!;
+  const char = code[index]!;
   if (isOpener(char)) {
-    const body = char === "{" && opensFunctionBody(source, index);
+    const body = char === "{" && opensFunctionBody(code, index);
     return {
       bodies: [...state.bodies, body],
       functionDepth: state.functionDepth + (body ? 1 : 0),
@@ -126,36 +228,26 @@ const scanStateAfter = (
   }
   return {
     ...state,
-    inArrowBody: arrowStateAfter(
-      char,
-      source[index + 1] ?? "",
-      state.inArrowBody,
-    ),
+    inArrowBody: arrowStateAfter(code, index, state.inArrowBody),
   };
 };
 
-/** Whether `callee` is called at the file's top level. The scan skips
- *  comments and string literals and reads a call outside every function
- *  body. A parenthesised, bracket, or object initialiser runs at module
- *  load, so a call inside one is a module-level call; only a function body
- *  suppresses, and a `{` opens one when it follows `)` or `=>`. A braceless
- *  arrow's body is one statement: the scan suppresses calls from the
- *  arrow's `=>` to the statement's `;`. */
-const hasModuleScopeCall = (source: string, callee: string): boolean =>
+/** Whether `callee` is called at the file's top level in comment-, string-,
+ *  and regex-blanked `code`. Only a function body or braceless arrow suppresses
+ *  the call; control-flow blocks and initialisers still run at module load. */
+const hasModuleScopeCall = (code: string, callee: string): boolean =>
   iterateUntil<{ index: number; state: ScanState }, boolean>(
     {
       index: 0,
       state: { bodies: [], functionDepth: 0, inArrowBody: false },
     },
     ({ index, state }) => {
-      if (index >= source.length) return { done: true, value: false };
-      const past = skipCommentOrString(source, index);
-      if (past > index) return { done: false, next: { index: past, state } };
-      const nextState = scanStateAfter(source, index, state);
+      if (index >= code.length) return { done: true, value: false };
+      const nextState = scanStateAfter(code, index, state);
       if (
         nextState.functionDepth === 0 &&
         !nextState.inArrowBody &&
-        callsCallee(source, index, callee)
+        callsCallee(code, index, callee)
       ) {
         return { done: true, value: true };
       }
@@ -163,9 +255,13 @@ const hasModuleScopeCall = (source: string, callee: string): boolean =>
     },
   );
 
-const registersGlobalHooks = (source: string): boolean =>
-  GLOBAL_HOOK_SOURCES.some((pattern) => pattern.test(source)) ||
-  hasModuleScopeCall(source, WRAPPER_HOOK);
+const registersGlobalHooks = (source: string): boolean => {
+  const code = blankSpans(source, true);
+  return (
+    GLOBAL_HOOK_SOURCES.some((pattern) => pattern.test(code)) ||
+    hasModuleScopeCall(code, WRAPPER_HOOK)
+  );
+};
 
 /** True when a test file must run in its own isolate instead of a group. */
 export const mustRunAlone = (source: string): boolean =>
@@ -197,12 +293,10 @@ export type TestGroupPlan = {
 export const classifyRunAlone = (
   paths: string[],
 ): Promise<{ path: string; runsAlone: boolean }[]> =>
-  Promise.all(
-    paths.map(async (path) => ({
-      path,
-      runsAlone: mustRunAlone(await Deno.readTextFile(path)),
-    })),
-  );
+  mapFileIo(async (path: string) => ({
+    path,
+    runsAlone: mustRunAlone(await Deno.readTextFile(path)),
+  }))(paths);
 
 /** Split test files into isolate-sharing shards and solo files. Pure. */
 export const planTestGroups = (
@@ -237,7 +331,8 @@ export const collectTestFiles = async (root: string): Promise<string[]> => {
     }
   }
   for (const file of sources.filter(isTestPath)) {
-    if (hasModuleScopeCall(await Deno.readTextFile(file), WRAPPER_HOOK)) {
+    const code = blankSpans(await Deno.readTextFile(file), true);
+    if (hasModuleScopeCall(code, WRAPPER_HOOK)) {
       throw new Error(
         `${file} calls useSetting at the top level. Call it inside the ` +
           "describe instead: a module-level call registers root hooks for " +

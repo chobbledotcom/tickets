@@ -9,7 +9,7 @@ import { parseArgs } from "@std/cli/parse-args";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
-import { stateCell } from "#scripts/fp.ts";
+import { hasOwnKey, stateCell } from "#scripts/fp.ts";
 import { readTextFileOrNull, statOrNull } from "#scripts/not-found.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
@@ -100,7 +100,7 @@ export const parseGradeArgs = (args: string[]): GradeArgs => {
     string: ["csv", "limit", "model", "workers"],
   });
   for (const key of Object.keys(flags)) {
-    if (key !== "_" && KNOWN_FLAGS[key] === undefined) {
+    if (key !== "_" && !hasOwnKey(KNOWN_FLAGS, key)) {
       throw new Error(`unknown option --${key}`);
     }
   }

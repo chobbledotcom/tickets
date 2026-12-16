@@ -3,6 +3,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  nullableOr,
+  nullishField,
   parseJsonSchemaOrNull,
   readJsonOrNull,
   readJsonOrThrow,
@@ -144,5 +146,24 @@ describe("a schema that accepts JSON null", () => {
       null,
     );
     expect(parseJsonSchemaOrNull(fallbackSchema, '{ "note": "hel')).toBe(null);
+  });
+
+  it("normalizes null external fields with nullishField and nullableOr", () => {
+    const schema = v.object({
+      items: nullableOr(v.array(v.string()), []),
+      label: nullishField(v.string()),
+    });
+    expect(v.parse(schema, { items: null, label: null })).toEqual({
+      items: [],
+      label: undefined,
+    });
+    expect(v.parse(schema, { items: ["a"], label: "ok" })).toEqual({
+      items: ["a"],
+      label: "ok",
+    });
+    expect(v.parse(schema, { items: [] })).toEqual({
+      items: [],
+      label: undefined,
+    });
   });
 });

@@ -3,6 +3,7 @@
  * lines out, so the tests pin every change kind. */
 
 import { mapNotNullish, unique } from "#fp";
+import { ownValue } from "#scripts/fp.ts";
 import {
   type Contracts,
   type DumpedDeclaredMoves,
@@ -166,10 +167,10 @@ const nodeCellDrift = (
   afterCells: Record<string, DumpedMoveCell> | undefined,
 ): string[] => [
   ...mapNotNullish(([event, beforeCell]: [string, DumpedMoveCell]) =>
-    declaredCellDrift(where, event, beforeCell, afterCells?.[event]),
+    declaredCellDrift(where, event, beforeCell, ownValue(afterCells, event)),
   )(Object.entries(beforeCells ?? {})),
   ...Object.entries(afterCells ?? {}).flatMap(([event, afterCell]) =>
-    beforeCells?.[event] !== undefined
+    ownValue(beforeCells, event) !== undefined
       ? []
       : [allowedCellLine(where, event, afterCell)],
   ),
@@ -187,7 +188,11 @@ const cellDrift = (
   sortedStrings(
     unique([...Object.keys(beforeTable), ...Object.keys(afterTable)]),
   ).flatMap((node) =>
-    nodeCellDrift(`${id}.${node}`, beforeTable[node], afterTable[node]),
+    nodeCellDrift(
+      `${id}.${node}`,
+      ownValue(beforeTable, node),
+      ownValue(afterTable, node),
+    ),
   );
 
 /** The lines for one machine's declared table: the table itself appearing
@@ -283,7 +288,11 @@ export const driftLines = (base: Contracts, head: Contracts): string[] =>
   sortedStrings([
     ...unique([...Object.keys(base.machines), ...Object.keys(head.machines)]),
   ]).flatMap((id) =>
-    machineDriftLines(id, base.machines[id], head.machines[id]),
+    machineDriftLines(
+      id,
+      ownValue(base.machines, id),
+      ownValue(head.machines, id),
+    ),
   );
 
 /** The whole report: the header names the base ref, then one line per

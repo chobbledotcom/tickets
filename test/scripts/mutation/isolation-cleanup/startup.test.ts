@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { removeInactiveRuns } from "#scripts/mutation/isolation-cleanup.ts";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
 import {
   createRunId,
@@ -15,6 +16,8 @@ import {
 import { captureSimpleSnapshotMutation } from "#test/scripts/mutation/isolation/helpers.ts";
 import {
   LONG_AGO,
+  measurePeakFileReads,
+  runIdNamed,
   withTempDir,
   writeFakeMutationScript,
   writeRunClaim,
@@ -137,6 +140,33 @@ describe("clearing up before a mutation run", () => {
         `Failed to remove the earlier run ${OLD_RUN_ID}: permission denied`,
       ]);
       expect(await pathExists(join(runsRoot(root), OLD_RUN_ID))).toBe(true);
+    });
+  });
+
+  it("bounds concurrent record reads when sweeping many runs", async () => {
+    await withTempDir(async (root) => {
+      await Promise.all(
+        Array.from({ length: 40 }, (_, index) =>
+          writeRunRecord(
+            markFinished(
+              newRunRecord(
+                runIdNamed(`sweep-${index}`),
+                [],
+                root,
+                LONG_AGO.toISOString(),
+              ),
+              0,
+            ),
+          ),
+        ),
+      );
+
+      const peak = await measurePeakFileReads(
+        (path) => path.endsWith(MUTATION_RECORD_FILE),
+        () => removeInactiveRuns(root),
+      );
+
+      expect(peak).toBeLessThanOrEqual(32);
     });
   });
 });

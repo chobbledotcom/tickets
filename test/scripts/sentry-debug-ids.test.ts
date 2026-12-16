@@ -99,6 +99,12 @@ describe("sentry debug ids", () => {
       await expect(runCommand("upload", bundle)).rejects.toThrow(
         'Unknown command "upload"',
       );
+      await expect(runCommand("constructor", bundle)).rejects.toThrow(
+        'Unknown command "constructor"',
+      );
+      await expect(runCommand("toString", bundle)).rejects.toThrow(
+        'Unknown command "toString"',
+      );
     });
   });
 });

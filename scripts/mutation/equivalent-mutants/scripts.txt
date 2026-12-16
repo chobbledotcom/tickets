@@ -16,7 +16,7 @@ scripts/bench/bundle-composition/model.ts::isMappedSegment~01f9dl9  1 → 2 audi
 
 # scripts/pr-queue/summary.ts operands can never be falsy-but-non-null, so
 # `?? → ||` cannot be observed.
-scripts/pr-queue/summary.ts::displayName~1h388k9  ?? → || audited:1f420hr # BOT_NAMES[login]: string|undefined, values are non-empty, so only falsy value is undefined === fallback path
+scripts/pr-queue/summary.ts::displayName~0uh4sy9  ?? → || audited:04priv6 # ownValue(BOT_NAMES, login): string|undefined, values are non-empty, so only falsy value is undefined === fallback path
 
 # scripts/pr-queue/render.ts — Object.groupBy leaves a bucket key undefined when
 # empty and a non-empty array otherwise, so neither `??` operand is ever
@@ -41,21 +41,21 @@ scripts/unit-tests-report-imports.ts::stem~1b6v82q   → "mutated" audited:1kjd3
 scripts/mutation/test-map.ts::mirrorOwnerOrNull~0tdqf2c  ?? → || audited:1vrq27a # the value is a mirror prefix taken from testPrefix(), which always yields a non-empty path string, so the only falsy value it can take is the undefined of an empty match — where ?? and || agree
 
 # Script cleanup: the second length check can never see a single error.
-scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:0dgok8m # the line above already throws when there is exactly one error, so this check only ever runs with 0 or 2+ errors, where > 1 and > 0 agree
+scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:07d1fcw # the line above already throws when there is exactly one error, so this check only ever runs with 0 or 2+ errors, where > 1 and > 0 agree
 
 # Compact test reporter: fallbacks for values the regexes always provide, and
 # comparisons an earlier line has already ruled out.
-scripts/tap-diagnostics.ts::stripCommonIndent.indent~0fo5ov5  0 → 1 audited:0v84p8h # this arm runs only when every line is blank, and slicing 0 or 1 characters off blank lines leaves the same text once the join is trimmed
-scripts/tap-diagnostics.ts::isStepFailureDiagnostic~11y2w9l   → "mutated" audited:0v84p8h # neither the empty string nor "mutated" matches the step-failure pattern, so the outcome is the same
-scripts/tap-estimate.ts::countInFile.text~00yrpxr   → "mutated" audited:1ft9pbs # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
-scripts/compact-test-reporter.ts::createReporter.config.stdout~11exve5  ?? → || audited:0p5uk4x # the stdout option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::createReporter.config.stderr~0il4lt8  ?? → || audited:0p5uk4x # the stderr option is a function when present, and functions are always truthy
-scripts/compact-test-reporter.ts::recordFailure.location~0ropmfu  ?? → || audited:0p5uk4x # locationFromStack returns a location object or undefined, and objects are always truthy
+scripts/tap-diagnostics.ts::stripCommonIndent.indent~0fo5ov5  0 → 1 audited:08q0hpn # this arm runs only when every line is blank, and slicing 0 or 1 characters off blank lines leaves the same text once the join is trimmed
+scripts/tap-diagnostics.ts::isStepFailureDiagnostic~11y2w9l   → "mutated" audited:08q0hpn # neither the empty string nor "mutated" matches the step-failure pattern, so the outcome is the same
+scripts/tap-estimate.ts::countInFile.text~00yrpxr   → "mutated" audited:1c04rql # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
+scripts/compact-test-reporter.ts::createReporter.config.stdout~11exve5  ?? → || audited:1g8b4mb # the stdout option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::createReporter.config.stderr~0il4lt8  ?? → || audited:1g8b4mb # the stderr option is a function when present, and functions are always truthy
+scripts/compact-test-reporter.ts::recordFailure.location~0ropmfu  ?? → || audited:1g8b4mb # locationFromStack returns a location object or undefined, and objects are always truthy
 
 # Mutation summary: grouped results are arrays or absent, never falsy-but-set.
 
 # Lock file: the handle exists only to carry the advisory lock.
-scripts/lock-file.ts::openLockFile.read~1kby7vv  true → false audited:1gefd7e # nothing ever reads or writes through this handle, so opening it write-only still takes and releases the same lock
+scripts/lock-file.ts::openLockFile.read~1kby7vv  true → false audited:0i1rab1 # nothing ever reads or writes through this handle, so opening it write-only still takes and releases the same lock
 
 # Cucumber runs: telling Cucumber to be strict, when we already reject the
 # statuses strictness is about.
@@ -63,7 +63,7 @@ scripts/specs/run.ts::cucumberConfiguration.provided.strict~1w2j4s2  true → fa
 src/shared/crypto/encryption.ts::importKey~1usmfin  false → true audited:1q60ma7 # importKey is module-private and the CryptoKey it returns never leaves this file, which only encrypts and decrypts with it — nothing can call exportKey on it, so extractable is unobservable
 
 # Comment checks: a scan starting on a character no comment can begin with.
-scripts/check-comments/rules.ts::namesMentioned~1ugmzzy  %20 → "" audited:1hg2xgz # the link pattern captures identifier characters greedily, so the character after every match is always a non-identifier that already separates the tokens — replacing a link with a space and with nothing give the same names for every input
+scripts/check-comments/rules.ts::namesMentioned~1ugmzzy  %20 → "" audited:0eqwi6v # the link pattern captures identifier characters greedily, so the character after every match is always a non-identifier that already separates the tokens — replacing a link with a space and with nothing give the same names for every input
 
 # Unread-fields scan: the tree walk's fallback, where the only falsy result is
 # the one the coalesce already handles.

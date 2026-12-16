@@ -151,4 +151,11 @@ describe("bundle composition model", () => {
       { bytes: 3, source: "b" },
     ]);
   });
+
+  it("awaits esbuild stop via withCleanup in the bundle composition report", async () => {
+    const source = await Deno.readTextFile(
+      "scripts/bench/bundle-composition/report.ts",
+    );
+    expect(source).toContain("await withCleanup(main, [() => stop()]);");
+  });
 });

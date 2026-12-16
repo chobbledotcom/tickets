@@ -74,4 +74,11 @@ describe("findingsPastRecord", () => {
       ),
     ]);
   });
+
+  it("ignores inherited Object.prototype keys in accepted counts", () => {
+    expect(findingsPastRecord("toString", [], {}, words, past)).toEqual([]);
+    expect(
+      findingsPastRecord("constructor", items(1), {}, words, past),
+    ).toEqual([past({ line: 10 })]);
+  });
 });

@@ -49,3 +49,9 @@ export const parseJsrVersions = (payload: unknown): VersionInfo[] =>
       publishedAt: new Date(entry.createdAt),
       version: entry.version,
     }));
+
+/** Replace the trailing version range of an `npm:`/`jsr:` specifier with `^newVersion`. */
+export const replaceSpecifierVersion = (
+  oldSpec: string,
+  newVersion: string,
+): string => `${oldSpec.slice(0, oldSpec.lastIndexOf("@") + 1)}^${newVersion}`;

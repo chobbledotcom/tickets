@@ -230,4 +230,29 @@ describe("parallel mutation static gates", () => {
       },
     ]);
   });
+
+  it("treats a non-zero static gate exit after cancellation as cancelled", async () => {
+    const work = fakeWorkspace();
+    const controller = new AbortController();
+    const results = await evaluateStaticMutants(
+      plan(mutants.slice(0, 1)),
+      [
+        passingGate(() => {
+          controller.abort();
+          return Promise.resolve(143);
+        }),
+      ],
+      config({ abortSignal: controller.signal }),
+      work.deps,
+    );
+
+    expect(results).toEqual([
+      {
+        detectedBy: null,
+        mutant: mutants[0],
+        status: "cancelled",
+        timings: [],
+      },
+    ]);
+  });
 });

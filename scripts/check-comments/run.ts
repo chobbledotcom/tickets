@@ -8,6 +8,7 @@ import {
   type CheckOutput,
   reportCheck,
 } from "#scripts/check-report.ts";
+import { mapFileIo } from "#scripts/fp.ts";
 import { collectSourceFiles } from "#scripts/walk-files.ts";
 import {
   type CommentLimits,
@@ -71,12 +72,10 @@ export const runCommentCheck = async (
   output: CheckOutput,
 ): Promise<number> => {
   const files = await collectSourceFiles(root);
-  const sources = await Promise.all(
-    files.map(async (file) => ({
-      content: await Deno.readTextFile(file),
-      file,
-    })),
-  );
+  const sources = await mapFileIo(async (file: string) => ({
+    content: await Deno.readTextFile(file),
+    file,
+  }))(files);
   // Which names exist is a whole-tree fact, so every file — exempt ones included
   // — is read before any link is judged.
   const known = new Set(

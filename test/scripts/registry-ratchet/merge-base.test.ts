@@ -64,4 +64,13 @@ describe("guardFindings", () => {
       "test/z.ts",
     ]);
   });
+
+  it("ignores inherited Object.prototype keys when comparing base and now", () => {
+    expect(
+      findings({ "test/a.ts": 2 }, { "test/a.ts": 2, toString: 1 }),
+    ).toEqual([
+      "toString [unfunded]: is a new entry with 1 counted imports, and the branch frees 0 for 1 new — free the same count in other files",
+    ]);
+    expect(findings({ constructor: 2 }, { "test/new.ts": 2 })).toEqual([]);
+  });
 });
