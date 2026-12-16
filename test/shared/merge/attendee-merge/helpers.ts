@@ -8,7 +8,6 @@ import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -19,6 +18,7 @@ import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#shared/merge/attendee-merge-types.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { readStoredLineAnswers } from "#test-utils/db-helpers/line-answers.ts";

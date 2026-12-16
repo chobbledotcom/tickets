@@ -2,13 +2,13 @@ import { assertStringIncludes } from "@std/assert";
 import { parse } from "@std/csv";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { fetchListingExportCsv } from "#test-utils/assertions/requests.ts";
 import {
   expectCsvDownloadHeaders,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";

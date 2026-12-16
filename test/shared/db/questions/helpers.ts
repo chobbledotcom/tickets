@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import type { Answer, Question, TextAnswer } from "#db/question-types.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Attendee, Listing } from "#types";

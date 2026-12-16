@@ -28,7 +28,8 @@ import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { writesRows } from "#db/sql-text.ts";
 import type { StatementClient } from "#db/statement-client.ts";
-import { lazyRef, mapSequential, once } from "#fp";
+import { mapSequential, once } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import type {
   BatchFact,
   ServiceFact,
@@ -209,7 +210,7 @@ const observeWrite = async (
   earlyGuard: boolean,
 ) => {
   const client = getDb();
-  const [before, recordBefore] = lazyRef<EventRead | null>(() => null);
+  const before = stateCell<EventRead | null>(null);
   const batch: StatementClient["batch"] = async (statements, mode) => {
     assert(
       statements.some(writesRows),
@@ -220,14 +221,17 @@ const observeWrite = async (
       ? await splitGuard(client, statements)
       : statements;
     await compete?.();
-    recordBefore(await readEvent());
+    before.write(await readEvent());
     return client.batch(pending, mode);
   };
   setDb(proxyMembers(client, { batch }));
   const outcome = await run();
   return {
     after: await readEvent(),
-    before: requireValue(before(), "The service edit did not reach its batch."),
+    before: requireValue(
+      before.get(),
+      "The service edit did not reach its batch.",
+    ),
     outcome,
   };
 };

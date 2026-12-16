@@ -7,7 +7,6 @@ import {
   getAttendeeTextAnswers,
   getListingChoiceAnswerMap,
 } from "#db/questions/attendee-answers/reads.ts";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import {
   addAnswer,
@@ -15,6 +14,7 @@ import {
   createQuestion,
   saveTextAnswers,
 } from "#test/shared/db/questions/helpers.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

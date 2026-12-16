@@ -4,7 +4,6 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { questionListings } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -18,6 +17,7 @@ import {
   orderAnswerLines,
   withoutMemberNames,
 } from "#shared/email/answers.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
