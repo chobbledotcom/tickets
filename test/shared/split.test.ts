@@ -1,6 +1,17 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { commaParts, nonBlankLines } from "#shared/split.ts";
+import {
+  commaParts,
+  nonBlankLines,
+  splitParts,
+  splitPrefixedPair,
+} from "#shared/split.ts";
+
+describe("splitParts", () => {
+  it("keeps surrounding spaces by default", () => {
+    expect(splitParts(",")(" a ,, b ")).toEqual([" a ", " b "]);
+  });
+});
 
 describe("commaParts", () => {
   it("trims parts and drops empty ones", () => {
@@ -21,5 +32,19 @@ describe("nonBlankLines", () => {
       "second",
       "third",
     ]);
+  });
+});
+
+describe("splitPrefixedPair", () => {
+  it("strips the prefix and splits on the first separator", () => {
+    expect(splitPrefixedPair("pfx12_34", "pfx", "_")).toEqual(["12", "34"]);
+    expect(splitPrefixedPair("tok.a.b.c", "tok.", ".")).toEqual(["a", "b.c"]);
+  });
+
+  it("returns null when the prefix, separator, or either side is missing", () => {
+    expect(splitPrefixedPair("other1_2", "pfx", "_")).toBeNull();
+    expect(splitPrefixedPair("pfx12", "pfx", "_")).toBeNull();
+    expect(splitPrefixedPair("pfx_2", "pfx", "_")).toBeNull();
+    expect(splitPrefixedPair("pfx1_", "pfx", "_")).toBeNull();
   });
 });

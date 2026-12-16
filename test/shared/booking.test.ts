@@ -4,8 +4,10 @@ import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import {
   type BookingResult,
   listingHasSpots,
+  placeApiOrder,
   processBooking,
 } from "#shared/booking.ts";
+import { listPriceOrder } from "#shared/checkout-pricing.ts";
 import type { WebhookAttendee } from "#shared/webhook.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import { withCheckoutStub } from "#test-utils/api/helpers.ts";
@@ -211,6 +213,48 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           kind: "checkout_refused",
         });
       });
+    });
+
+    it("opens checkout for a one-penny single-unit listing", async () => {
+      await setupStripe();
+      const listing = await createTestListing({
+        maxAttendees: 10,
+        unitPrice: 1,
+      });
+      const { checkout } = stubCheckout("sess_penny");
+      using _checkout = checkout;
+      const result = await processBooking(listing, contact, 1, null, BASE_URL);
+      expect(result).toEqual({
+        checkoutUrl: STUB_CHECKOUT_URL,
+        kind: "checkout",
+        sessionId: "sess_penny",
+      });
+    });
+
+    it("throws when a reserved order produces no real booking entry", async () => {
+      const listing = await createTestListing({
+        maxAttendees: 10,
+        unitPrice: 0,
+      });
+      const items = [
+        {
+          listingId: listing.id,
+          name: listing.name,
+          quantity: 0,
+          slug: listing.slug,
+          unitPrice: 0,
+        },
+      ];
+      await expect(
+        placeApiOrder({
+          baseUrl: BASE_URL,
+          hasSpots: () => Promise.resolve(true),
+          intent: { ...contact, date: null, items },
+          listings: [{ listing }],
+          order: listPriceOrder([{ listing, quantity: 0, unitPrice: 0 }]),
+          total: 0,
+        }),
+      ).rejects.toThrow("Reservation created no booking entry");
     });
 
     it("threads a pay-more custom price into the checkout item unit price", async () => {

@@ -2,16 +2,17 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   checkBookingRateLimit,
+  rawBodyField,
   readBookingBody,
   resolveCustomPrice,
-  toFormParams,
+  validateApiContact,
   withActiveListing,
   withApiBody,
   withSlugLoaded,
 } from "#routes/api/helpers.ts";
 import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { MAX_BOOKING_ATTEMPTS } from "#shared/limits.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestListing,
@@ -85,13 +86,13 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
       maxPrice: 2000,
       unitPrice: 1000,
     });
-    const form = new FormParams({ customPrice: "15.00" });
 
     // A fixed-price listing ignores the posted price; only a pay-more listing reads it.
     expect([
-      resolveCustomPrice(fixed, form),
-      resolveCustomPrice(flexible, form),
-    ]).toEqual([undefined, 1500]);
+      resolveCustomPrice(fixed, "15.00"),
+      resolveCustomPrice(flexible, "15.00"),
+      resolveCustomPrice(flexible, 15),
+    ]).toEqual([undefined, 1500, 1500]);
   });
 
   it("returns the custom-price validation message", async () => {
@@ -100,10 +101,7 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
       maxPrice: 2000,
       unitPrice: 1000,
     });
-    const result = resolveCustomPrice(
-      listing,
-      new FormParams({ customPrice: "9.99" }),
-    );
+    const result = resolveCustomPrice(listing, "9.99");
 
     expect(result).toBeInstanceOf(Response);
     expect(await (result as Response).json()).toEqual({
@@ -151,6 +149,16 @@ describe("API helper composition", () => {
     expect(await response.json()).toEqual({ body: { quantity: 2 } });
   });
 
+  it("rejects malformed or non-record JSON bodies with a 400", async () => {
+    for (const raw of ["{", "null", "[]"]) {
+      const response = await withApiBody(
+        new Request("http://localhost/api", { body: raw, method: "POST" }),
+        () => Promise.resolve(Response.json({ ok: true })),
+      );
+      await expectError(response, 400, "Invalid JSON body");
+    }
+  });
+
   it("passes a loader response through without calling the handler", async () => {
     const failure = Response.json({ error: "Gone" }, { status: 404 });
     let handled = false;
@@ -176,29 +184,37 @@ describe("API helper composition", () => {
     expect(await response.json()).toEqual({ loaded: { slug: "item-loaded" } });
   });
 
-  it("converts present values to form strings", () => {
-    const params = toFormParams({
-      count: 2,
-      empty: null,
-      enabled: false,
-      missing: undefined,
-    });
-
-    expect([...params.entries()]).toEqual([
-      ["count", "2"],
-      ["enabled", "false"],
-    ]);
+  it("reads raw JSON body values as trimmed strings or empty when nullish", () => {
+    expect(rawBodyField(null)).toBe("");
+    expect(rawBodyField(undefined)).toBe("");
+    expect(rawBodyField(2)).toBe("2");
+    expect(rawBodyField(false)).toBe("false");
+    expect(rawBodyField("  Ground floor  ")).toBe("Ground floor");
   });
 
-  it("names each box by its camelCase field, from a snake or camel key", () => {
-    const params = toFormParams({
-      dayCount: 3,
+  it("validates public API contact fields directly from the JSON body", async () => {
+    const contact = validateApiContact(
+      {
+        email: " ada@example.com ",
+        name: " Ada ",
+        special_instructions: " Ground floor ",
+      },
+      storedListingFields("email,special_instructions"),
+      false,
+    );
+    expect(contact).toEqual({
+      address: "",
+      email: "ada@example.com",
+      name: "Ada",
+      phone: "",
       special_instructions: "Ground floor",
     });
 
-    expect([...params.entries()]).toEqual([
-      ["dayCount", "3"],
-      ["specialInstructions", "Ground floor"],
-    ]);
+    const missing = validateApiContact(
+      { name: "Ada" },
+      storedListingFields("email"),
+      false,
+    );
+    await expectError(missing, 400, "Your Email is required");
   });
 });

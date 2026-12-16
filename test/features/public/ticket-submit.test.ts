@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { withPaidBookingMetadata } from "#booking/place-order.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { withPaidBookingMetadata } from "#routes/public/ticket-submit/submit.ts";
 import { parseQuantityPrefill } from "#routes/public/ticket-submit.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";

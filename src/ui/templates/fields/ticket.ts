@@ -10,15 +10,24 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { CONTACT_INFO_FIELDS, contactInfoFrom } from "#shared/contact-info.ts";
+import {
+  CONTACT_INFO_FIELDS,
+  type ContactInfoKey,
+  contactInfoFrom,
+} from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { validateForm } from "#shared/forms/validation.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   parseListingFields,
   withRequiredEmail,
 } from "#shared/listing-fields.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
 import {
@@ -142,6 +151,18 @@ const resolveContactField = (name: ContactField): Field => {
   return name === "address" ? withAddressLookup(field) : field;
 };
 
+const requiredTicketKeys = (
+  fields: ListingFields,
+  isPaid: boolean,
+): TicketFieldKey[] => {
+  const effective =
+    isPaid &&
+    fieldsApi.getSettingCached(CONFIG_KEYS.PAYMENT_PROVIDER) === "square"
+      ? withRequiredEmail(fields)
+      : fields;
+  return ["name", ...parseListingFields(effective)];
+};
+
 /**
  * Get ticket form fields based on listing fields setting.
  * Always includes name. Adds contact fields based on the comma-separated setting.
@@ -153,28 +174,45 @@ const resolveContactField = (name: ContactField): Field => {
 export const getTicketFields = (
   fields: ListingFields,
   isPaid: boolean,
-): Field[] => {
-  const effective =
-    isPaid &&
-    fieldsApi.getSettingCached(CONFIG_KEYS.PAYMENT_PROVIDER) === "square"
-      ? withRequiredEmail(fields)
-      : fields;
-  const parsed = parseListingFields(effective);
-  return [buildTicketField("name"), ...parsed.map(resolveContactField)];
+): Field[] =>
+  requiredTicketKeys(fields, isPaid).map((key) =>
+    key === "name" ? buildTicketField("name") : resolveContactField(key),
+  );
+
+/** Read one contact field value as text. */
+export type ContactFieldReader = (key: ContactInfoKey) => string;
+
+/** Read contact fields from an HTML booking form. */
+export const formContactReader =
+  (form: FormParams): ContactFieldReader =>
+  (key) =>
+    form.getString(CONTACT_INFO_FIELDS[key].form);
+
+const validateTicketFieldValue = (
+  read: ContactFieldReader,
+  key: TicketFieldKey,
+): Result<readonly [ContactInfoKey, string]> => {
+  const value = read(key).trim();
+  if (!value) return errorResult(`${t(`fields.ticket.${key}`)} is required`);
+  const error = TICKET_FIELD_SPECS[key].validate(value);
+  return error ? errorResult(error) : okResult([key, value]);
 };
 
-/** Validate ticket fields, mapping validation failure to a response via onError */
-export const tryValidateTicketFields = (
-  form: FormParams,
+/** Validate required contact fields for a booking, returning ContactInfo or
+ * mapping the first refusal through `onError`. Shared by the HTML ticket form
+ * and the public JSON booking API. */
+export const tryValidateTicketContact = (
+  read: ContactFieldReader,
   fieldsSetting: ListingFields,
   onError: (message: string) => Response,
   isPaid: boolean,
-): TicketFormValues | Response => {
-  const result = validateForm<TicketFormValues>(
-    form,
-    getTicketFields(fieldsSetting, isPaid),
-  );
-  return result.valid ? result.values : onError(result.error);
+): ContactInfo | Response => {
+  const parsed = parseEach((key: TicketFieldKey) =>
+    validateTicketFieldValue(read, key),
+  )(requiredTicketKeys(fieldsSetting, isPaid));
+  if (!parsed.ok) return onError(parsed.error);
+  const values = new Map(parsed.value);
+  return contactInfoFrom((key) => values.get(key) ?? "");
 };
 
 /** Extract contact details from validated ticket form values */
