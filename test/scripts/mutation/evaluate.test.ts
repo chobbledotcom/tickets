@@ -1,9 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stateCell } from "#scripts/fp.ts";
 import {
   evaluateMutantTests,
   evaluateOriginalTests,
 } from "#scripts/mutation/evaluate.ts";
+import type { PhaseTiming } from "#scripts/mutation/phases.ts";
 import { TEST_STATE_DIR_ENV } from "#test-utils/test-state-env.ts";
 import {
   evaluateIntegration,
@@ -175,17 +177,21 @@ describe("mutant evaluation", () => {
     expect(builds).toBe(2);
   });
 
-  it("stops a failed browser build when its deadline has expired", async () => {
+  const evaluateAssetRun = (
+    rebuild: () => Promise<boolean>,
+    controller: AbortController,
+    staticTimings: PhaseTiming[] = [],
+  ) => {
     const state = setup();
-    const controller = new AbortController();
-    const result = await evaluateMutantTests(
+    const restored = stateCell<string[]>([]);
+    const evaluation = evaluateMutantTests(
       plan({
         assets: {
-          rebuild: () => {
-            controller.abort();
-            return Promise.resolve(false);
+          rebuild,
+          restore: () => {
+            restored.update((entries) => [...entries, "assets"]);
+            return Promise.resolve();
           },
-          restore: () => Promise.resolve(),
         },
         rebuildTestState: false,
       }),
@@ -193,10 +199,67 @@ describe("mutant evaluation", () => {
       runConfig,
       [],
       controller.signal,
-      [],
+      staticTimings,
       state.deps,
     );
-    expect(result).toMatchObject({ detectedBy: null, status: "cancelled" });
+    return { evaluation, restored, state };
+  };
+
+  it("stops a failed browser build when its deadline has expired", async () => {
+    const controller = new AbortController();
+    const { evaluation } = evaluateAssetRun(() => {
+      controller.abort();
+      return Promise.resolve(false);
+    }, controller);
+    expect(await evaluation).toMatchObject({
+      detectedBy: null,
+      status: "cancelled",
+    });
+  });
+
+  it("classifies a browser rebuild error after cancellation as cancelled", async () => {
+    const controller = new AbortController();
+    const { evaluation, restored, state } = evaluateAssetRun(
+      () => {
+        controller.abort();
+        return Promise.reject(new DOMException("Stopped", "AbortError"));
+      },
+      controller,
+      [{ durationMs: 3, phase: "lint" }],
+    );
+
+    expect(await evaluation).toEqual({
+      detectedBy: null,
+      status: "cancelled",
+      timings: [{ durationMs: 3, phase: "lint" }],
+    });
+    expect(state.writes).toEqual([" false ", "true"]);
+    expect(restored.get()).toEqual(["assets"]);
+  });
+
+  it("classifies an unmutated browser rebuild failure after cancellation as cancelled", async () => {
+    const controller = new AbortController();
+    const builds = stateCell(0);
+    const { evaluation, restored, state } = evaluateAssetRun(
+      () => {
+        if (builds.update((count) => count + 1) === 2) controller.abort();
+        return Promise.resolve(false);
+      },
+      controller,
+      [{ durationMs: 3, phase: "lint" }],
+    );
+
+    expect(await evaluation).toEqual({
+      detectedBy: null,
+      status: "cancelled",
+      timings: [
+        { durationMs: 3, phase: "lint" },
+        { durationMs: expect.any(Number), phase: "asset-build" },
+      ],
+    });
+    expect(builds.get()).toBe(2);
+    expect(state.writes).toEqual([" false ", "true", "true"]);
+    expect(restored.get()).toEqual(["assets"]);
   });
 
   it("runs tests after a successful browser rebuild", async () => {

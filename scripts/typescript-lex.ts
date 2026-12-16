@@ -488,6 +488,6 @@ export const callArguments = (
   const last = sliceArgument(code, starts[commas.length]!, end);
   return {
     args: last.text === "" ? args : [...args, last],
-    closed: end < blank.length,
+    closed: end < blank.length && blank[end] === ")",
   };
 };

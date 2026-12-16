@@ -228,7 +228,7 @@ const runOneBatch = async (
     // An aborted run terminated this child, so its exit status says nothing
     // about the tests; report the cancellation, never a bogus failure.
     if (wasCancelled()) return { outcome: "cancelled" };
-    if (result.code === 0) return null;
+    if (result.code === 0 || controller.signal.aborted) return null;
     controller.abort();
     return {
       failure: { batch, output: result.output },

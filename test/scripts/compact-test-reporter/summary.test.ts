@@ -2,6 +2,7 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { runCompactDenoTest } from "#scripts/compact-test-reporter.ts";
+import { decodeXmlEntities } from "#scripts/tap-summary.ts";
 import { capturingConsole } from "#test-utils/captured-console.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
@@ -222,5 +223,13 @@ describe("running deno test with the compact reporter", () => {
     assertArrayIncludes(localRun.logs, [
       "ok   [########################] 1/1 works",
     ]);
+  });
+
+  it("keeps unknown XML entities matching Object.prototype keys verbatim", () => {
+    expect(decodeXmlEntities("&constructor;")).toBe("&constructor;");
+    expect(decodeXmlEntities("&toString;")).toBe("&toString;");
+    expect(
+      decodeXmlEntities("&amp; &constructor; &toString; &lt;tag&gt;"),
+    ).toBe("& &constructor; &toString; <tag>");
   });
 });

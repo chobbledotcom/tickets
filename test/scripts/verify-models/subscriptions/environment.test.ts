@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { faultedScenarioFacts } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   MODEL_TIME,
   paidInvoice,
@@ -107,5 +108,23 @@ describe("subscription model fixtures", () => {
         },
       ]);
     });
+  });
+
+  it("rejects a fault whose target scenario produced no clean facts", async () => {
+    const produce = faultedScenarioFacts(
+      "demo",
+      [{ scenario: "first" }, { scenario: "second" }, { scenario: "third" }],
+      { "wrong-owner-subscription-read": "second" },
+      (sample, fault) =>
+        Promise.resolve(
+          sample.scenario === "second" && fault === "none"
+            ? []
+            : [{ fault, scenario: sample.scenario }],
+        ),
+    );
+
+    await expect(produce("wrong-owner-subscription-read")).rejects.toThrow(
+      "Missing clean demo fact for scenario: second",
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { resolve } from "@std/path";
 import { withCleanup } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { dim, yellow } from "#scripts/precommit/colors.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
 import type { StaticAssetBuild } from "#scripts/static-assets/session.ts";
@@ -236,31 +237,6 @@ export const evaluateOriginalTests = async (
     ),
   );
 
-const runAfterAssets = async (
-  context: MutantRunContext,
-  integrationTestFiles: string[],
-  prefixTimings: readonly PhaseTiming[],
-): Promise<MutantEvaluation> => {
-  const { plan, signal } = context;
-  try {
-    const stages = await runTestStages(
-      plan.directTestFiles,
-      integrationTestFiles,
-      runTestStage(context),
-    );
-    return { ...stages, timings: [...prefixTimings, ...stages.timings] };
-  } catch (error) {
-    if (signal.aborted) {
-      return {
-        detectedBy: null,
-        status: "cancelled",
-        timings: [...prefixTimings],
-      };
-    }
-    throw error;
-  }
-};
-
 export const evaluateMutantTests = async (
   plan: FileMutationPlan,
   mutant: Mutant,
@@ -272,21 +248,38 @@ export const evaluateMutantTests = async (
 ): Promise<MutantEvaluation> => {
   await deps.write(plan.file, applyMutant(plan.original, mutant));
   const context = { deps, plan, run, signal };
+  const timings = stateCell<readonly PhaseTiming[]>(staticTimings);
   return withCleanup(async () => {
-    if (plan.assets) {
-      const measured = await measurePhase("asset-build", plan.assets.rebuild);
-      const afterAssets = [...staticTimings, measured.timing];
-      if (!measured.value) {
-        const status = await confirmAssetMutation(context, plan.assets);
+    try {
+      if (plan.assets) {
+        const measured = await measurePhase("asset-build", plan.assets.rebuild);
+        const afterAssets = [...staticTimings, measured.timing];
+        timings.write(afterAssets);
+        if (!measured.value) {
+          const status = await confirmAssetMutation(context, plan.assets);
+          return {
+            detectedBy: detectedByKill("asset-build", status),
+            status,
+            timings: afterAssets,
+          };
+        }
+      }
+      const stages = await runTestStages(
+        plan.directTestFiles,
+        integrationTestFiles,
+        runTestStage(context),
+      );
+      return { ...stages, timings: [...timings.get(), ...stages.timings] };
+    } catch (error) {
+      if (signal.aborted) {
         return {
-          detectedBy: detectedByKill("asset-build", status),
-          status,
-          timings: afterAssets,
+          detectedBy: null,
+          status: "cancelled",
+          timings: [...timings.get()],
         };
       }
-      return runAfterAssets(context, integrationTestFiles, afterAssets);
+      throw error;
     }
-    return runAfterAssets(context, integrationTestFiles, staticTimings);
   }, [
     () => deps.write(plan.file, plan.original),
     ...(plan.assets ? [plan.assets.restore] : []),

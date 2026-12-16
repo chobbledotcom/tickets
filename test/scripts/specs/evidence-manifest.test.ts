@@ -244,6 +244,37 @@ describe("Cucumber evidence manifest", () => {
     );
   });
 
+  it("validates attachment encoding and duplicates in message order", async () => {
+    const input = await plainBundleInput([
+      "payment-result--mobile.png",
+      "payment-result--mobile.png",
+    ]);
+    const nonBase64First = input.messages.map((message, index) =>
+      index === 4 && message.attachment
+        ? {
+            attachment: {
+              ...message.attachment,
+              contentEncoding: AttachmentContentEncoding.IDENTITY,
+            },
+          }
+        : message,
+    );
+    await expect(
+      buildEvidenceBundle({ ...input, messages: nonBase64First }),
+    ).rejects.toThrow("Evidence PNG attachment is not base64 encoded");
+
+    const duplicateBeforeUnexpected = await plainBundleInput([
+      "payment-result--mobile.png",
+      "payment-result--mobile.png",
+      "unexpected.png",
+    ]);
+    await expect(
+      buildEvidenceBundle(duplicateBeforeUnexpected),
+    ).rejects.toThrow(
+      "Duplicate evidence attachment payment-result--mobile.png",
+    );
+  });
+
   it("links an Outline attachment to its row case_id", async () => {
     const bundle = await buildOutlineBundle();
 

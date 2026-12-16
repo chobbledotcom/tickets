@@ -129,10 +129,15 @@ export const faultedScenarioFacts = <
       cases.find((entry) => entry.scenario === targetScenario),
       `Missing ${label} case for fault: ${fault}`,
     );
-    const replacement = await run(sample, fault);
     const firstIndex = clean.findIndex(
       (fact) => fact.scenario === targetScenario,
     );
+    if (firstIndex === -1) {
+      throw new Error(
+        `Missing clean ${label} fact for scenario: ${targetScenario}`,
+      );
+    }
+    const replacement = await run(sample, fault);
     const withoutTarget = clean.filter(
       (fact) => fact.scenario !== targetScenario,
     );

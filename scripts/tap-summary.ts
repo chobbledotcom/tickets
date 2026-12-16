@@ -63,13 +63,13 @@ export type JunitErroredTest = {
   name: string;
 };
 
-const XML_ENTITIES: Record<string, string> = {
-  amp: "&",
-  apos: "'",
-  gt: ">",
-  lt: "<",
-  quot: '"',
-};
+const XML_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ["amp", "&"],
+  ["apos", "'"],
+  ["gt", ">"],
+  ["lt", "<"],
+  ["quot", '"'],
+]);
 
 /** XML permits code points up to U+10FFFF; anything outside that range
  * stays as the entity text it came from rather than crashing the summary
@@ -89,7 +89,7 @@ export const decodeXmlEntities = (value: string): string =>
       if (hexadecimal !== undefined) {
         return decodedCodePoint(Number.parseInt(hexadecimal, 16), text);
       }
-      return XML_ENTITIES[word.toLowerCase()] ?? text;
+      return XML_ENTITIES.get(word.toLowerCase()) ?? text;
     },
   );
 

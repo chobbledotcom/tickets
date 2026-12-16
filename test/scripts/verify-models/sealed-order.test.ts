@@ -1,5 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { FakeTime } from "@std/testing/time";
+import { stateCell } from "#scripts/fp.ts";
 import { sealedOrderDataWithFault } from "#scripts/verify-models/sealed-order.ts";
 import { observeReadableDeliveries } from "#scripts/verify-models/sealed-order-deliveries.ts";
 import {
@@ -10,6 +13,8 @@ import {
   observeReceipts,
   settledReceiptRowsFrom,
 } from "#scripts/verify-models/sealed-order-receipts.ts";
+import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
+import { CHECKOUT_BUNDLE_RETENTION_MS } from "#shared/limits.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
 
@@ -135,6 +140,31 @@ const goneOnly = (facts: Fields[]) =>
   facts.filter((delivery) => delivery.bundle === "gone");
 
 describe("sealed order checker data", () => {
+  it("keeps the fake clock active throughout refund replay pruning", async () => {
+    const originalTick = FakeTime.prototype.tick;
+    const ticks = stateCell<{ clockNow: number; wallNow: number }[]>([]);
+    using _tick = stub(
+      FakeTime.prototype,
+      "tick",
+      function (this: FakeTime, ms?: number) {
+        originalTick.call(this, ms);
+        ticks.update((entries) => [
+          ...entries,
+          { clockNow: this.now, wallNow: Date.now() },
+        ]);
+      },
+    );
+
+    await observeSealedOrder();
+
+    expect(
+      ticks.get().filter(({ clockNow, wallNow }) => wallNow !== clockNow),
+    ).toEqual([]);
+    expect(ticks.get().map(({ wallNow }) => wallNow)).toContain(
+      Date.parse(MODEL_TIME) + CHECKOUT_BUNDLE_RETENTION_MS + 1,
+    );
+  });
+
   it("names the bundle, row and ledger states", async () => {
     const data = await sealedOrderModelData();
 
