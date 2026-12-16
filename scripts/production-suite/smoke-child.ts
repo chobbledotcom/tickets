@@ -9,6 +9,7 @@
  * the bundle's handler and prints one JSON line.
  */
 
+import { stub } from "@std/testing/mock";
 import { setFastPbkdf2ForTest } from "#crypto/hashing.ts";
 import { setRsaKeySizeForTest } from "#crypto/hybrid.ts";
 import { bootBundle } from "#scripts/bench/cold-start/boot-bundle.ts";
@@ -48,12 +49,11 @@ const db = await prepareBootDatabase(
 const DB_HOST = new URL(dbUrl).host;
 const bridge = hranaTestFetch((sql, args) => db.execute({ args, sql }));
 const realFetch = globalThis.fetch;
-// single-assignment-ignore: intercepts global fetch for edge bundle database bridge
-globalThis.fetch = (input, init) => {
+using _fetch = stub(globalThis, "fetch", (input, init) => {
   const request = input instanceof Request ? input : new Request(input, init);
   if (new URL(request.url).host === DB_HOST) return bridge.fetch(request);
   return realFetch(request);
-};
+});
 
 const timings = await bootBundle(target, "request", (response, body) =>
   response.status !== 200

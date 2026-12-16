@@ -9,6 +9,7 @@
  */
 
 import { toFileUrl } from "@std/path";
+import { stub } from "@std/testing/mock";
 import {
   BENCHMARK_ROBOTS_BODY,
   BENCHMARK_ROBOTS_CONTENT_TYPE,
@@ -44,16 +45,6 @@ export const benchmarkRobotsCheck: BootResponseCheck = (
   return null;
 };
 
-const setConsoleOutput = (
-  log: typeof console.log,
-  debug: typeof console.debug,
-): void => {
-  // single-assignment-ignore: redirects global console log during bundle boot
-  console.log = log;
-  // single-assignment-ignore: redirects global console debug during bundle boot
-  console.debug = debug;
-};
-
 const measureFirstRequest = async (
   module: { bunnyServeHandler: (request: Request) => Promise<Response> },
   check: BootResponseCheck,
@@ -81,20 +72,12 @@ export const bootBundle = async (
 ): Promise<BootTimings> => {
   // The bundle logs its own startup lines (console.log/debug both go to
   // stdout); keep stdout clean for the JSON result the driver parses.
-  const realLog = console.log.bind(console);
-  const realDebug = console.debug.bind(console);
-  setConsoleOutput(
-    () => {},
-    () => {},
-  );
-  try {
-    const importStart = performance.now();
-    const module = await import(toFileUrl(await Deno.realPath(target)).href);
-    const importMs = performance.now() - importStart;
-    const firstRequestMs =
-      mode === "request" ? await measureFirstRequest(module, check) : null;
-    return { firstRequestMs, importMs };
-  } finally {
-    setConsoleOutput(realLog, realDebug);
-  }
+  using _log = stub(console, "log", () => {});
+  using _debug = stub(console, "debug", () => {});
+  const importStart = performance.now();
+  const module = await import(toFileUrl(await Deno.realPath(target)).href);
+  const importMs = performance.now() - importStart;
+  const firstRequestMs =
+    mode === "request" ? await measureFirstRequest(module, check) : null;
+  return { firstRequestMs, importMs };
 };

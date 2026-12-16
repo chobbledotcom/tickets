@@ -1,3 +1,5 @@
+import { associateWith } from "@std/collections/associate-with";
+import { mapValues } from "@std/collections/map-values";
 import type * as v from "valibot";
 import { chunk, unique } from "#fp";
 
@@ -29,10 +31,7 @@ export type ModelDataSource = () => Promise<string>;
 export const integerFields = <const Names extends readonly string[]>(
   names: Names,
 ): Record<Names[number], "Int"> =>
-  Object.fromEntries(names.map((name) => [name, "Int"])) as Record<
-    Names[number],
-    "Int"
-  >;
+  associateWith(names, () => "Int") as Record<Names[number], "Int">;
 
 /** Concatenate each named fact list across groups into one record of lists. */
 export const concatFactTables = <
@@ -261,18 +260,11 @@ const TLA_TYPE_OF: Record<string, "Int" | "Bool" | "Str"> = {
  *  checker set. */
 export const tlaSchemaOf = <T extends v.ObjectEntries>(
   schema: v.ObjectSchema<T, undefined>,
-): Record<string, "Int" | "Bool" | "Str"> => {
-  const entries = Object.entries(schema.entries) as [
-    string,
-    { type: string },
-  ][];
-  return Object.fromEntries(
-    entries.map(([name, field]) => {
-      const tlaType = TLA_TYPE_OF[field.type];
-      if (tlaType === undefined) {
-        throw new Error(`No checker type note for field type ${field.type}.`);
-      }
-      return [name, tlaType];
-    }),
-  );
-};
+): Record<string, "Int" | "Bool" | "Str"> =>
+  mapValues(schema.entries, (field) => {
+    const tlaType = TLA_TYPE_OF[field.type];
+    if (tlaType === undefined) {
+      throw new Error(`No checker type note for field type ${field.type}.`);
+    }
+    return tlaType;
+  });

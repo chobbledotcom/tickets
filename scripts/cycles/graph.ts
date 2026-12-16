@@ -6,6 +6,7 @@
 
 import { fromFileUrl, relative, SEPARATOR } from "@std/path";
 import { mapNotNullish, range, requiredMapValue } from "#fp";
+import { walkReachable } from "#scripts/fp.ts";
 import {
   type ModuleGraph,
   runtimeReachableSpecifiers,
@@ -98,27 +99,14 @@ const groupsFromFinishOrder = (
   importersOf: readonly (readonly number[])[],
 ): number[][] => {
   const assigned = new Set<number>();
-  const claim = (node: number): boolean => {
-    if (assigned.has(node)) return false;
-    // single-assignment-ignore: records assigned component node in O(1)
-    assigned.add(node);
-    return true;
-  };
   return finished.toReversed().flatMap((start) => {
-    if (!claim(start)) return [];
-    const group: number[] = [];
-    const work = [start];
-    while (work.length > 0) {
-      // single-assignment-ignore: pops next node from component worklist
-      const node = work.pop()!;
-      // single-assignment-ignore: appends reached node to component in O(1)
-      group.push(node);
-      for (const source of importersOf[node]!) {
-        if (claim(source)) {
-          // single-assignment-ignore: queues unvisited importer onto component worklist
-          work.push(source);
-        }
-      }
+    if (assigned.has(start)) return [];
+    const group = walkReachable([start], (node) =>
+      importersOf[node]!.filter((source) => !assigned.has(source)),
+    );
+    for (const node of group) {
+      // single-assignment-ignore: records assigned component node in O(1)
+      assigned.add(node);
     }
     return [group];
   });

@@ -4,6 +4,7 @@ import {
   failAfterCleanups,
   runCleanups,
 } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 
 export interface StartupCleanup {
   add: (cleanup: CleanupTask) => void;
@@ -26,16 +27,17 @@ export const startOnFirstUse = (
 export const startWithFailureCleanup = async <T>(
   start: (cleanup: StartupCleanup) => Promise<T>,
 ): Promise<T> => {
-  const cleanups: CleanupTask[] = [];
+  const cleanups = stateCell<readonly CleanupTask[]>([]);
   const cleanup: StartupCleanup = {
-    // single-assignment-ignore: prepends cleanup task for LIFO shutdown
-    add: (task) => cleanups.unshift(task),
-    run: () => runCleanups(cleanups),
+    add: (task) => {
+      cleanups.update((list) => [task, ...list]);
+    },
+    run: () => runCleanups(cleanups.get()),
   };
   try {
     return await start(cleanup);
   } catch (error) {
-    return await failAfterCleanups(error, cleanups);
+    return await failAfterCleanups(error, cleanups.get());
   }
 };
 

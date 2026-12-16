@@ -10,11 +10,47 @@
  *   deno run --allow-read --allow-write --allow-net scripts/safe-upgrade.ts --min-age-days=30
  */
 
+import { parseArgs } from "@std/cli/parse-args";
+import * as v from "valibot";
 import { errorMessage } from "#shared/error-message.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { NonNegativeIntSchema } from "#shared/validation/number.ts";
+import { parseJson } from "#shared/validation/parse.ts";
+import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 
 const DEFAULT_MIN_AGE_DAYS = 14;
 const DENO_JSON_PATH = new URL("../deno.json", import.meta.url).pathname;
+
+const CliArgsSchema = v.object({
+  "dry-run": v.boolean(),
+  "min-age-days": v.pipe(
+    v.array(NonNegativeIntSchema),
+    v.transform((values) => values.at(-1) ?? DEFAULT_MIN_AGE_DAYS),
+  ),
+});
+
+const NpmPackageSchema = v.object({
+  time: stringRecordSchema,
+});
+
+const JsrVersionEntrySchema = v.object({
+  createdAt: v.string(),
+  version: v.string(),
+});
+
+const JsrVersionsSchema = v.union([
+  v.array(JsrVersionEntrySchema),
+  v.pipe(
+    v.object({
+      items: v.optional(v.array(JsrVersionEntrySchema), []),
+    }),
+    v.transform(({ items }) => items),
+  ),
+]);
+
+const DenoJsonSchema = v.object({
+  imports: stringRecordSchema,
+});
 
 interface VersionInfo {
   publishedAt: Date;
@@ -37,21 +73,21 @@ interface AvailableUpgrade extends UpgradeResult {
   newVersion: string;
 }
 
-const parseMinAgeDays = (arg: string): number => {
-  const parsed = Number.parseInt(arg.slice("--min-age-days=".length), 10);
-  if (Number.isNaN(parsed) || parsed < 0) {
+function parseCliArgs(): { dryRun: boolean; minAgeDays: number } {
+  const raw = parseArgs(Deno.args, {
+    boolean: ["dry-run"],
+    collect: ["min-age-days"],
+    string: ["min-age-days"],
+  });
+  const result = v.safeParse(CliArgsSchema, raw);
+  if (!result.success) {
     console.error("Invalid --min-age-days value");
     Deno.exit(1);
   }
-  return parsed;
-};
-
-function parseArgs(): { dryRun: boolean; minAgeDays: number } {
-  const dryRun = Deno.args.includes("--dry-run");
-  const minAges = Deno.args
-    .filter((arg) => arg.startsWith("--min-age-days="))
-    .map(parseMinAgeDays);
-  return { dryRun, minAgeDays: minAges.at(-1) ?? DEFAULT_MIN_AGE_DAYS };
+  return {
+    dryRun: result.output["dry-run"],
+    minAgeDays: result.output["min-age-days"],
+  };
 }
 
 /** Extract the base version from a specifier like ^0.17.0, ^5, ~1.2, or 1 */
@@ -94,8 +130,7 @@ async function fetchNpmVersions(pkg: string): Promise<VersionInfo[]> {
   if (!resp.ok) {
     throw new Error(`npm registry returned ${resp.status} for ${pkg}`);
   }
-  const data = await resp.json();
-  const time = data.time as Record<string, string>;
+  const { time } = v.parse(NpmPackageSchema, await resp.json());
   return Object.entries(time)
     .filter(
       ([ver]) => ver !== "created" && ver !== "modified" && isStableSemver(ver),
@@ -116,11 +151,7 @@ async function fetchJsrVersions(
   if (!resp.ok) {
     throw new Error(`JSR API returned ${resp.status} for @${scope}/${name}`);
   }
-  const raw = await resp.json();
-  const data = (Array.isArray(raw) ? raw : (raw.items ?? [])) as Array<{
-    version: string;
-    createdAt: string;
-  }>;
+  const data = v.parse(JsrVersionsSchema, await resp.json());
   return data
     .filter((entry) => isStableSemver(entry.version))
     .map((entry) => ({
@@ -216,7 +247,7 @@ async function checkUpgrade(
     }
 
     // Latest version that's old enough
-    const safe = sorted.find((v) => v.publishedAt <= cutoffDate);
+    const safe = sorted.find((entry) => entry.publishedAt <= cutoffDate);
 
     if (!safe || compareVersions(safe.version, parsed.version) <= 0) {
       // Already at or ahead of the latest safe version
@@ -243,7 +274,7 @@ const hasUpgrade = (result: UpgradeResult): result is AvailableUpgrade => {
 };
 
 async function main() {
-  const { dryRun, minAgeDays } = parseArgs();
+  const { dryRun, minAgeDays } = parseCliArgs();
   const cutoffDate = new Date(Date.now() - minAgeDays * 24 * 60 * 60 * 1000);
 
   console.log(
@@ -254,8 +285,10 @@ async function main() {
   if (dryRun) console.log("DRY RUN — no changes will be written\n");
   else console.log("");
 
-  const denoJson = JSON.parse(await Deno.readTextFile(DENO_JSON_PATH));
-  const imports = denoJson.imports as Record<string, string>;
+  const { imports } = parseJson(
+    DenoJsonSchema,
+    await Deno.readTextFile(DENO_JSON_PATH),
+  );
 
   // Collect external dependencies (npm: and jsr:)
   const deps = Object.entries(imports).filter(

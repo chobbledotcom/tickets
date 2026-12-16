@@ -175,12 +175,14 @@ const removeWorkspaces = async (
 
 const waitForAll = async <T>(work: Promise<T>[]): Promise<T[]> => {
   const settled = await Promise.allSettled(work);
-  throwCollectedErrors(
-    settled.flatMap((result) =>
-      result.status === "rejected" ? [result.reason] : [],
-    ),
+  const errors = settled.flatMap((result) =>
+    result.status === "rejected" ? [result.reason] : [],
   );
-  return settled.map((result) => (result as PromiseFulfilledResult<T>).value);
+  const values = settled.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  throwCollectedErrors(errors);
+  return values;
 };
 
 export const evaluateStaticMutants = async (

@@ -5,9 +5,11 @@
  *
  * Exit codes: 0 the report printed, drift or not, 1 a step failed. */
 
+import { filterKeys } from "@std/collections/filter-keys";
 import { join } from "@std/path";
 import * as v from "valibot";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
+import { denoEnvWithout } from "#scripts/environment-values.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
 import type { CapturedOutput } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -37,22 +39,7 @@ const CHECKOUT_CONTEXT: Record<string, true> = {
  * directory, and the base worktree stands on its own gitdir. */
 export const withoutCheckoutContext = (
   env: Record<string, string>,
-): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(env).filter(([key]) => !CHECKOUT_CONTEXT[key]),
-  );
-
-/** The dump child's whole environment, without DENO_COVERAGE_DIR. A
- * coverage run puts that variable in every child, and a `deno run` child
- * then writes coverage files of its own. The base worktree is gone before
- * the coverage step reads the report, so the fetch of the dumped module
- * fails. The dump is the same code the suite covers in process. `clearEnv`
- * must carry this map, because a child otherwise merges the variable back
- * from this process. */
-const dumpChildEnv = (): Record<string, string> => {
-  const { DENO_COVERAGE_DIR: _, ...env } = Deno.env.toObject();
-  return env;
-};
+): Record<string, string> => filterKeys(env, (key) => !CHECKOUT_CONTEXT[key]);
 
 export interface DriftDeps {
   readonly copyDumpModule: (worktreeDir: string) => Promise<void>;
@@ -106,7 +93,9 @@ export const defaultDriftDeps = (
         {
           clearEnv: true,
           cwd: worktreeDir,
-          env: dumpChildEnv(),
+          // Drop DENO_COVERAGE_DIR so a coverage run's child does not write
+          // coverage files for the deleted base worktree.
+          env: denoEnvWithout("DENO_COVERAGE_DIR"),
         },
       ),
   };

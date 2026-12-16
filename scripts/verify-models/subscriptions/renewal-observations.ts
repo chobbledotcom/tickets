@@ -221,21 +221,18 @@ export type PassFacts = Pick<
   "expectedInvoices" | "invoices" | "operations" | "reads" | "snapshots"
 >;
 
-const PASS_FACT_KEYS = [
-  "expectedInvoices",
-  "invoices",
-  "operations",
-  "reads",
-  "snapshots",
-] as const;
-
-export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts =>
-  Object.fromEntries(
-    PASS_FACT_KEYS.map((key) => [
-      key,
-      parts.flatMap<unknown>((part) => part[key]),
-    ]),
-  ) as PassFacts;
+export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts => {
+  const collect = <Key extends keyof PassFacts>(
+    key: Key,
+  ): PassFacts[Key][number][] => parts.flatMap((part) => part[key]);
+  return {
+    expectedInvoices: collect("expectedInvoices"),
+    invoices: collect("invoices"),
+    operations: collect("operations"),
+    reads: collect("reads"),
+    snapshots: collect("snapshots"),
+  };
+};
 
 /** The snapshots surround the actual recordObserved call and its one atomic batch. */
 export const observePass = async <T = undefined>(

@@ -6,8 +6,10 @@
  * thin CLI shell (`scripts/mutation.ts`) does the glob expansion and running.
  */
 
+import * as v from "valibot";
 import { groupToMap } from "#fp";
 import { unfold } from "#scripts/fp.ts";
+import { validatorFor } from "#shared/validation/parse.ts";
 
 /** How long a whole run may take before it is called stuck. Generous on
  *  purpose: this is a guard against a mutant that hangs the tests, not a
@@ -38,12 +40,15 @@ const setBooleanFlag =
   (parsed: ParsedArgs): ParsedArgs => ({ ...parsed, [field]: true });
 
 /** Flags that stand alone; each just flips a field on `parsed`. */
-const BOOLEAN_FLAGS = new Map<string, (parsed: ParsedArgs) => ParsedArgs>([
-  ["--exhaustive", setBooleanFlag("exhaustive")],
-  ["--harness", setBooleanFlag("useHarness")],
-  ["-h", setBooleanFlag("help")],
-  ["--help", setBooleanFlag("help")],
-]);
+const BOOLEAN_FLAGS: ReadonlyMap<string, (parsed: ParsedArgs) => ParsedArgs> =
+  new Map(
+    Object.entries({
+      "--exhaustive": setBooleanFlag("exhaustive"),
+      "--harness": setBooleanFlag("useHarness"),
+      "--help": setBooleanFlag("help"),
+      "-h": setBooleanFlag("help"),
+    } as const satisfies Record<string, (parsed: ParsedArgs) => ParsedArgs>),
+  );
 
 /**
  * A blank token is not a valid number — `Number("")` and `Number(" ")` are both
@@ -74,12 +79,14 @@ const optionStep = (apply: (parsed: ParsedArgs) => ParsedArgs): ArgStep => ({
 });
 
 /** Flags that take a value; each produces one parsed argument step. */
-const VALUE_FLAGS = new Map<string, (value: string) => ArgStep>([
-  ["--jobs", (value) => optionStep(setNumberFlag("batchJobs")(value))],
-  ["--source", (value) => ({ kind: "source", value })],
-  ["--test", (value) => ({ kind: "test", value })],
-  ["--deadline", (value) => optionStep(setNumberFlag("deadline")(value))],
-]);
+const VALUE_FLAGS: ReadonlyMap<string, (value: string) => ArgStep> = new Map(
+  Object.entries({
+    "--deadline": (value) => optionStep(setNumberFlag("deadline")(value)),
+    "--jobs": (value) => optionStep(setNumberFlag("batchJobs")(value)),
+    "--source": (value) => ({ kind: "source", value }),
+    "--test": (value) => ({ kind: "test", value }),
+  } as const satisfies Record<string, (value: string) => ArgStep>),
+);
 
 /** True for any recognised flag — so one option can't be read as another's value. */
 const isKnownFlag = (token: string): boolean =>
@@ -156,23 +163,35 @@ const applyPositionals = (
   };
 };
 
+const DEADLINE_ERROR =
+  "Invalid --deadline: expected a positive number of milliseconds.";
+const JOBS_ERROR = "Invalid --jobs: expected a positive integer.";
+
+const DeadlineSchema = v.pipe(
+  v.number(DEADLINE_ERROR),
+  v.finite(DEADLINE_ERROR),
+  v.gtValue(0, DEADLINE_ERROR),
+);
+
+const JobsSchema = v.optional(
+  v.pipe(
+    v.number(JOBS_ERROR),
+    v.integer(JOBS_ERROR),
+    v.minValue(1, JOBS_ERROR),
+  ),
+);
+
+const validateDeadline = validatorFor(DeadlineSchema);
+const validateJobs = validatorFor(JobsSchema);
+
 /** Validate the parsed numeric options, recording the first error found. */
-const validateNumericArgs = (parsed: ParsedArgs): ParsedArgs => {
-  const deadlineError =
-    !Number.isFinite(parsed.deadline) || parsed.deadline <= 0
-      ? "Invalid --deadline: expected a positive number of milliseconds."
-      : null;
-  const invalidJobs =
-    parsed.batchJobs !== undefined &&
-    (!Number.isInteger(parsed.batchJobs) || parsed.batchJobs <= 0);
-  const jobsError = invalidJobs
-    ? "Invalid --jobs: expected a positive integer."
-    : null;
-  return {
-    ...parsed,
-    error: parsed.error ?? deadlineError ?? jobsError,
-  };
-};
+const validateNumericArgs = (parsed: ParsedArgs): ParsedArgs => ({
+  ...parsed,
+  error:
+    parsed.error ??
+    validateDeadline(parsed.deadline) ??
+    validateJobs(parsed.batchJobs),
+});
 
 export const parseArgs = (args: string[]): ParsedArgs => {
   const steps = unfold(0, (index) => {

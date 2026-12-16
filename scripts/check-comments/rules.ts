@@ -9,8 +9,10 @@
  * that no longer exists.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** How much comment a file is allowed to carry in one place. */
 export interface CommentLimits {
@@ -119,13 +121,13 @@ const tooLong = (
  * so a wide line deep inside a block reports its own line rather than line one.
  */
 const widestLine = (text: string): { offset: number; width: number } =>
-  text
-    .split("\n")
-    .reduce(
-      (best, line, offset) =>
-        line.length > best.width ? { offset, width: line.length } : best,
-      { offset: 0, width: 0 },
-    );
+  requireValue(
+    maxBy(
+      text.split("\n").map((line, offset) => ({ offset, width: line.length })),
+      ({ width }) => width,
+    ),
+    "split always yields at least one line",
+  );
 
 const tooWide = (
   comment: SourceComment,

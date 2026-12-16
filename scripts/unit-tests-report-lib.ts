@@ -28,6 +28,7 @@
  * crafted inputs.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import { filter, groupToMap, map, pipe, sort, sumOf } from "#fp";
 import { endsWithAny } from "#fp-strings";
 import { nonBlankLines } from "./lines.ts";
@@ -162,11 +163,10 @@ export const owningSourcePrefix = (
   sourcePrefixes: Iterable<string>,
 ): string | null => {
   const base = testPath.replace(/\.test\.(?:ts|tsx)$/, "");
-  return (
-    Array.from(sourcePrefixes)
-      .filter((prefix) => base === prefix || base.startsWith(`${prefix}/`))
-      .toSorted((left, right) => right.length - left.length)[0] ?? null
+  const matches = Array.from(sourcePrefixes).filter(
+    (prefix) => base === prefix || base.startsWith(`${prefix}/`),
   );
+  return maxBy(matches, (prefix) => prefix.length) ?? null;
 };
 
 /** Build the per-source view from the tests already assigned to it. */

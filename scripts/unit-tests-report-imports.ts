@@ -16,6 +16,7 @@
  * import map itself come from the thin shell `unit-tests-report.ts`.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import { sort } from "#fp";
 import { replacing } from "#shared/replacements.ts";
 import {
@@ -112,7 +113,7 @@ export const resolveImportToSourceOrNull = (
   importMap: ImportMap,
   srcRoot: string,
 ): string | null => {
-  const best = Object.entries(importMap)
+  const matches = Object.entries(importMap)
     .map(([alias, rawTarget]) => ({
       alias,
       target: rawTarget.replace(/^\.\//, ""),
@@ -120,8 +121,8 @@ export const resolveImportToSourceOrNull = (
     .filter(
       ({ alias, target }) =>
         target.startsWith(`${srcRoot}/`) && aliasOwns(alias, spec),
-    )
-    .toSorted((left, right) => right.alias.length - left.alias.length)[0];
+    );
+  const best = maxBy(matches, ({ alias }) => alias.length);
   if (best === undefined) return null;
   // Works for both alias kinds: an exact alias owns only `spec === alias`, so
   // its tail (`spec.slice(alias.length)`) is empty and this is just the target.

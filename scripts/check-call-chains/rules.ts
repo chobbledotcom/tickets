@@ -7,6 +7,8 @@
  * repeats.
  */
 
+import { filterValues } from "@std/collections/filter-values";
+import { slidingWindows } from "@std/collections/sliding-windows";
 import ts from "typescript";
 import { compact, joinStrings, map } from "#fp";
 import type { Counts } from "#scripts/check-runner.ts";
@@ -130,11 +132,7 @@ export const signatureOf = (names: readonly string[]): string =>
 
 /** Every chain of `CHAIN_LENGTH` adjacent methods inside one chain. */
 export const runsOf = (names: readonly string[]): string[] =>
-  names.flatMap((_, start) =>
-    start + CHAIN_LENGTH > names.length
-      ? []
-      : [signatureOf(names.slice(start, start + CHAIN_LENGTH))],
-  );
+  slidingWindows(names, CHAIN_LENGTH).map(signatureOf);
 
 /** One chain name at each site that holds it, in reading order. */
 const occurrencesOf = (
@@ -147,12 +145,11 @@ const occurrencesOf = (
 /** How many sites hold each chain that repeats at `REPEAT_LIMIT` sites or
  * more. A chain fewer sites hold is no duplication, so it counts nothing. */
 export const countBySignature = (sites: readonly ChainSite[]): Counts =>
-  Object.fromEntries(
-    Object.entries(
-      countBy(({ signature }: { signature: string }) => signature)(
-        occurrencesOf(sites),
-      ),
-    ).filter(([, count]) => count >= REPEAT_LIMIT),
+  filterValues(
+    countBy(({ signature }: { signature: string }) => signature)(
+      occurrencesOf(sites),
+    ),
+    (count) => count >= REPEAT_LIMIT,
   );
 
 /** One finding, at the site a reader meets it. */

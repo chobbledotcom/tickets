@@ -1,4 +1,5 @@
 /** Owner snapshots, exact refusal handling, and local provider boundaries. */
+import { stub } from "@std/testing/mock";
 import { execute } from "#db/client.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import {
@@ -14,8 +15,7 @@ import {
   type CancellationProvider,
   cancellationProbe,
   observeCancellationRead,
-  restoreCancellationProvider,
-  withRestoredProvider,
+  withWrongReadTarget,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   paidInvoice,
@@ -145,7 +145,6 @@ export const withOwnerProvider: CancellationProvider<
     invoicesRead: false,
     observed: "unread",
   });
-  const restoreProvider = restoreCancellationProvider();
   const answer = (id: string): ProviderRead<StripeSubscription> => {
     const status = sample.status ?? "canceled";
     probe.patch({ observed: status });
@@ -180,27 +179,28 @@ export const withOwnerProvider: CancellationProvider<
     );
   };
   // Faults change the forwarded request before the observing provider boundary.
-  Object.assign(stripeApi, {
-    cancelSubscription: (id: string) => {
-      probe.patch({ cancels: probe.get().cancels + 1, requestId: id });
-      return subscriptionReply(sample.cancelRefused, id);
-    },
-    readPaidInvoices: (id: string) =>
-      readPaidInvoices(
-        fault === "wrong-owner-invoice-read" &&
-          sample.scenario === "owner-final"
-          ? "sub_wrong"
-          : id,
-      ),
-    readSubscription: (id: string) =>
-      readSubscription(
-        fault === "wrong-owner-subscription-read" &&
-          sample.scenario === "owner-read-ended"
-          ? "sub_wrong"
-          : id,
-      ),
+  using _cancel = stub(stripeApi, "cancelSubscription", (id) => {
+    probe.patch({ cancels: probe.get().cancels + 1, requestId: id });
+    return subscriptionReply(sample.cancelRefused, id);
   });
-  return withRestoredProvider(restoreProvider, probe, run);
+  using _invoices = stub(
+    stripeApi,
+    "readPaidInvoices",
+    withWrongReadTarget(
+      fault === "wrong-owner-invoice-read" && sample.scenario === "owner-final",
+      readPaidInvoices,
+    ),
+  );
+  using _read = stub(
+    stripeApi,
+    "readSubscription",
+    withWrongReadTarget(
+      fault === "wrong-owner-subscription-read" &&
+        sample.scenario === "owner-read-ended",
+      readSubscription,
+    ),
+  );
+  return await run(probe);
 };
 
 const expectedOwnerFailure = (

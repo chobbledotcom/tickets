@@ -15,6 +15,7 @@
  * drives esbuild, runs the guards, and hands the bundle to `emit`.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import { dirname } from "@std/path";
 import type { Plugin } from "esbuild";
 import * as esbuild from "esbuild";
@@ -198,7 +199,7 @@ export const buildEdgeBundle = async (
   const minifiedCss = await minifyCss(rawCss);
   const staticAssets = await readStaticAssets(minifiedCss);
   const inlinedAssets = options.emptyInlinedAssets
-    ? Object.fromEntries(Object.keys(staticAssets).map((key) => [key, ""]))
+    ? mapValues(staticAssets, () => "")
     : staticAssets;
   const published = options.cdnConfig
     ? await publishStaticCdnAssets(

@@ -121,11 +121,14 @@ const textOf = (token: MarkdownToken): string => {
   return token.text;
 };
 
-const replacement = (source: ProseBlock, text: string): ProseBlock => ({
-  columns: Array.from({ length: text.length }, () => source.columns[0]!),
-  lines: Array.from({ length: text.length }, () => source.lines[0]!),
+const span = (text: string, line: number, column: number): ProseBlock => ({
+  columns: Array.from({ length: text.length }, () => column),
+  lines: Array.from({ length: text.length }, () => line),
   text,
 });
+
+const replacement = (source: ProseBlock, text: string): ProseBlock =>
+  span(text, source.lines[0]!, source.columns[0]!);
 
 const joinText = (parts: ProseBlock[]): ProseBlock => ({
   columns: parts.flatMap((part) => part.columns),
@@ -133,68 +136,31 @@ const joinText = (parts: ProseBlock[]): ProseBlock => ({
   text: parts.map((part) => part.text).join(""),
 });
 
-interface ProseBuilder {
-  chars: string[];
-  columns: number[];
-  lines: number[];
-}
-
-const createBuilder = (): ProseBuilder => ({
-  chars: [],
-  columns: [],
-  lines: [],
-});
-
-const finishBuilder = (builder: ProseBuilder): ProseBlock => ({
-  columns: builder.columns,
-  lines: builder.lines,
-  text: builder.chars.join(""),
-});
-
-const appendSpan = (
-  builder: ProseBuilder,
-  text: string,
-  line: number,
-  column: number,
-): void => {
-  // single-assignment-ignore: builds prose text in O(n)
-  builder.chars.push(text);
-  // single-assignment-ignore: builds prose position maps in O(n)
-  for (let index = 0; index < text.length; index += 1) {
-    // single-assignment-ignore: builds prose line map in O(n)
-    builder.lines.push(line);
-    // single-assignment-ignore: builds prose column map in O(n)
-    builder.columns.push(column);
-  }
-};
-
 /** Escape literal marker characters so prose cannot copy an exempt span's identity. */
-const escapedText = (source: ProseBlock): ProseBlock => {
-  const builder = createBuilder();
-  // single-assignment-ignore: scans source characters in O(n)
-  for (let index = 0; index < source.text.length; index += 1) {
-    const ch = source.text[index]!;
-    appendSpan(
-      builder,
-      /[%\\]/.test(ch) ? `\\${ch}` : ch,
-      source.lines[index]!,
-      source.columns[index]!,
-    );
-  }
-  return finishBuilder(builder);
-};
+const escapedText = (source: ProseBlock): ProseBlock =>
+  joinText(
+    source.text
+      .split("")
+      .map((ch, index) =>
+        span(
+          /[%\\]/.test(ch) ? `\\${ch}` : ch,
+          source.lines[index]!,
+          source.columns[index]!,
+        ),
+      ),
+  );
+
+type TokenReader<T> = ((token: MarkdownToken, raw: ProseBlock) => T) | null;
 
 const readTokens = <T>(
   tokens: Token[],
   source: ProseBlock,
-  readerFor: (
-    policy: Policy,
-  ) => ((token: MarkdownToken, raw: ProseBlock) => T) | null,
+  readers: Record<Policy, TokenReader<T>>,
   empty: T,
 ): T[] =>
   mapWithState(tokens, 0, (cursor, rawToken) => {
     const token = rawToken as MarkdownToken;
-    const reader = readerFor(policyOf(token));
+    const reader = readers[policyOf(token)];
     if (reader === null) return [cursor, empty];
     const [nextCursor, located] = locateParts(source, token.raw, cursor);
     return [nextCursor, reader(token, located)];
@@ -208,14 +174,15 @@ const readChildren = <T>(
 ): T => read(childrenOf(token), locateParts(raw, textOf(token), 0)[1]);
 
 /** The ways one inline Markdown token turns into prose parts. */
-const INLINE_READERS: Record<
-  "inline" | "text" | "span",
-  (token: MarkdownToken, raw: ProseBlock) => ProseBlock
-> = {
+const INLINE_READERS: Record<Policy, TokenReader<ProseBlock>> = {
+  container: null,
   inline: (token, raw) =>
     token.type === "link" && !token.raw.startsWith("[")
       ? replacement(raw, "%")
       : readChildren(inlineText, token, raw),
+  list: null,
+  omit: null,
+  prose: null,
   span: (_token, raw) => replacement(raw, "%"),
   text: (token, raw) => {
     if (token.type === "escape" && textOf(token) === '"') {
@@ -232,12 +199,11 @@ const INLINE_READERS: Record<
 /** The prose of one run of inline Markdown. */
 const inlineText = (tokens: Token[], source: ProseBlock): ProseBlock =>
   joinText(
-    readTokens(
-      tokens,
-      source,
-      (policy) => INLINE_READERS[policy as "inline" | "text" | "span"],
-      { columns: [], lines: [], text: "" },
-    ),
+    readTokens(tokens, source, INLINE_READERS, {
+      columns: [],
+      lines: [],
+      text: "",
+    }),
   );
 
 /** One shared reader for paragraph prose and a list item's text: the same
@@ -248,11 +214,9 @@ const readAsProse = (token: MarkdownToken, raw: ProseBlock): ProseBlock[] => [
 
 /** The ways one block Markdown token turns into prose blocks. Null skips the
  * token without advancing the cursor (e.g. a checkbox or code block). */
-const BLOCK_READERS: Record<
-  "list" | "container" | "prose" | "text" | "span" | "omit",
-  ((token: MarkdownToken, raw: ProseBlock) => ProseBlock[]) | null
-> = {
+const BLOCK_READERS: Record<Policy, TokenReader<ProseBlock[]>> = {
   container: (token, raw) => readChildren(blocksFrom, token, raw),
+  inline: null,
   list: (token, raw) => {
     assert(token.type === "list", "Not a list token");
     return blocksFrom(token.items, raw);
@@ -264,12 +228,7 @@ const BLOCK_READERS: Record<
 };
 
 const blocksFrom = (tokens: Token[], source: ProseBlock): ProseBlock[] =>
-  readTokens(
-    tokens,
-    source,
-    (policy) => BLOCK_READERS[policy as keyof typeof BLOCK_READERS],
-    [],
-  ).flat();
+  readTokens(tokens, source, BLOCK_READERS, []).flat();
 
 /** Whether a still-open error constructor call holds the end of `before`:
  * the last `new XError(` in it with every parenthesis it opened still
@@ -318,10 +277,7 @@ const partOf = (
   as?: string,
 ): ProseBlock => {
   if (as !== undefined || /\s/.test(text)) {
-    return replacement(
-      { columns: [source.columns[at]!], lines: [source.lines[at]!], text },
-      as ?? " ",
-    );
+    return span(as ?? " ", source.lines[at]!, source.columns[at]!);
   }
   const end = at + text.length;
   return {
@@ -384,32 +340,26 @@ const normalizeInBlock = (source: ProseBlock): ProseBlock => {
   };
 };
 
+const expandLine = (row: string, line: number): ProseBlock[] =>
+  mapWithState(
+    [...row.split("").entries()],
+    0,
+    (visualColumn, [index, character]) => {
+      const expanded =
+        character === "\t" ? " ".repeat(4 - (visualColumn % 4)) : character;
+      return [
+        visualColumn + expanded.length,
+        span(expanded, line, index + 1),
+      ] as const;
+    },
+  );
+
 export const proseBlocks = (content: string): ProseBlock[] => {
-  const normalized = content.replace(/\r\n?/g, "\n");
-  const builder = createBuilder();
-  // single-assignment-ignore: tracks line counter across characters
-  let line = 1;
-  // single-assignment-ignore: tracks column counter across characters
-  let column = 1;
-  // single-assignment-ignore: tracks tab-stop column across characters
-  let visualColumn = 0;
-  // single-assignment-ignore: scans input UTF-16 units in O(n)
-  for (let index = 0; index < normalized.length; index += 1) {
-    const character = normalized[index]!;
-    const expanded =
-      character === "\t" ? " ".repeat(4 - (visualColumn % 4)) : character;
-    appendSpan(builder, expanded, line, column);
-    // single-assignment-ignore: advances source column counter
-    column += 1;
-    // single-assignment-ignore: advances visual column counter
-    visualColumn += expanded.length;
-    if (character === "\n") {
-      // single-assignment-ignore: advances line counter on newline
-      line += 1;
-      column = 1;
-      visualColumn = 0;
-    }
-  }
-  const block = finishBuilder(builder);
+  const rows = content.replace(/\r\n?/g, "\n").split("\n");
+  const block = joinText(
+    rows.flatMap((row, rowIndex) =>
+      expandLine(rowIndex < rows.length - 1 ? `${row}\n` : row, rowIndex + 1),
+    ),
+  );
   return blocksFrom(Lexer.lex(block.text), block);
 };

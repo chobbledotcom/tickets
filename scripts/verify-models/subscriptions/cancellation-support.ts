@@ -35,25 +35,47 @@ export const cancellationProbe = (): CancellationProbe => ({
   requestId: "",
 });
 
-const readFields = {
-  invoice: ["invoiceReads", "invoiceRequestId", "invoiceIdentityKept"],
-  subscription: ["reads", "readRequestId", "readIdentityKept"],
-} as const;
+const READ_BOUNDARIES: Record<
+  "invoice" | "subscription",
+  {
+    identityKept: (current: CancellationProbe) => boolean;
+    patch: (
+      current: CancellationProbe,
+      id: string,
+      kept: boolean,
+    ) => Partial<CancellationProbe>;
+  }
+> = {
+  invoice: {
+    identityKept: (current) => current.invoiceIdentityKept,
+    patch: (current, id, kept) => ({
+      invoiceIdentityKept: kept,
+      invoiceReads: current.invoiceReads + 1,
+      invoiceRequestId: id,
+    }),
+  },
+  subscription: {
+    identityKept: (current) => current.readIdentityKept,
+    patch: (current, id, kept) => ({
+      readIdentityKept: kept,
+      readRequestId: id,
+      reads: current.reads + 1,
+    }),
+  },
+};
 
 /** Keep the subscription and invoice targets independent, including on replay. */
-export const observeCancellationRead = <Probe extends CancellationProbe>(
-  probe: RecordCell<Probe>,
-  boundary: keyof typeof readFields,
+export const observeCancellationRead = (
+  probe: Pick<RecordCell<CancellationProbe>, "get" | "patch">,
+  boundary: keyof typeof READ_BOUNDARIES,
   id: string,
   expectedId: string,
 ): void => {
-  const [count, request, identity] = readFields[boundary];
+  const entry = READ_BOUNDARIES[boundary];
   const current = probe.get();
-  probe.patch({
-    [count]: current[count] + 1,
-    [identity]: current[identity] && id === expectedId,
-    [request]: id,
-  } as Partial<Probe>);
+  probe.patch(
+    entry.patch(current, id, entry.identityKept(current) && id === expectedId),
+  );
 };
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -73,6 +95,15 @@ const PROBE_FIELDS = [
 export const cancellationProbeFacts = (
   probe: CancellationProbe,
 ): CancellationProbe => pick(probe, PROBE_FIELDS);
+
+/** Forward a provider read to `"sub_wrong"` when a wrong-target fault is active. */
+export const withWrongReadTarget =
+  <Result>(
+    wrongTarget: boolean,
+    read: (id: string) => Result,
+  ): ((id: string) => Result) =>
+  (id) =>
+    read(wrongTarget ? "sub_wrong" : id);
 
 /** Capture before installing faults; restore every touched provider boundary. */
 export const restoreCancellationProvider = (): (() => void) => {

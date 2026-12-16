@@ -1,5 +1,9 @@
+import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import type { ScriptIo } from "#scripts/script-runner.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 import type { FetchText, FetchTextResult } from "./fetch-text.ts";
 
 export const BUNNY_API_BASE = "https://api.bunny.net";
@@ -95,17 +99,13 @@ export const getAccessKey = (
     return value ? value : undefined;
   })([...ACCESS_KEY_ENV_KEYS]).at(0);
 
+const BunnyErrorSchema = v.object({
+  Message: RequiredTextSchema,
+});
+
 const parseBunnyMessage = (text: string): string => {
-  const fallback = text.trim() || "empty response";
-  try {
-    const json = JSON.parse(text) as { Message?: unknown };
-    if (typeof json.Message === "string" && json.Message.trim()) {
-      return json.Message.trim();
-    }
-  } catch {
-    /* use raw response text */
-  }
-  return fallback;
+  const parsed = parseOrNull(BunnyErrorSchema, parseJsonOrNull(text));
+  return parsed?.Message ?? (text.trim() || "empty response");
 };
 
 export const formatBunnyError = (

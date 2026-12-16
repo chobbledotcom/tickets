@@ -111,6 +111,16 @@ export const moduleGraph = (
     ]),
   );
 
+interface BfsEntry {
+  readonly current: string;
+  readonly path: readonly string[];
+}
+
+interface BfsState {
+  readonly frontier: readonly BfsEntry[];
+  readonly visited: ReadonlySet<string>;
+}
+
 /** One chain of imports from `file` to a root that carries the effect,
  * or null when the file carries no such root. The chain names the file
  * itself and every import hop to the root. */
@@ -119,19 +129,21 @@ export const chainToEffect = (
   rootFiles: ReadonlySet<string>,
   file: string,
 ): readonly string[] | null =>
-  iterateUntil(
+  iterateUntil<BfsState, readonly string[] | null>(
     {
-      frontier: [[file]] as readonly (readonly string[])[],
-      visited: new Set([file]) as ReadonlySet<string>,
+      frontier: [{ current: file, path: [file] }],
+      visited: new Set([file]),
     },
     ({ frontier, visited }) => {
-      const hit = frontier.find((path) => rootFiles.has(path.at(-1)!));
-      if (hit !== undefined) return { done: true, value: hit };
-      const nextFrontier = uniqueBy((path: readonly string[]) => path.at(-1))(
-        frontier.flatMap((path) =>
-          (graph.get(path.at(-1)!) ?? [])
+      const hit = frontier.find(({ current }) => rootFiles.has(current));
+      if (hit !== undefined) return { done: true, value: hit.path };
+      const nextFrontier = uniqueBy((entry: BfsEntry) => entry.current)(
+        frontier.flatMap(({ current, path }) =>
+          (graph.get(current) ?? [])
             .filter((next) => !visited.has(next))
-            .map((next) => [...path, next]),
+            .map(
+              (next): BfsEntry => ({ current: next, path: [...path, next] }),
+            ),
         ),
       );
       if (nextFrontier.length === 0) return { done: true, value: null };
@@ -141,7 +153,7 @@ export const chainToEffect = (
           frontier: nextFrontier,
           visited: new Set([
             ...visited,
-            ...nextFrontier.map((path) => path.at(-1)!),
+            ...nextFrontier.map(({ current }) => current),
           ]),
         },
       };

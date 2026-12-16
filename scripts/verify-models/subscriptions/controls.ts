@@ -23,11 +23,14 @@ export type FactsOf<Tables extends FactTables> = {
   -readonly [Table in keyof Tables]: TlaFact<Tables[Table][1]>[];
 };
 
+/** A map from fact table names to their rows. */
+type FactTableMap = Readonly<Record<string, readonly TlaRecord[]>>;
+
 /** Renders each fact table as one checker record set, in declaration order. */
 export const recordSetsFor =
   <Tables extends FactTables>(tables: Tables) =>
   (facts: FactsOf<Tables>): string[] => {
-    const rows: Readonly<Record<string, readonly TlaRecord[]>> = facts;
+    const rows: FactTableMap = facts;
     return Object.entries(tables).map(([table, [name, fields]]) =>
       tlaRecords(
         name,
@@ -143,7 +146,7 @@ const joinsTarget =
 
 /** Keeps the targets of a fault and the rows that their law reads. */
 const keepReadRows = (
-  tables: Readonly<Record<string, readonly TlaRecord[]>>,
+  tables: FactTableMap,
   table: string,
   targets: readonly TlaRecord[],
   joins: ReadJoins,
@@ -159,6 +162,22 @@ const keepReadRows = (
     }),
   );
 
+const tableRows = (
+  tables: FactTableMap,
+  table: string,
+  name: string,
+): readonly TlaRecord[] =>
+  requireValue(tables[table], `The ${name} control names no fact table.`);
+
+/** Merge checked table updates back into `facts`. Each caller has already
+ * validated every table key against `tablesOf(facts)`. */
+const replaceTables = <
+  Facts extends Readonly<Record<string, readonly unknown[]>>,
+>(
+  facts: Facts,
+  updates: FactTableMap,
+): Facts => ({ ...facts, ...updates });
+
 /** Fresh facts with one change, as the data of a control. */
 type ChangedData<Facts> = (change: (facts: Facts) => Facts) => ModelDataSource;
 
@@ -172,7 +191,7 @@ export const producerFor = <
 >(
   load: () => Promise<Facts>,
   render: (facts: Facts) => string,
-  tablesOf: (facts: Facts) => Readonly<Record<string, readonly TlaRecord[]>>,
+  tablesOf: (facts: Facts) => FactTableMap,
   faults: Faults,
   others: (changedData: ChangedData<Facts>) => readonly ModelControl[],
   clearInitialOnly: (facts: Facts) => Facts = (facts) => facts,
@@ -191,11 +210,8 @@ export const producerFor = <
     change: (rows: readonly TlaRecord[]) => readonly TlaRecord[],
   ): ModelControl => ({
     data: changedData((facts) => {
-      const rows = requireValue(
-        tablesOf(facts)[table],
-        `The ${name} control names no fact table.`,
-      );
-      return { ...facts, [table]: change(rows) } as Facts;
+      const rows = tableRows(tablesOf(facts), table, name);
+      return replaceTables(facts, { [table]: change(rows) });
     }),
     name,
     phase,
@@ -220,10 +236,7 @@ export const producerFor = <
     const pair = once(async () => {
       const facts = await load();
       const tables = tablesOf(facts);
-      const rows = requireValue(
-        tables[table],
-        `The ${name} control names no fact table.`,
-      );
+      const rows = tableRows(tables, table, name);
       const targets = rows.filter(isVictimOf(victim));
       const keptTables = keepReadRows(
         tables,
@@ -231,18 +244,11 @@ export const producerFor = <
         targets,
         faults.reads[table] ?? {},
       );
-      const scoped = {
-        ...clearInitialOnly(facts),
-        ...keptTables,
-      } as Facts;
-      const keptRows = requireValue(
-        keptTables[table],
-        `The ${name} control names no fact table.`,
-      );
-      const changed = {
-        ...scoped,
+      const scoped = replaceTables(clearInitialOnly(facts), keptTables);
+      const keptRows = tableRows(keptTables, table, name);
+      const changed = replaceTables(scoped, {
         [table]: corruptTargets(fault)(keptRows),
-      } as Facts;
+      });
       return { changed: render(changed), scope: render(scoped) };
     });
     return {

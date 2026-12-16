@@ -1,3 +1,5 @@
+import { associateWith } from "@std/collections/associate-with";
+import { omit } from "@std/collections/omit";
 import { withCleanup } from "#scripts/cleanup.ts";
 
 export interface WritableEnvironment {
@@ -56,12 +58,16 @@ export const setDenoEnv = (key: string, value: string | undefined): void =>
 export const applyDenoEnv = (values: EnvironmentValues): void =>
   applyEnvironment(denoEnvironment, values);
 
+export const denoEnvWithout = (
+  ...keys: readonly string[]
+): Record<string, string> => omit(Deno.env.toObject(), keys);
+
 export const environmentTasks =
   (environment: WritableEnvironment): RunWithEnvironment =>
   (values, task) => {
     if (!values) return task();
-    const previous = Object.fromEntries(
-      Object.keys(values).map((key) => [key, environment.get(key)]),
+    const previous = associateWith(Object.keys(values), (key) =>
+      environment.get(key),
     );
     return withCleanup(async () => {
       applyEnvironment(environment, values);

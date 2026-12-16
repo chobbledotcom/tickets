@@ -30,7 +30,6 @@ import {
   observeInOrder,
   outcomeOf,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 /** What one production run left in the payment row and sealed bundle. */
@@ -79,12 +78,6 @@ export const rejectedReceiptRowsFrom = (
       .map(({ row }) => row),
   );
 
-const refuseProviderRefund = (): void => {
-  // single-assignment-ignore: fake Stripe refuses the refund attempt
-  stripeApi.refundCharge = () =>
-    Promise.resolve({ kind: "not_sent", reason: "not_configured" });
-};
-
 const readReceiptState = async (
   sessionId: string,
   token: string,
@@ -99,8 +92,8 @@ const observeReceiptCase = (
   run: () => Promise<string>,
   refuseRefund = false,
 ): Promise<ReceiptObservation> =>
-  withSealedCheckout(publicKey, async () => {
-    if (refuseRefund) refuseProviderRefund();
+  withSealedCheckout(publicKey, async (probe) => {
+    probe.patch({ refundRefused: refuseRefund });
     const token = await run();
     return await readReceiptState(CHECKOUT_SESSION, token);
   });

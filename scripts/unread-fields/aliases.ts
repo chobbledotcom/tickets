@@ -6,6 +6,9 @@
  * translates one into the other and stays correct as aliases are added.
  */
 
+import { filterKeys } from "@std/collections/filter-keys";
+import { mapEntries } from "@std/collections/map-entries";
+
 /** Translate the `#` aliases into what a TypeScript program expects. A
  * trailing slash means a folder prefix, so both sides gain a `*`. A
  * repository can leave the import map out altogether, and one that does has
@@ -13,10 +16,8 @@
 export const aliasPaths = (
   imports: Record<string, string> = {},
 ): Record<string, string[]> =>
-  Object.fromEntries(
-    Object.entries(imports)
-      .filter(([alias]) => alias.startsWith("#"))
-      .map(([alias, target]) =>
-        alias.endsWith("/") ? [`${alias}*`, [`${target}*`]] : [alias, [target]],
-      ),
+  mapEntries(
+    filterKeys(imports, (alias) => alias.startsWith("#")),
+    ([alias, target]) =>
+      alias.endsWith("/") ? [`${alias}*`, [`${target}*`]] : [alias, [target]],
   );

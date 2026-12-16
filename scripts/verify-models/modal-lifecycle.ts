@@ -136,11 +136,19 @@ const eventInputs = (event: ModalEvent): Omit<ModalInput, "event" | "kind"> => {
 
 export type ModalTransition = typeof transitionModals;
 
-type Discovery = {
+interface Discovery {
   readonly edges: readonly ModalEdge[];
   readonly pending: readonly (readonly ModalState[])[];
   readonly snapshots: ReadonlyMap<string, ModalNode>;
-};
+}
+
+interface ClosureState extends Discovery {
+  readonly source: number;
+}
+
+interface EventState extends Discovery {
+  readonly event: number;
+}
 
 const stepEvent = (
   state: Discovery,
@@ -148,8 +156,9 @@ const stepEvent = (
   source: number,
   before: readonly ModalState[],
   event: number,
+  input: ModalEvent,
 ): Discovery => {
-  const after = transition(before, modalEvents[event]!);
+  const after = transition(before, input);
   const observed = modalSnapshot(after);
   const identity = JSON.stringify(observed);
   const existing = state.snapshots.get(identity);
@@ -180,10 +189,13 @@ export const modalLifecycleFacts = (
   const initialSnapshots: ReadonlyMap<string, ModalNode> = new Map([
     [JSON.stringify(empty), { ...empty, id: 0 }],
   ]);
-  const closed = iterateUntil(
+  const closed = iterateUntil<
+    ClosureState,
+    Pick<Discovery, "edges" | "snapshots">
+  >(
     {
-      edges: [] as readonly ModalEdge[],
-      pending: [[]] as readonly (readonly ModalState[])[],
+      edges: [],
+      pending: [[]],
       snapshots: initialSnapshots,
       source: 0,
     },
@@ -192,21 +204,22 @@ export const modalLifecycleFacts = (
       if (before === undefined) {
         return { done: true, value: { edges, snapshots } };
       }
-      const expanded = iterateUntil(
+      const expanded = iterateUntil<EventState, Discovery>(
         {
-          edges: [] as readonly ModalEdge[],
+          edges: [],
           event: 0,
           pending,
           snapshots,
         },
         ({ event, ...discovery }) => {
-          if (event === modalEvents.length) {
+          const input = modalEvents[event];
+          if (input === undefined) {
             return { done: true, value: discovery };
           }
           return {
             done: false,
             next: {
-              ...stepEvent(discovery, transition, source, before, event),
+              ...stepEvent(discovery, transition, source, before, event, input),
               event: event + 1,
             },
           };

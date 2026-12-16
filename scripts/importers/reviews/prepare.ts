@@ -1,6 +1,7 @@
 /** The pure review preparation: compare a scraped row with the stored review,
  *  decide which rows can be written, and keep the report statuses. */
 
+import { pick } from "@std/collections/pick";
 import { countBy } from "#scripts/count-by.ts";
 import type {
   DatasetReview,
@@ -95,7 +96,7 @@ export const changesTo = (
   const changed = reviewFields.filter(
     (key) => current[key] !== next[key] && (key !== "url" || next.url !== null),
   );
-  return Object.fromEntries(changed.map((key) => [key, next[key]]));
+  return pick(next, changed);
 };
 
 const toStoredReview = (review: ListedReview): StoredReview => ({

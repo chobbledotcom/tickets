@@ -1,4 +1,3 @@
-import { mapSequential } from "#fp";
 import { withCleanup } from "#scripts/cleanup.ts";
 import type { Page } from "#scripts/playwright.ts";
 import { parseRgb, type Rgb } from "./color.ts";
@@ -9,7 +8,6 @@ import {
   trimElementPng,
 } from "./image.ts";
 import {
-  SCREENSHOT_LAYER_NAMES,
   type ScreenshotLayerName,
   withScreenshotLayerStyle,
   withWholePaintGroups,
@@ -209,27 +207,22 @@ const capturePausedLayers = async ({
       controls: transparent,
       text: transparent,
     };
-  const entries = await withWholePaintGroups(page, () =>
-    mapSequential(
-      async (
-        layer: ScreenshotLayerName,
-      ): Promise<[ScreenshotLayerName, Uint8Array]> => {
-        const png = await withScreenshotLayerStyle(layer)(page, () =>
-          pagePng(page, fullPage, layer !== "background", false),
-        );
-        return [
-          layer,
-          bounds
-            ? await cropElementLayerPng(png, bounds, paddingByLayer[layer])
-            : png,
-        ];
-      },
-    )(SCREENSHOT_LAYER_NAMES),
-  );
-  const layers = Object.fromEntries(entries) as Record<
-    ScreenshotLayerName,
-    Uint8Array
-  >;
+  const captureLayer = async (
+    layer: ScreenshotLayerName,
+  ): Promise<Uint8Array> => {
+    const png = await withScreenshotLayerStyle(layer)(page, () =>
+      pagePng(page, fullPage, layer !== "background", false),
+    );
+    return bounds
+      ? await cropElementLayerPng(png, bounds, paddingByLayer[layer])
+      : png;
+  };
+  const layers: Record<ScreenshotLayerName, Uint8Array> =
+    await withWholePaintGroups(page, async () => ({
+      background: await captureLayer("background"),
+      controls: await captureLayer("controls"),
+      text: await captureLayer("text"),
+    }));
   return {
     background,
     layers,

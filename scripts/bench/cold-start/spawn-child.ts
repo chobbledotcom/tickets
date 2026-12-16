@@ -4,15 +4,17 @@
  * change what the measured process boots; a hung child times out loudly.
  */
 
-const INHERITED_KEYS = ["HOME", "PATH", "DENO_DIR", "DENO_TLS_CA_STORE"];
+import { pick } from "@std/collections/pick";
+
+const INHERITED_KEYS = [
+  "HOME",
+  "PATH",
+  "DENO_DIR",
+  "DENO_TLS_CA_STORE",
+] as const;
 
 const childEnv = (extra: Record<string, string>): Record<string, string> => ({
-  ...Object.fromEntries(
-    INHERITED_KEYS.flatMap((key) => {
-      const value = Deno.env.get(key);
-      return value === undefined ? [] : [[key, value] as const];
-    }),
-  ),
+  ...pick(Deno.env.toObject(), INHERITED_KEYS),
   ...extra,
 });
 

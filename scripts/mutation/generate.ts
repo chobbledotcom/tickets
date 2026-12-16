@@ -4,9 +4,27 @@
  * removal mutants using UTF-16 source spans.
  */
 
+import type {
+  AssignmentExpression,
+  AssignmentTarget,
+  BinaryExpression,
+  ConditionalExpression,
+  Expression,
+  ExpressionStatement,
+  LogicalExpression,
+  Node,
+  PrivateIdentifier,
+  PrivateInExpression,
+  ReturnStatement,
+  Span,
+  UnaryExpression,
+  UpdateExpression,
+} from "npm:oxc-parser@0.132.0";
+import { basename } from "@std/path";
 import { flatMap, unique } from "#fp";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { anchorMutants } from "./anchor.ts";
 import {
   assignmentOperators,
@@ -42,34 +60,6 @@ interface RawMutant {
   start: number;
 }
 
-/** The subset of an oxc AST node we care about (covers every mutated shape). */
-interface AstNode {
-  alternate?: { end: number; start: number };
-  argument?: { end: number; start: number };
-  consequent?: { end: number; start: number };
-  end?: number;
-  expression?: { type?: string };
-  left?: AstNode & { end: number };
-  name?: string;
-  operator?: string;
-  prefix?: boolean;
-  property?: AstNode;
-  right?: AstNode & { start: number };
-  start?: number;
-  test?: { end: number; start: number };
-  type?: string;
-  value?: unknown;
-}
-/**
- * A mutant generator for one node shape. `exhaustive` toggles the larger,
- * slower mutant set on; the two-argument generators simply ignore it.
- */
-type MutantFn = (
-  node: AstNode,
-  content: string,
-  exhaustive: boolean,
-) => RawMutant[];
-
 /** Build a mutant for the span [start, end), resolving its line/column. */
 const spanMutant = (
   content: string,
@@ -92,7 +82,16 @@ const clippedText = (content: string, start: number, end: number): string => {
 
 // --- Binary / logical / assignment operators -----------------------------
 
-const MUTABLE_NODES: Record<string, readonly [OperatorTable, OperatorTable]> = {
+type OperatorNode =
+  | AssignmentExpression
+  | BinaryExpression
+  | LogicalExpression
+  | PrivateInExpression;
+
+const MUTABLE_NODES: Record<
+  OperatorNode["type"],
+  readonly [OperatorTable, OperatorTable]
+> = {
   AssignmentExpression: [assignmentOperators, assignmentOperatorsExhaustive],
   BinaryExpression: [binaryOperators, binaryOperatorsExhaustive],
   LogicalExpression: [logicalOperators, logicalOperatorsExhaustive],
@@ -108,43 +107,42 @@ const EQUIVALENT_FALLBACK_TYPES = new Set([
 ]);
 const FRESH_DOM_TEXT_PROPS = new Set(["className", "innerHTML", "textContent"]);
 
-const unwrapParens = (node: AstNode): AstNode =>
-  node.type === "ParenthesizedExpression" && node.expression
-    ? unwrapParens(node.expression as AstNode)
+const unwrapParens = (node: Expression): Expression =>
+  node.type === "ParenthesizedExpression"
+    ? unwrapParens(node.expression)
     : node;
 
 const isEquivalentOperatorSwap = (
-  left: AstNode,
+  left: AssignmentTarget | Expression | PrivateIdentifier,
   operator: string,
   newOperator: string,
-  rawRight: AstNode,
+  rawRight: Expression,
 ): boolean => {
   if (operator === "??" && newOperator === "||") {
     const right = unwrapParens(rawRight);
     if (right.type === "Literal") {
       return right.value === "" || right.value === 0 || right.value === false;
     }
-    return EQUIVALENT_FALLBACK_TYPES.has(right.type as string);
+    return EQUIVALENT_FALLBACK_TYPES.has(right.type);
   }
   return (
     operator === "=" &&
     newOperator === "+=" &&
     left.type === "MemberExpression" &&
-    left.property?.type === "Identifier" &&
-    FRESH_DOM_TEXT_PROPS.has(left.property.name as string)
+    left.property.type === "Identifier" &&
+    FRESH_DOM_TEXT_PROPS.has(left.property.name)
   );
 };
 
-const operatorMutants: MutantFn = (node, content, exhaustive) => {
-  const { left, operator, right, type } = node as AstNode & {
-    left: AstNode & { end: number };
-    operator: string;
-    right: AstNode & { start: number };
-    type: keyof typeof MUTABLE_NODES;
-  };
-  const tables = MUTABLE_NODES[type]!;
-  return tables[exhaustive ? 1 : 0]
-    [operator]!.filter(
+const operatorMutants = (
+  node: OperatorNode,
+  content: string,
+  exhaustive: boolean,
+): RawMutant[] => {
+  const { left, operator, right, type } = node;
+  const table = MUTABLE_NODES[type][exhaustive ? 1 : 0];
+  return requireValue(table[operator], `Unknown operator: ${operator}`)
+    .filter(
       (newOperator) =>
         !isEquivalentOperatorSwap(left, operator, newOperator, right),
     )
@@ -169,17 +167,11 @@ const UNARY_MUTATIONS: Record<
  * (`i++`). Shared by the unary and update mutators, which only differ in
  * which replacements they swap in. */
 const argumentOperatorMutants = (
-  node: AstNode,
+  node: UnaryExpression | UpdateExpression,
   content: string,
   swaps: ReadonlyArray<{ newOperator: string; replacement: string }>,
 ): RawMutant[] => {
-  const { argument, end, operator, prefix, start } = node as AstNode & {
-    argument: { end: number; start: number };
-    end: number;
-    operator: string;
-    prefix: boolean;
-    start: number;
-  };
+  const { argument, end, operator, prefix, start } = node;
   // Prefix occupies [node.start, argument.start); postfix [argument.end, node.end).
   const [opStart, opEnd] = prefix
     ? [start, argument.start]
@@ -189,105 +181,74 @@ const argumentOperatorMutants = (
   );
 };
 
-const unaryMutants = (node: AstNode, content: string): RawMutant[] =>
+const unaryMutants = (node: UnaryExpression, content: string): RawMutant[] =>
   argumentOperatorMutants(
     node,
     content,
     // No entry means "no sensible mutation for this operator" — the documented
     // default for the unary operators we don't flip (typeof/void/delete/~), not
     // a swallowed missing value.
-    UNARY_MUTATIONS[(node as AstNode & { operator: string }).operator] ?? [],
+    UNARY_MUTATIONS[node.operator] ?? [],
   );
 
-const updateMutants = (node: AstNode, content: string): RawMutant[] => {
-  const flipped =
-    (node as AstNode & { operator: "++" | "--" }).operator === "++"
-      ? "--"
-      : "++";
+const updateMutants = (
+  node: UpdateExpression,
+  content: string,
+): RawMutant[] => {
+  const flipped = node.operator === "++" ? "--" : "++";
   return argumentOperatorMutants(node, content, [
     { newOperator: flipped, replacement: flipped },
   ]);
 };
 
-// --- Boolean literals: `true ↔ false` ------------------------------------
+// --- Runtime literals: booleans, strings, and numbers --------------------
 
-const booleanMutants = (node: AstNode, content: string): RawMutant[] => {
-  if (
-    typeof node.value !== "boolean" ||
-    node.start === undefined ||
-    node.end === undefined
-  ) {
-    return [];
-  }
-  const to = String(!node.value);
+type LiteralNode = Extract<Node, { type: "Literal" }>;
+
+const stringReplacements = (value: string, exhaustive: boolean): string[] =>
+  value === ""
+    ? ['"mutated"']
+    : ['""', ...(exhaustive ? [JSON.stringify(`${value} mutated`)] : [])];
+
+const numberReplacements = (value: number, exhaustive: boolean): string[] => {
+  const defaultValue = value === 0 ? 1 : 0;
   return [
-    spanMutant(content, node.start, node.end, String(node.value), to, to),
-  ];
+    defaultValue,
+    ...(exhaustive ? [value + 1, value - 1, -value] : []),
+  ].map((n) => String(n));
 };
 
-// --- Runtime literals: strings and numbers -------------------------------
+const literalReplacements = (
+  value: LiteralNode["value"],
+  exhaustive: boolean,
+): string[] => {
+  if (typeof value === "boolean") return [String(!value)];
+  if (typeof value === "number") return numberReplacements(value, exhaustive);
+  if (typeof value === "string") return stringReplacements(value, exhaustive);
+  return [];
+};
 
-const literalReplacementMutants = (
-  node: AstNode,
+const literalMutants = (
+  node: LiteralNode,
   content: string,
-  replacements: string[],
+  exhaustive: boolean,
 ): RawMutant[] => {
-  const { end, start, value } = node as AstNode & {
-    end: number;
-    start: number;
-  };
+  const { end, start, value } = node;
   const current = content.slice(start, end);
-  return unique(replacements)
+  return unique(literalReplacements(value, exhaustive))
     .filter((replacement) => replacement !== current)
     .map((replacement) =>
       spanMutant(content, start, end, String(value), replacement, replacement),
     );
 };
 
-/** The literal's `value` when it is `type`, else undefined (skip the node). */
-const literalValueOfType = <T>(
-  node: AstNode,
-  type: "number" | "string",
-): T | undefined =>
-  typeof node.value === type ? (node.value as T) : undefined;
-
-const stringLiteralMutants: MutantFn = (node, content, exhaustive) => {
-  const value = literalValueOfType<string>(node, "string");
-  if (value === undefined) return [];
-  const replacements =
-    value === ""
-      ? ['"mutated"']
-      : ['""', ...(exhaustive ? [JSON.stringify(`${value} mutated`)] : [])];
-  return literalReplacementMutants(node, content, replacements);
-};
-
-const numberText = (value: number): string => String(value);
-
-const numberLiteralMutants: MutantFn = (node, content, exhaustive) => {
-  const value = literalValueOfType<number>(node, "number");
-  if (value === undefined) return [];
-  const defaultValue = value === 0 ? 1 : 0;
-  const values = [
-    defaultValue,
-    ...(exhaustive ? [value + 1, value - 1, -value] : []),
-  ];
-  const replacements = values.map(numberText);
-  return literalReplacementMutants(node, content, replacements);
-};
-
-const literalMutants: MutantFn = (node, content, exhaustive) => [
-  ...booleanMutants(node, content),
-  ...numberLiteralMutants(node, content, exhaustive),
-  ...stringLiteralMutants(node, content, exhaustive),
-];
-
 // --- Statement removals ----------------------------------------------------
 
 /** Replace the whole statement with an empty one — valid even as a braceless
  * if/for/while body. Used directly for throw/break/continue, and via
  * {@link statementRemovalMutants} for side-effect expression statements. */
-const statementRemoval = (node: AstNode, content: string): RawMutant[] => {
-  const { end, start } = node as AstNode & { end: number; start: number };
+const statementRemoval = (node: Span, content: string): RawMutant[] => {
+  const { end, start } = node;
   return [
     spanMutant(
       content,
@@ -305,18 +266,16 @@ const statementRemoval = (node: AstNode, content: string): RawMutant[] => {
 const REMOVABLE_EXPRESSIONS = new Set(["AwaitExpression", "CallExpression"]);
 
 const statementRemovalMutants = (
-  node: AstNode,
+  node: ExpressionStatement,
   content: string,
-): RawMutant[] => {
-  const { expression } = node as AstNode & { expression: { type: string } };
-  return REMOVABLE_EXPRESSIONS.has(expression.type)
+): RawMutant[] =>
+  REMOVABLE_EXPRESSIONS.has(node.expression.type)
     ? statementRemoval(node, content)
     : [];
-};
 
 // --- Control-flow removals ------------------------------------------------
 
-const returnMutants = (node: AstNode, content: string): RawMutant[] => {
+const returnMutants = (node: ReturnStatement, content: string): RawMutant[] => {
   const { argument } = node;
   if (!argument) return [];
   return [
@@ -331,13 +290,12 @@ const returnMutants = (node: AstNode, content: string): RawMutant[] => {
   ];
 };
 
-const conditionalMutants: MutantFn = (node, content, exhaustive) => {
-  const { alternate, consequent, end, start } = node as AstNode & {
-    alternate: { end: number; start: number };
-    consequent: { end: number; start: number };
-    end: number;
-    start: number;
-  };
+const conditionalMutants = (
+  node: ConditionalExpression,
+  content: string,
+  exhaustive: boolean,
+): RawMutant[] => {
+  const { alternate, consequent, end, start } = node;
   const consequentText = content.slice(consequent.start, consequent.end);
   const alternateText = content.slice(alternate.start, alternate.end);
   return [
@@ -376,7 +334,7 @@ const conditionalMutants: MutantFn = (node, content, exhaustive) => {
 
 const mutantsForNode =
   (content: string, exhaustive: boolean) =>
-  (node: AstNode): RawMutant[] => {
+  (node: Node): RawMutant[] => {
     switch (node.type) {
       case "AssignmentExpression":
       case "BinaryExpression":
@@ -426,11 +384,8 @@ interface AstChild {
 
 /** Enumerate child AST objects while carrying the runtime context of the field
  * that contains each child. Primitive parser metadata is not part of the tree. */
-function* childrenOf(
-  record: Record<string, unknown>,
-  inNonRuntime: boolean,
-): Generator<AstChild> {
-  for (const [key, value] of Object.entries(record)) {
+function* childrenOf(node: object, inNonRuntime: boolean): Generator<AstChild> {
+  for (const [key, value] of Object.entries(node)) {
     const childInNonRuntime = inNonRuntime || NON_RUNTIME_FIELDS.has(key);
     const children = Array.isArray(value) ? value : [value];
     for (const child of children) {
@@ -440,6 +395,9 @@ function* childrenOf(
     }
   }
 }
+
+const isAstNode = (value: object): value is Node =>
+  typeof Reflect.get(value, "type") === "string";
 
 /**
  * Depth-first stream of every typed node, tagged with whether it sits inside a
@@ -452,13 +410,12 @@ function* childrenOf(
 function* walk(
   node: object,
   inNonRuntime = false,
-): Generator<{ inNonRuntime: boolean; node: AstNode }> {
-  const record = node as Record<string, unknown>;
-  const nonRuntime = inNonRuntime || record.declare === true;
-  if (typeof record.type === "string") {
-    yield { inNonRuntime: nonRuntime, node: record as AstNode };
+): Generator<{ inNonRuntime: boolean; node: Node }> {
+  const nonRuntime = inNonRuntime || Reflect.get(node, "declare") === true;
+  if (isAstNode(node)) {
+    yield { inNonRuntime: nonRuntime, node };
   }
-  for (const child of childrenOf(record, nonRuntime)) {
+  for (const child of childrenOf(node, nonRuntime)) {
     yield* walk(child.node, child.inNonRuntime);
   }
 }
@@ -474,10 +431,10 @@ export const generateMutants = (
   exhaustive: boolean,
 ): Mutant[] => {
   if (filePath.endsWith(".d.ts")) return [];
-  const fileName = filePath.split("/").at(-1) as string;
+  const fileName = basename(filePath);
   const program = parseProgram(fileName, content);
   const mutate = mutantsForNode(content, exhaustive);
-  const raw = flatMap((entry: { inNonRuntime: boolean; node: AstNode }) =>
+  const raw = flatMap((entry: { inNonRuntime: boolean; node: Node }) =>
     entry.inNonRuntime ? [] : mutate(entry.node),
   )([...walk(program)]);
   return anchorMutants(program, content, raw);

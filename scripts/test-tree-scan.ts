@@ -12,15 +12,21 @@
  * `scripts/mutation/test-map.ts`).
  */
 
+import * as v from "valibot";
 import { mapSequential } from "#fp";
+import { parseJson } from "#shared/validation/parse.ts";
+import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 import {
   cachingReader,
   collectTestSubjects,
-  type ImportMap,
   type ReadText,
   type TestSubjects,
 } from "./test-subjects.ts";
 import { walkFiles } from "./walk-files.ts";
+
+const ImportMapSchema = v.object({
+  imports: v.optional(stringRecordSchema, {}),
+});
 
 /** The result of one scan: every test-tree file, what each selected test
  * exercises, and the reader that produced it. */
@@ -47,9 +53,10 @@ export const scanTestTree = async ({
   isTest,
   testRoot = "test",
 }: ScanOptions): Promise<TestTreeScan> => {
-  const importMap: ImportMap = JSON.parse(
+  const { imports: importMap } = parseJson(
+    ImportMapSchema,
     await Deno.readTextFile(configPath),
-  ).imports;
+  );
   const readText = cachingReader((path: string) => Deno.readTextFile(path));
   const testTreeFiles = new Set(await Array.fromAsync(walkFiles(testRoot)));
   const walked = new Map<string, TestSubjects>(

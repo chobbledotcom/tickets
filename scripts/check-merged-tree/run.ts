@@ -172,7 +172,7 @@ const cleanup = async (
   // worktree remove already deleted the directory, so a NotFound here is
   // the expected leftover of a successful removal.
   const dirFailures = await removeIfPresent(tempDir, deps.removeTree).then(
-    () => [] as string[],
+    (): string[] => [],
     (error: unknown) => [
       `could not remove the throwaway directory at ${tempDir}: ${errorMessage(error)}`,
     ],

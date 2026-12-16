@@ -1,19 +1,26 @@
 /** The TAP diagnostic block one failing test emits: pretty JSON or YAML,
  *  parsed into the message and location the compact summary shows. */
 import { takeWhile } from "@std/collections/take-while";
+import * as v from "valibot";
 import { mapNotNullish } from "#fp";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
 
-export type TapDiagnostic = {
-  message?: string;
-  severity?: string;
-  at?: {
-    file?: string;
-    line?: number;
-    column?: number;
-  };
-};
+const TapDiagnosticSchema = v.object({
+  at: v.optional(
+    v.object({
+      column: v.optional(v.number()),
+      file: v.optional(v.string()),
+      line: v.optional(v.number()),
+    }),
+  ),
+  message: v.optional(v.string()),
+  severity: v.optional(v.string()),
+});
+
+export type TapDiagnostic = v.InferOutput<typeof TapDiagnosticSchema>;
 
 const STEP_FAILURE_RE = /^\d+\s+test\s+steps?\s+failed\.$/;
 
@@ -35,11 +42,9 @@ const parseYamlScalar = (value: string): string => {
     (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
     (trimmed.startsWith("'") && trimmed.endsWith("'"))
   ) {
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      return trimmed.slice(1, -1);
-    }
+    return (
+      parseOrNull(v.string(), parseJsonOrNull(trimmed)) ?? trimmed.slice(1, -1)
+    );
   }
   return trimmed;
 };
@@ -135,11 +140,10 @@ export const parseTapDiagnosticBlock = (
     return { message: NO_TAP_DIAGNOSTIC };
   }
 
-  try {
-    return JSON.parse(trimmed) as TapDiagnostic;
-  } catch {
-    return parseYamlTapDiagnostic(text) ?? { message: text };
-  }
+  return (
+    parseOrNull(TapDiagnosticSchema, parseJsonOrNull(trimmed)) ??
+    parseYamlTapDiagnostic(text) ?? { message: text }
+  );
 };
 
 export const isStepFailureDiagnostic = (diagnostic: TapDiagnostic): boolean =>

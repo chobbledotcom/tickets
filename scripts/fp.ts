@@ -6,7 +6,7 @@
  * O(n^2) array spreads.
  */
 
-import { iterateUntil, iterateUntilAsync, lazyRef } from "#fp";
+import { iterateUntil, lazyRef } from "#fp";
 
 /** Immutable value cell backed by `lazyRef`. */
 export interface StateCell<State> {
@@ -139,11 +139,8 @@ export const walkReachable = <Node>(
   neighbors: (node: Node) => readonly Node[],
 ): Node[] => {
   const { enqueue, nodes } = bfsQueue(roots);
-  return iterateUntil(0, (index) => {
-    if (index >= nodes.length) return { done: true, value: nodes };
-    enqueue(neighbors(nodes[index]!));
-    return { done: false, next: index + 1 };
-  });
+  for (const node of nodes) enqueue(neighbors(node));
+  return nodes;
 };
 
 /** Async breadth-first graph walk from `roots`, visiting each node once in O(V+E). */
@@ -152,14 +149,12 @@ export const walkGraphAsync = async <Node, Out>(
   visit: (node: Node) => Promise<{ item?: Out; next: readonly Node[] }>,
 ): Promise<Out[]> => {
   const { enqueue, nodes } = bfsQueue(roots);
-  const { items } = await collectItemsAsync<Out, void>((emit) =>
-    iterateUntilAsync(0, async (index) => {
-      if (index >= nodes.length) return { done: true, value: undefined };
-      const { item, next } = await visit(nodes[index]!);
+  const { items } = await collectItemsAsync<Out, void>(async (emit) => {
+    for (const node of nodes) {
+      const { item, next } = await visit(node);
       if (item !== undefined) emit(item);
       enqueue(next);
-      return { done: false, next: index + 1 };
-    }),
-  );
+    }
+  });
   return items;
 };

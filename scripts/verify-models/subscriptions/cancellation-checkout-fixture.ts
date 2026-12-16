@@ -1,4 +1,5 @@
 /** Synthetic provider replies and persisted readback, not an orchestration copy. */
+import { stub } from "@std/testing/mock";
 import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { generateKeyPair } from "#crypto/hybrid.ts";
@@ -23,8 +24,7 @@ import {
   cancellationLedgerSummary,
   cancellationProbe,
   observeCancellationRead,
-  restoreCancellationProvider,
-  withRestoredProvider,
+  withWrongReadTarget,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   installPublicKey,
@@ -122,6 +122,7 @@ export type CheckoutProbeState = CancellationProbe & {
   providerStatus: SubscriptionStart["status"];
   cancelRefused: boolean;
   readRefused: boolean;
+  refundRefused: boolean;
   refusal: ProviderRead<never>;
   confirmed: boolean;
   refunds: number;
@@ -155,10 +156,10 @@ export const withCheckoutProvider: CancellationProvider<
     refundBeforeEnd: 0,
     refundOrder: 0,
     refundReference: "",
+    refundRefused: false,
     refunds: 0,
     refusal: { reason: "rejected_request", status: "invalid" },
   });
-  const restoreProvider = restoreCancellationProvider();
   const answer = (id: string) => {
     const current = probe.get();
     const status = current.observedStatus;
@@ -217,6 +218,9 @@ export const withCheckoutProvider: CancellationProvider<
   };
   const refundCharge: typeof stripeApi.refundCharge = (request) => {
     const current = probe.get();
+    if (current.refundRefused) {
+      return Promise.resolve({ kind: "not_sent", reason: "not_configured" });
+    }
     const order = current.order + 1;
     probe.patch({
       order,
@@ -232,30 +236,33 @@ export const withCheckoutProvider: CancellationProvider<
       kind: "completed" as const,
     });
   };
-  Object.assign(stripeApi, {
-    cancelSubscription,
-    readPaymentIntent: (id: string) =>
-      Promise.resolve({
-        resource: {
-          id,
-          latest_charge: {
-            amount_captured: 600,
-            amount_refunded: 600 * Math.min(probe.get().refunds, 1),
-            captured: true,
-            currency: "gbp",
-            paid: true,
-            status: "succeeded" as const,
-          },
+  using _cancel = stub(stripeApi, "cancelSubscription", cancelSubscription);
+  using _paymentIntent = stub(stripeApi, "readPaymentIntent", (id) =>
+    Promise.resolve({
+      resource: {
+        id,
+        latest_charge: {
+          amount_captured: 600,
+          amount_refunded: 600 * Math.min(probe.get().refunds, 1),
+          captured: true,
+          currency: "gbp",
+          paid: true,
+          status: "succeeded",
         },
-        status: "found" as const,
-      }),
-    readSubscription: (id: string) =>
-      readSubscription(
-        fault === "wrong-checkout-subscription-read" ? "sub_wrong" : id,
-      ),
-    refundCharge,
-  });
-  return withRestoredProvider(restoreProvider, probe, run);
+      },
+      status: "found",
+    }),
+  );
+  using _read = stub(
+    stripeApi,
+    "readSubscription",
+    withWrongReadTarget(
+      fault === "wrong-checkout-subscription-read",
+      readSubscription,
+    ),
+  );
+  using _refund = stub(stripeApi, "refundCharge", refundCharge);
+  return await run(probe);
 };
 
 type Readback = Pick<

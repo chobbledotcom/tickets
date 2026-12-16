@@ -12,8 +12,10 @@
  * exist in that older tree, so it imports no helper that a branch adds.
  * It imports nothing from `#scripts`. */
 
+import { associateBy } from "@std/collections/associate-by";
+import { mapValues } from "@std/collections/map-values";
+import { pick } from "@std/collections/pick";
 import * as v from "valibot";
-import { sort } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
@@ -254,13 +256,11 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
 export const sortedStrings = (values: readonly string[]): string[] =>
   values.toSorted();
 
-/** The entries of one record in the key order sortedStrings gives, so one
- * tree always dumps the same JSON. It sorts with the `#fp` `sort` because
- * the base worktree runs this file against an older tree. */
-const sortedEntries = <Value>(entries: [string, Value][]): [string, Value][] =>
-  sort(([left]: [string, Value], [right]: [string, Value]) =>
-    left < right ? -1 : 1,
-  )(entries);
+/** One record with its keys in the order sortedStrings gives, so one tree
+ * always dumps the same JSON. */
+const sortRecord = <Value>(
+  record: Record<string, Value>,
+): Record<string, Value> => pick(record, sortedStrings(Object.keys(record)));
 
 /** The event id behind one edge label. An edge without an event is a
  * declaration gap, so the dump stops rather than guess. */
@@ -284,15 +284,14 @@ export const dumpMachine = (
   if (start === undefined || startStates.length !== 1) {
     throw new Error(`Machine ${machine.id} must declare exactly one start`);
   }
-  const edges: Record<string, DumpedEdge[]> = Object.fromEntries(
-    machine.states.map((state) => [
-      state.id,
+  const edges: Record<string, DumpedEdge[]> = mapValues(
+    associateBy(machine.states, (state) => state.id),
+    (state) =>
       state.edges.map((edge) => ({
         actor: edge.actor,
         event: eventIdFor(events, edge.labelKey),
         to: edge.to,
       })),
-    ]),
   );
   return {
     edges,
@@ -307,25 +306,14 @@ export const dumpMachine = (
   };
 };
 
+const sortMoveCell = (cell: DumpedMoveCell): DumpedMoveCell =>
+  typeof cell === "string" ? cell : { perRep: sortRecord(cell.perRep) };
+
 /** The declared table with its nodes, events, and split shapes in sorted
  * key order, so one tree always dumps the same JSON. */
 const sortedDeclaredMoves = (table: DumpedDeclaredMoves): DumpedDeclaredMoves =>
-  Object.fromEntries(
-    sortedEntries(Object.entries(table)).map(([node, cells]) => [
-      node,
-      Object.fromEntries(
-        sortedEntries(Object.entries(cells)).map(([event, cell]) => [
-          event,
-          typeof cell === "string"
-            ? cell
-            : {
-                perRep: Object.fromEntries(
-                  sortedEntries(Object.entries(cell.perRep)),
-                ),
-              },
-        ]),
-      ),
-    ]),
+  mapValues(sortRecord(table), (cells) =>
+    mapValues(sortRecord(cells), sortMoveCell),
   );
 
 /** The events and declared table of one machine this tree's atlas lists.

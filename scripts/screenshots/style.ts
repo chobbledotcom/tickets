@@ -54,12 +54,9 @@ export const addScreenshotStyle = async (
           await Promise.all(
             shadowRoots.map(async (shadowRoot) => {
               const link = document.createElement("link");
-              // single-assignment-ignore: DOM link element sets dataset marker property
-              link.dataset.screenshotStyle = marker;
-              // single-assignment-ignore: DOM link element sets stylesheet relation property
-              link.rel = "stylesheet";
-              // single-assignment-ignore: DOM link element sets stylesheet href property
-              link.href = href;
+              link.setAttribute("data-screenshot-style", marker);
+              link.setAttribute("rel", "stylesheet");
+              link.setAttribute("href", href);
               await new Promise<void>((resolve, reject) => {
                 link.addEventListener("load", () => resolve(), { once: true });
                 link.addEventListener(
