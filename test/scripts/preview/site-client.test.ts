@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stateCell } from "#scripts/fp.ts";
 import {
   createSiteClient,
   csrfTokenOrNull,
@@ -240,6 +241,40 @@ describe("createSiteClient", () => {
       "a=1; b=2",
       "b=2",
     ]);
+  });
+
+  it("merges cookies across concurrent responses without dropping earlier ones", async () => {
+    const second = Promise.withResolvers<Response>();
+    const third = Promise.withResolvers<Response>();
+    const sentCookies = stateCell<readonly (string | null)[]>([]);
+    const send: Send = (request) => {
+      sentCookies.update((list) => [...list, request.headers.get("cookie")]);
+      const { pathname } = new URL(request.url);
+      if (pathname === "/first") {
+        return Promise.resolve(
+          new Response("", { headers: { "set-cookie": "a=1; Path=/" } }),
+        );
+      }
+      if (pathname === "/second") return second.promise;
+      if (pathname === "/third") return third.promise;
+      return Promise.resolve(new Response("ok"));
+    };
+    const client = createSiteClient("https://s.example", send);
+
+    const firstDone = client.get("/first");
+    const secondDone = client.get("/second");
+    const thirdDone = client.get("/third");
+
+    await firstDone;
+    second.resolve(
+      new Response("", { headers: { "set-cookie": "b=2; Path=/" } }),
+    );
+    await secondDone;
+    third.resolve(new Response("plain"));
+    await Promise.all([firstDone, secondDone, thirdDone]);
+    await client.get("/after");
+
+    expect(sentCookies.get()).toEqual([null, null, null, "a=1; b=2"]);
   });
 });
 

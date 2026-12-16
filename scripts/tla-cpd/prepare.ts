@@ -1,5 +1,6 @@
+import { join, relative } from "node:path";
 import * as v from "valibot";
-import { range } from "#fp";
+import { mapSequential, range } from "#fp";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
@@ -66,6 +67,26 @@ const encodeToken = (token: TlaToken): string =>
 export const prepareSource = (name: string, source: string): PreparedSource => {
   const tokens = tokenizeTla(source, name);
   return { encoded: tokens.map(encodeToken).join("\n"), name, source, tokens };
+};
+
+export const prepareSourceFiles = async (
+  files: readonly string[],
+  preparedDirectory: string,
+): Promise<Map<string, PreparedSource>> => {
+  const entries = await mapSequential(
+    async ([index, file]: readonly [number, string]): Promise<
+      [string, PreparedSource]
+    > => {
+      const prepared = prepareSource(
+        relative(Deno.cwd(), file),
+        await Deno.readTextFile(file),
+      );
+      const path = join(preparedDirectory, `${index}.txt`);
+      await Deno.writeTextFile(path, prepared.encoded);
+      return [path, prepared];
+    },
+  )([...files.entries()]);
+  return new Map(entries);
 };
 
 export const sourceRange = (

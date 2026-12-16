@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { collectItemsAsync } from "#scripts/fp.ts";
 import { readStream } from "#scripts/stream-lines.ts";
 
 const streamOf = (...chunks: string[]): ReadableStream<Uint8Array> => {
@@ -38,5 +39,22 @@ describe("readStream", () => {
     const lines: string[] = [];
     await readStream(streamOf("x\n"), (line) => lines.push(line));
     expect(lines).toEqual(["x"]);
+  });
+
+  it("does not re-emit stale buffered text when onLine throws", async () => {
+    const lineError = new Error("line failed");
+    const { items: seen, result: error } = await collectItemsAsync<
+      string,
+      unknown
+    >((emit) =>
+      readStream(streamOf("foo", "bar\n"), (line) => {
+        emit(line);
+        if (line === "foobar") throw lineError;
+        throw new Error(`unexpected line: ${line}`);
+      }).catch((thrown: unknown) => thrown),
+    );
+
+    expect(seen).toEqual(["foobar"]);
+    expect(error).toBe(lineError);
   });
 });

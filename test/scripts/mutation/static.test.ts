@@ -203,4 +203,31 @@ describe("parallel mutation static gates", () => {
     );
     expect(results).toHaveLength(3);
   });
+
+  it("treats a mutant write failure after cancellation as cancelled", async () => {
+    const work = fakeWorkspace();
+    const controller = new AbortController();
+    const results = await evaluateStaticMutants(
+      plan(mutants.slice(0, 1)),
+      [passingGate(() => Promise.resolve(0))],
+      config({ abortSignal: controller.signal }),
+      {
+        ...work.deps,
+        write: (_file, content) => {
+          if (content === "true") return Promise.resolve();
+          controller.abort();
+          return Promise.reject(new Error("write interrupted"));
+        },
+      },
+    );
+
+    expect(results).toEqual([
+      {
+        detectedBy: null,
+        mutant: mutants[0],
+        status: "cancelled",
+        timings: [],
+      },
+    ]);
+  });
 });

@@ -332,7 +332,7 @@ const replayRefund = (publicKey: string): Promise<ReplayFact[]> =>
     const start = checkoutStart();
     const session = await deletedSubscriptionSession(start);
     clock.tick(2 * DAY_MS);
-    return withCheckoutProvider(start, "none", async (probe) => {
+    return await withCheckoutProvider(start, "none", async (probe) => {
       const factOf = async (pass: number): Promise<ReplayFact> => {
         if (pass === 2) {
           moveClockTo(clock, createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1);

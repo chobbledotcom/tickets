@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import ts from "typescript";
+import { exportedShapes } from "#scripts/unread-fields/fields/shapes.ts";
 import { scannedFixture } from "#test/scripts/unread-fields/fixture/build.ts";
 
 /**
@@ -207,5 +209,84 @@ describe("what the scan counts as a shape", () => {
 
   it("sees a field of an object type nested in an exported shape", () => {
     expect(verdictOf("Report.nested", "deep")).toBe("read");
+  });
+});
+
+const shapesOf = (source: string): string[] => {
+  const file = "shapes.ts";
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext);
+  const host: ts.CompilerHost = {
+    fileExists: (name) => name === file,
+    getCanonicalFileName: (name) => name,
+    getCurrentDirectory: () => "",
+    getDefaultLibFileName: () => "lib.d.ts",
+    getNewLine: () => "\n",
+    getSourceFile: (name) => (name === file ? sourceFile : undefined),
+    readFile: (name) => (name === file ? source : undefined),
+    useCaseSensitiveFileNames: () => true,
+    writeFile: () => {},
+  };
+  const program = ts.createProgram(
+    [file],
+    { noLib: true, strict: true, target: ts.ScriptTarget.ESNext },
+    host,
+  );
+  const checker = program.getTypeChecker();
+  const container = checker.getSymbolAtLocation(sourceFile);
+  if (container === undefined) {
+    throw new Error("The test source has no module symbol");
+  }
+  return exportedShapes(checker, container, file).map(({ namespaces, shape }) =>
+    [...namespaces, shape.name?.text ?? "default"].join("."),
+  );
+};
+
+describe("exportedShapes deduplicates shared namespaces", () => {
+  it("walks merged namespace declarations once", () => {
+    expect(
+      shapesOf(`
+export namespace Api {
+  export interface First { a: number; }
+}
+export namespace Api {
+  export interface Second { b: string; }
+}
+`),
+    ).toEqual(["Api.First", "Api.Second"]);
+  });
+
+  it("walks a re-exported or aliased namespace once", () => {
+    expect(
+      shapesOf(`
+export namespace Api {
+  export interface Item { value: number; }
+}
+export { Api as PublicApi };
+`),
+    ).toEqual(["Api.Item"]);
+    expect(
+      shapesOf(`
+namespace Api {
+  export interface Item { value: number; }
+}
+export { Api, Api as PublicApi };
+`),
+    ).toEqual(["Api.Item"]);
+  });
+
+  it("walks a namespace reached through a diamond import once", () => {
+    expect(
+      shapesOf(`
+namespace Shared {
+  export interface Item { value: number; }
+}
+export namespace A {
+  export import S = Shared;
+}
+export namespace B {
+  export import S = Shared;
+}
+`),
+    ).toEqual(["A.Shared.Item"]);
   });
 });

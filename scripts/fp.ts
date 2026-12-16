@@ -22,9 +22,10 @@ export interface RecordCell<State extends object> extends StateCell<State> {
 
 /** Hold one value across callbacks without a mutable binding. */
 export const stateCell = <State>(initial: State): StateCell<State> => {
-  const [get, setValue] = lazyRef(() => initial);
+  const [getBox, setBox] = lazyRef(() => ({ value: initial }));
+  const get = (): State => getBox().value;
   const write = (next: State): State => {
-    setValue(next);
+    setBox({ value: next });
     return next;
   };
   return {
@@ -191,12 +192,25 @@ export const discoverGraph = <State, Key, Edge>(
   return { edges, states };
 };
 
+/** Track keys in O(1), returning true on first visit and false on repeats. */
+export const claimUnique = <Key>(): ((key: Key) => boolean) => {
+  const seen = new Set<Key>();
+  return (key) => {
+    if (seen.has(key)) return false;
+    // single-assignment-ignore: records claimed key in O(1)
+    seen.add(key);
+    return true;
+  };
+};
+
 /** First key repeated by `keyOf`, or undefined when every item has a unique key. */
 export const firstDuplicateBy =
   <Item, Key>(keyOf: (item: Item) => Key) =>
   (items: readonly Item[]): Key | undefined => {
-    for (const [key, group] of Map.groupBy(items, (item) => keyOf(item))) {
-      if (group.length > 1) return key;
+    const claim = claimUnique<Key>();
+    for (const item of items) {
+      const key = keyOf(item);
+      if (!claim(key)) return key;
     }
     return;
   };
@@ -207,8 +221,12 @@ export const uniqueMapBy = <Item, Key>(
   keyOf: (item: Item) => Key,
   onDuplicate: (key: Key, group: readonly Item[]) => never,
 ): Map<Key, Item> => {
-  for (const [key, group] of Map.groupBy(items, (item) => keyOf(item))) {
-    if (group.length > 1) onDuplicate(key, group);
+  const index = new Map<Key, Item>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (index.has(key)) onDuplicate(key, [index.get(key)!, item]);
+    // single-assignment-ignore: indexes unique item by key in O(1)
+    index.set(key, item);
   }
-  return new Map(items.map((item) => [keyOf(item), item]));
+  return index;
 };

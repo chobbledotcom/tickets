@@ -1,6 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  blankedViews,
+  callArguments,
   commentSpans,
   lexicalSpans,
   shapeOf,
@@ -172,5 +174,41 @@ describe("shape scanner review regressions", () => {
 
     const tight = "return'x'";
     expect(skipString(tight, tight.indexOf("'"))).toBe(tight.length);
+  });
+
+  it("only marks a call closed when terminated by a closing parenthesis", () => {
+    const parseCall = (source: string) => {
+      const { blank, code } = blankedViews(source);
+      return callArguments(code, blank, source.indexOf("redirect(") + 8);
+    };
+
+    expect(parseCall('redirect("/a", "Saved")')).toEqual({
+      args: [
+        { start: 9, text: '"/a"' },
+        { start: 15, text: '"Saved"' },
+      ],
+      closed: true,
+    });
+    expect(parseCall('if (x) { redirect("/a", "Bad message" }')).toEqual({
+      args: [
+        { start: 18, text: '"/a"' },
+        { start: 24, text: '"Bad message"' },
+      ],
+      closed: false,
+    });
+    expect(parseCall('const xs = [redirect("/a", "Bad message"];')).toEqual({
+      args: [
+        { start: 21, text: '"/a"' },
+        { start: 27, text: '"Bad message"' },
+      ],
+      closed: false,
+    });
+    expect(parseCall('redirect("/a", "Never closed"')).toEqual({
+      args: [
+        { start: 9, text: '"/a"' },
+        { start: 15, text: '"Never closed"' },
+      ],
+      closed: false,
+    });
   });
 });

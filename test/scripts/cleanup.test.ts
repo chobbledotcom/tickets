@@ -8,6 +8,7 @@ import {
   runCleanups,
   withCleanup,
 } from "#scripts/cleanup.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
 
 const failingCleanup =
   (calls: string[], name: string, error: unknown) => () => {
@@ -148,6 +149,46 @@ describe("script cleanup", () => {
     await removeIfPresent("generated.js");
 
     expect(paths).toEqual(["generated.js"]);
+  });
+
+  it("starts the task synchronously before awaiting cleanup", async () => {
+    const { items: events, result } = await collectItemsAsync<string, string>(
+      (emit) => {
+        const pending = withCleanup(() => {
+          emit("task started");
+          return Promise.resolve("done");
+        }, [
+          () => {
+            emit("cleaned");
+          },
+        ]);
+        emit("after call");
+        return pending;
+      },
+    );
+
+    expect(result).toBe("done");
+    expect(events).toEqual(["task started", "after call", "cleaned"]);
+  });
+
+  it("runs cleanups when the task throws synchronously", async () => {
+    const syncError = new Error("sync boom");
+    const { items: events, result: error } = await collectItemsAsync<
+      string,
+      unknown
+    >((emit) =>
+      withCleanup((): Promise<never> => {
+        emit("task threw");
+        throw syncError;
+      }, [
+        () => {
+          emit("cleaned");
+        },
+      ]).catch((thrown: unknown) => thrown),
+    );
+
+    expect(error).toBe(syncError);
+    expect(events).toEqual(["task threw", "cleaned"]);
   });
 });
 

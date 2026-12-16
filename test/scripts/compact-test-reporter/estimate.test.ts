@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
 import {
   estimateTapEventCount,
   skipsDeclaredTests,
@@ -175,5 +177,50 @@ describe("estimating how many tests a run will report", () => {
     write("f.test.ts", "export const value = 1;");
 
     expect(await estimate(["f.test.ts"])).toBe(undefined);
+  });
+
+  it("keeps file paths after a flag value that matches Object.prototype keys", async () => {
+    write("a.test.ts", 'Deno.test("one", () => {});');
+
+    expect(await estimate(["--filter", "toString", "a.test.ts"])).toBe(1);
+    expect(await estimate(["--conditions", "constructor", "a.test.ts"])).toBe(
+      1,
+    );
+  });
+
+  it("bounds concurrent file reads when walking many nested test files", async () => {
+    const fileCount = 80;
+    for (const index of Array.from({ length: fileCount }, (_, i) => i)) {
+      const folder = index < 40 ? "many/nested/a" : "many/nested/b";
+      write(`${folder}/case-${index}.test.ts`, 'Deno.test("one", () => {});');
+    }
+
+    const originalRead = Deno.readTextFile.bind(Deno);
+    const tracker = stateCell({ calls: 0, inFlight: 0, maxInFlight: 0 });
+    using _read = stub(Deno, "readTextFile", async (path, options) => {
+      tracker.update((state) => {
+        const inFlight = state.inFlight + 1;
+        return {
+          calls: state.calls + 1,
+          inFlight,
+          maxInFlight: Math.max(state.maxInFlight, inFlight),
+        };
+      });
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return await originalRead(path, options);
+      } finally {
+        tracker.update((state) => ({ ...state, inFlight: state.inFlight - 1 }));
+      }
+    });
+
+    const total = await estimate(["many"]);
+
+    expect(total).toBe(fileCount);
+    expect(tracker.get()).toEqual({
+      calls: fileCount,
+      inFlight: 0,
+      maxInFlight: 32,
+    });
   });
 });

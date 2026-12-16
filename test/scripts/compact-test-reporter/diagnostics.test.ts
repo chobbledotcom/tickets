@@ -229,6 +229,57 @@ describe("reading a failure's diagnostic block", () => {
 
     expect(failure.location).toBe(undefined);
   });
+
+  it("parses a JSON diagnostic block with null optional fields", () => {
+    const failure = onlyFailure([
+      "not ok 1 - null fields",
+      "  ---",
+      JSON.stringify({
+        at: null,
+        message: "boom",
+        severity: null,
+      }),
+      "  ...",
+    ]);
+
+    expect(failure.message).toBe("boom");
+    expect(failure.location).toBe(undefined);
+  });
+
+  it("suppresses a JSON step-failure diagnostic when at is null", () => {
+    const { err, failures } = report([
+      "not ok 1 - parent suite",
+      "  ---",
+      JSON.stringify({
+        at: null,
+        message: "2 test steps failed.",
+        severity: "fail",
+      }),
+      "  ...",
+    ]);
+
+    expect(failures).toEqual([]);
+    expect(err).toEqual([]);
+  });
+
+  it("parses a JSON diagnostic block whose at.column is null", () => {
+    const failure = onlyFailure([
+      "not ok 1 - null column",
+      "  ---",
+      JSON.stringify({
+        at: { column: null, file: "test/a.test.ts", line: 12 },
+        message: "boom",
+      }),
+      "  ...",
+    ]);
+
+    expect(failure.message).toBe("boom");
+    expect(failure.location).toEqual({
+      column: undefined,
+      file: "test/a.test.ts",
+      line: 12,
+    });
+  });
 });
 
 describe("finding where a failure happened", () => {

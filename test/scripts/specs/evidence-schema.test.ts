@@ -68,6 +68,14 @@ describe("Cucumber evidence schema", () => {
         [declaration, { ...declaration, caseId: "payment.other" }],
         "Duplicate evidence capture id payment-result",
       ],
+      [
+        [
+          { ...declaration, caseId: "payment.unknown", id: "first-view" },
+          declaration,
+          declaration,
+        ],
+        "Unknown @case:payment.unknown in evidence",
+      ],
       [[{ ...declaration, caseId: "payment.unknown" }], "Unknown @case"],
     ] as const;
 

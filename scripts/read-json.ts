@@ -5,7 +5,7 @@
 import * as v from "valibot";
 import { removeIfPresent } from "#scripts/cleanup.ts";
 import { nullIfNotFound } from "#scripts/not-found.ts";
-import { parseJsonOrNull, parseJsonWith } from "#shared/read-json.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { parseJson, parseOrNull } from "#shared/validation/parse.ts";
 
 /**
@@ -89,7 +89,10 @@ export const readParsedJson: SchemaRead = async (path, schema) =>
 export const parseJsonSchemaOrNull = <Schema extends v.GenericSchema>(
   schema: Schema,
   text: string,
-): v.InferOutput<Schema> | null => parseOrNull(schema, parseJsonOrNull(text));
+): v.InferOutput<Schema> | null => {
+  const json = parseJsonWith(() => torn)(text);
+  return json === torn ? null : parseOrNull(schema, json);
+};
 
 /** Write `content` to `path` via a sibling temp file and atomic rename. */
 export const writeTextFileAtomic = async (

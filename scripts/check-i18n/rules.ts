@@ -152,7 +152,7 @@ const BARE_LITERAL =
  * message argument. */
 export const flashLiterals = (source: string): string[] => {
   const { blank, code } = blankedViews(source);
-  return [...code.matchAll(FLASH_CALL)].flatMap((call) => {
+  return [...blank.matchAll(FLASH_CALL)].flatMap((call) => {
     const { args, closed } = callArguments(
       code,
       blank,

@@ -84,38 +84,40 @@ export const gitNullPaths = async (
 
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
 
-/** The current git HEAD commit and working tree cleanliness. */
-export interface GitHeadState {
-  readonly commit: string;
-  readonly dirty: boolean;
-  readonly status: string;
-}
-
-const gitTrimmedIn = async (
+const gitOutputIn = async (
   run: RunCommand,
   cwd: string,
   args: string[],
 ): Promise<string> => {
   const result = await run(["git", ...args], { cwd });
   if (!result.success) throw new Error(result.stderr.trim());
-  return result.stdout.trim();
+  return result.stdout;
 };
 
-/** Read HEAD commit and porcelain status in `cwd`, validating the 40-char SHA. */
-export const defineGitHeadState =
-  (run: RunCommand): ((cwd: string) => Promise<GitHeadState>) =>
-  async (cwd: string) => {
-    const status = await gitTrimmedIn(run, cwd, [
+/** Read porcelain v1 worktree status in `cwd`, preserving leading status columns. */
+export const gitWorktreeStatus = async (
+  run: RunCommand,
+  cwd: string,
+): Promise<string> =>
+  (
+    await gitOutputIn(run, cwd, [
       "status",
       "--porcelain=v1",
       "--untracked-files=all",
-    ]);
-    const commit = await gitTrimmedIn(run, cwd, ["rev-parse", "HEAD"]);
-    if (!COMMIT_PATTERN.test(commit)) {
-      throw new Error(`Git returned an invalid commit: ${commit}`);
-    }
-    return { commit, dirty: status !== "", status };
-  };
+    ])
+  ).trimEnd();
+
+/** Read HEAD commit in `cwd`, validating the 40-character SHA-1. */
+export const gitHeadCommit = async (
+  run: RunCommand,
+  cwd: string,
+): Promise<string> => {
+  const commit = (await gitOutputIn(run, cwd, ["rev-parse", "HEAD"])).trim();
+  if (!COMMIT_PATTERN.test(commit)) {
+    throw new Error(`Git returned an invalid commit: ${commit}`);
+  }
+  return commit;
+};
 
 /** Trimmed stdout of a git command, or undefined when it fails or is empty. */
 export const commandValue = async (

@@ -72,7 +72,13 @@ export const raceWithDelay = async <T>(
   delayedValue: () => T,
 ): Promise<T> => {
   const delayed = Promise.withResolvers<T>();
-  const timeout = setTimeout(() => delayed.resolve(delayedValue()), delayMs);
+  const timeout = setTimeout(() => {
+    try {
+      delayed.resolve(delayedValue());
+    } catch (error) {
+      delayed.reject(error);
+    }
+  }, delayMs);
   try {
     return await Promise.race([first, delayed.promise]);
   } finally {
