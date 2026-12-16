@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   biome-fix:
-    runs-on: ubicloud-standard-4
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
 
     steps:
       - name: Resolve target and fix branches

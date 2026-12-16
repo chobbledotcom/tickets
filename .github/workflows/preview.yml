@@ -87,7 +87,7 @@ jobs:
   deploy:
     needs: check
     if: ${{ github.event.action != 'closed' && (github.event.action != 'labeled' || github.event.label.name == 'has-preview') && needs.check.outputs.open == 'true' && needs.check.outputs.has_preview == 'true' }}
-    runs-on: ubicloud-standard-4
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     # The secrets this job reads live in this environment. The url puts a
     # "View deployment" link for the preview on the pull request.
     environment:
@@ -219,7 +219,7 @@ jobs:
   cleanup:
     needs: check
     if: ${{ github.event.action == 'closed' }}
-    runs-on: ubicloud-standard-2
+    runs-on: ubuntu-latest
     # The secrets this job reads live in this environment.
     environment: preview
 
@@ -265,7 +265,7 @@ jobs:
   # scripts of the branch that the run starts from, so start it from main.
   reset:
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubicloud-standard-2
+    runs-on: ubuntu-latest
     # The secrets this job reads live in this environment.
     environment: preview
 
