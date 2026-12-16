@@ -180,11 +180,18 @@ describe("guide screencast", () => {
 
   it("stops and detaches when no first frame arrives within 10 seconds", async () => {
     await withTempDirectory({ prefix: "screencast-test-" }, async (dir) => {
-      const { calls, page } = fakeScreencastPage();
+      const started = Promise.withResolvers<void>();
+      const { calls, page } = fakeScreencastPage({
+        onStart: () => {
+          started.resolve();
+        },
+      });
       using time = new FakeTime();
 
       const starting = startScreencast(page, dir, VIEWPORT);
       const outcome = starting.catch((error: unknown) => error);
+      await started.promise;
+      await time.runMicrotasks();
       await time.tickAsync(10_000);
 
       const error = await outcome;
