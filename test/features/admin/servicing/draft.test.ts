@@ -16,6 +16,7 @@ import {
   planServiceCostAdjustment,
   ServiceCostInputError,
 } from "#db/attendees/service-cost-rules.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import {
   costAmountAriaLabel,
   costEditFeedback,
@@ -208,6 +209,13 @@ describe("servicing draft restoration and account schema", () => {
     expect(costAmountAriaLabel("Main hall", "Boiler part")).toBe(
       "Amount for Main hall (Boiler part)",
     );
+    expect(
+      servicingStateRevision({
+        bookings: [{ listingId: 1 }],
+        date: null,
+        name: "Check",
+      }),
+    ).toBe('["Check","",["1::1:1"]]');
   });
 
   it("keeps corrections and reversals on the original cost account and date", () => {

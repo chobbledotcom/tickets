@@ -15,13 +15,15 @@ import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
-import { addListing, openShop } from "#test/blackbox/seed.ts";
+import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
 import {
+  costEditAction,
   createServiceEvent,
   LEDGER_PATH,
   recordCost,
   SERVICING_PATH,
 } from "#test/blackbox/servicing/cost-forms.ts";
+import { followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -164,28 +166,66 @@ describeWithEnv("restored record ids", { db: true }, () => {
     });
   };
 
-  const deletedRoofRepairBackup = async () => {
-    const { app, api } = await openShop();
-    const hall = await addListing(api, { max_attendees: 5, name: "Hall" });
+  const roofRepair = async () => {
+    const app = await loggedInWithFeatures();
     const { id } = await createServiceEvent(app, {
       name: "Roof repair",
-      [`quantity${hall.id}`]: "1",
       startDate: "2099-07-21",
     });
-    const recorded = await recordCost(app, id, {
-      amount: "35.00",
-      memo: "New tiles",
-      targetListingId: "business_cost",
-    });
+    const recorded = await recordCost(app, id, { amount: "35", memo: "Tiles" });
+    return { app, id, recorded };
+  };
+
+  it("restores a live service event without holds and keeps its cost history through a correction and reversal", async () => {
+    const { app, id, recorded } = await roofRepair();
+    const action = costEditAction(recorded, id);
+    await followed(
+      app,
+      await app.submitPage(recorded, action, { amount: "45" }),
+    );
+    const zip = await createBackupZip();
+    await restoreFromSql("");
+    await restoreFromZip(zip);
+
+    expect(
+      await queryAll(sql`SELECT attendee.service_date, cost.listing_id
+        FROM attendees AS attendee
+        JOIN service_costs AS cost ON cost.servicing_attendee_id = attendee.id
+        WHERE attendee.id = ${id}`),
+    ).toEqual([{ listing_id: null, service_date: "2099-07-21" }]);
+    const restored = await app.get(`${SERVICING_PATH}/${id}`);
+    expectIncludesAll(restored.html, ['value="2099-07-21"', "Tiles", ">£45<"]);
+    const edit = await app.submitPage(restored, action, { amount: "40" });
+    const corrected = await followed(app, edit);
+    expect(corrected.html).toContain(">£40<");
+    const reverse = await app.submitPage(corrected, `${action}/reverse`);
+    const reversed = await followed(app, reverse);
+    expectIncludesAll(reversed.html, [">£0<", "Reversed"]);
+    const statement = await app.get(`${LEDGER_PATH}/business_cost/${id}`);
+    expect(statement.html).toContain("Total service event costs: £0");
+    const history = await queryAll<{ delta: number }>(
+      sql`SELECT CASE WHEN source_type = 'business_cost'
+        THEN amount ELSE -amount END AS delta FROM transfers
+        WHERE (source_type = 'business_cost' AND source_id = ${String(id)})
+           OR (dest_type = 'business_cost' AND dest_id = ${String(id)})
+        ORDER BY id`,
+    );
+    expect(history.map(({ delta }) => delta)).toEqual([
+      3500, 1000, -500, -4000,
+    ]);
+  });
+
+  const deletedRoofRepairBackup = async () => {
+    const { app, id, recorded } = await roofRepair();
     const path = `${SERVICING_PATH}/${id}`;
     await app.submitPage(recorded, `${path}/delete`);
     expect((await app.get(path)).status).toBe(404);
-    return { app, hall, id, zip: await createBackupZip() };
+    return { app, id, zip: await createBackupZip() };
   };
 
   for (const format of ["current", "legacy"]) {
     it(`keeps a deleted service event's costs separate after a ${format} zip restore`, async () => {
-      const { app, id, hall, zip } = await deletedRoofRepairBackup();
+      const { app, id, zip } = await deletedRoofRepairBackup();
       await restoreFromSql("");
       await restoreFromZip(
         format === "legacy" ? withSequences(zip, undefined) : zip,
@@ -195,7 +235,6 @@ describeWithEnv("restored record ids", { db: true }, () => {
       const next = await createServiceEvent(app, {
         name,
         startDate: "2099-08-01",
-        [`quantity${hall.id}`]: "1",
       });
       expect(next.id).toBeGreaterThan(id);
       const ledger = (await app.get(LEDGER_PATH)).html;

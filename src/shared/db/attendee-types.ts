@@ -155,6 +155,8 @@ export type AttendeeInput = ContactFields & {
   /** Business time the booking happened, when the caller stamps a historical
    * one. Defaults to the create-time clock. */
   created?: string;
+  /** The service event's own calendar day, independent of any listing. */
+  serviceDate?: string | null;
 };
 
 /** The columns that keep the Stripe subscription plan of a booking row. A

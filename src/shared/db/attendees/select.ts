@@ -34,6 +34,7 @@ import {
   literal,
   matchesGlob,
   not,
+  or,
   orZero,
   sum,
   when,
@@ -213,6 +214,13 @@ export const remainingBalanceFromLedger = (
  *  per-listing columns so an attendee with no booking row reads zeros. */
 export type AttendeeJoin = "inner" | "left";
 
+/** The edit guard needs the stored dates, not the dates for display. */
+type StoredDates = {
+  start_at: string | null;
+  end_at: string | null;
+  service_date: string | null;
+};
+
 /**
  * The fields a caller can opt into. The first three are ledger subqueries, and
  * the rest are cheap columns. Anything not listed here is always emitted.
@@ -224,9 +232,10 @@ export type AttendeeField =
   | "end_date"
   | "attachment_downloads"
   | "package_group_id"
-  | "parent_listing_id";
+  | "parent_listing_id"
+  | keyof StoredDates;
 
-/** Every selectable field. */
+/** All fields of a standard attendee row. */
 export const ATTENDEE_FIELDS = [
   "remaining_balance",
   "refunded",
@@ -245,7 +254,7 @@ export type AttendeeRowFor<F extends AttendeeField = never> = Omit<
   Attendee,
   AttendeeField
 > &
-  Pick<Attendee, F>;
+  Pick<Attendee & StoredDates, F>;
 
 /** A per-listing integer column, 0 rather than NULL under a LEFT join. */
 const listingIntColumn = (join: AttendeeJoin, name: string): SqlStatement => {
@@ -288,7 +297,7 @@ const coreColumns = (
     owedScope === "booking" ? sql`listingAttendee.listing_id` : undefined,
   ),
   listingIntColumn(join, "listing_id"),
-  sql`SUBSTR(listingAttendee.start_at, 1, 10) as date`,
+  sql`COALESCE(SUBSTR(listingAttendee.start_at, 1, 10), attendee.service_date) as date`,
   listingIntColumn(join, "quantity"),
   listingIntColumn(join, "checked_in"),
 ];
@@ -297,12 +306,15 @@ const coreColumns = (
 const FIELD_SQL: Record<AttendeeField, (join: AttendeeJoin) => SqlStatement> = {
   attachment_downloads: (join) =>
     listingIntColumn(join, "attachment_downloads"),
+  end_at: () => sql`listingAttendee.end_at AS end_at`,
   end_date: () => sql`SUBSTR(listingAttendee.end_at, 1, 10) as end_date`,
   package_group_id: (join) => listingIntColumn(join, "package_group_id"),
   parent_listing_id: (join) => listingIntColumn(join, "parent_listing_id"),
   price_paid: () => pricePaidFromLedger(BOOKING_ROW),
   refunded: () => refundedFromLedger(refundedRowOf(BOOKING_ROW)),
   remaining_balance: () => remainingBalanceFromLedger(ATTENDEE_ROW.id),
+  service_date: () => sql`attendee.service_date AS service_date`,
+  start_at: () => sql`listingAttendee.start_at AS start_at`,
 };
 
 /**
@@ -349,7 +361,7 @@ export type AttendeeWhere = {
   listingIds?: number[];
   /** Drop no-quantity sentinel lines (`quantity > 0`). */
   realLinesOnly?: boolean;
-  /** Keep lines starting on/after this `YYYY-MM-DD`, or with no start date. */
+  /** Keep all lines for undated events and events that start on or after this day. */
   upcomingFrom?: string;
   /** Daily-listing lines overlapping `[after, before)`, `before` exclusive. */
   dailyRange?: { after: string; before: string };
@@ -370,24 +382,36 @@ const ORDER_SQL: Record<AttendeeOrder, SqlStatement> = {
   id_desc: sql`attendee.id DESC, listingAttendee.listing_id ASC`,
   listing_asc: sql`listingAttendee.listing_id ASC`,
   start_then_listing: sql`listingAttendee.start_at, listingAttendee.listing_id`,
-  upcoming: sql`COALESCE(listingAttendee.start_at, attendee.created), attendee.id`,
+  upcoming: sql`COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at`,
 };
 
 /** The listing row of a daily range read. */
 const LISTING_ROW = tableNode(tables.listings, "listing");
 
-const whereConditions = (where: AttendeeWhere): Condition[] => [
+const realLinesCondition = (join: AttendeeJoin): Condition =>
+  join === "left"
+    ? or(
+        wholeCondition(sql`${BOOKING_ROW.id} IS NULL`),
+        greaterThan(BOOKING_ROW.quantity, literal(0)),
+      )
+    : greaterThan(BOOKING_ROW.quantity, literal(0));
+
+// The filter must not discard individual lines from a service event.
+const eventDate = sql`COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
+
+const whereConditions = (
+  where: AttendeeWhere,
+  join: AttendeeJoin,
+): Condition[] => [
   KIND_CONDITION[where.kind ?? "attendee"],
   given(where.attendeeIds, (ids) => among(ATTENDEE_ROW.id, ids)),
   given(where.attendeeIdsSubquery, (chosen) =>
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
-  where.realLinesOnly ? greaterThan(BOOKING_ROW.quantity, literal(0)) : true,
+  where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
-    wholeCondition(
-      sql`(${BOOKING_ROW.startAt} IS NULL OR DATE(${BOOKING_ROW.startAt}) >= ${day})`,
-    ),
+    wholeCondition(sql`COALESCE(${eventDate} >= ${day}, 1)`),
   ),
   given(where.dailyRange, ({ after, before }) =>
     and(
@@ -441,7 +465,7 @@ const attendeeStatement = (
 ): SqlStatement => {
   const join = query.join ?? "inner";
   return attendeesWithBookings(join, query.where)
-    .where(() => whereConditions(query.where))
+    .where(() => whereConditions(query.where, join))
     .orderBy(() => (query.order === undefined ? [] : [ORDER_SQL[query.order]]))
     .columns(() =>
       attendeeColumns(join, query.fields, query.owedScope ?? "attendee"),

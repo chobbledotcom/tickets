@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -57,7 +58,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
   });
 
   it("the servicing update route updates name and booking quantity", async () => {
-    const { id, listing } = await createServicingHold({
+    const { event, id, listing } = await createServicingHold({
       name: "Before Route Update",
       quantity: 3,
     });
@@ -68,6 +69,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
       name: "After Route Update",
       [`quantity${listing.id}`]: "1",
+      servicingRevision: servicingStateRevision(event),
     });
 
     assertStringIncludes(
@@ -112,8 +114,8 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       name: "Validation Room",
     });
 
-    // A zero-quantity form submission: the route catches the validation error
-    // and redirects back to the create form (not a 500).
+    // A zero-quantity form submission creates an unlinked service event and
+    // redirects to its edit page.
     const { response: noQtyResponse } = await adminFormPost(
       "/admin/servicing/new",
       {
@@ -122,9 +124,8 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       },
     );
     expect(noQtyResponse.status).toBe(302);
-    assertStringIncludes(
-      noQtyResponse.headers.get("location") ?? "",
-      "/admin/servicing/new",
+    expect(noQtyResponse.headers.get("location") ?? "").toMatch(
+      /^\/admin\/servicing\/\d+/,
     );
     noQtyResponse.body?.cancel();
 
@@ -135,12 +136,13 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       }),
     ).rejects.toThrow("capacity slot");
 
-    await expect(
-      createTestServicingEvent({
-        bookings: [],
-        name: "Empty Service",
-      }),
-    ).rejects.toThrow("capacity slot");
+    const unlinked = await createTestServicingEvent({
+      bookings: [],
+      date: "2099-07-03",
+      name: "Unlinked Service",
+    });
+    expect(unlinked.bookings).toEqual([]);
+    expect(unlinked.date).toBe("2099-07-03");
 
     const defaultQuantity = await createTestServicingEvent({
       bookings: [{ date: "2099-07-02", listingId: listing.id }],

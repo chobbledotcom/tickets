@@ -16,29 +16,38 @@ import {
   lineKeyFromBooking,
   lineStatementFor,
 } from "#db/attendees/atomic-update.ts";
-import { notNullGuardFailure } from "#db/query.ts";
+import { notNullGuardFailureAt } from "#db/query.ts";
 import {
   type BatchFact,
   batchTlaSchema,
   type LineFact,
   lineTlaSchema,
+  type ServiceFact,
+  serviceTlaSchema,
 } from "#scripts/verify-models/attendee-capacity-facts.ts";
 import {
   ATTENDEE_ID,
   bookingRow,
   existingKeyMap,
+  observedBatch,
   quantityOn,
   type Scenario,
   SLOT_IDS,
   type SlotName,
   seededClient,
-  storedAfter,
+  storedTotals,
 } from "#scripts/verify-models/attendee-capacity-seed.ts";
 import {
+  customerWithoutLines,
+  serviceEdits,
+} from "#scripts/verify-models/attendee-capacity-service.ts";
+import {
+  corruptOneFact,
   type ModelDataSource,
   tlaModule,
   tlaRecords,
 } from "#scripts/verify-models/data.ts";
+import { outcomeOf } from "#scripts/verify-models/subscriptions/environment.ts";
 
 /** The two representative slots' fixed caps: the checker constants. */
 const QuantityOne = 3;
@@ -111,61 +120,37 @@ const fitsFor = async (
   }
 };
 
-/** The slot's total quantity after the batch commits: the demand that is not
- *  this attendee's own, plus what this attendee then holds. Used for a
- *  refused batch, whose claim the model never stores. */
-const totalAfter = (scenario: Scenario, slot: SlotName): number =>
-  scenario.booked[slot] -
-  quantityOn(scenario.existing, slot) +
-  quantityOn(scenario.desired, slot);
-
-/** One scenario's batch fact: the real edit batch, run as one write-mode
- *  transaction, with a committed batch's stored totals and line count read
- *  back from the seeded slots. A guard on a refused write aborts the batch
- *  and rolls everything back, surfacing as a thrown error — that throw is
- *  the observed refusal, not a failure. An empty desired set is production's
- *  `no_lines` rejection, refused before any batch runs. */
+/** Read the same database on each side of the write, including a refusal. */
 const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
   const existingByKey = existingKeyMap(scenario);
-  const preserveOnly =
-    scenario.desired.length > 0 &&
-    scenario.desired.every((row) => isUnchangedLine(row, existingByKey));
-  const refused = {
-    commits: false,
-    lineCountAfter: scenario.desired.length,
-    slot1AfterTotal: totalAfter(scenario, "one"),
-    slot2AfterTotal: totalAfter(scenario, "two"),
-  };
-  if (scenario.desired.length === 0) {
-    return { batch: scenario.tag, preserveOnly, ...refused };
-  }
+  const preserveOnly = scenario.desired.every((row) =>
+    isUnchangedLine(row, existingByKey),
+  );
   const client = await seededClient(scenario);
   try {
-    await client.batch(
-      buildAttendeeEditBatch(
-        ATTENDEE_ID,
-        scenario.desired,
-        existingKeyMap(scenario),
-        { allowOverbook: false, removedLineAnswers: "refuse" },
-      ),
-      "write",
+    const before = await storedTotals(client);
+    const writes = buildAttendeeEditBatch(
+      ATTENDEE_ID,
+      scenario.desired,
+      existingByKey,
+      { allowOverbook: false, removedLineAnswers: "refuse" },
     );
-  } catch (error) {
+    const commits = await outcomeOf(async () => {
+      await client.batch(writes, "write");
+      return true;
+    }, [[notNullGuardFailureAt("listing_attendees.listing_id"), false]]);
+    const after = await storedTotals(client);
+    return observedBatch(
+      scenario.tag,
+      commits,
+      before,
+      after,
+      false,
+      preserveOnly,
+    );
+  } finally {
     client.close();
-    if (!notNullGuardFailure(error, "listing_attendees.listing_id"))
-      throw error;
-    return { batch: scenario.tag, preserveOnly, ...refused };
   }
-  const stored = await storedAfter(client);
-  client.close();
-  return {
-    batch: scenario.tag,
-    commits: true,
-    lineCountAfter: stored.lineCount,
-    preserveOnly,
-    slot1AfterTotal: stored.slot1Total,
-    slot2AfterTotal: stored.slot2Total,
-  };
 };
 
 /** One scenario's lines and batch fact. */
@@ -227,8 +212,8 @@ const editingHeld = (
  *  that edit both slots. */
 const bothSlotsHeld = [line("one", 1, true), line("two", 1, true)];
 
-/** One row per scenario. The generator test pins the fact each row must
- *  produce, and its comments name what each row covers. */
+const twoInserts = [line("two", 1, false), line("one", 2, false)];
+
 const SCENARIOS: readonly Scenario[] = [
   // A create: the attendee commits one new line on slot one.
   editingHeld("create", [], [line("one", 2, false)]),
@@ -260,12 +245,7 @@ const SCENARIOS: readonly Scenario[] = [
   ),
   // An earlier fitting insert on slot two, then a later refused insert on
   // slot one. The refusal must refuse the whole batch, earlier line included.
-  scenario(
-    "partial-basis",
-    { one: 2, two: 0 },
-    [],
-    [line("two", 1, false), line("one", 2, false)],
-  ),
+  scenario("partial-basis", { one: 2, two: 0 }, [], twoInserts),
   // A full edit: a preserve, an update, and a new insert all fit. The
   // preserve holds the slot-one row booked through the package, and the new
   // insert joins it on the plain path.
@@ -279,80 +259,120 @@ const SCENARIOS: readonly Scenario[] = [
   editingHeld("delete-line", bothSlotsHeld, [line("one", 1, true)]),
   // A zero-quantity line demands no places, so it lands on a full slot.
   scenario("zero-qty-insert", { one: 3, two: 0 }, [], [line("one", 0, false)]),
-  // An empty desired set: production rejects it, so the batch never commits.
-  editingHeld("empty-desired", [line("one", 1, true)], []),
 ];
 
-/** The clean proof facts: every scenario's lines, with each batch's commit
- *  decision observed from the real batch. */
-const proofFacts = async (): Promise<{
-  batches: BatchFact[];
-  lines: LineFact[];
-}> => {
+type ProofFacts = {
+  batches: readonly BatchFact[];
+  lines: readonly LineFact[];
+  services: readonly ServiceFact[];
+};
+
+/** A service edit calls the real caller with its date and revision guard.
+ * Customer and service edits share both slot limits. */
+const proofFacts = async (
+  fault?: "empty-customer" | "early-guard",
+): Promise<ProofFacts> => {
   const facts = await Promise.all(SCENARIOS.map(factsFor));
+  const empty = await customerWithoutLines(
+    editingHeld("empty-desired", [line("one", 1, true)], []),
+    fault === "empty-customer",
+  );
+  const edits = await serviceEdits(
+    editingHeld("release", bothSlotsHeld, []),
+    editingHeld("add", [], twoInserts),
+    fault === "early-guard",
+  );
   return {
-    batches: facts.map(({ batch }) => batch),
+    batches: [
+      empty,
+      ...facts.map(({ batch }) => batch),
+      ...edits.map(({ batch }) => batch),
+    ],
     lines: facts.flatMap(({ lines }) => lines),
+    services: edits.map(({ service }) => service),
   };
 };
 
-const moduleFor = (facts: {
-  batches: BatchFact[];
-  lines: LineFact[];
-}): string =>
+const moduleFor = (facts: ProofFacts): string =>
   tlaModule("AttendeeCapacityData", [
     `QuantityOne == ${QuantityOne}`,
     `QuantityTwo == ${QuantityTwo}`,
     tlaRecords("LineFacts", lineTlaSchema, facts.lines),
     tlaRecords("BatchFacts", batchTlaSchema, facts.batches),
+    tlaRecords("ServiceFacts", serviceTlaSchema, facts.services),
   ]);
 
-/** The clean proof data. The check must pass. */
-export const attendeeCapacityModelData: ModelDataSource = async () =>
-  moduleFor(await proofFacts());
+const dataFor =
+  (fault?: Parameters<typeof proofFacts>[0]): ModelDataSource =>
+  async () =>
+    moduleFor(await proofFacts(fault));
 
-/** The one batch with a refused insert that would overfill slot one. */
-const OVERFILL_TAG = "insert-refused";
-/** The one batch with an earlier line and a later refused line. */
-const PARTIAL_TAG = "partial-basis";
+export const attendeeCapacityModelData = dataFor();
 
-/** The negative control for an overfill: the capacity condition lets the
- *  refused insert land, so the batch commits past the slot's quantity. The
- *  checker must reject it. */
+const extraInsert =
+  (commits: boolean, slot: SlotName) => (batch: BatchFact) => ({
+    ...batch,
+    commits,
+    lineCountAfter: batch.lineCountBefore + 1,
+    ...(slot === "one"
+      ? { slot1AfterTotal: batch.slot1BeforeTotal + 3 }
+      : { slot2AfterTotal: batch.slot2BeforeTotal + 1 }),
+  });
+
+/** Model the insert that escaped its guard. Its quantity adds to the real
+ * pre-write total, not the total of a hypothetical successful edit. */
 export const overfillInsertData: ModelDataSource = async () => {
   const facts = await proofFacts();
-  const lines = facts.lines.map((fact) =>
-    fact.batch === OVERFILL_TAG && fact.kind === "insert"
-      ? { ...fact, fits: true }
-      : fact,
+  const tag = "insert-refused";
+  const lines = corruptOneFact(
+    facts.lines,
+    (fact) => fact.batch === tag && fact.kind === "insert",
+    "Missing refused insert.",
+    (fact) => ({ ...fact, fits: true }),
   );
-  const batches = facts.batches.map((batch) =>
-    batch.batch === OVERFILL_TAG ? { ...batch, commits: true } : batch,
-  );
-  return moduleFor({ batches, lines });
+  const batches = changeBatch(facts, tag, extraInsert(true, "one"));
+  return moduleFor({ ...facts, batches, lines });
 };
 
-/** The negative control for a partial commit: the batch claims the commit a
- *  lost guard would leave. The refused insert is the batch's last line, so
- *  only the earlier fitting line lands: the totals and line count shrink to
- *  the survivor, and every slot stays inside its cap. NoPartialCommit alone
- *  must reject it. */
-export const partialCommitData: ModelDataSource = async () => {
+const changeBatch = (
+  facts: ProofFacts,
+  tag: string,
+  change: (batch: BatchFact) => BatchFact,
+) =>
+  corruptOneFact(
+    facts.batches,
+    (fact) => fact.batch === tag,
+    `Missing batch ${tag}.`,
+    change,
+  );
+
+/** Only the first insert survives. One control reports success and the other
+ * reports a refusal, so the checker must check both sides of the boundary. */
+const partialData =
+  (tag: string, commits: boolean): ModelDataSource =>
+  async () => {
+    const facts = await proofFacts();
+    const batches = changeBatch(facts, tag, extraInsert(commits, "two"));
+    return moduleFor({ ...facts, batches });
+  };
+
+export const partialCommitData = partialData("partial-basis", true);
+export const lostRollbackData = partialData("capacity", false);
+
+/** Give the service exception to the customer caller. */
+export const emptyCustomerData = dataFor("empty-customer");
+
+/** Run the real check, but let another save intervene before the writes. */
+export const earlyGuardData = dataFor("early-guard");
+
+/** Lose just the service date after a successful release. */
+export const lostServiceDateData: ModelDataSource = async () => {
   const facts = await proofFacts();
-  const batches = facts.batches.map((batch) => {
-    if (batch.batch !== PARTIAL_TAG) return batch;
-    const lines = facts.lines.filter((fact) => fact.batch === batch.batch);
-    const refusedOn = (listing: LineFact["listing"]) =>
-      lines
-        .filter((fact) => !fact.fits && fact.listing === listing)
-        .reduce((total, fact) => total + fact.quantity, 0);
-    return {
-      ...batch,
-      commits: true,
-      lineCountAfter: lines.filter((fact) => fact.fits).length,
-      slot1AfterTotal: batch.slot1AfterTotal - refusedOn("one"),
-      slot2AfterTotal: batch.slot2AfterTotal - refusedOn("two"),
-    };
-  });
-  return moduleFor({ batches, lines: facts.lines });
+  const services = corruptOneFact(
+    facts.services,
+    (fact) => fact.batch === "release",
+    "Missing service release.",
+    (fact) => ({ ...fact, afterDate: fact.beforeDate }),
+  );
+  return moduleFor({ ...facts, services });
 };

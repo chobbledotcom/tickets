@@ -62,8 +62,11 @@ export const createServicingEvent = (
 export const updateServicingEvent = (
   id: number,
   input: servicingDb.ServicingEventInput,
+  expectedRevision?: string,
 ): Promise<servicingDb.ServicingEvent> =>
-  withTestSession(() => servicingDb.updateServicingEvent(id, input));
+  withTestSession(() =>
+    servicingDb.updateServicingEvent(id, input, expectedRevision),
+  );
 
 export const getServicingEvent = (
   id: number,

@@ -224,7 +224,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     statusId: 3, // smuggled — must be ignored
   } as const;
 
-  it("the saved shape carries only name and bookings — no customer fields", () => {
+  it("the saved shape carries only name, date, and bookings — no customer fields", () => {
     // The exact keys of the saved input: a mutant that forwards a smuggled
     // statusId / remainingBalance / balanceNotice adds a key and fails here.
     // (`?? null` on a missing key would hide that leak.)
@@ -232,7 +232,8 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
       string,
       unknown
     >;
-    expect(Object.keys(out).sort()).toEqual(["bookings", "name"]);
+    expect(Object.keys(out).sort()).toEqual(["bookings", "date", "name"]);
+    expect(out.date).toBe("2026-06-24");
     expect(out).not.toHaveProperty("statusId");
     expect(out).not.toHaveProperty("remainingBalance");
     expect(out).not.toHaveProperty("balanceNotice");

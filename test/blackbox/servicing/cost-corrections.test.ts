@@ -2,7 +2,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import type { Page } from "#test/blackbox/driver.ts";
-import { addBooking, addListing, openShop } from "#test/blackbox/seed.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
+import {
+  addBooking,
+  addListing,
+  loggedInWithFeatures,
+  openShop,
+} from "#test/blackbox/seed.ts";
 import { followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -17,23 +23,12 @@ import {
   submitFormByButton,
 } from "./cost-forms.ts";
 
-const insuredJob = async (name: string, startDate: string) => {
-  const { app, api } = await openShop();
-  const room = await addListing(api, {
-    listing_type: "daily",
-    max_attendees: 5,
-    name: "Garage",
-  });
-  const event = await createServiceEvent(app, {
-    name,
-    startDate,
-    [`quantity${room.id}`]: "1",
-  });
-  return { app, ...event };
-};
-
 const insurance = async () => {
-  const { app, id } = await insuredJob("Fleet insurance", "2026-07-01");
+  const app = await loggedInWithFeatures();
+  const { id } = await createServiceEvent(app, {
+    name: "Fleet insurance",
+    startDate: "2026-07-01",
+  });
   const page = await recordCost(app, id, {
     amount: "25.00",
     targetListingId: "business_cost",
@@ -88,11 +83,7 @@ describeWithEnv("service cost corrections", { db: true }, () => {
   for (const destination of ["listing", "Other business cost"]) {
     it(`keeps corrections and reversals in the original period for ${destination}`, async () => {
       const { app, api } = await openShop();
-      const listing = await addListing(api, {
-        listing_type: "daily",
-        max_attendees: 5,
-        name: "Hall",
-      });
+      const listing = await addListing(api, { max_attendees: 5, name: "Hall" });
       const { id } = await createServiceEvent(app, {
         name: "Annual inspection",
         [`quantity${listing.id}`]: "1",
@@ -128,6 +119,45 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     });
   }
 
+  it("keeps the daily date for lists, dashboard, and cost dating on a mixed standard and daily event", async () => {
+    const { app, api } = await openShop();
+    const standard = await addListing(api, {
+      max_attendees: 5,
+      name: "Sound System",
+    });
+    const daily = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 5,
+      name: "Main Tent",
+    });
+    const { id } = await createServiceEvent(app, {
+      name: "Festival prep",
+      [`quantity${standard.id}`]: "1",
+      [`quantity${daily.id}`]: "1",
+      startDate: "2099-07-01",
+    });
+    const expectedDate = formatDateLabel("2099-07-01");
+    expect(await listRows(app, SERVICING_PATH)).toContainEqual([
+      "Festival prep",
+      expectedDate,
+      "Sound System, Main Tent",
+      "2",
+    ]);
+    const dashboard = (await app.get("/admin/")).html;
+    expectIncludesAll(dashboard, ["Festival prep", expectedDate]);
+
+    const afterCost = await recordCost(app, id, {
+      amount: "30.00",
+      memo: "Rigging",
+      targetListingId: "business_cost",
+    });
+    expect(afterCost.html).toContain(expectedDate);
+    const ledgerOnDate = await app.get(
+      `${LEDGER_PATH}?scope=business_cost&from=2099-07-01&to=2099-07-01`,
+    );
+    expectIncludesAll(ledgerOnDate.html, ["Festival prep", "−£30"]);
+  });
+
   it("rejects a cost note containing a NUL byte without corrupting earlier costs", async () => {
     const { app, id, page } = await insurance();
     const costId = costEditAction(page, id).split("/").at(-1);
@@ -161,13 +191,16 @@ describeWithEnv("service cost corrections", { db: true }, () => {
   });
 
   it("reports the saved day and net amount on a retry after a date change, correction and reversal", async () => {
-    const { app, id, page } = await insuredJob("Van", "2099-07-01");
+    const app = await loggedInWithFeatures();
+    const { id, page } = await createServiceEvent(app, {
+      name: "Van",
+      startDate: "2099-07-01",
+    });
     const submit = async () =>
       followed(
         app,
         await submitFormByButton(app, page, "Record service event cost", {
           amount: "40",
-          targetListingId: "business_cost",
         }),
       );
     const original = await submit();
@@ -201,11 +234,9 @@ describeWithEnv("service cost corrections", { db: true }, () => {
   it("accepts an idempotent cost retry after unlinking the listing while refusing new costs for it", async () => {
     const { app, api } = await openShop();
     const listing = await addListing(api, { max_attendees: 5, name: "Stage" });
-    const other = await addListing(api, { max_attendees: 5, name: "Foyer" });
     const { id } = await createServiceEvent(app, {
       name: "Stage check",
       [`quantity${listing.id}`]: "1",
-      [`quantity${other.id}`]: "1",
     });
     const path = `${SERVICING_PATH}/${id}`;
     const originalPage = await app.get(path);

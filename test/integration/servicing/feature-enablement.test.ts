@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -14,6 +14,13 @@ import {
   storedFeatureEnabled,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
+
+const expectFeatureFailure = async (post: () => Promise<unknown>) => {
+  await enableFeature("servicing");
+  await expect(withFeatureWriteFailure(post)).rejects.toThrow(
+    "feature enable failed",
+  );
+};
 
 describeWithEnv("servicing feature enablement", { db: true }, () => {
   it("creating a servicing event enables the feature", async () => {
@@ -36,37 +43,26 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
 
   it("a feature write failure does not create a servicing event", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Room" });
-    await enableFeature("servicing");
-    await withFeatureWriteFailure(async () => {
-      const { response } = await adminFormPost("/admin/servicing/new", {
+    await expectFeatureFailure(() =>
+      adminFormPost("/admin/servicing/new", {
         [`quantity${listing.id}`]: "1",
         name: "Boiler service",
-      });
-      expectRedirectWithFlash(
-        "/admin/servicing/new",
-        expect.stringContaining("feature enable failed"),
-        false,
-      )(response);
-      response.body?.cancel();
-    });
+      }),
+    );
     expect(await servicingRowsForListing(listing.id)).toEqual([]);
   });
 
   it("a feature write failure does not update a servicing event", async () => {
-    const { id, listing } = await createServicingHold({ name: "Before" });
-    await enableFeature("servicing");
-    await withFeatureWriteFailure(async () => {
-      const { response } = await adminFormPost(`/admin/servicing/${id}`, {
+    const { event, id, listing } = await createServicingHold({
+      name: "Before",
+    });
+    await expectFeatureFailure(() =>
+      adminFormPost(`/admin/servicing/${id}`, {
         [`quantity${listing.id}`]: "2",
         name: "After",
-      });
-      expectRedirectWithFlash(
-        `/admin/servicing/${id}`,
-        expect.stringContaining("feature enable failed"),
-        false,
-      )(response);
-      response.body?.cancel();
-    });
+        servicingRevision: servicingStateRevision(event),
+      }),
+    );
     const unchanged = await getServicingEvent(id);
     expect(unchanged?.name).toBe("Before");
     expect(unchanged?.bookings[0]?.quantity).toBe(1);
@@ -74,19 +70,9 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
 
   it("a feature write failure does not duplicate a servicing event", async () => {
     const { id, listing } = await createServicingHold();
-    await enableFeature("servicing");
-    await withFeatureWriteFailure(async () => {
-      const { response } = await adminFormPost(
-        `/admin/servicing/${id}/duplicate`,
-        {},
-      );
-      expectRedirectWithFlash(
-        `/admin/servicing/${id}`,
-        expect.stringContaining("feature enable failed"),
-        false,
-      )(response);
-      response.body?.cancel();
-    });
+    await expectFeatureFailure(() =>
+      adminFormPost(`/admin/servicing/${id}/duplicate`),
+    );
     expect(await servicingRowsForListing(listing.id)).toHaveLength(1);
   });
 });
