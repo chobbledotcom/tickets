@@ -2,7 +2,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { askInTurn, askOverlay } from "#src/ui/client/confirm-dialog.ts";
-import { requiredById } from "#src/ui/client/dom.ts";
+import { createElement, requiredById, setValue } from "#src/ui/client/dom.ts";
 
 /** The quantity ask a door gets when a scan covers a line that owes more
  * than one ticket: a select overlay above the page. Returns the chosen
@@ -19,14 +19,14 @@ export const showQuantitySelect = (
     select.replaceChildren(
       ...Array.from({ length: max }, (_, index) => {
         const count = index + 1;
-        const option = document.createElement("option");
-        option.value = String(count);
-        option.textContent = formatOption(count);
-        return option;
+        return createElement("option", {
+          textContent: formatOption(count),
+          value: String(count),
+        });
       }),
     );
     // The whole party is the common case, so it starts selected.
-    select.value = String(max);
+    setValue(select, String(max));
     const answer = askOverlay<number | null>(
       "quantity",
       prompt,

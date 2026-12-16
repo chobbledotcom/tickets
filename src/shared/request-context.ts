@@ -145,6 +145,7 @@ export const storeSlot = <K extends SlotField>(
   // so the field's own type is restored here.
   read: (store) => store[field] as NonNullable<RequestStore[K]> | undefined,
   write: (store, state) => {
+    // single-assignment-ignore: Writes lazily initialized slot on request store.
     store[field] = state;
   },
 });
@@ -229,6 +230,7 @@ export const getRequestEffectiveDomain = (): string | undefined => {
  *  renderers to pick up. */
 export const setRequestEffectiveDomain = (domain: string): void => {
   const store = currentRequestStore();
+  // single-assignment-ignore: Writes resolved domain onto request store.
   if (store) store.effectiveDomain = domain;
 };
 
@@ -245,6 +247,7 @@ export const getPageImageUrls = (): ReadonlyMap<number, string> =>
  * A no-op outside a request, so a direct render cannot set the ambient mode. */
 export const detectIframeMode = (url: URL): void => {
   const store = currentRequestStore();
+  // single-assignment-ignore: Writes iframe mode onto request store.
   if (store) store.iframe = url.searchParams.get("iframe") === "true";
 };
 

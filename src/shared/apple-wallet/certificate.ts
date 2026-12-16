@@ -9,7 +9,7 @@ import {
 import { readPem } from "#crypto/pem.ts";
 import { isValidRsaPublicKey } from "#crypto/rsa-private-key.ts";
 import { sameOrder } from "#fp";
-import { succeeds } from "#shared/validation/succeeds.ts";
+import { succeeds, tryOrNull } from "#shared/validation/succeeds.ts";
 
 const RSA_ENCRYPTION_OID = encodeOid("1.2.840.113549.1.1.1");
 
@@ -106,11 +106,8 @@ export const readAppleCertificate = (pem: string): AppleCertificate => {
 export const isValidAppleCertificate = async (
   pem: string,
 ): Promise<boolean> => {
-  let certificate: AppleCertificate;
-  try {
-    certificate = readAppleCertificate(pem);
-  } catch {
-    return false;
-  }
-  return isValidRsaPublicKey(certificate.publicKey);
+  const certificate = tryOrNull(() => readAppleCertificate(pem));
+  return certificate === null
+    ? false
+    : await isValidRsaPublicKey(certificate.publicKey);
 };

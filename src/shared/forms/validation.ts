@@ -21,6 +21,7 @@ import {
 } from "#shared/forms/submitted-value.ts";
 import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
+import { collectItems, stateCell } from "#shared/fp-cells.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
@@ -165,13 +166,22 @@ export const validateForm = <T = FieldValues>(
   );
   if (capError !== null) return { error: capError, valid: false };
 
-  const values: Record<string, ValidatedFieldValue> = {};
-  for (const field of visible) {
-    const result = validateSingleField(form, field);
-    if (!result.valid) return result;
-    values[field.name] = result.value;
-  }
-  return { valid: true, values: values as T };
+  const failure = stateCell<{ valid: false; error: string } | null>(null);
+  const entries = collectItems<readonly [string, ValidatedFieldValue]>(
+    (emit) => {
+      for (const field of visible) {
+        const result = validateSingleField(form, field);
+        if (!result.valid) {
+          failure.write(result);
+          return;
+        }
+        emit([field.name, result.value]);
+      }
+    },
+  );
+  return (
+    failure.get() ?? { valid: true, values: Object.fromEntries(entries) as T }
+  );
 };
 
 /** The form's parsed values, after its schema and any cross-field rule, or the

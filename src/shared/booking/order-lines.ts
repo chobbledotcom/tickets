@@ -4,7 +4,7 @@ import {
   type BookingTree,
   nodeFixedQuantity,
 } from "#booking/tree.ts";
-import { requiredMapValue, sumByKey } from "#fp";
+import { requiredMapValue, sumByKey, uniqueBy } from "#fp";
 import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
 import type { PurchaseContext } from "#shared/purchase-unit.ts";
 
@@ -32,19 +32,18 @@ export const nodeQuantitiesFor = (
   tree: BookingTree,
   standaloneQuantities: ReadonlyMap<number, number>,
   packageCounts: ReadonlyMap<number, number>,
-): Map<string, number> => {
-  const byNodeKey = new Map<string, number>();
-  for (const node of tree.nodes) {
-    const packageGroupId = nodePackageGroupId(node);
-    byNodeKey.set(
-      node.nodeKey,
-      packageGroupId === undefined
-        ? (standaloneQuantities.get(node.listingId) ?? 0)
-        : nodeFixedQuantity(node) * (packageCounts.get(packageGroupId) ?? 0),
-    );
-  }
-  return byNodeKey;
-};
+): Map<string, number> =>
+  new Map(
+    tree.nodes.map((node) => {
+      const packageGroupId = nodePackageGroupId(node);
+      return [
+        node.nodeKey,
+        packageGroupId === undefined
+          ? (standaloneQuantities.get(node.listingId) ?? 0)
+          : nodeFixedQuantity(node) * (packageCounts.get(packageGroupId) ?? 0),
+      ];
+    }),
+  );
 
 const quantitiesByListingId = sumByKey(
   (line: { listingId: number; quantity: number }) => line.listingId,
@@ -70,15 +69,12 @@ export const aggregateNodeQuantities = (
 
 /** One child node per child listing id. Child facets come from the listing
  * alone, so the first node for an id stands for them all. */
-const childNodesByListingId = (tree: BookingTree): Map<number, BookingNode> => {
-  const byId = new Map<number, BookingNode>();
-  for (const node of tree.nodes) {
-    for (const child of node.children) {
-      if (!byId.has(child.listingId)) byId.set(child.listingId, child);
-    }
-  }
-  return byId;
-};
+const childNodesByListingId = (tree: BookingTree): Map<number, BookingNode> =>
+  new Map(
+    uniqueBy((child: BookingNode) => child.listingId)(
+      tree.nodes.flatMap((node) => [...node.children]),
+    ).map((child) => [child.listingId, child]),
+  );
 
 /** Build the order's checkout lines. `nodeQuantities` holds each top-level
  *  node's booked quantity by nodeKey. `foldedQuantities` holds the per-listing

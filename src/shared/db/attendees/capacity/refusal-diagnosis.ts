@@ -20,7 +20,14 @@ import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { requiredMapValue, unique } from "#fp";
+import {
+  groupToMap,
+  iterateUntilAsync,
+  requiredMapValue,
+  sortedNumbers,
+  unique,
+} from "#fp";
+import { unfold } from "#shared/fp-cells.ts";
 import { MAX_FORM_LINES } from "#shared/limits.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ListingCapacityRow } from "./types.ts";
@@ -88,18 +95,17 @@ const batchProbePrefixes = (
   orderLength: number,
 ): number[] => {
   const step = Math.ceil((shortestUnfit - longestFit) / PROBE_STRIDE);
-  const sampled: number[] = [];
-  for (let prefix = longestFit + step; prefix < shortestUnfit; prefix += step) {
-    sampled.push(prefix);
-  }
+  const sampled = unfold(longestFit + step, (prefix) =>
+    prefix < shortestUnfit ? { next: prefix + step, value: prefix } : null,
+  );
   // Ascending, so the bracket walk below finds the first unfit prefix in
   // numeric order rather than insertion order.
-  return unique([
+  return sortedNumbers([
     ...sampled,
     ...(longestFit > 0 ? [longestFit] : []),
     shortestUnfit,
     orderLength,
-  ]).sort((left, right) => left - right);
+  ]);
 };
 
 /** The two facts SELECTs one batch re-reads: the order's listing rows and
@@ -122,19 +128,22 @@ const readFacts = (
   listingResult: ResultSet,
   memberResult: ResultSet,
 ): { facts: Map<number, LineListingFacts>; vanished: boolean } => {
+  const groupsByListing = groupToMap(
+    (row: { groupId: number; listingId: number }) => row.listingId,
+    (row) => row.groupId,
+  )(resultRows<{ groupId: number; listingId: number }>(memberResult));
   const facts = new Map<number, LineListingFacts>(
     resultRows<Pick<ListingCapacityRow, "id" | "listingType">>(
       listingResult,
-    ).map((row) => [row.id, { groupIds: [], listingType: row.listingType }]),
+    ).map((row) => [
+      row.id,
+      {
+        groupIds: groupsByListing.get(row.id) ?? [],
+        listingType: row.listingType,
+      },
+    ]),
   );
   const vanished = listingIds.some((id) => !facts.has(id));
-  for (const row of resultRows<{ groupId: number; listingId: number }>(
-    memberResult,
-  )) {
-    const listing = facts.get(row.listingId);
-    if (listing === undefined) continue;
-    listing.groupIds.push(row.groupId);
-  }
   return { facts, vanished };
 };
 
@@ -152,7 +161,7 @@ const listingFactsChanged = (
   listingIds.some((id) => {
     const groupsThatMattered = (facts: LineListingFacts): string =>
       facts.listingType +
-      JSON.stringify([...facts.groupIds].sort((left, right) => left - right));
+      JSON.stringify(facts.groupIds.toSorted((left, right) => left - right));
     return (
       groupsThatMattered(requiredMapValue(withDemand, id)) !==
       groupsThatMattered(requiredMapValue(atSnapshot, id))
@@ -225,53 +234,77 @@ const askWhetherPrefixesFit = async (
  * bound fails and resets the bracket to the start. A line is named only when
  * one batch proves an adjacent prefix pair — fitting below, unfit above. Null
  * means nothing is proven at a snapshot, and no line is named. */
-const firstUnfitLineIndex = async (
+const firstUnfitLineIndex = (
   lines: LineBooking[],
   initialFacts: Map<number, LineListingFacts>,
   listingIds: readonly number[],
-): Promise<number | null> => {
-  // single-assignment-ignore: a moved batch replaces the facts that later batches read
-  let factsById = initialFacts;
-  let longestFit = 0;
-  let shortestUnfit = lines.length;
-  for (let batch = 0; batch < MAX_PROBE_BATCHES; batch++) {
-    const probes = batchProbePrefixes(longestFit, shortestUnfit, lines.length);
-    const asked = await askWhetherPrefixesFit(
-      lines,
-      factsById,
-      probes,
-      listingIds,
-    );
-    // An order listing vanished: the refusal cause cannot be proven on a
-    // listing that no longer exists, so no line is named.
-    if (asked.vanished) return null;
-    if (asked.fits === null) {
-      // The facts moved under this batch — a membership or type change.
-      // The batch proves nothing. The next one re-metres on the fresh facts.
-      factsById = asked.factsById;
-      continue;
-    }
-    const fits = asked.fits;
-    // The whole order fitting again at this snapshot means the room was
-    // freed again and no line is named.
-    if (fits.get(lines.length)) return null;
-    // When above zero, the smallest probe is the carried fitting bound. A
-    // booking that outran it makes it the first unfit prefix. The bracket then
-    // falls back to (0, bound] so the next batch re-metres from the start.
-    const firstUnfit = requireValue(
-      probes.find((prefix) => !fits.get(prefix)),
-      "Unfit order probe batch had no unfit prefix",
-    );
-    const fittingBefore = probes[probes.indexOf(firstUnfit) - 1] ?? 0;
-    if (firstUnfit - fittingBefore <= 1) return firstUnfit - 1;
-    longestFit = fittingBefore;
-    shortestUnfit = firstUnfit;
-  }
-  // The budget ran out with no adjacent probed pair. The room kept changing
-  // between snapshots, so no line is proven the culprit. An unproven guess can
-  // name a line that fits right now.
-  return null;
-};
+): Promise<number | null> =>
+  iterateUntilAsync(
+    {
+      batch: 0,
+      factsById: initialFacts,
+      longestFit: 0,
+      shortestUnfit: lines.length,
+    },
+    async ({ batch, factsById, longestFit, shortestUnfit }) => {
+      // The budget ran out with no adjacent probed pair. The room kept changing
+      // between snapshots, so no line is proven the culprit. An unproven guess
+      // can name a line that fits right now.
+      if (batch >= MAX_PROBE_BATCHES) return { done: true, value: null };
+      const probes = batchProbePrefixes(
+        longestFit,
+        shortestUnfit,
+        lines.length,
+      );
+      const asked = await askWhetherPrefixesFit(
+        lines,
+        factsById,
+        probes,
+        listingIds,
+      );
+      // An order listing vanished: the refusal cause cannot be proven on a
+      // listing that no longer exists, so no line is named.
+      if (asked.vanished) return { done: true, value: null };
+      if (asked.fits === null) {
+        // The facts moved under this batch — a membership or type change.
+        // The batch proves nothing. The next one re-metres on the fresh facts.
+        return {
+          done: false,
+          next: {
+            batch: batch + 1,
+            factsById: asked.factsById,
+            longestFit,
+            shortestUnfit,
+          },
+        };
+      }
+      const fits = asked.fits;
+      // The whole order fitting again at this snapshot means the room was
+      // freed again and no line is named.
+      if (fits.get(lines.length)) return { done: true, value: null };
+      // When above zero, the smallest probe is the carried fitting bound. A
+      // booking that outran it makes it the first unfit prefix. The bracket
+      // then falls back to (0, bound] so the next batch re-metres from the
+      // start.
+      const firstUnfit = requireValue(
+        probes.find((prefix) => !fits.get(prefix)),
+        "Unfit order probe batch had no unfit prefix",
+      );
+      const fittingBefore = probes[probes.indexOf(firstUnfit) - 1] ?? 0;
+      if (firstUnfit - fittingBefore <= 1) {
+        return { done: true, value: firstUnfit - 1 };
+      }
+      return {
+        done: false,
+        next: {
+          batch: batch + 1,
+          factsById,
+          longestFit: fittingBefore,
+          shortestUnfit: firstUnfit,
+        },
+      };
+    },
+  );
 
 /** The listing whose line first tipped a guarded write over capacity — the
  * statement the write aborted on, named by prefix searches over the refused

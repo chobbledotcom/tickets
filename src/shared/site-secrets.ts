@@ -12,6 +12,7 @@
  */
 
 import type { BuiltSite } from "#db/built-sites/types.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   collectHostSecrets,
@@ -31,15 +32,16 @@ import { tryStep } from "#shared/try-step.ts";
  * DB_ENCRYPTION_KEY (see module docs) and the renewal secrets
  * (READ_ONLY_FROM / RENEWAL_URL), which the renewal panel manages separately.
  */
-export const expectedSiteSecrets = (site: BuiltSite): [string, string][] => {
-  const base: [string, string][] = [];
-  if (site.dbUrl) base.push(["DB_URL", site.dbUrl]);
-  if (site.dbToken) base.push(["DB_TOKEN", site.dbToken]);
-  if (site.hostingProvider !== "deno" && site.hostingId) {
-    base.push(["BUNNY_SCRIPT_ID", site.hostingId]);
-  }
-  return [...base, ...collectHostSecrets(site.hostingProvider)];
-};
+export const expectedSiteSecrets = (site: BuiltSite): [string, string][] => [
+  ...compact<[string, string]>([
+    site.dbUrl ? ["DB_URL", site.dbUrl] : null,
+    site.dbToken ? ["DB_TOKEN", site.dbToken] : null,
+    site.hostingProvider !== "deno" && site.hostingId
+      ? ["BUNNY_SCRIPT_ID", site.hostingId]
+      : null,
+  ]),
+  ...collectHostSecrets(site.hostingProvider),
+];
 
 /** Pick the host-level infrastructure credential names out of a name list, so
  * the backfill UI can flag that copying them grants the child host-level access.

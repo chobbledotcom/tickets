@@ -64,7 +64,6 @@ const showLockedTarget = (
   label: string,
   banner: string,
 ): void => {
-  // single-assignment-ignore: display locked target location label
   targetEl.textContent = label;
   clearBtn.classList.remove("hidden");
   ctx.state.cameraLoop?.resetLastCode();
@@ -133,7 +132,6 @@ const handlePutawayScan = locationFirstMode({
         locationPath: target.path,
       },
       (moved) => {
-        // single-assignment-ignore: refresh locked bin capacity meter
         ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
       },
     );

@@ -1,5 +1,6 @@
 // effects: pure
-import { requiredMapValue } from "#fp";
+import { iterateUntil, partition, requiredMapValue, sumOf } from "#fp";
+import { mapWithState, unfold } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 /** The exact combined capacity of one parent's required children.
  *
@@ -46,16 +47,13 @@ const residualByPool = (
   remainingOf: (groupId: number) => number,
   parentGroupIds: ReadonlySet<number>,
   t: number,
-): Map<number, number> => {
-  const residual = new Map<number, number>();
-  for (const groupId of pools) {
-    residual.set(
+): Map<number, number> =>
+  new Map(
+    pools.map((groupId) => [
       groupId,
       remainingOf(groupId) - (parentGroupIds.has(groupId) ? t : 0),
-    );
-  }
-  return residual;
-};
+    ]),
+  );
 
 /** Read an in-bounds entry from a flow or search array. */
 const valueAt = <T>(items: readonly T[], index: number): T =>
@@ -76,6 +74,7 @@ const adjustEdge = (
   delta: number,
 ): void => {
   const row = valueAt(capacity, from);
+  // single-assignment-ignore: Updates residual edge capacity in place.
   row[to] = valueAt(row, to) + delta;
 };
 
@@ -94,35 +93,38 @@ const childFlowBound = (
 ): number => {
   // Node ids: 0 the source, then the children, then the pools, then the
   // sink. Edge capacity holds what one unit can still cross.
-  const poolNode = new Map<number, number>();
-  for (const [index, groupId] of poolIds.entries()) {
-    poolNode.set(groupId, children.length + 1 + index);
-  }
+  const poolNode = new Map(
+    poolIds.map((groupId, index) => [groupId, children.length + 1 + index]),
+  );
   const sink = children.length + 1 + poolIds.length;
   const capacity: number[][] = Array.from({ length: sink + 1 }, () =>
     Array.from({ length: sink + 1 }, () => 0),
   );
   const sourceRow = valueAt(capacity, 0);
   for (const [index, child] of children.entries()) {
+    // single-assignment-ignore: Sets initial source-to-child residual edge capacity.
     sourceRow[index + 1] = child.ownMax;
     const childRow = valueAt(capacity, index + 1);
     for (const groupId of child.pools) {
+      // single-assignment-ignore: Sets initial child-to-pool residual edge capacity.
       childRow[requiredMapValue(poolNode, groupId)] = need;
     }
   }
   for (const groupId of poolIds) {
+    // single-assignment-ignore: Sets initial pool-to-sink residual edge capacity.
     valueAt(capacity, requiredMapValue(poolNode, groupId))[sink] =
       requiredMapValue(residual, groupId);
   }
-  let flow = 0;
   // Edmonds-Karp: augment along breadth-first paths until the sink is cut
   // off. The graph has a handful of nodes, so the bound never bites.
-  for (;;) {
+  return iterateUntil(0, (flow) => {
     const where = breadthFirstPath(capacity, sink);
-    if (where[sink] === -1) return flow;
-    flow += augmentAlongPath(capacity, where, sink);
-    if (flow >= need) return flow;
-  }
+    if (where[sink] === -1) return { done: true, value: flow };
+    const nextFlow = flow + augmentAlongPath(capacity, where, sink);
+    return nextFlow >= need
+      ? { done: true, value: nextFlow }
+      : { done: false, next: nextFlow };
+  });
 };
 
 /** The parents of a breadth-first path from the source to each reachable
@@ -132,13 +134,18 @@ const breadthFirstPath = (
   sink: number,
 ): number[] => {
   const where: number[] = Array.from({ length: sink + 1 }, () => -1);
+  // single-assignment-ignore: Marks BFS source node as visited.
   where[0] = 0;
   const queue: number[] = [0];
+  // single-assignment-ignore: Advances BFS queue head index in place.
   for (let head = 0; head < queue.length && where[sink] === -1; head++) {
     const from = valueAt(queue, head);
+    // single-assignment-ignore: Scans candidate BFS neighbor node indices.
     for (let to = 1; to <= sink; to++) {
       if (where[to] !== -1 || edgeCapacity(capacity, from, to) <= 0) continue;
+      // single-assignment-ignore: Records BFS parent pointer for node.
       where[to] = from;
+      // single-assignment-ignore: Enqueues newly discovered BFS graph node.
       queue.push(to);
     }
   }
@@ -155,14 +162,14 @@ const augmentAlongPath = (
 ): number => {
   // Walk the path once, collecting its edges, then carry the bottleneck
   // across each of them.
-  const edges: [number, number][] = [];
-  for (let node = sink; node !== 0; node = valueAt(where, node)) {
-    edges.push([valueAt(where, node), node]);
-  }
-  let bottleneck = Number.POSITIVE_INFINITY;
-  for (const [from, node] of edges) {
-    bottleneck = Math.min(bottleneck, edgeCapacity(capacity, from, node));
-  }
+  const edges = unfold<number, [number, number]>(sink, (node) => {
+    if (node === 0) return null;
+    const from = valueAt(where, node);
+    return { next: from, value: [from, node] };
+  });
+  const bottleneck = Math.min(
+    ...edges.map(([from, node]) => edgeCapacity(capacity, from, node)),
+  );
   for (const [from, node] of edges) {
     adjustEdge(capacity, from, node, -bottleneck);
     adjustEdge(capacity, node, from, bottleneck);
@@ -176,13 +183,12 @@ const roomForChild = (
   child: CappedChild,
   left: number,
   remaining: ReadonlyMap<number, number>,
-): number => {
-  let room = Math.min(child.ownMax, left);
-  for (const groupId of child.pools) {
-    room = Math.min(room, requiredMapValue(remaining, groupId));
-  }
-  return room;
-};
+): number =>
+  Math.min(
+    child.ownMax,
+    left,
+    ...child.pools.map((groupId) => requiredMapValue(remaining, groupId)),
+  );
 
 /** Whether the children from `index` on can place `left` more lines. The
  *  children walk largest-ceiling first, and the running per-pool spend sits
@@ -216,13 +222,24 @@ const placeFrom = (
   const key = `${index}:${left}:${[...remaining.values()].join(",")}`;
   const seen = memo.get(key);
   if (seen !== undefined) return seen;
-  let fits = false;
-  for (let units = room; units >= floor && !fits; units--) {
+  const fits = iterateUntil(room, (units) => {
+    if (units < floor) return { done: true, value: false };
     spendAcrossPools(remaining, child.pools, -units);
     // recursion-ignore: memoized backtracking bounded by capped children
-    fits = placeFrom(order, suffix, index + 1, left - units, remaining, memo);
+    const placed = placeFrom(
+      order,
+      suffix,
+      index + 1,
+      left - units,
+      remaining,
+      memo,
+    );
     spendAcrossPools(remaining, child.pools, units);
-  }
+    return placed
+      ? { done: true, value: true }
+      : { done: false, next: units - 1 };
+  });
+  // single-assignment-ignore: Caches backtracking DP state for memoization.
   memo.set(key, fits);
   return fits;
 };
@@ -235,6 +252,7 @@ const spendAcrossPool = (
   groupId: number,
   units: number,
 ): void => {
+  // single-assignment-ignore: Updates backtracking pool level in place.
   remaining.set(groupId, requiredMapValue(remaining, groupId) + units);
 };
 
@@ -268,11 +286,12 @@ const childLinesFit = (
   if (childFlowBound(children, poolIdsFor(children), residual, need) < need) {
     return false;
   }
-  const order = [...children].sort((a, b) => b.ownMax - a.ownMax);
-  const suffix = new Array<number>(order.length + 1).fill(0);
-  for (let index = order.length - 1; index >= 0; index--) {
-    suffix[index] = valueAt(suffix, index + 1) + valueAt(order, index).ownMax;
-  }
+  const order = children.toSorted((a, b) => b.ownMax - a.ownMax);
+  const running = mapWithState(order.toReversed(), 0, (total, child) => {
+    const nextTotal = total + child.ownMax;
+    return [nextTotal, nextTotal] as const;
+  });
+  const suffix = [...running.toReversed(), 0];
   // One memo per check: the residual is this check's alone.
   return placeFrom(order, suffix, 0, need, new Map(residual), new Map());
 };
@@ -317,22 +336,19 @@ export const combinedChildCapacityForParent = (
   // required children drawing one child-only pool contend for it even
   // though the parent never touches it. A child in no capped group binds
   // nothing here: its own ceiling is the whole story.
-  let free = 0;
-  const capped: CappedChild[] = [];
-  for (const child of children) {
-    const pools = child.groupIds.filter((groupId) =>
-      remainingByGroupId.has(groupId),
-    );
-    if (pools.length === 0) {
-      free += child.ownMax;
-      continue;
-    }
-    if (child.ownMax > 0) capped.push({ ownMax: child.ownMax, pools });
-  }
+  const classified = children.map((child) => ({
+    ownMax: child.ownMax,
+    pools: child.groupIds.filter((groupId) => remainingByGroupId.has(groupId)),
+  }));
+  const [uncapped, withPools] = partition(
+    (child: CappedChild) => child.pools.length === 0,
+  )(classified);
+  const free = sumOf((child: CappedChild) => child.ownMax)(uncapped);
+  const capped = withPools.filter((child) => child.ownMax > 0);
   if (capped.length === 0) return free;
   const remainingOf = (groupId: number): number =>
     requiredMapValue(remainingByGroupId, groupId);
-  const ownTotal = free + capped.reduce((sum, child) => sum + child.ownMax, 0);
+  const ownTotal = free + sumOf((child: CappedChild) => child.ownMax)(capped);
   const poolIds = poolIdsFor(capped);
   const parentGroupSet = new Set(parentGroupIds);
   const parentLedgerPools = poolIds.filter((groupId) =>
@@ -344,21 +360,15 @@ export const combinedChildCapacityForParent = (
     ownTotal,
     Math.min(...parentLedgerPools.map(remainingOf)),
   );
-  let low = 0;
-  let high = ceiling;
-  while (low < high) {
+  return iterateUntil({ high: ceiling, low: 0 }, ({ high, low }) => {
+    if (low >= high) return { done: true, value: low };
     const mid = Math.ceil((low + high + 1) / 2);
-    if (
-      childLinesFit(
-        capped,
-        residualByPool(poolIds, remainingOf, parentGroupSet, mid),
-        mid - free,
-      )
-    ) {
-      low = mid;
-    } else {
-      high = mid - 1;
-    }
-  }
-  return low;
+    return childLinesFit(
+      capped,
+      residualByPool(poolIds, remainingOf, parentGroupSet, mid),
+      mid - free,
+    )
+      ? { done: false, next: { high, low: mid } }
+      : { done: false, next: { high: mid - 1, low } };
+  });
 };

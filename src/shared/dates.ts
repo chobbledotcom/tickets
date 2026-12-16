@@ -295,18 +295,16 @@ export const widestDatedEntry = <
   T extends { attendee: { date: string | null; end_date: string | null } },
 >(
   entries: readonly T[],
-): T | null => {
-  let widest: T | null = null;
-  let widestEnd = "";
-  for (const entry of entries) {
-    if (!entry.attendee.date) continue;
-    const end = String(entry.attendee.end_date ?? "");
-    if (widest !== null && end <= widestEnd) continue;
-    widest = entry;
-    widestEnd = end;
-  }
-  return widest;
-};
+): T | null =>
+  entries.reduce<{ widest: T | null; widestEnd: string }>(
+    (acc, entry) => {
+      if (!entry.attendee.date) return acc;
+      const end = String(entry.attendee.end_date ?? "");
+      if (acc.widest !== null && end <= acc.widestEnd) return acc;
+      return { widest: entry, widestEnd: end };
+    },
+    { widest: null, widestEnd: "" },
+  ).widest;
 
 /**
  * Format an ISO datetime string for display in the given timezone.

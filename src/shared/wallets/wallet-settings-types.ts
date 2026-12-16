@@ -73,11 +73,13 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
 }) => {
   const keys = Object.keys(opts.fields) as K[];
 
-  const hostOverride = createHostConfigOverride<T>(() => {
-    const vals = {} as Record<K, string | undefined>;
-    for (const k of keys) vals[k] = getEnv(opts.fields[k].envKey);
-    return opts.build(vals);
-  });
+  const hostOverride = createHostConfigOverride<T>(() =>
+    opts.build(
+      Object.fromEntries(
+        keys.map((k) => [k, getEnv(opts.fields[k].envKey)]),
+      ) as Record<K, string | undefined>,
+    ),
+  );
 
   const createReadSettings = (snap: SnapFn): WalletReadSettings<T, K> => {
     const obj = {} as Record<string, unknown>;
@@ -91,8 +93,9 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
       dbConfig: {
         enumerable: true,
         get(): T | null {
-          const vals = {} as Record<K, string>;
-          for (const k of keys) vals[k] = this[k] as string;
+          const vals = Object.fromEntries(
+            keys.map((k) => [k, this[k] as string]),
+          ) as Record<K, string>;
           return opts.build(vals);
         },
       },
@@ -109,11 +112,10 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
 
   const createUpdateSettings = (
     encryptedUpdate: EncryptedUpdateFn,
-  ): Record<K, (v: string) => Promise<void>> => {
-    const obj = {} as Record<K, (v: string) => Promise<void>>;
-    for (const k of keys) obj[k] = encryptedUpdate(opts.fields[k].dbKey);
-    return obj;
-  };
+  ): Record<K, (v: string) => Promise<void>> =>
+    Object.fromEntries(
+      keys.map((k) => [k, encryptedUpdate(opts.fields[k].dbKey)]),
+    ) as Record<K, (v: string) => Promise<void>>;
 
   return {
     createReadSettings,

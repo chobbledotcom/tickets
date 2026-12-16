@@ -13,6 +13,7 @@ import { insertInto } from "#db/write.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import { EMPTY_ROW_STATE } from "#payment/row-state.ts";
 import { checkingClaimFor, grantClaim } from "#payment/row-transitions.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { nowIso } from "#shared/now.ts";
 import { paymentAnchorReference } from "./reference.ts";
 import { anchorSessionId } from "./session.ts";
@@ -43,7 +44,7 @@ export const prepareClaimedAttendeePaymentAnchor = async (
   const heldSince = nowIso();
   const sessionIdFor = (attendeeId: number): string =>
     anchorSessionId(attendeeId, stored.index);
-  let boundAttendeeId: number | undefined;
+  const boundAttendeeId = stateCell<number | undefined>(undefined);
   const buildFor = async (
     attendeeId: number,
   ): Promise<ClaimedAttendeePaymentAnchor> => {
@@ -98,12 +99,13 @@ export const prepareClaimedAttendeePaymentAnchor = async (
   };
   return {
     forAttendee: (attendeeId) => {
-      if (boundAttendeeId !== undefined) {
+      const bound = boundAttendeeId.get();
+      if (bound !== undefined) {
         throw new Error(
-          `Payment anchor was already bound to attendee ${boundAttendeeId}`,
+          `Payment anchor was already bound to attendee ${bound}`,
         );
       }
-      boundAttendeeId = attendeeId;
+      boundAttendeeId.write(attendeeId);
       return buildFor(attendeeId);
     },
   };

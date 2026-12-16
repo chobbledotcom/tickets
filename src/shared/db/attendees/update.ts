@@ -29,6 +29,7 @@ import { update } from "#db/write.ts";
 import {
   addToTotal,
   filter,
+  iterateUntil,
   map,
   pipe,
   requiredMapValue,
@@ -36,6 +37,7 @@ import {
   unique,
 } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { mapWithState, stateCell } from "#shared/fp-cells.ts";
 import { itemAt } from "#shared/required-value.ts";
 import { clampDurationDays, type ListingType } from "#types";
 
@@ -149,14 +151,36 @@ const loadsAtBoundaries = (intervals: DayInterval[]): Map<string, number> => {
     addToTotal(deltas, start, quantity);
     addToTotal(deltas, end, -quantity);
   }
-  const loads = new Map<string, number>();
-  let running = 0;
-  for (const day of [...deltas.keys()].sort()) {
-    running += requiredMapValue(deltas, day);
-    loads.set(day, running);
-  }
-  return loads;
+  return new Map(
+    mapWithState([...deltas.keys()].toSorted(), 0, (running, day) => {
+      const next = running + requiredMapValue(deltas, day);
+      return [next, [day, next] as const];
+    }),
+  );
 };
+
+/** Advance range pointer through every interval that starts on or before `day`. */
+const advanceRangeCoverage = (
+  sortedRanges: readonly DayInterval[],
+  initial: { maxEnd: string; rangeIdx: number },
+  day: string,
+): { maxEnd: string; rangeIdx: number } =>
+  iterateUntil(initial, ({ maxEnd, rangeIdx }) => {
+    if (rangeIdx >= sortedRanges.length) {
+      return { done: true, value: { maxEnd, rangeIdx } };
+    }
+    const range = itemAt(sortedRanges, rangeIdx, "Range index out of bounds");
+    if (range.start > day) {
+      return { done: true, value: { maxEnd, rangeIdx } };
+    }
+    return {
+      done: false,
+      next: {
+        maxEnd: range.end > maxEnd ? range.end : maxEnd,
+        rangeIdx: rangeIdx + 1,
+      },
+    };
+  });
 
 /** Earliest over-capacity boundary covered by one of the changed listing's
  * ranges, or null when every covered day fits. */
@@ -170,27 +194,17 @@ const firstOverCapacityDay = (
   // The comparator is a single-line, branchless `localeCompare` on purpose.
   // Deno coverage mis-attributes a multi-line arrow or `? :` here across
   // `--parallel` workers.
-  const sortedRanges = [...listingRanges].sort((a, b) =>
+  const sortedRanges = listingRanges.toSorted((a, b) =>
     a.start.localeCompare(b.start),
   );
   const startDays = unique(
     map((interval: DayInterval) => interval.start)(intervals),
-  ).sort();
-  let rangeIdx = 0;
-  let maxEnd = "";
+  ).toSorted();
+  const coverage = stateCell({ maxEnd: "", rangeIdx: 0 });
   for (const day of startDays) {
-    while (
-      rangeIdx < sortedRanges.length &&
-      itemAt(sortedRanges, rangeIdx, "Range index out of bounds").start <= day
-    ) {
-      const end = itemAt(
-        sortedRanges,
-        rangeIdx,
-        "Range index out of bounds",
-      ).end;
-      if (end > maxEnd) maxEnd = end;
-      rangeIdx++;
-    }
+    const { maxEnd } = coverage.update((state) =>
+      advanceRangeCoverage(sortedRanges, state, day),
+    );
     if (day >= maxEnd) continue;
     if (base + requiredMapValue(loads, day) > groupLimit) {
       return day;

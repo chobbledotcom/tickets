@@ -36,16 +36,14 @@ const resizeModals = (
   states: readonly ModalState[],
   event: Extract<ModalEvent, { type: "resize" }>,
 ): readonly ModalState[] => {
-  let resized: ModalState[] | undefined;
-  for (const [index, state] of states.entries()) {
+  const next = states.map((state) => {
     const size = requiredMapValue(event.sizes, state.key);
     const point = clampModalPosition(state.point, size, event.viewport);
-    if (point.left !== state.point.left || point.top !== state.point.top) {
-      resized ??= [...states];
-      resized[index] = { ...state, point };
-    }
-  }
-  return resized ?? states;
+    return point.left !== state.point.left || point.top !== state.point.top
+      ? { ...state, point }
+      : state;
+  });
+  return next.some((state, index) => state !== states[index]) ? next : states;
 };
 
 const positionModal = (

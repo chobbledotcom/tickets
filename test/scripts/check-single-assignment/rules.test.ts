@@ -42,7 +42,9 @@ const FLAGGED: readonly (readonly [MutationKind, string])[] = [
   ["property-assignment", "o.x = 1;"],
   ["property-assignment", "o[k] = 1;"],
   ["property-assignment", "this.x = 1;"],
+  ["property-assignment", "box.value = 1;"],
   ["delete-operator", "delete o.x;"],
+  ["delete-operator", "delete o.hidden;"],
 ];
 
 const PASSED: readonly (readonly [string, string])[] = [
@@ -67,6 +69,12 @@ const PASSED: readonly (readonly [string, string])[] = [
   ["a URLSearchParams mutation", 'url.searchParams.set("a", "1");'],
   ["a DOM classList mutation", 'element.classList.add("open");'],
   ["a FormData mutation", 'formData.set("name", "Ada");'],
+  ["a CacheStorage mutation", 'caches.delete("v1");'],
+  ["a DOM textContent write", 'element.textContent = "Ready";'],
+  ["a DOM hidden write", "element.hidden = true;"],
+  ["a DOM dataset write", 'element.dataset.state = "ready";'],
+  ["a DOM dataset delete", "delete element.dataset.uploading;"],
+  ["a DOM style write", 'element.style.opacity = "0";'],
 ];
 
 /** One source text and every kind it flags, in source order. */

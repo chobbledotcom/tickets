@@ -12,12 +12,13 @@ import {
   currentVersion,
   getCurrentSettingsVersion,
 } from "#db/settings/cache.ts";
-import { mapById } from "#fp";
+import { mapById, mapNotNullish } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {
   currentRequestStore,
-  withRequestStore,
+  storeSlot,
+  withRequestSlot,
 } from "#shared/request-context.ts";
 
 /** The id→uid-URL table the markdown render resolves the editor's `img#N`
@@ -80,14 +81,14 @@ export const imageUrlsFor = async (
   const version = await imageCacheVersion();
   const cache = getCache();
   const cached = cache?.version === version ? cache.urls : undefined;
-  const table = new Map<number, string>();
-  const missing: number[] = [];
-  for (const id of ids) {
-    const url = cached?.get(id);
-    if (url === undefined) missing.push(id);
-    else table.set(id, url);
-  }
-  if (missing.length === 0) return table;
+  const cachedEntries = new Map(
+    mapNotNullish((id: number): [number, string] | null => {
+      const url = cached?.get(id);
+      return url === undefined ? null : [id, url];
+    })(ids),
+  );
+  const missing = ids.filter((id) => !cachedEntries.has(id));
+  if (missing.length === 0) return cachedEntries;
   const fetched = mapById((row: { id: number; filename: string }) =>
     getImageProxyUrl(row.filename),
   )(
@@ -100,21 +101,25 @@ export const imageUrlsFor = async (
       ),
     ),
   );
-  for (const [id, url] of fetched) table.set(id, url);
-  const warm = cached ?? new Map<number, string>();
-  for (const [id, url] of fetched) warm.set(id, url);
-  if (warm.size > cacheBound) setCache({ urls: new Map(), version });
-  else setCache({ urls: warm, version });
-  return table;
+  const warm = new Map<number, string>([...(cached ?? []), ...fetched]);
+  setCache({ urls: warm.size > cacheBound ? new Map() : warm, version });
+  return new Map([...cachedEntries, ...fetched]);
 };
+
+const pageImageUrlsSlot = storeSlot(
+  "pageImageUrls",
+  (): Map<number, string> => new Map(),
+);
 
 /** Merge one id→URL table into the request's page-image slot, which
  * renderMarkdown's default reads. No-op outside a request, so out-of-request
  * work cannot seed a table into any later one. */
 export const mergePageImageUrls = (table: ImageUrls): void =>
-  withRequestStore((store) => {
-    if (!store.pageImageUrls) store.pageImageUrls = new Map();
-    for (const [id, url] of table) store.pageImageUrls.set(id, url);
+  withRequestSlot(pageImageUrlsSlot, (urls) => {
+    for (const [id, url] of table) {
+      // single-assignment-ignore: merges resolved image URL into request slot
+      urls.set(id, url);
+    }
   });
 
 /** Run the bounded lookup for the texts' img#N references and merge the

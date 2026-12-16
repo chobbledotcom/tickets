@@ -7,13 +7,40 @@
  * into any client entry point.
  */
 
-/** Create a `<button type="button">` with the given class, ready to fill in. */
-export const createButton = (className: string): HTMLButtonElement => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  return button;
+/** Apply typed properties to an existing DOM element and return it. */
+export const setDomProps = <TElement extends Element>(
+  element: TElement,
+  props: Partial<TElement>,
+): TElement => Object.assign(element, props);
+
+/** Create an HTML element with initial properties. */
+export const createElement = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  props: Partial<HTMLElementTagNameMap[Tag]>,
+): HTMLElementTagNameMap[Tag] =>
+  setDomProps(document.createElement(tag), props);
+
+/** Set the string value of a form control or option element. */
+export const setValue = (
+  control:
+    | HTMLInputElement
+    | HTMLOptionElement
+    | HTMLSelectElement
+    | HTMLTextAreaElement,
+  value: string,
+): void => {
+  setDomProps(control, { value });
 };
+
+/** Navigate the current window to `href`. */
+export const navigateTo = (href: string): void => {
+  // single-assignment-ignore: browser navigation sets location.href
+  location.href = href;
+};
+
+/** Create a `<button type="button">` with the given class, ready to fill in. */
+export const createButton = (className: string): HTMLButtonElement =>
+  createElement("button", { className, type: "button" });
 
 /** Create a `<button type="button">` showing `label`. */
 export const labeledButton = (
@@ -21,7 +48,6 @@ export const labeledButton = (
   className = "",
 ): HTMLButtonElement => {
   const button = createButton(className);
-  // single-assignment-ignore: fresh DOM button label
   button.textContent = label;
   return button;
 };
@@ -30,25 +56,13 @@ export const labeledButton = (
 export const createHiddenInput = (
   name: string,
   value: string,
-): HTMLInputElement => {
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = name;
-  input.value = value;
-  return input;
-};
+): HTMLInputElement => createElement("input", { name, type: "hidden", value });
 
 /** Create a thumbnail picture, with its loading hint and no alt text. */
 export const createThumbnail = (
   src: string,
   loading: "eager" | "lazy",
-): HTMLImageElement => {
-  const image = document.createElement("img");
-  image.alt = "";
-  image.loading = loading;
-  image.src = src;
-  return image;
-};
+): HTMLImageElement => createElement("img", { alt: "", loading, src });
 
 /** Build an initializer that runs a handler when a click lands on or inside an
  *  element that matches `selector`. The handler stops the click's own action

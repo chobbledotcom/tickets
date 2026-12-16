@@ -16,6 +16,7 @@ import { executeBatch, queryAllPrimary, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlRows } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
+import { collectPages, iterateUntilAsync } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One (refund group → booking group) attribution. */
@@ -91,21 +92,19 @@ const pageUpdate = (pairs: readonly ReversesPair[]): SqlStatement =>
   sql`WITH pairs(refund_group, booking_group) AS (VALUES ${sqlRows(pairs)}) UPDATE transfers SET reverses_group = pairs.booking_group FROM pairs WHERE transfers.event_group = pairs.refund_group AND transfers.kind ${REFUND_KIND} AND transfers.reverses_group = ''`;
 
 /** Every refund group still carrying an unattributed leg, page by page. */
-const unattributedRefundGroups = async (
-  pageSize: number,
-): Promise<string[]> => {
-  const orphans: string[] = [];
-  let after = cursorOf("");
-  for (;;) {
+const unattributedRefundGroups = (pageSize: number): Promise<string[]> =>
+  collectPages(cursorOf(""), async (after) => {
     const page = await eventGroupsPage(
       pageSize,
       sql`kind ${REFUND_KIND} AND reverses_group = '' AND event_group > ${after}`,
     );
-    if (page.length === 0) return orphans;
-    after = cursorAfter(page);
-    orphans.push(...page.map((row) => row.event_group));
-  }
-};
+    return page.length === 0
+      ? { items: [], next: null }
+      : {
+          items: page.map((row) => row.event_group),
+          next: cursorAfter(page),
+        };
+  });
 
 /** The walk's resumed position, or '' when the run starts fresh. */
 const readCursor = async (): Promise<GroupCursor> => {
@@ -150,22 +149,23 @@ export const backfillReversesGroup = async (
       `backfillReversesGroup: pageSize must be a positive whole number, got ${pageSize}`,
     );
   }
-  let after = await readCursor();
-  if (after === CURSOR_COMPLETE) return;
-  for (;;) {
+  const initialCursor = await readCursor();
+  if (initialCursor === CURSOR_COMPLETE) return;
+  await iterateUntilAsync<GroupCursor, void>(initialCursor, async (after) => {
     const bookingGroups = await eventGroupsPage(
       pageSize,
       sql`kind NOT ${REFUND_KIND} AND event_group > ${after}`,
     );
-    if (bookingGroups.length === 0) break;
-    after = cursorAfter(bookingGroups);
+    if (bookingGroups.length === 0) return { done: true, value: undefined };
+    const next = cursorAfter(bookingGroups);
     const pairs = await pagePairs(
       pageSize,
       bookingGroups.map((row) => row.event_group),
     );
     if (pairs.length > 0) await executeBatch([pageUpdate(pairs)]);
-    await saveCursor(after);
-  }
+    await saveCursor(next);
+    return { done: false, next };
+  });
 
   const orphans = await unattributedRefundGroups(pageSize);
   if (orphans.length > 0) {

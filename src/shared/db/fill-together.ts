@@ -29,10 +29,11 @@ export const fillTogether = async (
   if (reads.length === 0) return;
   const results = await queryBatch(reads.map(({ statement }) => statement));
   await Promise.all(
-    reads.map((read, index) =>
-      read.fill(
+    reads.map((read, index) => {
+      // single-assignment-ignore: populates request cache via fillable read callback
+      return read.fill(
         requireValue(results[index], `Batched read ${index} went unanswered`),
-      ),
-    ),
+      );
+    }),
   );
 };

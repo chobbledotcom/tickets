@@ -29,14 +29,18 @@ const withQueryLogState = (use: (state: QueryLogState) => void): void =>
 /** Enable query logging and clear previous entries */
 export const enableQueryLog = (): void =>
   withQueryLogState((state) => {
+    // single-assignment-ignore: enables query logging on request slot
     state.enabled = true;
+    // single-assignment-ignore: resets logged entries on request slot
     state.entries = [];
+    // single-assignment-ignore: records request log start timestamp
     state.startTime = performance.now();
   });
 
 /** Allow the admin debug footer to render the captured queries (staff-only). */
 export const enableFooterDebug = (): void =>
   withQueryLogState((state) => {
+    // single-assignment-ignore: enables debug footer flag on request slot
     state.footerVisible = true;
   });
 
@@ -80,6 +84,7 @@ export const countDatabaseRoundTrip = (
   countSubrequest("database", operation, enforceBudget);
   const state = requestSlot(QUERY_LOG_SLOT);
   if (!state) return;
+  // single-assignment-ignore: increments request database round-trip counter
   state.databaseRoundTrips += 1;
   if (state.databaseRoundTrips <= BUNNY_SUBREQUEST_LIMIT) return;
   throw new Error(
@@ -194,6 +199,7 @@ export const trackSql = async <T>(
   const result = await fn();
   const durationMs = performance.now() - start;
   if (state?.enabled) {
+    // single-assignment-ignore: appends completed query entries to request log
     state.entries.push(
       ...sqls.map((sql) => ({ durationMs, sql, startedAtMs: start })),
     );

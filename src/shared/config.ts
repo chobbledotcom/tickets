@@ -8,6 +8,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { envFlag, getEnv, requireEnv } from "#shared/env.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import {
   currentRequestStore,
@@ -64,7 +65,7 @@ const DEFAULT_DOMAIN = "localhost";
  * concurrent requests with different hostnames therefore cannot seed each
  * other's domain into rendered links, QR codes, or cookies.
  */
-const fallbackDomain = { domain: DEFAULT_DOMAIN };
+const fallbackDomain = stateCell(DEFAULT_DOMAIN);
 
 const isIpv4Loopback = (domain: string): boolean => {
   const parts = domain.split(".");
@@ -94,7 +95,7 @@ export const loadEffectiveDomain = (requestUrl: URL): string => {
     requestUrl.hostname,
   );
   setRequestEffectiveDomain(domain);
-  fallbackDomain.domain = domain;
+  fallbackDomain.write(domain);
   return domain;
 };
 
@@ -123,7 +124,7 @@ export const effectiveDomainFromSettings = (
  */
 export const seedEffectiveDomainHost = (requestUrl: URL): void => {
   setRequestEffectiveDomain(requestUrl.hostname);
-  fallbackDomain.domain = requestUrl.hostname;
+  fallbackDomain.write(requestUrl.hostname);
 };
 
 /** Get the effective domain synchronously: the live request's own domain, or
@@ -133,7 +134,7 @@ export const seedEffectiveDomainHost = (requestUrl: URL): void => {
  * security-header decision. */
 export const getEffectiveDomain = (): string =>
   getRequestEffectiveDomain() ??
-  (currentRequestStore() ? DEFAULT_DOMAIN : fallbackDomain.domain);
+  (currentRequestStore() ? DEFAULT_DOMAIN : fallbackDomain.get());
 
 /**
  * Whether we are serving a real, resolved host rather than the default. Gates
@@ -146,14 +147,14 @@ export const isSecureMode = (): boolean =>
 /** Reset effective domain cache back to the default (for testing). */
 export const resetEffectiveDomain = (): void => {
   setRequestEffectiveDomain(DEFAULT_DOMAIN);
-  fallbackDomain.domain = DEFAULT_DOMAIN;
+  fallbackDomain.write(DEFAULT_DOMAIN);
 };
 
 /** Set effective domain directly (for testing): the live request's store when
  * one is being served, the out-of-request fallback otherwise. */
 export const setEffectiveDomainForTest = (domain: string): void => {
   setRequestEffectiveDomain(domain);
-  fallbackDomain.domain = domain;
+  fallbackDomain.write(domain);
 };
 
 /**

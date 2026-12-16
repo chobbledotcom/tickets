@@ -1,8 +1,9 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
+import { recordCell, type StateCell, stateCell } from "#shared/fp-cells.ts";
 import { stringEntries } from "#shared/string-entries.ts";
-import { requiredAttribute } from "#src/ui/client/dom.ts";
+import { requiredAttribute, setValue } from "#src/ui/client/dom.ts";
 
 /** Live availability for the public order gallery.
  *
@@ -43,7 +44,7 @@ const fetchStates = async (
 };
 
 const trackAddedOrder = (
-  added: string[],
+  added: StateCell<string[]>,
   target: EventTarget | null,
 ): string | null => {
   if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") {
@@ -51,10 +52,15 @@ const trackAddedOrder = (
   }
   const key = target.closest<HTMLElement>("[data-order-key]")?.dataset.orderKey;
   if (!key) return null;
-  const at = added.indexOf(key);
-  if (target.checked && at === -1) added.push(key);
-  if (!target.checked && at !== -1) added.splice(at, 1);
-  return added.join(",");
+  const next = added.update((current) => {
+    const present = current.includes(key);
+    if (target.checked && !present) return [...current, key];
+    if (!target.checked && present) {
+      return current.filter((item) => item !== key);
+    }
+    return current;
+  });
+  return next.join(",");
 };
 
 export const initOrderGallery = (): void => {
@@ -67,7 +73,7 @@ export const initOrderGallery = (): void => {
   );
   const dateWrap = form.querySelector<HTMLElement>("[data-order-date]");
   const cards = [...form.querySelectorAll<HTMLElement>("[data-order-key]")];
-  const added: string[] = [];
+  const added = stateCell<string[]>([]);
 
   const applyStates = (
     states: Record<string, CardState | undefined>,
@@ -90,28 +96,32 @@ export const initOrderGallery = (): void => {
     dateWrap?.classList.toggle("order-date--needed", dateNeeded);
   };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let inFlight: AbortController | null = null;
+  const pending = recordCell<{
+    inFlight: AbortController | null;
+    timer: ReturnType<typeof setTimeout> | undefined;
+  }>({ inFlight: null, timer: undefined });
   const refresh = (): void => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      inFlight?.abort();
-      const controller = new AbortController();
-      inFlight = controller;
-      try {
-        const data = await fetchStates(form, controller.signal);
-        if (data !== null) {
-          applyStates(data.states ?? {}, data.dateNeeded === true);
+    clearTimeout(pending.get().timer);
+    pending.patch({
+      timer: setTimeout(async () => {
+        pending.get().inFlight?.abort();
+        const controller = new AbortController();
+        pending.patch({ inFlight: controller });
+        try {
+          const data = await fetchStates(form, controller.signal);
+          if (data !== null) {
+            applyStates(data.states ?? {}, data.dateNeeded === true);
+          }
+        } catch {
+          // Aborted or offline — the booking page re-checks availability anyway.
         }
-      } catch {
-        // Aborted or offline — the booking page re-checks availability anyway.
-      }
-    }, REFRESH_DELAY_MS);
+      }, REFRESH_DELAY_MS),
+    });
   };
 
   form.addEventListener("change", (event) => {
     const orderValue = trackAddedOrder(added, event.target);
-    if (orderValue !== null && orderField) orderField.value = orderValue;
+    if (orderValue !== null && orderField) setValue(orderField, orderValue);
     refresh();
   });
 };

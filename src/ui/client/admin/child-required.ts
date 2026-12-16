@@ -41,8 +41,7 @@ const updateHint = (parentId: string, chosen: number): void => {
 const requiredChildIds = (parentId: string): Set<string> => {
   const chosen = chosenChildIds(parentId);
   const sole = soleChildId(parentId);
-  if (sole !== null) chosen.add(sole);
-  return chosen;
+  return sole === null ? chosen : new Set([...chosen, sole]);
 };
 
 /** Apply `required` to one parent's pay-more price inputs for the current

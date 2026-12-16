@@ -56,7 +56,6 @@ const syncModeTabs = (root: HTMLElement, nextMode: StockScanMode): void => {
     );
     const active = mode === nextMode;
     tab.setAttribute("aria-selected", active ? "true" : "false");
-    // single-assignment-ignore: toggle tab active class
     tab.className = active ? "btn" : "btn outline";
   }
 };
@@ -285,7 +284,6 @@ export const initStockScanner = (): void => {
   putawayClearBtn.addEventListener("click", () => {
     // single-assignment-ignore: clear locked putaway location
     state.putawayTarget = null;
-    // single-assignment-ignore: reset putaway prompt text
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
     state.cameraLoop?.resetLastCode();
@@ -298,7 +296,6 @@ export const initStockScanner = (): void => {
     state.auditExpected = [];
     // single-assignment-ignore: clear audit session state
     state.auditScanned = [];
-    // single-assignment-ignore: reset audit prompt text
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();

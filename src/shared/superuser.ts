@@ -6,7 +6,7 @@ import {
   getUserByUsername,
   onUsersInvalidated,
 } from "#db/users.ts";
-import { lazyRef, range, ttlCache } from "#fp";
+import { iterateUntil, lazyRef, ttlCache } from "#fp";
 import { readAdminEmailEnv } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import type { EmailConfig } from "#shared/email.ts";
@@ -83,6 +83,7 @@ const superuserAccountCache = ttlCache<string, SuperuserAccount>(
 // back. This mirrors the keyed cache's own generation guard.
 const [getCacheGeneration, setCacheGeneration] = lazyRef<number>(() => 0);
 onUsersInvalidated(() => {
+  // single-assignment-ignore: Clears TTL cache on users invalidation.
   superuserAccountCache.clear();
   setCacheGeneration(getCacheGeneration() + 1);
 });
@@ -103,6 +104,7 @@ const getSuperuserAccount = async (
     userExists: user !== null,
   };
   if (generation === getCacheGeneration()) {
+    // single-assignment-ignore: Stores superuser state in TTL cache.
     superuserAccountCache.set(username, account);
   }
   return account;
@@ -142,21 +144,23 @@ const MAX_PASSWORD_DRAWS = 100;
 export const generateSuperuserPassword = (length = 12): string => {
   const alphabetLength = PASSWORD_ALPHABET.length;
   const maxValidByte = 256 - (256 % alphabetLength);
-  let result = "";
-
-  for (const _draw of range(0, MAX_PASSWORD_DRAWS)) {
+  return iterateUntil({ draw: 0, result: "" }, ({ draw, result }) => {
+    if (draw >= MAX_PASSWORD_DRAWS) {
+      throw new Error("Could not draw enough random characters for a password");
+    }
     // Rejection sampling: bytes past the last whole multiple of the alphabet
     // are dropped so every character stays equally likely.
     const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
-    result += Array.from(bytes)
-      .filter((byte) => byte < maxValidByte)
+    const valid = Array.from(bytes).filter((byte) => byte < maxValidByte);
+    const picked = valid
       .slice(0, length - result.length)
       .map((byte) => PASSWORD_ALPHABET[byte % alphabetLength])
       .join("");
-    if (result.length >= length) return result;
-  }
-
-  throw new Error("Could not draw enough random characters for a password");
+    const nextResult = result + picked;
+    return nextResult.length >= length
+      ? { done: true, value: nextResult }
+      : { done: false, next: { draw: draw + 1, result: nextResult } };
+  });
 };
 
 export const createActivatedSuperuser = async (opts: {

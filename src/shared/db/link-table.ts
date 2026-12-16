@@ -27,8 +27,9 @@ import {
   sqlRows,
 } from "#db/sql.ts";
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
-import { reduce, requiredMapValue } from "#fp";
+import { groupToMap, requiredMapValue } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { groupToMapForKeys } from "#shared/fp-records.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
 
 /** A link write run on a caller's open write transaction. */
@@ -155,18 +156,25 @@ const byKeysStatement = (
     alsoPinned(sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`, pinned),
   );
 
+const groupLinkDirection = (
+  fromColumn: keyof LinkRow,
+  toColumn: keyof LinkRow,
+) =>
+  groupToMap(
+    (row: LinkRow) => row[fromColumn],
+    (row) => row[toColumn],
+  );
+
 /** Bucket link rows under their key. Every requested key comes back, including
  * keys with no rows, which stay empty lists. */
 const rowsToIdsByKeys = (
   keyIds: readonly number[],
   rows: LinkRow[],
 ): Map<number, number[]> =>
-  reduce(
-    (acc: Map<number, number[]>, row: LinkRow) => {
-      requiredMapValue(acc, row.key_id).push(row.value_id);
-      return acc;
-    },
-    new Map(keyIds.map((id) => [id, [] as number[]])),
+  groupToMapForKeys(
+    keyIds,
+    (row: LinkRow) => row.key_id,
+    (row) => row.value_id,
   )(rows);
 
 /** The linked ids for one key each, keyed by the requested key. */
@@ -289,11 +297,6 @@ export type SelfLinkTableSides = {
   ) => Promise<Map<number, BothDirections>>;
 };
 
-const emptyBothDirections = (
-  ids: readonly number[],
-): Map<number, BothDirections> =>
-  new Map(ids.map((id) => [id, { pointedAtBy: [], pointsAt: [] }]));
-
 /**
  * Both directions through a link table whose two columns name the same kind of
  * record — a listing's children and the parents it sits under.
@@ -312,8 +315,7 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     ids: readonly number[],
     tx?: TxScope,
   ): Promise<Map<number, BothDirections>> => {
-    const linksById = emptyBothDirections(ids);
-    if (ids.length === 0) return linksById;
+    if (ids.length === 0) return new Map();
     const boundIds = sqlList(ids);
     const statement = linkRowsStatement(
       table,
@@ -324,13 +326,17 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     const rows = tx
       ? resultRows<LinkRow>(await tx.execute(statement))
       : await queryAll<LinkRow>(statement);
-    for (const { key_id, value_id } of rows) {
-      // A row matched on either column, so only one of its two records has to
-      // be one the caller asked about.
-      linksById.get(key_id)?.pointsAt.push(value_id);
-      linksById.get(value_id)?.pointedAtBy.push(key_id);
-    }
-    return linksById;
+    const pointsAtById = groupLinkDirection("key_id", "value_id")(rows);
+    const pointedAtById = groupLinkDirection("value_id", "key_id")(rows);
+    return new Map(
+      ids.map((id) => [
+        id,
+        {
+          pointedAtBy: pointedAtById.get(id) ?? [],
+          pointsAt: pointsAtById.get(id) ?? [],
+        },
+      ]),
+    );
   };
 
   const linksById = requestBatchCache(fetchBothDirections);

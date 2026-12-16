@@ -1,4 +1,5 @@
 import { settingsRead } from "#db/settings/read.ts";
+import { collectItems, recordCell } from "#shared/fp-cells.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";
 import {
@@ -32,19 +33,27 @@ const readHeaderPart = (part: string): HeaderPartResult => {
 const stripeSignatureParts = ({
   signature,
 }: ProviderDelivery): SignatureParts => {
-  let timestamp: string | null = null;
-  const signatures: string[] = [];
-  for (const part of signature.split(",")) {
-    const parsed = readHeaderPart(part);
-    if (!parsed.ok) return parsed;
-    const { key, value } = parsed;
-    if (key === "t") {
-      timestamp = value;
-    } else if (key === "v1" && value) {
-      signatures.push(value);
+  const state = recordCell<{
+    failure: { ok: false; reason: string } | null;
+    timestamp: string | null;
+  }>({ failure: null, timestamp: null });
+  const signatures = collectItems<string>((emit) => {
+    for (const part of signature.split(",")) {
+      const parsed = readHeaderPart(part);
+      if (!parsed.ok) {
+        state.patch({ failure: parsed });
+        return;
+      }
+      const { key, value } = parsed;
+      if (key === "t") {
+        state.patch({ timestamp: value });
+      } else if (key === "v1" && value) {
+        emit(value);
+      }
     }
-  }
-  return { ok: true, signatures, timestamp };
+  });
+  const { failure, timestamp } = state.get();
+  return failure ?? { ok: true, signatures, timestamp };
 };
 
 /** Stripe signs `<seconds>.<body>` and sends hex digests in the header. */

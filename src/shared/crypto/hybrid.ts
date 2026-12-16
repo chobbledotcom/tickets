@@ -219,6 +219,7 @@ export const hybridDecrypt = async (
   );
 
   const result = textDecoder.decode(plaintext);
+  // single-assignment-ignore: caches decrypted plaintext in TTL cache
   if (cache) hybridDecryptCache.set(encrypted, result);
   return result;
 };
@@ -267,6 +268,7 @@ export const getPrivateKeyFromSession = async (
   // Import and return the private key
   const key = await importPrivateKey(privateKeyJwk);
 
+  // single-assignment-ignore: caches unwrapped private key in TTL cache
   privateKeyCache.set(sessionToken, key);
   return key;
 };
@@ -287,6 +289,8 @@ export const decryptWithOwnerKey = (
  * clears all derived caches without a separate clearEncryptionKeyCache export.
  */
 onEncryptionKeyChange(() => {
+  // single-assignment-ignore: clears private key TTL cache
   privateKeyCache.clear();
+  // single-assignment-ignore: clears hybrid decrypt TTL cache
   hybridDecryptCache.clear();
 });

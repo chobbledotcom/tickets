@@ -32,6 +32,8 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import { loadByUniqueIds } from "#shared/fp-records.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { type DayPrices, parseDayPrices } from "#types";
 
@@ -74,6 +76,21 @@ const priceIdLike = (
   pattern: string,
 ): Expr<boolean> => wholeCondition(sql`${price.priceId} LIKE ${pattern}`);
 
+const dayPriceRows = (
+  listingId: number,
+  dayPrices: DayPrices | undefined,
+  priceType: typeof PRICE_TYPE_DAY_COUNT | typeof PRICE_TYPE_GROUP_DAY,
+  priceIdOf: (days: string) => string,
+): PriceRow[] =>
+  Object.entries(parseDayPrices(dayPrices || {})).map(
+    ([days, price]): PriceRow => ({
+      listingId,
+      priceId: priceIdOf(days),
+      priceType,
+      unitPrice: price,
+    }),
+  );
+
 /** Delete-then-insert statements to replace a package group's `group_day` rows.
  * A full replace per group stops removed members from leaving stale overrides.
  * Entries normalise through {@link parseDayPrices} and insert in one statement
@@ -82,19 +99,14 @@ export const groupDayPriceStatements = (
   groupId: number,
   members: readonly GroupDayPriceInput[],
 ): SqlStatement[] => {
-  const rows: PriceRow[] = [];
-  for (const member of members) {
-    for (const [days, price] of Object.entries(
-      parseDayPrices(member.dayPrices || {}),
-    )) {
-      rows.push({
-        listingId: member.listingId,
-        priceId: groupDayPriceId(groupId, days),
-        priceType: PRICE_TYPE_GROUP_DAY,
-        unitPrice: price,
-      });
-    }
-  }
+  const rows = members.flatMap((member) =>
+    dayPriceRows(
+      member.listingId,
+      member.dayPrices,
+      PRICE_TYPE_GROUP_DAY,
+      (days) => groupDayPriceId(groupId, days),
+    ),
+  );
   return [
     deleteFrom(tables.listing_prices).where((stored) => [
       equal(stored.priceType, PRICE_TYPE_GROUP_DAY),
@@ -175,18 +187,10 @@ export type DayPriceRow = {
 
 /** Fold `group_day` rows into a map of group id to day-count prices, deriving each
  * row's day count from its `"<groupId>/<n>"` price_id. */
-const foldGroupDayRows = (
-  rows: readonly DayPriceRow[],
-): Map<number, Map<number, number>> => {
-  const result = new Map<number, Map<number, number>>();
-  for (const row of rows) {
-    const dayCount = Number(row.price_id.split("/")[1]);
-    const byDay = result.get(row.listing_id) || new Map<number, number>();
-    byDay.set(dayCount, row.unit_price);
-    result.set(row.listing_id, byDay);
-  }
-  return result;
-};
+const foldGroupDayRows = groupToNestedMap(
+  (row: DayPriceRow) => row.listing_id,
+  (row) => [Number(row.price_id.split("/")[1]), row.unit_price] as const,
+);
 
 /** One package group's per-day member overrides, or empty when none exist. The
  * membership JOIN hides leftover rows from removed members until the next
@@ -201,35 +205,29 @@ export const getGroupDayPrices = async (
  * Every requested group is present. Joins `group_listings` to read only current
  * members' `group_day` rows, matching {@link getGroupDayPrices}. Splits results
  * by the `price_id` group prefix for the requested groups. */
-export const getGroupDayPricesByGroupIds = async (
+export const getGroupDayPricesByGroupIds = (
   groupIds: readonly number[],
-): Promise<Map<number, Map<number, Map<number, number>>>> => {
-  const groups = new Map(
-    [...new Set(groupIds)].map((groupId) => [
-      groupId,
-      new Map<number, Map<number, number>>(),
-    ]),
-  );
-  if (groups.size === 0) return groups;
-  const ids = [...groups.keys()];
-  const rows = await queryAll<DayPriceRow>(
-    sql`SELECT listingPrice.listing_id, listingPrice.price_id, listingPrice.unit_price
+): Promise<Map<number, Map<number, Map<number, number>>>> =>
+  loadByUniqueIds(groupIds, async (ids) => {
+    const rows = await queryAll<DayPriceRow>(
+      sql`SELECT listingPrice.listing_id, listingPrice.price_id, listingPrice.unit_price
        FROM listing_prices AS listingPrice
        JOIN group_listings AS groupListing
          ON groupListing.listing_id = listingPrice.listing_id
         AND listingPrice.price_id LIKE (groupListing.group_id || '/%')
       WHERE listingPrice.price_type = ${PRICE_TYPE_GROUP_DAY}
         AND groupListing.group_id IN (${sqlList(ids)})`,
-  );
-  const groupIdOf = (row: DayPriceRow): number =>
-    Number(row.price_id.split("/")[0]);
-  for (const [groupId, groupRows] of Map.groupBy(rows, (row) =>
-    groupIdOf(row),
-  )) {
-    groups.set(groupId, foldGroupDayRows(groupRows));
-  }
-  return groups;
-};
+    );
+    const rowsByGroup = Map.groupBy(rows, (row) =>
+      Number(row.price_id.split("/")[0]),
+    );
+    return new Map(
+      ids.map((groupId) => [
+        groupId,
+        foldGroupDayRows(rowsByGroup.get(groupId) ?? []),
+      ]),
+    );
+  });
 
 /** A full replace of a listing's per-day prices. These rows are the SOURCE of
  * truth, so the write paths pass the submitted prices rather than re-derive
@@ -244,13 +242,11 @@ export const dayCountPriceStatements = (
   listingId: number,
   dayPrices: DayPrices | undefined,
 ): SqlStatement[] => {
-  const rows = Object.entries(parseDayPrices(dayPrices || {})).map(
-    ([days, price]): PriceRow => ({
-      listingId: listingId,
-      priceId: days,
-      priceType: PRICE_TYPE_DAY_COUNT,
-      unitPrice: price,
-    }),
+  const rows = dayPriceRows(
+    listingId,
+    dayPrices,
+    PRICE_TYPE_DAY_COUNT,
+    (days) => days,
   );
   return [
     priceDimensionDelete(PRICE_TYPE_DAY_COUNT)(listingId),
@@ -276,11 +272,10 @@ export const getListingDayPrices = async (
       .where({ listingId, priceType: PRICE_TYPE_DAY_COUNT })
       .pick("priceId", "unitPrice"),
   );
-  const dayPrices: DayPrices = {};
-  for (const row of v.parse(v.array(DayCountPriceRowSchema), result.rows)) {
-    dayPrices[Number(row.priceId)] = row.unitPrice;
-  }
-  return parseDayPrices(dayPrices);
+  const rows = v.parse(v.array(DayCountPriceRowSchema), result.rows);
+  return parseDayPrices(
+    Object.fromEntries(rows.map((row) => [Number(row.priceId), row.unitPrice])),
+  );
 };
 
 /** Replace day prices, finish any relationship change that depends on them, then

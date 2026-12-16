@@ -11,7 +11,7 @@ import { queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { partition, requiredMapValue } from "#fp";
+import { mapById, partition, requiredMapValue } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
@@ -196,13 +196,10 @@ export const remainingFromSnapshot = <Listing extends ListingCapacityRow>(
 export const datelessRemainingFromSnapshot = (
   listings: readonly ListingCapacityRow[],
   snapshot: CapacitySnapshot,
-): Map<number, number> => {
-  const remaining = new Map<number, number>();
-  for (const listing of listings) {
-    remaining.set(listing.id, datelessRemainingOf(listing, snapshot));
-  }
-  return remaining;
-};
+): Map<number, number> =>
+  mapById((listing: ListingCapacityRow) =>
+    datelessRemainingOf(listing, snapshot),
+  )(listings);
 
 /** Each day-judged listing's remaining on every day of the snapshot's span:
  * the pool figures a dated caller judges demand over. Listings judged

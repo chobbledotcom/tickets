@@ -12,6 +12,7 @@ import { sql, sqlList } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { byId, mapNotNullish, requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import { loadByUniqueIds, mapGroupedRows } from "#shared/fp-records.ts";
 import {
   memberBlockKey,
   packageMemberMessage,
@@ -43,14 +44,13 @@ export type GroupState = {
 
 /** Reads the group rows and all of their current member settings together,
  *  with each member's pick count (`group_listings.quantity`). */
-export const groupStatesTx = async (
+export const groupStatesTx = (
   tx: TxScope,
   groupIds: readonly number[],
-): Promise<Map<number, GroupState>> => {
-  const ids = [...new Set(groupIds)];
-  if (ids.length === 0) return new Map();
-  const rows = resultRows<GroupStateRow>(
-    await tx.execute(sql`SELECT groupRow.id AS group_id, groupRow.is_package,
+): Promise<Map<number, GroupState>> =>
+  loadByUniqueIds(groupIds, async (ids) => {
+    const rows = resultRows<GroupStateRow>(
+      await tx.execute(sql`SELECT groupRow.id AS group_id, groupRow.is_package,
                    groupRow.hide_package_listings,
                    COALESCE(groupListing.quantity, 1) AS group_quantity,
                    listing.id AS listing_id,
@@ -60,32 +60,34 @@ export const groupStatesTx = async (
                 ON groupListing.group_id = groupRow.id
               LEFT JOIN listings AS listing ON listing.id = groupListing.listing_id
              WHERE groupRow.id IN (${sqlList(ids)})`),
-  );
-  const states = new Map<number, GroupState>();
-  for (const row of rows) {
-    let state = states.get(row.group_id);
-    if (!state) {
-      state = {
-        hideListings: row.hide_package_listings === 1,
-        isPackage: row.is_package === 1,
-        members: [],
-      };
-      states.set(row.group_id, state);
-    }
-    if (row.listing_id !== null) {
-      state.members.push({
-        customisableDays: row.customisable_days === 1,
-        id: row.listing_id,
-        listingType: requireValue(
-          row.listing_type,
-          "joined listing row is missing listing_type",
-        ),
-        quantity: row.group_quantity,
-      });
-    }
-  }
-  return states;
-};
+    );
+    return new Map(
+      mapGroupedRows(
+        rows,
+        (row) => row.group_id,
+        (groupId, first, groupRows): [number, GroupState] => [
+          groupId,
+          {
+            hideListings: first.hide_package_listings === 1,
+            isPackage: first.is_package === 1,
+            members: mapNotNullish((row: GroupStateRow): GroupMember | null =>
+              row.listing_id === null
+                ? null
+                : {
+                    customisableDays: row.customisable_days === 1,
+                    id: row.listing_id,
+                    listingType: requireValue(
+                      row.listing_type,
+                      "joined listing row is missing listing_type",
+                    ),
+                    quantity: row.group_quantity,
+                  },
+            )(groupRows),
+          },
+        ],
+      ),
+    );
+  });
 
 type ListingStateRow = {
   id: number;

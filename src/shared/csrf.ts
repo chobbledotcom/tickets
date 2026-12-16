@@ -37,6 +37,7 @@ export const signCsrfToken = async (): Promise<string> => {
   const hmac = base64ToBase64Url(await hmacHash(message));
   const token = `${message}.${hmac}`;
   const store = currentRequestStore();
+  // single-assignment-ignore: Caches signed CSRF token on request store.
   if (store) store.csrfToken = token;
   return token;
 };

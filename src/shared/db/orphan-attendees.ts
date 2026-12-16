@@ -178,7 +178,8 @@ export const getOrphanPaymentWorkPage = async (
   );
   const hasLookahead = rows.length > ORPHAN_PAYMENT_WORK_PAGE_SIZE;
   const visible = rows.slice(0, ORPHAN_PAYMENT_WORK_PAGE_SIZE);
-  const ordered = direction.kind === "backward" ? visible.reverse() : visible;
+  const ordered =
+    direction.kind === "backward" ? visible.toReversed() : visible;
   const attendeeIds = ordered.map(({ id }) => Number(id));
   const firstId = attendeeIds[0];
   const lastId = attendeeIds.at(-1);

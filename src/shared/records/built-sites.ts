@@ -49,6 +49,7 @@ const builtSiteWrites = {
   create: (input: BuiltSiteFormInput) => saveBuiltSite(null, input, "created"),
   remove: deleteCommand(
     findBuiltSiteById,
+    // single-assignment-ignore: deletes built-site row from database table
     (site) => records.built_sites.delete(site.id),
     (site) => logBuiltSite(site.name, "deleted"),
   ),

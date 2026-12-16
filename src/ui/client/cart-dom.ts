@@ -8,14 +8,97 @@
  * cart state and the storage behind it.
  */
 
-import { createButton, labeledButton } from "./dom.ts";
+import { createButton, createElement, labeledButton } from "./dom.ts";
 
 /** Set an element's text content if the element exists (escaping-safe). */
 export const setText = (el: Element | null, text: string): void => {
   if (el) el.textContent = text;
 };
 
-export const buildButton = (onOpen: () => void): HTMLButtonElement => {
+/** Create an element with text content and an optional class name. */
+export const textElement = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  text: string,
+  className?: string,
+): HTMLElementTagNameMap[Tag] => {
+  const el = document.createElement(tag);
+  if (className !== undefined) el.className = className;
+  el.textContent = text;
+  return el;
+};
+
+/** Build one cart row: its name, its price label, and its stepper or remove control. */
+export const buildCartRow = ({
+  isPackage,
+  name,
+  onSetQuantity,
+  priceText,
+  quantity,
+}: {
+  isPackage: boolean;
+  name: string;
+  onSetQuantity: (next: number) => void;
+  priceText: string;
+  quantity: number;
+}): HTMLElement => {
+  const row = document.createElement("div");
+  row.className = "row";
+  row.append(
+    textElement("span", name, "name"),
+    textElement("span", priceText, "price"),
+    isPackage
+      ? buildRemovalOnly(() => onSetQuantity(0))
+      : buildStepper(quantity, onSetQuantity),
+  );
+  return row;
+};
+
+/** Build a labeled `<button type="button">` wired to `onClick`. */
+export const buildActionButton = (
+  label: string,
+  className: string,
+  onClick: () => void,
+): HTMLButtonElement => {
+  const button = labeledButton(label, className);
+  button.addEventListener("click", onClick);
+  return button;
+};
+
+/** Briefly pulse the floating cart button when an item is added. */
+export const bumpButton = (button: HTMLButtonElement): void => {
+  button.animate(
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(1.15)" },
+      { transform: "scale(1)" },
+    ],
+    { duration: 200 },
+  );
+};
+
+/** Mount the shadow-DOM cart shell (floating button + modal dialog) on the page. */
+export const buildCartShell = (
+  onOpen: () => void,
+): {
+  bodyEl: HTMLDivElement;
+  button: HTMLButtonElement;
+  dialog: HTMLDialogElement;
+  host: HTMLDivElement;
+} => {
+  const host = document.createElement("div");
+  host.setAttribute("data-chobble-order", "");
+  const root = host.attachShadow({ mode: "open" });
+  applyStyles(root);
+  const dialog = document.createElement("dialog");
+  const bodyEl = document.createElement("div");
+  dialog.appendChild(bodyEl);
+  const button = buildButton(onOpen);
+  dialog.addEventListener("close", () => button.focus());
+  root.append(button, dialog);
+  return { bodyEl, button, dialog, host };
+};
+
+const buildButton = (onOpen: () => void): HTMLButtonElement => {
   const button = createButton("cart-button");
   button.hidden = true;
   const count = document.createElement("span");
@@ -28,12 +111,6 @@ export const buildButton = (onOpen: () => void): HTMLButtonElement => {
   return button;
 };
 
-export const buildCloseButton = (onClose: () => void): HTMLElement => {
-  const button = labeledButton("Close", "close");
-  button.addEventListener("click", onClose);
-  return button;
-};
-
 /** The `.stepper` shell every row control shares: the row's own buttons, then
  *  the Remove button that runs `onRemove`. */
 const buildStepperShell = (
@@ -42,13 +119,12 @@ const buildStepperShell = (
 ): HTMLElement => {
   const wrap = document.createElement("span");
   wrap.className = "stepper";
-  const remove = buildRemoveButton();
-  remove.addEventListener("click", onRemove);
+  const remove = buildActionButton("Remove", "", onRemove);
   wrap.append(...controls, remove);
   return wrap;
 };
 
-export const buildStepper = (
+const buildStepper = (
   quantity: number,
   onChange: (next: number) => void,
 ): HTMLElement => {
@@ -58,9 +134,10 @@ export const buildStepper = (
     label: string,
     delta: number,
   ): HTMLButtonElement => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = symbol;
+    const button = createElement("button", {
+      textContent: symbol,
+      type: "button",
+    });
     button.setAttribute("aria-label", label);
     button.addEventListener("click", () => onChange(quantity + delta));
     return button;
@@ -73,12 +150,9 @@ export const buildStepper = (
   return buildStepperShell([dec, value, inc], () => onChange(0));
 };
 
-/** The Remove button every cart row control shares. */
-const buildRemoveButton = (): HTMLButtonElement => labeledButton("Remove");
-
 /** A package row's only control: the whole bundle leaves the cart, and the
  *  package page owns every other count. */
-export const buildRemovalOnly = (onRemove: () => void): HTMLElement =>
+const buildRemovalOnly = (onRemove: () => void): HTMLElement =>
   buildStepperShell([], onRemove);
 
 /** The cart widget's scoped CSS. */
@@ -102,7 +176,7 @@ const CART_STYLES = `
 
 /** Attach the cart's scoped styles as an in-memory stylesheet, so a strict
  *  host-page CSP never blocks them. */
-export const applyStyles = (root: ShadowRoot): void => {
+const applyStyles = (root: ShadowRoot): void => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(CART_STYLES);
   root.adoptedStyleSheets = [sheet];

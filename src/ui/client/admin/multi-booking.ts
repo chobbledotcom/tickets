@@ -2,7 +2,12 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { buildEmbedSnippets } from "#shared/embed.ts";
-import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+import { stateCell } from "#shared/fp-cells.ts";
+import {
+  requiredAttribute,
+  requiredChild,
+  setValue,
+} from "#src/ui/client/dom.ts";
 
 /** Multi-booking link builder: track checkbox selection order and
  * render a combined URL + embed snippets once 2+ listings are selected. */
@@ -20,7 +25,7 @@ export const initMultiBookingBuilder = (): void => {
     document,
     "[data-multi-booking-embed-iframe]",
   );
-  const selectedSlugs: string[] = [];
+  const selectedSlugs = stateCell<string[]>([]);
   const domain = requiredAttribute(multiUrl, "data-domain");
   const urlPlaceholder = multiUrl.placeholder;
   const embedScriptPlaceholder = multiEmbedScript.placeholder;
@@ -31,28 +36,25 @@ export const initMultiBookingBuilder = (): void => {
   )) {
     cb.addEventListener("change", () => {
       const slug = requiredAttribute(cb, "data-multi-booking-slug");
-      if (cb.checked) {
-        selectedSlugs.push(slug);
-      } else {
-        const idx = selectedSlugs.indexOf(slug);
-        if (idx !== -1) {
-          selectedSlugs.splice(idx, 1);
-        }
-      }
-      if (selectedSlugs.length >= 2) {
-        const url = `https://${domain}/ticket/${selectedSlugs.join("+")}`;
-        multiUrl.value = url;
+      const slugs = selectedSlugs.update((current) =>
+        cb.checked
+          ? [...current, slug]
+          : current.filter((item) => item !== slug),
+      );
+      if (slugs.length >= 2) {
+        const url = `https://${domain}/ticket/${slugs.join("+")}`;
+        setValue(multiUrl, url);
         multiUrl.placeholder = "";
         const { script, iframe } = buildEmbedSnippets(url);
-        multiEmbedScript.value = script;
-        multiEmbedIframe.value = iframe;
+        setValue(multiEmbedScript, script);
+        setValue(multiEmbedIframe, iframe);
         multiEmbedScript.placeholder = "";
         multiEmbedIframe.placeholder = "";
       } else {
-        multiUrl.value = "";
+        setValue(multiUrl, "");
         multiUrl.placeholder = urlPlaceholder;
-        multiEmbedScript.value = "";
-        multiEmbedIframe.value = "";
+        setValue(multiEmbedScript, "");
+        setValue(multiEmbedIframe, "");
         multiEmbedScript.placeholder = embedScriptPlaceholder;
         multiEmbedIframe.placeholder = embedIframePlaceholder;
       }

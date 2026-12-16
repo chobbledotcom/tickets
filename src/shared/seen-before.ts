@@ -11,6 +11,7 @@ export const seenBefore = (): ((key: string) => boolean) => {
   const seen = new Set<string>();
   return (key: string): boolean => {
     if (seen.has(key)) return true;
+    // single-assignment-ignore: Tracks seen key for O(1) duplicate detection.
     seen.add(key);
     return false;
   };

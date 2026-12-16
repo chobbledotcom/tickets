@@ -37,19 +37,19 @@ export const resolveLedgerScope = (
 /** Replace the scope part of a ledger query string without touching its other
  * filters. */
 export const setLedgerScopeParam = (
-  params: URLSearchParams,
+  searchParams: URLSearchParams,
   scope: LedgerScope,
 ): void => {
-  params.delete("listing");
-  params.delete("group");
+  searchParams.delete("listing");
+  searchParams.delete("group");
   switch (scope.kind) {
     case "all":
       return;
     case "listing":
-      params.set("listing", String(scope.id));
+      searchParams.set("listing", String(scope.id));
       return;
     case "group":
-      params.set("group", String(scope.id));
+      searchParams.set("group", String(scope.id));
   }
 };
 

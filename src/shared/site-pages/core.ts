@@ -10,7 +10,7 @@
  * lives here and is exercised by plain-object unit tests.
  */
 
-import { identity, mapById, requiredMapValue } from "#fp";
+import { identity, mapById, requiredMapValue, uniqueBy } from "#fp";
 import {
   sitePageItemTargets,
   targetOfPageItem,
@@ -52,15 +52,12 @@ const itemOrder = bySortThen<SitePageItem>(
  * dangling parents (deletes cascade), so no filtering or ordering is needed. */
 export const pageParentMapFromEdges = (
   edges: readonly SitePageItem[],
-): ReadonlyMap<number, number> => {
-  const parentByChild = new Map<number, number>();
-  for (const edge of edges) {
-    if (edge.itemType === "page" && !parentByChild.has(edge.itemId)) {
-      parentByChild.set(edge.itemId, edge.pageId);
-    }
-  }
-  return parentByChild;
-};
+): ReadonlyMap<number, number> =>
+  new Map(
+    uniqueBy((edge: SitePageItem) => edge.itemId)(
+      edges.filter((edge) => edge.itemType === "page"),
+    ).map((edge) => [edge.itemId, edge.pageId]),
+  );
 
 /**
  * Build the adjacency model from raw rows. Sorts the inputs itself, so it is
@@ -73,13 +70,12 @@ export const buildForest = (
 ): Forest => {
   const byId = mapById(identity<SitePageNavRow>)(pages);
 
-  const itemsByPage = new Map<number, SitePageItem[]>();
-  for (const item of items) {
-    const list = itemsByPage.get(item.pageId);
-    if (list) list.push(item);
-    else itemsByPage.set(item.pageId, [item]);
-  }
-  for (const list of itemsByPage.values()) list.sort(itemOrder);
+  const itemsByPage = new Map(
+    [...Map.groupBy(items, (item) => item.pageId)].map(([pageId, list]) => [
+      pageId,
+      list.toSorted(itemOrder),
+    ]),
+  );
 
   // First page-parent wins (the app guarantees at most one). An edge whose
   // parent page is not in `byId` is ignored, so the child stays a root.
@@ -93,7 +89,7 @@ export const buildForest = (
 
   const rootIds = [...byId.values()]
     .filter((p) => !parentByChild.has(p.id))
-    .sort(bySortOrderThenId)
+    .toSorted(bySortOrderThenId)
     .map((p) => p.id);
 
   return { byId, itemsByPage, parentByChild, rootIds };
@@ -149,7 +145,7 @@ export const eligibleChildPages = (
         !forest.parentByChild.has(p.id) &&
         !wouldCreateCycle(forest, currentPageId, p.id),
     )
-    .sort(bySortOrderThenId);
+    .toSorted(bySortOrderThenId);
 
 /** Slugs that shadow a core route or nav label — rejected for a page. */
 const RESERVED_SLUGS: ReadonlySet<string> = new Set([
@@ -185,14 +181,14 @@ const anchorPageId = (
   // A leaf can sit under several pages. Pick by the occurrence's own edge
   // `sort_order`, then page id. The parent page's root order is unused while
   // the page is nested.
-  const candidates: { edgeOrder: number; pageId: number }[] = [];
-  for (const [pid, list] of forest.itemsByPage) {
-    const match = list.find((i) => i.itemType === kind && i.itemId === id);
-    if (match && forest.byId.has(pid)) {
-      candidates.push({ edgeOrder: match.sortOrder, pageId: pid });
-    }
-  }
-  candidates.sort((x, y) => x.edgeOrder - y.edgeOrder || x.pageId - y.pageId);
+  const candidates = [...forest.itemsByPage]
+    .flatMap(([pid, list]) => {
+      const match = list.find((i) => i.itemType === kind && i.itemId === id);
+      return match && forest.byId.has(pid)
+        ? [{ edgeOrder: match.sortOrder, pageId: pid }]
+        : [];
+    })
+    .toSorted((x, y) => x.edgeOrder - y.edgeOrder || x.pageId - y.pageId);
   return candidates[0]?.pageId ?? null;
 };
 

@@ -17,6 +17,7 @@ import {
   refundAuthorityWorkSql,
 } from "#payment/refund-authority-lifecycle.ts";
 import { RECOVERY_PRUNABLE_NODES } from "#payment/sumup-recovery-machine-spec.ts";
+import { mapWithState } from "#shared/fp-cells.ts";
 import {
   CHECKOUT_BUNDLE_RETENTION_MS,
   MAINTENANCE_PRUNE_BATCH,
@@ -270,11 +271,10 @@ const inviteStatements = (ids: number[]): SqlStatement[] => {
 };
 
 const lastResultIndexes = (batches: SqlStatement[][]): number[] =>
-  batches.reduce((indexes, batch) => {
-    const previous = indexes[indexes.length - 1] ?? -1;
-    indexes.push(previous + batch.length);
-    return indexes;
-  }, [] as number[]);
+  mapWithState(batches, -1, (previous, batch) => {
+    const next = previous + batch.length;
+    return [next, next] as const;
+  });
 
 export const runDatabasePruning = async (
   checkpoint: string | null = null,

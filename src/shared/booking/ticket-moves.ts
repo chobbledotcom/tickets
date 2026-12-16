@@ -6,6 +6,7 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { filter, requiredMapValue, sumOf } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 
@@ -82,6 +83,37 @@ const STEP: Record<TicketDirection, number> = { admit: 1, release: -1 };
  * fractional count writes a torn booking, so the write refuses it. */
 const isWholeTicketCount = safeIntegerAtLeast(0);
 
+const applyMoveToLines = (
+  direction: TicketDirection,
+  pairLines: readonly StoredTicketLine[],
+  count: number,
+): { left: number; lines: StoredTicketLine[] } => {
+  const left = stateCell(count);
+  const updated = pairLines.map((line) => {
+    const step = Math.min(left.get(), ROOM[direction](line));
+    left.update((remaining) => remaining - step);
+    return { ...line, checked_in: line.checked_in + STEP[direction] * step };
+  });
+  return { left: left.get(), lines: updated };
+};
+
+const applyPairMoves = (
+  direction: TicketDirection,
+  pairLines: readonly StoredTicketLine[],
+  indexedMoves: readonly { index: number; move: TicketMove }[],
+): {
+  lines: StoredTicketLine[];
+  moved: { index: number; move: TicketMove }[];
+} => {
+  const current = stateCell(pairLines);
+  const moved = indexedMoves.map(({ index, move }) => {
+    const next = applyMoveToLines(direction, current.get(), move.count);
+    current.write(next.lines);
+    return { index, move: { ...move, count: move.count - next.left } };
+  });
+  return { lines: [...current.get()], moved };
+};
+
 /** Move each count over the person's lines on that listing in the order
  * given, filling (or emptying) one line before the next. Answers the lines
  * that changed and the tickets each move really moved (less than asked when
@@ -96,30 +128,42 @@ export const spreadTicketMoves = (
   if (bad !== undefined) {
     throw new Error(`Invalid ticket count: ${bad.count}`);
   }
-  const after = lines.map((line) => ({ ...line, before: line.checked_in }));
-  const moved = moves.map((move) => {
-    let left = move.count;
-    for (const line of after) {
-      if (line.attendee_id !== move.attendeeId) continue;
-      if (line.listing_id !== move.listingId) continue;
-      const step = Math.min(left, ROOM[direction](line));
-      line.checked_in += STEP[direction] * step;
-      left -= step;
-    }
-    return { ...move, count: move.count - left };
-  });
-  const changed = after
-    .filter((line) => line.checked_in !== line.before)
-    .map(({ checked_in, id }) => ({ checked_in, id }));
+  const linesByPair = Map.groupBy(lines, (line) => linePairKey(line));
+  const movesByPair = Map.groupBy(
+    moves.map((move, index) => ({ index, move })),
+    ({ move }) => pairKey(move.attendeeId, move.listingId),
+  );
+  const results = [...movesByPair].map(([key, indexedMoves]) =>
+    applyPairMoves(direction, linesByPair.get(key) ?? [], indexedMoves),
+  );
+  const updatedById = new Map(
+    results.flatMap((result) => result.lines).map((line) => [line.id, line]),
+  );
+  const movedByIndex = new Map(
+    results
+      .flatMap((result) => result.moved)
+      .map(({ index, move }) => [index, move]),
+  );
+  const afterPairs = lines.map((line) => ({
+    before: line.checked_in,
+    line: updatedById.get(line.id) ?? line,
+  }));
+  const after = afterPairs.map(({ line }) => line);
+  const changed = afterPairs
+    .filter(({ before, line }) => line.checked_in !== before)
+    .map(({ line: { checked_in, id } }) => ({ checked_in, id }));
   // What every touched pair still owes after the whole write: the honest
   // remainder for a door that raced another door for the same tickets.
   const bookings = pairBookingsOf(moves, after);
-  const movedWithOwed = moved.map((move) => ({
-    ...move,
-    owedAfter: remainingTickets(
-      requiredMapValue(bookings, pairKey(move.attendeeId, move.listingId)),
-    ),
-  }));
+  const movedWithOwed = moves.map((_, index) => {
+    const move = requiredMapValue(movedByIndex, index);
+    return {
+      ...move,
+      owedAfter: remainingTickets(
+        requiredMapValue(bookings, pairKey(move.attendeeId, move.listingId)),
+      ),
+    };
+  });
   return { changed, moved: movedWithOwed };
 };
 /** The tickets a set of moves covers in total. */

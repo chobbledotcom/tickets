@@ -242,6 +242,7 @@ export const refundLifecycleFor = (
   const recovery = rule.recovery(state);
   return {
     blocks: {
+      // single-assignment-ignore: invokes delete-move predicate on lifecycle rule
       delete: rule.stops.delete(state),
       merge: rule.stops.merge(state),
     },
@@ -261,7 +262,7 @@ export const refundMoveRefusalOrNull = (
   const blocking = states
     .map((state) => ({ rule: REFUND_LIFECYCLE[state.kind], state }))
     .filter(({ rule, state }) => rule.stops[move](state))
-    .sort((one, other) => one.rule.saidFirst - other.rule.saidFirst)[0];
+    .toSorted((one, other) => one.rule.saidFirst - other.rule.saidFirst)[0];
   return blocking === undefined
     ? null
     : blocking.rule.recovery(blocking.state).refusal;

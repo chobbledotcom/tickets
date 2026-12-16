@@ -21,6 +21,7 @@ import {
   DenoRevisionSchema,
 } from "#shared/deno-deploy-schema.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import type {
   HostingProviderApi,
   PrepareSiteFn,
@@ -164,7 +165,7 @@ const envVar = ([key, value]: [string, string]): DenoEnvVarUpdate => ({
 const setEnvVarsImpl = (appId: string, secrets: [string, string][]) =>
   patchAppEnvVars(appId, secrets.map(envVar), "Set app env vars");
 
-const REVISION_POLL_BACKOFF_MS = Array<number>(20).fill(1_000);
+const REVISION_POLL_BACKOFF_MS = Array.from({ length: 20 }, () => 1_000);
 
 class RevisionPendingError extends Error {}
 
@@ -189,22 +190,27 @@ const fetchRevision = async (
     (text) => parseJson(DenoRevisionSchema, text),
   );
 
+const nextRevision = async (
+  initial: DenoRevision,
+  shouldFetch: boolean,
+): Promise<DenoRevision> => {
+  if (!shouldFetch) return initial;
+  const fetched = await fetchRevision(initial.id);
+  if (!fetched.ok) throw new Error(fetched.error);
+  return fetched.value;
+};
+
 const waitForRevision = async (
   initial: DenoRevision,
 ): Promise<Result<void>> => {
-  let current = initial;
-  let fetchNext = false;
+  const fetchNext = stateCell(false);
   try {
     return await retryWithBackoff(
       async () => {
-        if (fetchNext) {
-          const fetched = await fetchRevision(initial.id);
-          if (!fetched.ok) throw new Error(fetched.error);
-          current = fetched.value;
-        }
+        const current = await nextRevision(initial, fetchNext.get());
         const outcome = revisionOutcome(current);
         if (outcome) return outcome;
-        fetchNext = true;
+        fetchNext.write(true);
         throw new RevisionPendingError();
       },
       REVISION_POLL_BACKOFF_MS,

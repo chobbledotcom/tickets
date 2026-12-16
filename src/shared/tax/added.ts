@@ -14,16 +14,14 @@ type SavedAssessment = { bookingGroup: string; state: TaxState };
 export const addedTaxByOrder = (
   stored: readonly SavedAssessment[],
 ): Map<string, number> => {
-  const added = new Map<string, number>();
-  for (const { bookingGroup, state } of stored) {
-    if (
-      state.kind === "active" &&
-      state.assessment.policy.mode === "add_to_total"
-    ) {
-      added.set(bookingGroup, state.assessment.taxAmount);
-    } else {
-      added.delete(bookingGroup);
-    }
-  }
-  return added;
+  const latest = new Map(
+    stored.map(({ bookingGroup, state }) => [bookingGroup, state]),
+  );
+  return new Map(
+    [...latest].flatMap(([bookingGroup, state]): readonly [string, number][] =>
+      state.kind === "active" && state.assessment.policy.mode === "add_to_total"
+        ? [[bookingGroup, state.assessment.taxAmount]]
+        : [],
+    ),
+  );
 };

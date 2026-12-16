@@ -71,35 +71,28 @@ export const trimAuthToken = (authToken: string): string =>
 export const generatePassJson = (
   data: PassData,
   creds: SigningCredentials,
-): Record<string, unknown> => {
-  const pass: Record<string, unknown> = {
-    authenticationToken: padAuthToken(data.serialNumber),
-    backgroundColor: data.backgroundColor || "rgb(255, 255, 255)",
-    barcodes: [
-      {
-        format: "PKBarcodeFormatQR",
-        message: data.checkinUrl,
-        messageEncoding: "iso-8859-1",
-      },
-    ],
-    description: data.description,
-    eventTicket: buildEventTicketFields(data),
-    foregroundColor: data.foregroundColor || "rgb(0, 0, 0)",
-    formatVersion: 1,
-    labelColor: data.labelColor || "rgb(100, 100, 100)",
-    organizationName: data.organizationName,
-    passTypeIdentifier: creds.passTypeId,
-    serialNumber: data.serialNumber,
-    teamIdentifier: creds.teamId,
-    webServiceURL: data.webServiceURL,
-  };
-
-  if (data.listingDate) {
-    pass.relevantDate = data.listingDate;
-  }
-
-  return pass;
-};
+): Record<string, unknown> => ({
+  authenticationToken: padAuthToken(data.serialNumber),
+  backgroundColor: data.backgroundColor || "rgb(255, 255, 255)",
+  barcodes: [
+    {
+      format: "PKBarcodeFormatQR",
+      message: data.checkinUrl,
+      messageEncoding: "iso-8859-1",
+    },
+  ],
+  description: data.description,
+  eventTicket: buildEventTicketFields(data),
+  foregroundColor: data.foregroundColor || "rgb(0, 0, 0)",
+  formatVersion: 1,
+  labelColor: data.labelColor || "rgb(100, 100, 100)",
+  organizationName: data.organizationName,
+  passTypeIdentifier: creds.passTypeId,
+  serialNumber: data.serialNumber,
+  teamIdentifier: creds.teamId,
+  webServiceURL: data.webServiceURL,
+  ...(data.listingDate ? { relevantDate: data.listingDate } : {}),
+});
 
 /** Pass field entry */
 type PassField = {

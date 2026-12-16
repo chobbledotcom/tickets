@@ -315,22 +315,17 @@ const sendRegistrationNotifications = async (
   if (errors.length > 0) throw errors[0];
 };
 
-const queueRegistrationNotifications = async (
+const loadOrRestorePackageFacts = async (
   entries: EmailEntry[],
-  currency: string,
-  source: WebhookBookingSource,
-  suppliedPackageFacts?: RegistrationPackageFacts,
-  freeTexts?: FreeTextAnswers,
-  clearPendingFlagsFor?: FlagOwningAttendees,
-  recoverSides?: RecoveredSides,
-  sides?: ChosenSides,
-): Promise<void> => {
-  let packageFacts: RegistrationPackageFacts | undefined;
+  suppliedPackageFacts: RegistrationPackageFacts | undefined,
+  clearPendingFlagsFor: FlagOwningAttendees,
+  recoverSides: RecoveredSides,
+): Promise<RegistrationPackageFacts | undefined> => {
   try {
     const needsPackageFacts =
       registrationWebhookUrls(entries).length > 0 ||
       registrationEmailDelivery(entries) !== null;
-    packageFacts = needsPackageFacts
+    return needsPackageFacts
       ? (suppliedPackageFacts ?? (await loadRegistrationPackageFacts(entries)))
       : suppliedPackageFacts;
   } catch (error) {
@@ -350,6 +345,24 @@ const queueRegistrationNotifications = async (
     await reportRegistrationDeliveryError(clearPendingFlagsFor === undefined);
     throw error;
   }
+};
+
+const queueRegistrationNotifications = async (
+  entries: EmailEntry[],
+  currency: string,
+  source: WebhookBookingSource,
+  suppliedPackageFacts?: RegistrationPackageFacts,
+  freeTexts?: FreeTextAnswers,
+  clearPendingFlagsFor?: FlagOwningAttendees,
+  recoverSides?: RecoveredSides,
+  sides?: ChosenSides,
+): Promise<void> => {
+  const packageFacts = await loadOrRestorePackageFacts(
+    entries,
+    suppliedPackageFacts,
+    clearPendingFlagsFor,
+    recoverSides,
+  );
   addPendingWork(
     sendRegistrationNotifications({
       clearPendingFlagsFor,

@@ -61,6 +61,7 @@ const passedByNoRow = new WeakSet<SqlStatement>();
 /** Name SQL as one condition that AND and OR cannot split: a comparison, a
  *  test, a call. A condition with a bare AND or OR in it is not whole. */
 export const wholeCondition = (statement: SqlStatement): Expr<boolean> => {
+  // single-assignment-ignore: records whole-condition metadata in WeakSet
   wholeConditions.add(statement);
   return valued(statement);
 };
@@ -69,6 +70,7 @@ export const wholeCondition = (statement: SqlStatement): Expr<boolean> => {
 export const matchingNothing = <Statement extends SqlStatement>(
   statement: Statement,
 ): Statement => {
+  // single-assignment-ignore: records empty-match metadata in WeakSet
   passedByNoRow.add(statement);
   return statement;
 };
@@ -114,7 +116,10 @@ export const and: Joiner = (...conditions) => {
     .flatMap((condition) => joinedByAnd.get(condition) ?? [condition]);
   if (needed.length === 0) return ALWAYS;
   const all = joinedBy(needed, sql` AND `);
-  if (needed.length > 1) joinedByAnd.set(all, needed);
+  if (needed.length > 1) {
+    // single-assignment-ignore: records flattened AND operands in WeakMap
+    joinedByAnd.set(all, needed);
+  }
   return needed.some(matchesNothing) ? matchingNothing(all) : all;
 };
 

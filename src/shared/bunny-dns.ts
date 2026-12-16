@@ -2,7 +2,7 @@
  *  with certificate retry, and record cleanup. */
 
 import * as v from "valibot";
-import { range } from "#fp";
+import { iterateUntilAsync } from "#fp";
 import {
   type BunnyApiResult,
   bunnyClient,
@@ -163,18 +163,18 @@ const addCnameRecord = async (
 
 /** Validate the hostname on the pull zone, waiting between tries so the fresh
  *  DNS record can propagate. One first try, then CERT_RETRY_COUNT retries. */
-const retryCertificateSetup = async (
+const retryCertificateSetup = (
   deps: SubdomainRegistrarDeps,
   fullDomain: string,
-): Promise<BunnyApiResult> => {
-  let cdnResult = await deps.validateCustomDomain(fullDomain);
-  for (const attempt of range(0, CERT_RETRY_COUNT)) {
-    if (cdnResult.ok) return cdnResult;
+): Promise<BunnyApiResult> =>
+  iterateUntilAsync(0, async (attempt) => {
+    const cdnResult = await deps.validateCustomDomain(fullDomain);
+    if (cdnResult.ok || attempt >= CERT_RETRY_COUNT) {
+      return { done: true, value: cdnResult };
+    }
     await deps.delay(certRetryDelay(attempt));
-    cdnResult = await deps.validateCustomDomain(fullDomain);
-  }
-  return cdnResult;
-};
+    return { done: false, next: attempt + 1 };
+  });
 
 /** The registration flow: availability, CNAME record, hostname validation
  *  with retries, and cleanup when validation fails. */

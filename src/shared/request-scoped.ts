@@ -39,10 +39,25 @@ export type Scope<S extends object> = {
   current: () => S | undefined;
 };
 
+const runInStorage = <S extends object, T>(
+  storage: AsyncLocalStorage<S>,
+  store: S,
+  fn: () => T,
+  onError: () => void,
+): T => {
+  try {
+    return storage.run(store, fn);
+  } catch (error) {
+    onError();
+    throw error;
+  }
+};
+
 /** Build a {@link Scope}. */
 export const createScope = <S extends object>(): Scope<S> => {
   const storage = new AsyncLocalStorage<S>();
   const end = (store: S): void => {
+    // single-assignment-ignore: Marks finished scope store in WeakSet.
     endedStores.add(store);
   };
   const run = <T>(store: S, fn: () => T): T => {
@@ -51,13 +66,7 @@ export const createScope = <S extends object>(): Scope<S> => {
         "Scope store reused after its scope ended — mint a fresh store object for every run",
       );
     }
-    let result: T;
-    try {
-      result = storage.run(store, fn);
-    } catch (error) {
-      end(store);
-      throw error;
-    }
+    const result = runInStorage(storage, store, fn, () => end(store));
     if (result instanceof Promise) {
       return result.finally(() => end(store)) as T;
     }

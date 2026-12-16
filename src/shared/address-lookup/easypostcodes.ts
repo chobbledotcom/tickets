@@ -47,22 +47,17 @@ const entryMatch = (entry: EasypostcodesEntry): AddressMatch | undefined => {
   return { ...coords, line };
 };
 
-/** Look up a normalised postcode against the EasyPostcodes API. An
- * unknown-but-well-formed postcode answers 404. That is a normal "no matches"
- * outcome, not a provider failure, so it reads (and caches) as the empty
- * list. */
-export const fetchEasypostcodesAddresses = async (
+const requestEntries = async (
   search: string,
   apiKey: string,
-): Promise<Result<AddressMatch[]>> => {
+): Promise<Result<EasypostcodesEntry[]>> => {
   const client = defineApiClient({
     baseUrl: API_BASE,
     headers: () => ({ Key: apiKey }),
     unreadableError: (label) => `${label} returned an unexpected response`,
   });
-  let found: Result<EasypostcodesEntry[]>;
   try {
-    found = await client.request(
+    return await client.request(
       encodeURIComponent(search) + GEO_QUERY,
       {},
       EasypostcodesResponseSchema,
@@ -72,6 +67,17 @@ export const fetchEasypostcodesAddresses = async (
   } catch (error) {
     return errorResult(`EasyPostcodes lookup failed: ${String(error)}`);
   }
+};
+
+/** Look up a normalised postcode against the EasyPostcodes API. An
+ * unknown-but-well-formed postcode answers 404. That is a normal "no matches"
+ * outcome, not a provider failure, so it reads (and caches) as the empty
+ * list. */
+export const fetchEasypostcodesAddresses = async (
+  search: string,
+  apiKey: string,
+): Promise<Result<AddressMatch[]>> => {
+  const found = await requestEntries(search, apiKey);
   return found.ok ? okResult(mapNotNullish(entryMatch)(found.value)) : found;
 };
 

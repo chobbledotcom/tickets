@@ -11,6 +11,7 @@ import {
   type ComputedRefund,
   computeAttendeeRefund,
   computeAttendeeRefunds,
+  type RefundPlanInput,
 } from "./plan.ts";
 import {
   type RefundLedgerResult,
@@ -34,6 +35,21 @@ const postComputedRefund = async (
   }
 };
 
+const prepareAttendeeRefund = async (
+  input: RefundPlanInput,
+): Promise<ComputedRefund | null> => {
+  try {
+    return await computeAttendeeRefund(input);
+  } catch (error) {
+    logRefundLedgerError({
+      attendeeId: input.attendeeId,
+      error,
+      kind: "single_preparation",
+    });
+    return null;
+  }
+};
+
 /**
  * Record every safe reversal for one attendee and name the outcome of each
  * returned provider reference. A failure is logged and returned as
@@ -45,18 +61,14 @@ export const recordAttendeeRefund = async (
   references: RefundReferences,
   memo?: string,
 ): Promise<RefundLedgerResult> => {
-  let computed: ComputedRefund;
-  try {
-    computed = await computeAttendeeRefund({
-      attendeeId,
-      references,
-      ...(memo === undefined ? {} : { memo }),
-    });
-  } catch (error) {
-    logRefundLedgerError({ attendeeId, error, kind: "single_preparation" });
-    return refundLedgerResult(references);
-  }
-  return await postComputedRefund(attendeeId, computed);
+  const computed = await prepareAttendeeRefund({
+    attendeeId,
+    references,
+    ...(memo === undefined ? {} : { memo }),
+  });
+  return computed === null
+    ? refundLedgerResult(references)
+    : await postComputedRefund(attendeeId, computed);
 };
 
 type RefundLedgerTarget = {

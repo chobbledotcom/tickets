@@ -52,11 +52,12 @@ export const buildFlashCookie = (
   const type = FLASH_TYPE_CHAR[level];
   // Keys are assigned in alphabetical order so the serialized JSON matches the
   // sorted object literals the tests build. Parsing is order-independent.
-  const obj: Record<string, string> = {};
-  if (formToken) obj.f = formToken;
-  obj.m = message;
-  if (result) obj.r = result;
-  obj.t = type;
+  const obj: Record<string, string> = {
+    ...(formToken ? { f: formToken } : {}),
+    m: message,
+    ...(result ? { r: result } : {}),
+    t: type,
+  };
   const value = encodeURIComponent(JSON.stringify(obj));
   return `${flashCookieName(
     id,

@@ -3,7 +3,8 @@
 /// <reference lib="dom.iterable" />
 /** Embed loader: creates an iframe and wires iframe-resizer. */
 
-import { requiredAttribute } from "#src/ui/client/dom.ts";
+import { recordCell } from "#shared/fp-cells.ts";
+import { createElement, requiredAttribute } from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";
 
 export const initEmbed = (script: HTMLScriptElement): void => {
@@ -12,9 +13,10 @@ export const initEmbed = (script: HTMLScriptElement): void => {
   const iframeSrc = `${origin}/ticket/${listings.join("+")}?iframe=true`;
   const title = script.dataset.title ?? "Listings";
 
-  const iframe = document.createElement("iframe");
-  iframe.src = iframeSrc;
-  iframe.loading = "lazy";
+  const iframe = createElement("iframe", {
+    loading: "lazy",
+    src: iframeSrc,
+  });
   iframe.style.border = "none";
   iframe.style.width = "100%";
   iframe.setAttribute("title", title);
@@ -24,11 +26,11 @@ export const initEmbed = (script: HTMLScriptElement): void => {
   parentScript.async = true;
   parentScript.fetchPriority = "high";
 
-  let scriptLoaded = false;
-  let iframeLoaded = false;
+  const loaded = recordCell({ iframe: false, script: false });
 
   const initResize = () => {
-    if (!scriptLoaded || !iframeLoaded) return;
+    const { iframe: iframeReady, script: scriptReady } = loaded.get();
+    if (!scriptReady || !iframeReady) return;
     window.iframeResize(
       {
         license: "GPLv3",
@@ -38,12 +40,12 @@ export const initEmbed = (script: HTMLScriptElement): void => {
   };
 
   parentScript.onload = () => {
-    scriptLoaded = true;
+    loaded.patch({ script: true });
     initResize();
   };
 
   iframe.onload = () => {
-    iframeLoaded = true;
+    loaded.patch({ iframe: true });
     initResize();
   };
 

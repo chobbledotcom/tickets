@@ -166,6 +166,7 @@ const conflictTail = <Name extends TableName>(
   );
   const changes = [
     ...taken,
+    // single-assignment-ignore: invokes upsert conflict SET clause callback
     ...assignments(conflict.set?.(row, excluded) ?? {}),
   ];
   if (changes.length === 0) {

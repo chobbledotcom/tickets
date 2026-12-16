@@ -345,25 +345,24 @@ export const buildAttendeeEditBatch = (
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
   { allowOverbook, removedLineAnswers }: EditRules,
 ): SqlStatement[] => {
-  const statements = removedLines(desired, existingByKey).flatMap(
-    (booking): SqlStatement[] => [
+  const [existingLines, newLines] = existingAndNewLines(desired);
+  const lineStatements = (line: DesiredListingLine): SqlStatement[] => {
+    const { guarded, statement } = lineStatementFor(
+      line,
+      attendeeId,
+      existingByKey,
+      allowOverbook,
+    );
+    return guarded ? [statement, CAPACITY_GUARD] : [statement];
+  };
+  return [
+    ...removedLines(desired, existingByKey).flatMap((booking) => [
       removedRowGuard(attendeeId, booking, removedLineAnswers),
       bookingRowDelete(attendeeId, booking),
-    ],
-  );
-  for (const lines of existingAndNewLines(desired)) {
-    for (const line of lines) {
-      const { guarded, statement } = lineStatementFor(
-        line,
-        attendeeId,
-        existingByKey,
-        allowOverbook,
-      );
-      statements.push(statement);
-      if (guarded) statements.push(CAPACITY_GUARD);
-    }
-  }
-  return statements;
+    ]),
+    ...existingLines.flatMap(lineStatements),
+    ...newLines.flatMap(lineStatements),
+  ];
 };
 
 /** How an edit treats capacity and the answers of removed lines. */

@@ -171,12 +171,13 @@ export const defineMaintenanceTasks = <
 >(
   tasks: Tasks,
 ): Tasks => {
-  const names = new Set<string>();
-  for (const task of tasks) {
-    if (names.has(task.name)) {
+  const firstIndex = new Map<string, number>(
+    tasks.map((task, index) => [task.name, index] as const).toReversed(),
+  );
+  for (const [index, task] of tasks.entries()) {
+    if (firstIndex.get(task.name) !== index) {
       throw new Error(`Duplicate maintenance task: ${task.name}`);
     }
-    names.add(task.name);
     validateTask(task);
   }
   const startup = maintenanceStartupCalls(tasks);

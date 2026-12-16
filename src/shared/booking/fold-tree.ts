@@ -18,7 +18,7 @@ import {
 } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { compact, requiredMapValue, uniqueBy } from "#fp";
+import { compact, requiredMapValue, sumOf, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import type { StandInName } from "#shared/package-privacy.ts";
@@ -109,23 +109,16 @@ type FoldableParent = { node: BookingNode; parentQty: number };
 const selectFoldableParents = (
   nodes: readonly BookingNode[],
   quantities: ReadonlyMap<number, number>,
-): FoldableParent[] => {
-  const selectedParentIds = new Set<number>();
-  return compact(
-    nodes.map((node) => {
-      const parentQty = quantities.get(node.listingId) ?? 0;
-      if (
-        parentQty <= 0 ||
-        node.children.length === 0 ||
-        selectedParentIds.has(node.listingId)
-      ) {
-        return null;
-      }
-      selectedParentIds.add(node.listingId);
-      return { node, parentQty };
-    }),
-  );
-};
+): FoldableParent[] =>
+  uniqueBy((node: BookingNode) => node.listingId)(
+    nodes.filter(
+      (node) =>
+        (quantities.get(node.listingId) ?? 0) > 0 && node.children.length > 0,
+    ),
+  ).map((node) => ({
+    node,
+    parentQty: requiredMapValue(quantities, node.listingId),
+  }));
 
 /** A bookable child paired with the per-unit quantity chosen under one parent
  * (always > 0 — zero-quantity children are dropped). */
@@ -190,15 +183,13 @@ export const resolveChildSelections = (
   if (hasUnavailableChildSelection(parentId, bookableIds, form)) {
     return { error: t("public.ticket.child_required", { name }) };
   }
-  const selections: ChildSelection[] = [];
-  let total = 0;
-  for (const child of bookable) {
-    const qty = childQtyField(parentId, child.listing.id, form);
-    if (qty > 0) {
-      selections.push({ child, qty });
-      total += qty;
-    }
-  }
+  const selections = bookable
+    .map((child) => ({
+      child,
+      qty: childQtyField(parentId, child.listing.id, form),
+    }))
+    .filter(({ qty }) => qty > 0);
+  const total = sumOf((selection: ChildSelection) => selection.qty)(selections);
   // Auto-select: nothing submitted for a sole bookable child fills the whole
   // parent quantity.
   if (total === 0 && bookable.length === 1) {
@@ -254,6 +245,7 @@ const recordDuration = (state: FoldState, duration: number): string | null => {
   ) {
     return t("public.ticket.mixed_durations");
   }
+  // single-assignment-ignore: records shared duration in fold accumulator
   state.customisableDuration = duration;
   return null;
 };
@@ -298,12 +290,16 @@ export const foldChild = (
         name,
       });
     }
+    // single-assignment-ignore: records child price in fold accumulator
     state.customPrices.set(childId, price);
   }
+  // single-assignment-ignore: records summed quantity in fold accumulator
   state.quantities.set(childId, summed);
   if (!state.listings.some((e) => e.listing.id === childId)) {
+    // single-assignment-ignore: appends child listing to fold accumulator
     state.listings.push(child);
   }
+  // single-assignment-ignore: appends child allocation to fold accumulator
   state.allocations.push({ childId, parentId, qty: childQty });
   return null;
 };
@@ -384,10 +380,9 @@ export const resolvedByNodeKey = (
       new Map(children.map((c) => [c.listing.id, c])),
     ]),
   );
-  const resolved = new Map<string, TicketListing>();
   // Each nodeKey is unique, so any full walk reaches them all — order is moot.
-  for (const node of nodesDeepestFirst(tree)) {
-    resolved.set(
+  return new Map(
+    nodesDeepestFirst(tree).map((node) => [
       node.nodeKey,
       node.edgeRef.kind === "parent_child"
         ? requiredMapValue(
@@ -395,9 +390,8 @@ export const resolvedByNodeKey = (
             node.listingId,
           )
         : requiredMapValue(topById, node.listingId),
-    );
-  }
-  return resolved;
+    ]),
+  );
 };
 
 /**

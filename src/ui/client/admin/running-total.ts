@@ -10,6 +10,9 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
+import { recordCell } from "#shared/fp-cells.ts";
+import { setDomProps } from "#src/ui/client/dom.ts";
+
 const PII_FIELDS = ["name", "email", "phone", "address", "specialInstructions"];
 
 const RECALC_DELAY_MS = 250;
@@ -41,22 +44,24 @@ export const initRunningTotal = (): void => {
   // With JS the total updates live, so the button is redundant. Hide it via
   // the shared .hidden class and show the inline summary instead. One or the
   // other, rather than both.
-  button.type = "button";
+  setDomProps(button, { type: "button" });
   button.classList.add("hidden");
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let inFlight = false;
-  let queued = false;
+  const state = recordCell<{
+    inFlight: boolean;
+    queued: boolean;
+    timer: ReturnType<typeof setTimeout> | undefined;
+  }>({ inFlight: false, queued: false, timer: undefined });
 
   const render = async (): Promise<void> => {
-    if (inFlight) {
-      queued = true;
+    if (state.get().inFlight) {
+      state.patch({ queued: true });
       return;
     }
-    inFlight = true;
+    state.patch({ inFlight: true });
     try {
       do {
-        queued = false;
+        state.patch({ queued: false });
         try {
           const response = await fetch(action, {
             body: pricingBody(form),
@@ -67,15 +72,15 @@ export const initRunningTotal = (): void => {
           // A network hiccup leaves the previous total in place rather than
           // flashing an error mid-typing.
         }
-      } while (queued);
+      } while (state.get().queued);
     } finally {
-      inFlight = false;
+      state.patch({ inFlight: false });
     }
   };
 
   const schedule = (): void => {
-    clearTimeout(timer);
-    timer = setTimeout(render, RECALC_DELAY_MS);
+    clearTimeout(state.get().timer);
+    state.patch({ timer: setTimeout(render, RECALC_DELAY_MS) });
   };
 
   form.addEventListener("input", schedule);

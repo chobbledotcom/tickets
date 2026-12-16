@@ -44,32 +44,30 @@ type VersionCapture = {
  * versioned `info` event is seen.
  */
 export const captureVersion = (socket: UptimeKumaSocket): VersionCapture => {
-  let listener: SocketListener;
-  const promise = new Promise<VersionOutcome>((resolve) => {
-    listener = (value) => {
-      try {
-        const parsed = v.safeParse(InfoSchema, value);
-        if (!parsed.success) {
-          throw new UptimeKumaError("unsupported_version", "invalid_info");
-        }
-        const info = parsed.output;
-        if (info.version === undefined) {
-          socket.once("info", listener);
-          return;
-        }
-        requireSupportedVersion(info.version);
-        resolve({ ok: true });
-      } catch (error) {
-        resolve({ error, ok: false });
+  const outcome = Promise.withResolvers<VersionOutcome>();
+  const listener: SocketListener = (value) => {
+    try {
+      const parsed = v.safeParse(InfoSchema, value);
+      if (!parsed.success) {
+        throw new UptimeKumaError("unsupported_version", "invalid_info");
       }
-    };
-    socket.once("info", listener);
-  });
+      const info = parsed.output;
+      if (info.version === undefined) {
+        socket.once("info", listener);
+        return;
+      }
+      requireSupportedVersion(info.version);
+      outcome.resolve({ ok: true });
+    } catch (error) {
+      outcome.resolve({ error, ok: false });
+    }
+  };
+  socket.once("info", listener);
   return {
     cancel: () => socket.off("info", listener),
     read: async (): Promise<void> => {
-      const outcome = await withEventTimeout(promise, "info");
-      if (!outcome.ok) throw outcome.error;
+      const result = await withEventTimeout(outcome.promise, "info");
+      if (!result.ok) throw result.error;
     },
   };
 };

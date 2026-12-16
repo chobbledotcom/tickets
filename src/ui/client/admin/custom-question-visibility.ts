@@ -13,7 +13,11 @@
  * takes that ticket. A hidden one is disabled, so the form never posts an
  * answer for a ticket that the order does not take. */
 import { range } from "#fp";
-import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  requiredAttribute,
+  requiredChild,
+  setDomProps,
+} from "#src/ui/client/dom.ts";
 import {
   namedControlQty,
   onSelectionChange,
@@ -82,12 +86,9 @@ const showLine = (field: HTMLElement) => {
   const taken =
     sourceQty(requiredAttribute(field, "data-source")) >
     Number(field.dataset.unit);
-  // single-assignment-ignore: the page element holds this state
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
-    // single-assignment-ignore: the form control holds this state
     control.disabled = !taken;
-    // single-assignment-ignore: the form control holds this state
     control.required = taken;
   }
 };
@@ -104,9 +105,7 @@ const newTicketField = (
     template.content.firstElementChild as HTMLElement,
     true,
   );
-  // single-assignment-ignore: the new page element holds this state
   field.dataset.unit = String(unit);
-  // single-assignment-ignore: the new page element holds this state
   requiredChild(field, "[data-ticket-label]").textContent = requiredAttribute(
     group,
     "data-label",
@@ -114,8 +113,7 @@ const newTicketField = (
     .replace("{number}", String(unit + 1))
     .replace("{line}", () => requiredAttribute(group, "data-line-label"));
   const input = requiredChild<HTMLInputElement>(field, "input");
-  // single-assignment-ignore: the new form control holds this state
-  input.name = input.name.replace(/\d+$/u, String(unit));
+  setDomProps(input, { name: input.name.replace(/\d+$/u, String(unit)) });
   return field;
 };
 

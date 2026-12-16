@@ -29,6 +29,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Which leg of a delivery a run-sheet entry represents. */
 export type DeliveryLegKind = "start" | "end";
@@ -103,25 +104,22 @@ const runSheetLegWhere = (
  *  * row together, so the paths are one physical drop-off/collection. A
  *  * collapsed leg reads done only when EVERY path row is done — a path added
  *  * after the run was ticked resurfaces as outstanding. */
-const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] => {
-  const byIdentity = new Map<string, AgentRunLeg>();
-  for (const leg of legs) {
-    const key = [
-      leg.attendeeId,
-      leg.listingId,
-      leg.kind,
-      leg.agentId,
-      leg.date,
-      leg.time,
-    ].join("|");
-    const seen = byIdentity.get(key);
-    byIdentity.set(
-      key,
-      seen === undefined ? leg : { ...seen, done: seen.done && leg.done },
-    );
-  }
-  return [...byIdentity.values()];
-};
+const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
+  [
+    ...Map.groupBy(legs, (leg) =>
+      [
+        leg.attendeeId,
+        leg.listingId,
+        leg.kind,
+        leg.agentId,
+        leg.date,
+        leg.time,
+      ].join("|"),
+    ).values(),
+  ].map((group) => {
+    const [first] = firstOf(group, "Run-sheet leg group missing");
+    return { ...first, done: group.every((leg) => leg.done) };
+  });
 
 /**
  * Load the run-sheet legs for a set of logistics agents on the given calendar
@@ -274,7 +272,7 @@ export const getAgentRunSheetDates = async (
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
-  return rows.map((row) => row.date).sort((a, b) => a.localeCompare(b));
+  return rows.map((row) => row.date).toSorted((a, b) => a.localeCompare(b));
 };
 
 /**

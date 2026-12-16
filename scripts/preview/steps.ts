@@ -77,15 +77,16 @@ export const namedStep = async <Value>(
 };
 
 /** Fold an async step over `items` in order, starting from `initial`. */
-export const foldInOrder = <Item, State>(
-  items: readonly Item[],
-  initial: State,
-  step: (state: State, item: Item) => Promise<State>,
-): Promise<State> =>
-  items.reduce<Promise<State>>(
-    async (pending, item) => step(await pending, item),
-    Promise.resolve(initial),
-  );
+export const foldInOrder =
+  <Item, State>(
+    initial: State,
+    step: (state: State, item: Item) => Promise<State>,
+  ) =>
+  (items: readonly Item[]): Promise<State> =>
+    items.reduce<Promise<State>>(
+      async (pending, item) => step(await pending, item),
+      Promise.resolve(initial),
+    );
 
 /** Run each step in order, and stop at the first failure. The answer joins
  * the lines that the steps reported. */

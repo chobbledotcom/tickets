@@ -103,6 +103,7 @@ export const applyDemoOverrides = (
   if (!isDemoMode()) return form;
   for (const [field, values] of Object.entries(mapping)) {
     if (form.has(field) && form.get(field) !== "") {
+      // single-assignment-ignore: overrides URLSearchParams field in place for demo mode
       form.set(field, randomChoice(values));
     }
   }

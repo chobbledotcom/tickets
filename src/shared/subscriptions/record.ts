@@ -127,12 +127,11 @@ export const recordObserved = async (
       renewalLegs(row, invoice),
     ),
   );
-  const companion =
-    groups.length > 0 || observed !== row.subscriptionStatus
-      ? [renewalBookingGuard(row)]
-      : [];
-  if (observed !== row.subscriptionStatus)
-    companion.push(statusWrite(row, observed));
+  const statusChanged = observed !== row.subscriptionStatus;
+  const companion = [
+    ...(groups.length > 0 || statusChanged ? [renewalBookingGuard(row)] : []),
+    ...(statusChanged ? [statusWrite(row, observed)] : []),
+  ];
   await postTransferGroups(groups, companion);
   logDebug("Stripe", `Subscription ${row.subscriptionId} is ${observed}`);
   return "recorded";

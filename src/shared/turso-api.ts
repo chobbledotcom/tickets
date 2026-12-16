@@ -21,6 +21,7 @@ import type {
   DatabaseProviderApi,
 } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { tryStep } from "#shared/try-step.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 const TURSO_API_BASE = "https://api.turso.tech";
@@ -205,12 +206,9 @@ export const createTursoApi = (
     request: CreateTursoDatabaseRequest,
   ): Promise<Result<TursoDatabaseCredentials>> => {
     const name = tursoDatabaseSlug(request.name);
-    let created: Result<FetchResult>;
-    try {
-      created = await postCreateRequest(request, name);
-    } catch (error) {
-      return errorResult(`Create database failed: ${errorMessage(error)}`);
-    }
+    const created = await tryStep("Create database failed", () =>
+      postCreateRequest(request, name),
+    );
     if (!created.ok) return created;
     const body = readChanged(
       created.value,

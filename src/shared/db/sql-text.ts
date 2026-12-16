@@ -1,5 +1,6 @@
 // effects: pure
 import type { Client, InStatement } from "@libsql/client";
+import { stateCell } from "#shared/fp-cells.ts";
 
 const SQL_PARTS =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[()]|[\w$\u0080-\uffff]+/g;
@@ -13,12 +14,12 @@ export const writeSqlOf = (statement: string): string => {
   if (!/^\s*WITH\b/i.test(sql)) return sql;
   // The SDK has no SQL parser. Ignore quoted text and comments, and count
   // parentheses so a nested SELECT cannot hide the final write command.
-  let depth = 0;
+  const depth = stateCell(0);
   for (const part of sql.matchAll(SQL_PARTS)) {
     const word = part[0];
-    if (word === "(") depth++;
-    else if (word === ")") depth--;
-    else if (depth === 0 && (READ.test(word) || WRITE.test(word))) {
+    if (word === "(") depth.update((d) => d + 1);
+    else if (word === ")") depth.update((d) => d - 1);
+    else if (depth.get() === 0 && (READ.test(word) || WRITE.test(word))) {
       return sql.slice(part.index);
     }
   }

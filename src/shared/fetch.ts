@@ -9,6 +9,8 @@
 
 import { concatBytes } from "#crypto/utils.ts";
 import { extendedBy, mapNotNullish } from "#fp";
+import { collectItemsAsync, stateCell } from "#shared/fp-cells.ts";
+import { formattedError } from "#shared/named-error.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
@@ -22,11 +24,10 @@ export type FetchResult = {
   headers: Headers;
 };
 
-export class ResponseBodyTooLargeError extends Error {
-  constructor(maximumBytes: number) {
-    super(`Response body exceeds ${maximumBytes} bytes`);
-  }
-}
+export class ResponseBodyTooLargeError extends formattedError(
+  "ResponseBodyTooLargeError",
+  (maximumBytes: number) => `Response body exceeds ${maximumBytes} bytes`,
+) {}
 
 const responseText = async (
   response: Response,
@@ -34,23 +35,26 @@ const responseText = async (
 ): Promise<string> => {
   if (maximumBytes === undefined) return await response.text();
   if (!response.body) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
+  const body = response.body;
+  const size = stateCell(0);
   try {
-    for await (const chunk of streamChunks(response.body)) {
-      size += chunk.length;
-      if (size > maximumBytes) {
-        throw new ResponseBodyTooLargeError(maximumBytes);
-      }
-      chunks.push(chunk);
-    }
+    const { items: chunks } = await collectItemsAsync<Uint8Array, void>(
+      async (emit) => {
+        for await (const chunk of streamChunks(body)) {
+          if (size.update((total) => total + chunk.length) > maximumBytes) {
+            throw new ResponseBodyTooLargeError(maximumBytes);
+          }
+          emit(chunk);
+        }
+      },
+    );
+    return new TextDecoder().decode(concatBytes(chunks));
   } catch (error) {
     if (error instanceof ResponseBodyTooLargeError) {
-      await response.body.cancel();
+      await body.cancel();
     }
     throw error;
   }
-  return new TextDecoder().decode(concatBytes(chunks));
 };
 
 /**

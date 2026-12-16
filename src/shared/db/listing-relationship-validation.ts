@@ -28,20 +28,20 @@ const listingById = (
   rows: EdgeListingRow[],
   prices: DayPriceRow[],
 ): Map<number, EdgeBookingListing> => {
-  const dayPrices = new Map<number, DayPrices>();
-  for (const row of prices) {
-    const listingPrices = dayPrices.get(row.listing_id) ?? {};
-    listingPrices[Number(row.price_id)] = row.unit_price;
-    dayPrices.set(row.listing_id, listingPrices);
-  }
+  const pricesByListing = Map.groupBy(prices, (row) => row.listing_id);
   return new Map(
-    rows.map(
-      (listing) =>
-        [
-          listing.id,
-          { ...listing, dayPrices: dayPrices.get(listing.id) ?? {} },
-        ] as const,
-    ),
+    rows.map((listing) => [
+      listing.id,
+      {
+        ...listing,
+        dayPrices: Object.fromEntries(
+          (pricesByListing.get(listing.id) ?? []).map((row) => [
+            Number(row.price_id),
+            row.unit_price,
+          ]),
+        ) as DayPrices,
+      },
+    ]),
   );
 };
 

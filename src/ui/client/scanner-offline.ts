@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 import * as v from "valibot";
 import { collectPages } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import {
   StoredListSchema,
@@ -259,10 +260,10 @@ export const dropFromQueue = (item: QueuedCheckIn): void =>
 
 /** Whether a sync is running. The camera loop holds its scans while the
  * queue settles, so one overlay asks one question at a time. */
-const sync = { running: false };
+const syncRunning = stateCell(false);
 
-export const isSyncing = (): boolean => sync.running;
+export const isSyncing = (): boolean => syncRunning.get();
 
 export const setSyncing = (value: boolean): void => {
-  sync.running = value;
+  syncRunning.write(value);
 };

@@ -3,6 +3,8 @@
  * Shared crypto primitives: encoding, token generation, constant-time comparison
  */
 
+import { sumOf } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import { replacing } from "#shared/replacements.ts";
 
 export const constantTimeEqual = (a: string, b: string): boolean => {
@@ -53,13 +55,13 @@ export const getRandomBytes = (length: number): Uint8Array => {
 export const concatBytes = (
   parts: readonly Uint8Array[],
 ): Uint8Array<ArrayBuffer> => {
-  let total = 0;
-  for (const part of parts) total += part.length;
+  const total = sumOf((part: Uint8Array) => part.length)(parts);
   const bytes = new Uint8Array(total);
-  let offset = 0;
+  const offset = stateCell(0);
   for (const part of parts) {
-    bytes.set(part, offset);
-    offset += part.length;
+    // single-assignment-ignore: writes bytes into preallocated output buffer
+    bytes.set(part, offset.get());
+    offset.update((current) => current + part.length);
   }
   return bytes;
 };

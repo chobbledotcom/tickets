@@ -6,6 +6,7 @@
 // door's ticket list downloads when a person turns the switch on. A page
 // load downloads it again while the switch is on.
 
+import { stateCell } from "#shared/fp-cells.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { NetworkError } from "./dom.ts";
 import type { Say } from "./scanner-messages.ts";
@@ -44,10 +45,13 @@ export const wireOfflineSwitch = ({
   wording: Wording;
 }): { refresh: () => void } => {
   /** The running download's stop handle, or null when none runs. */
-  const download: { running: AbortController | null } = { running: null };
+  const runningDownload = stateCell<AbortController | null>(null);
 
   const showProgress = (done: number, total: number) => {
-    progress.textContent = wording.fill("offlineDownloading", { done, total });
+    progress.textContent = wording.format("offlineDownloading", {
+      done,
+      total,
+    });
     progress.classList.remove("hidden");
   };
 
@@ -84,7 +88,7 @@ export const wireOfflineSwitch = ({
    * expires. */
   const fetchList = async () => {
     const stop = new AbortController();
-    download.running = stop;
+    runningDownload.write(stop);
     // Whether this download arms a door that is off: a door already on is
     // only refreshing, and its stored list must survive a refused write.
     const arming = !readManualMode(scanPath);
@@ -98,10 +102,10 @@ export const wireOfflineSwitch = ({
     } catch (error) {
       sayDownloadFailure(stop, error, arming);
     } finally {
-      if (download.running === stop) download.running = null;
+      if (runningDownload.get() === stop) runningDownload.write(null);
       // A stopped download can end after a new one starts. The new one keeps
       // its own busy state and progress.
-      if (download.running === null) {
+      if (runningDownload.get() === null) {
         toggle.removeAttribute("aria-busy");
         progress.classList.add("hidden");
       }
@@ -115,10 +119,10 @@ export const wireOfflineSwitch = ({
 
   /** Stop a running download. Answers whether one was running. */
   const stopDownload = () => {
-    const stop = download.running;
+    const stop = runningDownload.get();
     if (stop === null) return false;
     stop.abort();
-    download.running = null;
+    runningDownload.write(null);
     return true;
   };
 

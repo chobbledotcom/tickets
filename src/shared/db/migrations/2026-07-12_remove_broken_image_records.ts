@@ -2,6 +2,7 @@ import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { executeBatch } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
+import { compact, mapSequential } from "#fp";
 import { bareSchemaMigration } from "./define.ts";
 
 /**
@@ -35,11 +36,12 @@ export default bareSchemaMigration(
     const result = await getDb().execute(
       sql`SELECT id, filename FROM images ORDER BY id`,
     );
-    const brokenIds: number[] = [];
-    for (const row of result.rows) {
-      const filename = await decrypt(row.filename as EnvKeyEncrypted);
-      if (filename === "") brokenIds.push(Number(row.id));
-    }
+    const brokenIds = compact(
+      await mapSequential(async (row: (typeof result.rows)[number]) => {
+        const filename = await decrypt(row.filename as EnvKeyEncrypted);
+        return filename === "" ? Number(row.id) : null;
+      })(result.rows),
+    );
     if (brokenIds.length === 0) return;
 
     const broken = sqlList(brokenIds);

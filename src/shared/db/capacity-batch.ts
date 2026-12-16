@@ -64,18 +64,18 @@ export const getOrCreateBucket = <K>(
   buckets: Map<K, CapacityBucket>,
   key: K,
 ): CapacityBucket => {
-  let bucket = buckets.get(key);
-  if (!bucket) {
-    bucket = {
-      everyDay: 0,
-      perDay: new Map(),
-      runningTotal: 0,
-      throughLastUndated: 0,
-      undatedOnly: 0,
-    };
-    buckets.set(key, bucket);
-  }
-  return bucket;
+  const existing = buckets.get(key);
+  if (existing) return existing;
+  const created: CapacityBucket = {
+    everyDay: 0,
+    perDay: new Map(),
+    runningTotal: 0,
+    throughLastUndated: 0,
+    undatedOnly: 0,
+  };
+  // single-assignment-ignore: caches created bucket in caller map
+  buckets.set(key, created);
+  return created;
 };
 
 /** Add one cart line's demand to its listing's or group's bucket. A
@@ -92,14 +92,19 @@ export const addDemandToBucket = (
   date: string | null | undefined,
 ): void => {
   if (item.quantity <= 0) return;
+  // single-assignment-ignore: accumulates running total in caller bucket
   bucket.runningTotal += item.quantity;
   if (!countsPerDate(listing.listingType)) {
+    // single-assignment-ignore: accumulates dateless demand in caller bucket
     bucket.everyDay += item.quantity;
+    // single-assignment-ignore: records running total at undated line
     bucket.throughLastUndated = bucket.runningTotal;
     return;
   }
   if (!date) {
+    // single-assignment-ignore: accumulates undated demand in caller bucket
     bucket.undatedOnly += item.quantity;
+    // single-assignment-ignore: records running total at undated line
     bucket.throughLastUndated = bucket.runningTotal;
     return;
   }

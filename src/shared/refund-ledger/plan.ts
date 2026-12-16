@@ -340,20 +340,22 @@ const computeAttendeeRefundFromLegs = async (
   );
   const eligibleIds = new Set(eligible.map(({ eventGroup }) => eventGroup));
   const occurredAt = nowIso();
-  const statements = await taxRefundStatements(
+  const refundStatements = await taxRefundStatements(
     [...latest.values()].filter(({ bookingGroup }) =>
       eligibleIds.has(bookingGroup),
     ),
     occurredAt,
   );
   // Also fence an empty snapshot: a legacy booking can gain its first assessment.
-  if (toRecord.length > 0 || statements.length > 0) {
-    statements.unshift(
-      taxAssessmentGuard(
-        sql`(SELECT COUNT(*) FROM booking_tax_assessments WHERE attendee_id = ${attendeeId}) = ${assessments.length}`,
-      ),
-    );
-  }
+  const statements =
+    toRecord.length > 0 || refundStatements.length > 0
+      ? [
+          taxAssessmentGuard(
+            sql`(SELECT COUNT(*) FROM booking_tax_assessments WHERE attendee_id = ${attendeeId}) = ${assessments.length}`,
+          ),
+          ...refundStatements,
+        ]
+      : refundStatements;
   return computedRefund(
     await Promise.all(
       toRecord.flatMap((order) =>

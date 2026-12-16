@@ -26,5 +26,6 @@ export const setCachedSession = (
   kind: AuthKind = "cookie",
 ): void =>
   withRequestStore((store) => {
+    // single-assignment-ignore: Caches verified session on request store.
     store.session = { kind, value: session };
   });

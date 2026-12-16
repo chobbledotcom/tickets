@@ -1,4 +1,5 @@
 // effects: pure
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import { namedError } from "#shared/named-error.ts";
 import { createScope } from "#shared/request-scoped.ts";
 
@@ -15,7 +16,7 @@ export type SubrequestCounts = {
 
 type Counts = { database: number; external: number };
 type BudgetState = {
-  counts: Counts;
+  counts: StateCell<Counts>;
   limits: Counts & { total: number };
 };
 
@@ -33,7 +34,7 @@ export class SubrequestBudgetError extends namedError(
 const budgetScope = createScope<BudgetState>();
 
 const freshBudget = (): BudgetState => ({
-  counts: { database: 0, external: 0 },
+  counts: stateCell<Counts>({ database: 0, external: 0 }),
   limits: {
     database: BUNNY_SUBREQUEST_LIMIT,
     external: BUNNY_SUBREQUEST_LIMIT,
@@ -48,7 +49,7 @@ const usageOf = ({ database, external }: Counts): SubrequestCounts => ({
 });
 
 export const getSubrequestUsage = (): SubrequestCounts =>
-  usageOf(budgetScope.current()?.counts ?? { database: 0, external: 0 });
+  usageOf(budgetScope.current()?.counts.get() ?? { database: 0, external: 0 });
 
 /** Whether this request carries a subrequest budget at all. A caller outside a
  *  request (a CLI or backup run) reads defaults from
@@ -65,7 +66,7 @@ export const getSubrequestRemaining = (): SubrequestCounts => {
       total: BUNNY_SUBREQUEST_LIMIT,
     };
   }
-  const usage = usageOf(state.counts);
+  const usage = usageOf(state.counts.get());
   return {
     database: Math.max(0, state.limits.database - usage.database),
     external: Math.max(0, state.limits.external - usage.external),
@@ -109,7 +110,7 @@ const applyAllowance = <T>(
   allowance: SubrequestCounts,
   fn: () => T,
 ): T => {
-  const usage = usageOf(parent.counts);
+  const usage = usageOf(parent.counts.get());
   const cap = (key: keyof SubrequestCounts): number =>
     Math.min(parent.limits[key], usage[key] + allowance[key]);
   return budgetScope.run(
@@ -152,7 +153,8 @@ export const countSubrequest = (
 ): void => {
   const state = budgetScope.current();
   if (!state) return;
-  const nextCounts = { ...state.counts, [kind]: state.counts[kind] + 1 };
+  const current = state.counts.get();
+  const nextCounts = { ...current, [kind]: current[kind] + 1 };
   const usage = usageOf(nextCounts);
   if (
     enforce &&
@@ -163,7 +165,7 @@ export const countSubrequest = (
         `${usage.external} external calls. Blocked ${kind} operation: ${operation}`,
     );
   }
-  state.counts[kind] += 1;
+  state.counts.write(nextCounts);
 };
 
 export const countExternalSubrequest = (operation: string): void =>

@@ -13,6 +13,7 @@ import { lazyRef } from "#fp";
 import { BUILD_COMMIT } from "#shared/build-info.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { type ErrorContext, formatErrorMessage } from "#shared/logger.ts";
 import { getRequestId, getRequestTrace } from "#shared/request-context.ts";
 import { getTracedRoute, getTracedUrl } from "#shared/request-trace.ts";
@@ -73,10 +74,10 @@ export const sendSentryTest = async (): Promise<boolean> => {
   if (!loaded) return false;
   const { client, sdk: Sentry } = loaded;
 
-  let eventId: string | undefined;
+  const eventId = stateCell<string | undefined>(undefined);
   return new Promise<boolean>((resolve) => {
     const stopListening = client.on("afterSendEvent", (event, response) => {
-      if (event.event_id !== eventId) return;
+      if (event.event_id !== eventId.get()) return;
       const status = response.statusCode;
       finish(status !== undefined && status >= 200 && status < 300);
     });
@@ -86,12 +87,14 @@ export const sendSentryTest = async (): Promise<boolean> => {
       stopListening();
       resolve(accepted);
     }
-    eventId = Sentry.captureException(
-      new Error("Test Sentry notification from the admin debug page."),
-      {
-        level: "error",
-        tags: { source: "admin-debug", test: "true" },
-      },
+    eventId.write(
+      Sentry.captureException(
+        new Error("Test Sentry notification from the admin debug page."),
+        {
+          level: "error",
+          tags: { source: "admin-debug", test: "true" },
+        },
+      ),
     );
   });
 };

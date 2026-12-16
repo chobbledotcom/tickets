@@ -28,7 +28,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
+import { compact, mapSequential, requiredMapValue } from "#fp";
 import {
   type PaymentReference,
   type TaggedPaymentReference,
@@ -235,21 +235,27 @@ export const rebuildLegacyPaymentReferences = async (
 ): Promise<RebuiltLegacyReferences> => {
   const rows = await loadLegacyPaymentReferencePage();
   const piiPaymentIds = await attendeePiiPaymentIds(rows, privateKey);
-  const referenceWrites: SqlStatement[] = [];
-  const provenanceWrites: SqlStatement[] = [];
-  for (const row of rows) {
-    const { payment, stored } = await rebuiltReferenceStorage(
-      row,
-      providers,
-      privateKey,
-    );
-    referenceWrites.push(referenceWrite(row.payment_session_id, stored));
-    const piiPaymentId = requiredMapValue(piiPaymentIds, row.attendee_id);
-    if (payment.reference !== piiPaymentId) {
-      continue;
-    }
-    provenanceWrites.push(provenancePointerStatement(row.payment_session_id));
-  }
+  const prepared = await mapSequential(
+    async (row: LegacyPaymentReferenceRow) => {
+      const { payment, stored } = await rebuiltReferenceStorage(
+        row,
+        providers,
+        privateKey,
+      );
+      const piiPaymentId = requiredMapValue(piiPaymentIds, row.attendee_id);
+      return {
+        provenanceWrite:
+          payment.reference === piiPaymentId
+            ? provenancePointerStatement(row.payment_session_id)
+            : null,
+        referenceWrite: referenceWrite(row.payment_session_id, stored),
+      };
+    },
+  )(rows);
+  const referenceWrites = prepared.map((item) => item.referenceWrite);
+  const provenanceWrites = compact(
+    prepared.map((item) => item.provenanceWrite),
+  );
   // Every reference write precedes every provenance write, so the provenance
   // subquery of each row sees that row's new index.
   const results =

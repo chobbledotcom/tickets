@@ -48,6 +48,7 @@ export const emailTemplateRecord = defineRecord<
       ),
     remove: (id) =>
       deleteIfPresent(id, {
+        // single-assignment-ignore: deletes email template row from database table
         destroy: () => records.email_templates.delete(id),
         load: getTemplateSubjectOrNull,
       }),

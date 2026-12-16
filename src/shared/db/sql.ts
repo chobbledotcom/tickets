@@ -12,8 +12,9 @@
  */
 
 import type { InValue } from "@libsql/client";
-import { iterateUntil } from "#fp";
+import { iterateUntil, requiredMapValue, unique } from "#fp";
 import { occurrencesIn } from "#fp-strings";
+import { collectItems } from "#shared/fp-cells.ts";
 import { refusalOf } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -90,30 +91,24 @@ const refuseToBeText = refusalOf(
 
 /** Number the slots and collect the arguments. */
 const statementOf = (pieces: readonly Piece[]): SqlStatement => {
-  const args: InValue[] = [];
-  const slotOfValue = new Map<InValue, string>();
-  let text = "";
-  for (const piece of pieces) {
-    if (typeof piece === "string") {
-      text += piece;
-      continue;
-    }
-    let slot = slotOfValue.get(piece.bound);
-    if (slot === undefined) {
-      slot = `?${args.push(piece.bound)}`;
-      slotOfValue.set(piece.bound, slot);
-    }
-    text += slot;
-  }
+  const args = unique(
+    pieces.flatMap((piece) => (typeof piece === "string" ? [] : [piece.bound])),
+  );
+  const slotOfValue = new Map(
+    args.map((value, index) => [value, `?${index + 1}`] as const),
+  );
+  const text = pieces
+    .map((piece) =>
+      typeof piece === "string"
+        ? piece
+        : requiredMapValue(slotOfValue, piece.bound),
+    )
+    .join("");
   const statement = { args, sql: text } as SqlStatement;
   Object.defineProperty(statement, "toString", { value: refuseToBeText });
+  // single-assignment-ignore: records statement pieces in WeakMap
   piecesBehind.set(statement, pieces);
   return statement;
-};
-
-/** Add pieces one at a time: a spread of a long list overflows the stack. */
-const appendPieces = (pieces: Piece[], more: readonly Piece[]): void => {
-  for (const piece of more) pieces.push(piece);
 };
 
 /** Where a reader of SQL text is: in SQL, in a quoted literal, or in a comment. */
@@ -149,15 +144,15 @@ const placeAfter = (text: string, place: TextPlace, from = 0): TextPlace =>
 /** Refuse a slot inside a quoted SQL literal. SQLite reads `'?1'` as text, so
  * the value never binds. */
 const refuseSlotInQuotes = (strings: TemplateStringsArray): void => {
-  let place: TextPlace = "sql";
-  for (const text of strings.slice(0, -1)) {
-    place = placeAfter(text, place);
-    if (place === "literal") {
+  strings.slice(0, -1).reduce<TextPlace>((place, text) => {
+    const next = placeAfter(text, place);
+    if (next === "literal") {
       throw new Error(
         `A slot sits inside a quoted SQL literal: ${strings.join("{slot}")}`,
       );
     }
-  }
+    return next;
+  }, "sql");
 };
 
 /** SQL from a template: text stays text, values bind, statements splice. */
@@ -166,15 +161,14 @@ export const sql = (
   ...slots: readonly SqlSlot[]
 ): SqlStatement => {
   refuseSlotInQuotes(strings);
-  const pieces: Piece[] = [
-    requireValue(strings[0], "SQL template head missing"),
-  ];
-  for (const [index, slot] of slots.entries()) {
-    appendPieces(pieces, piecesOfSlot(slot));
-    pieces.push(
-      requireValue(strings[index + 1], "SQL template segment missing"),
-    );
-  }
+  // Emit pieces one at a time: a spread of a long list overflows the stack.
+  const pieces = collectItems<Piece>((emit) => {
+    emit(requireValue(strings[0], "SQL template head missing"));
+    for (const [index, slot] of slots.entries()) {
+      for (const piece of piecesOfSlot(slot)) emit(piece);
+      emit(requireValue(strings[index + 1], "SQL template segment missing"));
+    }
+  });
   return statementOf(pieces);
 };
 
@@ -183,11 +177,15 @@ export const sqlJoin = (
   parts: readonly SqlStatement[],
   separator: SqlStatement,
 ): SqlStatement => {
-  const pieces: Piece[] = [];
-  for (const [index, part] of parts.entries()) {
-    if (index > 0) appendPieces(pieces, piecesOf(separator));
-    appendPieces(pieces, piecesOf(part));
-  }
+  const separatorPieces = piecesOf(separator);
+  const pieces = collectItems<Piece>((emit) => {
+    for (const [index, part] of parts.entries()) {
+      if (index > 0) {
+        for (const piece of separatorPieces) emit(piece);
+      }
+      for (const piece of piecesOf(part)) emit(piece);
+    }
+  });
   return statementOf(pieces);
 };
 

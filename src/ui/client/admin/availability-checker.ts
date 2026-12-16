@@ -11,6 +11,8 @@
  * The next load consumes it, so it never lingers once the checker closes.
  */
 
+import { setDomProps } from "#src/ui/client/dom.ts";
+
 const STORAGE_KEY = "calendar-availability-open";
 
 export const initAvailabilityChecker = (): void => {
@@ -22,7 +24,7 @@ export const initAvailabilityChecker = (): void => {
   // Restore + consume: a flag set on the previous navigation re-opens the
   // checker, then is cleared so closing it later genuinely forgets it.
   if (localStorage.getItem(STORAGE_KEY) === "1") {
-    details.open = true;
+    setDomProps(details, { open: true });
     localStorage.removeItem(STORAGE_KEY);
   }
 

@@ -185,11 +185,6 @@ export const sameOn =
   (left, right) =>
     fields.every((field) => left[field] === right[field]);
 
-/** A Map holding an empty list for each key, ready to be filled. */
-export const emptyListsFor = <Key, Value>(
-  keys: readonly Key[],
-): Map<Key, Value[]> => new Map(keys.map((key) => [key, []]));
-
 /**
  * Whether two sequences hold the same values, in the same order. It stops at
  * the first difference, so how long it takes says how much matched: never

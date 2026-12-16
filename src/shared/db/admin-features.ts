@@ -124,8 +124,8 @@ const prepareLogisticsDefault = async (): Promise<PreparedLogisticsDefault> => {
   if (defaults.usesLogistics === undefined) {
     return { current, nextEncrypted: null, nextPlain: null };
   }
-  delete defaults.usesLogistics;
-  const nextPlain = serializeListingDefaults(defaults);
+  const { usesLogistics: _removed, ...restDefaults } = defaults;
+  const nextPlain = serializeListingDefaults(restDefaults);
   return {
     current,
     nextEncrypted: await encrypt(nextPlain),
@@ -147,34 +147,34 @@ const logisticsDisableStatements = (
   prepared: PreparedLogisticsDefault,
 ): { featureResultIndex: number; statements: SqlStatement[] } => {
   const unchanged = listingDefaultsUnchanged(prepared.current);
-  const statements: SqlStatement[] = [requireSettingCondition(unchanged)];
-  if (prepared.nextEncrypted !== null) {
-    statements.push(
-      update(tables.settings, { value: prepared.nextEncrypted }).where({
-        key: CONFIG_KEYS.LISTING_DEFAULTS,
-        value: prepared.current,
-      }),
-    );
-  }
-  statements.push(
+  const beforeFeature: SqlStatement[] = [
+    requireSettingCondition(unchanged),
+    ...(prepared.nextEncrypted !== null
+      ? [
+          update(tables.settings, { value: prepared.nextEncrypted }).where({
+            key: CONFIG_KEYS.LISTING_DEFAULTS,
+            value: prepared.current,
+          }),
+        ]
+      : []),
     requireSettingCondition(
       sql`NOT (${ADMIN_FEATURES_BY_KEY.logistics.inUseSql})`,
     ),
-  );
-  statements.push(featureWriteStatement("logistics", false, sql`TRUE`));
-  statements.push(
+    featureWriteStatement("logistics", false, sql`TRUE`),
     requireSettingCondition(sql`EXISTS (
       SELECT 1 FROM settings
       WHERE key = ${sqlLiteral(CONFIG_KEYS.ENABLED_FEATURES)}
         AND ${enabledFeaturesAreValidSql(sql`value`)}
     )`),
-  );
-  const featureResultIndex = statements.length;
-  statements.push(
-    sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
-    settingsVersionIncrement(),
-  );
-  return { featureResultIndex, statements };
+  ];
+  return {
+    featureResultIndex: beforeFeature.length,
+    statements: [
+      ...beforeFeature,
+      sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+      settingsVersionIncrement(),
+    ],
+  };
 };
 
 const syncLogisticsDisable = (
@@ -182,10 +182,7 @@ const syncLogisticsDisable = (
   storedFeatures: string,
 ): void => {
   if (prepared.nextEncrypted !== null && prepared.nextPlain !== null) {
-    const nextEncrypted = prepared.nextEncrypted;
-    syncStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, (values) =>
-      values.set(CONFIG_KEYS.LISTING_DEFAULTS, nextEncrypted),
-    );
+    syncStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextEncrypted);
     setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextPlain);
     invalidateListingsCache();
   }

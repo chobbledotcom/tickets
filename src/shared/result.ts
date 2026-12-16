@@ -1,5 +1,5 @@
 // effects: pure
-import { reduce } from "#fp";
+import { collectItems, stateCell } from "#shared/fp-cells.ts";
 
 /** The shared success/error contract for operations that return one value. */
 export type Result<T, E = string> =
@@ -30,20 +30,21 @@ export const errorResult = <E = string>(error: E): { error: E; ok: false } => ({
  * item's index, so a refusal can name its place. */
 export const parseEach =
   <Input, Output>(parseItem: (item: Input, index: number) => Result<Output>) =>
-  (items: readonly Input[]): Result<Output[]> =>
-    reduce(
-      (
-        result: Result<Output[]>,
-        [index, item]: readonly [number, Input],
-      ): Result<Output[]> => {
-        if (!result.ok) return result;
+  (items: readonly Input[]): Result<Output[]> => {
+    const failure = stateCell<Failure | null>(null);
+    const values = collectItems<Output>((emit) => {
+      for (const [index, item] of items.entries()) {
         const parsed = parseItem(item, index);
-        if (!parsed.ok) return parsed;
-        result.value.push(parsed.value);
-        return result;
-      },
-      okResult<Output[]>([]),
-    )([...items.entries()]);
+        if (!parsed.ok) {
+          failure.write(parsed);
+          return;
+        }
+        emit(parsed.value);
+      }
+    });
+    const failed = failure.get();
+    return failed === null ? okResult(values) : failed;
+  };
 
 const objectErrorMessage = (error: object): string | null => {
   const values = error as Record<string, unknown>;

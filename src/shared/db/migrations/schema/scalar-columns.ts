@@ -34,6 +34,7 @@ const withFacts = <Kind extends SqlStatement>(
   type: SqlStatement,
   facts: ColumnFacts,
 ): Kind => {
+  // single-assignment-ignore: attaches column facts to statement in WeakMap
   factsOfType.set(type, facts);
   return type as Kind;
 };

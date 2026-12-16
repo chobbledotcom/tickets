@@ -239,13 +239,14 @@ const appendBookingToken = async (
 const contactsFor = (
   email: unknown,
   phone: unknown,
-): [ContactChannel, string][] => {
-  const contacts: [ContactChannel, string][] = [];
-  if (typeof email === "string" && email.trim())
-    contacts.push(["email", email]);
-  if (typeof phone === "string" && phone.trim()) contacts.push(["sms", phone]);
-  return contacts;
-};
+): [ContactChannel, string][] => [
+  ...(typeof email === "string" && email.trim()
+    ? ([["email", email]] as [ContactChannel, string][])
+    : []),
+  ...(typeof phone === "string" && phone.trim()
+    ? ([["sms", phone]] as [ContactChannel, string][])
+    : []),
+];
 
 /** Build one replay-safe activity statement for each non-empty contact on an
  * order. These statements can be included in the booking transaction. */

@@ -54,6 +54,7 @@ import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { type SqlStatement, sql, sqlFromDump, sqlName } from "#db/sql.ts";
 import { compact, sum } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
+import { collectItems, stateCell } from "#shared/fp-cells.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { uploadRaw } from "#shared/storage.ts";
@@ -154,22 +155,18 @@ const openBackup = (zipData: Uint8Array): OpenBackup => ({
 export const splitStatements = (sql: string): string[] => {
   if (sql.trim() === "") return [];
   const normalized = sql.replace(/\r\n/g, "\n");
-  const statements: string[] = [];
-  let start = 0;
   const quoteOrStatementEnd = /'(?:''|[^'])*'|"(?:""|[^"])*"|;/gs;
-
-  for (const token of normalized.matchAll(quoteOrStatementEnd)) {
-    if (token[0] !== ";") continue;
-    const statement = normalized.slice(start, token.index).trim();
-    if (statement !== "") statements.push(`${statement};`);
-    start = token.index + 1;
-  }
-
-  const remainder = normalized.slice(start).trim();
-  if (remainder !== "") {
-    statements.push(`${remainder};`);
-  }
-  return statements;
+  const starts = stateCell(0);
+  return collectItems<string>((emit) => {
+    for (const token of normalized.matchAll(quoteOrStatementEnd)) {
+      if (token[0] !== ";") continue;
+      const statement = normalized.slice(starts.get(), token.index).trim();
+      if (statement !== "") emit(`${statement};`);
+      starts.write(token.index + 1);
+    }
+    const remainder = normalized.slice(starts.get()).trim();
+    if (remainder !== "") emit(`${remainder};`);
+  });
 };
 
 /** Build the manifest object for a backup */
@@ -194,10 +191,10 @@ export const createBackupZip = async (): Promise<Uint8Array> => {
 
   const files: Record<string, Uint8Array> = {
     "manifest.json": encoder.encode(JSON.stringify(manifest, null, 2)),
+    ...Object.fromEntries(
+      tables.map(({ table, sql }) => [`${table}.sql`, encoder.encode(sql)]),
+    ),
   };
-  for (const { table, sql } of tables) {
-    files[`${table}.sql`] = encoder.encode(sql);
-  }
   return zipSync(files, { level: 1 });
 };
 
@@ -381,41 +378,44 @@ export const restoreFromSql = async (
   // avoid V8 coverage gaps on `throw` in async catch blocks. Including
   // resetDatabase() in the try routes partial-drop errors (for example,
   // sessions already removed) as post-reset errors.
-  let postResetErr: string | undefined;
-  try {
-    report("resetting");
-    await resetDatabase();
-    // The database was just wiped, so rebuild with unconditional IF NOT EXISTS
-    // creates. Never read schema state from the database here. Right after
-    // drops, replicas or the primary can briefly serve the pre-wipe schema.
-    // Stale schema reads can fail verification or skip CREATEs before import.
-    report("rebuilding");
-    await rebuildWipedSchema();
-    await removeDeferredSchemaWork();
+  const runPostResetRestore = async (): Promise<string | undefined> => {
+    try {
+      report("resetting");
+      await resetDatabase();
+      // The database was just wiped, so rebuild with unconditional IF NOT EXISTS
+      // creates. Never read schema state from the database here. Right after
+      // drops, replicas or the primary can briefly serve the pre-wipe schema.
+      // Stale schema reads can fail verification or skip CREATEs before import.
+      report("rebuilding");
+      await rebuildWipedSchema();
+      await removeDeferredSchemaWork();
 
-    // Columns a pending migration has since dropped are re-added before replay
-    // so the migration can consume them on the next boot. Derived indexes and
-    // triggers stay absent during this load, avoiding per-row maintenance and
-    // preserving aggregate values already stored in the backup. Data checks
-    // remain active.
-    report("importing");
-    const restoreStatements: [SqlStatement, ...SqlStatement[]] = [
-      sql`DELETE FROM ${sqlName(RESTORE_CORE_TABLES[0])}`,
-      ...RESTORE_CORE_TABLES.slice(1).map(
-        (table) => sql`DELETE FROM ${sqlName(table)}`,
-      ),
-      ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
-      ...replay,
-    ];
-    for (const batch of restoreBatches(restoreStatements)) {
-      await executeBatch(batch);
+      // Columns a pending migration has since dropped are re-added before replay
+      // so the migration can consume them on the next boot. Derived indexes and
+      // triggers stay absent during this load, avoiding per-row maintenance and
+      // preserving aggregate values already stored in the backup. Data checks
+      // remain active.
+      report("importing");
+      const restoreStatements: [SqlStatement, ...SqlStatement[]] = [
+        sql`DELETE FROM ${sqlName(RESTORE_CORE_TABLES[0])}`,
+        ...RESTORE_CORE_TABLES.slice(1).map(
+          (table) => sql`DELETE FROM ${sqlName(table)}`,
+        ),
+        ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
+        ...replay,
+      ];
+      for (const batch of restoreBatches(restoreStatements)) {
+        await executeBatch(batch);
+      }
+      await rebuildDeferredSchemaWork();
+      // Publish a fresh revision only after every table, index, and trigger exists.
+      await execute(INSTALL_CONTENT_REVISION);
+      return;
+    } catch (err) {
+      return String(err);
     }
-    await rebuildDeferredSchemaWork();
-    // Publish a fresh revision only after every table, index, and trigger exists.
-    await execute(INSTALL_CONTENT_REVISION);
-  } catch (err) {
-    postResetErr = String(err);
-  }
+  };
+  const postResetErr = await runPostResetRestore();
   if (postResetErr !== undefined) {
     // Batches committed before a later failure cannot be rolled back together.
     // Leave a complete empty schema instead of a partial copy of the backup.

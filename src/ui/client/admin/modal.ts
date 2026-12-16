@@ -14,6 +14,7 @@ import {
   type ModalSettings,
   modalSettingsSchema,
 } from "#shared/admin-modal.ts";
+import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   dimmingFor,
@@ -28,7 +29,11 @@ import {
   type Point,
 } from "#src/ui/client/admin/modal-position.ts";
 import type { ModalState } from "#src/ui/client/admin/modal-state.ts";
-import { cloneContent, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  cloneContent,
+  requiredChild,
+  setDomProps,
+} from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";
 
 // The stylesheet uses the same query.
@@ -58,18 +63,22 @@ type Drag = {
   size: ModalSize;
 };
 
+type ShellState = {
+  drag: Drag | null;
+  dragMoved: boolean;
+  rendered: ModalState | null;
+};
+
 type Shell = {
   bar: HTMLElement;
   canClose: () => boolean;
   content: HTMLElement;
   controls: HTMLElement;
   dialog: HTMLDialogElement;
-  drag: Drag | null;
-  dragMoved: boolean;
   observer: ResizeObserver;
   onClose: () => void;
-  rendered: ModalState | null;
   settings: ModalSettings;
+  state: RecordCell<ShellState>;
   title: HTMLElement;
 };
 
@@ -84,6 +93,7 @@ export type AdminModalLifecycle = {
 };
 
 const getLifecycle = (): AdminModalLifecycle => {
+  // single-assignment-ignore: lazily initializes shared cross-bundle modal state
   window.adminModalLifecycle ??= {
     allowLeave: false,
     screen: EMPTY_SCREEN,
@@ -131,11 +141,13 @@ const apply = (event: ScreenEvent): void => {
   const { shells } = lifecycle;
   const next = transitionScreen(lifecycle.screen, event);
   if (next === lifecycle.screen) return;
+  // single-assignment-ignore: updates shared cross-bundle modal screen state
   lifecycle.screen = next;
   renderDimming();
   for (const [index, state] of next.windows.entries()) {
     const shell = requiredMapValue(shells, state.key);
-    const { dialog, rendered } = shell;
+    const { dialog } = shell;
+    const { rendered } = shell.state.get();
     const zIndex = String(Z_INDEX_BASE + index);
     if (dialog.style.zIndex !== zIndex) dialog.style.zIndex = zIndex;
     if (rendered?.point !== state.point) {
@@ -152,7 +164,7 @@ const apply = (event: ScreenEvent): void => {
         ? shell.settings.collapsedTitle
         : shell.settings.title;
     }
-    shell.rendered = state;
+    shell.state.patch({ rendered: state });
   }
 };
 
@@ -178,6 +190,7 @@ const removeShell = (shell: Shell): void => {
   // A native close event can arrive after the same key opens a new window.
   if (shells.get(key) !== shell) return;
   shell.observer.disconnect();
+  // single-assignment-ignore: removes closed window from shared shell map
   shells.delete(key);
   shell.dialog.remove();
   apply({ key, type: "close" });
@@ -220,8 +233,8 @@ const beganOnBar = (shell: Shell, event: Event): boolean => {
 };
 
 const restoreOnBarClick = (shell: Shell, event: MouseEvent): void => {
-  if (shell.dragMoved) {
-    shell.dragMoved = false;
+  if (shell.state.get().dragMoved) {
+    shell.state.patch({ dragMoved: false });
     return;
   }
   if (beganOnBar(shell, event) && stateFor(shell).expandedPoint !== null) {
@@ -232,8 +245,8 @@ const restoreOnBarClick = (shell: Shell, event: MouseEvent): void => {
 type DragHandler = (shell: Shell, event: PointerEvent) => void;
 
 const startDrag: DragHandler = (shell, event) => {
-  if (shell.drag !== null || event.button !== 0) return;
-  shell.dragMoved = false;
+  if (shell.state.get().drag !== null || event.button !== 0) return;
+  shell.state.patch({ dragMoved: false });
   if (
     window.matchMedia(FULL_SCREEN_QUERY).matches ||
     !beganOnBar(shell, event)
@@ -241,21 +254,28 @@ const startDrag: DragHandler = (shell, event) => {
     return;
   }
   const { point } = stateFor(shell);
-  shell.drag = {
-    offset: {
-      left: event.clientX - point.left,
-      top: event.clientY - point.top,
+  shell.state.patch({
+    drag: {
+      offset: {
+        left: event.clientX - point.left,
+        top: event.clientY - point.top,
+      },
+      pointerId: event.pointerId,
+      size: measure(shell.dialog),
     },
-    pointerId: event.pointerId,
-    size: measure(shell.dialog),
-  };
+  });
   shell.dialog.classList.add("is-dragging");
   shell.bar.setPointerCapture(event.pointerId);
 };
 
+const activeDrag = (shell: Shell, event: PointerEvent): Drag | null => {
+  const { drag } = shell.state.get();
+  return drag !== null && event.pointerId === drag.pointerId ? drag : null;
+};
+
 const dragMove: DragHandler = (shell, event) => {
-  const { drag } = shell;
-  if (drag === null || event.pointerId !== drag.pointerId) return;
+  const drag = activeDrag(shell, event);
+  if (drag === null) return;
   const before = stateFor(shell).point;
   apply({
     key: shell.settings.key,
@@ -268,28 +288,32 @@ const dragMove: DragHandler = (shell, event) => {
     viewport: viewportSize(),
   });
   const after = stateFor(shell).point;
-  shell.dragMoved ||= before.left !== after.left || before.top !== after.top;
+  if (before.left !== after.left || before.top !== after.top) {
+    shell.state.patch({ dragMoved: true });
+  }
 };
 
 const clearDrag = (shell: Shell): void => {
-  shell.drag = null;
+  shell.state.patch({ drag: null });
   shell.dialog.classList.remove("is-dragging");
 };
 
 const endDrag: DragHandler = (shell, event) => {
-  if (shell.drag === null || event.pointerId !== shell.drag.pointerId) return;
+  if (activeDrag(shell, event) === null) return;
   shell.bar.releasePointerCapture(event.pointerId);
   clearDrag(shell);
 };
 
 const clampOpenShells = (): void => {
   const { shells } = getLifecycle();
-  const sizes = new Map<string, ModalSize>();
-  for (const [key, shell] of shells) {
-    const size = measure(shell.dialog);
-    sizes.set(key, size);
-    if (shell.drag !== null) shell.drag.size = size;
-  }
+  const sizes = new Map(
+    [...shells].map(([key, shell]): [string, ModalSize] => {
+      const size = measure(shell.dialog);
+      const { drag } = shell.state.get();
+      if (drag !== null) shell.state.patch({ drag: { ...drag, size } });
+      return [key, size];
+    }),
+  );
   apply({ sizes, type: "resize", viewport: viewportSize() });
 };
 
@@ -309,7 +333,7 @@ const wireEvents = (shell: Shell): void => {
   dialog.addEventListener("pointerup", (event) => endDrag(shell, event));
   dialog.addEventListener("pointercancel", (event) => endDrag(shell, event));
   bar.addEventListener("lostpointercapture", (event) => {
-    if (shell.drag?.pointerId === event.pointerId) clearDrag(shell);
+    if (shell.state.get().drag?.pointerId === event.pointerId) clearDrag(shell);
   });
   dialog.addEventListener("click", (event) => restoreOnBarClick(shell, event));
   dialog.addEventListener("focusin", () => focusWindow(shell));
@@ -343,7 +367,9 @@ const createShell = (
   dialog.dataset.modalKey = settings.key;
   const title = requiredChild<HTMLElement>(dialog, ".admin-modal-title");
   if (dialogClass !== undefined) dialog.classList.add(dialogClass);
-  title.id = `${ADMIN_MODAL_TEMPLATE_ID}-title-${++getLifecycle().shellCount}`;
+  // single-assignment-ignore: increments shared cross-bundle modal title counter
+  const nextCount = ++getLifecycle().shellCount;
+  setDomProps(title, { id: `${ADMIN_MODAL_TEMPLATE_ID}-title-${nextCount}` });
   title.textContent = settings.title;
   dialog.setAttribute("aria-labelledby", title.id);
   requiredChild(dialog, ".admin-modal-body").append(content);
@@ -353,12 +379,14 @@ const createShell = (
     content,
     controls: requiredChild(dialog, ".admin-modal-controls"),
     dialog,
-    drag: null,
-    dragMoved: false,
     observer: new window.ResizeObserver(clampOpenShells),
     onClose,
-    rendered: null,
     settings,
+    state: recordCell<ShellState>({
+      drag: null,
+      dragMoved: false,
+      rendered: null,
+    }),
     title,
   };
   wireEvents(shell);
@@ -405,6 +433,7 @@ export const openAdminModal = (
     dialogClass,
     onClose,
   });
+  // single-assignment-ignore: registers opened window in shared shell map
   shells.set(parsed.key, shell);
   shell.dialog.show();
   apply({

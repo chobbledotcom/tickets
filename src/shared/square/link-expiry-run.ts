@@ -23,6 +23,21 @@ import { squareApi } from "#shared/square/api.ts";
 import { SQUARE_LINK_EXPIRY_BATCH } from "#shared/square/limits.ts";
 import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
 
+const requestLinkEndEvent = async (
+  row: DueSquareLinkEnd,
+): Promise<SquareLinkEndEventId | null> => {
+  try {
+    const linkId = await decrypt(row.sealedHandle as EnvKeyEncrypted);
+    return squareLinkEndEventOf(await squareApi.endLink(linkId));
+  } catch (error) {
+    logError({
+      code: ErrorCode.SQUARE_CHECKOUT,
+      detail: `Square link end failed for ${row.sessionIndex}: ${errorMessage(error)}`,
+    });
+    return null;
+  }
+};
+
 /** End one link and record what the answer amounted to.
  *
  * Asking is caught per row: one link blowing up must not stop the rows behind
@@ -46,15 +61,8 @@ const endOne = async (row: DueSquareLinkEnd): Promise<void> => {
     claimedAt: leaseUntil,
     state: "ending",
   };
-  let event: SquareLinkEndEventId;
-  try {
-    const linkId = await decrypt(row.sealedHandle as EnvKeyEncrypted);
-    event = squareLinkEndEventOf(await squareApi.endLink(linkId));
-  } catch (error) {
-    logError({
-      code: ErrorCode.SQUARE_CHECKOUT,
-      detail: `Square link end failed for ${row.sessionIndex}: ${errorMessage(error)}`,
-    });
+  const event = await requestLinkEndEvent(row);
+  if (event === null) {
     // The send failed or no answer arrived, so the row waits for the failure
     // retry. This is the documented outcome of an inconclusive delete.
     await applySquareLinkEndEvent(claimed, "delete_inconclusive");

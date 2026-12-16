@@ -21,18 +21,17 @@ const largestRemainderIndexes = (
 ): Set<number> => {
   const canReceive = options.canReceive ?? (() => true);
   const tieBreaker = options.tieBreaker ?? ((index: number) => index);
-  return new Set(
-    shares
-      .map((share, index) => ({
-        index,
-        remainder: share - Math.floor(share),
-        tieBreaker: tieBreaker(index),
-      }))
-      .filter(({ index }) => canReceive(index))
-      .sort((a, b) => b.remainder - a.remainder || a.tieBreaker - b.tieBreaker)
-      .slice(0, count)
-      .map(({ index }) => index),
+  const candidates = shares
+    .map((share, index) => ({
+      index,
+      remainder: share - Math.floor(share),
+      tieBreaker: tieBreaker(index),
+    }))
+    .filter(({ index }) => canReceive(index));
+  const sorted = candidates.toSorted(
+    (a, b) => b.remainder - a.remainder || a.tieBreaker - b.tieBreaker,
   );
+  return new Set(sorted.slice(0, count).map(({ index }) => index));
 };
 
 export const largestRemainderAllocation = (
@@ -47,12 +46,12 @@ export const largestRemainderAllocation = (
   const leftover = amount - sumNumbers(floors);
   const { canReceive } = options;
   const indexOptions: LargestRemainderOptions = {
+    canReceive: canReceive
+      ? (index) =>
+          canReceive(index, requireValue(floors[index], "Missing floor value"))
+      : undefined,
     tieBreaker: options.tieBreaker,
   };
-  if (canReceive) {
-    indexOptions.canReceive = (index) =>
-      canReceive(index, requireValue(floors[index], "Missing floor value"));
-  }
   const bumped = largestRemainderIndexes(shares, leftover, indexOptions);
   return floors.map((value, index) => value + (bumped.has(index) ? 1 : 0));
 };

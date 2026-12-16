@@ -8,6 +8,7 @@
 // settles it live in scanner-offline-sync.ts.
 
 import { fromBase64Url } from "#crypto/utils.ts";
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import { matchingPeople } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { hmacHex } from "#shared/sha256.ts";
@@ -45,7 +46,7 @@ export type QueuePanel = {
   doorKey: string;
   list: HTMLElement;
   replayWindowMs: number;
-  rows: QueueRow[];
+  rows: StateCell<QueueRow[]>;
   summary: HTMLElement;
   sync: () => void;
 };
@@ -243,7 +244,7 @@ export const initOfflineScanner = ({
     replayWindowMs: replayWindowMs(
       requiredAttribute(container, "data-scan-operation-retention-days"),
     ),
-    rows: [],
+    rows: stateCell<QueueRow[]>([]),
     summary: requiredById("scanner-queue-summary"),
     sync,
   };

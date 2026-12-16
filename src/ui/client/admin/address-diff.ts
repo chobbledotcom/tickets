@@ -10,6 +10,8 @@
  * element skip the notice.
  */
 
+import { follow, unfold } from "#shared/fp-cells.ts";
+
 /** A run of consecutive words that are all changed or all unchanged. */
 export type DiffRun = { text: string; changed: boolean };
 
@@ -25,17 +27,27 @@ export const diffAddressWords = (typed: string, chosen: string): DiffRun[] => {
   const typedWords = new Set(
     typed.split(/\s+/).map(comparableWord).filter(Boolean),
   );
-  const runs: DiffRun[] = [];
-  for (const word of chosen.split(/\s+/).filter(Boolean)) {
-    const changed = !typedWords.has(comparableWord(word));
-    const last = runs[runs.length - 1];
-    if (last && last.changed === changed) {
-      last.text = `${last.text} ${word}`;
-    } else {
-      runs.push({ changed, text: `${word}` });
-    }
-  }
-  return runs;
+  const tagged = chosen
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => ({ changed: !typedWords.has(comparableWord(word)), word }));
+  return unfold(0, (start) => {
+    const first = tagged[start];
+    if (first === undefined) return null;
+    const end = follow(start + 1, (index) =>
+      tagged[index]?.changed === first.changed ? index + 1 : undefined,
+    );
+    return {
+      next: end,
+      value: {
+        changed: first.changed,
+        text: tagged
+          .slice(start, end)
+          .map(({ word }) => word)
+          .join(" "),
+      },
+    };
+  });
 };
 
 /** One rendered run: a <mark> for changed words, a plain <span> otherwise.

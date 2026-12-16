@@ -10,9 +10,9 @@
  *
  *  Pure: no table metadata — callers pass the valid keys in. */
 
-import { reduce } from "#fp";
+import { uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import type { Result } from "#shared/result.ts";
+import { parseEach, type Result } from "#shared/result.ts";
 
 /** A configurable column layout: the keys to render (in order) and the
  *  Liquid filter expressions keyed by column key. */
@@ -47,64 +47,56 @@ const parseTagBody = (
   return { filter: body.trim(), key: body.slice(0, pipeIdx).trim() };
 };
 
-interface LayoutParts<TKey extends string> {
+type ParsedTag<TKey extends string> = {
+  filter: string | undefined;
+  key: TKey;
+};
+
+type ParsedLayout<TKey extends string> = Result<{
   columns: TKey[];
   filters: Map<TKey, string>;
-  seen: Set<string>;
-}
+}>;
 
-type CollectedLayout<TKey extends string> = Result<LayoutParts<TKey>>;
-type ParsedLayout<TKey extends string> = Result<
-  Pick<LayoutParts<TKey>, "columns" | "filters">
->;
-
-/** Reduce step for parseColumnTemplate: collect each {{tag}} into columns
- *  and filters, rejecting unknown keys loudly. */
-const collectColumnTag =
-  <TKey extends string>(validKeys: readonly TKey[]) =>
-  (
-    result: CollectedLayout<TKey>,
-    match: RegExpMatchArray,
-  ): CollectedLayout<TKey> => {
-    if (!result.ok) return result;
-    const { key, filter } = parseTagBody(
-      requireValue(match[1], "Liquid tag match missing body"),
-    );
-    const validKey = validKeys.find((candidate) => candidate === key);
-    if (validKey === undefined) {
-      return {
-        error: `Unknown column "${key}". Available columns: ${validKeys.join(", ")}`,
-        ok: false,
-      };
-    }
-    const { columns, filters, seen } = result.value;
-    // Only the first occurrence controls the column's position and filter.
-    if (!seen.has(key)) {
-      seen.add(key);
-      columns.push(validKey);
-      if (filter) filters.set(validKey, filter);
-    }
-    return result;
-  };
+/** Parse one {{tag}} against `validKeys`, rejecting unknown keys loudly. */
+const parseColumnTag = <TKey extends string>(
+  validKeys: readonly TKey[],
+  match: RegExpMatchArray,
+): Result<ParsedTag<TKey>> => {
+  const { key, filter } = parseTagBody(
+    requireValue(match[1], "Liquid tag match missing body"),
+  );
+  const validKey = validKeys.find((candidate) => candidate === key);
+  if (validKey === undefined) {
+    return {
+      error: `Unknown column "${key}". Available columns: ${validKeys.join(", ")}`,
+      ok: false,
+    };
+  }
+  return { ok: true, value: { filter, key: validKey } };
+};
 
 const parseColumnTemplate =
   <TKey extends string>(validKeys: readonly TKey[]) =>
   (template: string): ParsedLayout<TKey> => {
-    const collected = reduce(collectColumnTag(validKeys), {
-      ok: true,
-      value: {
-        columns: [] as TKey[],
-        filters: new Map<TKey, string>(),
-        seen: new Set(),
-      },
-    } satisfies CollectedLayout<TKey>)([...template.matchAll(LIQUID_TAG_RE)]);
-    if (!collected.ok) return collected;
-    const { columns, filters } = collected.value;
+    const parsed = parseEach((match: RegExpMatchArray) =>
+      parseColumnTag(validKeys, match),
+    )([...template.matchAll(LIQUID_TAG_RE)]);
+    if (!parsed.ok) return parsed;
+    // Only the first occurrence controls the column's position and filter.
+    const uniqueTags = uniqueBy((tag: ParsedTag<TKey>) => tag.key)(
+      parsed.value,
+    );
+    const columns = uniqueTags.map((tag) => tag.key);
 
     if (columns.length === 0) {
       return { error: "Template must include at least one column", ok: false };
     }
 
+    const filters = new Map<TKey, string>(
+      uniqueTags.flatMap(({ filter, key }) =>
+        filter ? [[key, filter] as const] : [],
+      ),
+    );
     return { ok: true, value: { columns, filters } };
   };
 

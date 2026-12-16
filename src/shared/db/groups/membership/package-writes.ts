@@ -366,11 +366,11 @@ const addListingsBatchError = async (
   if (sitePlanError) return sitePlanError;
   const storedPlanError = await storedPlanMemberErrorTx(tx, [state]);
   if (storedPlanError) return storedPlanError;
-  const siblings: GroupListingSettings[] = [...state.members];
+  const reference: readonly GroupListingSettings[] =
+    state.members.length > 0 ? state.members : listings.slice(0, 1);
   for (const checked of listings) {
-    const typeError = groupListingSettingsError(siblings, checked);
+    const typeError = groupListingSettingsError(reference, checked);
     if (typeError) return typeError;
-    siblings.push(checked);
   }
   const packageError = await packageMembersErrorTx(listings, state);
   if (packageError) return packageError;

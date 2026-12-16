@@ -347,4 +347,7 @@ export const updateExternalSourceLink = (
 
 export const deleteExternalSourceLink = (
   link: ExternalSourceLink,
-): Promise<void> => records.external_source_links.delete(link.id);
+): Promise<void> => {
+  // single-assignment-ignore: calls record table delete query method
+  return records.external_source_links.delete(link.id);
+};

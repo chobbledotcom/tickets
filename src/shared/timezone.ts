@@ -68,6 +68,7 @@ export const todayInTz = (tz: string): string => {
   const day = msToZoned(clock?.at ?? Date.now(), tz).toPlainDate();
   const date = day.toString();
   if (clock) {
+    // single-assignment-ignore: Temporal PlainDate.add returns a new date.
     const tomorrow = day.add({ days: 1 });
     notePublicPageChange(tomorrow.toZonedDateTime(tz).epochMilliseconds);
     // single-assignment-ignore: All daily windows share this request's date.

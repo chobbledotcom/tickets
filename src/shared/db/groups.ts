@@ -260,6 +260,7 @@ export const setListingGroupsTx = async (
 
 /** Remove every listing from a group and clear its package price overrides. */
 export const resetGroupListings = async (groupId: number): Promise<void> => {
+  // single-assignment-ignore: executes link table clear database query
   await groupListings.clear(groupId);
   for (const stmt of [
     ...groupFlatPriceStatements(groupId, []),

@@ -142,7 +142,7 @@ export const takePooledSiteForBuyer = async (
   listingIdToRecord: number,
 ): Promise<PooledSiteTake> => {
   // Pop order: the last entry of `available` is the first candidate.
-  const candidateIds = available.map((site) => site.id).reverse();
+  const candidateIds = available.map((site) => site.id).toReversed();
   const claim = await withTransaction(async (tx) => {
     /** The site the buyer holds on these listings, as this take's answer. */
     const heldSite = async <Kind extends "served" | "won">(
@@ -171,6 +171,7 @@ export const takePooledSiteForBuyer = async (
   const site = await requireBuiltSiteByIdPrimary(claim.siteId);
   if (claim.kind === "served") return { kind: "served", site };
   builtSites.invalidate();
+  // single-assignment-ignore: removes claimed site from caller pool
   available.splice(
     available.findIndex((site) => site.id === claim.siteId),
     1,

@@ -9,9 +9,19 @@
  */
 export const namedError = (name: string): (new (message?: string) => Error) =>
   class extends Error {
-    constructor(message?: string) {
-      super(message);
-      this.name = name;
+    override readonly name = name;
+  };
+
+/** A named `Error` subclass that formats one argument into its message. */
+export const formattedError = <Arg>(
+  name: string,
+  format: (arg: Arg) => string,
+): (new (
+  arg: Arg,
+) => Error) =>
+  class extends namedError(name) {
+    constructor(arg: Arg) {
+      super(format(arg));
     }
   };
 

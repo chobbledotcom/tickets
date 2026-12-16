@@ -343,6 +343,7 @@ export const logError = (context: ErrorContext): void => {
   writeConsoleError(context, hasPendingWorkScope());
   const deferred = deferredErrorReports.current();
   if (deferred !== undefined) {
+    // single-assignment-ignore: Appends deferred error to request scope queue.
     deferred.push(context);
     return;
   }

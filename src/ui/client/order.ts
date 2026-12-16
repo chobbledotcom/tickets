@@ -21,16 +21,17 @@ import type {
   CatalogListing,
   CatalogPackage,
 } from "#shared/external-order.ts";
+import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import {
-  applyStyles,
-  buildButton,
-  buildCloseButton,
-  buildRemovalOnly,
-  buildStepper,
+  buildActionButton,
+  buildCartRow,
+  buildCartShell,
+  bumpButton,
   setText,
+  textElement,
 } from "./cart-dom.ts";
-import { forEachMatch, labeledButton } from "./dom.ts";
+import { forEachMatch } from "./dom.ts";
 
 // Injected by the server immediately above this module body.
 declare const CATALOG: Catalog;
@@ -143,278 +144,280 @@ const skipReason = (raw: string): string => {
   return `slug "${slug}" is not a known listing or package`;
 };
 
-class CartController {
-  private lines: CartLine[];
-  private readonly storageKey = STORAGE_PREFIX + CATALOG.origin;
-  private root: ShadowRoot;
-  private button: HTMLButtonElement;
-  private dialog: HTMLDialogElement;
-  private bodyEl: HTMLDivElement;
-  private notice = "";
-  private memoryOnly = false;
+type CartStateData = {
+  lines: CartLine[];
+  memoryOnly: boolean;
+  notice: string;
+};
 
-  constructor() {
-    this.lines = this.reconcile(this.load());
-    // Persist the reconciled cart so a pruned/normalised list replaces the
-    // stale stored value instead of being re-pruned on every navigation.
-    this.save();
-    const host = document.createElement("div");
-    host.setAttribute("data-chobble-order", "");
-    this.root = host.attachShadow({ mode: "open" });
-    applyStyles(this.root);
-    this.button = buildButton(() => this.open());
-    this.dialog = document.createElement("dialog");
-    this.dialog.addEventListener("close", () => this.button.focus());
-    this.bodyEl = document.createElement("div");
-    this.dialog.appendChild(this.bodyEl);
-    this.root.append(this.button, this.dialog);
-    this.render();
-    document.body.appendChild(host);
+type CartState = RecordCell<CartStateData>;
+
+type CartContext = {
+  bodyEl: HTMLDivElement;
+  button: HTMLButtonElement;
+  dialog: HTMLDialogElement;
+  state: CartState;
+  storageKey: string;
+};
+
+/** Whether a resolved line has a fixed unit price known before checkout. */
+const hasFixedPrice = (
+  item: ResolvedLine,
+): item is Extract<ResolvedLine, { kind: "listing" }> =>
+  item.kind === "listing" && !item.entry.variablePrice;
+
+/** Whether a stored slug still exists in the catalog as a package or listing. */
+const catalogKind = (slug: string): "listing" | "package" | null => {
+  if (catalogRecord(CATALOG.packages, slug) !== undefined) return "package";
+  return catalogRecord(CATALOG.listings, slug) !== undefined ? "listing" : null;
+};
+
+/** Read raw stored cart JSON, flipping to memory-only on storage errors. */
+const readStoredCart = (
+  storageKey: string,
+  state: CartState,
+): { ok: true; raw: string | null } | { ok: false } => {
+  try {
+    return { ok: true, raw: sessionStorage.getItem(storageKey) };
+  } catch {
+    state.patch({ memoryOnly: true });
+    debugLog("sessionStorage unavailable; cart is memory-only");
+    return { ok: false };
   }
+};
 
-  /** Read the stored cart. A storage *access* failure flips to memory-only,
-   * but a corrupt JSON value is just dropped (storage still works). */
-  private load(): CartLine[] {
-    let raw: string | null;
+/** Read the stored cart. A storage *access* failure flips to memory-only,
+ * but a corrupt JSON value is just dropped (storage still works). */
+const loadCart = (storageKey: string, state: CartState): CartLine[] => {
+  const stored = readStoredCart(storageKey, state);
+  if (!stored.ok || !stored.raw) return [];
+  const parsed = parseJsonResult(stored.raw);
+  if (!parsed.ok) {
+    // Bad JSON from the host page — discard it but keep using storage.
+    debugLog("discarding corrupt stored cart");
     try {
-      raw = sessionStorage.getItem(this.storageKey);
+      sessionStorage.removeItem(storageKey);
     } catch {
-      this.memoryOnly = true;
-      debugLog("sessionStorage unavailable; cart is memory-only");
-      return [];
+      state.patch({ memoryOnly: true });
     }
-    if (!raw) return [];
-    const parsed = parseJsonResult(raw);
-    if (!parsed.ok) {
-      // Bad JSON from the host page — discard it but keep using storage.
-      debugLog("discarding corrupt stored cart");
-      try {
-        sessionStorage.removeItem(this.storageKey);
-      } catch {
-        this.memoryOnly = true;
-      }
-      return [];
-    }
-    // Untrusted host-page state, not app data: keep only well-formed entries
-    // so a corrupt value like `[null]` cannot throw in reconcile().
-    return Array.isArray(parsed.value) ? parsed.value.filter(isCartLine) : [];
+    return [];
   }
+  // Untrusted host-page state, not app data: keep only well-formed entries
+  // so a corrupt value like `[null]` cannot throw in reconcileLines().
+  return Array.isArray(parsed.value) ? parsed.value.filter(isCartLine) : [];
+};
 
-  private save(): void {
-    if (this.memoryOnly) return;
-    try {
-      sessionStorage.setItem(this.storageKey, JSON.stringify(this.lines));
-    } catch {
-      this.memoryOnly = true;
-    }
+const saveCart = (storageKey: string, state: CartState): void => {
+  const { lines, memoryOnly } = state.get();
+  if (memoryOnly) return;
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(lines));
+  } catch {
+    state.patch({ memoryOnly: true });
   }
+};
 
-  /** Drop stored slugs missing from the catalog (hidden, removed, or inactive)
-   * and merge duplicate lines for one slug. Corrupt storage can hold both.
-   * Unmerged duplicates emit `q_<id>` twice in the Continue URL, where only
-   * the first counts. Records a notice when items are dropped. */
-  private reconcile(lines: CartLine[]): CartLine[] {
-    const merged = new Map<string, number>();
-    let dropped = false;
-    for (const line of lines) {
-      const pkg = catalogRecord(CATALOG.packages, line.slug);
-      const listing =
-        pkg === undefined
-          ? catalogRecord(CATALOG.listings, line.slug)
-          : undefined;
-      if ((listing === undefined && pkg === undefined) || line.quantity <= 0) {
-        dropped = true;
-        continue;
-      }
+/** Drop stored slugs missing from the catalog (hidden, removed, or inactive)
+ * and merge duplicate lines for one slug. Corrupt storage can hold both.
+ * Unmerged duplicates emit `q_<id>` twice in the Continue URL, where only
+ * the first counts. Records a notice when items are dropped. */
+const reconcileLines = (lines: CartLine[], state: CartState): CartLine[] => {
+  const valid = lines.flatMap((line) => {
+    const kind = catalogKind(line.slug);
+    return kind !== null ? [{ kind, line }] : [];
+  });
+  if (valid.length < lines.length) {
+    state.patch({
+      notice: "Some items are no longer available and were removed.",
+    });
+    debugLog("reconcile dropped unavailable cart items");
+  }
+  return [...Map.groupBy(valid, (item) => item.line.slug)].map(
+    ([slug, group]) => ({
       // A package is one bundle per line, so corrupt or doubled stored lines
       // never raise its count past one.
-      merged.set(
-        line.slug,
-        pkg ? 1 : (merged.get(line.slug) ?? 0) + line.quantity,
-      );
+      quantity: group.some((item) => item.kind === "package")
+        ? 1
+        : group.reduce((total, item) => total + item.line.quantity, 0),
+      slug,
+    }),
+  );
+};
+
+const resolvedLines = (lines: readonly CartLine[]): ResolvedLine[] =>
+  lines.flatMap((line): ResolvedLine[] => {
+    const listing = catalogRecord(CATALOG.listings, line.slug);
+    if (listing) {
+      return [{ entry: listing, kind: "listing", quantity: line.quantity }];
     }
-    if (dropped) {
-      this.notice = "Some items are no longer available and were removed.";
-      debugLog("reconcile dropped unavailable cart items");
-    }
-    return [...merged].map(([slug, quantity]) => ({ quantity, slug }));
+    const pkg = catalogRecord(CATALOG.packages, line.slug);
+    return pkg
+      ? [{ entry: pkg, kind: "package", quantity: line.quantity }]
+      : [];
+  });
+
+const continueUrl = (lines: readonly ResolvedLine[]): string | null => {
+  if (lines.length === 0) return null;
+  const slugs = lines.map((line) => line.entry.slug).join("+");
+  // A package carries no `q_` prefill — its page's count selector already
+  // defaults to one bundle, exactly as the internal /order gallery books it.
+  const query = lines
+    .filter((line) => line.kind === "listing")
+    .map((line) => `q_${line.entry.id}=${line.quantity}`)
+    .join("&");
+  return `${CATALOG.origin}/ticket/${slugs}${
+    query.length > 0 ? `?${query}` : ""
+  }`;
+};
+
+const continueButton = (lines: readonly ResolvedLine[]): HTMLElement => {
+  const url = continueUrl(lines);
+  return buildActionButton("Continue", "continue", () => {
+    debugLog("continue ->", url);
+    if (url) globalThis.location.assign(url);
+  });
+};
+
+const renderCartRow = (
+  item: ResolvedLine,
+  onSetQuantity: (slug: string, quantity: number) => void,
+): HTMLElement =>
+  buildCartRow({
+    isPackage: item.kind === "package",
+    name: item.entry.name,
+    onSetQuantity: (next) => onSetQuantity(item.entry.slug, next),
+    priceText: hasFixedPrice(item)
+      ? formatMoney(item.entry.unitPrice * item.quantity)
+      : "Price set at checkout",
+    quantity: item.quantity,
+  });
+
+const renderCartBody = (
+  ctx: CartContext,
+  onSetQuantity: (slug: string, quantity: number) => void,
+): void => {
+  const { bodyEl, dialog, state } = ctx;
+  bodyEl.replaceChildren(textElement("h2", "Your cart"));
+
+  const { lines: cartLines, notice } = state.get();
+  if (notice) {
+    bodyEl.appendChild(textElement("p", notice, "notice"));
+    state.patch({ notice: "" });
   }
 
-  add(entry: CatalogListing | CatalogPackage, quantity = 1): void {
-    const existing = this.lines.find((line) => line.slug === entry.slug);
-    // A package is one bundle per line — its own page owns the count — so its
-    // quantity stays at one however often its link is clicked.
-    const added = isPackageEntry(entry)
-      ? 1
-      : (existing?.quantity ?? 0) + quantity;
-    if (existing) {
-      existing.quantity = added;
-    } else {
-      this.lines.push({ quantity: added, slug: entry.slug });
-    }
-    this.save();
-    this.render();
-    this.bump();
-    debugLog("add", entry.slug, `x${quantity}`, "cart now", this.lines);
+  const lines = resolvedLines(cartLines);
+  // A package's price is fixed on its own page, so it keeps the subtotal
+  // indicative exactly as a variable-price listing does.
+  const hasVariable = lines.some((item) => !hasFixedPrice(item));
+  const subtotal = lines.reduce(
+    (total, item) =>
+      hasFixedPrice(item)
+        ? total + item.entry.unitPrice * item.quantity
+        : total,
+    0,
+  );
+  for (const item of lines) {
+    bodyEl.appendChild(renderCartRow(item, onSetQuantity));
   }
 
-  private setQuantity(slug: string, quantity: number): void {
-    this.lines = this.lines.flatMap((line) => {
+  if (lines.length > 0) {
+    const subtotalText = hasVariable
+      ? `Subtotal from ${formatMoney(subtotal)}`
+      : `Subtotal ${formatMoney(subtotal)}`;
+    bodyEl.append(
+      textElement("p", subtotalText, "subtotal"),
+      textElement(
+        "p",
+        "Final total, fees, and availability are confirmed at checkout.",
+        "caveat",
+      ),
+      continueButton(lines),
+    );
+  } else {
+    bodyEl.appendChild(textElement("p", "Your cart is empty."));
+  }
+
+  bodyEl.appendChild(buildActionButton("Close", "close", () => dialog.close()));
+};
+
+/** Rebuild the button label and (if open) the dialog body. */
+const renderCart = (ctx: CartContext): void => {
+  const count = ctx.state
+    .get()
+    .lines.reduce((sum, line) => sum + line.quantity, 0);
+  ctx.button.hidden = count === 0;
+  ctx.button.setAttribute(
+    "aria-label",
+    `View cart, ${count} item${count === 1 ? "" : "s"}`,
+  );
+  setText(ctx.button.querySelector(".count"), String(count));
+  renderCartBody(ctx, (slug, quantity) => setCartQuantity(ctx, slug, quantity));
+};
+
+const setCartQuantity = (
+  ctx: CartContext,
+  slug: string,
+  quantity: number,
+): void => {
+  ctx.state.update((current) => ({
+    ...current,
+    lines: current.lines.flatMap((line) => {
       if (line.slug !== slug) return [line];
       return quantity > 0 ? [{ quantity, slug }] : [];
-    });
-    this.save();
-    this.render();
-  }
+    }),
+  }));
+  saveCart(ctx.storageKey, ctx.state);
+  renderCart(ctx);
+};
 
-  private resolved(): ResolvedLine[] {
-    return this.lines.flatMap((line): ResolvedLine[] => {
-      const listing = catalogRecord(CATALOG.listings, line.slug);
-      if (listing) {
-        return [{ entry: listing, kind: "listing", quantity: line.quantity }];
-      }
-      const pkg = catalogRecord(CATALOG.packages, line.slug);
-      return pkg
-        ? [{ entry: pkg, kind: "package", quantity: line.quantity }]
-        : [];
-    });
-  }
+const addCartEntry = (
+  ctx: CartContext,
+  entry: CatalogListing | CatalogPackage,
+  quantity: number,
+): void => {
+  const { lines } = ctx.state.get();
+  const existing = lines.find((line) => line.slug === entry.slug);
+  // A package is one bundle per line — its own page owns the count — so its
+  // quantity stays at one however often its link is clicked.
+  const added = isPackageEntry(entry)
+    ? 1
+    : (existing?.quantity ?? 0) + quantity;
+  const nextLines = existing
+    ? lines.map((line) =>
+        line.slug === entry.slug ? { ...line, quantity: added } : line,
+      )
+    : [...lines, { quantity: added, slug: entry.slug }];
+  ctx.state.patch({ lines: nextLines });
+  saveCart(ctx.storageKey, ctx.state);
+  renderCart(ctx);
+  bumpButton(ctx.button);
+  debugLog("add", entry.slug, `x${quantity}`, "cart now", nextLines);
+};
 
-  private continueUrl(): string | null {
-    const lines = this.resolved();
-    if (lines.length === 0) return null;
-    const slugs = lines.map((line) => line.entry.slug).join("+");
-    // A package carries no `q_` prefill — its page's count selector already
-    // defaults to one bundle, exactly as the internal /order gallery books it.
-    const query = lines
-      .filter((line) => line.kind === "listing")
-      .map((line) => `q_${line.entry.id}=${line.quantity}`)
-      .join("&");
-    return `${CATALOG.origin}/ticket/${slugs}${
-      query.length > 0 ? `?${query}` : ""
-    }`;
-  }
+const createCartController = (): ((
+  entry: CatalogListing | CatalogPackage,
+  quantity: number,
+) => void) => {
+  const storageKey = STORAGE_PREFIX + CATALOG.origin;
+  const state = recordCell<CartStateData>({
+    lines: [],
+    memoryOnly: false,
+    notice: "",
+  });
+  state.patch({ lines: reconcileLines(loadCart(storageKey, state), state) });
+  // Persist the reconciled cart so a pruned/normalised list replaces the
+  // stale stored value instead of being re-pruned on every navigation.
+  saveCart(storageKey, state);
 
-  private open(): void {
-    this.render();
-    this.dialog.showModal();
-  }
-
-  private bump(): void {
-    this.button.animate(
-      [
-        { transform: "scale(1)" },
-        { transform: "scale(1.15)" },
-        { transform: "scale(1)" },
-      ],
-      { duration: 200 },
-    );
-  }
-
-  /** Rebuild the button label and (if open) the dialog body. */
-  private render(): void {
-    const count = this.lines.reduce((sum, line) => sum + line.quantity, 0);
-    this.button.hidden = count === 0;
-    this.button.setAttribute(
-      "aria-label",
-      `View cart, ${count} item${count === 1 ? "" : "s"}`,
-    );
-    setText(this.button.querySelector(".count"), String(count));
-    this.renderBody();
-  }
-
-  private renderBody(): void {
-    this.bodyEl.replaceChildren();
-    const heading = document.createElement("h2");
-    heading.textContent = "Your cart";
-    this.bodyEl.appendChild(heading);
-
-    if (this.notice) {
-      const p = document.createElement("p");
-      p.className = "notice";
-      p.textContent = this.notice;
-      this.bodyEl.appendChild(p);
-      this.notice = "";
-    }
-
-    const lines = this.resolved();
-    let subtotal = 0;
-    let hasVariable = false;
-    for (const item of lines) {
-      // A package's price is fixed on its own page, so it keeps the subtotal
-      // indicative exactly as a variable-price listing does.
-      if (item.kind === "package" || item.entry.variablePrice) {
-        hasVariable = true;
-      } else {
-        subtotal += item.entry.unitPrice * item.quantity;
-      }
-      this.bodyEl.appendChild(this.renderRow(item));
-    }
-
-    if (lines.length > 0) {
-      const total = document.createElement("p");
-      total.className = "subtotal";
-      total.textContent = hasVariable
-        ? `Subtotal from ${formatMoney(subtotal)}`
-        : `Subtotal ${formatMoney(subtotal)}`;
-      this.bodyEl.appendChild(total);
-      const caveat = document.createElement("p");
-      caveat.className = "caveat";
-      caveat.textContent =
-        "Final total, fees, and availability are confirmed at checkout.";
-      this.bodyEl.appendChild(caveat);
-      this.bodyEl.appendChild(this.buildContinue());
-    } else {
-      const empty = document.createElement("p");
-      empty.textContent = "Your cart is empty.";
-      this.bodyEl.appendChild(empty);
-    }
-
-    this.bodyEl.appendChild(buildCloseButton(() => this.dialog.close()));
-  }
-
-  private renderRow(item: ResolvedLine): HTMLElement {
-    const row = document.createElement("div");
-    row.className = "row";
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = item.entry.name;
-    row.appendChild(name);
-
-    const price = document.createElement("span");
-    price.className = "price";
-    price.textContent =
-      item.kind === "package" || item.entry.variablePrice
-        ? "Price set at checkout"
-        : formatMoney(item.entry.unitPrice * item.quantity);
-    row.appendChild(price);
-
-    if (item.kind === "package") {
-      // The package page owns the bundle count, so the row offers removal
-      // only — no quantity stepper.
-      row.appendChild(
-        buildRemovalOnly(() => this.setQuantity(item.entry.slug, 0)),
-      );
-    } else {
-      row.appendChild(
-        buildStepper(item.quantity, (next) =>
-          this.setQuantity(item.entry.slug, next),
-        ),
-      );
-    }
-    return row;
-  }
-
-  private buildContinue(): HTMLElement {
-    const url = this.continueUrl();
-    const button = labeledButton("Continue", "continue");
-    button.addEventListener("click", () => {
-      debugLog("continue ->", url);
-      if (url) globalThis.location.assign(url);
-    });
-    return button;
-  }
-}
+  const { bodyEl, button, dialog, host } = buildCartShell(() => {
+    renderCart(ctx);
+    dialog.showModal();
+  });
+  const ctx: CartContext = { bodyEl, button, dialog, state, storageKey };
+  renderCart(ctx);
+  document.body.appendChild(host);
+  return (entry, quantity) => addCartEntry(ctx, entry, quantity);
+};
 
 const init = (): void => {
   // The registry is keyed by tickets origin. Duplicate tags for one origin
@@ -422,6 +425,7 @@ const init = (): void => {
   // carts. The key is a const, so the slot is read and written dynamically.
   const registry: Record<string, unknown> =
     Reflect.get(globalThis, REGISTRY_KEY) ?? {};
+  // single-assignment-ignore: registers global cross-script external order map
   Reflect.set(globalThis, REGISTRY_KEY, registry);
   if (registry[CATALOG.origin]) {
     debugLog("already initialised for", CATALOG.origin);
@@ -432,8 +436,9 @@ const init = (): void => {
     listings: Object.keys(CATALOG.listings).length,
     origin: CATALOG.origin,
   });
-  const controller = new CartController();
-  registry[CATALOG.origin] = controller;
+  const addEntry = createCartController();
+  // single-assignment-ignore: records initialized origin in global registry
+  registry[CATALOG.origin] = addEntry;
 
   const enhance = (link: HTMLAnchorElement): void => {
     if (link.dataset.chobbleEnhanced) return;
@@ -461,7 +466,7 @@ const init = (): void => {
         resolveEntry(CATALOG.packages, current);
       if (entry) {
         event.preventDefault();
-        controller.add(entry, parseAddQuantity(link.dataset.addQuantity));
+        addEntry(entry, parseAddQuantity(link.dataset.addQuantity));
       }
     });
   };

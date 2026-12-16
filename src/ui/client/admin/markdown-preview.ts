@@ -14,6 +14,7 @@
  */
 
 import { once } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import {
   MARKDOWN_PREVIEW_TEMPLATE_ID,
   type PreviewCopy,
@@ -90,7 +91,7 @@ export const initMarkdownPreview = (): void => {
       content.className = "md-preview-content prose";
       return content;
     });
-    let request = 0;
+    const request = stateCell(0);
     link.addEventListener("click", async () => {
       const preview = openAdminModal(
         {
@@ -101,9 +102,9 @@ export const initMarkdownPreview = (): void => {
         getContent(),
       );
       preview.replaceChildren(cloneContent(notes.loading));
-      const current = ++request;
+      const current = request.update((count) => count + 1);
       const html = await fetchPreview(textarea);
-      if (current !== request) return;
+      if (current !== request.get()) return;
       if (html === null || html === "") {
         const note = html === null ? notes.failed : notes.empty;
         preview.replaceChildren(cloneContent(note));

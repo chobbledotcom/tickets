@@ -46,9 +46,15 @@ export const loadKeys = async (keys: readonly string[]): Promise<void> => {
       sql`SELECT key, value FROM settings WHERE key IN (${sqlList(missing)})`,
     ),
   );
-  for (const row of rows) s.values.set(row.key, row.value);
+  for (const row of rows) {
+    // single-assignment-ignore: caches fetched setting row in place
+    s.values.set(row.key, row.value);
+  }
   await applyKeys(missing, s.values);
-  for (const key of missing) s.loaded.add(key);
+  for (const key of missing) {
+    // single-assignment-ignore: marks setting key loaded in cache
+    s.loaded.add(key);
+  }
 };
 
 /** Full invalidation — clears raw cache AND resets snapshot to defaults. */

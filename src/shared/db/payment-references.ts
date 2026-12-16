@@ -18,7 +18,7 @@ import {
 } from "#db/payment-reference-store.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { requiredMapValue } from "#fp";
+import { mapSequential, requiredMapValue } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import type {
   PaymentReference,
@@ -26,6 +26,7 @@ import type {
   UntaggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import { type RefundState, refundStateOf } from "#payment/refund-state.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 export type RefundPaymentReferenceSource = {
   id: number;
@@ -120,8 +121,12 @@ type ReferenceProgress = {
   sessionIds: string[];
 };
 
-/** In-progress refund references, keyed by stable provider identity. */
-type ReferenceProgressByKey = Map<string, ReferenceProgress>;
+type LoadedReferenceRow = {
+  attendeeId: number;
+  index: string;
+  payment: PaymentReference;
+  row: PaymentReferenceRow;
+};
 
 const queryProcessedReferences = <Row>(
   attendeeIds: readonly number[],
@@ -158,37 +163,29 @@ const realSessionIds = (row: PaymentReferenceRow): string[] =>
 const heldRowSessionIds = (row: PaymentReferenceRow): string[] =>
   row.protected_state === CLAIM_MIRROR ? [row.payment_session_id] : [];
 
-const addReference = (
-  byReference: ReferenceProgressByKey,
-  row: PaymentReferenceRow,
-  payment: PaymentReference,
-  index: string,
-): void => {
-  const sessionIds = realSessionIds(row);
-  const held = heldRowSessionIds(row);
-  const existing = byReference.get(index);
-  if (existing) {
-    existing.heldRowSessionIds.push(...held);
-    existing.rowSessionIds.push(row.payment_session_id);
-    existing.sessionIds.push(...sessionIds);
-    existing.refunded ||= row.refund_state_name === "completed";
-  } else {
-    byReference.set(index, {
-      heldRowSessionIds: held,
+const foldReferenceRows = (
+  rows: readonly LoadedReferenceRow[],
+): ReferenceProgress[] =>
+  [...Map.groupBy(rows, (entry) => entry.index)].map(([index, group]) => {
+    const [first, ...rest] = firstOf(group, "Payment reference group missing");
+    return {
+      heldRowSessionIds: group.flatMap(({ row }) => heldRowSessionIds(row)),
       index,
-      payment,
-      refunded: row.refund_state_name === "completed",
-      rowSessionIds: [row.payment_session_id],
-      sessionIds,
-    });
-  }
-};
+      payment: first.payment,
+      refunded: group.some(({ row }) => row.refund_state_name === "completed"),
+      rowSessionIds: [
+        first.row.payment_session_id,
+        ...rest.map(({ row }) => row.payment_session_id),
+      ],
+      sessionIds: group.flatMap(({ row }) => realSessionIds(row)),
+    };
+  });
 
 const asRefundReferences = async (
-  byReference: ReferenceProgressByKey,
+  references: readonly ReferenceProgress[],
 ): Promise<RefundPaymentReference[]> =>
   await Promise.all(
-    [...byReference.values()].map(async (data) => ({
+    references.map(async (data) => ({
       ...data.payment,
       heldRowSessionIds: data.heldRowSessionIds,
       index: data.index,
@@ -218,12 +215,6 @@ export const resolveRefundPaymentReferences = async <
   rows: readonly PaymentReferenceRow[],
   privateKey: CryptoKey,
 ): RefundReferenceMap => {
-  const byAttendee = new Map(
-    attendees.map((attendee) => [
-      attendee.id,
-      new Map<string, ReferenceProgress>(),
-    ]),
-  );
   const incompleteAttendeeIds = attendeeIdSet(
     rows.filter((row) => Number(row.unindexed_history) === 1),
   );
@@ -233,25 +224,24 @@ export const resolveRefundPaymentReferences = async <
         Number(row.reference_number) > MAX_REFUND_REFERENCES_PER_ATTENDEE,
     ),
   );
-  for (const row of rows) {
-    if (
-      Number(row.unindexed_history) === 1 ||
-      incompleteAttendeeIds.has(Number(row.attendee_id)) ||
-      oversizedAttendeeIds.has(Number(row.attendee_id))
-    ) {
-      continue;
-    }
-    const { index, payment } = await loadIndexedPaymentReference(
-      row,
-      privateKey,
-    );
-    addReference(
-      requiredMapValue(byAttendee, Number(row.attendee_id)),
-      row,
-      payment,
-      index,
-    );
-  }
+  const eligibleRows = rows.filter(
+    (row) =>
+      !(
+        Number(row.unindexed_history) === 1 ||
+        incompleteAttendeeIds.has(Number(row.attendee_id)) ||
+        oversizedAttendeeIds.has(Number(row.attendee_id))
+      ),
+  );
+  const loadedRows = await mapSequential(
+    async (row: PaymentReferenceRow): Promise<LoadedReferenceRow> => {
+      const { index, payment } = await loadIndexedPaymentReference(
+        row,
+        privateKey,
+      );
+      return { attendeeId: Number(row.attendee_id), index, payment, row };
+    },
+  )(eligibleRows);
+  const rowsByAttendee = Map.groupBy(loadedRows, (entry) => entry.attendeeId);
   /** The complete refund set or old-history refusal of one attendee. */
   const referenceSetOf = async (
     attendee: Owner,
@@ -263,7 +253,7 @@ export const resolveRefundPaymentReferences = async <
       return { kind: "legacy_unindexed" };
     }
     const references = await asRefundReferences(
-      requiredMapValue(byAttendee, attendee.id),
+      foldReferenceRows(rowsByAttendee.get(attendee.id) ?? []),
     );
     if (
       attendee.currentPaymentId !== "" &&
@@ -343,18 +333,13 @@ export const stillWithTheProvider = (
 export const getAttendeeIdsWithPaymentReference = async (
   attendees: readonly RefundPaymentReferenceSource[],
 ): Promise<Set<number>> => {
-  const ids = new Set(
-    attendees
-      .filter((attendee) => attendee.payment_id !== "")
-      .map((attendee) => attendee.id),
-  );
+  const piiIds = attendees
+    .filter((attendee) => attendee.payment_id !== "")
+    .map((attendee) => attendee.id);
   const indexedIds = await attendeeIdsWithIndexedPaymentReferences(
     attendeeIdsOf(attendees),
   );
-  for (const attendeeId of indexedIds) {
-    ids.add(attendeeId);
-  }
-  return ids;
+  return new Set([...piiIds, ...indexedIds]);
 };
 
 export const hasAnyPaymentReference = async (

@@ -20,7 +20,7 @@ import {
   MANUAL_ATTENDEE_WRITEOFF,
 } from "#accounting/manual-entries.ts";
 import { eventGroup, legReference, type RefPart } from "#accounting/refs.ts";
-import { sumByKey } from "#fp";
+import { compact, sumByKey } from "#fp";
 import {
   type AccountRef,
   minorUnits,
@@ -208,36 +208,44 @@ const bookingLegSpecs = (
  * `validateTransfer` ever sees them. A modifier
  * `delta` can be negative (a discount) but must still be a safe integer.
  */
+const amountProblem = (label: string, value: number): string | null => {
+  if (!Number.isFinite(value)) return `non-finite ${label}`;
+  if (value < 0) return `negative ${label}`;
+  if (!Number.isSafeInteger(value)) return `non-integer ${label}`;
+  return null;
+};
+
+const modifierProblem = (
+  modifier: BookingFacts["modifiers"][number],
+): string | null => {
+  if (!Number.isFinite(modifier.delta)) {
+    return `non-finite modifier ${modifier.modifierId} delta`;
+  }
+  if (!Number.isSafeInteger(modifier.delta)) {
+    return `non-integer modifier ${modifier.modifierId} delta`;
+  }
+  return null;
+};
+
 const assertValidFacts = (facts: BookingFacts): void => {
-  const problems: string[] = [];
-  // Reject a blank id, including whitespace-only. A missing source id normalised
-  // to spaces still hashes to a non-empty event group. Two such bookings then
-  // collide onto one event, and the second is skipped as a replay.
-  if (!facts.eventId?.trim()) problems.push("empty eventId");
-  const requireAmount = (label: string, value: number): void => {
-    if (!Number.isFinite(value)) problems.push(`non-finite ${label}`);
-    else if (value < 0) problems.push(`negative ${label}`);
-    else if (!Number.isSafeInteger(value))
-      problems.push(`non-integer ${label}`);
-  };
-  for (const line of facts.lines) {
-    requireAmount(`listing ${line.listingId} gross`, line.gross);
-  }
-  for (const [index, charge] of (facts.charges ?? []).entries()) {
-    requireAmount(`charge ${index} gross`, charge.gross);
-  }
-  for (const modifier of facts.modifiers) {
-    if (!Number.isFinite(modifier.delta)) {
-      problems.push(`non-finite modifier ${modifier.modifierId} delta`);
-    } else if (!Number.isSafeInteger(modifier.delta)) {
-      problems.push(`non-integer modifier ${modifier.modifierId} delta`);
-    }
-  }
-  requireAmount("bookingFee", facts.bookingFee);
-  requireAmount("amountPaid", facts.amountPaid);
-  if (facts.vat !== undefined && !v.is(TaxPolicySchema, facts.vat)) {
-    problems.push("invalid tax policy");
-  }
+  const problems = compact([
+    // Reject a blank id, including whitespace-only. A missing source id normalised
+    // to spaces still hashes to a non-empty event group. Two such bookings then
+    // collide onto one event, and the second is skipped as a replay.
+    !facts.eventId?.trim() ? "empty eventId" : null,
+    ...facts.lines.map((line) =>
+      amountProblem(`listing ${line.listingId} gross`, line.gross),
+    ),
+    ...(facts.charges ?? []).map((charge, index) =>
+      amountProblem(`charge ${index} gross`, charge.gross),
+    ),
+    ...facts.modifiers.map(modifierProblem),
+    amountProblem("bookingFee", facts.bookingFee),
+    amountProblem("amountPaid", facts.amountPaid),
+    facts.vat !== undefined && !v.is(TaxPolicySchema, facts.vat)
+      ? "invalid tax policy"
+      : null,
+  ]);
   if (problems.length > 0) {
     throw new Error(`mapBooking: invalid facts (${problems.join(", ")})`);
   }

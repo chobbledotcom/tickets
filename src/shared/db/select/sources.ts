@@ -24,6 +24,7 @@ export const fromColumn = <Statement extends SqlStatement>(
   statement: Statement,
   source: Source,
 ): Statement => {
+  // single-assignment-ignore: records column source metadata in WeakMap
   columnSources.set(statement, source);
   return statement;
 };
@@ -38,7 +39,10 @@ export const withSources = <Statement extends SqlStatement>(
     const source = columnSources.get(value);
     return source === undefined ? [] : [[name, source] as const];
   });
-  if (sources.length > 0) readSources.set(statement, sources);
+  if (sources.length > 0) {
+    // single-assignment-ignore: records read source metadata in WeakMap
+    readSources.set(statement, sources);
+  }
   return statement;
 };
 
@@ -56,6 +60,7 @@ export const withColumnsOf = <Statement extends SqlStatement>(
   table: string,
   fields: readonly string[],
 ): Statement => {
+  // single-assignment-ignore: records table column sources in WeakMap
   readSources.set(
     statement,
     fields.map(

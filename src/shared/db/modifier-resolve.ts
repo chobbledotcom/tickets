@@ -54,12 +54,9 @@ const listingIdsByModifierId = async (
   resolveGroupScopes: GroupScopeResolver = liveGroupScopeResolver,
   tx?: TxScope,
 ): Promise<ListingScopes> => {
-  const scopes: ListingScopes = new Map();
   const listingScoped = modifiers.filter((m) => m.scope === "listings");
   const groupScoped = modifiers.filter((m) => m.scope === "groups");
-  for (const modifier of modifiers) {
-    if (modifier.scope === "all") scopes.set(modifier.id, null);
-  }
+  const allScoped = modifiers.filter((m) => m.scope === "all");
   // Sequential even without a transaction: a transaction runs one statement
   // at a time, so its two reads cannot overlap.
   const listingLinks = await modifierListings.getIdsByKeys(
@@ -72,9 +69,11 @@ const listingIdsByModifierId = async (
   );
   // Each lookup seeds an entry for every id it was given, so these maps cover
   // exactly the scoped modifiers — copy their links straight in.
-  for (const [id, ids] of listingLinks) scopes.set(id, ids);
-  for (const [id, ids] of groupLinks) scopes.set(id, ids);
-  return scopes;
+  return new Map<number, number[] | null>([
+    ...allScoped.map((m) => [m.id, null] as const),
+    ...listingLinks,
+    ...groupLinks,
+  ]);
 };
 
 /** Build the checkout spec for a modifier applied `quantity` times. */

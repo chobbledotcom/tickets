@@ -13,6 +13,7 @@ import { newRecordOf, recordsOf, rowValuesOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
+import { compact } from "#fp";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
@@ -262,20 +263,16 @@ export const buildRecord = <
     verb: string,
     creating: boolean,
   ): JoinWrite<State>[] => {
-    const writes: JoinWrite<State>[] = [];
     const persist = plan?.persist;
-    if (persist) {
-      writes.push((tx, id, state) => persist(tx, id, prepared, state));
-    }
     const { afterWrite, order } = spec;
-    if (afterWrite) {
-      writes.push((tx, id, state) => afterWrite(tx, id, value, state));
-    }
-    if (order && creating) {
-      writes.push((tx, id) => order.append({ key: id, transaction: tx }));
-    }
-    if (!spec.logAfterCommit) writes.push(logWrite(value, verb));
-    return writes;
+    return compact<JoinWrite<State>>([
+      persist ? (tx, id, state) => persist(tx, id, prepared, state) : null,
+      afterWrite ? (tx, id, state) => afterWrite(tx, id, value, state) : null,
+      order && creating
+        ? (tx, id) => order.append({ key: id, transaction: tx })
+        : null,
+      !spec.logAfterCommit ? logWrite(value, verb) : null,
+    ]);
   };
 
   /** The statement builders, plan, and verb one generated write runs. */
@@ -418,6 +415,7 @@ export const buildRecord = <
     if (spec.onDelete) {
       await spec.onDelete(id, input, actor);
     } else {
+      // single-assignment-ignore: deletes record row from database table
       await recordsOf(requireTable()).delete(id);
     }
     await logActivity(

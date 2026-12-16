@@ -9,6 +9,7 @@ import {
   currentRequestStore,
   requestSlot,
   storeSlot,
+  withRequestStore,
 } from "#shared/request-context.ts";
 
 /** Flash message shape — fields are only present when a message exists */
@@ -35,14 +36,19 @@ export type FlashStore = Flash & { formId?: string; consumed?: boolean };
 
 const FLASH_SLOT = storeSlot("flash", () => ({}));
 
-const flashStore = (): FlashStore | undefined => requestSlot(FLASH_SLOT);
+const patchFlashStore = (patch: Partial<FlashStore>): void => {
+  const existing = requestSlot(FLASH_SLOT);
+  if (existing === undefined) return;
+  withRequestStore((store) => {
+    FLASH_SLOT.write(store, { ...existing, ...patch });
+  });
+};
 
 /** Record which form a redirect targeted. The matching CsrfForm then renders
  *  the flash inline instead of the Layout rendering it at the top of the
  *  page. */
 export const setFlashFormId = (formId: string | null): void => {
-  const slot = flashStore();
-  if (slot && formId) slot.formId = formId;
+  if (formId) patchFlashStore({ formId });
 };
 
 export const getFlashFormId = (): string | undefined =>
@@ -50,8 +56,7 @@ export const getFlashFormId = (): string | undefined =>
 
 /** Mark the flash as rendered, so the Layout backstop will not render it again. */
 export const consumeFlash = (): void => {
-  const slot = flashStore();
-  if (slot) slot.consumed = true;
+  patchFlashStore({ consumed: true });
 };
 
 /** Whether the flash has already been rendered this request. */
@@ -62,14 +67,19 @@ export const flashConsumed = (): boolean =>
  *  Throws outside a request scope: a silent drop hides the buyer's
  *  message. */
 export const setFlashContext = (flash: Flash): void => {
-  const slot = flashStore();
-  if (slot === undefined) {
+  const existing = requestSlot(FLASH_SLOT);
+  if (existing === undefined) {
     throw new Error("setFlashContext ran outside a request scope");
   }
-  slot.success = flash.success;
-  slot.error = flash.error;
-  slot.info = flash.info;
-  slot.result = flash.result;
+  withRequestStore((store) => {
+    FLASH_SLOT.write(store, {
+      ...existing,
+      error: flash.error,
+      info: flash.info,
+      result: flash.result,
+      success: flash.success,
+    });
+  });
 };
 
 /** Get the current flash message (for use in templates/handlers) */

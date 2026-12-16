@@ -21,20 +21,15 @@ import { dueBatchRunner } from "#shared/maintenance/definition.ts";
 import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
 import { sumupRecoveryOutcome } from "#shared/sumup/recovery.ts";
 
-/** Ask about one checkout and record what the answer amounted to.
- *
- * Asking is caught per row: one checkout blowing up must not stop the rows
- * behind it. Recording the answer is not caught — a refused write is the
- * database's problem, not this row's, and throws to the task's own retry.
- */
-const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
-  let event: RecoveryEventId;
+const checkRecoveryEvent = async (
+  checkout: DueSumupCheckout,
+): Promise<RecoveryEventId | null> => {
   try {
     const { reading, resolved } = await resolveSumupCheckoutById(
       checkout.sumupId,
       "SumUp",
     );
-    event = sumupRecoveryOutcome(
+    return sumupRecoveryOutcome(
       reading,
       (await settlePaymentCallback(resolved)).kind,
     );
@@ -43,6 +38,19 @@ const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
       code: ErrorCode.PAYMENT_SESSION,
       detail: `SumUp recovery check failed for ${checkout.sumupId}: ${errorMessage(error)}`,
     });
+    return null;
+  }
+};
+
+/** Ask about one checkout and record what the answer amounted to.
+ *
+ * Asking is caught per row: one checkout blowing up must not stop the rows
+ * behind it. Recording the answer is not caught — a refused write is the
+ * database's problem, not this row's, and throws to the task's own retry.
+ */
+const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
+  const event = await checkRecoveryEvent(checkout);
+  if (event === null) {
     await delaySumupRecoveryCheck(checkout);
     return;
   }

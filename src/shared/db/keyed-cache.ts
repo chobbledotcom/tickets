@@ -76,7 +76,9 @@ const keyedRows = <T>(
   // this returns the row to the caller without caching it.
   const remember = (gen: number, row: T): T => {
     if (gen === generation.current()) {
+      // single-assignment-ignore: caches row by id in TTL cache
       byId.set(idOf(row), row);
+      // single-assignment-ignore: caches row by key in TTL cache
       byKey.set(keyOf(row), row);
     }
     return row;
@@ -108,24 +110,24 @@ const keyedRows = <T>(
     keyOfRow: (row: T) => Key,
   ): Promise<(T | null)[]> => {
     const uniqueKeys = unique(keys);
-    const loaded = new Map(
+    const cached = new Map(
       mapNotNullish((key: Key): [Key, T] | null => {
         const row = cache.get(key);
         return row === undefined ? null : [key, row];
       })(uniqueKeys),
     );
-    if (fetchRows) {
-      const missing = uniqueKeys.filter((key) => !loaded.has(key));
-      if (missing.length > 0) {
-        const gen = generation.current();
-        const rows = await primaryRefill.fetch(() => fetchRows(missing));
-        for (const row of rows) {
-          loaded.set(keyOfRow(row), remember(gen, row));
-        }
+    const fetchedEntries = async (): Promise<readonly [Key, T][]> => {
+      if (!fetchRows) {
+        await getAll();
+        return [];
       }
-    } else {
-      await getAll();
-    }
+      const missing = uniqueKeys.filter((key) => !cached.has(key));
+      if (missing.length === 0) return [];
+      const gen = generation.current();
+      const rows = await primaryRefill.fetch(() => fetchRows(missing));
+      return rows.map((row) => [keyOfRow(row), remember(gen, row)] as const);
+    };
+    const loaded = new Map([...cached, ...(await fetchedEntries())]);
     return keys.map((key) => loaded.get(key) ?? cache.get(key) ?? null);
   };
 
@@ -145,7 +147,9 @@ const keyedRows = <T>(
     invalidate: (cause = "manual") => {
       generation.next();
       pageRows?.invalidate(cause);
+      // single-assignment-ignore: clears id entries from TTL cache
       byId.clear();
+      // single-assignment-ignore: clears key entries from TTL cache
       byKey.clear();
       setFull(null);
     },

@@ -11,6 +11,7 @@ import { type Client, createClient } from "@libsql/client";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { type ExecuteMethod, wrapExecute } from "#db/libsql-call.ts";
 import { countDatabaseRoundTrip } from "#db/query-log.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import type { Result } from "#shared/result.ts";
 
 /** Credentials needed to open a read-only connection to a site's database. */
@@ -46,14 +47,15 @@ export const withSiteDb = async <T>(
   // always returns without rethrowing, so `finally` adds an unreachable
   // exception-in-flight branch. `client` is undefined only when opening the
   // connection itself threw, hence the optional close.
-  let client: Client | undefined;
+  const client = stateCell<Client | undefined>(undefined);
   try {
-    client = siteDbApi.createClient(creds.dbUrl, creds.dbToken);
-    const value = await fn(childSiteReader(client));
-    client.close();
+    const opened = siteDbApi.createClient(creds.dbUrl, creds.dbToken);
+    client.write(opened);
+    const value = await fn(childSiteReader(opened));
+    opened.close();
     return { ok: true, value };
   } catch (e) {
-    client?.close();
+    client.get()?.close();
     return { error: (e as Error).message, ok: false };
   }
 };

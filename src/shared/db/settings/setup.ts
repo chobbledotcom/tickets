@@ -33,9 +33,10 @@ const SETUP_CLAIM_VALUE = "claiming";
 const SETUP_DONE_VALUE = "true";
 
 export class SetupAlreadyCompleteError extends Error {
+  override readonly name = "SetupAlreadyCompleteError";
+
   constructor() {
     super("Setup is already complete");
-    this.name = "SetupAlreadyCompleteError";
   }
 }
 

@@ -6,6 +6,7 @@
  *  in the new SVG + URL, then fades the new one in (500ms). */
 
 import type { Failure } from "#shared/result.ts";
+import { setValue } from "#src/ui/client/dom.ts";
 
 const REFRESH_INTERVAL_MS = 60_000;
 const FADE_MS = 500;
@@ -16,12 +17,13 @@ type RefreshResponse = RefreshResponseOk | Failure;
 /** Build the refresh URL from the admin form's current values */
 const buildRefreshUrl = (endpoint: string, form: HTMLFormElement): string => {
   const data = new FormData(form);
-  const params = new URLSearchParams();
-  for (const key of ["customerName", "value", "quantity", "date"]) {
-    const v = data.get(key);
-    if (typeof v === "string" && v) params.set(key, v);
-  }
-  return `${endpoint}?${params.toString()}`;
+  const searchParams = new URLSearchParams(
+    ["customerName", "value", "quantity", "date"].flatMap((key) => {
+      const value = data.get(key);
+      return typeof value === "string" && value ? [[key, value]] : [];
+    }),
+  );
+  return `${endpoint}?${searchParams.toString()}`;
 };
 
 /** Fade out → swap → fade in. Animates via inline opacity so the page
@@ -36,7 +38,7 @@ const swap = (
   return new Promise((resolve) => {
     setTimeout(() => {
       svgContainer.innerHTML = data.svg;
-      linkInput.value = data.url;
+      setValue(linkInput, data.url);
       panel.style.opacity = "1";
       resolve();
     }, FADE_MS);

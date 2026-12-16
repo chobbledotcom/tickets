@@ -5,6 +5,8 @@
  * split at top-level commas this one way, so the two cannot drift apart.
  */
 
+import { collectItems, stateCell } from "#shared/fp-cells.ts";
+
 /** What one split found. */
 export interface TopLevelCommas {
   /** Every comma that sits at the base level, in order. */
@@ -45,6 +47,30 @@ const quoteStateAfter = (
   return quotes?.includes(char) ? char : null;
 };
 
+type CommaScan = {
+  end: number;
+  level: number;
+  quoted: string | null;
+};
+
+const stepCommaScan = (
+  state: CommaScan,
+  i: number,
+  char: string,
+  split: CommaSplit,
+  emit: (index: number) => void,
+): { next: CommaScan; stop: boolean } => {
+  // A quoted value is opaque: its brackets and commas split nothing.
+  const quoted = quoteStateAfter(state.quoted, char, split.quotes);
+  if (quoted !== null) return { next: { ...state, quoted }, stop: false };
+  const level = state.level + levelStep(char, split.openers, split.closers);
+  if (split.stopWhenClosed && level === -1) {
+    return { next: { end: i, level, quoted }, stop: true };
+  }
+  if (char === "," && level === 0) emit(i);
+  return { next: { ...state, level, quoted }, stop: false };
+};
+
 /**
  * The commas of `text` that sit at the base nesting level (see CommaSplit).
  * A fixed character list leaves no index arithmetic a mutant can
@@ -56,22 +82,18 @@ export const topLevelCommas = (
   text: string,
   split: CommaSplit,
 ): TopLevelCommas => {
-  const commas: number[] = [];
-  const { closers, openers, quotes, start, stopWhenClosed } = split;
-  let level = 0;
-  let end = text.length;
-  let quoted: string | null = null;
-  for (const [i, char] of text.split("").entries()) {
-    if (i < start) continue;
-    // A quoted value is opaque: its brackets and commas split nothing.
-    quoted = quoteStateAfter(quoted, char, quotes);
-    if (quoted !== null) continue;
-    level += levelStep(char, openers, closers);
-    if (stopWhenClosed && level === -1) {
-      end = i;
-      break;
+  const scan = stateCell<CommaScan>({
+    end: text.length,
+    level: 0,
+    quoted: null,
+  });
+  const commas = collectItems<number>((emit) => {
+    for (const [i, char] of text.split("").entries()) {
+      if (i < split.start) continue;
+      const { next, stop } = stepCommaScan(scan.get(), i, char, split, emit);
+      scan.write(next);
+      if (stop) break;
     }
-    if (char === "," && level === 0) commas.push(i);
-  }
-  return { commas, end };
+  });
+  return { commas, end: scan.get().end };
 };

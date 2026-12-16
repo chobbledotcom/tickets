@@ -80,7 +80,7 @@ export const builtSites = tableCache(
         .orderBy((site) => [desc(site.created)])
         .everyColumn(),
     );
-    return rows.map(rowToBuiltSite).sort(compareByName);
+    return rows.map(rowToBuiltSite).toSorted(compareByName);
   }),
 );
 

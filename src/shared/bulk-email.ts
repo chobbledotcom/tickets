@@ -14,10 +14,12 @@ import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
 import type { ImageUrls } from "#db/image-urls.ts";
 import {
+  compact,
   filter,
   flatMap,
   map,
   mapNotNullish,
+  mapSequential,
   pipe,
   sort,
   sum,
@@ -48,7 +50,7 @@ import { rewriteImageDestinations } from "#shared/markdown.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import { parseEmail } from "#shared/validation/email.ts";
+import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { isRecord } from "#types";
 
 // ── Recipient resolution ────────────────────────────────────────────
@@ -245,12 +247,16 @@ export const buildBulkPayload = async (params: {
       text: params.bodyText,
     };
   }
-  const recipients: BulkRecipient[] = [];
-  for (const to of validRecipients) {
-    const hash = await hashEmail(to);
-    if (params.unsubscribed.has(hash)) continue;
-    recipients.push({ to, unsubscribeUrl: unsubscribeUrl(hash) });
-  }
+  const recipients = compact(
+    await mapSequential(
+      async (to: ValidEmail): Promise<BulkRecipient | null> => {
+        const hash = await hashEmail(to);
+        return params.unsubscribed.has(hash)
+          ? null
+          : { to, unsubscribeUrl: unsubscribeUrl(hash) };
+      },
+    )(validRecipients),
+  );
   return {
     html: params.bodyHtml + marketingFooterHtml(BULK_UNSUBSCRIBE_PLACEHOLDER),
     recipients,
@@ -358,21 +364,16 @@ export const buildMailtoLink = (
   body: string,
   businessEmail = "",
 ): string => {
-  const parts: string[] = [];
-  let to = "";
   const [first, second] = emails;
-  if (second !== undefined) {
-    to = businessEmail;
-    parts.push(`bcc=${emails.map((e) => encodeURIComponent(e)).join(",")}`);
-  } else if (first !== undefined) {
-    to = first;
-  }
-  if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
-  if (body) {
+  const to = second !== undefined ? businessEmail : (first ?? "");
+  const parts = compact([
+    second !== undefined
+      ? `bcc=${emails.map((e) => encodeURIComponent(e)).join(",")}`
+      : null,
+    subject ? `subject=${encodeURIComponent(subject)}` : null,
     // Normalise CRLF/CR to LF first so each line break encodes to %0A instead
     // of %0D%0A. Some mail clients render %0D%0A as a stray ^M.
-    const normalizedBody = body.replace(/\r\n?/g, "\n");
-    parts.push(`body=${encodeURIComponent(normalizedBody)}`);
-  }
+    body ? `body=${encodeURIComponent(body.replace(/\r\n?/g, "\n"))}` : null,
+  ]);
   return `mailto:${encodeURIComponent(to)}?${parts.join("&")}`;
 };

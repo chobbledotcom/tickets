@@ -21,6 +21,7 @@ import {
 import type { StatementClient } from "#db/statement-client.ts";
 import { lazyRef } from "#fp";
 import { resetAllCaches } from "#shared/cache-registry.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { logDebug } from "#shared/logger.ts";
 import { nowIso } from "#shared/now.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
@@ -37,6 +38,7 @@ import {
 } from "./migrations/errors.ts";
 import {
   acquireMigrationLock,
+  type MigrationLease,
   migrationLockHeldError,
   releaseAfterMigrationFailure,
   releaseMigrationLock,
@@ -338,19 +340,30 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
   // Only a stored lease is ever given back. A database with no settings table
   // has no row to delete. Trying to delete it swaps this request's retry
   // message for the pointless write's failure.
-  let held = lease;
-  let result: LockedMigrationResult;
-  try {
-    // Re-check after acquiring the lock because another process can finish
-    // before we take the lock. That check also decides whether the lease is
-    // real yet.
-    const recheck = await probeDbState();
-    held = await storedLease(lease, recheck.state === "missing_settings");
-    result = await runAcquiredMigrations(recheck, held.token);
-  } catch (error) {
-    if (!held.stored) throw error;
-    return await releaseAfterMigrationFailure(held.token, error);
-  }
+  const heldCell = stateCell(lease);
+  const runLocked = async (): Promise<{
+    held: MigrationLease;
+    result: LockedMigrationResult;
+  }> => {
+    try {
+      // Re-check after acquiring the lock because another process can finish
+      // before we take the lock. That check also decides whether the lease is
+      // real yet.
+      const recheck = await probeDbState();
+      const active = heldCell.write(
+        await storedLease(lease, recheck.state === "missing_settings"),
+      );
+      return {
+        held: active,
+        result: await runAcquiredMigrations(recheck, active.token),
+      };
+    } catch (error) {
+      const current = heldCell.get();
+      if (!current.stored) throw error;
+      return await releaseAfterMigrationFailure(current.token, error);
+    }
+  };
+  const { held, result } = await runLocked();
   if (result === "release" && held.stored) {
     await releaseMigrationLock(held.token);
   }
@@ -385,9 +398,9 @@ export const clearAllCaches = (): void => {
 export const resetDatabase = async (): Promise<void> => {
   try {
     await executeBatch(
-      [...SCHEMA]
-        .reverse()
-        .map(([name]) => sql`DROP TABLE IF EXISTS ${sqlName(name)}`),
+      SCHEMA.toReversed().map(
+        ([name]) => sql`DROP TABLE IF EXISTS ${sqlName(name)}`,
+      ),
     );
   } finally {
     clearAllCaches();

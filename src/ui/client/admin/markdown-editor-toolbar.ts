@@ -19,7 +19,8 @@ import type { MarkType, NodeType } from "prosemirror-model";
 import { wrapInList } from "prosemirror-schema-list";
 import type { Command, EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { createButton } from "#src/ui/client/dom.ts";
+import { range } from "#fp";
+import { createButton, setDomProps } from "#src/ui/client/dom.ts";
 
 const { marks, nodes } = schema;
 
@@ -40,10 +41,9 @@ const inAncestor =
   (type: NodeType) =>
   (state: EditorState): boolean => {
     const { $from } = state.selection;
-    for (let depth = $from.depth; depth > 0; depth--) {
-      if ($from.node(depth).type === type) return true;
-    }
-    return false;
+    return range(1, $from.depth + 1).some(
+      (depth) => $from.node(depth).type === type,
+    );
   };
 
 /** True when the selection's textblock is a heading of `level`. */
@@ -168,9 +168,10 @@ export const createToolbarButton = (
   text: string,
   label: string,
 ): HTMLButtonElement => {
-  const button = createButton(className);
-  button.textContent = text;
-  button.title = label;
+  const button = setDomProps(createButton(className), {
+    textContent: text,
+    title: label,
+  });
   button.setAttribute("aria-label", label);
   button.addEventListener("mousedown", (event) => event.preventDefault());
   return button;

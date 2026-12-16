@@ -11,6 +11,7 @@ export const remembered = <In, Out>(
     // A stored `undefined` is a real answer. Only an absent key recomputes.
     if (known !== undefined) return known.value;
     const fresh = answer(input);
+    // single-assignment-ignore: Caches computed answer in memoization map.
     answers.set(input, { value: fresh });
     return fresh;
   };

@@ -58,9 +58,7 @@ const syncRow =
   (row: RowControls): BillRow => {
     const quantity = bookedQuantity(row);
     const shown = quantity >= 1;
-    // single-assignment-ignore: the DOM shows state through element properties
     row.price.hidden = !shown;
-    // single-assignment-ignore: the DOM shows state through element properties
     row.price.disabled = !shown;
     return {
       agreedPrice: shown ? parsePrice(row.price.value) : null,
@@ -88,14 +86,12 @@ export const initAttendeeTotal = (): void => {
   const format = formatMinorUnits(currency);
 
   const update = (): void => {
-    // single-assignment-ignore: the DOM shows state through element properties
     output.textContent = format(
       assessBillRows(rows.map(readRow), policy).total,
     );
   };
 
   update();
-  // single-assignment-ignore: the DOM shows state through element properties
   total.hidden = false;
   form.addEventListener("input", update);
   form.addEventListener("change", update);

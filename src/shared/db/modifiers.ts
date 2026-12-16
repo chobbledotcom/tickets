@@ -39,7 +39,7 @@ import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { emptyListsFor, requiredMapValue } from "#fp";
+import { groupToMapForKeys } from "#shared/fp-records.ts";
 import type {
   CalcKind,
   ModifierDirection,
@@ -213,16 +213,6 @@ export const modifierGroups = linkTableSide(
 
 type ModifierListingLinkRow = { listing_id: number; modifier_id: number };
 
-const appendModifierListingLinks = (
-  links: Map<number, number[]>,
-  rows: ModifierListingLinkRow[],
-): Map<number, number[]> => {
-  for (const row of rows) {
-    requiredMapValue(links, row.modifier_id).push(row.listing_id);
-  }
-  return links;
-};
-
 /** Build a batched modifier->listing scope lookup: the returned function runs
  * `buildSql` (given the bound id list) and buckets the rows by
  * modifier id. */
@@ -238,10 +228,11 @@ const modifierScopeListingIdsLookup =
       tx === undefined
         ? await queryAll<ModifierListingLinkRow>(statement)
         : resultRows<ModifierListingLinkRow>(await tx.execute(statement));
-    return appendModifierListingLinks(
-      emptyListsFor<number, number>(modifierIds),
-      rows,
-    );
+    return groupToMapForKeys(
+      modifierIds,
+      (row: ModifierListingLinkRow) => row.modifier_id,
+      (row) => row.listing_id,
+    )(rows);
   };
 
 /** Listing ids belonging to linked groups for each group-scoped modifier id. */

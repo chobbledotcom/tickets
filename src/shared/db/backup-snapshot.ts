@@ -9,7 +9,8 @@ import { LEGACY_LISTING_ATTRIBUTE_LINKS } from "#db/migrations/attribute-option-
 import { SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
-import { chunk, sumOf } from "#fp";
+import { chunk, iterateUntilAsync, mapSequential, sumOf } from "#fp";
+import { collectItemsAsync } from "#shared/fp-cells.ts";
 import { readLimit } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -85,6 +86,13 @@ export const snapshotReader =
   async (statement) =>
     resultRows<BackupRow>(await snapshot.execute(statement));
 
+type ColumnSpec = { colList: string; cols: string[] };
+
+const columnSpec = (row: BackupRow): ColumnSpec => {
+  const cols = Object.keys(row).filter((c) => c !== ROWID_ALIAS);
+  return { colList: cols.map(quoteId).join(", "), cols };
+};
+
 /** Export a single table as multi-row INSERT statements (deterministic order).
  *  Reads are keyset-paginated by rowid so no single response exceeds libsqld's
  *  payload cap. Every page comes from the caller's snapshot, so a dump mixes
@@ -97,40 +105,54 @@ export const exportTable = async (
   firstPage?: BackupRow[],
 ): Promise<{ sql: string; rowCount: number }> => {
   const quoted = quoteId(table);
-  const statements: string[] = [];
-  let rowCount = 0;
-  let cols: string[] = [];
-  let colList = "";
-  const tuple = (row: Record<string, unknown>): string =>
-    `(${cols.map((c) => escapeSql(row[c])).join(", ")})`;
   // App invariant: every table's rowids are positive autoincrement ids, so a
   // cursor starting below 1 reads the whole table.
-  let cursor = 0;
-  let suppliedPage = firstPage;
-
-  for (;;) {
-    const rows =
-      suppliedPage ?? (await read(tablePageStatement(table, cursor, pageSize)));
-    suppliedPage = undefined;
-    const [firstRow] = rows;
-    if (!firstRow) break;
-    if (rowCount === 0) {
-      cols = Object.keys(firstRow).filter((c) => c !== ROWID_ALIAS);
-      colList = cols.map(quoteId).join(", ");
-    }
-    for (const group of chunk(ROWS_PER_INSERT)(rows)) {
-      statements.push(
-        `INSERT INTO ${quoted} (${colList}) VALUES ${group
-          .map(tuple)
-          .join(", ")};`,
-      );
-    }
-    rowCount += rows.length;
-    cursor = Number(
-      requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
-    );
-    if (rows.length < pageSize) break;
-  }
+  const { items: statements, result: rowCount } = await collectItemsAsync<
+    string,
+    number
+  >((emit) =>
+    iterateUntilAsync(
+      {
+        columns: null as ColumnSpec | null,
+        cursor: 0,
+        rowCount: 0,
+        suppliedPage: firstPage,
+      },
+      async (state) => {
+        const rows =
+          state.suppliedPage ??
+          (await read(tablePageStatement(table, state.cursor, pageSize)));
+        const [firstRow] = rows;
+        if (!firstRow) return { done: true, value: state.rowCount };
+        const columns = state.columns ?? columnSpec(firstRow);
+        const tuple = (row: Record<string, unknown>): string =>
+          `(${columns.cols.map((c) => escapeSql(row[c])).join(", ")})`;
+        for (const group of chunk(ROWS_PER_INSERT)(rows)) {
+          emit(
+            `INSERT INTO ${quoted} (${columns.colList}) VALUES ${group
+              .map(tuple)
+              .join(", ")};`,
+          );
+        }
+        const nextRowCount = state.rowCount + rows.length;
+        if (rows.length < pageSize) {
+          return { done: true, value: nextRowCount };
+        }
+        const nextCursor = Number(
+          requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
+        );
+        return {
+          done: false,
+          next: {
+            columns,
+            cursor: nextCursor,
+            rowCount: nextRowCount,
+            suppliedPage: undefined,
+          },
+        };
+      },
+    ),
+  );
   return { rowCount, sql: statements.join("\n") };
 };
 
@@ -173,10 +195,12 @@ export const createBackup = async (): Promise<TableBackup[]> =>
       tables.map((table) => tablePageStatement(table, 0, pageSize)),
     );
     const read = snapshotReader(snapshot);
-    const backups: TableBackup[] = [];
     // The snapshot is one stream: its statements run one at a time.
-    for (const [index, table] of tables.entries()) {
-      backups.push({
+    return mapSequential(
+      async ([index, table]: readonly [
+        number,
+        string,
+      ]): Promise<TableBackup> => ({
         table,
         ...(await exportTable(
           table,
@@ -186,7 +210,6 @@ export const createBackup = async (): Promise<TableBackup[]> =>
             requireValue(firstPages[index], "Backup first page result missing"),
           ),
         )),
-      });
-    }
-    return backups;
+      }),
+    )([...tables.entries()]);
   });

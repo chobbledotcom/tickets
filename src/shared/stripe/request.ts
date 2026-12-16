@@ -126,19 +126,22 @@ const unusableAnswer = (
       : "Invalid response received from the Stripe API",
   );
 
-/** Refuse one answer Stripe did not accept, in the words Stripe used. An
- *  error body we cannot read is unusable instead, because there is no refusal
- *  to quote. */
-const refuseAnswer = (answer: FetchResult): never => {
-  let parsed: StripeErrorFields;
+const parseErrorBody = (answer: FetchResult): StripeErrorFields => {
   try {
-    parsed = parseJson(StripeErrorBodySchema, answer.text);
+    return parseJson(StripeErrorBodySchema, answer.text);
   } catch (error) {
     throw unusableAnswer(
       answer.status,
       error instanceof SyntaxError ? "json" : "shape",
     );
   }
+};
+
+/** Refuse one answer Stripe did not accept, in the words Stripe used. An
+ *  error body we cannot read is unusable instead, because there is no refusal
+ *  to quote. */
+const refuseAnswer = (answer: FetchResult): never => {
+  const parsed = parseErrorBody(answer);
   throw transportError.answered(
     providerDetail.stripe({
       code: parsed.error.code,

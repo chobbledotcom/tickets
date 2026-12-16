@@ -91,7 +91,7 @@ export const pruneOldBackups = async (
   keep = MAX_BACKUPS,
 ): Promise<string[]> => {
   const files = await listFiles(backupDir());
-  const stale = files.filter(isBackupPath).reverse().slice(keep);
+  const stale = files.filter(isBackupPath).toReversed().slice(keep);
   const removed = await Promise.all(
     stale.map(async (file) => {
       try {

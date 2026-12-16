@@ -6,6 +6,8 @@
  * the grouping is shared.
  */
 
+import { groupToMap, requiredMapValue } from "#fp";
+
 /** One row group: a collapsed package's rows carry its group id. A row that
  * stands alone carries none. */
 export type PackageRowGroup<Row> = {
@@ -22,24 +24,25 @@ export const groupPackageRows = <Row>(
   groupIdOf: (row: Row) => number,
   collapses: (groupId: number) => boolean,
 ): PackageRowGroup<Row>[] => {
-  const groups: PackageRowGroup<Row>[] = [];
-  const started = new Map<number, PackageRowGroup<Row>>();
-  for (const row of rows) {
+  const tagged = rows.map((row, index) => {
     const groupId = groupIdOf(row);
-    if (!collapses(groupId)) {
-      groups.push({ rows: [row] });
-      continue;
-    }
-    const began = started.get(groupId);
-    if (began) {
-      began.rows.push(row);
-      continue;
-    }
-    const group: PackageRowGroup<Row> = { groupId, rows: [row] };
-    started.set(groupId, group);
-    groups.push(group);
-  }
-  return groups;
+    return { collapsed: collapses(groupId), groupId, index, row };
+  });
+  const collapsed = tagged.filter((entry) => entry.collapsed);
+  const collapsedByGroup = groupToMap(
+    (entry: (typeof tagged)[number]) => entry.groupId,
+    (entry) => entry.row,
+  )(collapsed);
+  const firstIndexByGroup = new Map(
+    collapsed
+      .toReversed()
+      .map((entry) => [entry.groupId, entry.index] as const),
+  );
+  return tagged.flatMap(({ collapsed: isCollapsed, groupId, index, row }) => {
+    if (!isCollapsed) return [{ rows: [row] }];
+    if (firstIndexByGroup.get(groupId) !== index) return [];
+    return [{ groupId, rows: requiredMapValue(collapsedByGroup, groupId) }];
+  });
 };
 
 /** Walk one order's rows, gathering each package that a row carries. The pay

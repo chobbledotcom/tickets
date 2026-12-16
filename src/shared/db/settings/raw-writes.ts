@@ -49,23 +49,25 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 };
 
 /** Mirror a committed setting and keep later reads on this request in memory. */
-export const syncStoredSetting = (
-  key: string,
-  mutate: (values: Map<string, string>) => void,
-): void => {
+export const syncStoredSetting = (key: string, value: string | null): void => {
   recordSettingsLoaded([key]);
-  syncCache((s) => {
-    mutate(s.values);
-    s.loaded.add(key);
+  syncCache((state) => {
+    if (value === null) {
+      // single-assignment-ignore: removes deleted setting from in-memory cache
+      state.values.delete(key);
+    } else {
+      // single-assignment-ignore: updates stored setting in in-memory cache
+      state.values.set(key, value);
+    }
+    // single-assignment-ignore: marks setting key loaded in cache
+    state.loaded.add(key);
   });
 };
 
 /** Mirror a setting value already written by a specialised database statement
  * into this isolate's cache, then notify other isolates. */
 export const syncWrittenSetting = (key: string, value: string): Promise<void> =>
-  afterSettingChange(() =>
-    syncStoredSetting(key, (values) => values.set(key, value)),
-  );
+  afterSettingChange(() => syncStoredSetting(key, value));
 
 /** Publish a committed settings write: mirror the value into this isolate's
  * cache and the encrypted snapshot. For a write whose transaction already
@@ -74,7 +76,7 @@ export const publishStoredSetting = (
   key: StringSettingKey,
   value: string,
 ): void => {
-  syncStoredSetting(key, (values) => values.set(key, value));
+  syncStoredSetting(key, value);
   setSnapshotField(key, value);
 };
 
@@ -98,7 +100,9 @@ const syncWrittenBatch = (values: SettingsBatch): void => {
   recordSettingsLoaded(values.map(([key]) => key));
   syncCache((state) => {
     for (const [key, value] of values) {
+      // single-assignment-ignore: updates batch setting in in-memory cache
       state.values.set(key, value);
+      // single-assignment-ignore: marks batch setting loaded in cache
       state.loaded.add(key);
     }
   });
@@ -119,9 +123,7 @@ export const deleteRaw = async (key: string): Promise<void> => {
   await executeWithoutCacheInvalidation(
     deleteFrom(tables.settings).where({ key }),
   );
-  await afterSettingChange(() =>
-    syncStoredSetting(key, (values) => values.delete(key)),
-  );
+  await afterSettingChange(() => syncStoredSetting(key, null));
 };
 
 /** A (key, value) writer for the settings table. */

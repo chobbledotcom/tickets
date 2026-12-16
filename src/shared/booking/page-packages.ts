@@ -1,5 +1,6 @@
 // effects: pure
 import type { PackagePrices } from "#db/groups/statements.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { Group } from "#types";
 
 /**
@@ -101,25 +102,19 @@ export const combinedPackageTerms = (
  * bundle. */
 export const soleParentPackageIds = (
   lines: readonly { listingId: number; packageGroupId?: number | undefined }[],
-): Map<number, number> => {
-  const byParent = new Map<number, number>();
-  const mixed = new Set<number>();
-  for (const line of lines) {
-    if (mixed.has(line.listingId)) continue;
-    const groupId = line.packageGroupId ?? 0;
-    const seen = byParent.get(line.listingId);
-    if (seen === undefined) {
-      byParent.set(line.listingId, groupId);
-    } else if (seen !== groupId) {
-      byParent.delete(line.listingId);
-      mixed.add(line.listingId);
-    }
-  }
-  for (const [listingId, groupId] of byParent) {
-    if (groupId === 0) byParent.delete(listingId);
-  }
-  return byParent;
-};
+): Map<number, number> =>
+  new Map(
+    [...Map.groupBy(lines, (line) => line.listingId)].flatMap(
+      ([listingId, groupLines]): readonly [number, number][] => {
+        const [first] = firstOf(groupLines, "grouped parent lines are empty");
+        const sole = first.packageGroupId ?? 0;
+        return sole !== 0 &&
+          groupLines.every((line) => (line.packageGroupId ?? 0) === sole)
+          ? [[listingId, sole]]
+          : [];
+      },
+    ),
+  );
 
 /** Stamp each folded child row with its parent's package when the parent books
  * through only one path (see {@link soleParentPackageIds}). Bundle add-ons then

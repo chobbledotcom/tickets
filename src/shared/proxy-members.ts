@@ -30,6 +30,7 @@ export const proxyMembers = <T extends object>(
     },
     getOwnPropertyDescriptor: onMember(Reflect.getOwnPropertyDescriptor),
     set: onMember((inner, property, value: unknown) =>
+      // single-assignment-ignore: Forwards Proxy set trap via Reflect.set.
       Reflect.set(inner, property, value),
     ),
   });

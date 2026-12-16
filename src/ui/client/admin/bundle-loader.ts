@@ -14,6 +14,8 @@
  * script tag. Whatever busted the admin bundle busts the extras too.
  */
 
+import { createElement } from "#src/ui/client/dom.ts";
+
 /** Put a page-specific bundle beside admin.js, preserving its cache suffix. */
 const bundleUrl = (path: string): string => {
   const adminUrl = [
@@ -23,10 +25,10 @@ const bundleUrl = (path: string): string => {
     .find((url) => url.pathname.endsWith("/admin.js"));
   if (!adminUrl) return path;
   const target = new URL(path.slice(path.lastIndexOf("/") + 1), adminUrl);
-  target.search = adminUrl.search;
+  const pathWithSearch = `${target.pathname}${adminUrl.search}`;
   return target.origin === document.location.origin
-    ? `${target.pathname}${target.search}`
-    : target.toString();
+    ? pathWithSearch
+    : `${target.origin}${pathWithSearch}`;
 };
 
 /** Inject `scriptPath` (and `stylesheetPath`, when given) into the page head
@@ -38,10 +40,12 @@ export const loadBundleWhen = (
 ): void => {
   if (!document.querySelector(selector)) return;
   if (stylesheetPath) {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = bundleUrl(stylesheetPath);
-    document.head.appendChild(link);
+    document.head.appendChild(
+      createElement("link", {
+        href: bundleUrl(stylesheetPath),
+        rel: "stylesheet",
+      }),
+    );
   }
   const script = document.createElement("script");
   script.src = bundleUrl(scriptPath);

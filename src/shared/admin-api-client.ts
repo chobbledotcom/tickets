@@ -45,13 +45,11 @@ export type AdminApiTransport = (
  *  server's own error text. `status` and `data` keep the raw answer for
  *  callers that map statuses or read error fields. */
 export class AdminApiError extends namedError("AdminApiError") {
-  readonly data: unknown;
-  readonly status: number | undefined;
-
-  constructor(data: unknown, status: number | undefined) {
+  constructor(
+    readonly data: unknown,
+    readonly status: number | undefined,
+  ) {
     super(AdminApiErrorMessage(data, status));
-    this.data = data;
-    this.status = status;
   }
 }
 
@@ -65,11 +63,11 @@ const AdminApiErrorMessage = (data: unknown, status: number | undefined) => {
  *  contract's envelope for the resource. `status` keeps the HTTP status the
  *  transport saw, so callers can report which answer was malformed. */
 export class AdminApiSchemaError extends namedError("AdminApiSchemaError") {
-  readonly status: number | undefined;
-
-  constructor(message: string, status: number | undefined) {
+  constructor(
+    message: string,
+    readonly status: number | undefined,
+  ) {
     super(message);
-    this.status = status;
   }
 }
 

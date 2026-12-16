@@ -12,6 +12,7 @@
  */
 
 import * as v from "valibot";
+import { mapNotNullish } from "#fp";
 import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
@@ -167,19 +168,27 @@ export const resolveListingDefaults = <T extends ResolvableListing>(
 ): T => {
   if (!listing.useDefaults) return listing;
   const ctx: ResolveContext = { hasLogistics };
-  const overlay: Partial<Record<keyof Listing, unknown>> = {};
-  for (const { key, field, appliesTo, gateReads } of setListingDefaultFields(
-    defaults,
-  )) {
-    if (!(field in listing)) continue;
-    const missing = (gateReads ?? []).filter((read) => !(read in listing));
-    if (missing.length > 0) {
-      throw new Error(
-        `Cannot resolve the ${field} default: the row selects it but not ${missing.join(", ")}, which its rule reads`,
-      );
-    }
-    if (!appliesTo || appliesTo(listing, ctx)) overlay[field] = defaults[key];
-  }
+  const overlay = Object.fromEntries(
+    mapNotNullish(
+      ({
+        key,
+        field,
+        appliesTo,
+        gateReads,
+      }: ListingDefaultField): readonly [keyof Listing, unknown] | null => {
+        if (!(field in listing)) return null;
+        const missing = (gateReads ?? []).filter((read) => !(read in listing));
+        if (missing.length > 0) {
+          throw new Error(
+            `Cannot resolve the ${field} default: the row selects it but not ${missing.join(", ")}, which its rule reads`,
+          );
+        }
+        return !appliesTo || appliesTo(listing, ctx)
+          ? [field, defaults[key]]
+          : null;
+      },
+    )(setListingDefaultFields(defaults)),
+  );
   return { ...listing, ...overlay };
 };
 

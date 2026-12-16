@@ -26,7 +26,9 @@ import type { StatementClient } from "#db/statement-client.ts";
 import { trackedTxBatch, trackedTxExecute } from "#db/tracked-transaction.ts";
 import { lazyRef } from "#fp";
 import { getEnv } from "#shared/env.ts";
+import { collectItemsAsync, stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { serialQueue } from "#shared/serial-queue.ts";
 import { withSubrequestReserve } from "#shared/subrequest-budget.ts";
 
 const [dbGetter, dbSetter] = lazyRef(createDbClient);
@@ -287,25 +289,30 @@ const runWriteTransactionOnce = async <T>(
   invalidateCaches: boolean,
 ): Promise<T> => {
   const tx = await getDb().transaction("write");
-  const writtenSql: string[] = [];
-  let statementCount = 0;
-  const scope: TxScope = {
-    batch: async (statements) => {
-      const sqls = statements.map((statement) => statement.sql);
-      writtenSql.push(...sqls);
-      statementCount += 1;
-      enforceTransactionRoundTripGuard(statementCount, sqls.join("; "));
-      return resultsOf(await trackedTxBatch(tx)([...statements]));
-    },
-    execute: (statement: SqlStatement) => {
-      writtenSql.push(statement.sql);
-      statementCount += 1;
-      enforceTransactionRoundTripGuard(statementCount, statement.sql);
-      return trackedTxExecute(tx)(statement);
-    },
+  const statementCount = stateCell(0);
+  const recordRoundTrip = (sqlText: string): void => {
+    const nextCount = statementCount.update((count) => count + 1);
+    enforceTransactionRoundTripGuard(nextCount, sqlText);
   };
   try {
-    const result = await work(scope);
+    const { items: writtenSql, result } = await collectItemsAsync<string, T>(
+      (emit) => {
+        const scope: TxScope = {
+          batch: async (statements) => {
+            const sqls = statements.map((statement) => statement.sql);
+            for (const text of sqls) emit(text);
+            recordRoundTrip(sqls.join("; "));
+            return resultsOf(await trackedTxBatch(tx)([...statements]));
+          },
+          execute: (statement: SqlStatement) => {
+            emit(statement.sql);
+            recordRoundTrip(statement.sql);
+            return trackedTxExecute(tx)(statement);
+          },
+        };
+        return work(scope);
+      },
+    );
     await tx.commit();
     if (invalidateCaches) {
       for (const stmt of writtenSql) invalidateForSql(stmt);
@@ -319,16 +326,7 @@ const runWriteTransactionOnce = async <T>(
 };
 
 /** Queue work that must not compete with an interactive write. */
-const writeQueue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
-
-const queueWrite = <T>(work: () => Promise<T>): Promise<T> => {
-  const run = (async () => {
-    await writeQueue.tail.catch(() => undefined);
-    return await work();
-  })();
-  writeQueue.tail = run;
-  return run;
-};
+const queueWrite = serialQueue();
 
 /** Wait for earlier writes, then run one background statement. */
 export const executeQueuedWrite: RunStatement = (statement: SqlStatement) =>

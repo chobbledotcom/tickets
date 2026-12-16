@@ -14,6 +14,8 @@
  */
 
 import { EditorView } from "prosemirror-view";
+import { stateCell } from "#shared/fp-cells.ts";
+import { createButton, setValue } from "#src/ui/client/dom.ts";
 import { createImageToolbarItem } from "./markdown-editor-images.ts";
 import {
   createEditorState,
@@ -80,7 +82,7 @@ export const enhanceMarkdownTextarea = (
       // Keep the textarea current on every doc change (not just on submit) so
       // everything reading it — char counter, preview, unload warnings — sees
       // live content. The input event is what the char counter listens for.
-      textarea.value = nextMarkdown;
+      setValue(textarea, nextMarkdown);
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     },
     plugins: [imageItem.plugin],
@@ -93,18 +95,18 @@ export const enhanceMarkdownTextarea = (
   // The toolbar's initial highlight is set by the setMode(mode) call below:
   // its rich branch refreshes the toolbar, and a raw start keeps it hidden.
 
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "md-preview-link md-editor-toggle";
+  const toggle = createButton("md-preview-link md-editor-toggle");
 
   // Auto-engage rich mode only when stored markdown survives a parse-serialize
   // round trip. In rich mode the first edit rewrites the textarea from the
   // document. That normalizes or drops unsupported syntax, for example GFM
   // tables. Content with unsupported syntax opens raw, so switching to rich
   // stays an explicit toggle click.
-  let mode: EditorMode = roundTripsCleanly(textarea.value) ? "rich" : "raw";
+  const mode = stateCell<EditorMode>(
+    roundTripsCleanly(textarea.value) ? "rich" : "raw",
+  );
   const setMode = (next: EditorMode): void => {
-    mode = next;
+    mode.write(next);
     const raw = next === "raw";
     textarea.classList.toggle(HIDDEN_CLASS, !raw);
     mount.classList.toggle(HIDDEN_CLASS, raw);
@@ -116,10 +118,10 @@ export const enhanceMarkdownTextarea = (
       toolbar.update(view.state);
     }
   };
-  setMode(mode);
+  setMode(mode.get());
 
   toggle.addEventListener("click", () =>
-    setMode(mode === "rich" ? "raw" : "rich"),
+    setMode(mode.get() === "rich" ? "raw" : "rich"),
   );
   // A required-but-empty textarea blocks submit while hidden, where the
   // browser cannot focus it to show why — reveal it when that happens.

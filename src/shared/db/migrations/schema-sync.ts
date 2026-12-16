@@ -84,14 +84,17 @@ export const snapshotLiveSchema = async (): Promise<LiveSchema> => {
     sql`SELECT name FROM sqlite_master WHERE type = 'trigger'`,
   ]);
 
-  const tables = new Map<string, Set<string>>();
-  for (const row of requireValue(columns, "live table columns query failed")
-    .rows) {
-    const tbl = String(row.tbl);
-    const cols = tables.get(tbl) ?? new Set<string>();
-    cols.add(String(row.col));
-    tables.set(tbl, cols);
-  }
+  const tables = new Map(
+    [
+      ...Map.groupBy(
+        requireValue(columns, "live table columns query failed").rows,
+        (row) => String(row.tbl),
+      ),
+    ].map(([tbl, tableRows]) => [
+      tbl,
+      new Set(tableRows.map((row) => String(row.col))),
+    ]),
+  );
 
   const indexes = stringColumnSet(
     requireValue(indexRows, "live index names query failed").rows,

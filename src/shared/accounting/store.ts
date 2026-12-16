@@ -30,6 +30,7 @@ import {
 import type { SqlStatement } from "#db/sql.ts";
 import { identity, mapById, mapNotNullish, unique } from "#fp";
 import { allUnique } from "#shared/all-unique.ts";
+import { collectItems, stateCell } from "#shared/fp-cells.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import { assertValidTransfer } from "#shared/ledger/validate.ts";
 import { nowIso } from "#shared/now.ts";
@@ -252,19 +253,24 @@ const planTransferBatch = (
   snapshot: BatchSnapshot,
   recordedAt: string,
 ): PlannedGroup => {
-  const inserts: SqlStatement[] = [];
-  for (const inputs of groups) {
-    if (inputs.length === 0) continue;
-    const planned = planGroup(
-      inputs,
-      snapshot,
-      recordedAt,
-      insertIfNewStatement,
-    );
-    if (planned.kind === "conflict") return planned;
-    inserts.push(...planned.inserts);
-  }
-  return { inserts, kind: "posted" };
+  const conflict = stateCell<PlannedGroup | null>(null);
+  const inserts = collectItems<SqlStatement>((emit) => {
+    for (const inputs of groups) {
+      if (inputs.length === 0) continue;
+      const planned = planGroup(
+        inputs,
+        snapshot,
+        recordedAt,
+        insertIfNewStatement,
+      );
+      if (planned.kind === "conflict") {
+        conflict.write(planned);
+        return;
+      }
+      for (const insert of planned.inserts) emit(insert);
+    }
+  });
+  return conflict.get() ?? { inserts, kind: "posted" };
 };
 
 /** One outcome for each set posted, in the order the sets were given. A

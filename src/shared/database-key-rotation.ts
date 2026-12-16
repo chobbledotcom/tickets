@@ -11,6 +11,7 @@ import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getEnv } from "#shared/env.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { nowMs } from "#shared/now.ts";
 import type { DatabaseProviderApi } from "#shared/provider-types.ts";
 import {
@@ -129,12 +130,12 @@ const changeRotation = async (
   siteId: number,
   change: (current: number) => number | null,
 ): Promise<number | null> => {
-  let next: number | null = null;
+  const next = stateCell<number | null>(null);
   await updateBuiltSite(siteId, (site) => {
-    next = change(site.databaseKeyRotationStarted);
-    return next === null ? null : { databaseKeyRotationStarted: next };
+    const updated = next.write(change(site.databaseKeyRotationStarted));
+    return updated === null ? null : { databaseKeyRotationStarted: updated };
   });
-  return next;
+  return next.get();
 };
 
 /** The shared deadline check for both web and command-line completion. */
@@ -157,14 +158,14 @@ const withRotationClaim = async <Answer>(
 ): Promise<StepAnswer<Answer>> => {
   const reserved = await changeRotation(siteId, reserve);
   if (reserved === null) return errorResult(refusal);
-  let waiting = 0;
+  const waiting = stateCell(0);
   try {
     return await run(reserved, (started) => {
-      waiting = started;
+      waiting.write(started);
     });
   } finally {
     await updateBuiltSite(siteId, () => ({
-      databaseKeyRotationStarted: waiting,
+      databaseKeyRotationStarted: waiting.get(),
     }));
   }
 };

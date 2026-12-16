@@ -225,13 +225,8 @@ export const uploadImageTargets: ImageTargetTranscoder<string[]> = async (
  */
 const collectStream = async (
   stream: ReadableStream<Uint8Array>,
-): Promise<Uint8Array> => {
-  const chunks: Uint8Array[] = [];
-  for await (const value of streamChunks(stream)) {
-    chunks.push(value);
-  }
-  return concatBytes(chunks);
-};
+): Promise<Uint8Array> =>
+  concatBytes(await Array.fromAsync(streamChunks(stream)));
 
 /** Check if an error is a storage SDK "file not found" error */
 const isFileNotFound = (err: Error): boolean =>
@@ -320,7 +315,7 @@ export const ATTACHMENT_ERROR_MESSAGES: Record<
 
 /** Extract the basename from a path (handles both forward and backslash separators) */
 export const getBasename = (name: string): string =>
-  name.split(/[/\\]/).pop() as string;
+  name.split(/[/\\]/).at(-1) as string;
 
 /** Strip a path's basename down with each `[pattern, replacement]` rule in
  * turn, falling back to "file" when nothing is left. Shared by every filename

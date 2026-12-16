@@ -66,11 +66,9 @@ const el = <Tag extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[Tag] => {
   const node = document.createElement(tag);
   if (text !== undefined) {
-    // single-assignment-ignore: fresh DOM element construction
     node.textContent = text;
   }
   if (className !== undefined) {
-    // single-assignment-ignore: fresh DOM element construction
     node.className = className;
   }
   return node;

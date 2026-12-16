@@ -1,3 +1,4 @@
+import { stateCell } from "#shared/fp-cells.ts";
 import { UptimeKumaError, type UptimeKumaErrorKind } from "./error.ts";
 import {
   SOCKET_TIMEOUT_MS,
@@ -55,11 +56,10 @@ export const captureEvents = (
   event: TimedEvent,
   timeoutMs: number,
 ): EventCapture => {
-  let latest: unknown;
-  let listener: SocketListener;
+  const latest = stateCell<unknown>(undefined);
   const received = Promise.withResolvers<void>();
-  listener = (value) => {
-    latest = value;
+  const listener: SocketListener = (value) => {
+    latest.write(value);
     received.resolve();
     socket.once(event, listener);
   };
@@ -69,7 +69,7 @@ export const captureEvents = (
       socket.off(event, listener);
       received.resolve();
     },
-    latest: () => latest,
+    latest: () => latest.get(),
     received: withEventTimeout(received.promise, event, timeoutMs),
   };
 };

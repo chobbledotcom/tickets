@@ -9,8 +9,10 @@
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { syncCache } from "#db/settings/cache.ts";
-import { writeOrDelete } from "#db/settings/raw-writes.ts";
+import {
+  publishStoredSetting,
+  writeOrDelete,
+} from "#db/settings/raw-writes.ts";
 import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
@@ -69,11 +71,7 @@ export const withCurrentTask = async <T>(
       ? staleTask()
       : { error: "Another task is already in progress", ok: false };
   }
-  syncCache((s) => {
-    s.values.set(CONFIG_KEYS.CURRENT_TASK, taskName);
-    s.loaded.add(CONFIG_KEYS.CURRENT_TASK);
-  });
-  setSnapshotField("current_task", taskName);
+  publishStoredSetting(CONFIG_KEYS.CURRENT_TASK, taskName);
   try {
     const value = await fn();
     return { ok: true, value };

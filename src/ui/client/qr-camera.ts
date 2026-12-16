@@ -28,13 +28,11 @@ export const QR_CAMERA_INTERVAL_MS = 150;
 export const stopCameraStream = (video: HTMLVideoElement): void => {
   const tracks = (video.srcObject as MediaStream | null)?.getTracks() ?? [];
   for (const track of tracks) track.stop();
-  // single-assignment-ignore: detach DOM media stream
   video.srcObject = null;
 };
 
 const openCameraStream = async (video: HTMLVideoElement): Promise<boolean> => {
   try {
-    // single-assignment-ignore: attach camera stream to video element
     video.srcObject = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment" },
     });

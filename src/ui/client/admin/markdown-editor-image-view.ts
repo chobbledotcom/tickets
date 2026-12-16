@@ -10,6 +10,7 @@ import type { Node } from "prosemirror-model";
 import type { NodeView } from "prosemirror-view";
 import * as v from "valibot";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
 import type { ImageLibrary } from "./image-options.ts";
 
@@ -58,25 +59,25 @@ const setOrRemoveAttribute = (
 interface Picture {
   image: HTMLImageElement;
   library: ImageLibrary;
-  shown: Node;
+  shown: StateCell<Node>;
 }
 
 /** Shows a node state: the alt text and title at once, the source when the
  * library answers. A newer node state can replace this one before the
  * answer arrives. The late answer then changes nothing. */
 const showNode = async (picture: Picture, node: Node): Promise<void> => {
-  picture.shown = node;
+  picture.shown.write(node);
   const { alt, src, title } = v.parse(ImageAttrsSchema, node.attrs);
   picture.image.alt = alt;
   setOrRemoveAttribute(picture.image, "title", title);
   const source = await previewSourceOrNull(picture.library, src);
-  if (picture.shown !== node) return;
+  if (picture.shown.get() !== node) return;
   setOrRemoveAttribute(picture.image, "src", source);
 };
 
 const imageNodeViewFor = (library: ImageLibrary, node: Node): NodeView => {
   const image = document.createElement("img");
-  const picture: Picture = { image, library, shown: node };
+  const picture: Picture = { image, library, shown: stateCell(node) };
   void showNode(picture, node);
   return {
     dom: image,

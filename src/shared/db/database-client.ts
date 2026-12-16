@@ -24,6 +24,7 @@ import { wrapExecute, wrapTransactionOperations } from "#db/libsql-call.ts";
 import { isReadSql, sqlOf } from "#db/sql-text.ts";
 import { bracket, iterateUntil } from "#fp";
 import { makeCounter } from "#shared/counter.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 
 type BatchStatement = Parameters<Client["batch"]>[0][number];
@@ -162,8 +163,8 @@ export const databaseFetch = async (
     headers,
     method: input.method,
     signal: input.signal,
+    ...(input.body !== null ? { body: await input.arrayBuffer() } : {}),
   };
-  if (input.body !== null) nativeInit.body = await input.arrayBuffer();
   const native = new Request(input.url, nativeInit);
   // The explicit init.signal still wins: the boundary's fetch init carries
   // it, and a fetch init signal replaces the request's own.
@@ -214,7 +215,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
   const usesProxy = PROXY_ENV_NAMES.some(
     (name) => process.env[name] !== undefined,
   );
-  let pool: Deno.HttpClient | undefined;
+  const pool = stateCell<Deno.HttpClient | undefined>(undefined);
   // Close and reconnect are the only transitions that invalidate work
   // already in flight. The token moves on each of them, so a suspended
   // request that resumes after one rejects at the boundary. This holds
@@ -224,12 +225,14 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     input: Request,
     engineInit?: RequestInit,
   ): Promise<Response> => {
-    if (!usesProxy) {
-      pool ??= Deno.createHttpClient({
-        poolIdleTimeout: DATABASE_POOL_IDLE_TIMEOUT_MS,
-      });
-    }
-    const requestPool = pool;
+    const requestPool = usesProxy
+      ? undefined
+      : (pool.get() ??
+        pool.write(
+          Deno.createHttpClient({
+            poolIdleTimeout: DATABASE_POOL_IDLE_TIMEOUT_MS,
+          }),
+        ));
     const requestLifecycle = lifecycle.current();
     // The gate reads the body to suspend this callback, and the adapter
     // reads its own clone. One read never consumes the other's body. The
@@ -275,24 +278,26 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     wrapTransactionOperations(tx, (operation, run) =>
       operation === "commit" || operation === "rollback" ? run() : limit(run),
     );
-  let pipeline: HttpClient | undefined;
+  const pipeline = stateCell<HttpClient | undefined>(undefined);
   const getPipeline = (): HttpClient => {
     if (client.closed)
       throw new LibsqlError("The database client is closed", "CLIENT_CLOSED");
-    if (pipeline === undefined) {
-      pipeline = openHttp(
-        encodeBaseUrl(expanded.scheme, expanded.authority, expanded.path),
-        expanded.authToken,
-        expanded.fetch,
-        expanded.remoteEncryptionKey,
-      );
-      pipeline.intMode = expanded.intMode;
-    }
-    return pipeline;
+    const existing = pipeline.get();
+    if (existing !== undefined) return existing;
+    const created = openHttp(
+      encodeBaseUrl(expanded.scheme, expanded.authority, expanded.path),
+      expanded.authToken,
+      expanded.fetch,
+      expanded.remoteEncryptionKey,
+    );
+    // single-assignment-ignore: configures hrana client int mode after open
+    created.intMode = expanded.intMode;
+    pipeline.write(created);
+    return created;
   };
   const resetPipeline = (): void => {
-    pipeline?.close();
-    pipeline = undefined;
+    pipeline.get()?.close();
+    pipeline.write(undefined);
   };
   return proxyMembers(client, {
     batch: async (
@@ -309,8 +314,8 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
       lifecycle.next();
       resetPipeline();
       client.close();
-      pool?.close();
-      pool = undefined;
+      pool.get()?.close();
+      pool.write(undefined);
     },
     execute: wrapExecute(client, (_statement, run) => limit(run)),
     executeMultiple: limited(client.executeMultiple.bind(client)),

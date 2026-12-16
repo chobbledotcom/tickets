@@ -8,6 +8,7 @@
  * grid notes, and the upload POST.
  */
 
+import { stateCell } from "#shared/fp-cells.ts";
 import {
   IMAGE_LIBRARY_CHANGED,
   IMAGE_PICKER_ID,
@@ -29,6 +30,7 @@ import {
   createThumbnail,
   requiredChild,
   setButtonBusy,
+  setDomProps,
 } from "#src/ui/client/dom.ts";
 
 /** The grid's states, as `data-state` names them. */
@@ -52,7 +54,7 @@ export interface PickerParts {
 }
 
 /** Counts the pickers, so that each one has its own window name. */
-const pickerCount = { value: 0 };
+const pickerCount = stateCell(0);
 
 /** The page's picker template. Null on a page without image storage. */
 export const pickerTemplateOrNull = (): HTMLTemplateElement | null =>
@@ -83,8 +85,9 @@ export const optionButton = (
   onPick: () => void,
   pressed?: boolean,
 ): HTMLButtonElement => {
-  const item = createButton("md-image-option");
-  item.title = option.name;
+  const item = setDomProps(createButton("md-image-option"), {
+    title: option.name,
+  });
   const image = createThumbnail(
     option.thumb,
     index >= LAZY_THUMBNAIL_FROM ? "lazy" : "eager",
@@ -115,12 +118,12 @@ export const clonePicker = (template: HTMLTemplateElement): PickerParts => {
     requiredChild<HTMLElement>(template.content, ".md-image-picker"),
   );
   const form = requiredChild<HTMLFormElement>(content, "form");
-  pickerCount.value += 1;
+  const nextCount = pickerCount.update((count) => count + 1);
   return {
     content,
     form,
     grid: requiredChild<HTMLElement>(content, ".md-image-grid"),
-    key: `image-picker:${pickerCount.value}`,
+    key: `image-picker:${nextCount}`,
     name: requiredChild<HTMLInputElement>(form, 'input[name="name"]'),
     submit: requiredChild<HTMLButtonElement>(form, 'button[type="submit"]'),
     template,

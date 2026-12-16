@@ -137,17 +137,16 @@ export const remainingByListingOverGroups = (
   listingIds: readonly number[],
   membership: ReadonlyMap<number, number[]>,
   byGroup: ReadonlyMap<number, number>,
-): RemainingMap => {
-  const result: RemainingMap = new Map();
-  for (const id of listingIds) {
-    const limit = tightestGroupLimit(
-      listingGroups.idsFor(membership, id),
-      byGroup,
-    );
-    if (limit !== undefined) result.set(id, limit);
-  }
-  return result;
-};
+): RemainingMap =>
+  new Map(
+    listingIds.flatMap((id): [number, number][] => {
+      const limit = tightestGroupLimit(
+        listingGroups.idsFor(membership, id),
+        byGroup,
+      );
+      return limit === undefined ? [] : [[id, limit]];
+    }),
+  );
 
 /** Load listing membership and the flat list of group ids. */
 const loadMembershipWithGroupIds = async (

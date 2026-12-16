@@ -6,19 +6,26 @@ import {
   clickDelegate,
   cloneContent,
   createButton,
+  createElement,
   createHiddenInput,
   createThumbnail,
   csrfTokenFor,
   forEachMatch,
   labeledButton,
+  navigateTo,
   postJson,
   requiredAttribute,
   requiredChild,
   setButtonBusy,
+  setDomProps,
+  setValue,
   UnreadableAnswerError,
 } from "#src/ui/client/dom.ts";
 import { stubFetch, stubJsonPostFetch } from "#test-utils/fetch-stub.ts";
-import { createDomInstaller } from "#test-utils/happy-dom.ts";
+import {
+  createDomInstaller,
+  createGlobalStash,
+} from "#test-utils/happy-dom.ts";
 
 describe("client dom helpers", () => {
   const dom = createDomInstaller(["Element"]);
@@ -193,5 +200,31 @@ describe("client dom helpers", () => {
       hrefs.push(link.getAttribute("href") ?? ""),
     );
     expect(hrefs).toEqual(["/1", "/2"]);
+  });
+
+  it("createElement, setDomProps, setValue, and navigateTo update DOM targets", () => {
+    dom.installDom('<input value="old">');
+    const details = createElement("details", { open: true, title: "Info" });
+    expect([details.open, details.title]).toEqual([true, "Info"]);
+    setDomProps(details, { open: false });
+    expect(details.open).toBe(false);
+
+    const input = requiredChild<HTMLInputElement>(document, "input");
+    setValue(input, "new");
+    expect(input.value).toBe("new");
+
+    const stash = createGlobalStash();
+    const visited: string[] = [];
+    try {
+      stash.set("location", {
+        set href(url: string) {
+          visited.push(url);
+        },
+      });
+      navigateTo("/next");
+      expect(visited).toEqual(["/next"]);
+    } finally {
+      stash.restore();
+    }
   });
 });

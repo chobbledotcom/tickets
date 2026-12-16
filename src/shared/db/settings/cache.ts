@@ -137,8 +137,7 @@ export const syncCache = (mutate: (state: CacheState) => void): void =>
 
 /** Reset the raw cache to a fresh, empty state stamped at `version`. */
 export const resetCache = (version: number): CacheState => {
-  setCacheState(null);
-  const s = getCacheState();
-  s.version = version;
-  return s;
+  const fresh: CacheState = { loaded: new Set(), values: new Map(), version };
+  setCacheState(fresh);
+  return fresh;
 };

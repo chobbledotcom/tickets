@@ -24,13 +24,16 @@ const nonBlank = (name: string, value: string): string => {
   return value;
 };
 
-const parseBaseUrl = (value: string): string => {
-  let url: URL;
+const tryParseUrl = (value: string): URL => {
   try {
-    url = new URL(value);
+    return new URL(value);
   } catch {
     throw new Error("UPTIME_KUMA_URL must be a valid URL");
   }
+};
+
+const parseBaseUrl = (value: string): string => {
+  const url = tryParseUrl(value);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("UPTIME_KUMA_URL must use http or https");
   }

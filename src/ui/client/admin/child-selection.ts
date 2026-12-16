@@ -8,7 +8,7 @@
  * quantity. Active listings come from `quantity<id> > 0` and positive
  * `childQty*` controls under in-cart parents. These helpers compute that set
  * so visibility and required scripts share one definition. */
-import { requiredAttribute } from "#src/ui/client/dom.ts";
+import { requiredAttribute, setValue } from "#src/ui/client/dom.ts";
 
 /** The numeric value of a quantity-style control (`quantity<id>`,
  * `childQty*`), or 0 when absent/blank/invalid. A disabled control counts as 0
@@ -85,15 +85,12 @@ export const soleChildId = (parentId: string): string | null => {
 };
 
 /** Every parent id with a rendered child selector on the page. */
-export const childSelectorParentIds = (): string[] => {
-  const ids: string[] = [];
-  for (const fieldset of document.querySelectorAll<HTMLElement>(
-    "fieldset.child-selector[data-parent-id]",
-  )) {
-    ids.push(requiredAttribute(fieldset, "data-parent-id"));
-  }
-  return ids;
-};
+export const childSelectorParentIds = (): string[] =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      "fieldset.child-selector[data-parent-id]",
+    ),
+  ].map((fieldset) => requiredAttribute(fieldset, "data-parent-id"));
 
 /** Every package count selector on the page (`packageQuantity<groupId>` —
  * a page can sell several bundles). */
@@ -123,15 +120,20 @@ export const parentUnits = (parentId: string): number => {
   const own = document.querySelector<HTMLSelectElement | HTMLInputElement>(
     `[name="quantity${parentId}"]`,
   );
-  let units = own === null ? 0 : controlQty(own);
-  for (const selector of packageQuantitySelectors()) {
+  const ownUnits = own === null ? 0 : controlQty(own);
+  const packageUnits = packageQuantitySelectors().reduce((total, selector) => {
     const count = controlQty(selector);
-    if (count <= 0) continue;
-    for (const member of selectorMembers(selector)) {
-      if (member.id === parentId) units += member.fixedQty * count;
-    }
-  }
-  return units;
+    if (count <= 0) return total;
+    return (
+      total +
+      selectorMembers(selector).reduce(
+        (sum, member) =>
+          member.id === parentId ? sum + member.fixedQty * count : sum,
+        0,
+      )
+    );
+  }, 0);
+  return ownUnits + packageUnits;
 };
 
 export const parentInCart = (parentId: string): boolean =>
@@ -152,26 +154,26 @@ export const selectedPackageMemberIds = (): string[] =>
  * Drives the question show/require machinery, so a child-only question is active
  * exactly when its child has a chosen quantity under an in-cart parent. */
 export const selectedListingIds = (): Set<string> => {
-  const ids = new Set<string>();
-  for (const control of document.querySelectorAll<
-    HTMLSelectElement | HTMLInputElement
-  >('[name^="quantity"]')) {
+  const quantityIds = [
+    ...document.querySelectorAll<HTMLSelectElement | HTMLInputElement>(
+      '[name^="quantity"]',
+    ),
+  ].flatMap((control) => {
     const id = listingIdOfQuantity(control);
-    if (id !== null && quantityValue(id) > 0) ids.add(id);
-  }
-  // A package page offers only `packageQuantity`, with no per-member controls.
-  // Submit derives each member's quantity from the package count. Selecting a
-  // package activates every member so its scoped questions show and require.
-  for (const id of selectedPackageMemberIds()) ids.add(id);
-  for (const parentId of childSelectorParentIds()) {
-    if (!parentInCart(parentId)) continue;
-    for (const childId of chosenChildIds(parentId)) ids.add(childId);
+    return id !== null && quantityValue(id) > 0 ? [id] : [];
+  });
+  const childIds = childSelectorParentIds().flatMap((parentId) => {
+    if (!parentInCart(parentId)) return [];
+    const chosen = [...chosenChildIds(parentId)];
     // A sole auto-selected child has no `childQty*` control, so it is active
     // purely by virtue of the parent being in the cart.
     const sole = soleChildId(parentId);
-    if (sole !== null) ids.add(sole);
-  }
-  return ids;
+    return sole !== null ? [...chosen, sole] : chosen;
+  });
+  // A package page offers only `packageQuantity`, with no per-member controls.
+  // Submit derives each member's quantity from the package count. Selecting a
+  // package activates every member so its scoped questions show and require.
+  return new Set([...quantityIds, ...selectedPackageMemberIds(), ...childIds]);
 };
 
 /** Fire a bubbling `change` event so dependent enhancement scripts recompute
@@ -196,7 +198,7 @@ export const setControlDisabled = (
   }
   const hadQuantity = control.value !== "0";
   control.disabled = true;
-  control.value = "0";
+  setValue(control, "0");
   if (hadQuantity) {
     fireChange(control);
   }
