@@ -17,7 +17,11 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { bookingRowDelete, inBookingSlot } from "#db/attendees/booking-rows.ts";
-import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
+import {
+  type BookingSlotColumns,
+  bookingSlotKey,
+  hasDuplicateBookingSlot,
+} from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
   unfitListingIds,
@@ -105,10 +109,11 @@ export type UpdateAttendeeAtomicResult =
     };
 
 /** A pre-fetched existing booking row plus its line key. */
-export type ExistingLine = {
-  key: string;
-  booking: ListingAttendeeRow;
-};
+export type ExistingLine<Row extends BookingSlotColumns = ListingAttendeeRow> =
+  {
+    key: string;
+    booking: Row;
+  };
 
 /** The distinct listing ids an attendee's existing lines book, in line order. */
 export const existingListingIds = (
@@ -128,10 +133,7 @@ export const loadExistingLines = async (
      FROM listing_attendees WHERE attendee_id = ${attendeeId}
      ORDER BY start_at, listing_id`,
   );
-  return rows.map((booking) => ({
-    booking,
-    key: lineKeyFromBooking(booking),
-  }));
+  return rows.map(existingLineFor);
 };
 
 /** Build the canonical line key from a stored booking row. Matches the form's
@@ -139,10 +141,17 @@ export const loadExistingLines = async (
  * The `parent_listing_id` part separates rows when one child is booked under
  * two parents. The `package_group_id` part separates rows when one listing is
  * booked through two packages, or a package plus a standalone row. */
-export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
-  `${booking.listing_id}|${
-    booking.start_at ?? ""
-  }|${booking.parent_listing_id}|${booking.package_group_id}`;
+export const lineKeyFromBooking = (booking: BookingSlotColumns): string =>
+  bookingSlotKey(
+    booking.listing_id,
+    booking.start_at,
+    booking.parent_listing_id,
+    booking.package_group_id,
+  );
+
+export const existingLineFor = <Row extends BookingSlotColumns>(
+  booking: Row,
+): ExistingLine<Row> => ({ booking, key: lineKeyFromBooking(booking) });
 
 /**
  * Read-only preflight: the listing ids among `desired` that do NOT fit. Uses

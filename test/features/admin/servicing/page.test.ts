@@ -163,7 +163,8 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       '<input name="startDate" type="date">',
       '<input max="90" min="1" name="dayCount" type="number" value="1">',
       '<use href="/icons.svg#plus">',
-      '<input aria-label="Places held for Main hall" min="0" name="quantity3" type="number" value="0">',
+      'aria-label="Places held for Main hall"',
+      'min="0" name="quantity3" type="number" value="0"',
     ]);
     // No stored event yet, so none of the event-only sections render.
     assert(!body.includes('class="warning"'));
@@ -219,11 +220,16 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       '<use href="/icons.svg#save">',
       "<td>Main hall</td>",
       '<td>Storage room <span class="muted">(Daily — needs a start date)</span><em> (inactive)</em></td>',
-      '<input aria-label="Places held for Main hall" min="0" name="quantity3" type="number" value="2">',
+      'aria-label="Places held for Main hall"',
+      'min="0" name="quantity3" type="number" value="2"',
       "Save service event",
+      'name="servicingFormKind" type="hidden" value="correction"',
+      'aria-label="Amount for Main hall (Boiler part), cost 44"',
       "Save amount",
-      "Reverse cost",
+      "<details><summary>Reverse cost",
+      `Warning: This sets the cost of ${formatCurrency(9000)} for Main hall to zero. You cannot undo this. Close this section to cancel.`,
       'action="/admin/servicing/7/cost/44/reverse"',
+      "Confirm reversal",
       "Choose where this cost belongs",
     ]);
     assert(!body.includes("Create service event"));
@@ -280,7 +286,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
 
     expectIncludesAll(ownerBody, [
       'href="/admin/ledger?listing=3">Main hall</a>',
-      "Deleted listing",
+      'aria-label="Amount for Deleted listing (Spare keys), cost 45"',
       `<td>${formatDateLabel("2026-07-01")}</td>`,
       `<td>${formatDateLabel("2026-07-02")}</td>`,
       `<td class="col-amount">${formatCurrency(9000)}</td>`,

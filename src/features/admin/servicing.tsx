@@ -4,7 +4,10 @@ import {
   getServicingCosts,
   type ServicingCostRecord,
 } from "#db/attendees/service-cost-legs.ts";
-import type { CostEditResult } from "#db/attendees/service-cost-store.ts";
+import type {
+  CostEditResult,
+  ServiceCostReceipt,
+} from "#db/attendees/service-cost-store.ts";
 import {
   createServicingEvent,
   deleteServicingEvent,
@@ -24,18 +27,10 @@ import {
 } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  identity,
-  mapById,
-  mapNotNullish,
-  requiredMapValue,
-  unique,
-} from "#fp";
+import { identity, mapById, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
-  formatCurrentHoldsSummary,
-  SERVICING_COST_FORM_ID,
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
   servicingCostRowId,
@@ -74,6 +69,7 @@ import {
   applyDemoOverrides,
   SERVICING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
+import { setFlashContext } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import { nowIso } from "#shared/now.ts";
@@ -106,15 +102,13 @@ const renderCreate = async (
     session,
   });
 
-const loadEditPage = async (
-  id: number,
+const renderEdit = async (
+  event: ServicingEvent,
   session: AuthSession,
-): Promise<string | null> => {
-  const event = await getServicingEvent(id);
-  if (!event) return null;
+): Promise<string> => {
   const [allListings, costs] = await Promise.all([
     getAllListings(),
-    getServicingCosts(id),
+    getServicingCosts(event.id),
   ]);
   const { deletedHolds, listings } = listingsForServicingEdit(
     allListings,
@@ -153,8 +147,10 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
 ) =>
   pageGuardAt("/admin/servicing/:id")(request, async (session) => {
     applyFlash(request);
-    const page = await loadEditPage(id, session);
-    return page ? htmlResponse(page) : notFoundResponse();
+    const event = await getServicingEvent(id);
+    return event
+      ? htmlResponse(await renderEdit(event, session))
+      : notFoundResponse();
   });
 
 const parseCreateInput = async (form: FormParams) => {
@@ -169,80 +165,73 @@ const parseCreateInput = async (form: FormParams) => {
   );
 };
 
-const servicingErrorRedirect = (
-  id: number,
-  error: unknown,
-  formId?: string,
-): Response =>
-  adminRedirect(
-    "servicingEdit",
-    { id },
-    (error as Error).message,
-    false,
-    formId ? { formId } : undefined,
-  );
+/** Render the captured form in this request. A redirect can reach another isolate. */
+const refusedEdit = async (
+  event: ServicingEvent,
+  session: AuthSession,
+  error: string,
+  status = 422,
+): Promise<Response> => {
+  setFlashContext({ error });
+  return htmlResponse(await renderEdit(event, session), status);
+};
 
-const costDestinationName = async (
+const costConfirmation = async (
+  receipt: ServiceCostReceipt,
   listingId: number | null,
-): Promise<string> =>
-  listingId === null
-    ? t("servicing.other_business_cost")
-    : requiredMapValue(await listingNamesByIds([listingId]), listingId);
+): Promise<string> => {
+  const destination =
+    listingId === null
+      ? t("servicing.other_business_cost")
+      : ((await listingNamesByIds([listingId])).get(listingId) ??
+        t("servicing.deleted_listing"));
+  const date = datetimeDayLabel(
+    utcToLocalInput(receipt.occurredAt, settingsRead.timezone),
+  );
+  if (receipt.amount === 0) {
+    return t("servicing.success.cost_already_reversed", { date, destination });
+  }
+  const details = { amount: formatCurrency(receipt.amount), date, destination };
+  return receipt.kind === "recorded"
+    ? t("servicing.success.cost_recorded", details)
+    : t("servicing.success.cost_replayed", details);
+};
 
 const handleCostPost = async (
-  id: number,
-  form: FormParams,
   event: ServicingEvent,
-): Promise<Response | null> => {
-  if (!form.has("amount")) return null;
+  session: AuthSession,
+  form: FormParams,
+): Promise<Response> => {
   const amount = parsePositiveMinorUnits(form.getString("amount"));
   const target = parseCostTarget(form.getString("targetListingId"));
   if (amount === null || target === null) {
-    return adminRedirect(
-      "servicingEdit",
-      { id },
-      t("servicing.error.invalid_cost"),
-      false,
-      { formId: SERVICING_COST_FORM_ID },
-    );
+    return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
   const listingId = target.kind === "listing" ? target.listingId : null;
-  const occurredAt = event.date
-    ? normalizeDatetime(event.date, "service date")
-    : nowIso();
-  try {
-    await recordServiceCost({
-      amount,
-      listingId,
-      memo: form.getString("memo"),
-      occurredAt,
-      reference: form.getString("costIdempotencyKey") || undefined,
-      servicingId: id,
-    });
-  } catch (err) {
-    if (!isServiceCostRefusal(err)) throw err;
-    return err instanceof ListingNotHeldError
-      ? adminRedirect(
-          "servicingEdit",
-          { id },
-          t("servicing.error.listing_not_held"),
-          false,
-          { formId: SERVICING_COST_FORM_ID },
-        )
-      : servicingErrorRedirect(id, err, SERVICING_COST_FORM_ID);
+  const receipt = await recordServiceCost({
+    amount,
+    listingId,
+    memo: form.getString("memo"),
+    occurredAt: event.date
+      ? normalizeDatetime(event.date, "service date")
+      : nowIso(),
+    reference: form.getString("costIdempotencyKey") || undefined,
+    servicingId: event.id,
+  }).catch((error: unknown) => {
+    if (!isServiceCostRefusal(error)) throw error;
+    return error;
+  });
+  if (receipt instanceof Error) {
+    const message =
+      receipt instanceof ListingNotHeldError
+        ? t("servicing.error.listing_not_held")
+        : receipt.message;
+    return refusedEdit(event, session, message);
   }
-  const destination = await costDestinationName(listingId);
-  const date = datetimeDayLabel(
-    utcToLocalInput(occurredAt, settingsRead.timezone),
-  );
   return adminRedirect(
     "servicingEdit",
-    { id },
-    t("servicing.success.cost_recorded", {
-      amount: formatCurrency(amount),
-      date,
-      destination,
-    }),
+    { id: event.id },
+    await costConfirmation(receipt, listingId),
     true,
   );
 };
@@ -253,7 +242,7 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
   withAuth(
     request,
     formPolicyAt("/admin/servicing/new"),
-    async (_session, form) => {
+    async (session, form) => {
       try {
         const input = await parseCreateInput(form);
         const event = await createServicingEvent(input);
@@ -264,54 +253,19 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
           true,
         );
       } catch (err) {
-        return adminRedirect("servicingNew", {}, (err as Error).message, false);
+        setFlashContext({ error: (err as Error).message });
+        return htmlResponse(await renderCreate(request, session), 422);
       }
     },
   );
-
-const redirectServicingResult = async <T extends { id: number; name: string }>(
-  id: number,
-  action: () => Promise<T>,
-  successMessage: (result: T) => string,
-): Promise<Response> => {
-  try {
-    const result = await action();
-    return adminRedirect(
-      "servicingEdit",
-      { id: result.id },
-      successMessage(result),
-      true,
-    );
-  } catch (err) {
-    return servicingErrorRedirect(id, err);
-  }
-};
 
 const servicingFormHandler = createIdEntityHandler<ServicingEvent>(
   getServicingEvent,
 )(formGuardAt("/admin/servicing/:id"));
 
-const staleEventRedirect = async (
-  id: number,
-  current: ServicingEvent,
-): Promise<Response> => {
-  const names = await listingNamesByIds(
-    current.bookings.map((booking) => booking.listingId),
-  );
-  return adminRedirect(
-    "servicingEdit",
-    { id },
-    t("servicing.error.event_changed", {
-      holds: formatCurrentHoldsSummary(current, names),
-    }),
-    false,
-  );
-};
-
 const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
-  servicingFormHandler(async (event, _session, form, _request, { id }) => {
-    const costResponse = await handleCostPost(id, form, event);
-    if (costResponse) return costResponse;
+  servicingFormHandler(async (event, session, form, _request, { id }) => {
+    if (form.has("amount")) return handleCostPost(event, session, form);
     try {
       const input = await parseCreateInput(form);
       const updated = await updateServicingEvent(
@@ -327,26 +281,43 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
       );
     } catch (err) {
       if (err instanceof StaleServicingEditError) {
-        return staleEventRedirect(id, err.current);
+        return refusedEdit(
+          err.current,
+          session,
+          t("servicing.error.event_changed"),
+          409,
+        );
       }
-      return servicingErrorRedirect(id, err);
+      return refusedEdit(event, session, (err as Error).message);
     }
   });
 
-const handleServicingDeletePost: TypedRouteHandler<"POST /admin/servicing/:id/delete"> =
-  servicingFormHandler(async (_event, _session, _form, _request, { id }) => {
-    await deleteServicingEvent(id);
-    return adminRedirect("home", {}, t("servicing.success.deleted"), true);
-  });
+const servicingAction = (run: (id: number) => Promise<Response>) =>
+  servicingFormHandler((event) => run(event.id));
 
-const handleServicingDuplicatePost: TypedRouteHandler<"POST /admin/servicing/:id/duplicate"> =
-  servicingFormHandler((_event, _session, _form, _request, { id }) =>
-    redirectServicingResult(
-      id,
-      async () => duplicateServicingEvent(id),
-      (copy) => t("servicing.success.duplicated", { name: copy.name }),
-    ),
-  );
+const handleServicingDeletePost = servicingAction(async (id) => {
+  await deleteServicingEvent(id);
+  return adminRedirect("home", {}, t("servicing.success.deleted"), true);
+});
+
+const handleServicingDuplicatePost = servicingAction(async (id) => {
+  try {
+    const copy = await duplicateServicingEvent(id);
+    return adminRedirect(
+      "servicingEdit",
+      { id: copy.id },
+      t("servicing.success.duplicated", { name: copy.name }),
+      true,
+    );
+  } catch (err) {
+    return adminRedirect(
+      "servicingEdit",
+      { id },
+      (err as Error).message,
+      false,
+    );
+  }
+});
 
 const costMutationRedirect = (
   id: number,

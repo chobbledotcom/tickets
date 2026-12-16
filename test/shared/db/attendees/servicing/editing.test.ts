@@ -42,6 +42,14 @@ async function createHeldListing(name: string, quantity: number) {
   return { holdId: id, listing };
 }
 
+const readsServiceEvent = (text: string) =>
+  text.includes("FROM attendees AS attendee LEFT JOIN listing_attendees") &&
+  text.includes(`attendee.kind = '${SERVICING_KIND}'`);
+
+const readsAtomicEditLines = (text: string) =>
+  text.includes("FROM listing_attendees WHERE attendee_id") &&
+  text.includes("ORDER BY start_at, listing_id");
+
 describeWithEnv("servicing §4 — editing", { db: true }, () => {
   it("editing a servicing event preserves its token", async () => {
     const { event, listing } = await createServicingHold();
@@ -167,6 +175,41 @@ describeWithEnv(
       ).toBe(2);
     });
 
+    for (const change of ["another tab", "a hold-only write"]) {
+      it(`keeps the hold that ${change} changed after the first read`, async () => {
+        const { event, listing } = await createServicingHold();
+        const revision = servicingStateRevision(event);
+        const reads = makeCounter();
+        const winner = {
+          bookings: [{ listingId: listing.id, quantity: 3 }],
+          name: event.name,
+        };
+        using _overlap = aroundDbRead(
+          (text) => readsServiceEvent(text) && reads.next() === 0,
+          async (read) => {
+            const snapshot = await read();
+            if (change === "another tab") {
+              await updateServicingEvent(event.id, winner, revision);
+            } else {
+              // The hold guard must work even if the PII and date do not change.
+              await getDb().execute(
+                sql`UPDATE listing_attendees SET quantity = 3 WHERE attendee_id = ${event.id}`,
+              );
+            }
+            return snapshot;
+          },
+        );
+        await expect(
+          updateServicingEvent(
+            event.id,
+            { bookings: [], name: "Clear holds" },
+            revision,
+          ),
+        ).rejects.toMatchObject({ current: winner });
+        expect(await getServicingEvent(event.id)).toMatchObject(winner);
+      });
+    }
+
     it("serialises concurrent edits from the same revision inside the transaction guard", async () => {
       const { event, listing } = await createServicingHold({
         name: "Shared job",
@@ -175,15 +218,12 @@ describeWithEnv(
       const initialRevision = servicingStateRevision(event);
       const reads = makeCounter(1);
       const bothRead = Promise.withResolvers<void>();
-      using _overlap = aroundDbRead(
-        (text) => text.includes("SELECT pii_blob, service_date FROM attendees"),
-        async (read) => {
-          const result = await read();
-          if (reads.next() === 2) bothRead.resolve();
-          await bothRead.promise;
-          return result;
-        },
-      );
+      using _overlap = aroundDbRead(readsAtomicEditLines, async (read) => {
+        const result = await read();
+        if (reads.next() === 2) bothRead.resolve();
+        await bothRead.promise;
+        return result;
+      });
       const results = await Promise.allSettled([
         updateServicingEvent(
           event.id,
@@ -204,21 +244,21 @@ describeWithEnv(
     it("rethrows when the event is deleted concurrently before the guarded batch commits", async () => {
       const { event } = await createServicingHold({ name: "Vanishing job" });
       const initialRevision = servicingStateRevision(event);
-      using _raceDelete = aroundDbRead(
-        (text) => text.includes("SELECT pii_blob, service_date FROM attendees"),
-        async (read) => {
-          const result = await read();
-          await deleteServicingEvent(event.id);
-          return result;
-        },
-      );
+      using _raceDelete = aroundDbRead(readsAtomicEditLines, async (read) => {
+        const result = await read();
+        await deleteServicingEvent(event.id);
+        return result;
+      });
       await expect(
         updateServicingEvent(
           event.id,
           { bookings: [], name: "After delete" },
           initialRevision,
         ),
-      ).rejects.toThrow();
+      ).rejects.toThrow(
+        "NOT NULL constraint failed: listing_attendees.listing_id",
+      );
+      expect(await getServicingEvent(event.id)).toBeNull();
     });
 
     it("a held listing that has been deleted shows a removal indicator", async () => {

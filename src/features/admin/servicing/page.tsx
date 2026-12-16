@@ -7,7 +7,6 @@ import type {
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
   fieldById,
   filter,
@@ -17,18 +16,12 @@ import {
   requiredMapValue,
 } from "#fp";
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import {
-  businessCostLedgerHref,
-  listingLedgerHref,
-} from "#shared/ledger-links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   AdminPage,
   renderAdminPageSpec,
@@ -45,13 +38,10 @@ import {
 } from "#templates/components/admin-form.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import type { ListingWithCount } from "#types";
+import { ServicingCosts } from "./cost-table.tsx";
 import {
-  dateLabelColumn,
-  translatedTableColumn,
-} from "#templates/components/translated-table-column.ts";
-import { isOwnerRole, type ListingWithCount } from "#types";
-import {
-  costAmountAriaLabel,
   costFields,
   emptyServicingPrefill,
   eventFormFieldValues,
@@ -59,16 +49,15 @@ import {
   formatCurrentHoldsSummary,
   heldListingsForCost,
   SERVICING_COST_FORM_ID,
-  SERVICING_COSTS_ID,
   SERVICING_FORM_ID,
   SERVICING_FORM_KIND_FIELD,
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
   savedCostDraft,
   savedEventDraft,
-  servicingCostRowId,
 } from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
+import { HoldPreview } from "./hold-preview.tsx";
 
 export const activeServicingListings = (
   listings: ListingWithCount[],
@@ -111,113 +100,14 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
     <input
       aria-label={t("servicing.field.quantity_for", { listing: listing.name })}
+      data-hold-listing={listing.name}
+      data-hold-type={listing.listingType}
       min="0"
       name={quantityFieldName(listing.id)}
       type="number"
       value={requiredMapValue(quantities, listing.id)}
     />
   )),
-]);
-
-type ServicingCostTableContext = {
-  eventId: number;
-  listingNames: ReadonlyMap<number, string>;
-  session: AuthSession;
-};
-
-const costListingDisplay = (
-  cost: ServicingCostRecord,
-  context: ServicingCostTableContext,
-): { ledgerHref: string | null; name: string } => {
-  if (cost.listingId === null) {
-    return {
-      ledgerHref: isOwnerRole(context.session.adminLevel)
-        ? businessCostLedgerHref(context.eventId)
-        : null,
-      name: t("servicing.other_business_cost"),
-    };
-  }
-  const listingName = context.listingNames.get(cost.listingId);
-  return {
-    ledgerHref:
-      isOwnerRole(context.session.adminLevel) && listingName !== undefined
-        ? listingLedgerHref(cost.listingId)
-        : null,
-    name: listingName ?? t("servicing.deleted_listing"),
-  };
-};
-
-const CostRowForm = ({
-  action,
-  children,
-  revision,
-}: {
-  action: string;
-  children?: Child;
-  revision: number;
-}) => (
-  <AdminPostForm action={action} layout="inline">
-    <input name="costRevision" type="hidden" value={String(revision)} />
-    {children}
-  </AdminPostForm>
-);
-
-const servicingCostsTable = defineTable<
-  ServicingCostRecord,
-  ServicingCostTableContext
->([
-  translatedTableColumn("servicing.column.listing", (cost, context) => {
-    const listing = costListingDisplay(cost, context);
-    return listing.ledgerHref === null ? (
-      listing.name
-    ) : (
-      <a href={listing.ledgerHref}>{listing.name}</a>
-    );
-  }),
-  dateLabelColumn("servicing.column.date", (cost) =>
-    utcToLocalInput(cost.date, settingsRead.timezone),
-  ),
-  translatedTableColumn(
-    "servicing.column.amount",
-    (cost) => formatCurrency(cost.amount),
-    { class: "amount" },
-  ),
-  translatedTableColumn("servicing.column.note", (cost) => cost.memo),
-  translatedTableColumn("servicing.column.actions", (cost, context) => {
-    const { ledgerHref, name } = costListingDisplay(cost, context);
-    const costPath = `/admin/servicing/${context.eventId}/cost/${cost.id}`;
-    return (
-      <>
-        {cost.amount === 0 ? (
-          <span class="muted">{t("servicing.cost_reversed_badge")}</span>
-        ) : (
-          <>
-            <CostRowForm action={costPath} revision={cost.revision}>
-              <PriceInput
-                ariaLabel={costAmountAriaLabel(name, cost.memo)}
-                name="amount"
-                value={toMajorUnits(cost.amount)}
-              />
-              <SubmitButton icon="save">
-                {t("servicing.action.save_amount")}
-              </SubmitButton>
-            </CostRowForm>
-            <CostRowForm
-              action={`${costPath}/reverse`}
-              revision={cost.revision}
-            >
-              <SubmitButton class="danger" icon="rotate-ccw">
-                {t("servicing.action.reverse_cost")}
-              </SubmitButton>
-            </CostRowForm>
-          </>
-        )}
-        {ledgerHref !== null && (
-          <a href={ledgerHref}>{t("servicing.action.view_money_history")}</a>
-        )}
-      </>
-    );
-  }),
 ]);
 
 const servicingEventsTable = defineTable<
@@ -305,19 +195,12 @@ const ServicingEditExtras = ({
         {t("servicing.action.record_cost")}
       </SubmitButton>
     </AdminPostForm>
-    {costs.length > 0 && (
-      <section id={SERVICING_COSTS_ID}>
-        <h2>{t("servicing.recorded_costs")}</h2>
-        {renderTable(servicingCostsTable, costs, {
-          context: {
-            eventId: event.id,
-            listingNames: costListingNames,
-            session,
-          },
-          rowAttrs: (cost) => ({ id: servicingCostRowId(cost.id) }),
-        })}
-      </section>
-    )}
+    <ServicingCosts
+      costs={costs}
+      eventId={event.id}
+      listingNames={costListingNames}
+      session={session}
+    />
     <section>
       <p class="muted">{t("servicing.delete_hint")}</p>
       <AdminSaveForm
@@ -330,6 +213,27 @@ const ServicingEditExtras = ({
     </section>
   </>
 );
+
+const RevisionChoice = ({
+  conflict,
+  revision,
+}: {
+  conflict: boolean;
+  revision: string;
+}) =>
+  conflict ? (
+    <label>
+      <input
+        name={SERVICING_REVISION_FIELD}
+        required
+        type="checkbox"
+        value={revision}
+      />
+      {t("servicing.action.replace_saved")}
+    </label>
+  ) : (
+    <input name={SERVICING_REVISION_FIELD} type="hidden" value={revision} />
+  );
 
 export const renderServicingPage = ({
   costListingNames = new Map(),
@@ -354,7 +258,10 @@ export const renderServicingPage = ({
     : "/admin/servicing/new";
   const savedForm = getSavedFormData();
   const eventDraft = savedEventDraft(savedForm);
-  const listingNames = fieldById("name")(listings);
+  const revision = event && servicingStateRevision(event);
+  const conflict =
+    eventDraft !== null &&
+    savedForm?.getString(SERVICING_REVISION_FIELD) !== revision;
   return String(
     <AdminPage
       active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
@@ -370,19 +277,17 @@ export const renderServicingPage = ({
       {event && eventDraft !== null && (
         <p class="warning">
           {t("servicing.saved_state_notice", {
-            holds: formatCurrentHoldsSummary(event, listingNames),
-          })}
+            date: servicingEventDateLabel(event.date) || t("servicing.no_date"),
+            holds: formatCurrentHoldsSummary(
+              event,
+              fieldById("name")(listings),
+            ),
+          })}{" "}
+          <a href={action}>{t("servicing.action.reload_saved")}</a>
         </p>
       )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
         <input name={SERVICING_FORM_KIND_FIELD} type="hidden" value="event" />
-        {event && (
-          <input
-            name={SERVICING_REVISION_FIELD}
-            type="hidden"
-            value={servicingStateRevision(event)}
-          />
-        )}
         <AdminFieldset legend={t("servicing.details_heading")}>
           <Raw
             html={renderFields(
@@ -403,6 +308,8 @@ export const renderServicingPage = ({
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
+        <HoldPreview />
+        {revision && <RevisionChoice conflict={conflict} revision={revision} />}
         <SubmitButton icon={event ? "save" : "plus"}>
           {t(
             event

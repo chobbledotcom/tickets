@@ -214,6 +214,13 @@ export const remainingBalanceFromLedger = (
  *  per-listing columns so an attendee with no booking row reads zeros. */
 export type AttendeeJoin = "inner" | "left";
 
+/** The edit guard needs the stored dates, not the dates for display. */
+type StoredDates = {
+  start_at: string | null;
+  end_at: string | null;
+  service_date: string | null;
+};
+
 /**
  * The fields a caller can opt into. The first three are ledger subqueries, and
  * the rest are cheap columns. Anything not listed here is always emitted.
@@ -225,9 +232,10 @@ export type AttendeeField =
   | "end_date"
   | "attachment_downloads"
   | "package_group_id"
-  | "parent_listing_id";
+  | "parent_listing_id"
+  | keyof StoredDates;
 
-/** Every selectable field. */
+/** All fields of a standard attendee row. */
 export const ATTENDEE_FIELDS = [
   "remaining_balance",
   "refunded",
@@ -246,7 +254,7 @@ export type AttendeeRowFor<F extends AttendeeField = never> = Omit<
   Attendee,
   AttendeeField
 > &
-  Pick<Attendee, F>;
+  Pick<Attendee & StoredDates, F>;
 
 /** A per-listing integer column, 0 rather than NULL under a LEFT join. */
 const listingIntColumn = (join: AttendeeJoin, name: string): SqlStatement => {
@@ -298,12 +306,15 @@ const coreColumns = (
 const FIELD_SQL: Record<AttendeeField, (join: AttendeeJoin) => SqlStatement> = {
   attachment_downloads: (join) =>
     listingIntColumn(join, "attachment_downloads"),
+  end_at: () => sql`listingAttendee.end_at AS end_at`,
   end_date: () => sql`SUBSTR(listingAttendee.end_at, 1, 10) as end_date`,
   package_group_id: (join) => listingIntColumn(join, "package_group_id"),
   parent_listing_id: (join) => listingIntColumn(join, "parent_listing_id"),
   price_paid: () => pricePaidFromLedger(BOOKING_ROW),
   refunded: () => refundedFromLedger(refundedRowOf(BOOKING_ROW)),
   remaining_balance: () => remainingBalanceFromLedger(ATTENDEE_ROW.id),
+  service_date: () => sql`attendee.service_date AS service_date`,
+  start_at: () => sql`listingAttendee.start_at AS start_at`,
 };
 
 /**

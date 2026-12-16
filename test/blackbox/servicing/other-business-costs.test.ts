@@ -9,6 +9,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import {
@@ -75,13 +76,11 @@ describeWithEnv(
         expect(dashboard).toContain("No places held");
         expect(dashboard).not.toContain("Annual insurance");
 
-        const invalidDate = await followed(
-          app,
-          await app.submit(SERVICING_NEW_PATH, {
-            name: "Bad date",
-            startDate: "not-a-date",
-          }),
-        );
+        const invalidDate = await app.submit(SERVICING_NEW_PATH, {
+          name: "Bad date",
+          startDate: "not-a-date",
+        });
+        expect(invalidDate.status).toBe(422);
         expect(invalidDate.html).toContain("Enter a valid start date.");
       });
     });
@@ -322,8 +321,16 @@ describeWithEnv(
         expect(managerView).toContain("Other business cost");
         expect(managerView).not.toContain(`${LEDGER_PATH}/business_cost/${id}`);
 
-        const costsTextOf = (page: Page): string =>
-          pageRoot(page).querySelector("#servicing-costs")?.textContent ?? "";
+        const recordedNotes = (page: Page): string[] => {
+          expect(page.status).toBe(422);
+          const table = requireValue(
+            pageRoot(page).querySelector("#servicing-costs tbody"),
+            "Missing recorded costs",
+          );
+          return [...table.querySelectorAll("tr td:nth-child(4)")].map((note) =>
+            note.textContent.trim(),
+          );
+        };
 
         const blankTarget = await recordCost(app, id, {
           amount: "12.00",
@@ -333,14 +340,14 @@ describeWithEnv(
         expect(blankTarget.html).toContain(
           "Enter a valid positive cost amount. Choose a listing or Other business cost.",
         );
-        expect(costsTextOf(blankTarget)).not.toContain("Missing target");
+        expect(recordedNotes(blankTarget)).toEqual(["Policy"]);
 
         const invalidTarget = await recordCost(app, id, {
           amount: "12.00",
           memo: "Bad target",
           targetListingId: "not_a_target",
         });
-        expect(costsTextOf(invalidTarget)).not.toContain("Bad target");
+        expect(recordedNotes(invalidTarget)).toEqual(["Policy"]);
 
         const afterPurge = await followed(
           app,

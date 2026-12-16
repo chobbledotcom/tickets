@@ -12,7 +12,6 @@
  *   - `deleteServicingEvent` is the same row-vanishes check the attendee edit
  *     core runs; a concurrent delete must not re-insert a phantom row.
  */
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
@@ -25,6 +24,7 @@ import {
   createServicingHold,
   deleteServicingEvent,
   expectRejects,
+  getServicingEvent,
   kindOf,
   servicingRowsForListing,
   updateServicingEvent,
@@ -115,25 +115,26 @@ describeWithEnv(
       await expectRejects(duplicateServicingEvent(event.id));
     });
 
-    it("two concurrent edits to the same servicing event resolve to a single final state", async () => {
-      const { event, listing } = await createServicingHold({ quantity: 1 });
-      // Two edits land simultaneously; each changes quantity. The atomic-edit
-      // core's write lock must serialise them — no double-apply, no lost row.
-      await Promise.all([
-        updateServicingEvent(event.id, {
-          bookings: [{ listingId: listing.id, quantity: 2 }],
-          name: "Edit A",
-        }),
-        updateServicingEvent(event.id, {
-          bookings: [{ listingId: listing.id, quantity: 3 }],
-          name: "Edit B",
-        }),
-      ]);
-      const rows = await servicingRowsForListing(listing.id);
-      expect(rows.length).toBe(1);
-      // One of the two quantities won (last writer). Both are valid; assert
-      // it's one of {2, 3}, never a sum like 5.
-      assertArrayIncludes([2, 3], [rows[0]!.quantity]);
+    it("concurrent edits without a revision leave the name and hold of one writer", async () => {
+      const { event, listing } = await createServicingHold();
+      const edits = [
+        { name: "Edit A", quantity: 2 },
+        { name: "Edit B", quantity: 3 },
+      ];
+      await Promise.all(
+        edits.map(({ name, quantity }) =>
+          updateServicingEvent(event.id, {
+            bookings: [{ listingId: listing.id, quantity }],
+            name,
+          }),
+        ),
+      );
+      const saved = await getServicingEvent(event.id);
+      expect(saved?.bookings).toHaveLength(1);
+      expect(edits).toContainEqual({
+        name: saved?.name,
+        quantity: saved?.bookings[0]?.quantity,
+      });
     });
 
     it("a real attendee booked on a listing alongside a servicing hold is unaffected by the hold's edit", async () => {

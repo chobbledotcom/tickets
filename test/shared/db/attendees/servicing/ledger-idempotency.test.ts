@@ -10,10 +10,10 @@ import {
 } from "#db/attendees/servicing-rules.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
-  expectFlashError,
   expectFlashSuccess,
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
+import { expectFormErrorPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   aroundDbRead,
@@ -78,8 +78,12 @@ const submitTogether = async (
 describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
   it("posting a cost is idempotent (same deterministic reference adds no second leg)", async () => {
     const cost = await costForHold();
-    const id = await recordServiceCost(cost);
-    expect(await recordServiceCost(cost)).toBe(id);
+    const first = await recordServiceCost(cost);
+    expect(first.kind).toBe("recorded");
+    expect(await recordServiceCost(cost)).toEqual({
+      ...first,
+      kind: "replayed",
+    });
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
     expect(await listingCostOf(cost.listingId)).toBe(9000);
   });
@@ -92,7 +96,15 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(results).toEqual(
       notes.map((memo) =>
         memo === saved.memo
-          ? { status: "fulfilled", value: saved.id }
+          ? {
+              status: "fulfilled",
+              value: {
+                amount: saved.amount,
+                id: saved.id,
+                kind: "recorded",
+                occurredAt: saved.date,
+              },
+            }
           : {
               reason: new CostReplayMismatchError(COST_REPLAY_MISMATCH),
               status: "rejected",
@@ -104,8 +116,18 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
   it("returns the same cost id for concurrent retries of an undated event at different times", async () => {
     const occurredAt = "2026-07-01T00:00:01.000Z";
     const { cost, results, saved } = await submitTogether({ occurredAt });
-    const success = { status: "fulfilled", value: saved.id };
-    expect(results).toEqual([success, success]);
+    const receipt = {
+      amount: saved.amount,
+      id: saved.id,
+      occurredAt: saved.date,
+    };
+    expect(results).toHaveLength(2);
+    for (const kind of ["recorded", "replayed"]) {
+      expect(results).toContainEqual({
+        status: "fulfilled",
+        value: { ...receipt, kind },
+      });
+    }
     expect([cost.occurredAt, occurredAt]).toContain(saved.date);
   });
 
@@ -149,8 +171,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     const changed = await postCost("50.00");
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
     expect(await listingCostOf(listing.id)).toBe(9000);
-    expect(parseFlashCookie(changed).success).toBe(undefined);
-    expectFlashError(changed);
+    await expectFormErrorPage(changed, COST_REPLAY_MISMATCH, 422);
     const costs = await getServicingCosts(id);
     expect(costs.map((cost) => cost.amount)).toEqual([9000]);
   });
@@ -169,9 +190,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
       ).response;
     await postCost("Original memo");
     const changed = await postCost("Edited memo");
-    expect(changed.status).toBe(302);
-    expect(parseFlashCookie(changed).success).toBe(undefined);
-    expectFlashError(changed);
+    await expectFormErrorPage(changed, COST_REPLAY_MISMATCH, 422);
     const costs = await getServicingCosts(id);
     expect(costs).toHaveLength(1);
     expect(costs[0]!.memo).toBe("Original memo");

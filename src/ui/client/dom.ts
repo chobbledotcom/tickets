@@ -7,6 +7,11 @@
  * into any client entry point.
  */
 
+export const onFormEdit = (form: HTMLFormElement, update: () => void): void => {
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+};
+
 /** Create a `<button type="button">` with the given class, ready to fill in. */
 export const createButton = (className: string): HTMLButtonElement => {
   const button = document.createElement("button");

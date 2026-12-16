@@ -46,10 +46,12 @@ src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8 
 
 # servicing pages (features/admin/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
-src/features/admin/servicing/draft.ts::eventFormFieldValues.storedDays~115f2gu  ?? → || audited:14bwgld # find() only returns a booking whose durationDays is a truthy number, so the found side is never falsy and ?? and || agree on every input
-src/features/admin/servicing/page.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:03esa6u # costListingNames holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the fallback cannot differ
-src/features/admin/servicing/page.tsx::servicingEventsTable~0lj3tr9  ?? → || audited:0c8zmiz # the listings join reads fieldById("name") of listing rows, and a listing name is required and saved non-empty — the left side is undefined or a non-empty string, so ?? and || agree
-src/features/admin/servicing/page.tsx::renderServicingPage.title~0y52sh9  ?? → || audited:03esa6u # event?.name is undefined or a stored event name, and an event name is required, so ?? and || pick the same title for every event
+src/features/admin/servicing/draft.ts::firstBookingDate~1e8lgds  ?? → || audited:0qzf9m7 # find only returns a booking with a non-empty date. The result is a date or undefined.
+src/features/admin/servicing/draft.ts::firstBookingDate~1siu0w6  ?? → || audited:0qzf9m7 # A saved date is a valid calendar date or null. Neither source can supply an empty string.
+src/features/admin/servicing/draft.ts::eventFormFieldValues.storedDays~115f2gu  ?? → || audited:0qzf9m7 # find only returns a booking with a positive duration. An absent duration gives undefined.
+src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:1qntl9w # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
+src/features/admin/servicing/page.tsx::servicingEventsTable~0lj3tr9  ?? → || audited:0txk1sq # A saved listing name is never empty. An absent listing gives undefined.
+src/features/admin/servicing/page.tsx::renderServicingPage.title~0y52sh9  ?? → || audited:0txk1sq # A saved event name is never empty. A new event gives undefined.
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

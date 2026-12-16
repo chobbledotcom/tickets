@@ -142,7 +142,7 @@ describeWithEnv(
         bookings: [{ listingId: otherListing.id, quantity: 1 }],
         name: "Other",
       });
-      const costId = await recordServiceCost({
+      const { id: costId } = await recordServiceCost({
         amount: 9000,
         listingId: heldListing.id,
         memo: "Boiler part",
@@ -178,7 +178,7 @@ describeWithEnv(
         bookings: [{ listingId: sharedListing.id, quantity: 1 }],
         name: "Event B",
       });
-      const costId = await recordServiceCost({
+      const { id: costId } = await recordServiceCost({
         amount: 9000,
         listingId: sharedListing.id,
         memo: "Shared listing cost",

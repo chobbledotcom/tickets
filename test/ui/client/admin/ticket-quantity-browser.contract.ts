@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 
 describeWithBrowser("ticket quantities", { db: true }, (contract) => {
   it("creates and renames an unlinked service event and removes its last hold", async () => {
@@ -39,6 +42,46 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       await page.goto("/admin/");
       const job = page.locator("li").filter({ hasText: "Annual inspection" });
       expect(await job.innerText()).toContain("No places held");
+    });
+  });
+
+  it("previews the daily dates separately from standard holds before save", async () => {
+    await createDailyTestListing({ name: "Workshop" });
+    await createTestListing({ name: "Main hall" });
+    await contract.withPage(async (page) => {
+      await page.goto("/admin/servicing/new");
+      const form = page.locator("#servicing-form");
+      const preview = form.getByRole("status");
+      const places = (listing: string) =>
+        form.getByRole("spinbutton", { name: `Places held for ${listing}` });
+      const days = form.getByRole("spinbutton", { name: "Days" });
+      expect(await preview.innerText()).toBe("You will hold no places.");
+      // single-assignment-ignore: Playwright fills the selected listing.
+      await places("Main hall").fill("1");
+      // single-assignment-ignore: Playwright fills the selected listing.
+      await places("Workshop").fill("2");
+      expect(await preview.innerText()).toContain(
+        "Choose a start date for daily listings.",
+      );
+      // single-assignment-ignore: Playwright fills the daily start date.
+      await form.locator('[name="startDate"]').fill("2028-02-28");
+      // single-assignment-ignore: Playwright fills the daily duration.
+      await days.fill("3");
+      const standard = "Standard places (no date): Main hall (1).";
+      const effect = "Customers cannot book these places after you save.";
+      expect(await preview.innerText()).toBe(
+        `Places per day: Workshop (2). Days: 3 (28 February 2028 – 1 March 2028). ${standard} ${effect}`,
+      );
+      // single-assignment-ignore: Playwright fills the daily duration.
+      await days.fill("91");
+      expect(await preview.innerText()).toContain(
+        "Enter a whole number from 1 to 90 for Days.",
+      );
+      // single-assignment-ignore: Playwright fills the daily duration.
+      await days.fill("1");
+      // single-assignment-ignore: Playwright clears the daily hold.
+      await places("Workshop").fill("0");
+      expect(await preview.innerText()).toBe(`${standard} ${effect}`);
     });
   });
 

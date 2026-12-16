@@ -2,7 +2,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormErrorPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
@@ -65,8 +65,6 @@ describeWithEnv(
     });
 
     it("a daily listing booking without a start date is rejected at the route (date validation)", async () => {
-      // normalizeServicingForSave must throw when a daily listing is booked but
-      // no start_date is provided — the route catches it and redirects back.
       const listing = await createDailyTestListing({
         maxAttendees: 5,
         name: "L",
@@ -76,16 +74,13 @@ describeWithEnv(
         name: "Bad Service",
         // Deliberately omitting start_date.
       });
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/servicing/new",
+      await expectFormErrorPage(
+        response,
+        "Choose a start date for daily listings.",
+        422,
       );
-      response.body?.cancel();
     });
 
-    /** POST a zero day count for one listing and assert the field schema's
-     *  refusal flash on the path the POST came from. */
     const expectZeroDayCountRefused = async (
       path: string,
       listingId: number,
@@ -96,11 +91,7 @@ describeWithEnv(
         startDate: "2026-07-01",
         [`quantity${listingId}`]: "1",
       });
-      await expectFlashRedirect(
-        path,
-        "Days must be 1 or greater",
-        false,
-      )(response);
+      await expectFormErrorPage(response, "Days must be 1 or greater", 422);
     };
 
     it("a day count below the declared minimum is refused on create, not clamped", async () => {
@@ -165,16 +156,15 @@ describeWithEnv(
       expect(bookings[0]?.quantity).toBe(2);
     });
 
-    it("updating a servicing event with a daily listing but no start_date redirects back with an error (update catch block)", async () => {
-      // Exercises the try/catch in handleServicingPost: normalizeServicingForSave
-      // throws when a daily listing is booked but start_date is absent.
+    it("a daily hold with no start date leaves the draft on the edit page", async () => {
       const { id, listing } = await createDatedServicingScenario();
       const { response } = await adminFormPost(`/admin/servicing/${id}`, {
         [`quantity${listing.id}`]: "1",
         name: "Updated",
         // Deliberately omitting start_date.
       });
-      assertRedirectTo(response, `/admin/servicing/${id}`);
+      expect(response.status).toBe(422);
+      assertStringIncludes(await response.text(), 'value="Updated"');
     });
 
     it("duplicating a full-capacity event redirects back with an error (duplicate catch block)", async () => {

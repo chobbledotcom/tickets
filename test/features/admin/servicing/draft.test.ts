@@ -49,6 +49,15 @@ describe("servicing draft restoration and account schema", () => {
       targetListingId: "business_cost",
     });
 
+    for (const fields of [
+      { amount: "25", costRevision: "7" },
+      { amount: "25", servicingFormKind: "correction" },
+    ]) {
+      const correction = new FormParams(fields);
+      expect(savedCostDraft(correction)).toBeNull();
+      expect(savedEventDraft(correction)).toBeNull();
+    }
+
     const implicitCost = new FormParams({ amount: "12.00", memo: "Raw" });
     expect(savedEventDraft(implicitCost)).toBeNull();
     expect(savedCostDraft(implicitCost)).toEqual({

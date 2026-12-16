@@ -92,16 +92,23 @@ export const serviceCostTransfer = async (
   source: costAccountForTarget(costTargetForInput(input)),
 });
 
+export type ServiceCostReceipt = {
+  kind: "recorded" | "replayed";
+  id: number;
+  amount: number;
+  occurredAt: string;
+};
+
 /** A new reference has no transfer. Any existing transfer must still belong to
  * the same live service cost, even after the original event was deleted. */
-const costReplayIdOrNull = async (
+const costReplayOrNull = async (
   tx: TxScope,
   input: RecordServiceCostInput,
   reference: string,
-): Promise<number | null> => {
+): Promise<ServiceCostReceipt | null> => {
   const result = await tx.execute(
     sql`SELECT transfer.id AS transfer_id, transfer.amount,
-            cost.servicing_attendee_id, cost.listing_id, cost.memo
+            cost.servicing_attendee_id, cost.listing_id, cost.memo, cost.occurred_at
        FROM transfers AS transfer
        LEFT JOIN service_costs AS cost ON cost.transfer_id = transfer.id
       WHERE transfer.reference = ${reference}`,
@@ -110,6 +117,7 @@ const costReplayIdOrNull = async (
     transfer_id: number;
     amount: number;
     servicing_attendee_id: number | null;
+    occurred_at: string | null;
     listing_id: number | null;
     memo: EnvKeyEncrypted | null;
   }>(result);
@@ -121,10 +129,17 @@ const costReplayIdOrNull = async (
     servicingId: stored.servicing_attendee_id,
     transferId: stored.transfer_id,
   };
-  if (!matchesStoredCostReplay(replay, input)) {
+  if (stored.occurred_at === null || !matchesStoredCostReplay(replay, input)) {
     throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
-  return replay.transferId;
+  const account = costAccountForTarget(costTargetForInput(input));
+  const amountFor = await loadCostAmounts([account], tx);
+  return {
+    amount: amountFor(replay.transferId).amount,
+    id: replay.transferId,
+    kind: "replayed",
+    occurredAt: stored.occurred_at,
+  };
 };
 
 /** Post a service cost transfer and its `service_costs` row atomically. */
@@ -132,10 +147,10 @@ export const postServiceCostRecord = (
   input: RecordServiceCostInput,
   transfer: TransferInput,
   encryptedMemo: string,
-): Promise<number> =>
-  withTransaction(async (tx) => {
-    const priorId = await costReplayIdOrNull(tx, input, transfer.reference);
-    if (priorId !== null) return priorId;
+): Promise<ServiceCostReceipt> =>
+  withTransaction<ServiceCostReceipt>(async (tx) => {
+    const prior = await costReplayOrNull(tx, input, transfer.reference);
+    if (prior !== null) return prior;
     await assertCostTargetTx(tx, input);
     await postTransfersTx(tx, [transfer]);
     const posted = from(tables.transfers).where({
@@ -151,7 +166,12 @@ export const postServiceCostRecord = (
         transferId: valued<number>(posted.scalar((leg) => leg.id)),
       }).returning("transferId"),
     );
-    return insertedRowId(inserted, "transferId");
+    return {
+      amount: input.amount,
+      id: insertedRowId(inserted, "transferId"),
+      kind: "recorded",
+      occurredAt: input.occurredAt,
+    };
   });
 
 export type CostEditResult =

@@ -28,6 +28,7 @@ import {
   initNavigationLoading,
 } from "./admin/form-submit-disable.ts";
 import { initGuideVideoLinks } from "./admin/guide-video.ts";
+import { initHoldPreview } from "./admin/hold-preview.ts";
 import { initIframeScrollIntoView } from "./admin/iframe-scroll-into-view.ts";
 import { initImageLibrary } from "./admin/image-library.ts";
 import { initListingImages } from "./admin/listing-images.ts";
@@ -77,6 +78,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initAdminModalShell,
   initAttendeeCheckins,
   initGuideVideoLinks,
+  initHoldPreview,
   initMarkdownPreview,
   // After the preview module so the injected editor's toggle can join the
   // preview's footer strip once its bundle loads.

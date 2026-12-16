@@ -18,6 +18,7 @@ import type {
   ListingBooking,
 } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import type {
@@ -159,10 +160,12 @@ const lineKeyForInput = (
   return { exists: key !== "", key };
 };
 
+export type ExistingHold = ExistingLine<BookingSlotColumns & BookingSpanRow>;
+
 /** Map edited servicing bookings onto desired lines, matching existing slots. */
 export const desiredLines = (
   input: ServicingEventInput,
-  existing: Array<{ key: string; booking: ListingAttendeeRow }>,
+  existing: ExistingHold[],
 ): DesiredListingLine[] => {
   const existingBySlot = new Map(
     existing.map(({ key, booking }) => [
@@ -185,7 +188,7 @@ export const desiredLines = (
 
 /** Rebuild desired lines from an attendee's current booking rows. */
 export const desiredLinesFromExisting = (
-  existing: ExistingLine[],
+  existing: ExistingHold[],
 ): DesiredListingLine[] =>
   existing.map(({ key, booking }) => ({
     date: booking.start_at?.slice(0, 10) ?? null,

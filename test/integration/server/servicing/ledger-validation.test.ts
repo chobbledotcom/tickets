@@ -28,7 +28,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: String(listing.id),
       });
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "create");
     }
     expect(await listingCostOf(listing.id)).toBe(0);
   });
@@ -42,7 +42,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: target,
       });
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "create");
     }
     const other = await createTestListing({ maxAttendees: 10, name: "Other" });
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
@@ -50,7 +50,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
       memo: "Bad",
       targetListingId: String(other.id),
     });
-    await expectCostFormError(response, id, before);
+    await expectCostFormError(response, id, before, "create");
     expect(await listingCostOf(listing.id)).toBe(0);
   });
 
@@ -63,7 +63,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         `/admin/servicing/${id}/cost/${costId}`,
         { amount, costRevision: String(costId) },
       );
-      await expectCostFormError(response, id, before);
+      await expectCostFormError(response, id, before, "edit");
     }
     expect(await listingCostOf(listing.id)).toBe(9000);
   });

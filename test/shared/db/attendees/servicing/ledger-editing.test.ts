@@ -98,7 +98,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
 
   it("editing a recorded cost updates the listed amount", async () => {
     const { id, listing } = await createServicingHold();
-    const costId = await recordServiceCost({
+    const { id: costId } = await recordServiceCost({
       amount: 9000,
       listingId: listing.id,
       memo: "Boiler part",
@@ -133,7 +133,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
 
   it("an operator memo matching the old internal adjustment pattern is not misidentified as an adjustment", async () => {
     const { id, listing } = await createServicingHold();
-    const costId = await recordServiceCost({
+    const { id: costId } = await recordServiceCost({
       amount: 9000,
       listingId: listing.id,
       memo: `edit service cost ${id}`,
@@ -161,7 +161,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
   it("editing another service event's other business cost rejects", async () => {
     const first = await createServicingHold({ name: "First Service" });
     const second = await createServicingHold({ name: "Second Service" });
-    const costId = await recordServiceCost({
+    const { id: costId } = await recordServiceCost({
       amount: 2500,
       listingId: null,
       memo: "Van MOT",

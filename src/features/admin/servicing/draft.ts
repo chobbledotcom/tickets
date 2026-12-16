@@ -1,16 +1,12 @@
 // effects: pure
-/**
- * Pure schemas, constants, draft restoration, and summary formatting for admin
- * servicing forms. Keeps stashed drafts isolated per form and preserves
- * explicit zeroes, durations, and cleared dates across validation and
- * stale-save redirects.
- */
 
 import * as v from "valibot";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { quantityFieldName } from "#booking/tree.ts";
 import type { ServicingEvent } from "#db/attendees/servicing.ts";
 import { filter, map } from "#fp";
 import { t } from "#i18n";
+import { bookedRangeLabel } from "#shared/date-labels.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
@@ -24,10 +20,22 @@ export const SERVICING_COSTS_ID = "servicing-costs";
 export const SERVICING_FORM_KIND_FIELD = "servicingFormKind";
 export const SERVICING_REVISION_FIELD = "servicingRevision";
 
-export const ServicingFormKindSchema = v.picklist(["event", "cost"]);
-export type ServicingFormKind = v.InferOutput<typeof ServicingFormKindSchema>;
+const formKind = v.picklist(["event", "cost", "correction"]);
 
-const QUANTITY_PREFIX = "quantity";
+const QUANTITY_PREFIX = quantityFieldName();
+
+/** Preserve malformed ids so a save can refuse the whole edit. */
+export const submittedQuantities = (form: FormParams) =>
+  [...form.entries()].flatMap(([field, value]) =>
+    field.startsWith(QUANTITY_PREFIX)
+      ? [
+          {
+            listingId: parsePositiveInt(field.slice(QUANTITY_PREFIX.length)),
+            value,
+          },
+        ]
+      : [],
+  );
 
 export type ServicingPrefill = {
   quantities: Map<number, number>;
@@ -50,12 +58,10 @@ export type ServicingCostDraft = {
 const optionalField = (form: FormParams, name: string): string | null =>
   form.has(name) ? form.getString(name) : null;
 
-const draftFormKind = (form: FormParams): ServicingFormKind | null => {
-  const parsed = v.safeParse(
-    ServicingFormKindSchema,
-    form.get(SERVICING_FORM_KIND_FIELD),
-  );
+const draftFormKind = (form: FormParams) => {
+  const parsed = v.safeParse(formKind, form.get(SERVICING_FORM_KIND_FIELD));
   if (parsed.success) return parsed.output;
+  if (form.has("costRevision")) return "correction";
   if (form.has("amount")) return "cost";
   return form.has("name") ? "event" : null;
 };
@@ -66,11 +72,9 @@ export const savedEventDraft = (
 ): ServicingEventDraft | null => {
   if (form === null || draftFormKind(form) !== "event") return null;
   const quantities = new Map(
-    [...form.entries()].flatMap(([field, value]): [number, string][] => {
-      if (!field.startsWith(QUANTITY_PREFIX)) return [];
-      const listingId = parsePositiveInt(field.slice(QUANTITY_PREFIX.length));
-      return listingId === null ? [] : [[listingId, value]];
-    }),
+    submittedQuantities(form).flatMap(({ listingId, value }) =>
+      listingId === null ? [] : [[listingId, value] as const],
+    ),
   );
   return {
     dayCount: optionalField(form, DAY_COUNT_FIELD),
@@ -95,22 +99,26 @@ export const savedCostDraft = (
 /** Anchor id for one recorded cost row in `/admin/servicing/:id`. */
 export const servicingCostRowId = (costId: number): string => `cost-${costId}`;
 
+const firstBookingDate = (
+  event: ServicingEvent | null,
+  prefill: ServicingPrefill,
+): string =>
+  event?.bookings.find((booking) => booking.date)?.date ??
+  event?.date ??
+  prefill.startDate;
+
 /** Resolve event detail fields so a rejected draft overrides stored defaults. */
 export const eventFormFieldValues = (
   event: ServicingEvent | null,
   prefill: ServicingPrefill,
   draft: ServicingEventDraft | null,
 ): { dayCount: number | string; name: string; startDate: string } => {
-  const storedDate =
-    event?.bookings.find((booking) => booking.date)?.date ??
-    event?.date ??
-    prefill.startDate;
   const storedDays =
     event?.bookings.find((booking) => booking.durationDays)?.durationDays ?? 1;
   return {
     dayCount: draft?.dayCount ?? storedDays,
     name: draft?.name ?? event?.name ?? "",
-    startDate: draft?.startDate ?? storedDate,
+    startDate: draft?.startDate ?? firstBookingDate(event, prefill),
   };
 };
 
@@ -154,7 +162,14 @@ export const formatCurrentHoldsSummary = (
         booking.quantity,
         "Servicing booking has a quantity",
       );
-      return `${name} (${qty})`;
+      const hold = `${name} (${qty})`;
+      if (!booking.date) return hold;
+      const days = booking.durationDays ?? 1;
+      return t("servicing.saved_range", {
+        days,
+        hold,
+        range: bookedRangeLabel(booking.date, null, days),
+      });
     })
     .join(", ");
 };

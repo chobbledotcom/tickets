@@ -36,10 +36,13 @@ export const recordCost = async (
   fields: Fields,
 ): Promise<Page> => {
   const page = await app.get(`${SERVICING_PATH}/${eventId}`);
-  return followed(
+  const result = await submitFormByButton(
     app,
-    await submitFormByButton(app, page, "Record service event cost", fields),
+    page,
+    "Record service event cost",
+    fields,
   );
+  return result.status === 422 ? result : followed(app, result);
 };
 
 export const costEditAction = (page: Page, eventId: number): string => {

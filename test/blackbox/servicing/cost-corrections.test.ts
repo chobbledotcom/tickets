@@ -50,6 +50,10 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect(stale.html).toContain(
       "The cost is now £40. Review it before you save again.",
     );
+    const newCharge = pageRoot(stale).querySelector(
+      '#servicing-cost-form input[name="amount"]',
+    );
+    expect(newCharge?.getAttribute("value")).toBeNull();
     const restored = await edit(stale, "25");
     expect(restored.html).toContain("£25");
     const oldForm = await edit(page, "40");
@@ -123,7 +127,7 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       memo: `\x00svc_adj:${costId}`,
       targetListingId: "business_cost",
     });
-    expect(rejected.status).toBe(200);
+    expect(rejected.status).toBe(422);
     expect(rejected.html).toContain(
       "service cost note cannot contain NUL characters",
     );
@@ -145,6 +149,47 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect(statement.status).toBe(200);
     expect(statement.html).toContain(`Service event #${customerId}`);
     expect(statement.html).not.toContain("Ada Lovelace");
+  });
+
+  it("reports the saved day and net amount on a retry after a date change, correction and reversal", async () => {
+    const app = await loggedInWithFeatures();
+    const { id, page } = await createServiceEvent(app, {
+      name: "Van",
+      startDate: "2099-07-01",
+    });
+    const submit = async () =>
+      followed(
+        app,
+        await submitFormByButton(app, page, "Record service event cost", {
+          amount: "40",
+        }),
+      );
+    const original = await submit();
+    const path = `${SERVICING_PATH}/${id}`;
+    const action = costEditAction(original, id);
+    const moved = await followed(
+      app,
+      await submitFormByButton(app, original, "Save service event", {
+        startDate: "2099-08-01",
+      }),
+    );
+    const july = formatDateLabel("2099-07-01");
+    const message = `Already recorded against Other business cost for ${july}.`;
+    const retry = await submit();
+    expect(retry.html).toContain(`${message} Current amount: £40.`);
+    const corrected = await followed(
+      app,
+      await app.submitPage(moved, action, { amount: "30" }),
+    );
+    expect((await submit()).html).toContain(`${message} Current amount: £30.`);
+    await followed(app, await app.submitPage(corrected, `${action}/reverse`));
+    expect((await submit()).html).toContain(
+      `${message} This cost was reversed.`,
+    );
+    const statement = await app.get(`${LEDGER_PATH}/business_cost/${id}`);
+    expect(statement.html).toContain("Total service event costs: £0");
+    expect(pageRoot(statement).querySelectorAll("tbody tr")).toHaveLength(3);
+    expect((await app.get(path)).html).toContain('value="2099-08-01"');
   });
 
   it("accepts an idempotent cost retry after unlinking the listing while refusing new costs for it", async () => {
@@ -193,22 +238,35 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect(retried.html).not.toContain(
       "This service event does not hold that listing.",
     );
-    expect(retried.html).toContain("Recorded £40 against Stage for ");
+    expect(retried.html).toContain("Already recorded against Stage for ");
 
-    const freshAttempt = await followed(
+    const freshAttempt = await submitFormByButton(
       app,
-      await submitFormByButton(
-        app,
-        unlinked,
-        "Record service event cost",
-        fields,
-      ),
+      unlinked,
+      "Record service event cost",
+      fields,
     );
+    expect(freshAttempt.status).toBe(422);
     expect(freshAttempt.html).toContain(
       "This service event does not hold that listing.",
     );
 
     const statement = await app.get(`${LEDGER_PATH}/cost/${listing.id}`);
     expect(statement.html).toContain("Total service event costs: £40");
+    await followed(
+      app,
+      await app.submit(`/admin/listing/${listing.id}/delete`, {
+        confirmIdentifier: "Stage",
+      }),
+    );
+    const afterDelete = await submitFormByButton(
+      app,
+      originalPage,
+      "Record service event cost",
+      fields,
+    );
+    expect((await followed(app, afterDelete)).html).toContain(
+      "Already recorded against Deleted listing for ",
+    );
   });
 });

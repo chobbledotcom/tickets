@@ -58,13 +58,18 @@ const CORE_ALIASES = [
 /** Each opt-in field and the SQL marker that proves it was projected. */
 const FIELD_MARKER: Record<AttendeeField, string> = {
   attachment_downloads: "attachment_downloads",
+  end_at: "listingAttendee.end_at AS end_at",
   end_date: "SUBSTR(listingAttendee.end_at, 1, 10) as end_date",
   package_group_id: "package_group_id",
   parent_listing_id: "parent_listing_id",
   price_paid: "AS price_paid",
   refunded: "AS refunded",
   remaining_balance: "AS remaining_balance",
+  service_date: "attendee.service_date AS service_date",
+  start_at: "listingAttendee.start_at AS start_at",
 };
+
+const rawDates = ["start_at", "end_at", "service_date"] as const;
 
 describe("attendeeColumns", () => {
   it("always emits every core column, for either join", () => {
@@ -82,7 +87,7 @@ describe("attendeeColumns", () => {
   });
 
   it("each field is projected only when requested", () => {
-    for (const field of ATTENDEE_FIELDS) {
+    for (const field of [...ATTENDEE_FIELDS, ...rawDates]) {
       const withField = attendeeColumns("inner", [field], "attendee").sql;
       const without = attendeeColumns("inner", [], "attendee").sql;
       assertStringIncludes(withField, FIELD_MARKER[field]);
@@ -90,10 +95,13 @@ describe("attendeeColumns", () => {
     }
   });
 
-  it("the full field set projects all six opt-in fields", () => {
+  it("the full attendee projection includes the standard fields but no raw dates", () => {
     const cols = attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql;
-    for (const marker of Object.values(FIELD_MARKER)) {
-      assertStringIncludes(cols, marker);
+    for (const field of ATTENDEE_FIELDS) {
+      assertStringIncludes(cols, FIELD_MARKER[field]);
+    }
+    for (const field of rawDates) {
+      assert(!cols.includes(FIELD_MARKER[field]));
     }
   });
 

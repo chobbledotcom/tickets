@@ -13,6 +13,7 @@ import {
   parseAttendeeForm,
   toCreateInput,
 } from "#routes/admin/attendee-form-model.ts";
+import { submittedQuantities } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
@@ -27,8 +28,6 @@ export type ServicingListingForForm = Pick<
   "id" | "listingType" | "maxQuantity"
 > &
   Partial<ListingWithCount>;
-
-const QUANTITY_PREFIX = "quantity";
 
 export const buildServicingFieldSchema = (): Field[] => [
   {
@@ -56,15 +55,13 @@ export const buildServicingFieldSchema = (): Field[] => [
 /** Only the service form can supply lines. Attendee controls such as
  * noqty must not override a requested hold. */
 const servicingFields = (form: FormParams): FormParams => {
-  const lines = [...form.entries()].flatMap<[string, string]>(
-    ([field, value], index) => {
-      if (!field.startsWith(QUANTITY_PREFIX)) return [];
-      const id = field.slice(QUANTITY_PREFIX.length);
-      if (parsePositiveInt(id) === null) {
+  const lines = submittedQuantities(form).flatMap<[string, string]>(
+    ({ listingId, value }, index) => {
+      if (listingId === null) {
         throw new Error(t("servicing.error.listing_gone"));
       }
       return [
-        [`${LINE_LISTING_PREFIX}${index}`, id],
+        [`${LINE_LISTING_PREFIX}${index}`, String(listingId)],
         [`${QTY_PREFIX}${index}`, value],
       ];
     },

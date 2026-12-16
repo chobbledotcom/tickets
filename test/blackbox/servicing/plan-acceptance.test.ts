@@ -73,16 +73,15 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       const newPage = await app.get(SERVICING_NEW_PATH);
       expect(newPage.html).toContain("(Daily — needs a start date)");
 
-      const rejected = await followed(
-        app,
-        await app.submitPage(newPage, SERVICING_NEW_PATH, {
-          dayCount: "3",
-          name: "Deep clean",
-          [`quantity${studio.id}`]: "2",
-          [`quantity${hall.id}`]: "0",
-          startDate: "",
-        }),
-      );
+      const rejected = await app.submitPage(newPage, SERVICING_NEW_PATH, {
+        dayCount: "3",
+        name: "Deep clean",
+        [`quantity${studio.id}`]: "2",
+        [`quantity${hall.id}`]: "0",
+        startDate: "",
+      });
+      expect(rejected.status).toBe(422);
+      expect(rejected.location).toBeNull();
       expect(rejected.html).toContain(
         "Choose a start date for daily listings.",
       );
@@ -103,10 +102,8 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
 
       // Check remaining capacity on the 3 held days (2 spots left) vs day 4 (4 spots left).
       for (const day of ["2099-07-10", "2099-07-11", "2099-07-12"]) {
-        const refused = await followed(
-          app,
-          await tryHoldOnDay(app, studio.id, day, 3),
-        );
+        const refused = await tryHoldOnDay(app, studio.id, day, 3);
+        expect(refused.status).toBe(422);
         expect(refused.html).toContain(
           "Not enough spots available for: Studio",
         );
@@ -125,15 +122,13 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       const { app, api } = await openShop();
       const studio = await createDaily(api, "Long Studio", 3);
 
-      const overLimit = await followed(
-        app,
-        await app.submit(SERVICING_NEW_PATH, {
-          dayCount: "91",
-          name: "Quarter refit",
-          [`quantity${studio.id}`]: "2",
-          startDate: "2099-01-01",
-        }),
-      );
+      const overLimit = await app.submit(SERVICING_NEW_PATH, {
+        dayCount: "91",
+        name: "Quarter refit",
+        [`quantity${studio.id}`]: "2",
+        startDate: "2099-01-01",
+      });
+      expect(overLimit.status).toBe(422);
       expect(overLimit.html).toContain("Days must be 90 or fewer");
       expect(inputValue(overLimit, "name")).toBe("Quarter refit");
       expect(inputValue(overLimit, "dayCount")).toBe("91");
@@ -146,10 +141,8 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       const start = parseDateStringOrThrow("2099-01-01", "start");
       const day90 = addDays(start, 89);
       const day91 = addDays(start, 90);
-      const overDay90 = await followed(
-        app,
-        await tryHoldOnDay(app, studio.id, day90, 2),
-      );
+      const overDay90 = await tryHoldOnDay(app, studio.id, day90, 2);
+      expect(overDay90.status).toBe(422);
       expect(overDay90.html).toContain(
         "Not enough spots available for: Long Studio",
       );
@@ -164,14 +157,13 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
 
       // A failed Money out submission keeps its own draft and never alters event inputs.
       const eventPage = await app.get(`${SERVICING_PATH}/${eventId}`);
-      const costError = await followed(
+      const costError = await submitFormByButton(
         app,
-        await submitFormByButton(app, eventPage, "Record service event cost", {
-          amount: "50.00",
-          memo: "Paint",
-          targetListingId: "",
-        }),
+        eventPage,
+        "Record service event cost",
+        { amount: "50.00", memo: "Paint", targetListingId: "" },
       );
+      expect(costError.status).toBe(422);
       expect(costError.html).toContain(
         "Choose a listing or Other business cost.",
       );
@@ -204,12 +196,10 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       );
       expect(savedB.html).toContain("Updated Inspection.");
 
-      const staleA = await followed(
-        app,
-        await submitFormByButton(app, tabA, "Save service event", {
-          name: "Renamed inspection",
-        }),
-      );
+      const staleA = await submitFormByButton(app, tabA, "Save service event", {
+        name: "Renamed inspection",
+      });
+      expect(staleA.status).toBe(409);
       expectIncludesAll(staleA.html, [
         "This service event changed while you were editing it.",
         "Studio (2)",
@@ -296,6 +286,17 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
         ).html;
         expect(july).not.toContain("−£60");
 
+        const copySent = await app.submitPage(
+          withHold,
+          `${SERVICING_PATH}/${id}/duplicate`,
+        );
+        const copyId = idFromRedirect(copySent, SERVICING_PATH);
+        const copy = await app.get(`${SERVICING_PATH}/${copyId}`);
+        expect(inputValue(copy, "startDate")).toBe("2099-08-01");
+        expect(inputValue(copy, `quantity${hall.id}`)).toBe("1");
+        const full = await tryHoldOnDay(app, hall.id, "2099-07-01", 4);
+        expect(full.html).toContain("Not enough spots available for: Hall");
+
         // Releasing the hold keeps the job date without moving the recorded cost.
         const released = await followed(
           app,
@@ -307,15 +308,10 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
         );
         expect(inputValue(released, "startDate")).toBe("2099-08-01");
 
-        // Duplicating a dated standard-hold event keeps the job date without imposing a booking date.
-        const copySent = await app.submitPage(
-          withHold,
-          `${SERVICING_PATH}/${id}/duplicate`,
+        idFromRedirect(
+          await tryHoldOnDay(app, hall.id, "2099-07-01", 4),
+          SERVICING_PATH,
         );
-        const copyId = idFromRedirect(copySent, SERVICING_PATH);
-        expect(
-          inputValue(await app.get(`${SERVICING_PATH}/${copyId}`), "startDate"),
-        ).toBe("2099-08-01");
       }));
   });
 
@@ -362,13 +358,13 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       expect(editPage.html).toContain("Old Barn (inactive)");
 
       // Leaving Charge to untouched cannot charge the first listing.
-      const untouched = await followed(
+      const untouched = await submitFormByButton(
         app,
-        await submitFormByButton(app, editPage, "Record service event cost", {
-          amount: "50.00",
-          memo: "Accidental insurance",
-        }),
+        editPage,
+        "Record service event cost",
+        { amount: "50.00", memo: "Accidental insurance" },
       );
+      expect(untouched.status).toBe(422);
       expect(untouched.html).toContain(
         "Choose a listing or Other business cost.",
       );
@@ -402,7 +398,7 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
           row.querySelector('input[name="amount"]'),
           "Missing first cost amount input",
         ).getAttribute("aria-label"),
-      ).toBe("Amount for Old Barn (Barn lock)");
+      ).toBe(`Amount for Old Barn (Barn lock), cost ${wrongCostId}`);
 
       // Find the Main Stage cost row specifically and reverse it.
       const stageRow = requireValue(
@@ -422,7 +418,7 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
           stageRow.querySelector('input[name="amount"]'),
           "Missing stage cost amount input",
         ).getAttribute("aria-label"),
-      ).toBe("Amount for Main Stage (Venue insurance)");
+      ).toBe(`Amount for Main Stage (Venue insurance), cost ${stageCostId}`);
 
       const reverseAction = `${path}/cost/${stageCostId}/reverse`;
       const reversedRedirect = await app.submitPage(wrongCharge, reverseAction);

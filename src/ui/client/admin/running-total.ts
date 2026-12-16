@@ -10,6 +10,8 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
+import { onFormEdit } from "#src/ui/client/dom.ts";
+
 const PII_FIELDS = ["name", "email", "phone", "address", "specialInstructions"];
 
 const RECALC_DELAY_MS = 250;
@@ -78,7 +80,6 @@ export const initRunningTotal = (): void => {
     timer = setTimeout(render, RECALC_DELAY_MS);
   };
 
-  form.addEventListener("input", schedule);
-  form.addEventListener("change", schedule);
+  onFormEdit(form, schedule);
   void render();
 };

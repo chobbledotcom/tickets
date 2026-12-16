@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormErrorPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -43,12 +44,7 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
         [`quantity${listing.id}`]: "1",
         name: "Boiler service",
       });
-      expectRedirectWithFlash(
-        "/admin/servicing/new",
-        expect.stringContaining("feature enable failed"),
-        false,
-      )(response);
-      response.body?.cancel();
+      await expectFormErrorPage(response, "feature enable failed", 422);
     });
     expect(await servicingRowsForListing(listing.id)).toEqual([]);
   });
@@ -64,12 +60,7 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
         name: "After",
         servicingRevision: servicingStateRevision(event),
       });
-      expectRedirectWithFlash(
-        `/admin/servicing/${id}`,
-        expect.stringContaining("feature enable failed"),
-        false,
-      )(response);
-      response.body?.cancel();
+      await expectFormErrorPage(response, "feature enable failed", 422);
     });
     const unchanged = await getServicingEvent(id);
     expect(unchanged?.name).toBe("Before");

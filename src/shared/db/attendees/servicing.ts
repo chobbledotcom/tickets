@@ -2,18 +2,17 @@ import { logActivity } from "#db/activity-log.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
-  type ExistingLine,
-  loadExistingLines,
+  existingLineFor,
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
 import {
   type CostEditResult,
   postServiceCostAdjustment,
   postServiceCostRecord,
+  type ServiceCostReceipt,
   serviceCostTransfer,
 } from "#db/attendees/service-cost-store.ts";
 import {
@@ -22,6 +21,7 @@ import {
   buildDuplicateServicingInput,
   desiredLines,
   desiredLinesFromExisting,
+  type ExistingHold,
   formatServicingCapacityError,
   holdsSignatureFromRows,
   normalizedCreateInput,
@@ -32,7 +32,6 @@ import {
   servicingRevisionGuardSql,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
-import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
@@ -44,11 +43,10 @@ import {
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import type { Attendee } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
@@ -86,8 +84,6 @@ export type ServicingEventSummary = {
   name: string;
   totalQuantity: number;
 };
-
-type ServicingRow = Attendee & { kind: string };
 
 const joinedListingNames = async (ids: number[]): Promise<string> => {
   const names = await listingNamesByIds(ids);
@@ -134,39 +130,44 @@ const firstRowDate = <Row extends { date: string | null }>(
   rows: readonly Row[],
 ): string | null => rows.find((row) => row.date !== null)?.date ?? null;
 
-const rowsToServicingEvent = async (
-  rows: [ServicingRow, ...ServicingRow[]],
-): Promise<ServicingEvent> => {
-  const [first] = rows;
+/** The form revision and the write guard must use the same rows.
+ * A concurrent delete can leave no event. */
+const servicingSnapshotOrNull = async (id: number) => {
+  const rows = await getAttendees({
+    fields: [
+      "start_at",
+      "end_at",
+      "service_date",
+      "package_group_id",
+      "parent_listing_id",
+    ],
+    join: "left",
+    order: "start_then_listing",
+    where: { attendeeIds: [id], kind: "servicing" },
+  });
+  const first = rows[0];
+  if (!first) return null;
   const attendee = await decryptAttendeeFields(first, await requestKey());
-  return {
-    bookings: linkedRows(rows).map((row) =>
-      bookingFromRow({
-        end_at: row.end_date ? `${row.end_date}T00:00:00.000Z` : null,
-        listing_id: row.listing_id,
-        quantity: row.quantity,
-        // Standard rows carry no booking range. row.date falls back to
-        // attendees.service_date and must not impose a date on standard holds.
-        start_at: row.end_date && row.date ? `${row.date}T00:00:00Z` : null,
-      }),
-    ),
+  const holds = linkedRows(rows);
+  const event: ServicingEvent = {
+    bookings: holds.map(bookingFromRow),
     date: firstRowDate(rows),
     id: attendee.id,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
   };
+  return {
+    event,
+    holds,
+    piiBlob: first.pii_blob,
+    serviceDate: first.service_date,
+  };
 };
 
 export const getServicingEvent = async (
   id: number,
-): Promise<ServicingEvent | null> => {
-  const [first, ...rest] = await loadAttendeeRows({
-    join: "left",
-    order: "start_then_listing",
-    where: { attendeeIds: [id], kind: "servicing" },
-  });
-  return first ? rowsToServicingEvent([first, ...rest]) : null;
-};
+): Promise<ServicingEvent | null> =>
+  (await servicingSnapshotOrNull(id))?.event ?? null;
 
 const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
   requireValue(await getServicingEvent(id), "servicing event not found");
@@ -274,14 +275,6 @@ const servicingEditOptions = (
   },
 });
 
-const readServicingGuardRow = async (id: number) =>
-  requireValue(
-    await queryOne<{ pii_blob: string; service_date: string | null }>(
-      sql`SELECT pii_blob, service_date FROM attendees WHERE id = ${id}`,
-    ),
-    "servicing event not found",
-  );
-
 const applyGuardedServicingEdit = async (
   id: number,
   expectedRevision: string,
@@ -301,7 +294,7 @@ const applyGuardedServicingEdit = async (
 const restoreServicingState = async (
   id: number,
   before: ServicingEvent,
-  existingBefore: ExistingLine[],
+  existingBefore: ExistingHold[],
   answersBefore: AttendeeAnswerSet,
 ): Promise<void> => {
   await attendeesApi.applyAttendeeAtomicEdit(
@@ -327,34 +320,35 @@ export const updateServicingEvent = async (
   expectedRevision?: string,
 ): Promise<ServicingEvent> => {
   const name = assertServicingInput(input);
-  const current = await requireServicingEvent(id);
+  const {
+    event: current,
+    holds,
+    piiBlob,
+    serviceDate,
+  } = requireValue(
+    await servicingSnapshotOrNull(id),
+    "servicing event not found",
+  );
   if (
     expectedRevision !== undefined &&
     expectedRevision !== servicingStateRevision(current)
   ) {
     throw new StaleServicingEditError(current);
   }
-  const [existingBefore, answersBeforeBatch, rawRow] = await Promise.all([
-    loadExistingLines(id),
-    getAttendeeAnswersBatch([id], {
-      privateKey: await requestKey(),
-      texts: true,
-    }),
-    expectedRevision === undefined
-      ? Promise.resolve(null)
-      : readServicingGuardRow(id),
-  ]);
+  const existingBefore = holds.map(existingLineFor);
+  const answersBeforeBatch = await getAttendeeAnswersBatch([id], {
+    privateKey: await requestKey(),
+    texts: true,
+  });
   const answersBefore = snapshotAnswerSet(id, answersBeforeBatch);
   const guard =
-    rawRow === null
+    expectedRevision === undefined
       ? []
       : [
           servicingRevisionGuardSql(id, {
-            holdsSignature: holdsSignatureFromRows(
-              existingBefore.map((entry) => entry.booking),
-            ),
-            piiBlob: rawRow.pii_blob,
-            serviceDate: rawRow.service_date,
+            holdsSignature: holdsSignatureFromRows(holds),
+            piiBlob,
+            serviceDate,
           }),
         ];
   const runEdit = () =>
@@ -407,7 +401,7 @@ export type RecordServiceCostInput = {
 
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
-): Promise<number> => {
+): Promise<ServiceCostReceipt> => {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
     throw new ServiceCostInputError(
       "service cost amount must be a positive integer",
