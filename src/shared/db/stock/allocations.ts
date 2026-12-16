@@ -2,6 +2,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { equalIf, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -16,15 +17,15 @@ import {
   readAllocationLiveStateOn,
 } from "#db/stock/allocation-guards.ts";
 import {
-  commitStockItemMovementsOn,
-  firstRowOn,
+  movementStatementsFor,
+  plaintextStockItemEntries,
   unitStatusWrite,
   writtenBatchOn,
   writtenRowOn,
 } from "#db/stock/tx-writes.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type AllocateStockError,
@@ -94,17 +95,12 @@ const replayAccessoriesOn = async (tx: TxScope, root: StockAllocation) => {
   return resultRows(await tx.execute(rows));
 };
 
-const checkIdempotentReplayOn = async (
+const resolveIdempotentReplayOn = async (
   tx: TxScope,
   input: AllocateStockInput,
-  keys: ReturnType<typeof allocationKeys>,
-): Promise<Result<AllocateStockSuccess, AllocateStockError> | null> => {
-  if (keys === null) return null;
-  const prior = await firstRowOn(
-    tx,
-    from(allocTable).where({ idempotencyKey: keys.both }).everyColumn(),
-  );
-  if (prior === undefined) return null;
+  keys: NonNullable<ReturnType<typeof allocationKeys>>,
+  prior: StockAllocation,
+): Promise<Result<AllocateStockSuccess, AllocateStockError>> => {
   if (
     prior.idempotencyKey !== keys.root ||
     !allocationReplayMatches(prior, input)
@@ -120,22 +116,11 @@ const checkIdempotentReplayOn = async (
   });
 };
 
-const loadTargetBookingOn = async (tx: TxScope, input: AllocateStockInput) => {
-  const booking = await firstRowOn(
-    tx,
-    customerBookingRows()
-      .where({ id: input.listingAttendeeId })
-      .where((line) => equalIf(line.attendeeId, input.attendeeId))
-      .select(customerBookingFields),
-  );
-  if (booking === undefined) {
-    return errorResult<AllocateStockError>({ code: "booking_missing" });
-  }
-  if (booking.quantity <= 0) {
-    return errorResult<AllocateStockError>({ code: "booking_no_quantity" });
-  }
-  return okResult(booking);
-};
+const targetBookingQuery = (input: AllocateStockInput) =>
+  customerBookingRows()
+    .where({ id: input.listingAttendeeId })
+    .where((line) => equalIf(line.attendeeId, input.attendeeId))
+    .select(customerBookingFields);
 
 const accessoryBlocker = (
   item: LiveAllocationItem,
@@ -198,10 +183,18 @@ const validatePlannedAllocationsOn = async (
   >
 > => {
   const itemIds = planned.map((entry) => entry.itemId);
+  const bounds =
+    input.status === "reserved" && targetWindow !== null
+      ? {
+          maxEndExclusive: targetWindow.endDay,
+          minStart: targetWindow.startDay,
+        }
+      : undefined;
   const { activeByItem, itemsById } = await readAllocationLiveStateOn(
     tx,
     itemIds,
     timezone,
+    bounds,
   );
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
@@ -230,18 +223,80 @@ const validatePlannedAllocationsOn = async (
   return okResult({ itemsById, rootItem });
 };
 
-const allocationPlanOn = async (tx: TxScope, input: AllocateStockInput) => {
-  const kitLinks = input.includeKit
-    ? resultRows(await tx.execute(kitDescendantLinksQuery(input.stockItemId)))
-    : [];
-  return readKitQuantity(() =>
-    planAllocationItems({
-      includeKit: input.includeKit === true,
-      kitLinks,
-      quantity: input.quantity,
-      rootItemId: input.stockItemId,
-    }),
+const insertPlannedAllocationsOn = async (
+  tx: TxScope,
+  planned: readonly PlannedAllocationItem[],
+  input: AllocateStockInput,
+  keys: ReturnType<typeof allocationKeys>,
+  now: string,
+): Promise<{
+  readonly accessoryAllocations: readonly StockAllocation[];
+  readonly savedRoot: StockAllocation;
+}> => {
+  const [rootEntry, ...accessories] = firstOf(
+    planned,
+    "The allocation plan has no root",
   );
+  const insertEntriesOn = (
+    entries: readonly PlannedAllocationItem[],
+    keyOf: (entry: PlannedAllocationItem, index: number) => string | null,
+  ) =>
+    Promise.all(
+      entries.map(async (entry, index) => ({
+        id: entry.itemId,
+        statement: await allocationInsertStatement(
+          entry,
+          input,
+          now,
+          keyOf(entry, index),
+        ),
+      })),
+    ).then((batch) => writtenBatchOn(tx, batch));
+  if (keys !== null && accessories.length > 0) {
+    const savedRoot = await writtenRowOn(
+      tx,
+      await allocationInsertStatement(rootEntry, input, now, keys.root),
+      rootEntry.itemId,
+    );
+    const accessoryAllocations = await insertEntriesOn(accessories, (entry) =>
+      accessoryKey(savedRoot.id, entry.itemId),
+    );
+    return { accessoryAllocations, savedRoot };
+  }
+  const [savedRoot, ...accessoryAllocations] = firstOf(
+    await insertEntriesOn(planned, (_entry, index) =>
+      index === 0 ? (keys?.root ?? null) : null,
+    ),
+    "Stock allocation insert batch missing root",
+  );
+  return { accessoryAllocations, savedRoot };
+};
+
+const readInitialAllocationStateOn = async (
+  tx: TxScope,
+  input: AllocateStockInput,
+  keys: ReturnType<typeof allocationKeys>,
+) => {
+  const priorQuery = from(allocTable)
+    .where({ idempotencyKey: keys?.both ?? [] })
+    .everyColumn();
+  if (input.includeKit) {
+    const [bookings, priors, kitLinks] = await readBatchOn(tx, [
+      targetBookingQuery(input),
+      priorQuery,
+      kitDescendantLinksQuery(input.stockItemId),
+    ]);
+    return { bookings, kitLinks, priors };
+  }
+  const [bookings, priors] = await readBatchOn(tx, [
+    targetBookingQuery(input),
+    priorQuery,
+  ]);
+  return {
+    bookings,
+    kitLinks: [] as DecodedRowOf<"stock_item_accessories">[],
+    priors,
+  };
 };
 
 export const allocateStockToBooking = (
@@ -249,16 +304,32 @@ export const allocateStockToBooking = (
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
   withTransaction(async (tx) => {
     const keys = allocationKeys(input);
-    const replay = await checkIdempotentReplayOn(tx, input, keys);
-    if (replay !== null) return replay;
-
-    const bookingResult = await loadTargetBookingOn(tx, input);
-    if (!bookingResult.ok) return bookingResult;
-    const booking = bookingResult.value;
+    const { bookings, kitLinks, priors } = await readInitialAllocationStateOn(
+      tx,
+      input,
+      keys,
+    );
+    if (keys !== null && priors[0] !== undefined) {
+      return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
+    }
+    const booking = bookings[0];
+    if (booking === undefined) {
+      return errorResult({ code: "booking_missing" });
+    }
+    if (booking.quantity <= 0) {
+      return errorResult({ code: "booking_no_quantity" });
+    }
 
     const timezone = settingsRead.timezone;
     const targetWindow = bookingWindowOf(booking, timezone);
-    const planned = await allocationPlanOn(tx, input);
+    const planned = readKitQuantity(() =>
+      planAllocationItems({
+        includeKit: input.includeKit === true,
+        kitLinks,
+        quantity: input.quantity,
+        rootItemId: input.stockItemId,
+      }),
+    );
     if (planned instanceof KitQuantityOverflow) {
       return errorResult({
         code: "kit_quantity_overflow",
@@ -276,38 +347,18 @@ export const allocateStockToBooking = (
     const { itemsById, rootItem } = validated.value;
 
     const now = nowIso();
-    const [root, ...accessories] = planned;
-    const rootEntry = requireValue(root, "The allocation plan has no root");
-    const savedRoot = await writtenRowOn(
-      tx,
-      await allocationInsertStatement(
-        rootEntry,
-        input,
-        now,
-        keys?.root ?? null,
-      ),
-      rootEntry.itemId,
-    );
-    const accessoryAllocations = await writtenBatchOn(
-      tx,
-      await Promise.all(
-        accessories.map(async (entry) => ({
-          id: entry.itemId,
-          statement: await allocationInsertStatement(
-            entry,
-            input,
-            now,
-            keys === null ? null : accessoryKey(savedRoot.id, entry.itemId),
-          ),
-        })),
-      ),
-    );
+    const { accessoryAllocations, savedRoot } =
+      await insertPlannedAllocationsOn(tx, planned, input, keys, now);
     const unitWrites = mapNotNullish((entry: PlannedAllocationItem) => {
       const item = requiredMapValue(itemsById, entry.itemId);
       const nextStatus = nextStatusAfterCreate(item, input.status);
       return nextStatus === null ? null : unitStatusWrite(item, nextStatus);
     })(planned);
-    await commitStockItemMovementsOn(tx, unitWrites, now);
+    await writtenBatchOn(
+      tx,
+      plaintextStockItemEntries(unitWrites),
+      movementStatementsFor(unitWrites, now),
+    );
     await logActivity(
       `${STOCK_ALLOCATION_ACTIVITY_NAME} '${rootItem.sku}' (${input.status}, qty ${input.quantity}) on '${booking.listingName}'`,
       booking.listingId,

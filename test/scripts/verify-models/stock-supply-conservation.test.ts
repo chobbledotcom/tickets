@@ -1,9 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  BULK_UNIT_WEIGHT_G,
-  SUPPLY_FACTS,
-} from "#scripts/verify-models/stock-supply-conservation.ts";
 import { records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
 
@@ -15,14 +11,13 @@ describe("stock supply conservation checker data", () => {
   it("writes the module header, unit weight constant, and all eight scenario facts", async () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");
-    expect(rendered).toContain(`BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`);
+    expect(rendered).toContain("BULK_UNIT_WEIGHT_G == 100");
     expect(rendered).toContain("SupplyFactsCount == 8");
     const parsed = records(rendered, "SupplyFacts") as Fact[];
     expect(parsed).toHaveLength(8);
-    expect(SUPPLY_FACTS).toHaveLength(8);
 
     // Scenario 1: shared pool + direct demand conserves physical capacity (1 + 1 = 2).
-    expect(SUPPLY_FACTS[0]).toMatchObject({
+    expect(parsed[0]).toMatchObject({
       engineCanAssign: true,
       itemSupply: 1,
       physicalUsable: 2,
@@ -31,7 +26,7 @@ describe("stock supply conservation checker data", () => {
       shortage: 0,
     });
     // Scenario 3: saturated pool matches engine refusal.
-    expect(SUPPLY_FACTS[2]).toMatchObject({
+    expect(parsed[2]).toMatchObject({
       engineCanAssign: false,
       shortage: 1,
       targetAllocated: 1,
@@ -39,14 +34,14 @@ describe("stock supply conservation checker data", () => {
       targetSupply: 1,
     });
     // Scenario 5: bulk shelf capacity subtracts checked-out units only.
-    expect(SUPPLY_FACTS[4]).toMatchObject({
+    expect(parsed[4]).toMatchObject({
       bulkCheckedOutQty: 2,
       bulkStoredQty: 5,
       onHandQty: 3,
       onHandWeightG: 300,
     });
     // Scenario 6: undated active allocation alert stays visible.
-    expect(SUPPLY_FACTS[5]).toMatchObject({
+    expect(parsed[5]).toMatchObject({
       alertCount: 1,
       dayAlertCount: 0,
       undatedAlertCount: 1,
@@ -54,7 +49,7 @@ describe("stock supply conservation checker data", () => {
     });
     // Scenario 7: refunded booking has zero tab requirements and zero unassigned
     // demand, while still holding its allocated item on the forecast with alert.
-    expect(SUPPLY_FACTS[6]).toMatchObject({
+    expect(parsed[6]).toMatchObject({
       alertCount: 1,
       dayAlertCount: 1,
       forecastAllocated: 1,
@@ -66,7 +61,7 @@ describe("stock supply conservation checker data", () => {
       tabUnassigned: 0,
     });
     // Scenario 8: kit accessory demand matches across forecast and Attendee Stock tab.
-    expect(SUPPLY_FACTS[7]).toMatchObject({
+    expect(parsed[7]).toMatchObject({
       engineCanAssign: false,
       forecastAllocated: 3,
       forecastNeeded: 3,

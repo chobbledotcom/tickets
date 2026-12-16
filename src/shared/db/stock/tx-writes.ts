@@ -1,5 +1,6 @@
 /** Shared transactional read/write and movement-recording primitives for stock tables. */
 
+import type { ResultSet } from "@libsql/client";
 import { resultRows, type TxScope } from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import {
@@ -11,7 +12,7 @@ import {
 import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
+import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { type SavedMovement, statusChangeOf } from "#shared/stock/items.ts";
@@ -51,30 +52,48 @@ export const writtenRowOn = async <Row>(
 };
 
 /** One guarded returning statement paired with its row id for batch checks. */
-type BatchReturningWrite<Row> = {
+export type BatchReturningWrite<Row> = {
   readonly id: number;
   readonly statement: RowsStatement<Row>;
 };
 
-/** Run guarded returning writes in one round-trip, checking every row landed. */
+const requireBatchRow = <Row>(
+  results: readonly ResultSet[],
+  entry: BatchReturningWrite<Row>,
+  index: number,
+): Row => {
+  const [row] = firstOf(
+    resultRows<Row>(
+      requireValue(
+        results[index],
+        `Stock batch missing result for ${entry.id}`,
+      ),
+    ),
+    `Stock row ${entry.id} left its transaction`,
+  );
+  return row;
+};
+
+/** Run guarded returning writes (plus optional extra guarded checks and
+ *  trailing non-returning statements) in one round-trip, checking every
+ *  guarded row landed. */
 export const writtenBatchOn = async <Row>(
   tx: TxScope,
   entries: readonly BatchReturningWrite<Row>[],
+  trailing: readonly SqlStatement[] = [],
+  extraGuards: readonly BatchReturningWrite<unknown>[] = [],
 ): Promise<Row[]> => {
-  if (entries.length === 0) return [];
-  const results = await tx.batch(entries.map((entry) => entry.statement));
-  return entries.map((entry, index) => {
-    const [row] = firstOf(
-      resultRows<Row>(
-        requireValue(
-          results[index],
-          `Stock batch missing result for ${entry.id}`,
-        ),
-      ),
-      `Stock row ${entry.id} left its transaction`,
-    );
-    return row;
+  const statements = [
+    ...entries.map((entry) => entry.statement),
+    ...extraGuards.map((entry) => entry.statement),
+    ...trailing,
+  ];
+  if (statements.length === 0) return [];
+  const results = await tx.batch(statements);
+  extraGuards.forEach((entry, index) => {
+    requireBatchRow(results, entry, entries.length + index);
   });
+  return entries.map((entry, index) => requireBatchRow(results, entry, index));
 };
 
 /** Build one history insert statement for a stock item write. */
@@ -101,12 +120,25 @@ export const recordMovement = (
   movement: SavedMovement,
 ): Promise<unknown> => tx.execute(movementInsertStatement(item, movement));
 
+/** History movement paired with the item's known post-write status so the
+ *  insert can run inside the same batch as the item update. */
+type PlannedMovement = SavedMovement & { readonly toStatus: StockItemStatus };
+
 /** One guarded `stock_items` update plus optional `stock_movements` record. */
 export type GuardedStockItemWrite = {
   readonly changes: RecordChanges<"stock_items">;
   readonly guard: (live: Node<"stock_items">) => Condition;
   readonly id: number;
-  readonly movement?: SavedMovement;
+  readonly movement?: PlannedMovement;
+};
+
+/** Narrow guarded `stock_items` update touching only plaintext columns, so it
+ *  can return just `id` without decrypting encrypted item fields. */
+export type PlaintextStockItemWrite = Omit<GuardedStockItemWrite, "changes"> & {
+  readonly changes: Pick<
+    RecordChanges<"stock_items">,
+    "locationId" | "quantity" | "revision" | "status"
+  >;
 };
 
 /** Build a guarded status-change write and matching history row for one unit item. */
@@ -117,57 +149,57 @@ export const unitStatusWrite = (
     readonly status: StockItemStatus;
   },
   nextStatus: StockItemStatus,
-): GuardedStockItemWrite => ({
+): PlaintextStockItemWrite => ({
   changes: { revision: item.revision + 1, status: nextStatus },
   guard: sameRevisionAndStatus(item),
   id: item.id,
-  movement: statusChangeOf({ status: item.status }),
+  movement: {
+    ...statusChangeOf({ status: item.status }),
+    toStatus: nextStatus,
+  },
 });
 
-/** Apply guarded stock-item updates in one batch and build history inserts. */
-export const planStockItemMovementsBatchOn = async (
-  tx: TxScope,
-  writes: readonly GuardedStockItemWrite[],
+/** Build `stock_movements` insert statements for all writes that carry one. */
+export const movementStatementsFor = (
+  writes: readonly Pick<GuardedStockItemWrite, "id" | "movement">[],
   now: string,
-): Promise<{
-  readonly movements: readonly SqlStatement[];
-  readonly rows: readonly DecodedRowOf<"stock_items">[];
-}> => {
-  const itemRecords = recordsOf(tables.stock_items);
-  const rows = await writtenBatchOn(
-    tx,
-    await Promise.all(
-      writes.map(async ({ changes, guard, id }) => ({
-        id,
-        statement: await itemRecords.updateStatement(id, changes, guard),
-      })),
-    ),
-  );
-  const movements = writes.flatMap(({ id, movement }, index) =>
+): SqlStatement[] =>
+  writes.flatMap(({ id, movement }) =>
     movement === undefined
       ? []
       : [
           movementInsertStatement(
-            requireValue(rows[index], `Missing updated stock item ${id}`),
+            { id, status: movement.toStatus },
             movement,
             now,
           ),
         ],
   );
-  return { movements, rows };
-};
 
-/** Apply guarded stock-item updates and commit their history inserts. */
+/** Build guarded plaintext `stock_items` updates returning only `id`. */
+export const plaintextStockItemEntries = (
+  writes: readonly PlaintextStockItemWrite[],
+): BatchReturningWrite<{ readonly id: number }>[] =>
+  writes.map(({ changes, guard, id }) => ({
+    id,
+    statement: update(tables.stock_items, changes)
+      .where((live) => and(equal(live.id, id), guard(live)))
+      .returning("id"),
+  }));
+
+/** Apply guarded stock-item updates and their history inserts in one batch,
+ *  returning the full updated rows. */
 export const commitStockItemMovementsOn = async (
   tx: TxScope,
   writes: readonly GuardedStockItemWrite[],
   now = nowIso(),
 ): Promise<readonly DecodedRowOf<"stock_items">[]> => {
-  const { movements, rows } = await planStockItemMovementsBatchOn(
-    tx,
-    writes,
-    now,
+  const itemRecords = recordsOf(tables.stock_items);
+  const entries = await Promise.all(
+    writes.map(async ({ changes, guard, id }) => ({
+      id,
+      statement: await itemRecords.updateStatement(id, changes, guard),
+    })),
   );
-  if (movements.length > 0) await tx.batch(movements);
-  return rows;
+  return writtenBatchOn(tx, entries, movementStatementsFor(writes, now));
 };

@@ -2,12 +2,11 @@
 /** Wire schemas and typed snake_case serializers for stock calculators,
  *  location capacity meters, kit rollups, and warehouse settings. */
 
-import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import {
   type CamelCasedDeep,
   camelCaseKeys,
-  snakeCaseKeys,
+  columnName,
   type WireInput,
 } from "#shared/column-names.ts";
 import type {
@@ -414,7 +413,13 @@ const toWireValue = (value: unknown): unknown =>
     ? value
     : Array.isArray(value)
       ? value.map(toWireValue)
-      : mapValues(snakeCaseKeys(value), toWireValue);
+      : Object.fromEntries(
+          Object.entries(value).map(([key, entry]) => [
+            columnName(key),
+            // recursion-ignore: bounded by fixed wire schema depth
+            toWireValue(entry),
+          ]),
+        );
 
 /** A serializer of one wire shape. It takes the value under the names of
  *  the code or of the wire, and answers it under the names of the wire. */

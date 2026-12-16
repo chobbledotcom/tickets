@@ -226,10 +226,11 @@ const LINK_KINDS = {
   pools: listingKind(POOLS, "Pool link"),
 } as const;
 
-/** Read each source once. Keep existing links and skip retired items. */
+/** Read each existing source once. Keep existing links and skip retired items. */
 const ensureStockLinks = async <Link>(
   transport: AdminApiTransport,
   sourceIds: ReadonlyMap<string, number>,
+  createdIds: ReadonlySet<number>,
   kind: keyof typeof LINK_KINDS,
   grouped: ReadonlyMap<string, readonly Link[]>,
   targetIdByKey: ReadonlyMap<string, number>,
@@ -242,9 +243,11 @@ const ensureStockLinks = async <Link>(
     [...grouped.entries()],
     async ([source, links]) => {
       const itemId = requiredMapValue(sourceIds, source);
-      const existingIds = new Set(
-        readIds(await adminApiCustomRoute(transport, entry, route, itemId)),
-      );
+      const existingIds = createdIds.has(itemId)
+        ? new Set<number>()
+        : new Set(
+            readIds(await adminApiCustomRoute(transport, entry, route, itemId)),
+          );
       return mapInOrder(links, async (link) => {
         const targetKey = targetKeyOf(link);
         const targetId = requiredMapValue(targetIdByKey, targetKey);
@@ -396,6 +399,14 @@ export const ensureWarehouse = async ({
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
   const itemIdBySku = ensuredIdByKey(items.map(({ ensured }) => ensured));
+  const createdItemIds = new Set(
+    items
+      .filter(({ ensured }) => ensured.created)
+      .map(({ ensured }) => ensured.id),
+  );
+  const createdPoolIds = new Set(
+    pools.filter((pool) => pool.created).map((pool) => pool.id),
+  );
   const retiredItemIds = new Set(
     items
       .filter(({ ensured }) => ensured.row.status === "retired")
@@ -403,6 +414,7 @@ export const ensureWarehouse = async ({
   );
   const listingLinks = (
     ids: ReadonlyMap<string, number>,
+    createdIds: ReadonlySet<number>,
     kind: "listings" | "pools",
     grouped: ReadonlyMap<
       string,
@@ -412,6 +424,7 @@ export const ensureWarehouse = async ({
     ensureStockLinks(
       transport,
       ids,
+      createdIds,
       kind,
       grouped,
       listingIdByName,
@@ -424,17 +437,20 @@ export const ensureWarehouse = async ({
     );
   const listingLinkLines = await listingLinks(
     itemIdBySku,
+    createdItemIds,
     "listings",
     Map.groupBy(PREVIEW_STOCK_LISTINGS, (link) => link.itemSku),
   );
   const poolLinkLines = await listingLinks(
     poolIdByName,
+    createdPoolIds,
     "pools",
     Map.groupBy(PREVIEW_STOCK_POOL_LISTINGS, (link) => link.poolName),
   );
   const linkLines = await ensureStockLinks(
     transport,
     itemIdBySku,
+    createdItemIds,
     "accessories",
     Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku),
     itemIdBySku,

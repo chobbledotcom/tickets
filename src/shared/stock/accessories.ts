@@ -193,14 +193,6 @@ export const attachAccessoryRefusalOrNull = (facts: {
   });
 };
 
-/** Return one item id from each kit edge that is marked required in the kit. */
-export const requiredKitItemIds = <
-  Link extends { readonly requiredInKit: boolean },
->(
-  links: readonly Link[],
-  itemIdOf: (link: Link) => number,
-): number[] => links.filter((link) => link.requiredInKit).map(itemIdOf);
-
 /** The items that can be attached as accessories of `parentId` without
  *  creating a cycle, duplicating an edge, or linking a retired item. */
 export const attachableAccessoryChoices = <

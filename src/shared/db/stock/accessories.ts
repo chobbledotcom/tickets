@@ -7,14 +7,16 @@
  * two parents.
  */
 
-import { resultRows, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import {
   equal,
   inQuery,
   inStatement,
+  literal,
   type Operand,
   or,
+  type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -36,11 +38,11 @@ import {
   checkedOutMapOf,
   checkedOutQuantitiesQuery,
 } from "#db/stock/on-hand.ts";
-import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
 import type { Result } from "#shared/result.ts";
 import {
+  ancestorsOf,
   attachAccessoryRefusalOrNull,
   type KitLinkOptions,
   type StockAccessoryFailure,
@@ -73,19 +75,24 @@ export const multiUnitAccessoryLinkQuery = multiUnitLinkQuery(
   (link) => link.accessoryItemId,
 );
 
-/** Narrow columns read by stock measurement calculators and kit rollups. */
-export const STOCK_MEASURE_COLUMNS = [
+/** Plaintext physical columns read by capacity calculators (no encrypted labels). */
+export const STOCK_PHYSICAL_COLUMNS = [
   "heightMm",
   "id",
   "lengthMm",
   "locationId",
-  "name",
   "quantity",
-  "sku",
   "status",
   "trackingMode",
   "weightG",
   "widthMm",
+] as const;
+
+/** Narrow columns read by stock measurement calculators and kit rollups. */
+export const STOCK_MEASURE_COLUMNS = [
+  ...STOCK_PHYSICAL_COLUMNS,
+  "name",
+  "sku",
 ] as const;
 
 /** The root and every item that its kit reaches in one direction. */
@@ -109,24 +116,47 @@ export const kitDescendantLinksQuery = (rootId: number) =>
     )
     .everyColumn();
 
-/** The kit rollup needs descendants. The tables also show direct parents.
- *  Only the Attach form needs ancestors to exclude cycles from its choices. */
-export const itemKitReads = (id: number, canAttach: boolean) => {
+const itemKitQueries = (
+  id: number,
+  options: {
+    readonly includeParents: boolean;
+    readonly parentLinks: "ancestors" | "direct" | "none";
+  },
+) => {
   const descendants = kitIds(id, "accessories");
   const parents = from(linksTable)
     .where({ accessoryItemId: id })
     .values((link) => link.parentItemId);
   const related = from(itemsTable).where((item) =>
-    or(inStatement(item.id, descendants), inQuery(item.id, parents)),
+    options.includeParents
+      ? or(inStatement(item.id, descendants), inQuery(item.id, parents))
+      : inStatement(item.id, descendants),
   );
-  const links = from(linksTable).where((link) =>
-    or(
-      inStatement(link.parentItemId, descendants),
-      canAttach
+  const links = from(linksTable).where((link) => {
+    const downward = inStatement(link.parentItemId, descendants);
+    if (options.parentLinks === "none") return downward;
+    return or(
+      downward,
+      options.parentLinks === "ancestors"
         ? inStatement(link.accessoryItemId, kitIds(id, "parents"))
         : equal(link.accessoryItemId, id),
-    ),
-  );
+    );
+  });
+  return { descendants, links, related };
+};
+
+/** The kit rollup needs descendants. Overview tables also show direct parents
+ *  (and ancestors when the Attach form must exclude cycles). Scanner inspect
+ *  passes `includeParents = false` to skip parent items and links. */
+export const itemKitReads = (
+  id: number,
+  canAttach: boolean,
+  includeParents = true,
+) => {
+  const { descendants, links, related } = itemKitQueries(id, {
+    includeParents,
+    parentLinks: includeParents ? (canAttach ? "ancestors" : "direct") : "none",
+  });
   const locations = from(tables.stock_locations).where((location) =>
     inQuery(
       location.id,
@@ -144,8 +174,17 @@ export const itemKitReads = (id: number, canAttach: boolean) => {
 export const allKitLinksQuery = () => from(linksTable).everyColumn();
 
 /** Only packed-inside kit links, for location and listing rollups. */
-export const packedKitLinksQuery = () =>
-  from(linksTable).where({ packedInsideParent: 1 }).everyColumn();
+export const packedKitLinksQuery = (
+  accessoryItemIds?: ValuesStatement<number>,
+) =>
+  from(linksTable)
+    .where((link) => [
+      // Literal matches `idx_stock_item_accessories_packed`.
+      equal(link.packedInsideParent, literal(1)),
+      accessoryItemIds === undefined ||
+        inQuery(link.accessoryItemId, accessoryItemIds),
+    ])
+    .everyColumn();
 
 /** Split loaded kit links into sorted direct accessories and direct parents. */
 const directKitDirections = (
@@ -214,38 +253,28 @@ export const getStockItemKitLinks = async (
   readonly kitRollup: KitRollup;
   readonly parents: StockItemAccessory[];
 } | null> => {
-  const [items, links, , checkedOut] = await readBatchPrimary(
-    itemKitReads(itemId, false),
-  );
+  const { descendants, links, related } = itemKitQueries(itemId, {
+    includeParents: false,
+    parentLinks: "direct",
+  });
+  const [items, kitLinks, checkedOut] = await readBatchPrimary([
+    related.pick(...STOCK_MEASURE_COLUMNS),
+    links.everyColumn(),
+    checkedOutQuantitiesQuery(descendants),
+  ]);
   if (items.length === 0) return null;
-  const { kitRollup } = assembleItemKit(itemId, items, links, checkedOut);
-  return { ...directKitDirections(links, itemId), kitRollup };
+  const { kitRollup } = assembleItemKit(itemId, items, kitLinks, checkedOut);
+  return { ...directKitDirections(kitLinks, itemId), kitRollup };
 };
 
-const plannedLink = (
-  parentName: string,
-  accessoryName: string,
-  options: KitLinkOptions,
-  check: (packedParentId: number | null) => StockAccessoryFailure | null,
-): PlannedKitLink => ({
-  accessoryName,
-  check,
-  options,
-  parentName,
-});
-
-const readPackedParentIdOn = async (
-  tx: TxScope,
+const packedParentIdIn = (
+  edges: readonly StockItemAccessory[],
   accessoryItemId: number,
-): Promise<number | null> => {
-  const packed = await firstRowOn(
-    tx,
-    from(linksTable)
-      .where({ accessoryItemId, packedInsideParent: 1 })
-      .pick("parentItemId"),
-  );
-  return packed?.parentItemId ?? null;
-};
+): number | null =>
+  edges.find(
+    (edge) =>
+      edge.accessoryItemId === accessoryItemId && edge.packedInsideParent,
+  )?.parentItemId ?? null;
 
 const encodedOptions = (options: KitLinkOptions) => ({
   packedInsideParent: Number(options.packedInsideParent),
@@ -259,11 +288,10 @@ type PlannedKitLink =
   | { readonly refusal: StockAccessoryFailure }
   | {
       readonly accessoryName: string;
-      readonly check: (
-        packedParentId: number | null,
-      ) => StockAccessoryFailure | null;
+      readonly existingEdges: readonly StockItemAccessory[];
       readonly options: KitLinkOptions;
       readonly parentName: string;
+      readonly refusal: StockAccessoryFailure | null;
     };
 
 const saveKitLink = (
@@ -277,23 +305,10 @@ const saveKitLink = (
     kind: "accessory",
     run: async (tx) => {
       const planned = await prepare(tx);
-      if ("refusal" in planned) return planned;
-      const packedParentId = planned.options.packedInsideParent
-        ? await readPackedParentIdOn(tx, accessoryItemId)
-        : null;
-      const refusal = planned.check(packedParentId);
-      if (refusal !== null) return { refusal };
-      const existingEdges = resultRows(
-        await tx.execute(
-          from(linksTable).pick(
-            "accessoryItemId",
-            "parentItemId",
-            "quantityRequired",
-          ),
-        ),
-      );
+      if (!("options" in planned)) return planned;
+      if (planned.refusal !== null) return { refusal: planned.refusal };
       const nextEdges = [
-        ...existingEdges.filter(
+        ...planned.existingEdges.filter(
           (edge) =>
             !(
               edge.parentItemId === parentItemId &&
@@ -329,18 +344,11 @@ export const attachStockItemAccessory = (
     input.accessoryItemId,
     "attached",
     async (tx) => {
-      const [parents, accessories, ancestors, existing] = await readBatchOn(
-        tx,
-        [
-          itemSummaryQuery(parentId),
-          itemSummaryQuery(input.accessoryItemId),
-          sql`SELECT 1 WHERE ${input.accessoryItemId} IN (${kitIds(parentId, "parents")})`,
-          linkTableOps.stock_item_accessories.probe(
-            parentId,
-            input.accessoryItemId,
-          ),
-        ],
-      );
+      const [parents, accessories, existingEdges] = await readBatchOn(tx, [
+        itemSummaryQuery(parentId),
+        itemSummaryQuery(input.accessoryItemId),
+        allKitLinksQuery(),
+      ]);
       const pair = requireAttachPair(parents, accessories, "accessory_missing");
       if ("refusal" in pair) return pair;
       const { item: parent, target: accessory } = pair;
@@ -349,20 +357,30 @@ export const attachStockItemAccessory = (
         quantityRequired: input.quantityRequired,
         requiredInKit: input.requiredInKit,
       };
-      return plannedLink(
-        parent.name,
-        accessory.name,
-        options,
-        (packedParentId) =>
-          attachAccessoryRefusalOrNull({
-            accessory,
-            alreadyAttached: existing.length > 0,
-            options,
-            packedParentId,
-            parent,
-            wouldCreateCycle: ancestors.length > 0,
-          }),
+      const alreadyAttached = existingEdges.some(
+        (edge) =>
+          edge.parentItemId === parentId &&
+          edge.accessoryItemId === input.accessoryItemId,
       );
+      return {
+        accessoryName: accessory.name,
+        existingEdges,
+        options,
+        parentName: parent.name,
+        refusal: attachAccessoryRefusalOrNull({
+          accessory,
+          alreadyAttached,
+          options,
+          packedParentId: packedParentIdIn(
+            existingEdges,
+            input.accessoryItemId,
+          ),
+          parent,
+          wouldCreateCycle: ancestorsOf(existingEdges, parentId).has(
+            input.accessoryItemId,
+          ),
+        }),
+      };
     },
     (encoded) =>
       insertInto(linksTable, {
@@ -379,8 +397,9 @@ type KitLinkPatch = {
   readonly requiredInKit?: boolean | undefined;
 };
 
-/** Transactional reader, updater, and detachers for `stock_item_accessories`. */
-export const kitLinkOps = pairLinkOps(linksTable, "accessory", (scoped) =>
+const kitLinkRowSelect = (
+  scoped: ReturnType<typeof linkTableOps.stock_item_accessories.joined>,
+) =>
   scoped.select((link) => ({
     accessoryTrackingMode: link.accessoryItem.trackingMode,
     itemName: link.parentItem.name,
@@ -388,7 +407,13 @@ export const kitLinkOps = pairLinkOps(linksTable, "accessory", (scoped) =>
     quantityRequired: link.quantityRequired,
     requiredInKit: link.requiredInKit,
     targetName: link.accessoryItem.name,
-  })),
+  }));
+
+/** Transactional reader, updater, and detachers for `stock_item_accessories`. */
+export const kitLinkOps = pairLinkOps(
+  linksTable,
+  "accessory",
+  kitLinkRowSelect,
 );
 
 /** Update the options of an existing kit link inside a write transaction. */
@@ -402,7 +427,12 @@ export const updateStockItemAccessory = (
     accessoryId,
     "updated",
     async (tx) => {
-      const stored = await kitLinkOps.read(tx, parentId, accessoryId);
+      const [[stored], existingEdges] = await readBatchOn(tx, [
+        kitLinkRowSelect(
+          linkTableOps.stock_item_accessories.joined(parentId, accessoryId),
+        ),
+        allKitLinksQuery(),
+      ]);
       if (stored === undefined) return { refusal: "notFound" };
       const options: KitLinkOptions = {
         packedInsideParent:
@@ -410,18 +440,18 @@ export const updateStockItemAccessory = (
         quantityRequired: patch.quantityRequired ?? stored.quantityRequired,
         requiredInKit: patch.requiredInKit ?? stored.requiredInKit,
       };
-      return plannedLink(
-        stored.itemName,
-        stored.targetName,
+      return {
+        accessoryName: stored.targetName,
+        existingEdges,
         options,
-        (packedParentId) =>
-          updateAccessoryRefusalOrNull({
-            accessory: { trackingMode: stored.accessoryTrackingMode },
-            options,
-            packedParentId,
-            parentId,
-          }),
-      );
+        parentName: stored.itemName,
+        refusal: updateAccessoryRefusalOrNull({
+          accessory: { trackingMode: stored.accessoryTrackingMode },
+          options,
+          packedParentId: packedParentIdIn(existingEdges, accessoryId),
+          parentId,
+        }),
+      };
     },
     (encoded) => kitLinkOps.update(parentId, accessoryId, encoded),
   );

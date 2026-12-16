@@ -91,13 +91,16 @@ export const AttendeeStockSummaryPanel = ({
   );
 };
 
-const formatCandidateLabel = (item: BookingPickerCandidate): string => {
+const formatCandidateLabel = (
+  item: BookingPickerCandidate,
+  hasKitLabel: string,
+): string => {
   const details = compact([
     item.locationPath,
     item.trackingMode === UNIT_TRACKING_MODE
       ? null
       : t("stock.allocation.free_qty", { count: item.freeQuantity }),
-    item.hasRequiredKit ? t("stock.allocation.has_kit") : null,
+    item.hasRequiredKit ? hasKitLabel : null,
     item.onHand >= item.freeQuantity
       ? null
       : t("stock.allocation.on_hand_now", { count: item.onHand }),
@@ -145,16 +148,20 @@ const LogisticsStrip = ({
 
 const candidateOptGroups = (
   groups: readonly (readonly [string, readonly BookingPickerCandidate[]])[],
-): JSX.Element[] =>
-  groups
+): JSX.Element[] => {
+  const hasKitLabel = t("stock.allocation.has_kit");
+  return groups
     .filter(([, items]) => items.length > 0)
     .map(([labelKey, items]) => (
       <optgroup label={t(labelKey)}>
         {items.map((item) => (
-          <option value={String(item.id)}>{formatCandidateLabel(item)}</option>
+          <option value={String(item.id)}>
+            {formatCandidateLabel(item, hasKitLabel)}
+          </option>
         ))}
       </optgroup>
     ));
+};
 
 const assignmentActions = {
   checked_out: {
@@ -234,24 +241,25 @@ const AllocateForm = ({
 };
 
 const BookingStockLinePanel = ({
-  attendeeId,
+  allocateAction,
   line,
-  logisticsEnabled,
+  lineAllocationsTable,
+  logisticsHref,
   returnTo,
 }: {
-  attendeeId: number;
+  allocateAction: string;
   line: AttendeeStockLineView;
-  logisticsEnabled: boolean;
+  lineAllocationsTable: ReturnType<
+    typeof defineWritableActionTable<ActiveBookingAllocation>
+  >;
+  logisticsHref: string | null;
   returnTo: string;
 }): JSX.Element => {
   const dateText = allocationDateText(line) || t("stock.allocation.undated");
   return (
     <Panel title={`${line.listingName} ×${line.quantity} — ${dateText}`}>
-      {logisticsEnabled ? (
-        <LogisticsStrip
-          line={line}
-          logisticsHref={adminPath("attendeeLogistics", { attendeeId })}
-        />
+      {logisticsHref !== null ? (
+        <LogisticsStrip line={line} logisticsHref={logisticsHref} />
       ) : null}
       {line.overflowItemId !== null && (
         <p role="alert">
@@ -279,15 +287,9 @@ const BookingStockLinePanel = ({
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}
-        table={defineWritableActionTable(
-          activeSummaryTable.columns,
-          allocationActionsColumn(returnTo),
-        )}
+        table={lineAllocationsTable}
       />
-      <AllocateForm
-        action={adminPath("attendeeStockAllocate", { attendeeId })}
-        line={line}
-      />
+      <AllocateForm action={allocateAction} line={line} />
     </Panel>
   );
 };
@@ -312,6 +314,14 @@ export const AttendeeStockPanel = ({
   if (lines.length === 0) {
     return <p>{t("stock.allocation.no_bookings")}</p>;
   }
+  const allocateAction = adminPath("attendeeStockAllocate", { attendeeId });
+  const logisticsHref = logisticsEnabled
+    ? adminPath("attendeeLogistics", { attendeeId })
+    : null;
+  const lineAllocationsTable = defineWritableActionTable(
+    activeSummaryTable.columns,
+    allocationActionsColumn(returnTo),
+  );
   return (
     <>
       <Panel title={t("stock.allocation.find_heading")}>
@@ -335,9 +345,10 @@ export const AttendeeStockPanel = ({
       </Panel>
       {lines.map((line) => (
         <BookingStockLinePanel
-          attendeeId={attendeeId}
+          allocateAction={allocateAction}
           line={line}
-          logisticsEnabled={logisticsEnabled}
+          lineAllocationsTable={lineAllocationsTable}
+          logisticsHref={logisticsHref}
           returnTo={returnTo}
         />
       ))}

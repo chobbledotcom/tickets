@@ -65,18 +65,18 @@ export const StockPoolEditPanel = ({
   values,
 }: {
   pool: StockPool;
-} & SubmittedValueProps): JSX.Element =>
-  recordEditPanel("stockPoolEdit", t("common.save_changes"), {
+} & SubmittedValueProps): JSX.Element => {
+  const form = getStockPoolForm();
+  return recordEditPanel("stockPoolEdit", t("common.save_changes"), {
     legend: pool.name,
   })(
     pool.id,
     error,
     <Raw
-      html={getStockPoolForm().render(
-        values ?? entityToFieldValues(pool, getStockPoolForm().fields, {}),
-      )}
+      html={form.render(values ?? entityToFieldValues(pool, form.fields, {}))}
     />,
   );
+};
 
 export const StockPoolOverviewPanel = (
   pool: StockPool,

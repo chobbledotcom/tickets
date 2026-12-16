@@ -89,16 +89,10 @@ const rowAllowsDeliveryEvent = (
   event: StockAllocationEvent,
 ): boolean => row.allowedEvents.some((allowed) => allowed === event);
 
-const bulkLabel = (
-  event: StockAllocationEvent,
-  total: number,
-): string | null => {
-  const { bulk } = CONTROLS[event];
-  if (bulk === null) return null;
-  return total > MAX_TRANSITION_TARGETS
+const bulkLabel = (bulk: BulkKeys, total: number): string =>
+  total > MAX_TRANSITION_TARGETS
     ? t(bulk.batchKey, { limit: MAX_TRANSITION_TARGETS, total })
     : t(bulk.allKey, { count: total });
-};
 
 const originHiddenEntries = (
   origin: ActionOrigin,
@@ -171,10 +165,10 @@ const bulkFormFor = (
   origin: ActionOrigin,
   eligible: readonly AllocationActionRow[],
   event: StockAllocationEvent,
+  bulk: BulkKeys,
 ): JSX.Element | null => {
   if (eligible.length < 2) return null;
-  const label = bulkLabel(event, eligible.length);
-  if (label === null) return null;
+  const label = bulkLabel(bulk, eligible.length);
   const batch = eligible.slice(0, MAX_TRANSITION_TARGETS);
   return (
     <AllocationTransitionForm origin={origin}>
@@ -206,13 +200,17 @@ const renderActions = <Row extends AllocationActionRow>(
           const matching = rows.filter((row) => row.status === status);
           if (matching.length < 2) return [];
           return compact(
-            STOCK_ALLOCATION_MACHINE.eventsFrom(status).map((event) =>
-              bulkFormFor(
-                origin,
-                matching.filter((row) => allowsEvent(row, event)),
-                event,
-              ),
-            ),
+            STOCK_ALLOCATION_MACHINE.eventsFrom(status).map((event) => {
+              const { bulk } = CONTROLS[event];
+              return bulk === null
+                ? null
+                : bulkFormFor(
+                    origin,
+                    matching.filter((row) => allowsEvent(row, event)),
+                    event,
+                    bulk,
+                  );
+            }),
           );
         });
   return origin.kind === "delivery" || forms.length === 0 ? (

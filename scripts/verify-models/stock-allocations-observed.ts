@@ -9,7 +9,6 @@
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { activeAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
 import { allocateStockToBooking } from "#db/stock/allocations.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
 import {
@@ -24,6 +23,7 @@ import {
 } from "#scripts/verify-models/stock-link-model.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { isAllocationActive } from "#shared/stock/machines.ts";
 
 type AllocItemId = 1 | 2;
 type AllocSlotId = 1 | 2 | 3;
@@ -79,25 +79,23 @@ const prepare = async () => {
 
 type Fixture = Awaited<ReturnType<typeof prepare>>;
 
-const activeAllocationsQuery = () =>
-  activeAllocationRowsQuery().pick(
-    "id",
-    "listingAttendeeId",
-    "revision",
-    "status",
-    "stockItemId",
-  );
-
 const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
 const stored = async (fixture: Fixture) => {
-  const [items, allocs, keyRows] = await readBatchPrimary([
+  const [items, allAllocs] = await readBatchPrimary([
     from(tables.stock_items).pick("id", "quantity", "revision", "status"),
-    activeAllocationsQuery(),
-    from(tables.stock_allocations)
-      .where({ idempotencyKey: REPLAY_KEY })
-      .pick("initialStatus"),
+    from(tables.stock_allocations).pick(
+      "id",
+      "idempotencyKey",
+      "initialStatus",
+      "listingAttendeeId",
+      "revision",
+      "status",
+      "stockItemId",
+    ),
   ]);
+  const allocs = allAllocs.filter(isAllocationActive);
+  const keyRow = allAllocs.find((row) => row.idempotencyKey === REPLAY_KEY);
   const unitRow = requireValue(
     items.find((row) => row.id === fixture.unitId),
     "Missing unit item",
@@ -110,6 +108,7 @@ const stored = async (fixture: Fixture) => {
     findLinkPair(allocs, ...ALLOCATION_KEYS, itemId, fixture.slots[slot])
       ?.status ?? "none";
   return {
+    allocs,
     revision: (id: AllocItemId) =>
       id === 1 ? unitRow.revision : bulkRow.revision,
     state: {
@@ -118,7 +117,7 @@ const stored = async (fixture: Fixture) => {
       B3: slotStatus(fixture.bulkId, 3),
       BulkQty: bulkRow.quantity,
       BulkStatus: bulkRow.status,
-      KeyInit: keyRows[0]?.initialStatus ?? "none",
+      KeyInit: keyRow?.initialStatus ?? "none",
       U1: slotStatus(fixture.unitId, 1),
       U2: slotStatus(fixture.unitId, 2),
       U3: slotStatus(fixture.unitId, 3),
@@ -126,6 +125,8 @@ const stored = async (fixture: Fixture) => {
     },
   };
 };
+
+type StoredSnapshot = Awaited<ReturnType<typeof stored>>;
 
 const toCodeResult = <Value>(
   result: Result<Value, { readonly code: string }>,
@@ -164,13 +165,13 @@ const sendKeyedAlloc = async (
 };
 
 const sendTransition = async (
+  allocs: StoredSnapshot["allocs"],
   itemId: number,
   listingAttendeeId: number,
   event: (typeof ALLOCATION_EVENTS)[keyof typeof ALLOCATION_EVENTS],
 ): Promise<Result<unknown, string>> => {
-  const [rows] = await readBatchPrimary([activeAllocationsQuery()]);
   const active = requireValue(
-    findLinkPair(rows, ...ALLOCATION_KEYS, itemId, listingAttendeeId),
+    findLinkPair(allocs, ...ALLOCATION_KEYS, itemId, listingAttendeeId),
     "Missing active allocation",
   );
   return toCodeResult(
@@ -181,7 +182,7 @@ const sendTransition = async (
 const send = async (
   fixture: Fixture,
   command: AllocCommand,
-  revision: (id: AllocItemId) => number,
+  { allocs, revision }: StoredSnapshot,
 ): Promise<Result<unknown, string>> => {
   const itemId = itemIdFor(fixture, command[1]);
   if (isMaintCommand(command)) {
@@ -216,18 +217,16 @@ const send = async (
       }),
     );
   }
-  return sendTransition(itemId, listingAttendeeId, ALLOCATION_EVENTS[action]);
+  return sendTransition(
+    allocs,
+    itemId,
+    listingAttendeeId,
+    ALLOCATION_EVENTS[action],
+  );
 };
 
-export const observeAllocations = observeLinkTrail<
-  Fixture,
-  AllocCommand,
-  Awaited<ReturnType<typeof stored>>["state"],
-  AllocItemId,
-  never,
-  { readonly action: string; readonly item: number; readonly slot: number }
->({
-  fieldsOf: ([action, item, slot]) => ({ action, item, slot }),
+export const observeAllocations = observeLinkTrail({
+  fieldsOf: ([action, item, slot]: AllocCommand) => ({ action, item, slot }),
   prepare,
   send,
   stored,

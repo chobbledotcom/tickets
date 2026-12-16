@@ -9,10 +9,11 @@ import {
   mapBy,
   mapNotNullish,
   once,
+  partition,
+  requiredMapValue,
   sumByKey,
   sumOf,
 } from "#fp";
-import { requiredKitItemIds } from "#shared/stock/accessories.ts";
 import {
   type AllocationCoreFields,
   type BookingWindow,
@@ -114,14 +115,17 @@ type ForecastInput = DemandCatalog &
   }>;
 
 const unassignedTotal = sumOf((row: { unassigned: number }) => row.unassigned);
-const allocatedTotal = sumOf((row: { allocated: number }) => row.allocated);
 
 /** Preserve catalogue order, with pools before directly tracked items. */
-const supplyOf = ({ itemLinks, items, kitLinks, pools }: ForecastInput) => {
-  const members = groupItemsByPool(items);
+const supplyOf = (
+  { itemLinks, items, kitLinks, pools }: ForecastInput,
+  members: ReadonlyMap<number | null, readonly DemandItem[]>,
+) => {
   const directItemIds = new Set([
     ...itemLinks.map((link) => link.stockItemId),
-    ...requiredKitItemIds(kitLinks, (link) => link.accessoryItemId),
+    ...kitLinks
+      .filter((link) => link.requiredInKit)
+      .map((link) => link.accessoryItemId),
   ]);
   const supply = (
     kind: ForecastResourceRow["kind"],
@@ -218,24 +222,15 @@ const bookingDemand = (
   };
 };
 
-const sumByItemField = <Key extends string>(field: Key) =>
-  sumByKey(
-    (row: Readonly<{ itemId: number } & Record<Key, number>>) => row.itemId,
-    (row) => row[field],
-  );
-
-const totalByItem = sumByItemField("quantity");
-const totalDirectCredits = sumByItemField("toDirect");
-const totalPoolCredits = sumByItemField("toPool");
-
 const heldByItem = (
   allocations: readonly AllocationCoreFields[],
   items: ReadonlyMap<number, DemandItem>,
-  matches: (row: AllocationCoreFields) => boolean,
 ): ReadonlyMap<number, number> =>
-  totalByItem(
+  sumByKey(
+    (row: { readonly itemId: number; readonly quantity: number }) => row.itemId,
+    (row) => row.quantity,
+  )(
     allocations.flatMap((row) => {
-      if (!matches(row)) return [];
       const item = items.get(row.stockItemId);
       return item ? creditableAllocationOf(item, row.quantity) : [];
     }),
@@ -259,12 +254,16 @@ const netItemCapacitiesOn = (
 
 export const computeStockForecast = (input: ForecastInput): StockForecast => {
   const items = byId(input.items);
-  const supply = supplyOf(input);
+  const membersByPool = groupItemsByPool(input.items);
+  const supply = supplyOf(input, membersByPool);
   const demandOf = bookingDemand(input, items);
   const bookings = input.bookings.map((booking) => ({
     booking,
     read: once(() => demandOf(booking)),
   }));
+  const [undatedBookings, datedBookings] = partition(
+    ({ booking }: (typeof bookings)[number]) => booking.window === null,
+  )(bookings);
   const bookingsById = mapBy(
     "listingAttendeeId",
     identity<ForecastBooking>,
@@ -278,69 +277,86 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
       ? booking
       : null;
   };
-  const isUndatedAllocation = (row: AllocationCoreFields): boolean =>
-    bookingsById.get(row.listingAttendeeId)?.window === null;
-  const overdueAlerts = input.allocations.flatMap((row) => {
+  const undatedAllocations = input.allocations.filter(
+    (row) => bookingsById.get(row.listingAttendeeId)?.window === null,
+  );
+  const overdueEntries = mapNotNullish((row: AllocationCoreFields) => {
     const booking = overdueBookingOf(row);
-    return booking
-      ? [alertFor(booking, "overdue_return", items.get(row.stockItemId))]
-      : [];
-  });
+    return booking ? { booking, row } : null;
+  })(input.allocations);
+  const overdueAlerts = overdueEntries.map(({ booking, row }) =>
+    alertFor(booking, "overdue_return", items.get(row.stockItemId)),
+  );
   const overdueAnchorDay: DateString | null = input.days.includes(input.today)
     ? input.today
     : input.days[0] !== undefined && input.days[0] > input.today
       ? input.days[0]
       : null;
-  const undatedAlerts = bookings.flatMap(({ booking, read }) =>
-    booking.window === null ? read().alerts : [],
-  );
-  const undatedHeld = heldByItem(input.allocations, items, isUndatedAllocation);
+  const undatedAlerts = undatedBookings.flatMap(({ read }) => read().alerts);
+  const undatedHeld = heldByItem(undatedAllocations, items);
   const overdueHeld = heldByItem(
-    input.allocations,
+    overdueEntries.map(({ row }) => row),
     items,
-    (row) => overdueBookingOf(row) !== null,
+  );
+  const netCapacityPast = once(() =>
+    netItemCapacitiesOn(input.items, undatedHeld, overdueHeld, false),
+  );
+  const netCapacityCurrent = once(() =>
+    netItemCapacitiesOn(input.items, undatedHeld, overdueHeld, true),
   );
   const days = input.days.map((date): ForecastDay => {
     const active = mapNotNullish(
-      ({ booking, read }: (typeof bookings)[number]) =>
+      ({ booking, read }: (typeof datedBookings)[number]) =>
         windowCoversDay(booking.window, date) ? read() : null,
-    )(bookings);
-    const byResource = Map.groupBy(
-      active.flatMap((row) => row.demand),
-      (row) => row.key,
-    );
+    )(datedBookings);
+    const dayDemand = active.flatMap((row) => row.demand);
+    const sumDemand = (field: "allocated" | "unassigned") =>
+      sumByKey(
+        (row: (typeof dayDemand)[number]) => row.key,
+        (row) => row[field],
+      )(dayDemand);
+    const allocatedByResource = sumDemand("allocated");
+    const unassignedByResource = sumDemand("unassigned");
     const dayCredits: readonly CreditedItemAllocation[] = active.flatMap(
       (row) => row.creditedByItem,
     );
-    const allocatedDirectByItem = totalDirectCredits(dayCredits);
-    const allocatedPoolByItem = totalPoolCredits(dayCredits);
-    const unassignedDirectByItem = totalByItem(
-      [...byResource.entries()].flatMap(([key, rows]) => {
+    const sumCredits = (field: "toDirect" | "toPool") =>
+      sumByKey(
+        (row: CreditedItemAllocation) => row.itemId,
+        (row) => row[field],
+      )(dayCredits);
+    const allocatedDirectByItem = sumCredits("toDirect");
+    const allocatedPoolByItem = sumCredits("toPool");
+    const unassignedDirectByItem = new Map(
+      [...unassignedByResource.entries()].flatMap(([key, quantity]) => {
         const parsed = parseResourceKey(key);
-        return parsed.kind === "item"
-          ? [{ itemId: parsed.id, quantity: unassignedTotal(rows) }]
-          : [];
+        return parsed.kind === "item" ? [[parsed.id, quantity] as const] : [];
       }),
     );
+    const relevantItems = [
+      ...new Set(
+        [...allocatedByResource.keys()].flatMap((key) => {
+          const { id, kind } = parseResourceKey(key);
+          return kind === "pool"
+            ? (membersByPool.get(id) ?? [])
+            : [requiredMapValue(items, id)];
+        }),
+      ),
+    ];
     const partitionedSupply = partitionPhysicalSupply({
       allocatedDirectByItem,
       allocatedPoolByItem,
-      demandedKeys: new Set(byResource.keys()),
-      items: input.items,
-      netCapacityByItem: netItemCapacitiesOn(
-        input.items,
-        undatedHeld,
-        overdueHeld,
-        date >= input.today,
-      ),
+      demandedKeys: allocatedByResource,
+      items: relevantItems,
+      netCapacityByItem:
+        date >= input.today ? netCapacityCurrent() : netCapacityPast(),
       unassignedDirectByItem,
     });
     const resources = mapNotNullish(
       ({ key, stock }: (typeof supply)[number]) => {
-        const rows = byResource.get(key);
-        if (!rows) return null;
-        const allocated = allocatedTotal(rows);
-        const unassigned = unassignedTotal(rows);
+        const allocated = allocatedByResource.get(key);
+        if (allocated === undefined) return null;
+        const unassigned = requiredMapValue(unassignedByResource, key);
         const needed = allocated + unassigned;
         const usableSupply = partitionedSupply.get(key) ?? 0;
         const balance = usableSupply - needed;
@@ -378,8 +394,7 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     shortageDays: days.filter((day) =>
       day.resources.some((resource) => resource.shortage > 0),
     ).length,
-    undatedActiveAllocations:
-      input.allocations.filter(isUndatedAllocation).length,
+    undatedActiveAllocations: undatedAllocations.length,
     undatedAlerts,
   };
 };

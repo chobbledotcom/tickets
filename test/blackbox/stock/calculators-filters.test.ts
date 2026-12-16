@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { StockLocationRowSchema } from "#shared/admin-api-stock.ts";
+import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { StockItemSummarySchema } from "#shared/stock/wire.ts";
 import {
   addItem,
@@ -141,9 +141,10 @@ describeWithEnv(
       // Verify location capacities on API list, detail, and transition.
       const locList = await room.api.get("/api/admin/stock-locations");
       expect(locList.status).toBe(200);
-      const locations = (locList.body as { "stock-locations": unknown[] })[
-        "stock-locations"
-      ].map((row) => v.parse(StockLocationRowSchema, row));
+      const locations = v.parse(
+        stockApiResources["stock-locations"].listSchema,
+        locList.body,
+      )["stock-locations"];
       const shelfRow = locations.find((l) => l.id === shelf.id);
       const binRow = locations.find((l) => l.id === bin.id);
       expect(shelfRow?.capacity.weight_g).toEqual({
@@ -173,9 +174,9 @@ describeWithEnv(
       expect(movedBin.status).toBe(200);
       expect(
         v.parse(
-          StockLocationRowSchema,
-          (movedBin.body as { location: unknown }).location,
-        ).capacity.weight_g.overloaded,
+          stockApiResources["stock-locations"].singleSchema,
+          movedBin.body,
+        ).location.capacity.weight_g.overloaded,
       ).toBe(true);
 
       // Verify HTML location list, detail, and listing Stock tab render meters & summaries.

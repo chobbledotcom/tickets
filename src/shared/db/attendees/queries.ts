@@ -23,7 +23,7 @@ import {
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
 import { columnFrom } from "#db/query.ts";
-import { readExists, readRows, readRowsPrimary } from "#db/read.ts";
+import { readExists, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { greaterThan } from "#db/select/expression.ts";
@@ -363,11 +363,8 @@ export const getAttendeesByIds = (
 export const getAttendeeNamesByIds = async (
   ids: number[],
   privateKey: CryptoKey,
-  options?: { readonly primary?: boolean },
-): Promise<Map<number, string>> => {
-  const read = options?.primary ? readRowsPrimary : readRows;
-  return decryptAttendeeNames(await read(sealedContactsOf(ids)), privateKey);
-};
+): Promise<Map<number, string>> =>
+  decryptAttendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
 
 export const decryptAttendeeNames = async (
   rows: { id: number; piiBlob: string }[],

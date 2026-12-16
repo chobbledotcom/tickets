@@ -1,8 +1,12 @@
 /** Stock item pages, status changes, and relationship commands. */
 
 import { pick } from "@std/collections/pick";
+import { tables } from "#db/select/tables.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
-import { getStockAllocationForConfirm } from "#db/stock/allocation-reads.ts";
+import {
+  getStockAllocationForConfirm,
+  getStockAllocationItemId,
+} from "#db/stock/allocation-reads.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
 import { stockItemChoices } from "#db/stock/items.ts";
@@ -12,6 +16,7 @@ import {
   parseStockRequestFilters,
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
+import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -82,7 +87,7 @@ const stockItemPage = recordEditPage(stockItemRecord, {
       await stockItemOverviewData(
         item,
         !isReadOnly(),
-        await requireRequestPrivateKey(),
+        requireRequestPrivateKey,
       ),
     ),
 });
@@ -161,18 +166,20 @@ const pages = recordPages(stockItemRecord, {
     stockItemNewPage(await stockItemChoices())(...args),
 });
 
+const stockItemExists = stockRowExistsPrimary(tables.stock_items);
+
 const accessoryHandlers = parentLinkHandlers({
   attach: attachStockItemAccessory,
   attachDestination: "stockItemAccessoryAttach",
   attachSuccessKey: "stock.item.success.accessory_attached",
   detach: kitLinkOps.detach,
   detachDestination: "stockItemAccessoryDetach",
-  detachReturnPath: (item, form, accessoryId) =>
+  detachReturnPath: (itemId, form, accessoryId) =>
     adminPath("stockItem", {
-      id: form.getString("from") === "accessory" ? accessoryId : item.id,
+      id: form.getString("from") === "accessory" ? accessoryId : itemId,
     }),
   detachSuccessKey: () => "stock.item.success.accessory_detached",
-  load: stockItemRecord.load,
+  exists: stockItemExists,
   param: "accessoryId",
   parentPath: (id) => adminPath("stockItem", { id }),
   read: readAttachAccessoryForm,
@@ -180,8 +187,8 @@ const accessoryHandlers = parentLinkHandlers({
 });
 
 const listingHandlers = parentListingLinkHandlers("item", {
+  exists: stockItemExists,
   links: itemListingLinks,
-  load: stockItemRecord.load,
   refusals: stockItemListingRefusals,
 });
 
@@ -204,14 +211,10 @@ const handleAllocationTransition = gatedPostAt("stockAllocationTransition")(
   },
 );
 
-const allocationMarkLostHandler = createIdEntityHandler(
-  getStockAllocationForConfirm,
-);
-
 /** Render the confirmation page before marking a checked-out allocation lost. */
-const handleAllocationMarkLostGet = allocationMarkLostHandler(
-  pageGuardAt("stockAllocationMarkLost"),
-)((row, session, request) => {
+const handleAllocationMarkLostGet = createIdEntityHandler(
+  getStockAllocationForConfirm,
+)(pageGuardAt("stockAllocationMarkLost"))((row, session, request) => {
   const returnTo =
     returnPathFromQuery(request) ??
     adminPath("stockItem", { id: row.stockItemId });
@@ -223,9 +226,9 @@ const handleAllocationMarkLostGet = allocationMarkLostHandler(
 });
 
 /** Commit `mark_lost` from its confirmation page. */
-const handleAllocationMarkLostPost = allocationMarkLostHandler(
-  formGuardAt("stockAllocationMarkLost"),
-)((row, _session, form) => {
+const handleAllocationMarkLostPost = createIdEntityHandler(
+  getStockAllocationItemId,
+)(formGuardAt("stockAllocationMarkLost"))((row, _session, form) => {
   const returnTo =
     adminReturnPath(form.getString("returnUrl")) ??
     adminPath("stockItem", { id: row.stockItemId });

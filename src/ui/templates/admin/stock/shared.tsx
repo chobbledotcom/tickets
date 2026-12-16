@@ -52,7 +52,9 @@ export const allocationDateText = ({
 }: StockBookingDates): string =>
   startAt
     ? formatDateRangeLabel(startAt, endAt)
-    : formatDateLongLabel(listingDate);
+    : listingDate
+      ? formatDateLongLabel(listingDate)
+      : "";
 
 export const stockNameColumn = (destination: "stockLocation" | "stockPool") =>
   recordLinkColumn(

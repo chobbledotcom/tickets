@@ -25,7 +25,7 @@ import {
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { listRows } from "#test/blackbox/record-pages.ts";
+import { listRows, pageRows } from "#test/blackbox/record-pages.ts";
 import { checkPreviewHires } from "#test/scripts/preview/check-hires.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -145,7 +145,8 @@ describeWithEnv(
           ),
         ]),
       );
-      const items = await listRows(owner, "/admin/stock/items");
+      const itemsPage = await owner.get("/admin/stock/items");
+      const items = pageRows(itemsPage);
       const listingsBySku = Map.groupBy(
         PREVIEW_STOCK_LISTINGS,
         (link): string => link.itemSku,
@@ -176,7 +177,7 @@ describeWithEnv(
         }),
       );
       const firstItemPage = await owner.get("/admin/stock/items/1");
-      const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
+      const firstItemHistory = pageRows(firstItemPage)
         .filter((row) => row.length === 4)
         .map(([, ...rest]) => rest);
       const expectedStatusMoves = planStatusTrail(
@@ -207,7 +208,7 @@ describeWithEnv(
         "STND-01",
       ]);
 
-      const cablesHref = (await owner.get("/admin/stock/items")).html.match(
+      const cablesHref = itemsPage.html.match(
         /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
       )?.[1];
       expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
@@ -221,7 +222,7 @@ describeWithEnv(
         "AMP-01",
       ]);
 
-      const ampHref = (await owner.get("/admin/stock/items")).html.match(
+      const ampHref = itemsPage.html.match(
         /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
       )?.[1];
       expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);

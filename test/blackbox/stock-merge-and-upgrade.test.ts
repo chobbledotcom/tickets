@@ -81,7 +81,7 @@ describeWithEnv(
       const uSkipTgt = await room.unit("MRG-ST");
 
       // 1. Post-preview active stock race: preview is clean, stock is allocated before POST.
-      const raceTarget = await room.book("Race Target", listingMove);
+      const raceTarget = await room.order("Race Target", listingMove);
       const raceSource = await room.book("Race Source", listingReplace);
       const cleanPreview = await app.get(
         `${raceTarget.path}/actions?token=${encodeURIComponent(raceSource.ticketToken)}`,
@@ -110,7 +110,7 @@ describeWithEnv(
         );
 
       // 2. Move path: source's terminal allocation follows moved booking to target.
-      const moveTarget = await room.book("Move Target", listingSkip);
+      const moveTarget = await room.order("Move Target", listingSkip);
       const moveSource = await room.book("Move Source", listingMove);
       const movedTerm = await room.move(
         await room.checkOut(moveSource, uMove),

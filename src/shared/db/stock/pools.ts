@@ -24,7 +24,10 @@ import { deleteFrom } from "#db/write.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
-import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
+import {
+  attachableListingChoicesFor,
+  type NamedListingLink,
+} from "#shared/stock/item-listings.ts";
 import {
   groupItemsByPool,
   type PoolSupplyCounts,
@@ -133,11 +136,8 @@ export type StockPoolItemMember = StockItemCoreFields & {
   readonly locationPath: string;
 };
 
-/** One listing linked to a stock pool.
- *  @unread-fields dynamic-read: listingName is read via linkedListingsLinkTable. */
-export type StockPoolListingMember = StockPoolListing & {
-  readonly listingName: string;
-};
+/** One listing linked to a stock pool. */
+export type StockPoolListingMember = StockPoolListing & NamedListingLink;
 
 /** One pool on the Stock tab of a listing. */
 export type ListingPoolMember = StockPoolListing &

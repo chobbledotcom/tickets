@@ -40,8 +40,10 @@ import { fieldsForm } from "#templates/fields/record-fields.ts";
 export const getStockLocationForm = fieldsForm(STOCK_SYSTEM.fields.location);
 
 /** The fields of the location form, in their fieldsets. */
-const locationSections = (values?: FieldValues): JSX.Element =>
-  sectionedFields(getStockLocationForm().fields, values);
+const locationSections = (
+  values?: FieldValues,
+  fields = getStockLocationForm().fields,
+): JSX.Element => sectionedFields(fields, values);
 
 export const stockLocationDeletePage = recordDeletePage<StockLocation>(
   "stockLocationDelete",
@@ -77,23 +79,24 @@ const locationColumns = (): TableColumn<StockLocationWithCapacity>[] => [
   ),
 ];
 
-/** The form values of a stored location. The Inside box holds the path of
- *  the location above it. */
-const locationFieldValues = (location: StockLocation) =>
-  entityToFieldValues(location, getStockLocationForm().fields, {
-    parentPath: (stored) => stored.parentPath,
-  });
-
 export const stockLocationEditPanel = (
   location: StockLocation,
   { error, values }: SubmittedValueProps,
-): JSX.Element =>
-  revisionEditPanel("stockLocationEdit")(
+): JSX.Element => {
+  const fields = getStockLocationForm().fields;
+  return revisionEditPanel("stockLocationEdit")(
     location,
     error,
     values,
-    locationSections(values ?? locationFieldValues(location)),
+    locationSections(
+      values ??
+        entityToFieldValues(location, fields, {
+          parentPath: (stored) => stored.parentPath,
+        }),
+      fields,
+    ),
   );
+};
 
 export const StockLocationOverview = ({
   capacity,

@@ -13,6 +13,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import { EMPTY_STOCK_FILTERS, stockFilterHref } from "#shared/stock/filters.ts";
 import { stockItemLabel } from "#shared/stock/format.ts";
+import type { NamedListingLink } from "#shared/stock/item-listings.ts";
 import {
   detachLinkColumn,
   LinkSection,
@@ -63,11 +64,7 @@ const LISTING_POOL_LABELS: LinkSectionLabels = {
 
 /** Shared linked-listings table builder for stock item and stock pool pages. */
 export const linkedListingsLinkTable = <
-  Row extends {
-    readonly listingId: number;
-    readonly listingName: string;
-    readonly quantityRequired: number;
-  },
+  Row extends NamedListingLink & { readonly quantityRequired: number },
 >(
   detachAction: (row: Row) => string,
 ) =>

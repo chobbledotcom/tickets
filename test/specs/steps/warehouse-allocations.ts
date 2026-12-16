@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -9,6 +8,7 @@ import { choicesOffered } from "#test/specs/support/form-controls/reading.ts";
 import { putsOnSaleByTheDay } from "#test/specs/support/listings.ts";
 import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 Given(

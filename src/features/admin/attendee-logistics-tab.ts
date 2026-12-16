@@ -16,6 +16,7 @@ import {
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { readAttendeeActiveAllocations } from "#db/stock/allocation-reads.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
@@ -28,7 +29,6 @@ import {
   buildEditFormFromAttendee,
   getRenderListings,
   type LoadedAttendee,
-  loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
 import { intervalBounds } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -44,7 +44,7 @@ export const storedFormLines = async (entity: LoadedAttendee) => {
     entity.attendee,
     entity.existing,
     renderListings,
-    await loadPackagePaths(),
+    [],
   ).parsed.lines;
 };
 
@@ -102,13 +102,12 @@ const loadOtherAttendees = async (
     await getOverlappingBookings(entity.attendee.id, start, end)
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];
-  const names = await getAttendeeNamesByIds(
-    unique(rows.map((row) => row.attendee_id)),
-    await requireRequestPrivateKey(),
-  );
-  const namesByListing = await listingNamesByIds(
-    unique(rows.map((row) => row.listing_id)),
-  );
+  const [names, namesByListing] = await Promise.all([
+    requireRequestPrivateKey().then((key) =>
+      getAttendeeNamesByIds(unique(rows.map((row) => row.attendee_id)), key),
+    ),
+    listingNamesByIds(unique(rows.map((row) => row.listing_id))),
+  ]);
   return rows.map((row: OverlappingBooking) => ({
     attendeeId: row.attendee_id,
     endAt: row.end_at,
@@ -121,8 +120,13 @@ const loadOtherAttendees = async (
   }));
 };
 
-const loadLogisticsData = async (entity: LoadedAttendee) =>
-  buildAttendeeLogisticsData(await storedFormLines(entity), entity.attendee);
+const loadLogisticsData = async (entity: LoadedAttendee) => {
+  if (!settingsRead.features.logistics) return;
+  return buildAttendeeLogisticsData(
+    await storedFormLines(entity),
+    entity.attendee,
+  );
+};
 
 /** Build the panel data from stored (GET) or submitted (failed POST) values. */
 export const buildLogisticsTabData = async (

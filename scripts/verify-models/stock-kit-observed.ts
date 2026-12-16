@@ -13,6 +13,7 @@ import {
   type ItemEndpointAction,
   observeLinkTrail,
   prepareStockItems,
+  type RevisionSnapshot,
   readItemsAnd,
   sendItemEndpoint,
 } from "#scripts/verify-models/stock-link-model.ts";
@@ -87,7 +88,7 @@ export type KitFault = "cycleLink" | "retiredLinked" | "wrongEdge";
 const send = async (
   fixture: Fixture,
   [action, parent, accessory, quantity, packed]: KitCommand,
-  revision: (id: Id) => number,
+  { revision }: RevisionSnapshot<Id>,
   fault?: KitFault,
 ) => {
   const parentId = fixture.itemId(parent);

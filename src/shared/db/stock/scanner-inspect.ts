@@ -20,7 +20,10 @@ import {
   kitMembersOf,
 } from "#db/stock/accessories.ts";
 import { itemActiveAllocationRowsQuery } from "#db/stock/allocation-guards.ts";
-import { attributeOptionLinksQuery } from "#db/stock/attribute-snapshot.ts";
+import {
+  attributeOptionLinksQuery,
+  optionIdsOf,
+} from "#db/stock/attribute-snapshot.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { withPathParts } from "#db/stock/locations.ts";
 import { checkedOutMapOf, SCANNER_ITEM_COLUMNS } from "#db/stock/on-hand.ts";
@@ -109,7 +112,7 @@ const inspectStockItem = async (
         ),
       )
       .pick("id", "name", "path", "status"),
-    ...itemKitReads(id, false),
+    ...itemKitReads(id, false, false),
     itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
   ]);
   if (stored === undefined) return null;
@@ -189,6 +192,7 @@ const inspectStockLocation = async (
         measureItems,
         packedLinks,
         checkedOutByItem,
+        new Set([id]),
       ),
       id,
     ),
@@ -198,7 +202,7 @@ const inspectStockLocation = async (
     kind: "stock_location",
     location: {
       ...withPathParts(location),
-      attributeOptionIds: optionRows.map((row) => row.optionId),
+      attributeOptionIds: optionIdsOf(optionRows),
     },
   };
 };

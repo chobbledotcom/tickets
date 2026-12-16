@@ -158,7 +158,8 @@ const observeCommand = async <
   } & RowAccess<State>,
 ): Promise<Observed<State, Action>> => {
   // The revision that the page of the operator read.
-  const page = (await spec.read(spec.id)).revision;
+  const initial = await spec.read(spec.id);
+  const page = initial.revision;
   if (spec.absent) {
     requireSuccess(
       await spec.remove(spec.id),
@@ -171,7 +172,7 @@ const observeCommand = async <
       `The model cannot save ${spec.name} before the old command`,
     );
   }
-  const before = await spec.read(spec.id);
+  const before = spec.absent || spec.stale ? await spec.read(spec.id) : initial;
   const verdict = await spec.send(spec.action, page);
   const after = await spec.read(spec.id);
   return {

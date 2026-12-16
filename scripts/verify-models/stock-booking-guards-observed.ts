@@ -132,37 +132,44 @@ type EditRunner = (
 ) => GuardResult;
 
 const stored = async (fixture: GuardFixture) => {
-  const [attendees, bookingRows, allocs, listings] = await readBatchPrimary([
+  const [attendees, allBookingRows, allocs, listings] = await readBatchPrimary([
     from(tables.attendees).where({ id: fixture.a1.attendeeId }).pick("id"),
-    from(tables.listing_attendees)
-      .where({ attendeeId: fixture.a1.attendeeId })
-      .pick("endAt", "quantity", "startAt"),
-    from(tables.stock_allocations).pick("id", "revision", "status"),
+    from(tables.listing_attendees).pick(
+      "attendeeId",
+      "endAt",
+      "id",
+      "quantity",
+      "startAt",
+    ),
+    from(tables.stock_allocations).pick(
+      "id",
+      "listingAttendeeId",
+      "revision",
+      "status",
+    ),
     from(tables.listings).where({ id: fixture.listingId }).pick("durationDays"),
   ]);
-  const ownerRows = await queryAllPrimary<{
-    readonly attendee_id: number;
-    readonly id: number;
-  }>(sql`SELECT a.id, la.attendee_id
-         FROM stock_allocations AS a
-         JOIN listing_attendees AS la ON la.id = a.listing_attendee_id`);
-  const orphanRows = await queryAllPrimary<{ readonly id: number }>(
-    sql`SELECT a.id FROM stock_allocations AS a
-        LEFT JOIN listing_attendees AS la ON la.id = a.listing_attendee_id
-        WHERE la.id IS NULL`,
-  );
   const a1AllocId = fixture.getA1AllocId();
-  const a1Row = bookingRows[0];
-  const a1Alloc = allocs.find((row) => row.id === a1AllocId);
-  const a2Alloc = allocs.find((row) => row.id === fixture.a2AllocId);
-  const ownerRow = ownerRows.find((row) => row.id === a1AllocId);
+  const a1Row = allBookingRows.find(
+    (row) => row.attendeeId === fixture.a1.attendeeId,
+  );
+  const bookingById = byId(allBookingRows);
+  const allocById = byId(allocs);
+  const a1Alloc = allocById.get(a1AllocId);
+  const a2Alloc = allocById.get(fixture.a2AllocId);
+  const ownerAttendeeId =
+    a1Alloc === undefined
+      ? undefined
+      : bookingById.get(a1Alloc.listingAttendeeId)?.attendeeId;
   const allocOwner =
-    ownerRow === undefined
+    ownerAttendeeId === undefined
       ? 0
-      : ownerRow.attendee_id === fixture.a1.attendeeId
+      : ownerAttendeeId === fixture.a1.attendeeId
         ? 1
         : 2;
-  const allocById = byId(allocs);
+  const orphanCount = allocs.filter(
+    (row) => !bookingById.has(row.listingAttendeeId),
+  ).length;
   const listing = requireValue(listings[0], "Missing fixture listing");
   return {
     revision: (id: number) => requiredMapValue(allocById, id).revision,
@@ -174,7 +181,7 @@ const stored = async (fixture: GuardFixture) => {
       A2Alloc: a2Alloc?.status === "reserved" ? "reserved" : "none",
       AllocOwner: allocOwner,
       Duration: listing.durationDays,
-      OrphanAllocs: orphanRows.length,
+      OrphanAllocs: orphanCount,
       StalePinned: fixture.getStaleRows() !== null,
     },
   };
@@ -364,18 +371,11 @@ const GUARD_HANDLERS: Readonly<
 const send = (
   fixture: GuardFixture,
   [action]: GuardCommand,
-  revision: RevisionLookup,
+  { revision }: { readonly revision: RevisionLookup },
 ): GuardResult => GUARD_HANDLERS[action](fixture, revision);
 
-export const observeBookingGuards = observeLinkTrail<
-  GuardFixture,
-  GuardCommand,
-  Awaited<ReturnType<typeof stored>>["state"],
-  number,
-  never,
-  { readonly action: string }
->({
-  fieldsOf: ([action]) => ({ action }),
+export const observeBookingGuards = observeLinkTrail({
+  fieldsOf: ([action]: GuardCommand) => ({ action }),
   prepare,
   send,
   stored,

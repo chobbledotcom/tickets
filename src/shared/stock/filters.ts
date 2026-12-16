@@ -173,7 +173,6 @@ export type FilterableStockItem = StockMeasureItem & {
 /** Context needed to apply pure stock filters over loaded items. */
 type StockFilterContext = {
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
-  readonly listingItemIds: ReadonlySet<number> | null;
   readonly locationIds: ReadonlySet<number> | null;
 };
 
@@ -208,15 +207,11 @@ const matchesWeightRange = (
 
 const matchesQuery = (
   item: Pick<StockMeasureItem, "name" | "sku">,
-  query: string,
-): boolean => {
-  if (query === "") return true;
-  const needle = query.toLowerCase();
-  return (
-    item.sku.toLowerCase().includes(needle) ||
-    item.name.toLowerCase().includes(needle)
-  );
-};
+  needle: string,
+): boolean =>
+  needle === "" ||
+  item.sku.toLowerCase().includes(needle) ||
+  item.name.toLowerCase().includes(needle);
 
 /** Apply every stock item filter but the attribute choices in one pure pass.
  *  The attribute bars offer the options of the rows that this pass keeps, so
@@ -228,12 +223,11 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
 ): Item[] => {
   const statusSet =
     filters.statuses.length === 0 ? null : new Set(filters.statuses);
+  const needle = filters.q.toLowerCase();
   return items.filter(
     (item) =>
       (context.locationIds === null ||
         context.locationIds.has(item.locationId)) &&
-      (context.listingItemIds === null ||
-        context.listingItemIds.has(item.id)) &&
       (statusSet === null || statusSet.has(item.status)) &&
       (filters.itemKind === null || item.itemKind === filters.itemKind) &&
       (filters.trackingMode === null ||
@@ -246,6 +240,6 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
         filters.minWeightG,
         filters.maxWeightG,
       ) &&
-      matchesQuery(item, filters.q),
+      matchesQuery(item, needle),
   );
 };

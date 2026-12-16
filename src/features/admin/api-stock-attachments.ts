@@ -97,15 +97,13 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
           : apiErrorResponse("Note not found", 404),
       ),
     ),
-    images: command(custom.images, ({ kind, id }, _body, ok) =>
-      ifExists(id, async () =>
-        ok({
-          images: (
-            await runWithPrimaryReads(() => getImagesForItem(kind, id))
-          ).map(imageAnswer),
-        }),
-      ),
-    ),
+    images: command(custom.images, async ({ kind, id }, _body, ok) => {
+      const [found, rows] = await Promise.all([
+        exists(id),
+        runWithPrimaryReads(() => getImagesForItem(kind, id)),
+      ]);
+      return found ? ok({ images: rows.map(imageAnswer) }) : missingTarget();
+    }),
     notes: command(custom.notes, (target, _body, ok) =>
       ifExists(target.id, async () => {
         const key = await requireRequestPrivateKey();

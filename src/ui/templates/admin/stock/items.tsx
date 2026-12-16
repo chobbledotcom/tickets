@@ -107,11 +107,8 @@ const boxWithChoices =
 const itemSections = (
   choices: StockItemChoices,
   values?: FieldValues,
-): JSX.Element =>
-  sectionedFields(
-    getStockItemForm().fields.map(boxWithChoices(choices)),
-    values,
-  );
+  fields = getStockItemForm().fields,
+): JSX.Element => sectionedFields(fields.map(boxWithChoices(choices)), values);
 
 export const stockItemDeletePage = recordDeletePage<StockItem>(
   "stockItemDelete",
@@ -164,37 +161,30 @@ const placeText = (place: MovementPlace): string => {
     : place.path;
 };
 
-/** What the From and To cells of each kind of row show. A change of status
- *  shows the two statuses. A move shows the two locations. A new item shows
- *  a dash and the location that it arrived at. */
-const movementEnds = (
-  movement: StockMovement,
-): readonly [from: string, to: string] => {
+/** What the From cell of each kind of history row shows. */
+const movementFrom = (movement: StockMovement): string => {
   switch (movement.kind) {
     case "move":
-      return [placeText(movement.fromPlace), placeText(movement.toPlace)];
+      return placeText(movement.fromPlace);
     case "receive":
-      return ["—", placeText(movement.toPlace)];
+      return "—";
     case "status_change":
-      return [
-        itemStatusWord(movement.fromStatus),
-        itemStatusWord(movement.toStatus),
-      ];
+      return itemStatusWord(movement.fromStatus);
   }
 };
 
-/** One end of a row of history: 0 is From, and 1 is To. */
-const movementEnd =
-  (end: 0 | 1) =>
-  (movement: StockMovement): string =>
-    movementEnds(movement)[end];
+/** What the To cell of each kind of history row shows. */
+const movementTo = (movement: StockMovement): string =>
+  movement.kind === "status_change"
+    ? itemStatusWord(movement.toStatus)
+    : placeText(movement.toPlace);
 
 /** The history of an item: when each row arrived, and what it records. */
 const movementTable = defineTable<StockMovement>([
   datetimeColumn("stock.movement.when", (movement) => movement.created),
   wordColumn("stock.movement.what", "stock.movement.kind", "kind"),
-  translatedTableColumn("stock.movement.from", movementEnd(0)),
-  translatedTableColumn("stock.movement.to", movementEnd(1)),
+  translatedTableColumn("stock.movement.from", movementFrom),
+  translatedTableColumn("stock.movement.to", movementTo),
 ]);
 
 export const StockItemEditPanel = ({
@@ -206,6 +196,7 @@ export const StockItemEditPanel = ({
   choices: StockItemChoices;
   item: StockItem;
 } & SubmittedValueProps): JSX.Element => {
+  const fields = getStockItemForm().fields;
   const movable = canMoveStock(item, choices.checkedOut);
   const locations = movable
     ? choices.locations
@@ -225,7 +216,8 @@ export const StockItemEditPanel = ({
       {notice && <p class="notice">{notice}</p>}
       {itemSections(
         { ...choices, locations },
-        values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
+        values ?? entityToFieldValues(item, fields, {}),
+        fields,
       )}
     </>,
   );

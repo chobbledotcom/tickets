@@ -48,12 +48,11 @@ import {
 } from "#src/ui/client/stock-scanner-modes.ts";
 import { actionButton } from "#src/ui/client/stock-scanner-view.ts";
 
-const syncModeTabs = (root: HTMLElement, nextMode: StockScanMode): void => {
-  for (const mode of STOCK_SCAN_MODES) {
-    const tab = requiredChild<HTMLButtonElement>(
-      root,
-      `[data-scan-mode="${mode}"]`,
-    );
+const syncModeTabs = (
+  modeTabs: readonly (readonly [StockScanMode, HTMLButtonElement])[],
+  nextMode: StockScanMode,
+): void => {
+  for (const [mode, tab] of modeTabs) {
     const active = mode === nextMode;
     tab.setAttribute("aria-selected", active ? "true" : "false");
     // single-assignment-ignore: toggle tab active class
@@ -68,61 +67,73 @@ const readButtonCommand = (btn: HTMLButtonElement, idAttr: string) =>
     sku: requiredAttribute(btn, "data-item-sku"),
   });
 
+const DELEGATED_BUTTON_SELECTOR = [
+  "[data-scan-mode]",
+  "[data-pick-scan]",
+  "[data-scanner-retry]",
+  "[data-inspect-event]",
+  "[data-audit-move]",
+  "[data-audit-missing]",
+].join(", ");
+
 const wireDelegatedActions = (
   ctx: ScannerContext,
   setMode: (mode: StockScanMode) => void,
 ): void => {
-  clickDelegate<HTMLButtonElement>("[data-scan-mode]", (btn) => {
-    setMode(
-      v.parse(StockScanModeSchema, requiredAttribute(btn, "data-scan-mode")),
-    );
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-pick-scan]", (btn) => {
-    void scanRawInput(ctx, requiredAttribute(btn, "data-pick-scan"));
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-scanner-retry]", () => {
-    void requireValue(
-      ctx.state.pendingRetry,
-      "retry button clicked without pending retry",
-    )();
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-inspect-event]", (btn) => {
-    const event = requiredAttribute(btn, "data-inspect-event");
-    const base = readButtonCommand(btn, "data-item-id");
-    void runTransition(ctx, { ...base, event }, () => {
-      void inspectAndShow(ctx, "stock_item", base.itemId);
-    });
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-audit-move]", (btn) => {
-    const loc = requireValue(
-      ctx.state.auditLocation,
-      "audit move button clicked without active audit location",
-    );
-    const base = readButtonCommand(btn, "data-audit-move");
-    void runMove(
-      ctx,
-      {
-        ...base,
-        includeAccessories: false,
-        locationId: loc.id,
-        locationPath: loc.path,
-      },
-      (moved) => {
-        const updated = toAuditItem(moved.item, loc);
-        // single-assignment-ignore: reconcile audit expected list after explicit move
-        ctx.state.auditExpected = upsertById(ctx.state.auditExpected, updated);
-        // single-assignment-ignore: reconcile audit scanned list after explicit move
-        ctx.state.auditScanned = upsertById(ctx.state.auditScanned, updated);
-        ctx.renderAudit();
-      },
-    );
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-audit-missing]", (btn) => {
+  clickDelegate<HTMLButtonElement>(DELEGATED_BUTTON_SELECTOR, (btn) => {
+    if (btn.hasAttribute("data-scan-mode")) {
+      setMode(
+        v.parse(StockScanModeSchema, requiredAttribute(btn, "data-scan-mode")),
+      );
+      return;
+    }
+    if (btn.hasAttribute("data-pick-scan")) {
+      void scanRawInput(ctx, requiredAttribute(btn, "data-pick-scan"));
+      return;
+    }
+    if (btn.hasAttribute("data-scanner-retry")) {
+      void requireValue(
+        ctx.state.pendingRetry,
+        "retry button clicked without pending retry",
+      )();
+      return;
+    }
+    if (btn.hasAttribute("data-inspect-event")) {
+      const event = requiredAttribute(btn, "data-inspect-event");
+      const base = readButtonCommand(btn, "data-item-id");
+      void runTransition(ctx, { ...base, event }, () => {
+        void inspectAndShow(ctx, "stock_item", base.itemId);
+      });
+      return;
+    }
+    if (btn.hasAttribute("data-audit-move")) {
+      const loc = requireValue(
+        ctx.state.auditLocation,
+        "audit move button clicked without active audit location",
+      );
+      const base = readButtonCommand(btn, "data-audit-move");
+      void runMove(
+        ctx,
+        {
+          ...base,
+          includeAccessories: false,
+          locationId: loc.id,
+          locationPath: loc.path,
+        },
+        (moved) => {
+          const updated = toAuditItem(moved.item, loc);
+          // single-assignment-ignore: reconcile audit expected list after explicit move
+          ctx.state.auditExpected = upsertById(
+            ctx.state.auditExpected,
+            updated,
+          );
+          // single-assignment-ignore: reconcile audit scanned list after explicit move
+          ctx.state.auditScanned = upsertById(ctx.state.auditScanned, updated);
+          ctx.renderAudit();
+        },
+      );
+      return;
+    }
     const base = readButtonCommand(btn, "data-audit-missing");
     void runTransition(ctx, { ...base, event: "report_missing" }, () => {
       // single-assignment-ignore: remove missing item from expected audit list
@@ -264,6 +275,14 @@ export const initStockScanner = (): void => {
     wording,
   };
 
+  const modeTabs = STOCK_SCAN_MODES.map(
+    (mode) =>
+      [
+        mode,
+        requiredChild<HTMLButtonElement>(root, `[data-scan-mode="${mode}"]`),
+      ] as const,
+  );
+
   const setMode = (nextMode: StockScanMode): void => {
     // single-assignment-ignore: active UI mode switch
     state.mode = nextMode;
@@ -271,7 +290,7 @@ export const initStockScanner = (): void => {
     ctx.clearRetry();
     ctx.clearAmbiguous();
     state.cameraLoop?.resetLastCode();
-    syncModeTabs(root, nextMode);
+    syncModeTabs(modeTabs, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
     statusBar.classList.toggle("hidden", nextMode !== "status");
     auditBar.classList.toggle("hidden", nextMode !== "audit");

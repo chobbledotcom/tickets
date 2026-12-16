@@ -194,9 +194,13 @@ const send = (
 const prepare = async (at: number, kase: Case) => {
   const sku = `T${at}`;
   const home = await addLocation(`S${at}`, "");
-  const other = await addLocation(`M${at}`, "");
+  const other =
+    kase.action === "move" ? (await addLocation(`M${at}`, "")).id : 0;
   const { id } = await addItem(sku, home.id);
-  const accessory = await addItem(`A${at}`, home.id);
+  const accessoryId =
+    kase.linked === true || kase.action === "attach" || kase.action === "detach"
+      ? (await addItem(`A${at}`, home.id)).id
+      : 0;
   await sendInOrder(
     ROUTES[kase.status === "absent" ? "retired" : kase.status],
     sku,
@@ -205,7 +209,7 @@ const prepare = async (at: number, kase: Case) => {
   );
   if (kase.linked === true) {
     requireSuccess(
-      await attachAccessory(id, accessory.id),
+      await attachAccessory(id, accessoryId),
       `Setup link for ${sku}`,
     );
   }
@@ -213,13 +217,7 @@ const prepare = async (at: number, kase: Case) => {
     id,
     name: sku,
     send: (action: Action, page: number) =>
-      send(
-        action,
-        id,
-        sku,
-        { accessoryId: accessory.id, home: home.id, other: other.id },
-        page,
-      ),
+      send(action, id, sku, { accessoryId, home: home.id, other }, page),
   };
 };
 

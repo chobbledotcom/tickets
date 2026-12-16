@@ -43,7 +43,7 @@ type ForecastAllocation = ForecastInput["allocations"][number];
 type ForecastBooking = ForecastInput["bookings"][number];
 type ForecastItem = ForecastInput["items"][number];
 
-export const BULK_UNIT_WEIGHT_G = 100;
+const BULK_UNIT_WEIGHT_G = 100;
 const DAY = testDate("2026-06-13");
 const NEXT_DAY = testDate("2026-06-14");
 const DAY_AFTER = testDate("2026-06-15");
@@ -406,8 +406,7 @@ const observeScenario = (entry: SupplyScenario): SupplyFact => {
 };
 
 /** Production facts for all eight scenarios, in scenario order. */
-export const SUPPLY_FACTS: readonly SupplyFact[] =
-  SCENARIOS.map(observeScenario);
+const SUPPLY_FACTS: readonly SupplyFact[] = SCENARIOS.map(observeScenario);
 
 const moduleFor = tlaFactModuleFor(
   "StockSupplyConservationData",

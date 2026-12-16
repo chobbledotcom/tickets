@@ -86,7 +86,7 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
     const alice = await room.book("Alice Guard", SAT, {
       email: "alice@example.test",
     });
-    const bob = await room.book("Bob MergeTarget", SUN, {
+    const bob = await room.order("Bob MergeTarget", SUN, {
       email: "bob@example.test",
     });
     const hold = await room.reserve(alice, stage);

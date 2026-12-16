@@ -138,13 +138,18 @@ export const sendItemEndpoint = async (
   });
 };
 
-type StoredSnapshot<
-  State extends Record<string, unknown>,
-  Id extends number,
-> = {
+/** Snapshot carrying per-item revision lookup for stock link observers. */
+export type RevisionSnapshot<Id extends number> = {
   readonly revision: (id: Id) => number;
-  readonly state: State;
 };
+
+const mergeFields = <A extends object, B extends object>(
+  a: A,
+  b: B,
+): A & B => ({
+  ...a,
+  ...b,
+});
 
 /** Observe a sequence of commands on an isolated database, applying any
  *  negative-control fault only on the final command. */
@@ -152,20 +157,19 @@ export const observeLinkTrail =
   <
     Fixture,
     Command,
-    State extends Record<string, unknown>,
-    Id extends number,
-    Fault extends string,
+    Snapshot extends { readonly state: Record<string, unknown> },
     CommandFields extends Record<string, unknown>,
+    Fault extends string = never,
   >(spec: {
     readonly fieldsOf: (command: Command) => CommandFields;
     readonly prepare: () => Promise<Fixture>;
     readonly send: (
       fixture: Fixture,
       command: Command,
-      revision: (id: Id) => number,
+      before: NoInfer<Snapshot>,
       fault?: Fault,
     ) => Promise<Result<unknown, string>>;
-    readonly stored: (fixture: Fixture) => Promise<StoredSnapshot<State, Id>>;
+    readonly stored: (fixture: Fixture) => Promise<Snapshot>;
   }) =>
   (commands: readonly Command[], fault?: Fault) =>
     withStockDb(async () => {
@@ -176,16 +180,15 @@ export const observeLinkTrail =
         const result = await spec.send(
           fixture,
           command,
-          before.revision,
+          before,
           command === commands.at(-1) ? fault : undefined,
         );
         const next = spec.stored(fixture);
         setState(next);
-        return {
-          ...spec.fieldsOf(command),
-          outcome: writeOutcome(result),
-          ...commandSides(before.state, (await next).state),
-        };
+        return mergeFields(
+          { ...spec.fieldsOf(command), outcome: writeOutcome(result) },
+          commandSides<Snapshot["state"]>(before.state, (await next).state),
+        );
       };
       return mapSequential(observe)(commands);
     });

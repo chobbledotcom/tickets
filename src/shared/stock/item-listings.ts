@@ -32,6 +32,12 @@ export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
 export type StockItemListingFailure =
   keyof typeof STOCK_ITEM_LISTING_FAILURE_STATUS;
 
+/** One listing link row carrying its resolved listing name for Overview tables. */
+export type NamedListingLink = {
+  readonly listingId: number;
+  readonly listingName: string;
+};
+
 /** One item-to-listing link as the admin API answers with it. */
 export const StockItemListingRowSchema = listingLinkRowSchema("stock_item_id");
 
@@ -117,24 +123,16 @@ export const attachItemListingRefusalOrNull = (facts: {
   return updateItemListingRefusalOrNull(facts);
 };
 
-/** The listings not yet linked to this stock item. */
-export const attachableListingChoices = <
-  Listing extends { readonly id: number },
->(
-  listings: readonly Listing[],
-  linkedListingIds: ReadonlySet<number>,
-): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));
-
 /** Reverse chronological attachable listings not already present in `linked`. */
 export const attachableListingChoicesFor = <
   Listing extends { readonly id: number },
 >(
   allListings: readonly Listing[] | undefined,
   linked: readonly { readonly listingId: number }[],
-): Listing[] =>
-  allListings
-    ? attachableListingChoices(
-        allListings.toReversed(),
-        new Set(linked.map((link) => link.listingId)),
-      )
-    : [];
+): Listing[] => {
+  if (!allListings) return [];
+  const linkedIds = new Set(linked.map((link) => link.listingId));
+  return allListings
+    .toReversed()
+    .filter((listing) => !linkedIds.has(listing.id));
+};

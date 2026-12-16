@@ -11,6 +11,7 @@ import {
   type ItemEndpointAction,
   observeLinkTrail,
   prepareStockItems,
+  type RevisionSnapshot,
   readItemsAnd,
   sendItemEndpoint,
 } from "#scripts/verify-models/stock-link-model.ts";
@@ -89,7 +90,7 @@ export type LinkFault = "wrongPair" | "detachBoth" | "retiredLinked";
 const send = async (
   fixture: Fixture,
   [action, item, listing, quantity]: LinkCommand,
-  revision: (id: Id) => number,
+  { revision }: RevisionSnapshot<Id>,
   fault?: LinkFault,
 ) => {
   const id = fixture.itemId(item);

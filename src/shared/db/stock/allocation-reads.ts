@@ -4,7 +4,6 @@
  */
 
 import { pick } from "@std/collections/pick";
-import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
@@ -16,9 +15,10 @@ import {
   equalIf,
   greaterThan,
   inQuery,
+  literal,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { NodeOf } from "#db/select/shape.ts";
+import type { Node, NodeOf } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
@@ -30,6 +30,7 @@ import {
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
 import { stockPoolsWhere } from "#db/stock/listing-links.ts";
+import { activeAllocation } from "#db/stock/on-hand.ts";
 import {
   demandReads,
   pickerAvailability,
@@ -71,9 +72,7 @@ import {
   readKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
 import {
-  ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
-  isStockItemUsable,
   type StockAllocationStatus,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
@@ -124,12 +123,26 @@ export const getStockAllocationForConfirm = (
       })),
   );
 
+/** Read only an allocation's plaintext id and item id for POST confirmation. */
+export const getStockAllocationItemId = (
+  id: number,
+): Promise<{ readonly id: number; readonly stockItemId: number } | null> =>
+  queryOnePrimary(from(allocTable).where({ id }).pick("id", "stockItemId"));
+
 export type StockAllocationListFilters = {
   readonly attendeeId?: number | undefined;
   readonly listingAttendeeId?: number | undefined;
   readonly status?: StockAllocationStatus | undefined;
   readonly stockItemId?: number | undefined;
 };
+
+const allocationStatusFilter = (
+  alloc: Node<"stock_allocations">,
+  status: StockAllocationStatus | undefined,
+): readonly Condition[] =>
+  status !== undefined && isAllocationActive({ status })
+    ? [activeAllocation(alloc), equal(alloc.status, literal(status))]
+    : [equalIf(alloc.status, status)];
 
 /** List up to 500 stock allocations matching optional filters (newest first). */
 export const listStockAllocations = (
@@ -146,7 +159,7 @@ export const listStockAllocations = (
               .values((line) => line.id),
           ),
         equalIf(alloc.listingAttendeeId, filters.listingAttendeeId),
-        equalIf(alloc.status, filters.status),
+        ...allocationStatusFilter(alloc, filters.status),
         equalIf(alloc.stockItemId, filters.stockItemId),
       ])
       .orderBy(newestFirst)
@@ -182,17 +195,18 @@ const attendeeAllocations = (attendeeId: number) =>
   );
 
 const activeAllocationsQuery = (read: BookingAllocationRead) =>
-  read
-    .where({ status: ACTIVE_ALLOCATION_STATUSES })
-    .sortedBy("id")
-    .select(bookingAllocationColumns);
+  read.where(activeAllocation).sortedBy("id").select(bookingAllocationColumns);
+
+/** Typed statement for one attendee's active stock allocations. */
+export const attendeeActiveAllocationsQuery = (attendeeId: number) =>
+  activeAllocationsQuery(attendeeAllocations(attendeeId));
 
 /** Read active allocations for one attendee when the warehouse feature is enabled. */
 export const readAttendeeActiveAllocations = (
   attendeeId: number,
 ): Promise<ActiveBookingAllocation[]> =>
   settingsRead.features.warehouse
-    ? readRows(activeAllocationsQuery(attendeeAllocations(attendeeId)))
+    ? readRows(attendeeActiveAllocationsQuery(attendeeId))
     : Promise.resolve([]);
 
 /** Active allocations for a specific list of `listing_attendees.id` rows on
@@ -211,11 +225,20 @@ export const activeAllocationsForBookingRowIds = async (
 };
 
 const itemAllocationColumns = (
-  alloc: Parameters<typeof allocationWindowSelect>[0],
+  alloc: Node<
+    "stock_allocations",
+    {
+      listingAttendee: {
+        attendee: Record<never, never>;
+        listing: Record<never, never>;
+      };
+    }
+  >,
 ) => ({
-  ...allocationWindowSelect(alloc),
+  ...allocationWindowSelect(alloc, alloc.listingAttendee.listing.date),
   attendeeId: alloc.listingAttendee.attendeeId,
   listingName: alloc.listingAttendee.listing.name,
+  piiBlob: alloc.listingAttendee.attendee.piiBlob,
   revision: alloc.revision,
 });
 
@@ -230,11 +253,14 @@ export type ItemAllocationView = StockBookingDates & {
   readonly status: StockAllocationStatus;
 };
 
-/** The item Overview shows the 50 most recent allocations. */
+/** The item Overview shows the 50 most recent allocations with sealed PII for
+ *  in-memory attendee name decryption (no second DB round-trip). */
 export const itemAllocationsQuery = (
   stockItemId: number,
-): RowsStatement<Omit<ItemAllocationView, "attendeeName">> =>
-  from(allocTable, { listingAttendee: { listing: {} } })
+): RowsStatement<
+  Omit<ItemAllocationView, "attendeeName"> & { readonly piiBlob: string }
+> =>
+  from(allocTable, { listingAttendee: { attendee: {}, listing: {} } })
     .where({ stockItemId })
     .orderBy(newestFirst)
     .limit(50)
@@ -247,18 +273,6 @@ export const withAttendeeName =
     ...row,
     attendeeName: requiredMapValue(names, row.attendeeId),
   });
-
-/** Decrypt each customer name once on the primary, after selecting visible rows. */
-export const withAllocationAttendeeNames = async <
-  Row extends { attendeeId: number },
->(
-  rows: readonly Row[],
-  privateKey: CryptoKey,
-) => {
-  const ids = unique(rows.map((row) => row.attendeeId));
-  const names = await getAttendeeNamesByIds(ids, privateKey, { primary: true });
-  return rows.map(withAttendeeName(names));
-};
 
 export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
   readonly freeQuantity: number;
@@ -365,9 +379,7 @@ export const loadAttendeeStockTabData = async (
     await pickerAvailability(page, demand, filter, lineWindows);
   const activeIntervalsByItem = groupAllocationsByItem(active, timezone);
   type PickerItem = (typeof items)[number];
-  const usableItems = sortedByString((item: PickerItem) => item.sku)(
-    items.filter(isStockItemUsable),
-  );
+  const usableItems = sortedByString((item: PickerItem) => item.sku)(items);
   // Compute overlap peaks once per distinct booking window across all lines.
   const freeByWindowKey = new Map(
     uniqueBy(bookingWindowKey)(lineWindows).map((window) => [

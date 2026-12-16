@@ -1,12 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import type { StockMeasureItem } from "#shared/stock/calculators.ts";
+import type {
+  StockCapacityLocation,
+  StockMeasureItem,
+} from "#shared/stock/calculators.ts";
 import {
   computeAuditDiff,
   findMoveOverload,
   type MovableAccessoryCandidate,
-  type OverloadCheckLocation,
   planAccessoryMoves,
   STOCK_SCAN_MODES,
   STOCK_SCANNER_WORD_TABLE,
@@ -23,11 +25,8 @@ import {
 
 const makeLoc = (
   id: number,
-  overrides: Partial<OverloadCheckLocation> = {},
-): OverloadCheckLocation => ({
-  ...stockCapacityLocation(id, overrides),
-  path: overrides.path ?? `L${id}`,
-});
+  overrides: Partial<StockCapacityLocation> = {},
+): StockCapacityLocation => stockCapacityLocation(id, overrides);
 
 const makeItem = (
   id: number,
@@ -66,16 +65,15 @@ describe("shared > stock > scanner", () => {
   });
 
   it("detects new weight or volume overloads without false-triggering sibling moves under an overloaded zone", () => {
-    const locations: OverloadCheckLocation[] = [
-      makeLoc(1, { maxWeightG: 500, parentId: null, path: "Z1" }),
-      makeLoc(2, { maxWeightG: 400, parentId: 1, path: "Z1/B1" }),
+    const locations: StockCapacityLocation[] = [
+      makeLoc(1, { maxWeightG: 500, parentId: null }),
+      makeLoc(2, { maxWeightG: 400, parentId: 1 }),
       makeLoc(3, {
         maxVolumeCm3: 100,
         maxWeightG: 400,
         parentId: 1,
-        path: "Z1/B2",
       }),
-      makeLoc(4, { maxWeightG: null, parentId: null, path: "Z2" }),
+      makeLoc(4, { maxWeightG: null, parentId: null }),
     ];
     const items: StockMeasureItem[] = [
       makeItem(10, 2, { weightG: 300 }),
@@ -101,7 +99,6 @@ describe("shared > stock > scanner", () => {
     );
     expect(weightRes.overload).toEqual({
       locationId: 2,
-      locationPath: "Z1/B1",
       maxVolumeCm3: null,
       maxWeightG: 400,
       projectedVolumeCm3: 0,
@@ -119,7 +116,6 @@ describe("shared > stock > scanner", () => {
     );
     expect(volRes.overload).toEqual({
       locationId: 3,
-      locationPath: "Z1/B2",
       maxVolumeCm3: 100,
       maxWeightG: 400,
       projectedVolumeCm3: 1000,

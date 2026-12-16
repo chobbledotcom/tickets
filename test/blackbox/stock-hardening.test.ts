@@ -53,8 +53,8 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     });
     await linkItemListing(api, spkA.id, directShow.id, 1);
     await linkPoolListing(api, pool.id, daily.id, 2);
-    await room.book("Direct Guest", directShow);
-    await room.book("Pool Guest", tomorrow);
+    await room.order("Direct Guest", directShow);
+    await room.order("Pool Guest", tomorrow);
 
     // P1.4: bulk checkout subtracts checked-out units from bin capacity and scanner audit.
     const cables = await room.bulk("CBL-W", 5, { weight_g: 200 });
@@ -117,9 +117,9 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
     await linkItemListing(api, histItem.id, pastShow.id, 1);
     await linkItemListing(api, histItem.id, undatedShow.id, 1);
     await linkItemListing(api, inRangeItem.id, inRangeShow.id, 1);
-    await room.book("Past Guest", pastShow);
-    await room.book("Undated Guest", undatedShow);
-    await room.book("Range Guest", inRangeShow);
+    await room.order("Past Guest", pastShow);
+    await room.order("Undated Guest", undatedShow);
+    await room.order("Range Guest", inRangeShow);
 
     const range = `?from=${from}&to=${tomorrow}`;
     const fc = await readForecast(api, range);

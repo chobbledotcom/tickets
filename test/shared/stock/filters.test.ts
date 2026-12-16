@@ -108,7 +108,6 @@ describe("stock item filters", () => {
         [2, "no_accessories" as const],
         [3, "incomplete" as const],
       ]),
-      listingItemIds: null,
       locationIds: null,
     };
 
@@ -125,14 +124,6 @@ describe("stock item filters", () => {
         { ...baseContext, locationIds: new Set([10]) },
       ).map((i) => i.id),
     ).toEqual([1, 3]);
-
-    expect(
-      applyStockItemFilters(
-        items,
-        { ...EMPTY_STOCK_FILTERS, listingId: 5 },
-        { ...baseContext, listingItemIds: new Set([2]) },
-      ).map((i) => i.id),
-    ).toEqual([2]);
 
     expect(
       applyStockItemFilters(
@@ -244,7 +235,6 @@ describe("stock item filters", () => {
     ];
     const context = {
       kitReadinessByItem: new Map(),
-      listingItemIds: null,
       locationIds: null,
     };
     const idsFor = (range: { maxWeightG?: number; minWeightG?: number }) =>
@@ -269,7 +259,6 @@ describe("stock item filters", () => {
     ];
     const context = {
       kitReadinessByItem: new Map(),
-      listingItemIds: null,
       locationIds: null,
     };
     const idsFor = (filters: Partial<StockItemFilterState>) =>

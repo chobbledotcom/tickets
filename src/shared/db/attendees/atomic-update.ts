@@ -23,7 +23,12 @@ import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
-import { executeBatchWithResults, queryAllPrimary } from "#db/client.ts";
+import {
+  executeBatchWithResults,
+  queryAllPrimary,
+  queryBatchPrimary,
+  resultRows,
+} from "#db/client.ts";
 import { abortUnless, isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import {
   among,
@@ -367,6 +372,25 @@ const allocatedListingIdsForBookings = listingIdsForBookingsWhere(
 );
 export const answeredListingIds = listingIdsForBookingsWhere(holdsAnswers);
 
+const readRefusalListingIds = async (
+  attendeeId: number,
+  stockTargets: readonly ListingAttendeeRow[],
+  removed: readonly ListingAttendeeRow[],
+): Promise<readonly [number[], number[]]> => {
+  const [stockResult, answerResult] = await queryBatchPrimary([
+    matchingBookingListingIds(attendeeId, stockTargets, holdsActiveAllocations),
+    matchingBookingListingIds(attendeeId, removed, holdsAnswers),
+  ]);
+  return [
+    resultRows<{ listing_id: number }>(stockResult).map(
+      (row) => row.listing_id,
+    ),
+    resultRows<{ listing_id: number }>(answerResult).map(
+      (row) => row.listing_id,
+    ),
+  ];
+};
+
 const refused = (
   reason: AttendeeUpdateFailureReason,
   listingIds: number[] = [],
@@ -419,16 +443,12 @@ export const applyAttendeeAtomicEdit = async (
   if (lostPlans.length > 0) return refused("subscription_live", lostPlans);
 
   const plan = planLines(desired, existingByKey, allowOverbook);
-  const stockBlocked = await allocatedListingIdsForBookings(attendeeId, [
-    ...removed,
-    ...plan.stock,
-  ]);
+  const stockTargets = [...removed, ...plan.stock];
+  const [stockBlocked, answered] =
+    removedLineAnswers === "refuse" && removed.length > 0
+      ? await readRefusalListingIds(attendeeId, stockTargets, removed)
+      : [await allocatedListingIdsForBookings(attendeeId, stockTargets), []];
   if (stockBlocked.length > 0) return refused("stock_allocated", stockBlocked);
-
-  const answered =
-    removedLineAnswers === "refuse"
-      ? await answeredListingIds(attendeeId, removed)
-      : [];
   if (answered.length > 0) return refused("answers_held", answered);
 
   if (!allowOverbook) {

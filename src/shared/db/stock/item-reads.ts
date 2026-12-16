@@ -2,6 +2,7 @@
  * Read projections for a single stock item's Overview page and movement history.
  */
 
+import { decryptAttendeeNames } from "#db/attendees/queries.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
@@ -17,7 +18,7 @@ import { itemAllocationStatusesQuery } from "#db/stock/allocation-guards.ts";
 import {
   type ItemAllocationView,
   itemAllocationsQuery,
-  withAllocationAttendeeNames,
+  withAttendeeName,
 } from "#db/stock/allocation-reads.ts";
 import {
   itemListingLinks,
@@ -29,7 +30,7 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import { listingChoicesQuery } from "#db/stock/listing-links.ts";
-import { byId, requiredMapValue } from "#fp";
+import { byId, requiredMapValue, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
@@ -134,11 +135,30 @@ export type StockItemOverview = {
   readonly pool: LinkOptionChoice | null;
 };
 
+const decryptRecentAllocations = async (
+  recentAllocs: readonly (Omit<ItemAllocationView, "attendeeName"> & {
+    readonly piiBlob: string;
+  })[],
+  getPrivateKey: () => Promise<CryptoKey>,
+): Promise<ItemAllocationView[]> => {
+  if (recentAllocs.length === 0) return [];
+  const contacts = uniqueBy(
+    (row: (typeof recentAllocs)[number]) => row.attendeeId,
+  )(recentAllocs).map(({ attendeeId, piiBlob }) => ({
+    id: attendeeId,
+    piiBlob,
+  }));
+  const names = await decryptAttendeeNames(contacts, await getPrivateKey());
+  return recentAllocs.map(({ piiBlob: _piiBlob, ...row }) =>
+    withAttendeeName(names)(row),
+  );
+};
+
 /** Load one stock item's Overview data in one primary batch. */
 export const stockItemOverviewData = async (
   item: StockItem,
   writable: boolean,
-  privateKey: CryptoKey,
+  getPrivateKey: () => Promise<CryptoKey>,
 ): Promise<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
   const baseReads = [
@@ -182,9 +202,9 @@ export const stockItemOverviewData = async (
     checkedOut,
   );
   const locationId = requiredMapValue(itemById, item.id).locationId;
-  const allocations = await withAllocationAttendeeNames(
+  const allocations = await decryptRecentAllocations(
     recentAllocs,
-    privateKey,
+    getPrivateKey,
   );
   return {
     ...kitMembersOf(links, items, locations, item.id),

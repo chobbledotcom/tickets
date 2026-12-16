@@ -1,6 +1,8 @@
 /** Stock pool pages and pool-to-listing link commands. */
 
+import { tables } from "#db/select/tables.ts";
 import { poolListingLinks, stockPoolOverviewData } from "#db/stock/pools.ts";
+import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -46,8 +48,8 @@ const pages = recordPages(stockPoolRecord, {
 });
 
 const listingHandlers = parentListingLinkHandlers("pool", {
+  exists: stockRowExistsPrimary(tables.stock_pools),
   links: poolListingLinks,
-  load: stockPoolRecord.load,
   refusals: stockPoolListingRefusals,
 });
 

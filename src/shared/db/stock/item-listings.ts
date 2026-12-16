@@ -24,6 +24,7 @@ import { listingPoolReads, withPoolSupplyCounts } from "#db/stock/pools.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
 import {
   attachItemListingRefusalOrNull,
+  type NamedListingLink,
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
@@ -46,9 +47,7 @@ export const itemListingLinks = listingLinkResource.stock_item_listings({
 type StockItemListing = DecodedRowOf<"stock_item_listings">;
 
 /** One linked listing on a stock item Overview. */
-export type StockItemListingMember = StockItemListing & {
-  readonly listingName: string;
-};
+export type StockItemListingMember = StockItemListing & NamedListingLink;
 
 /** One linked stock item shown on a listing's Stock tab. */
 export type ListingStockMember = StockItemListing & StockMemberSummary;
@@ -100,7 +99,7 @@ export const listingStockData = async (listingId: number) => {
   ] = await readBatchPrimary([
     linkedStockItemsQuery(listingId),
     attachableStockItemsQuery(listingId),
-    packedKitLinksQuery(),
+    packedKitLinksQuery(itemListingLinks.linkedParentIds(listingId)),
     ...listingPoolReads(listingId),
   ]);
   return {

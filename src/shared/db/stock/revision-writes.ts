@@ -14,6 +14,7 @@ import {
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
+  resultRows,
   type TxScope,
   useTransaction,
   withTransaction,
@@ -45,7 +46,7 @@ import {
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
@@ -77,13 +78,13 @@ const stockLocationById = fromWhereEqual(
   (location) => location.id,
 );
 
+/** Query a stock location's plaintext id and status (no `path` decrypt). */
+export const locationStatusQuery = (locationId: number) =>
+  stockLocationById(locationId).pick("id", "status");
+
 /** Query a stock location's id, path, and status. */
 export const locationSummaryQuery = (locationId: number) =>
   stockLocationById(locationId).pick("id", "path", "status");
-
-/** Read a stock location's id, path, and status inside an open transaction. */
-export const readLocationSummaryOn = (tx: TxScope, locationId: number) =>
-  firstRowOn(tx, locationSummaryQuery(locationId));
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -312,18 +313,20 @@ export const deleteStoredRow =
   (id: number): Promise<Result<null, StatusDeleteFailure>> =>
     onStoredStatus(spec.rows, id, async (tx, row) => {
       if (!spec.machine.deletable(row)) return errorResult("not_retired");
-      await tx.batch(spec.before(id));
-      await writtenRowOn(
-        tx,
-        spec.remove
-          .where((stored) =>
-            and(
-              equal(stored.id, id),
-              among(stored.status, spec.machine.deletableStatuses),
-            ),
-          )
-          .returning("id"),
-        id,
+      const remove = spec.remove
+        .where((stored) =>
+          and(
+            equal(stored.id, id),
+            among(stored.status, spec.machine.deletableStatuses),
+          ),
+        )
+        .returning("id");
+      const results = await tx.batch([...spec.before(id), remove]);
+      firstOf(
+        resultRows<{ id: number }>(
+          requireValue(results.at(-1), `Stock delete missing result for ${id}`),
+        ),
+        `Stock row ${id} left its transaction`,
       );
       return okResult(null);
     });
@@ -338,9 +341,9 @@ type StatusCommandRow<Row> = Row & {
 /** The status command of one stock record. `replay` answers the row that an
  *  earlier command with the same replay key wrote, or null. `machine.plan`
  *  checks the live revision and the table of moves. `check` runs an optional
- *  rule before the write. The SQL update checks the live revision and status
- *  again. `written` runs after the write, on the same transaction, and the
- *  activity line commits with it. `rows` is `recordsOf` of the table. */
+ *  rule before the write and passes any read facts to `written`. The SQL
+ *  update checks the live revision and status again. `written` runs after the
+ *  write, on the same transaction, and the activity line commits with it. */
 export const statusCommand = <
   Status extends string,
   Row extends {
@@ -350,6 +353,7 @@ export const statusCommand = <
   },
   Command,
   ExtraFailure extends string = never,
+  Checked = void,
 >(spec: {
   activityName: string;
   check: (
@@ -358,7 +362,7 @@ export const statusCommand = <
     next: StoredStatus<Status>,
     stored: StoredStatus<Status>,
     command: Command,
-  ) => Promise<ExtraFailure | null>;
+  ) => Promise<Result<Checked, ExtraFailure>>;
   machine: {
     readonly plan: (
       stored: StoredStatus<Status>,
@@ -380,6 +384,7 @@ export const statusCommand = <
     row: Row,
     stored: StoredStatus<Status>,
     command: Command,
+    checked: Checked,
   ) => Promise<Row>;
 }) => {
   type Outcome = Result<
@@ -395,8 +400,8 @@ export const statusCommand = <
   ): Promise<Outcome> => {
     const planned = spec.machine.plan(stored, command);
     if (!planned.ok) return planned;
-    const refused = await spec.check(tx, id, planned.value, stored, command);
-    if (refused !== null) return errorResult(refused);
+    const checked = await spec.check(tx, id, planned.value, stored, command);
+    if (!checked.ok) return checked;
     const row = await writtenRowOn(
       tx,
       await spec.rows.updateStatement(
@@ -406,7 +411,8 @@ export const statusCommand = <
       ),
       id,
     );
-    const finalRow = (await spec.written?.(tx, row, stored, command)) ?? row;
+    const finalRow =
+      (await spec.written?.(tx, row, stored, command, checked.value)) ?? row;
     await logNameActivity(spec.activityName)(
       finalRow.name,
       `moved to ${finalRow.status}`,

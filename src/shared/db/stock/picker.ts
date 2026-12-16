@@ -95,7 +95,8 @@ export const pickerAvailability = async (
 ) => {
   const visible = page.slice(0, PAGE_SIZE);
   const next = page.length > PAGE_SIZE ? visible.at(-1)?.id : undefined;
-  const shown = byId(visible);
+  const usableVisible = visible.filter(isStockItemUsable);
+  const shown = byId(usableVisible);
   const suggested =
     filter.sku || filter.after
       ? []
@@ -126,7 +127,7 @@ export const pickerAvailability = async (
   return {
     active,
     checkedOut: checkedOutMapOf(checkedOut),
-    items: [...extra, ...visible],
+    items: [...extra, ...usableVisible],
     kitParents: new Set(kits.map((row) => row.parentItemId)),
     next,
   };

@@ -13,7 +13,6 @@ import { readBatchOn } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import {
   among,
-  amongConstants,
   and,
   atLeast,
   type Condition,
@@ -26,10 +25,11 @@ import {
   or,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Where } from "#db/select/shape.ts";
+import type { Column, Node, Query, Where } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { activeAllocation } from "#db/stock/on-hand.ts";
 import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { byId } from "#fp";
@@ -46,16 +46,8 @@ import {
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import { listingEditShiftsBookingDates } from "#shared/stock/listing-schedule.ts";
-import {
-  ACTIVE_ALLOCATION_STATUSES,
-  type StockAllocationStatus,
-} from "#shared/stock/machines.ts";
+import type { StockAllocationStatus } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-
-/** One active allocation row loaded with its booking's effective date window. */
-export type ActiveAllocationWithWindow = ActiveAllocationInterval & {
-  readonly id: number;
-};
 
 type ActiveAllocationWindowRow = StockBookingDates & {
   readonly id: number;
@@ -64,31 +56,42 @@ type ActiveAllocationWindowRow = StockBookingDates & {
   readonly stockItemId: number;
 };
 
+/** Left-join `listings` only when the booking has no daily `start_at`, so
+ *  daily bookings skip decrypting encrypted `listings.date` values. */
+export const withStandardListingDate = <
+  Root extends { readonly listingAttendee: Node<"listing_attendees"> },
+  First,
+>(
+  read: Query<Root, First>,
+) =>
+  read.leftJoin("listing", tables.listings, (row) =>
+    and(
+      equal(row.listingAttendee.listingId, row.listing.id),
+      equal(row.listingAttendee.startAt, null),
+    ),
+  );
+
 /** Select booking date window and allocation fields without `id`. */
 export const allocationWindowColumns = (
-  alloc: Node<
-    "stock_allocations",
-    { listingAttendee: { listing: Record<never, never> } }
-  >,
+  alloc: Node<"stock_allocations", { listingAttendee: Record<never, never> }>,
+  listingDate: Column<string | null, string | null>,
 ) => ({
   endAt: alloc.listingAttendee.endAt,
-  listingDate: alloc.listingAttendee.listing.date,
+  listingDate,
   quantity: alloc.quantity,
   startAt: alloc.listingAttendee.startAt,
   status: alloc.status,
+  stockItemId: alloc.stockItemId,
 });
 
 /** Select the shared allocation + booking date window fields on a joined node. */
 export const allocationWindowSelect = (
   alloc: Parameters<typeof allocationWindowColumns>[0],
+  listingDate: Column<string | null, string | null>,
 ) => ({
-  ...allocationWindowColumns(alloc),
+  ...allocationWindowColumns(alloc, listingDate),
   id: alloc.id,
 });
-
-/** Uses SQL literals for `status` so SQLite matches `idx_stock_allocations_active`. */
-export const activeAllocation = (alloc: Node<"stock_allocations">) =>
-  amongConstants(alloc.status, ACTIVE_ALLOCATION_STATUSES);
 
 export const activeAllocationRowsQuery = () =>
   from(tables.stock_allocations).where(activeAllocation);
@@ -124,7 +127,9 @@ export const activeAllocationsWithWindowsQuery = (
   itemIds: readonly number[],
   bounds?: BookingDateBounds,
 ) =>
-  from(tables.stock_allocations, { listingAttendee: { listing: {} } })
+  withStandardListingDate(
+    from(tables.stock_allocations, { listingAttendee: {} }),
+  )
     .where((alloc): readonly Condition[] => [
       among(alloc.stockItemId, itemIds),
       bounds === undefined ||
@@ -134,10 +139,7 @@ export const activeAllocationsWithWindowsQuery = (
         ),
       activeAllocation(alloc),
     ])
-    .select((alloc) => ({
-      ...allocationWindowSelect(alloc),
-      stockItemId: alloc.stockItemId,
-    }));
+    .select((alloc) => allocationWindowSelect(alloc, alloc.listing.date));
 
 /** Shared base columns picked on `stock_allocations` reads and transitions. */
 export const ALLOCATION_ROW_COLS = [
@@ -220,8 +222,8 @@ export const deleteAllocationsForListingStatement = (
 const activeAllocationProbe = (
   matches: (line: Node<"listing_attendees">) => Condition,
 ): SqlStatement =>
-  from(tables.stock_allocations, { listingAttendee: {} })
-    .where((alloc) => [activeAllocation(alloc), matches(alloc.listingAttendee)])
+  from(tables.listing_attendees)
+    .where((line) => [matches(line), holdsActiveAllocations(line)])
     .probe();
 
 export const attendeeActiveAllocationsStatement = (
@@ -305,33 +307,36 @@ export type LiveAllocationItem = StockItemCoreFields & {
 export type AllocationLiveState = {
   readonly activeByItem: ReadonlyMap<
     number,
-    readonly ActiveAllocationWithWindow[]
+    readonly ActiveAllocationInterval[]
   >;
   readonly itemsById: ReadonlyMap<number, LiveAllocationItem>;
 };
 
+/** Base query for stock items matched by ID set. */
+export const stockItemsByIdsQuery = (itemIds: readonly number[]) =>
+  from(tables.stock_items).where((item) => among(item.id, itemIds));
+
 const allocationItemsQuery = (itemIds: readonly number[]) =>
-  from(tables.stock_items)
-    .where((item) => among(item.id, itemIds))
-    .pick(
-      "id",
-      "name",
-      "quantity",
-      "revision",
-      "sku",
-      "status",
-      "trackingMode",
-    );
+  stockItemsByIdsQuery(itemIds).pick(
+    "id",
+    "name",
+    "quantity",
+    "revision",
+    "sku",
+    "status",
+    "trackingMode",
+  );
 
 /** Read live items and their active allocations in one batched round trip. */
 export const readAllocationLiveStateOn = async (
   tx: TxScope,
   itemIds: readonly number[],
   timezone: string,
+  bounds?: BookingDateBounds,
 ): Promise<AllocationLiveState> => {
   const [itemRows, activeRows] = await readBatchOn(tx, [
     allocationItemsQuery(itemIds),
-    activeAllocationsWithWindowsQuery(itemIds),
+    activeAllocationsWithWindowsQuery(itemIds, bounds),
   ]);
   return {
     activeByItem: groupAllocationsByItem(activeRows, timezone),

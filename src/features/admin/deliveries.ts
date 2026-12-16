@@ -105,6 +105,10 @@ const bookingStockAllocations = (
   bookingLegs: readonly AgentRunLeg[],
   lookups: LegLookups,
 ) => {
+  const rowIds = bookingRowIds(bookingLegs).filter((rowId) =>
+    lookups.allocationsByBookingRow.has(rowId),
+  );
+  if (rowIds.length === 0) return [];
   const startRows = new Set(
     bookingLegs
       .filter((leg) => leg.kind === "start")
@@ -115,15 +119,17 @@ const bookingStockAllocations = (
       .filter((leg) => leg.kind === "end")
       .flatMap((leg) => leg.listingAttendeeIds),
   );
-  return bookingRowIds(bookingLegs).flatMap((rowId) => {
+  return rowIds.flatMap((rowId) => {
     const allowedEvents: DeliveryAllocationEvent[] = [
       ...(startRows.has(rowId) ? (["check_out"] as const) : []),
       ...(endRows.has(rowId) ? (["return"] as const) : []),
     ];
-    return (lookups.allocationsByBookingRow.get(rowId) ?? []).map((alloc) => ({
-      ...alloc,
-      allowedEvents,
-    }));
+    return requiredMapValue(lookups.allocationsByBookingRow, rowId).map(
+      (alloc) => ({
+        ...alloc,
+        allowedEvents,
+      }),
+    );
   });
 };
 
@@ -191,17 +197,23 @@ const editTemplateHref = (session: AuthSession): string | null =>
     ? "/admin/logistics/run-sheet"
     : null;
 
-const loadLegLookups = async (
-  legs: AgentRunLeg[],
-  privateKey: CryptoKey,
-): Promise<LegLookups> => {
+const EMPTY_LEG_LOOKUPS: LegLookups = {
+  agentNameById: new Map(),
+  allocationsByBookingRow: new Map(),
+  attendeeById: new Map(),
+  listingNameById: new Map(),
+};
+
+const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
+  if (legs.length === 0) return EMPTY_LEG_LOOKUPS;
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
-  const [rawAttendees, listings, agents, allocationsByBookingRow] =
+  const [rawAttendees, listings, agents, allocationsByBookingRow, privateKey] =
     await Promise.all([
       getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
       getAllListings(),
       logisticsAgents.getAll(),
       activeAllocationsForBookingRowIds(bookingRowIds(legs)),
+      requireRequestPrivateKey(),
     ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
   const attendeeById = byId(
@@ -262,10 +274,11 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     ? parseDateStringOrThrow(selected, "the deliveries date filter")
     : today;
   const tomorrow = addDays(baseDate, 1);
-  const legs = await getAgentRunSheet(agentIds, [baseDate, tomorrow]);
-
-  const privateKey = await requireRequestPrivateKey();
-  const lookups = await loadLegLookups(legs, privateKey);
+  const [legs, dateNav] = await Promise.all([
+    getAgentRunSheet(agentIds, [baseDate, tomorrow]),
+    staff ? buildDateNav(agentIds, today, selected, viewMonth) : null,
+  ]);
+  const lookups = await loadLegLookups(legs);
   const groups = buildGroups(legs, baseDate, tomorrow, lookups);
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
@@ -274,9 +287,6 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     selectedDate: selected ? baseDate : null,
     today,
   });
-  const dateNav = staff
-    ? await buildDateNav(agentIds, today, selected, viewMonth)
-    : null;
   return agentDeliveriesPage(
     days,
     {

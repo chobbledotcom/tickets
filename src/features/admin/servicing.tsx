@@ -1,9 +1,6 @@
 /** Admin servicing-event route shell. */
 
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-} from "#db/attendees/service-cost-legs.ts";
+import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   costBelongsToServicing,
   createServicingEvent,
@@ -17,11 +14,10 @@ import {
   type ServicingEvent,
   type ServicingEventInput,
   serviceBookingKey,
-  servicingHoldsListing,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
-import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
-import { identity, map, mapById, unique } from "#fp";
+import { getAllListings } from "#db/listings/records.ts";
+import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -101,9 +97,7 @@ const loadEditPage = async (
     allListings,
     event,
   );
-  const costListingNames = await listingNamesByIds(
-    unique(map((cost: ServicingCostRecord) => cost.listingId)(costs)),
-  );
+  const costListingNames = fieldById("name")(allListings);
   return renderServicingPage({
     costListingNames,
     costs,
@@ -178,7 +172,7 @@ const handleCostPost = async (
       false,
     );
   }
-  if (!(await servicingHoldsListing(id, listingId))) {
+  if (!event.bookings.some((booking) => booking.listingId === listingId)) {
     return adminRedirect(
       "servicingEdit",
       { id },

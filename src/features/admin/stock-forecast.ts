@@ -57,7 +57,7 @@ export const respondStockForecast = async (
   const requestRange = { ...range.value, today };
   const forecast = await loadStockForecastData({
     ...requestRange,
-    privateKey: await requireRequestPrivateKey(),
+    privateKey: requireRequestPrivateKey,
   });
   if (forecast instanceof KitQuantityOverflow) {
     return handlers.onError({

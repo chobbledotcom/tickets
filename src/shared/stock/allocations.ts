@@ -3,7 +3,6 @@
  *  allocation planning. */
 
 import { sumOf } from "#fp";
-import { sortedByString } from "#fp-strings";
 import { addDays, zonedCalendarDay } from "#shared/dates.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type {
@@ -84,7 +83,7 @@ export type BookingWindow = {
 
 export type StockBookingDates = {
   readonly endAt: string | null;
-  readonly listingDate: string;
+  readonly listingDate: string | null;
   readonly startAt: string | null;
 };
 
@@ -111,7 +110,7 @@ export const bookingWindowOf = (
       rawEnd !== null && rawEnd > startDay ? rawEnd : addDays(startDay, 1);
     return { endDay, startDay };
   }
-  if (input.listingDate !== "") {
+  if (input.listingDate) {
     const day = zonedCalendarDay(input.listingDate, timezone);
     return { endDay: addDays(day, 1), startDay: day };
   }
@@ -183,18 +182,18 @@ export const peakOverlappingQuantity = (
   const unboundedSum = sumOf((row: ActiveAllocationInterval) =>
     row.window === null ? row.quantity : 0,
   )(overlapping);
-  const events = sortedByString(
-    (event: SweepEvent) => `${event.day}${event.kind}`,
-  )(
-    overlapping.flatMap((row): readonly SweepEvent[] => {
+  const events = overlapping
+    .flatMap((row): readonly SweepEvent[] => {
       if (row.window === null) return [];
       const clamped = clampWindow(row.window, target);
       return [
         { day: clamped.startDay, delta: row.quantity, kind: 1 },
         { day: clamped.endDay, delta: -row.quantity, kind: 0 },
       ];
-    }),
-  );
+    })
+    .toSorted((a, b) =>
+      a.day < b.day ? -1 : a.day > b.day ? 1 : a.kind - b.kind,
+    );
   const sweep = events.reduce<{
     readonly conflictDay: DateString | null;
     readonly current: number;
@@ -339,7 +338,10 @@ export const checkNewAllocationForItem = (input: {
  *  enter `checked_out` right now. */
 export const checkOutTransitionRefusal = (input: {
   readonly allocationQuantity: number;
-  readonly existingActive: readonly ActiveAllocationInterval[];
+  readonly existingActive: readonly Pick<
+    ActiveAllocationInterval,
+    "quantity" | "status"
+  >[];
   readonly item: Pick<
     StockItemCoreFields,
     "quantity" | "status" | "trackingMode"

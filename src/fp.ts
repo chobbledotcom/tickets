@@ -151,7 +151,7 @@ export const unique = <T>(array: T[]): T[] => distinct(array);
 /** Remove duplicates by key function. Keeps first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
-  (array: T[]): T[] =>
+  (array: readonly T[]): T[] =>
     distinctBy(array, fn);
 
 /** Group rows by key into a Map. Keeps first-occurrence and input order. */

@@ -370,6 +370,9 @@ describe("stock calculators", () => {
       ).volumeCm3,
     ).toMatchObject({ packedInside: 1000, total: 8000 });
     expect(
+      summarizeStockCollection([tent, pegsOtherBin], links).volumeCm3,
+    ).toMatchObject({ packedInside: 0, total: 9000 });
+    expect(
       summarizeStockCollection([tent, pegsOtherBin], links, "assembled")
         .volumeCm3,
     ).toMatchObject({ packedInside: 1000, total: 8000 });

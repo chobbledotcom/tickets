@@ -142,7 +142,7 @@ export const creditBookingAllocations = (
 type PhysicalSupplyInput = {
   readonly allocatedDirectByItem: ReadonlyMap<number, number>;
   readonly allocatedPoolByItem: ReadonlyMap<number, number>;
-  readonly demandedKeys: ReadonlySet<StockResourceKey>;
+  readonly demandedKeys: Pick<ReadonlySet<StockResourceKey>, "has">;
   readonly items: readonly DemandItem[];
   readonly netCapacityByItem: ReadonlyMap<number, number>;
   readonly unassignedDirectByItem: ReadonlyMap<number, number>;
@@ -258,6 +258,8 @@ export type DemandCatalog<Item extends RequirementItem = DemandItem> = {
   readonly poolLinks: readonly DemandLink<"poolId">[];
 };
 
+const EMPTY_REQUIREMENTS: ReadonlyMap<StockResourceKey, number> = new Map();
+
 /** Listings that share a kit or pool share its expansion. An accessory linked
  *  both directly on the listing and inside a linked kit takes the larger count
  *  rather than double-counting. */
@@ -277,33 +279,19 @@ export const bookingRequirementsOf = (
   )(input.poolLinks);
   const pools = Map.groupBy(input.poolLinks, (link) => link.listingId);
   const direct = Map.groupBy(input.itemLinks, (link) => link.listingId);
-  return (booking: {
-    readonly listingId: number;
-    readonly quantity: number;
-    readonly refunded: boolean;
-  }): ReadonlyMap<StockResourceKey, number> => {
-    if (booking.refunded || booking.quantity <= 0) return new Map();
-    const { listingId, quantity } = booking;
-    const poolLinksFor = (pools.get(listingId) ?? []).map((link) => ({
-      count: safeKitQuantity(quantity * link.quantityRequired, link.poolId),
-      poolId: link.poolId,
-    }));
+  const unitRequirementsFor = (
+    listingId: number,
+  ): ReadonlyMap<StockResourceKey, number> => {
+    const poolLinksFor = pools.get(listingId) ?? [];
     const directLinksFor = (direct.get(listingId) ?? []).flatMap((link) => {
       const root = items.get(link.stockItemId);
-      return root
-        ? [
-            {
-              count: safeKitQuantity(quantity * link.quantityRequired, root.id),
-              root,
-            },
-          ]
-        : [];
+      return root ? [{ count: link.quantityRequired, root }] : [];
     });
     const explicit: StockResourceAmount[] = [
       ...poolLinksFor.map(
-        ({ count, poolId }): StockResourceAmount => ({
+        ({ poolId, quantityRequired }): StockResourceAmount => ({
           key: resourceKey("pool", poolId),
-          quantity: count,
+          quantity: quantityRequired,
         }),
       ),
       ...directLinksFor.map(
@@ -314,8 +302,12 @@ export const bookingRequirementsOf = (
       ),
     ];
     const kitImplied: StockResourceAmount[] = [
-      ...poolLinksFor.flatMap(({ count, poolId }) =>
-        accessoryAmounts(requiredMapValue(poolKits, poolId)(), count, items),
+      ...poolLinksFor.flatMap(({ poolId, quantityRequired }) =>
+        accessoryAmounts(
+          requiredMapValue(poolKits, poolId)(),
+          quantityRequired,
+          items,
+        ),
       ),
       ...directLinksFor.flatMap(({ count, root }) =>
         accessoryAmounts(requiredMapValue(kits, root.id)(), count, items),
@@ -325,5 +317,27 @@ export const bookingRequirementsOf = (
     for (const [key, count] of implied)
       safeKitQuantity(count, parseResourceKey(key).id);
     return mergeMaxByKey(totalByResource(explicit), implied);
+  };
+  const listingUnits = new Map(
+    [...new Set([...pools.keys(), ...direct.keys()])].map((listingId) => [
+      listingId,
+      once(() => unitRequirementsFor(listingId)),
+    ]),
+  );
+  return (booking: {
+    readonly listingId: number;
+    readonly quantity: number;
+    readonly refunded: boolean;
+  }): ReadonlyMap<StockResourceKey, number> => {
+    if (booking.refunded || booking.quantity <= 0) return EMPTY_REQUIREMENTS;
+    const readUnit = listingUnits.get(booking.listingId);
+    if (readUnit === undefined) return EMPTY_REQUIREMENTS;
+    const unit = readUnit();
+    return new Map(
+      Array.from(unit, ([key, count]) => [
+        key,
+        safeKitQuantity(booking.quantity * count, parseResourceKey(key).id),
+      ]),
+    );
   };
 };

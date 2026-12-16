@@ -233,14 +233,17 @@ const loadEditPanel = async (
   ctx: PageCtx,
 ): Promise<JSX.Element> => {
   const { attendee, existing } = entity;
-  const renderListings = await getRenderListings(existing);
+  const [renderListings, packagePaths, questionData] = await Promise.all([
+    getRenderListings(existing),
+    loadPackagePaths(),
+    loadQuestionsForExisting(attendee.id, existing),
+  ]);
   const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
     attendee,
     existing,
     renderListings,
-    await loadPackagePaths(),
+    packagePaths,
   );
-  const questionData = await loadQuestionsForExisting(attendee.id, existing);
   const data = await buildTemplateData("edit", parsed, attendee, {
     ...questionData,
     hasMixedTimings,

@@ -20,7 +20,7 @@ import { from, fromWhereEqual } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
   readStockSnapshots,
-  stockSnapshotOn,
+  savedSnapshotResultOn,
 } from "#db/stock/attribute-snapshot.ts";
 import { checkedOutMapOf } from "#db/stock/on-hand.ts";
 import { capacityItemReads, getLocationCapacityMap } from "#db/stock/query.ts";
@@ -38,7 +38,7 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
-import { okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -75,8 +75,26 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
   readonly parentPath: string;
 };
 
+const LOCATION_LIST_COLUMNS = [
+  "id",
+  "innerHeightMm",
+  "innerLengthMm",
+  "innerWidthMm",
+  "kind",
+  "maxVolumeCm3",
+  "maxWeightG",
+  "name",
+  "parentId",
+  "path",
+  "revision",
+  "status",
+] as const;
+
 /** A location row with its live subtree capacity for the list page. */
-export type StockLocationWithCapacity = StockLocation & {
+export type StockLocationWithCapacity = Pick<
+  StockLocation,
+  (typeof LOCATION_LIST_COLUMNS)[number] | "code" | "parentPath"
+> & {
   readonly capacity: LocationCapacity;
 };
 
@@ -85,7 +103,7 @@ export type StockLocationWithCapacity = StockLocation & {
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
 /** Attach parsed `code` and `parentPath` segments onto a stock location row. */
-export const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
+export const withPathParts = <Row extends { readonly path: string }>(
   row: Row,
 ) => ({
   ...row,
@@ -110,7 +128,9 @@ export const getAllStockLocations = async (): Promise<
   StockLocationWithCapacity[]
 > => {
   const [rows, items, links, checkedOut] = await readBatch([
-    from(table).sortedBy("id").everyColumn(),
+    from(table)
+      .sortedBy("id")
+      .pick(...LOCATION_LIST_COLUMNS),
     ...capacityItemReads(),
   ]);
   const capacities = locationCapacities(
@@ -131,7 +151,10 @@ export const getAllStockLocations = async (): Promise<
 export const getStockLocationCapacity = async (
   id: number,
 ): Promise<LocationCapacity> =>
-  requiredMapValue(await getLocationCapacityMap(readBatchPrimary), id);
+  requiredMapValue(
+    await getLocationCapacityMap(readBatchPrimary, new Set([id])),
+    id,
+  );
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>
@@ -258,8 +281,11 @@ export const stockLocationWrites = revisionWrites({
       input.attributeRefusalMessage,
     );
     await writeMovedPaths(tx, placed.value.moved);
-    return okResult(
-      await stockSnapshotOn(tx, "stock_location", withPathParts(saved.value)),
+    return savedSnapshotResultOn("stock_location")(
+      tx,
+      withPathParts(saved.value),
+      id,
+      input,
     );
   },
 });
@@ -279,8 +305,8 @@ const moveStockLocation = statusCommand({
   check: async (tx, id, next) =>
     STOCK_LOCATION_EMPTY_STATUSES.includes(next.status) &&
     (await holdsAnything(tx, id))
-      ? "not_empty"
-      : null,
+      ? errorResult("not_empty" as const)
+      : okResult(undefined),
   machine: STOCK_LOCATION_MACHINE,
   rows: recordsOf(table),
   target: "stock_location",

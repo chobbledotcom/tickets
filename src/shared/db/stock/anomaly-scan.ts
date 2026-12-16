@@ -30,8 +30,8 @@ import {
   multiUnitAccessoryLinkQuery,
 } from "#db/stock/accessories.ts";
 import {
-  activeAllocation,
   allocationWindowColumns,
+  withStandardListingDate,
 } from "#db/stock/allocation-guards.ts";
 import {
   allocationSpec,
@@ -50,6 +50,7 @@ import {
   locationChildrenQuery,
   locationItemsQuery,
 } from "#db/stock/locations.ts";
+import { activeAllocation } from "#db/stock/on-hand.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   SchemaAnomaly,
@@ -267,20 +268,19 @@ const formatEdges = (
   rows.map(({ left, right }) => `${prefix}:${left}->${right}`).toSorted();
 
 const activeUnitAllocationsQuery = (): RowsStatement<AllocationDateRow> =>
-  from(tables.stock_allocations, {
-    listingAttendee: { listing: {} },
-    stockItem: {},
-  })
+  withStandardListingDate(
+    from(tables.stock_allocations, {
+      listingAttendee: {},
+      stockItem: {},
+    }),
+  )
     .where((alloc) => [
       activeAllocation(alloc),
       equal(alloc.stockItem.trackingMode, UNIT_TRACKING_MODE),
     ])
     .orderBy((alloc) => [alloc.id])
     .limit(STOCK_SCAN_BUDGET + 1)
-    .select((alloc) => ({
-      ...allocationWindowColumns(alloc),
-      stockItemId: alloc.stockItemId,
-    }));
+    .select((alloc) => allocationWindowColumns(alloc, alloc.listing.date));
 
 const TABLE_SPECS = [
   ALLOCATION_DANGLING_SPEC,
@@ -295,11 +295,17 @@ const TABLE_SPECS = [
   ITEM_ALLOCATION_STATUS_MISMATCH_SPEC,
 ] as const;
 
-/** Check a bounded consistent primary snapshot for each warehouse rule. */
-export const scanStockAnomalies = async (
+/** Check a bounded consistent primary snapshot for each warehouse rule alongside
+ *  `leading` in one primary batch round trip. */
+export const scanStockAnomalies = async <LeadingRow>(
   limit: number,
-): Promise<SchemaScanReport> => {
+  leading: RowsStatement<LeadingRow>,
+): Promise<{
+  readonly leading: LeadingRow[];
+  readonly stock: SchemaScanReport;
+}> => {
   const [
+    leadingRows,
     locationRows,
     kitRows,
     danglingAccRows,
@@ -308,6 +314,7 @@ export const scanStockAnomalies = async (
     activeUnitAllocRows,
     ...tableSpecRowSets
   ] = await readBatchPrimary([
+    leading,
     from(tables.stock_locations)
       .sortedBy("id")
       .limit(STOCK_SCAN_BUDGET + 1)
@@ -376,17 +383,20 @@ export const scanStockAnomalies = async (
   );
 
   return {
-    anomalies: [
-      ...locations.anomalies,
-      ...kits.anomalies,
-      ...dangling,
-      ...tableAnomalies,
-      ...overlaps.anomalies,
-    ],
-    incomplete: [
-      ...locations.incomplete,
-      ...kits.incomplete,
-      ...overlaps.incomplete,
-    ],
+    leading: leadingRows,
+    stock: {
+      anomalies: [
+        ...locations.anomalies,
+        ...kits.anomalies,
+        ...dangling,
+        ...tableAnomalies,
+        ...overlaps.anomalies,
+      ],
+      incomplete: [
+        ...locations.incomplete,
+        ...kits.incomplete,
+        ...overlaps.incomplete,
+      ],
+    },
   };
 };

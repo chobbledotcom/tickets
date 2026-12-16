@@ -6,7 +6,7 @@ import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
   AttachItemListingBodySchema,
-  attachableListingChoices,
+  attachableListingChoicesFor,
   attachItemListingRefusalOrNull,
   readLinkTargetForm,
   STOCK_ITEM_LISTING_FAILURE_STATUS,
@@ -80,7 +80,7 @@ describe("stock item listing link rules", () => {
     });
   });
 
-  describe("attachableListingChoices", () => {
+  describe("attachableListingChoicesFor", () => {
     it("keeps only listings not already linked to the item", () => {
       const listings = [
         { id: 1, name: "Weekend" },
@@ -88,8 +88,13 @@ describe("stock item listing link rules", () => {
         { id: 3, name: "Workshop" },
       ];
       expect(
-        attachableListingChoices(listings, new Set([2])).map((l) => l.id),
-      ).toEqual([1, 3]);
+        attachableListingChoicesFor(listings, [{ listingId: 2 }]).map(
+          (l) => l.id,
+        ),
+      ).toEqual([3, 1]);
+      expect(
+        attachableListingChoicesFor(undefined, [{ listingId: 2 }]),
+      ).toEqual([]);
     });
   });
 

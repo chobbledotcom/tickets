@@ -253,7 +253,7 @@ const locationResource = stockResource({
 /** One location as the admin API answers with it. `path` is the code of each
  *  location from the top of the tree down to this one. An update sends the
  *  `revision` that it read. */
-export const StockLocationRowSchema = locationResource.row;
+const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
 const FORBIDDEN_LISTING_ID_MESSAGE =

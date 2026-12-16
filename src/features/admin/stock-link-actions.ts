@@ -3,6 +3,7 @@
  * and the listing-side Stock tab attach handler (`POST /admin/listing/:id/stock`).
  */
 
+import { queryOnePrimary } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import {
   type TransitionAllocationsInput,
@@ -12,7 +13,7 @@ import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pools.ts";
 import { t } from "#i18n";
-import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
+import { createIdEntityHandler } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
@@ -28,6 +29,13 @@ import { pageRefusalResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { StockAllocationFailure } from "#shared/stock/allocations.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
+
+/** Wrap a boolean primary existence probe as an `EntityLoader<number>` so POST
+ *  routes return 404 before form validation without decrypting any columns. */
+export const probeEntityId =
+  (exists: (id: number) => Promise<boolean>) =>
+  async (id: number): Promise<number | null> =>
+    (await exists(id)) ? id : null;
 
 const LINK_FORM_ERRORS = {
   accessory_missing: "stock.item.error.accessory_missing",
@@ -80,7 +88,6 @@ const runLinkAttachForm = async <Input, Failure extends string>(
 
 /** Build attach and detach HTML POST handlers for a stock parent's child links. */
 export const parentLinkHandlers = <
-  Parent extends { readonly id: number },
   Param extends string,
   Input,
   Failure extends string,
@@ -98,40 +105,38 @@ export const parentLinkHandlers = <
     ) => Promise<Result<void, Failure>>;
     readonly detachDestination: AdminDestinationId;
     readonly detachReturnPath: (
-      parent: Parent,
+      parentId: number,
       form: FormParams,
       childId: number,
     ) => string;
     readonly detachSuccessKey: (form: FormParams) => string;
-    readonly load: (id: number) => Promise<Parent | null>;
+    readonly exists: (id: number) => Promise<boolean>;
     readonly param: Param;
     readonly parentPath: (id: number) => string;
   },
 ) => ({
-  attach: createIdEntityHandler(spec.load)(formGuardAt(spec.attachDestination))(
-    (parent, _session, form) =>
-      runLinkAttachForm({
-        attach: (input) => spec.attach(parent.id, input),
-        form,
-        read: spec.read,
-        refusals: spec.refusals,
-        returnPath: spec.parentPath(parent.id),
-        successKey: spec.attachSuccessKey,
-      }),
+  attach: createIdEntityHandler(probeEntityId(spec.exists))(
+    formGuardAt(spec.attachDestination),
+  )((parentId, _session, form) =>
+    runLinkAttachForm({
+      attach: (input) => spec.attach(parentId, input),
+      form,
+      read: spec.read,
+      refusals: spec.refusals,
+      returnPath: spec.parentPath(parentId),
+      successKey: spec.attachSuccessKey,
+    }),
   ),
-  detach: createEntityHandler<{ id: number } & Record<Param, number>, Parent>(
-    ({ id }) => spec.load(id),
-  )(formGuardAt(spec.detachDestination))(
-    async (parent, _session, form, _request, params) => {
+  detach: (request: Request, params: { id: number } & Record<Param, number>) =>
+    formGuardAt(spec.detachDestination)(request, async (_session, form) => {
       const childId = params[spec.param];
       return itemLinkActionResponse(
         spec.refusals,
-        spec.detachReturnPath(parent, form, childId),
+        spec.detachReturnPath(params.id, form, childId),
         spec.detachSuccessKey(form),
-        await spec.detach(parent.id, childId),
+        await spec.detach(params.id, childId),
       );
-    },
-  ),
+    }),
 });
 
 const LISTING_LINK_STEMS = {
@@ -150,12 +155,10 @@ const LISTING_LINK_STEMS = {
 } as const;
 
 /** Build attach and detach POST handlers for stock-item or pool listing links. */
-export const parentListingLinkHandlers = <
-  Parent extends { readonly id: number },
-  Failure extends string,
->(
+export const parentListingLinkHandlers = <Failure extends string>(
   stem: keyof typeof LISTING_LINK_STEMS,
   spec: {
+    readonly exists: (id: number) => Promise<boolean>;
     readonly links: {
       readonly attach: ListingLinkWrite<unknown, Failure>;
       readonly ops: {
@@ -165,7 +168,6 @@ export const parentListingLinkHandlers = <
         ) => Promise<Result<void, Failure>>;
       };
     };
-    readonly load: (id: number) => Promise<Parent | null>;
     readonly refusals: RefusalWords<Failure>;
   },
 ) => {
@@ -179,15 +181,15 @@ export const parentListingLinkHandlers = <
     attachSuccessKey: `stock.${stem}.success.listing_attached`,
     detach: spec.links.ops.detach,
     detachDestination: routes.detachDestination,
-    detachReturnPath: (parent, form, listingId) =>
+    detachReturnPath: (parentId, form, listingId) =>
       form.getString("from") === "listing"
         ? adminPath("listingStock", { id: listingId })
-        : parentPath(parent.id),
+        : parentPath(parentId),
     detachSuccessKey: (form) =>
       form.getString("from") === "listing"
         ? routes.listingDetachSuccessKey
         : `stock.${stem}.success.listing_detached`,
-    load: spec.load,
+    exists: spec.exists,
     param: "listingId",
     parentPath,
     read: readListingLinkForm,
@@ -212,6 +214,9 @@ export const applyAllocationTransitionRedirect = async (
   return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
 };
 
+const listingExistsPrimary = async (id: number): Promise<boolean> =>
+  (await queryOnePrimary(records.listings.byId(id).probe())) !== null;
+
 const listingStockAttachHandler = <Failure extends string>(spec: {
   readonly attach: ListingLinkWrite<unknown, Failure>;
   readonly destination: "listingStock" | "listingStockPoolAttach";
@@ -221,12 +226,12 @@ const listingStockAttachHandler = <Failure extends string>(spec: {
   readonly successKey: string;
 }) => {
   const read = readLinkTargetForm(spec.field, spec.missingKey);
-  return createIdEntityHandler(records.listings.findPrimary)(
+  return createIdEntityHandler(probeEntityId(listingExistsPrimary))(
     formGuardAt(spec.destination),
-  )((listing, _session, form) =>
+  )((listingId, _session, form) =>
     runLinkAttachForm({
       attach: ({ id, quantityRequired }) =>
-        spec.attach(id, listing.id, quantityRequired),
+        spec.attach(id, listingId, quantityRequired),
       form,
       read,
       refusals: {
@@ -236,7 +241,7 @@ const listingStockAttachHandler = <Failure extends string>(spec: {
             : spec.refusals.message(error),
         notFound: "listing_missing" as Failure,
       },
-      returnPath: adminPath("listingStock", { id: listing.id }),
+      returnPath: adminPath("listingStock", { id: listingId }),
       successKey: spec.successKey,
     }),
   );

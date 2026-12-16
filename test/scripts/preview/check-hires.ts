@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { type App, inProcess } from "#test/blackbox/driver.ts";
-import { formToken } from "#test/blackbox/settings.ts";
 import {
   allocations,
   readForecast,
@@ -11,11 +10,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 export const checkPreviewHires = async (owner: App) => {
-  const api = createSessionApi(
-    inProcess,
-    owner.cookieHeader(),
-    await formToken(owner),
-  );
+  const api = createSessionApi(inProcess, owner.cookieHeader());
   const { days } = await readForecast(api);
   expect(days[0]?.alerts).toMatchObject([
     { attendee_name: "Leon Price", kind: "overdue_return", sku: "PA-03" },

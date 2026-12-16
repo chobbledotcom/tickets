@@ -1,6 +1,8 @@
 /** The status button of a stock record page. The pages of a location and of
  *  an item share it. */
 
+import { tables } from "#db/select/tables.ts";
+import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { t } from "#i18n";
 import {
   defineAdminRoutes,
@@ -17,12 +19,17 @@ import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageRefusalResponse } from "#shared/rest/record-failure.ts";
 import { errorResult } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
+import { probeEntityId } from "./stock-link-actions.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The page and the catalog name of each stock record, by its area. */
 const NAMES = {
-  stockItems: { kind: "item", page: "stockItem" },
-  stockLocations: { kind: "location", page: "stockLocation" },
+  stockItems: { kind: "item", page: "stockItem", table: "stock_items" },
+  stockLocations: {
+    kind: "location",
+    page: "stockLocation",
+    table: "stock_locations",
+  },
 } as const;
 /* jscpd:ignore-end */
 
@@ -55,18 +62,18 @@ export const stockRecordRoutes = <
   };
   tabs: Parameters<typeof recordRoutes>[2];
 }) => {
-  const { kind, page } = NAMES[spec.record.surface];
-  const press = createIdEntityHandler(spec.record.load)(
-    formGuardAt(`${page}Status`),
-  )(async (row, _session, form) => {
+  const { kind, page, table } = NAMES[spec.record.surface];
+  const press = createIdEntityHandler(
+    probeEntityId(stockRowExistsPrimary(tables[table])),
+  )(formGuardAt(`${page}Status`))(async (id, _session, form) => {
     const command = spec.status.machine.readForm(form);
     const moved = command.success
-      ? await spec.status.move(row.id, command.output)
+      ? await spec.status.move(id, command.output)
       : errorResult("refused" as const);
     if (moved.ok) {
       return adminRedirect(
         page,
-        { id: row.id },
+        { id },
         t(`stock.${kind}.success.moved`),
         true,
       );
@@ -74,7 +81,7 @@ export const stockRecordRoutes = <
     return pageRefusalResponse(
       spec.status.refusals,
       moved.error,
-      adminPath(page, { id: row.id }),
+      adminPath(page, { id }),
     );
   });
   return defineAdminRoutes({

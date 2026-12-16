@@ -184,7 +184,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     await room.reserve(alice, second);
     await room.itemEvent(second, "start_maintenance");
     const bob = await room.book("Bob", tomorrow);
-    await room.book("Concert Crew", show);
+    await room.order("Concert Crew", show);
     await room.reserve(await room.book("Undated Order", room.listing), cables);
 
     const range = `?from=${from}&to=${to}`;

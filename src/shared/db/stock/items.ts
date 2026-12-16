@@ -9,7 +9,7 @@
 
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -22,7 +22,10 @@ import {
   itemAllocationFactsFromRows,
   itemAllocationStatusesQuery,
 } from "#db/stock/allocation-guards.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import {
+  savedSnapshotResultOn,
+  stockSnapshotOn,
+} from "#db/stock/attribute-snapshot.ts";
 import {
   itemListingLinksQuery,
   multiUnitListingLinkQuery,
@@ -39,7 +42,7 @@ import {
   findStockRow,
   type KeyedWrite,
   keyedSave,
-  locationSummaryQuery,
+  locationStatusQuery,
   newScanTokenColumns,
   type RevisionChecked,
   readCheckedRowOn,
@@ -163,7 +166,7 @@ const savedFacts = async (
   values: SavedValues,
   stored: StoredItem | undefined,
 ): Promise<StockItemFacts> => {
-  const locationQuery = locationSummaryQuery(input.locationId);
+  const locationQuery = locationStatusQuery(input.locationId);
   const poolProbe = poolProbeOf(input.poolId);
   const base = {
     quantity: values.quantity,
@@ -281,7 +284,7 @@ export const stockItemWrites = revisionWrites({
     );
     const movement = savedMovementOrNull(stored, saved.value);
     if (movement !== null) await recordMovement(tx, saved.value, movement);
-    return okResult(await stockSnapshotOn(tx, "stock_item", saved.value));
+    return savedSnapshotResultOn("stock_item")(tx, saved.value, id, input);
   },
 });
 
@@ -369,16 +372,23 @@ export const transitionStockItem: (
         command.event,
       )
     ) {
-      return "has_active_allocations";
+      return errorResult("has_active_allocations" as const);
     }
-    if (kitLinks && kitLinks.length > 0) return "has_kit_links";
-    return listingLinks && listingLinks.length > 0 ? "has_listing_links" : null;
+    if (kitLinks && kitLinks.length > 0) {
+      return errorResult("has_kit_links" as const);
+    }
+    if (listingLinks && listingLinks.length > 0) {
+      return errorResult("has_listing_links" as const);
+    }
+    return okResult({
+      hasReserved: active.some((row) => row.status === "reserved"),
+    });
   },
   machine: STOCK_ITEM_MACHINE,
   replay: replayTransitionOn,
   rows: recordsOf(table),
   target: "stock_item",
-  written: async (tx, item, stored, command) => {
+  written: async (tx, item, stored, command, { hasReserved }) => {
     await recordMovement(
       tx,
       item,
@@ -387,13 +397,7 @@ export const transitionStockItem: (
     if (
       item.trackingMode === UNIT_TRACKING_MODE &&
       item.status === "available" &&
-      (await existsOn(
-        tx,
-        from(tables.stock_allocations).where({
-          status: "reserved",
-          stockItemId: item.id,
-        }),
-      ))
+      hasReserved
     ) {
       const [reserved] = firstOf(
         await commitStockItemMovementsOn(tx, [

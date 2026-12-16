@@ -1,8 +1,7 @@
 /** Find stored rows that do not fit their declared machine rules. */
 
 import * as v from "valibot";
-import { queryAllPrimary } from "#db/client.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { scanStockAnomalies } from "#db/stock/anomaly-scan.ts";
 import {
   RECOVERY_CHECKABLE_NODES,
@@ -49,7 +48,8 @@ const sumupAnomaly = (row: SumupScanRow): SchemaAnomaly => {
 // checkout-id rule is `recoveryCheckoutIdAgrees`. The clock rule mirrors the
 // declared checkable list bound below. A checkable row carries a well-formed
 // check time. Every other row carries none.
-const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumup_id
+const SUMUP_SCAN = typedSql<RowsStatement<SumupScanRow>>(
+  sql`SELECT reference_index AS record_id, recovery_state, sumup_id
           FROM sumup_checkouts
          WHERE recovery_state NOT IN (${sqlList(SumupRecoveryStateSchema.options)})
             OR (recovery_state = ${RECOVERY_STATE_WITHOUT_CHECKOUT_ID}) != (sumup_id = '')
@@ -61,14 +61,15 @@ const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumu
                         IS NOT next_check_at
                  ELSE next_check_at IS NOT NULL
                END
-         LIMIT ${SCAN_LIMIT}`;
+         LIMIT ${SCAN_LIMIT}`,
+);
 
 /** Scan the stored rows for every declared impossible state. */
 export const scanSchemaAnomalies = async (): Promise<SchemaScanReport> => {
-  const [sumupRows, stock] = await Promise.all([
-    queryAllPrimary<SumupScanRow>(SUMUP_SCAN),
-    scanStockAnomalies(SCAN_LIMIT),
-  ]);
+  const { leading: sumupRows, stock } = await scanStockAnomalies(
+    SCAN_LIMIT,
+    SUMUP_SCAN,
+  );
   return {
     anomalies: [...sumupRows.map(sumupAnomaly), ...stock.anomalies],
     incomplete: stock.incomplete,

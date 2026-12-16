@@ -1,4 +1,4 @@
-import { requiredMapValue } from "#fp";
+import { byId, requiredMapValue } from "#fp";
 import type { Send } from "#scripts/preview/site-client.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeDeliveries } from "./fake-deliveries.ts";
@@ -139,6 +139,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     "/api/admin/stock-locations": listRoute("location", "stock-locations"),
     "/api/admin/stock-pools": listRoute("pool", "stock-pools"),
   };
+  const apiRouteByPath = new Map(Object.entries(API_ROUTES));
+  const rowById = (kind: ResourceKind, id: number) =>
+    requiredMapValue(byId(rows[kind]), id);
 
   const featurePage = (slug: string): Response =>
     htmlPage(
@@ -241,17 +244,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       /^(\/api\/admin\/(?:categories|images|listings|site-pages))\/(\d+)$/,
     );
     if (request.method !== "PUT" || match === null) return null;
-    const { kind } = requiredMapValue(
-      new Map(Object.entries(API_ROUTES)),
-      match[1]!,
-    );
+    const { kind } = requiredMapValue(apiRouteByPath, match[1]!);
     if (options.refuseUpdate === kind) {
       return json({ error: `${kind} update refused` }, 500);
     }
-    const row = requiredMapValue(
-      new Map(rows[kind].map((entry) => [entry.id, entry])),
-      Number(match[2]),
-    );
+    const row = rowById(kind, Number(match[2]));
     Object.assign(row, (await request.json()) as JsonBody);
     return json({ [kind]: row });
   };
@@ -269,10 +266,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       return json({ error: `${kind} transition refused` }, 409);
     }
     const id = Number(match[2]);
-    const row = requiredMapValue(
-      new Map(rows[kind].map((entry) => [entry.id, entry])),
-      id,
-    );
+    const row = rowById(kind, id);
     const rawBody = await request.json();
     const planned =
       kind === "item"
@@ -388,10 +382,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   ): Promise<Response | null> => {
     const match = pathname.match(/^\/api\/admin\/attributes\/(\d+)\/options$/);
     if (match === null) return null;
-    const attribute = requiredMapValue(
-      new Map(rows.attribute.map((entry) => [entry.id, entry])),
-      Number(match[1]),
-    );
+    const attribute = rowById("attribute", Number(match[1]));
     const { text } = (await request.json()) as { text: string };
     // single-assignment-ignore: test fake appends the created attribute option
     (attribute.options as { id: number; text: string }[]).push({
@@ -421,10 +412,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       const matched = await handler(request, pathname);
       if (matched !== null) return matched;
     }
-    const route = requiredMapValue(
-      new Map(Object.entries(API_ROUTES)),
-      pathname,
-    );
+    const route = requiredMapValue(apiRouteByPath, pathname);
     return request.method === "GET" && route.list !== undefined
       ? json(route.list())
       : await create(route.kind, request);

@@ -388,6 +388,8 @@ export const renderAuditPanel = (
       | "auditUnexpectedHeading",
     items: readonly AuditWireItem[],
   ): string => wording.format(word, { count: items.length });
+  const moveHereLabel = wording.word("moveHere");
+  const reportMissingLabel = wording.word("reportMissing");
   panel.replaceChildren(
     el("h2", wording.format("auditHeading", { path: locationPath })),
     auditSection(
@@ -399,19 +401,14 @@ export const renderAuditPanel = (
       heading("auditUnexpectedHeading", diff.unexpected),
       diff.unexpected,
       wording,
-      (item) =>
-        auditActionButton(wording.word("moveHere"), "data-audit-move", item),
+      (item) => auditActionButton(moveHereLabel, "data-audit-move", item),
     ),
     auditSection(
       heading("auditMissingHeading", diff.missing),
       diff.missing,
       wording,
       (item) =>
-        auditActionButton(
-          wording.word("reportMissing"),
-          "data-audit-missing",
-          item,
-        ),
+        auditActionButton(reportMissingLabel, "data-audit-missing", item),
     ),
   );
 };
