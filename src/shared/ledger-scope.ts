@@ -1,15 +1,26 @@
 // effects: pure
+import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { NamedRecord } from "#types";
 
-/** The one selected ledger scope. A listing and group cannot both be active. */
+/** The one selected ledger scope. At most one filter is active. */
 export type LedgerScope =
   | { kind: "all" }
+  | { kind: "business_cost" }
   | ({ kind: "listing" } & NamedRecord)
   | ({ kind: "group" } & NamedRecord);
 
+/** The account scope accepted by `visibleTransfers`. */
+export type TransferListScope =
+  | { kind: "all" }
+  | { kind: "business_cost" }
+  | { ids: readonly number[]; kind: "listings" };
+
 export const ALL_LEDGER_SCOPE: LedgerScope = { kind: "all" };
+export const BUSINESS_COST_LEDGER_SCOPE: LedgerScope = {
+  kind: BUSINESS_COST,
+};
 
 const optionFromParam = (
   params: URLSearchParams,
@@ -21,8 +32,8 @@ const optionFromParam = (
   return id === null ? undefined : options.find((option) => option.id === id);
 };
 
-/** Resolve valid URL params to one scope. A valid listing wins. Otherwise a
- * valid group is used, including when the listing param was invalid. */
+/** Resolve valid URL params to one scope. A valid listing wins, then a valid
+ * group, then `scope=business_cost`, otherwise everything. */
 export const resolveLedgerScope = (
   params: URLSearchParams,
   listings: NamedRecord[],
@@ -31,41 +42,43 @@ export const resolveLedgerScope = (
   const listing = optionFromParam(params, "listing", listings);
   if (listing) return { ...listing, kind: "listing" };
   const group = optionFromParam(params, "group", groups);
-  return group ? { ...group, kind: "group" } : ALL_LEDGER_SCOPE;
+  if (group) return { ...group, kind: "group" };
+  return params.get("scope") === BUSINESS_COST
+    ? BUSINESS_COST_LEDGER_SCOPE
+    : ALL_LEDGER_SCOPE;
 };
 
-/** Replace the scope part of a ledger query string without touching its other
- * filters. */
-export const setLedgerScopeParam = (
-  params: URLSearchParams,
+/** The query parameter pair for a selected ledger scope, or null for all. */
+export const ledgerScopeParam = (
   scope: LedgerScope,
-): void => {
-  params.delete("listing");
-  params.delete("group");
-  switch (scope.kind) {
-    case "all":
-      return;
-    case "listing":
-      params.set("listing", String(scope.id));
-      return;
-    case "group":
-      params.set("group", String(scope.id));
-  }
-};
-
-/** Listing ids accepted by the transfer query. Null means every listing. An
- * empty selected group remains an empty array and therefore fails closed. */
-export const listingIdsForLedgerScope = (
-  scope: LedgerScope,
-  groupListingIds: number[],
-): number[] | null => {
+): [string, string] | null => {
   switch (scope.kind) {
     case "all":
       return null;
+    case "business_cost":
+      return ["scope", BUSINESS_COST];
     case "listing":
-      return [scope.id];
+      return ["listing", String(scope.id)];
     case "group":
-      return groupListingIds;
+      return ["group", String(scope.id)];
+  }
+};
+
+/** Transfer-list scope for a selected ledger scope. An empty selected group
+ * stays an empty listing list and fails closed. */
+export const transferScopeForLedgerScope = (
+  scope: LedgerScope,
+  groupListingIds: number[],
+): TransferListScope => {
+  switch (scope.kind) {
+    case "all":
+      return { kind: "all" };
+    case "business_cost":
+      return { kind: "business_cost" };
+    case "listing":
+      return { ids: [scope.id], kind: "listings" };
+    case "group":
+      return { ids: groupListingIds, kind: "listings" };
   }
 };
 
@@ -80,6 +93,8 @@ export const ledgerScopeSelected = (
   switch (option.kind) {
     case "all":
       return current.kind === "all";
+    case "business_cost":
+      return current.kind === "business_cost";
     case "listing":
       return current.kind === "listing" && current.id === option.id;
     case "group":

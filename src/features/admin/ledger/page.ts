@@ -4,6 +4,7 @@ import {
   listingMoneyTotals,
 } from "#accounting/listing-money-totals.ts";
 import {
+  businessCostTotal,
   ledgerTotals,
   transferActivityBounds,
   visibleTransfers,
@@ -23,8 +24,8 @@ import { addDays } from "#shared/dates.ts";
 import {
   groupScopeOptions,
   type LedgerScope,
-  listingIdsForLedgerScope,
   resolveLedgerScope,
+  transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { loadListingsAndGroupNames } from "#shared/sort-listings.ts";
@@ -137,6 +138,17 @@ const buildStats = async (
         ],
       };
     }
+    case "business_cost":
+      return {
+        heading: t("admin.ledger.filter.other_business_costs"),
+        rows: [
+          moneyRow(
+            "admin.ledger.stats.servicing_costs",
+            -(await businessCostTotal(range)),
+            true,
+          ),
+        ],
+      };
     case "listing":
     case "group":
       return {
@@ -175,7 +187,7 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
         scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
       const fetched = await visibleTransfers(
         range,
-        listingIdsForLedgerScope(scope, groupListingIds),
+        transferScopeForLedgerScope(scope, groupListingIds),
         LEDGER_DISPLAY_LIMIT + 1,
       );
       const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;

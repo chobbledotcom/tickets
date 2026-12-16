@@ -1,4 +1,5 @@
 // effects: pure
+import { BUSINESS_COST, COST } from "#accounting/accounts.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 
@@ -7,6 +8,18 @@ import { withReturnUrl } from "#shared/return-url-field.tsx";
 export const listingLedgerHref = (listingId: number): string =>
   `/admin/ledger?listing=${listingId}`;
 /* jscpd:ignore-end */
+
+/** A deleted listing still has a cost statement, but no listing filter. */
+export const serviceCostLedgerHref = (
+  eventId: number,
+  listingId: number | null,
+  listingExists: boolean,
+): string => {
+  if (listingId === null) return `/admin/ledger/${BUSINESS_COST}/${eventId}`;
+  return listingExists
+    ? listingLedgerHref(listingId)
+    : `/admin/ledger/${COST}/${listingId}`;
+};
 
 /** One manual transfer's edit form, returning the operator to where they came
  * from. */

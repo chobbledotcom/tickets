@@ -24,6 +24,7 @@ import {
 } from "#scripts/model-guides/guides/records.ts";
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
+import { serviceCostLifecycle } from "#scripts/model-guides/guides/service-cost.ts";
 import { stockRecordExtras } from "#scripts/model-guides/guides/stock-extras.ts";
 import {
   stockCommandRules,
@@ -63,6 +64,7 @@ const GUIDE_BY_MODULE = {
   PaymentReview: paymentReview,
   RefundReversal: refundReversal,
   SealedOrder: sealedOrder,
+  ServiceCostLifecycle: serviceCostLifecycle,
   SharedGroupCapacity: sharedGroupCapacity,
   SquareLinkEnd: squareLinkEnd,
   StockCommandRules: stockCommandRules,

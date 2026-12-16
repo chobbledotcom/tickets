@@ -9,7 +9,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 
 it("keeps the complete attendee schema declaration exact", async () => {
   expect(await jsonHash(sqlText(attendeeTables))).toBe(
-    "48e2eecf5f83b02fd56e0a6d71ee73abf0a556d812a3e003d38bb6f288a30f38",
+    "bbc21bef9dc263ee54f375c2e4757bf67fd1ea3218ae0642173a2132b09d89b7",
   );
 });
 

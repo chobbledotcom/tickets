@@ -158,8 +158,9 @@ export const expectStatus =
 export const expectFormErrorPage = async (
   response: Response,
   message: string,
+  status = 400,
 ): Promise<void> => {
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(status);
   expect(await response.text()).toContain(message);
 };
 

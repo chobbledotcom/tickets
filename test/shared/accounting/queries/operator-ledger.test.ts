@@ -5,6 +5,7 @@ import {
   MANUAL_LISTING_INCOME,
 } from "#accounting/manual-entries.ts";
 import {
+  businessCostTotal,
   ledgerTotals,
   transferActivityBounds,
   visibleTransfers,
@@ -64,6 +65,13 @@ const seedLedger = (): Promise<unknown> =>
     }),
   ]);
 
+const ALL_SCOPE = { kind: "all" } as const;
+const BUSINESS_SCOPE = { kind: "business_cost" } as const;
+const listingsScope = (ids: readonly number[]) => ({
+  ids,
+  kind: "listings" as const,
+});
+
 describe("db > accounting > operator ledger stats and visible list", () => {
   useTransactionalDb();
 
@@ -118,7 +126,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
 
   it("visibleTransfers hides every external cash leg, newest first", async () => {
     await seedLedger();
-    const rows = await visibleTransfers(emptyRange, null, 100);
+    const rows = await visibleTransfers(emptyRange, ALL_SCOPE, 100);
     // The payment and refund_cash legs are gone. Only internal legs remain.
     expect(rows.map((row) => row.reference)).toEqual([
       "adj-1",
@@ -144,7 +152,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
         source: world,
       }),
     ]);
-    const rows = await visibleTransfers(emptyRange, null, 100);
+    const rows = await visibleTransfers(emptyRange, ALL_SCOPE, 100);
     expect(rows.map((r) => r.reference)).toEqual(["manual-income"]);
     expect(rows[0]?.source).toEqual(world);
   });
@@ -158,12 +166,12 @@ describe("db > accounting > operator ledger stats and visible list", () => {
         source: world,
       }),
     ]);
-    expect(await visibleTransfers(emptyRange, null, 100)).toEqual([]);
+    expect(await visibleTransfers(emptyRange, ALL_SCOPE, 100)).toEqual([]);
   });
 
   it("visibleTransfers scoped to a listing keeps only that revenue account's legs", async () => {
     await seedLedger();
-    const rows = await visibleTransfers(emptyRange, [1], 100);
+    const rows = await visibleTransfers(emptyRange, listingsScope([1]), 100);
     expect(rows.map((r) => r.kind).toSorted()).toEqual(["adjustment", "sale"]);
   });
 
@@ -185,7 +193,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
         source: account("attendee", 3),
       }),
     ]);
-    const rows = await visibleTransfers(emptyRange, [1, 2], 100);
+    const rows = await visibleTransfers(emptyRange, listingsScope([1, 2]), 100);
     expect(rows.map((row) => row.reference).toSorted()).toEqual([
       "listing-1",
       "listing-2",
@@ -196,14 +204,49 @@ describe("db > accounting > operator ledger stats and visible list", () => {
     await seedLedger();
     await withRequestContext(async () => {
       enableQueryLog();
-      expect(await visibleTransfers(emptyRange, [], 100)).toEqual([]);
+      expect(
+        await visibleTransfers(emptyRange, listingsScope([]), 100),
+      ).toEqual([]);
       expect(getQueryLog()).toEqual([]);
     });
   });
 
+  it("visibleTransfers scoped to business_cost keeps only business_cost legs and sums them in totals", async () => {
+    await postTransfers([
+      tx({
+        amount: 2500,
+        destination: world,
+        kind: "service_cost",
+        reference: "biz-cost-1",
+        source: account("business_cost", 9),
+      }),
+      tx({
+        amount: 500,
+        destination: account("business_cost", 9),
+        kind: "service_cost",
+        reference: "biz-cost-reduce",
+        source: world,
+      }),
+      tx({
+        amount: 1000,
+        destination: world,
+        kind: "service_cost",
+        reference: "listing-cost-1",
+        source: account("cost", 1),
+      }),
+    ]);
+    const rows = await visibleTransfers(emptyRange, BUSINESS_SCOPE, 100);
+    expect(rows.map((row) => row.reference).toSorted()).toEqual([
+      "biz-cost-1",
+      "biz-cost-reduce",
+    ]);
+    expect(await businessCostTotal(emptyRange)).toBe(2000);
+    expect((await ledgerTotals(emptyRange)).servicingCosts).toBe(3000);
+  });
+
   it("visibleTransfers caps to the limit", async () => {
     await seedLedger();
-    expect(await visibleTransfers(emptyRange, null, 2)).toHaveLength(2);
+    expect(await visibleTransfers(emptyRange, ALL_SCOPE, 2)).toHaveLength(2);
   });
 
   it("a date range bounds the totals and the list to [start, end)", async () => {
@@ -244,7 +287,7 @@ describe("db > accounting > operator ledger stats and visible list", () => {
       refunded: 0,
       servicingCosts: 0,
     });
-    const rows = await visibleTransfers(range, null, 100);
+    const rows = await visibleTransfers(range, ALL_SCOPE, 100);
     expect(rows.map((r) => r.reference)).toEqual(["inside", "at-start"]);
   });
 

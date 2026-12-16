@@ -286,6 +286,13 @@ export const everyAccountOf =
   (leg) =>
     equal(leg[`${role}Type`], literal(type));
 
+/** Every account whose type is in `types`. */
+export const everyAccountAmong =
+  (types: readonly string[]): Accounts =>
+  (role) =>
+  (leg) =>
+    amongConstants(leg[`${role}Type`], types);
+
 /** The row has one of the accounts on either side. */
 export const touching = (accounts: Accounts): LegTest =>
   some(accounts("dest"), accounts("source"));
