@@ -1,64 +1,41 @@
 // effects: pure
 /**
- * Listing form field definitions plus the per-listing field builders shared
- * with the group and add-attendee forms.
+ * Listing create and edit forms. The field facts come from LISTING_FIELDS.
+ * This module adds the form order, sections, template vocabulary, and
+ * view-dependent visibility, then builds every box through record-fields.
  */
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency, getDecimalPlaces } from "#shared/currency.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
-import {
-  type ChoiceOptions,
-  type Field,
-  type InputField,
-  requireChoiceOptions,
-} from "#shared/forms/field.ts";
-import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { MAX_ATTACHMENT_SIZE, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { listingCopyContext } from "#shared/listing-templates.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import {
   type ClosedFields,
   type FieldSpec,
+  type FormField,
   fieldOfKey,
 } from "#shared/rest/field-specs.ts";
-import { isWholeNumberField } from "#shared/rest/field-values.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
-import { checkboxField } from "#templates/fields/checkbox-field.ts";
 import {
   type ListingCopy,
   listingCopy,
 } from "#templates/fields/listing-copy.ts";
+import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import {
-  blankThenPicklistOptions,
-  catalogLabel,
-  picklistOptions,
-} from "#templates/fields/picklist-options.ts";
-import {
-  buildDescriptionField,
-  buildHiddenField,
   getSlugField,
-  validateBookableDays,
-  validateDatetime,
+  validateDescription,
   validateHttpsDomainUrl,
-  validateListingFields,
   validateNonNegativePrice,
-  validateWholeNumber,
-  wholeNumberCheck,
 } from "#templates/fields/validators.ts";
-import {
-  type AdminLevel,
-  ContactFieldSchema,
-  ListingTypeSchema,
-  MAX_DURATION_DAYS,
-} from "#types";
+import type { AdminLevel } from "#types";
 
 export interface ListingFormView {
   /** The fields this writer cannot set. The page hides their boxes. */
@@ -89,388 +66,206 @@ export const listingFormView = (
   storage: isStorageEnabled(),
 });
 
-type ListingNumberFieldOptions = Partial<
-  Pick<
-    InputField,
-    "max" | "min" | "parse" | "required" | "validate" | "visible"
-  >
->;
+type ListingKey = (typeof LISTING_FIELDS)[number]["key"];
+type ListingSpecExtra = Omit<Partial<FieldSpec>, "section">;
 
-const LISTING_NUMBER_COPY = {
-  durationDays: "duration_days",
-  initialSiteMonths: "initial_site_months",
-  maxAttendees: "max_attendees",
-  maximumDaysAfter: "max_days_ahead",
-  maxQuantity: "max_quantity",
-  minimumDaysBefore: "min_days_notice",
-  minQuantity: "min_quantity",
-  monthsPerUnit: "months_per_unit",
-} as const;
+/** Build one `fields.listing.*` catalog key. */
+const listingKey = (suffix: string): string => `fields.listing.${suffix}`;
 
-type ListingNumberFieldName = keyof typeof LISTING_NUMBER_COPY;
-type ListingNumberField<
-  TName extends ListingNumberFieldName,
-  TSection extends string,
-> = Omit<InputField<TName, TSection>, "section" | "type"> & {
-  section: TSection;
-  type: "number";
-};
-
-/** The label and hint of a listing box, read from its `copy` keys. */
-const fieldCopy = (
-  words: ListingCopy,
-  copy: string,
-): { hint: string; label: string } => ({
-  hint: t(`fields.listing.${copy}_hint`, words),
-  label: t(`fields.listing.${copy}`, words),
+/** The label and hint catalog keys of one listing box. */
+const listingCopyKeys = (copy: string) => ({
+  hint: listingKey(`${copy}_hint`),
+  label: listingKey(copy),
 });
-const listingNumberField = <
-  TName extends ListingNumberFieldName,
-  TSection extends string,
-  TOptions extends ListingNumberFieldOptions,
+
+/** One declared listing field with its copy keys and section. */
+const boxedField = <
+  const Key extends ListingKey,
+  const Section extends string,
+  const Extra extends ListingSpecExtra = Record<never, never>,
 >(
-  name: TName,
-  section: TSection,
-  options: TOptions,
-  words: ListingCopy,
-): ListingNumberField<TName, TSection> & TOptions => {
-  const copy = fieldCopy(words, LISTING_NUMBER_COPY[name]);
-  const declared: FieldSpec = fieldOfKey(LISTING_FIELDS, name);
-  // A count with a column default draws that default, so the page states the
-  // value it will store. The box must hold a value. A blank box must not
-  // become the default without a word.
-  const declaredDefault =
-    typeof declared.default === "number" ? declared.default : null;
-  return {
-    ...copy,
-    ...options,
-    ...(declaredDefault === null
-      ? {}
-      : { defaultValue: String(declaredDefault), required: true as const }),
-    // A whole-number kind refuses a fraction on the form, the same rule the
-    // API check enforces on the body value. The field's declared bounds stay
-    // responsible for the range, and its message.
-    ...(isWholeNumberField(declared) && options.validate === undefined
-      ? { validate: validateWholeNumber(copy.label) }
-      : {}),
-    name,
-    // Every listing number column is an integer, so the parser refuses a
-    // malformed value (`1e3`, `5abc`, a fraction). The shape helper is not
-    // spread here because the caller's own options decide the value type.
-    parse: options.parse ?? parseSignedInt,
-    section,
-    type: "number",
-  };
-};
-
-/** The capacity and per-order maximum every listing form requires. */
-const requiredTicketCounts = (words: ListingCopy) =>
-  (["maxAttendees", "maxQuantity"] as const).map((name) =>
-    listingNumberField(name, "tickets", { min: 1, required: true }, words),
-  );
-
-/** A money box in the tickets section. `copy` names its label, placeholder
- *  and title keys. */
-const ticketMoneyField = <TName extends string>(
-  name: TName,
-  copy: "max_price" | "price",
-  words: ListingCopy,
-) => ({
-  inputmode: "decimal" as const,
-  label: t(`fields.listing.${copy}`, words),
-  name,
-  pattern: moneyPattern(),
-  placeholder: t(`fields.listing.${copy}_placeholder`),
-  section: "tickets" as const,
-  title: t(`fields.listing.${copy}_title`),
-  type: "text" as const,
-  validate: validateNonNegativePrice,
-});
-
-/** The label, hint, name and section every boxed field starts from. */
-const fieldBase = <TName extends string, TSection extends string>(
-  name: TName,
+  key: Key,
   copy: string,
-  section: TSection,
-  words: ListingCopy,
+  section: Section,
+  extra?: Extra,
 ) => ({
-  ...fieldCopy(words, copy),
-  name,
+  ...fieldOfKey(LISTING_FIELDS, key),
+  ...listingCopyKeys(copy),
+  ...extra,
   section,
 });
 
-/** A date and time box. `copy` names its label and hint keys. */
-const datetimeField = <TName extends string, TSection extends string>(
-  name: TName,
-  copy: "date" | "registration_closes",
-  section: TSection,
-  words: ListingCopy,
-) => ({
-  type: "datetime" as const,
-  ...fieldBase(name, copy, section, words),
-  validate: validateDatetime,
+/** Extra options for one on/off listing toggle. */
+const toggleOptions = (copy: string, extra?: ListingSpecExtra) => ({
+  legendLabel: listingKey(copy),
+  optionLabel: listingKey(`${copy}_label`),
+  ...extra,
 });
 
-/** A box of choices. `copy` names its label and hint keys. */
-const choiceField = <
-  TName extends string,
-  TSection extends string,
-  TType extends "checkbox-group" | "select",
-  TOptions extends ChoiceOptions,
+/** One on/off listing toggle with its legend, hint, and option catalog keys. */
+const toggleField = <
+  const Key extends ListingKey,
+  const Section extends string,
 >(
-  name: TName,
+  key: Key,
   copy: string,
-  options: TOptions,
-  section: TSection,
-  type: TType,
-  words: ListingCopy,
+  section: Section,
+  extra?: ListingSpecExtra,
+) => boxedField(key, copy, section, toggleOptions(copy, extra));
+
+/** A money box in the tickets section with currency pattern and validation. */
+const moneyField = <
+  const Key extends "maxPrice" | "recurringPrice" | "unitPrice",
+>(
+  key: Key,
+  copy: "max_price" | "price",
+  extra?: ListingSpecExtra,
 ) => ({
-  ...fieldBase(name, copy, section, words),
-  options,
-  type,
+  ...fieldOfKey(LISTING_FIELDS, key),
+  label: listingKey(copy),
+  pattern: moneyPattern(),
+  placeholder: listingKey(`${copy}_placeholder`),
+  section: "tickets" as const,
+  title: listingKey(`${copy}_title`),
+  validate: validateNonNegativePrice,
+  ...extra,
 });
 
-/** Customisable days and pay-more pricing cannot both be on, so each tick
- *  names the other. `copy` names its label, hint and tick label keys. */
-const payMoreOrDaysTick = <TName extends string, TSection extends string>(
-  name: TName,
+/** An optional HTTPS URL box in the advanced section. */
+const urlField = <const Key extends "thankYouUrl" | "webhookUrl">(
+  key: Key,
+  copy: "thank_you_url" | "webhook_url",
+  visible?: boolean,
+) =>
+  boxedField(key, copy, "advanced" as const, {
+    inputType: "url" as const,
+    placeholder: listingKey(`${copy}_placeholder`),
+    validate: validateHttpsDomainUrl,
+    ...(visible === undefined ? {} : { visible }),
+  });
+
+/** Customisable days and pay-more pricing cannot both be on. */
+const payMoreOrDays = <
+  const Key extends "canPayMore" | "customisableDays",
+  const Section extends "customisable" | "tickets",
+>(
+  key: Key,
   copy: "allow_pay_more" | "customisable_days",
   other: "canPayMore" | "customisableDays",
-  section: TSection,
-  words: ListingCopy,
-) => ({
-  ...choiceField(
-    name,
-    copy,
-    [{ label: t(`fields.listing.${copy}_label`, words), value: "1" }],
-    section,
-    "checkbox-group",
-    words,
-  ),
-  exclusive: { other, why: t("error.customisable_days_with_pay_more") },
-});
+  section: Section,
+) =>
+  toggleField(key, copy, section, {
+    exclusive: { other, why: "error.customisable_days_with_pay_more" },
+  });
 
-/** A boxed on/off checkbox field placed in `section`. */
-const sectionCheckbox = <TName extends string, TSection extends string>(
-  section: TSection,
-  name: TName,
-  copy:
-    | "assign_built_site"
-    | "bookable_alone"
-    | "non_transferable"
-    | "purchase_only"
-    | "uses_logistics",
-  words: ListingCopy,
-  visible?: boolean,
-) => ({
-  ...checkboxField(name, {
-    ...fieldCopy(words, copy),
-    optionLabel: t(`fields.listing.${copy}_label`),
-  }),
-  section,
-  ...(visible === undefined ? {} : { visible }),
-});
+/** Ticket-section whole-number boxes that carry only their declared spec and copy. */
+const TICKET_COUNTS = [
+  ["maxAttendees", "max_attendees"],
+  ["maxQuantity", "max_quantity"],
+  ["minQuantity", "min_quantity"],
+] as const;
 
-/** Listing fields and their sections, rebuilt per request for translated copy. */
-const listingFields = (view: ListingFormView = openView()) => {
-  const words = view.copy ?? listingCopy(listingCopyContext(undefined));
-  return [
+/** Daily-scheduling whole-number boxes that carry only their declared spec and copy. */
+const DAILY_COUNTS = [
+  ["minimumDaysBefore", "min_days_notice"],
+  ["maximumDaysAfter", "max_days_ahead"],
+] as const;
+
+/** The listing fields in display order, built from LISTING_FIELDS. */
+const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) =>
+  [
+    boxedField("name", "name", "basics", {
+      ...(view.nameAutofocus ? { autofocus: true as const } : {}),
+      placeholder: listingKey("name_placeholder"),
+    }),
+    boxedField("listingType", "type", "basics"),
     {
-      ...(view.nameAutofocus ? { autofocus: true } : {}),
-      hint: t("fields.listing.name_hint", words),
-      label: t("fields.listing.name"),
-      name: "name",
-      placeholder: t("fields.listing.name_placeholder"),
-      required: true,
-      section: "basics",
-      type: "text",
+      ...fieldOfKey(LISTING_FIELDS, "description"),
+      hint: listingKey("description_hint_field"),
+      hintFirst: true as const,
+      hintHtml: formattingHint(),
+      label: listingKey("description"),
+      max: MAX_TEXTAREA_LENGTH,
+      placeholder: listingKey("description_placeholder"),
+      section: "basics" as const,
+      validate: validateDescription,
     },
-    {
-      ...choiceField(
-        "listingType",
-        "type",
-        picklistOptions(ListingTypeSchema, catalogLabel("fields.listing.type")),
-        "basics",
-        "select",
-        words,
-      ),
-      invalidMessage: t("fields.validation.listing_type"),
-    },
-    {
-      ...buildDescriptionField(
-        t("fields.listing.description_hint_field", words),
-        formattingHint(),
-      ),
-      section: "basics",
-    },
-    datetimeField("date", "date", "basics", words),
-    {
-      hint: t("fields.listing.location_hint", words),
-      label: t("fields.listing.location"),
-      name: "location",
-      placeholder: t("fields.listing.location_placeholder"),
-      section: "basics",
-      type: "text",
-    },
-    ...requiredTicketCounts(words),
-    listingNumberField("minQuantity", "tickets", { min: 1 }, words),
-    {
-      hint: t("fields.listing.bookable_days_hint"),
-      label: t("fields.listing.bookable_days"),
-      name: "bookableDays",
-      options: requireChoiceOptions(
-        t("fields.listing.bookable_days"),
-        VALID_DAY_NAMES.map((d) => ({ label: d, value: d })),
-      ),
-      section: "daily",
-      type: "checkbox-group",
-      validate: validateBookableDays,
-    },
-    listingNumberField("minimumDaysBefore", "daily", { min: 0 }, words),
-    listingNumberField("maximumDaysAfter", "daily", { min: 0 }, words),
-    listingNumberField(
-      "durationDays",
-      "duration",
-      {
-        max: MAX_DURATION_DAYS,
-        min: 1,
-        // The declared min/max enforce the range, and a negative whole number
-        // reaches them, so this check refuses only a non-integer shape.
-        parse: parseSignedInt,
-        validate: wholeNumberCheck(() => t("fields.validation.duration_whole")),
-      },
-      words,
-    ),
-    payMoreOrDaysTick(
+    boxedField("date", "date", "basics"),
+    boxedField("location", "location", "basics", {
+      placeholder: listingKey("location_placeholder"),
+    }),
+    ...TICKET_COUNTS.map(([key, copy]) => boxedField(key, copy, "tickets")),
+    boxedField("bookableDays", "bookable_days", "daily"),
+    ...DAILY_COUNTS.map(([key, copy]) => boxedField(key, copy, "daily")),
+    boxedField("durationDays", "duration_days", "duration"),
+    payMoreOrDays(
       "customisableDays",
       "customisable_days",
       "canPayMore",
       "customisable",
-      words,
     ),
-    {
-      ...choiceField(
-        "fields",
-        "contact_fields",
-        picklistOptions(
-          ContactFieldSchema,
-          catalogLabel("fields.listing.contact"),
-        ),
-        "options",
-        "checkbox-group",
-        words,
-      ),
+    boxedField("fields", "contact_fields", "options", {
       hintHtml: t("fields.listing.contact_fields_hint_html", words),
-      validate: validateListingFields,
-    },
-    {
-      ...ticketMoneyField("unitPrice", "price", words),
+    }),
+    moneyField("unitPrice", "price", {
       required: true,
-      requiredMessage: t("fields.validation.unit_price_required", words),
-    },
-    payMoreOrDaysTick(
+      requiredMessageKey: "fields.validation.unit_price_required",
+    }),
+    payMoreOrDays(
       "canPayMore",
       "allow_pay_more",
       "customisableDays",
       "tickets",
-      words,
     ),
-    {
-      ...ticketMoneyField("recurringPrice", "price", words),
-      hint: t("fields.listing.recurring_price_hint", words),
-      label: t("fields.listing.recurring_price", words),
+    moneyField("recurringPrice", "price", {
+      ...listingCopyKeys("recurring_price"),
       visible: shows(view, "recurringPrice"),
-    },
-    {
-      ...choiceField(
-        "recurringInterval",
-        "recurring_interval",
-        blankThenPicklistOptions(
-          t("fields.listing.recurring_interval_none"),
-          RecurringIntervalSchema,
-          "fields.listing.recurring_interval",
-        ),
-        "tickets",
-        "select",
-        words,
-      ),
+    }),
+    boxedField("recurringInterval", "recurring_interval", "tickets", {
       visible: shows(view, "recurringInterval"),
-    },
-    {
-      ...ticketMoneyField("maxPrice", "max_price", words),
+    }),
+    moneyField("maxPrice", "max_price", {
+      copyParams: { amount: formatCurrency(100) },
       // 100 currency units, formatted to the currency's decimals so the default
       // is valid for a zero-decimal currency (JPY "100") as well as GBP "100.00".
       // The box draws that value, and a cleared box is refused, not read as it.
-      defaultValue: (100).toFixed(getDecimalPlaces(settingsRead.currency)),
-      hint: t("fields.listing.max_price_hint", {
-        amount: formatCurrency(100),
-        ...words,
-      }),
+      default: (100).toFixed(getDecimalPlaces(settingsRead.currency)),
+      hint: listingKey("max_price_hint"),
       required: true,
-      requiredMessage: t("fields.validation.max_price_required"),
-    },
-    datetimeField("closesAt", "registration_closes", "tickets", words),
-    {
-      hint: t("fields.listing.thank_you_url_hint"),
-      label: t("fields.listing.thank_you_url"),
-      name: "thankYouUrl",
-      placeholder: t("fields.listing.thank_you_url_placeholder"),
-      section: "advanced",
-      type: "url",
-      validate: validateHttpsDomainUrl,
-    },
-    {
-      hint: t("fields.listing.webhook_url_hint", words),
-      label: t("fields.listing.webhook_url"),
-      name: "webhookUrl",
-      placeholder: t("fields.listing.webhook_url_placeholder"),
-      section: "advanced",
-      type: "url",
-      validate: validateHttpsDomainUrl,
-      visible: shows(view, "webhookUrl"),
-    },
-    sectionCheckbox("options", "nonTransferable", "non_transferable", words),
-    { ...buildHiddenField("Listing"), section: "options" },
-    sectionCheckbox("options", "purchaseOnly", "purchase_only", words),
-    {
-      ...fieldBase("bookNowText", "book_now_text", "options", words),
-      type: "text",
-    },
-    sectionCheckbox("options", "bookableAlone", "bookable_alone", words),
-    sectionCheckbox(
-      "options",
-      "usesLogistics",
-      "uses_logistics",
-      words,
-      shows(view, "usesLogistics"),
-    ),
-    listingNumberField(
-      "monthsPerUnit",
-      "advanced",
-      {
-        max: 24,
-        min: 0,
-        visible: shows(view, "monthsPerUnit"),
-      },
-      words,
-    ),
-    listingNumberField(
-      "initialSiteMonths",
-      "advanced",
-      {
-        max: 120,
-        min: 0,
-        visible: shows(view, "initialSiteMonths"),
-      },
-      words,
-    ),
-    sectionCheckbox(
-      "advanced",
-      "assignBuiltSite",
-      "assign_built_site",
-      words,
-      shows(view, "assignBuiltSite"),
-    ),
+      requiredMessageKey: "fields.validation.max_price_required",
+    }),
+    boxedField("closesAt", "registration_closes", "tickets"),
+    urlField("thankYouUrl", "thank_you_url"),
+    urlField("webhookUrl", "webhook_url", shows(view, "webhookUrl")),
+    toggleField("nonTransferable", "non_transferable", "options"),
+    toggleField("hidden", "hidden", "options"),
+    toggleField("purchaseOnly", "purchase_only", "options"),
+    boxedField("bookNowText", "book_now_text", "options"),
+    toggleField("bookableAlone", "bookable_alone", "options"),
+    toggleField("usesLogistics", "uses_logistics", "options", {
+      visible: shows(view, "usesLogistics"),
+    }),
+    boxedField("monthsPerUnit", "months_per_unit", "advanced", {
+      max: 24,
+      visible: shows(view, "monthsPerUnit"),
+    }),
+    boxedField("initialSiteMonths", "initial_site_months", "advanced", {
+      max: 120,
+      visible: shows(view, "initialSiteMonths"),
+    }),
+    toggleField("assignBuiltSite", "assign_built_site", "advanced", {
+      visible: shows(view, "assignBuiltSite"),
+    }),
+  ] as const satisfies readonly FormField[];
+
+/** Listing fields and their sections, rebuilt per request for translated copy. */
+const listingFields = (view: ListingFormView = openView()) => {
+  const words =
+    view.copy === undefined
+      ? listingCopy(listingCopyContext(undefined))
+      : view.copy;
+  return [
+    ...fieldsToBoxes(listingFieldSpecs(view, words), words),
     {
       label: t("fields.listing.attachment", {
         size: formatBytes(MAX_ATTACHMENT_SIZE),

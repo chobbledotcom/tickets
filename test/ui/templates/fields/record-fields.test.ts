@@ -5,7 +5,7 @@ import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 import type { FormField, ShownField } from "#shared/rest/field-specs.ts";
-import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { fieldsForm, fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import { validateDate } from "#templates/fields/validators.ts";
 
 await ensureMessageGroups(MESSAGE_GROUPS);
@@ -245,5 +245,167 @@ describe("fieldsForm for optional and long fields", () => {
       valid: true,
       values: { link: "", stars: null, who: "Ann", words: "Good." },
     });
+  });
+});
+
+describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
+  it("merges form and per-field copyParams and preserves box attributes", () => {
+    const [price, optionalPrice, url, duration, kind, interval, days, contact] =
+      fieldsToBoxes(
+        [
+          {
+            copyParams: { amount: "£100" },
+            default: "100.00",
+            hint: "fields.listing.max_price_hint",
+            key: "maxPrice",
+            kind: "price",
+            label: "fields.listing.max_price",
+            pattern: "\\d+",
+            required: true,
+            section: "tickets",
+            title: "fields.listing.max_price_title",
+          },
+          {
+            default: 0,
+            key: "recurringPrice",
+            kind: "price",
+            label: "fields.listing.price",
+            visible: false,
+          },
+          {
+            autofocus: true,
+            hintHtml: "<b>Help</b>",
+            inputType: "url",
+            key: "website",
+            kind: "privateText",
+            label: "fields.listing.thank_you_url",
+          },
+          {
+            default: 1,
+            key: "durationDays",
+            kind: "durationDays",
+            label: "fields.listing.duration_days",
+          },
+          {
+            key: "listingType",
+            kind: "listingType",
+            label: "fields.listing.type",
+          },
+          {
+            key: "recurringInterval",
+            kind: "recurringInterval",
+            label: "fields.listing.recurring_interval",
+          },
+          {
+            key: "bookableDays",
+            kind: "weekdays",
+            label: "fields.listing.bookable_days",
+          },
+          {
+            hintHtml: "<em>Fields</em>",
+            key: "fields",
+            kind: "contactFields",
+            label: "fields.listing.contact_fields",
+          },
+        ] as const satisfies readonly FormField[],
+        { people: "guests", unit: "seat", units: "seats", unitTitle: "Seat" },
+      );
+
+    expect(price).toMatchObject({
+      defaultValue: "100.00",
+      hint: t("fields.listing.max_price_hint", {
+        amount: "£100",
+        people: "guests",
+        unit: "seat",
+        units: "seats",
+      }),
+      inputmode: "decimal",
+      pattern: "\\d+",
+      required: true,
+      section: "tickets",
+      title: t("fields.listing.max_price_title"),
+      type: "text",
+    });
+    expect(optionalPrice).not.toHaveProperty("defaultValue");
+    expect(optionalPrice).not.toHaveProperty("required");
+    expect(optionalPrice).toMatchObject({ visible: false });
+    expect(url).toMatchObject({
+      autofocus: true,
+      hintHtml: "<b>Help</b>",
+      type: "url",
+    });
+    expect(url).not.toHaveProperty("required");
+    expect(duration).toMatchObject({
+      defaultValue: "1",
+      max: 90,
+      min: 1,
+      required: true,
+      type: "number",
+    });
+    expect(duration.validate?.("1.5")).toBe(
+      t("fields.validation.duration_whole"),
+    );
+    expect(kind.options.map((option) => option.value)).toEqual([
+      "standard",
+      "daily",
+    ]);
+    expect(interval.options.map((option) => option.value)).toEqual([
+      "",
+      "week",
+      "month",
+      "year",
+    ]);
+    expect(days.options).toHaveLength(7);
+    expect(days.validate?.("")).toBe(t("fields.validation.days_required"));
+    expect(contact.options.map((option) => option.value)).toEqual([
+      "email",
+      "phone",
+      "address",
+      "special_instructions",
+    ]);
+    expect(contact).toMatchObject({ hintHtml: "<em>Fields</em>" });
+    expect(contact.validate?.("fax")).toBe(
+      t("fields.validation.invalid_contact_field", { part: "fax" }),
+    );
+  });
+
+  it("omits required on datetime kinds and passes count max and optional bounds through", () => {
+    const [date, closes, months, optionalCount, optionalCap] = fieldsToBoxes([
+      { key: "date", kind: "datetime", label: "fields.listing.date" },
+      {
+        key: "closesAt",
+        kind: "optionalDatetime",
+        label: "fields.listing.registration_closes",
+      },
+      {
+        default: 0,
+        key: "monthsPerUnit",
+        kind: "count",
+        label: "fields.listing.months_per_unit",
+        max: 24,
+        min: 0,
+      },
+      {
+        key: "stock",
+        kind: "count",
+        label: "modifiers.stock.label",
+        required: false,
+      },
+      {
+        key: "limit",
+        kind: "optionalCount",
+        label: "modifiers.stock.label",
+        max: 50,
+      },
+    ] as const satisfies readonly FormField[]);
+
+    expect(date).not.toHaveProperty("required");
+    expect(closes).not.toHaveProperty("required");
+    expect(date.validate?.("bad")).toBe(t("fields.validation.datetime"));
+    expect(closes.validate?.("bad")).toBe(t("fields.validation.datetime"));
+    expect(months).toMatchObject({ max: 24, min: 0, required: true });
+    expect(months).not.toHaveProperty("maxlength");
+    expect(optionalCount).toMatchObject({ min: 0, required: false });
+    expect(optionalCap).toMatchObject({ max: 50, min: 0, required: false });
   });
 });
