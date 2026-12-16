@@ -164,6 +164,14 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
         expect(logLogged(errorSpy, "Attachment upload failed")).toBe(true);
       });
     });
+
+    it("writes a failed old-attachment cleanup to the error log", async () => {
+      await withCdnRejecting(new Error("storage is down"), async () => {
+        await upload(leaflet(), "old-leaflet.pdf");
+
+        expect(logLogged(errorSpy, "old Attachment cleanup")).toBe(true);
+      });
+    });
   });
 
   it("says the upload failed rather than claiming a plain success", async () => {
