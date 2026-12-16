@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
 import {
   anyEventListedOn,
   dashboardCopy,
@@ -13,12 +13,15 @@ import {
   waysIntoOn,
   workComingUpOn,
 } from "#test/specs/support/service-work.ts";
+import { dayFromToday } from "#test/specs/support/stays.ts";
 import {
+  step,
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
+import { createTestServicingEvent } from "#test-utils/servicing.ts";
 
 /** A day in each year the stories name. Fixed rather than counted from today,
  * so a scenario run near midnight cannot set up against one day and read back
@@ -74,6 +77,40 @@ const holdsPlacesIn = function (
 Given("a {string} held places in {word}", holdsPlacesIn);
 
 Given("a {string} holds places in {word}", holdsPlacesIn);
+
+const jobWithoutHolds = async (
+  world: TicketsWorld,
+  name: string,
+  date: string | null,
+) => {
+  const { id } = await createTestServicingEvent({ bookings: [], date, name });
+  world.things.remember("record", name, id);
+};
+
+Given(
+  "{string} has no date or holds",
+  step((world, name: string) => jobWithoutHolds(world, name, null)),
+);
+
+Given(
+  "{string} has no holds and a date in {word}",
+  step((world, name: string, year: string) =>
+    jobWithoutHolds(world, name, dayIn(year)),
+  ),
+);
+
+Given(
+  "{string} started yesterday for {int} day(s)",
+  step((world, name: string, days: number) =>
+    holdPlaces(
+      world,
+      name,
+      dayFromToday(world, -1),
+      [{ places: 1, room: `Room for ${name}` }],
+      days,
+    ),
+  ),
+);
 
 When(
   "the organiser opens the Servicing page",
@@ -153,6 +190,24 @@ Then(
   async function (this: TicketsWorld, name: string): Promise<void> {
     assertStringIncludes(await workComingUp(this), name);
   },
+);
+
+Then(
+  "the work coming up names {string} with no places held",
+  step(async (world, name: string) => {
+    const block = await workComingUp(world);
+    const item = block.split("</li>").find((row) => row.includes(name));
+    expect(item).toContain(await servicingCopy("servicing.no_places_held"));
+  }),
+);
+
+Then(
+  "Money offers no link to record a service or business cost",
+  step(async (world) => {
+    const browser = await openAdminPage(world, "/admin/ledger");
+    expect(browser.pageText).toContain("Money");
+    expect(browser.currentHtml).not.toContain('href="/admin/servicing/new"');
+  }),
 );
 
 Then(

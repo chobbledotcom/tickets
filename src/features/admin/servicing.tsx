@@ -20,6 +20,10 @@ import {
   type ServicingEvent,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
+import {
+  ServicingInputError,
+  ServicingNotFoundError,
+} from "#db/attendees/servicing-errors.ts";
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -29,8 +33,10 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   costEditFeedback,
   costRefusalMessage,
+  draftFormKind,
   formatCostConfirmation,
   SERVICING_FIELDS,
+  SERVICING_FORM_KINDS,
   SERVICING_REFUSED_STATUS,
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
@@ -103,6 +109,7 @@ const renderCreate = async (
 const renderEdit = async (
   event: ServicingEvent,
   session: AuthSession,
+  guardConflict = false,
 ): Promise<string> => {
   const [allListings, costs] = await Promise.all([
     getAllListings(),
@@ -120,6 +127,7 @@ const renderEdit = async (
     costs,
     deletedHolds,
     event,
+    guardConflict,
     listings,
     session,
   });
@@ -156,7 +164,7 @@ const parseCreateInput = async (form: FormParams) => {
   // The rendered field schema bounds the submission (the day count's declared
   // minimum) before the attendee parser clamps a raw value into range.
   const checked = validateForm(form, buildServicingFieldSchema());
-  if (!checked.valid) throw new Error(checked.error);
+  if (!checked.valid) throw new ServicingInputError(checked.error);
   const listings = await getAllListings();
   return normalizeServicingForSave(
     parseServicingForm(form, mapById(identity<ListingWithCount>)(listings)),
@@ -171,7 +179,8 @@ const refusedEdit = async (
   status: number = SERVICING_REFUSED_STATUS.invalid,
 ): Promise<Response> => {
   setFlashContext({ error });
-  return htmlResponse(await renderEdit(event, session), status);
+  const conflict = status === SERVICING_REFUSED_STATUS.conflict;
+  return htmlResponse(await renderEdit(event, session, conflict), status);
 };
 
 const costDestinationName = async (
@@ -204,7 +213,9 @@ const handleCostPost = async (
     occurredAt: event.date
       ? normalizeDatetime(event.date, "service date")
       : nowIso(),
-    reference: form.getString(SERVICING_FIELDS.costIdempotencyKey) || undefined,
+    reference: form.has(SERVICING_FIELDS.costIdempotencyKey)
+      ? form.getString(SERVICING_FIELDS.costIdempotencyKey)
+      : undefined,
     servicingId: event.id,
   }).catch((error: unknown) => {
     if (!isServiceCostRefusal(error)) throw error;
@@ -223,6 +234,29 @@ const handleCostPost = async (
   );
 };
 
+const savedEvent = (
+  event: ServicingEvent,
+  message:
+    | "servicing.success.created"
+    | "servicing.success.updated"
+    | "servicing.success.duplicated",
+) =>
+  adminRedirect(
+    "servicingEdit",
+    { id: event.id },
+    t(message, { name: event.name }),
+    true,
+  );
+
+const eventRefusal = (
+  error: unknown,
+  refused: (message: string) => Response | Promise<Response>,
+) => {
+  if (error instanceof ServicingNotFoundError) return notFoundResponse();
+  if (error instanceof ServicingInputError) return refused(error.message);
+  throw error;
+};
+
 const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
   request,
 ) =>
@@ -233,14 +267,10 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
       try {
         const input = await parseCreateInput(form);
         const event = await createServicingEvent(input);
-        return adminRedirect(
-          "servicingEdit",
-          { id: event.id },
-          t("servicing.success.created", { name: event.name }),
-          true,
-        );
+        return savedEvent(event, "servicing.success.created");
       } catch (err) {
-        setFlashContext({ error: (err as Error).message });
+        if (!(err instanceof ServicingInputError)) throw err;
+        setFlashContext({ error: err.message });
         return htmlResponse(
           await renderCreate(request, session),
           SERVICING_REFUSED_STATUS.invalid,
@@ -255,8 +285,12 @@ const servicingFormHandler = createIdEntityHandler<ServicingEvent>(
 
 const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
   servicingFormHandler(async (event, session, form, _request, { id }) => {
-    if (form.has(SERVICING_FIELDS.amount)) {
+    const kind = draftFormKind(form);
+    if (kind === SERVICING_FORM_KINDS.cost) {
       return handleCostPost(event, session, form);
+    }
+    if (kind === SERVICING_FORM_KINDS.correction) {
+      return refusedEdit(event, session, t("servicing.error.invalid_cost"));
     }
     try {
       const input = await parseCreateInput(form);
@@ -265,12 +299,7 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
         input,
         form.getString(SERVICING_REVISION_FIELD),
       );
-      return adminRedirect(
-        "servicingEdit",
-        { id: updated.id },
-        t("servicing.success.updated", { name: updated.name }),
-        true,
-      );
+      return savedEvent(updated, "servicing.success.updated");
     } catch (err) {
       if (err instanceof StaleServicingEditError) {
         return refusedEdit(
@@ -280,7 +309,9 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
           SERVICING_REFUSED_STATUS.conflict,
         );
       }
-      return refusedEdit(event, session, (err as Error).message);
+      return eventRefusal(err, (message) =>
+        refusedEdit(event, session, message),
+      );
     }
   });
 
@@ -295,18 +326,10 @@ const handleServicingDeletePost = servicingAction(async (id) => {
 const handleServicingDuplicatePost = servicingAction(async (id) => {
   try {
     const copy = await duplicateServicingEvent(id);
-    return adminRedirect(
-      "servicingEdit",
-      { id: copy.id },
-      t("servicing.success.duplicated", { name: copy.name }),
-      true,
-    );
+    return savedEvent(copy, "servicing.success.duplicated");
   } catch (err) {
-    return adminRedirect(
-      "servicingEdit",
-      { id },
-      (err as Error).message,
-      false,
+    return eventRefusal(err, (message) =>
+      adminRedirect("servicingEdit", { id }, message, false),
     );
   }
 });

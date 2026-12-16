@@ -60,6 +60,37 @@ Feature: The organiser sees the service work coming up
       And the work coming up does not name "Past Service"
       And there is no way into "Past Service"
 
+    @case:servicing.last-day-of-work
+    Scenario: Work that started yesterday still occupies the room today
+      Given "Floor repair" started yesterday for 2 days
+      And "Painting" started yesterday for 1 day
+      When the organiser opens their dashboard
+      Then the work coming up names "Floor repair"
+      And the work coming up does not name "Painting"
+
+  @rule:servicing.unlinked-work
+  Rule: Jobs without holds stay on the dashboard until their date passes
+    The organiser can see a job even when it takes no places.
+    A job without a date stays on the dashboard.
+
+    @case:servicing.no-holds-on-list
+    Scenario: A job without a date or a hold
+      Given "Policy review" has no date or holds
+      When the organiser opens the Servicing page
+      Then the list names "Policy review" holding "No places held"
+      And the list says 0 places are held
+      And there is one way into "Policy review"
+
+    @case:servicing.unlinked-calendar
+    Scenario: The dashboard includes undated work but not past jobs
+      Given "Policy review" has no date or holds
+      And "Past repair" has no holds and a date in 2000
+      And "Future repair" has no holds and a date in 2099
+      When the organiser opens their dashboard
+      Then the work coming up names "Policy review" with no places held
+      And the work coming up names "Future repair" with no places held
+      And the work coming up does not name "Past repair"
+
   @rule:servicing.a-site-with-no-service-events-says-so
   Rule: A site with no service events says so
     A page that simply showed nothing would read as one that had failed to
@@ -75,6 +106,18 @@ Feature: The organiser sees the service work coming up
   Rule: A read-only site names the work but offers no way in
     Nothing can be changed on a site kept for reading, so the names stay
     readable and the links that would open them for editing are not there.
+
+    @case:servicing.read-only-unlinked
+    Scenario: The organiser can read a job but cannot edit it or record a cost
+      Given "Policy review" has no date or holds
+      And the site is kept for reading only
+      When the organiser opens their dashboard
+      Then the work coming up names "Policy review" with no places held
+      And there is no way into "Policy review"
+      When the organiser opens the Servicing page
+      Then the list names "Policy review" holding "No places held"
+      And there is no way into "Policy review"
+      And Money offers no link to record a service or business cost
 
     @case:servicing.read-only-servicing-page
     Scenario: The organiser opens the Servicing page on a read-only site

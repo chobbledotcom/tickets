@@ -18,6 +18,7 @@ import type {
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
+import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
@@ -35,7 +36,7 @@ const hasNonPositiveQuantity = (booking: ListingBooking): boolean =>
 
 const validatedServicingName = (name: string): string => {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error(NAME_REQUIRED);
+  if (!trimmed) throw new ServicingInputError(NAME_REQUIRED);
   return trimmed;
 };
 
@@ -45,27 +46,29 @@ const validatedServicingName = (name: string): string => {
 export const assertServicingInput = (input: ServicingEventInput): string => {
   const name = validatedServicingName(input.name);
   if (input.bookings.some(hasNonPositiveQuantity)) {
-    throw new Error(INVALID_BOOKINGS);
+    throw new ServicingInputError(INVALID_BOOKINGS);
   }
   if (
     input.date !== undefined &&
     input.date !== null &&
     !isIsoDate(input.date)
   ) {
-    throw new Error(INVALID_DATE);
+    throw new ServicingInputError(INVALID_DATE);
   }
   return name;
 };
 
-/** Optional YYYY-MM-DD stored on `attendees.service_date`. Daily holds keep
- *  their date on `listing_attendees.start_at`, while standard holds and
- *  unlinked events store their job date on `attendees.service_date`. */
+/** Keep the job date even if a listing deletion removes its last dated hold. */
 export const resolvedServiceDate = (
   input: Pick<ServicingEventInput, "bookings" | "date">,
 ): string | null =>
-  input.bookings.some((booking) => Boolean(booking.date))
-    ? null
-    : (input.date ?? null);
+  input.bookings.reduce<string | null>(
+    (first, { date }) =>
+      date && (first === null || date < first) ? date : first,
+    null,
+  ) ??
+  input.date ??
+  null;
 
 /** Format a capacity refusal message for a service event save. */
 export const formatServicingCapacityError = attendeeFailureFormatter({
@@ -246,11 +249,10 @@ export const servicingRevisionGuardSql = (
     readonly serviceDate: string | null;
   },
 ): SqlStatement => {
-  const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ','), '') FROM (
+  const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ',' ORDER BY entry), '') FROM (
     SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' || quantity AS entry
       FROM listing_attendees
      WHERE attendee_id = ${attendeeId}
-     ORDER BY entry
   ))`;
   return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
     SELECT NULL, NULL, 1

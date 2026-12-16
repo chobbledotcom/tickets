@@ -5,6 +5,7 @@ import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { quantityFieldName } from "#booking/tree.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import {
+  BlankCostReferenceError,
   type CostEditResult,
   ListingNotHeldError,
   type ServiceCostReceipt,
@@ -92,7 +93,7 @@ export type ServicingCostDraft = {
 const optionalField = (form: FormParams, name: string): string | null =>
   form.has(name) ? form.getString(name) : null;
 
-const draftFormKind = (form: FormParams) => {
+export const draftFormKind = (form: FormParams) => {
   const parsed = v.safeParse(formKind, form.get(SERVICING_FORM_KIND_FIELD));
   if (parsed.success) return parsed.output;
   if (form.has(SERVICING_FIELDS.costRevision)) {
@@ -162,10 +163,13 @@ export const formatCostConfirmation = (
 };
 
 /** Map an operator-correctable service cost refusal error to user copy. */
-export const costRefusalMessage = (error: Error): string =>
-  error instanceof ListingNotHeldError
-    ? t("servicing.error.listing_not_held")
-    : error.message;
+export const costRefusalMessage = (error: Error): string => {
+  if (error instanceof ListingNotHeldError)
+    return t("servicing.error.listing_not_held");
+  if (error instanceof BlankCostReferenceError)
+    return t("servicing.error.blank_cost_reference");
+  return error.message;
+};
 
 /** Map a service cost edit or reversal outcome to flash feedback, or null for 404. */
 export const costEditFeedback = (

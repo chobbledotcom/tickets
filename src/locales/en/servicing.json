@@ -64,6 +64,7 @@
   "servicing.error.event_changed": "This service event changed while you were editing it. Check the saved details before you replace them.",
   "servicing.error.invalid_cost": "Enter a valid positive cost amount. Choose a listing or Other business cost.",
   "servicing.error.invalid_cost_amount": "Enter a valid positive cost amount.",
+  "servicing.error.blank_cost_reference": "Reload the page and enter the cost again.",
   "servicing.error.cost_changed": "The cost is now {current}. Review it before you save again.",
   "servicing.error.cost_reversed": "This cost was reversed. Record a new cost instead.",
   "servicing.error.listing_not_held": "This service event does not hold that listing.",

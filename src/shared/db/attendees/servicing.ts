@@ -1,8 +1,11 @@
-import { logActivity } from "#db/activity-log.ts";
+import {
+  bookingActivityStatements,
+  sealBookedActivities,
+} from "#db/activity-log.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
-  existingLineFor,
+  loadExistingLines,
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
@@ -20,12 +23,14 @@ import {
   postServiceCostRecord,
 } from "#db/attendees/service-cost-store.ts";
 import {
+  ServicingInputError,
+  ServicingNotFoundError,
+} from "#db/attendees/servicing-errors.ts";
+import {
   assertServicingInput,
   bookingFromRow,
   buildDuplicateServicingInput,
   desiredLines,
-  desiredLinesFromExisting,
-  type ExistingHold,
   formatServicingCapacityError,
   holdsSignatureFromRows,
   normalizedCreateInput,
@@ -37,20 +42,17 @@ import {
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
-  type AttendeeAnswersBatch,
-  getAttendeeAnswersBatch,
-  textAnswersOf,
-} from "#db/questions/attendee-answers/reads.ts";
-import {
-  type AttendeeAnswerSet,
-  saveAttendeeAnswers,
+  attendeeAnswerSaveStatements,
+  bookedAnswerSaveStatements,
+  prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
@@ -102,22 +104,22 @@ const servicingRefusalError = async (
     Extract<UpdateAttendeeAtomicResult, { success: false }>,
     "listingIds" | "reason"
   >,
-): Promise<Error> =>
-  new Error(
+): Promise<ServicingInputError> =>
+  new ServicingInputError(
     formatServicingCapacityError(
       failure.reason,
       await joinedListingNames(failure.listingIds),
     ),
   );
 
-const saveServicingAnswers = (
+const prepareServicingAnswers = (
   attendeeId: number,
   answers: ServicingEventInput["questionAnswers"],
-): Promise<void> =>
+) =>
   answers === undefined
-    ? Promise.resolve()
-    : saveAttendeeAnswers(
-        new Map([[attendeeId, { answerIds: answers.map((a) => a.answerId) }]]),
+    ? null
+    : prepareAttendeeAnswerSave(
+        new Map([[attendeeId, answers.map((answer) => answer.answerId)]]),
       );
 
 const requestKey = async (): Promise<CryptoKey> => {
@@ -175,19 +177,36 @@ export const getServicingEvent = async (
 ): Promise<ServicingEvent | null> =>
   (await servicingSnapshotOrNull(id))?.event ?? null;
 
-const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
-  requireValue(await getServicingEvent(id), SERVICING_NOT_FOUND);
-
-const prepareServicingCreate = (input: ServicingEventInput) => {
-  const name = assertServicingInput(input);
-  return { createInput: normalizedCreateInput(input, name), name };
+const requireServicingSnapshot = async (id: number) => {
+  const snapshot = await servicingSnapshotOrNull(id);
+  if (!snapshot) throw new ServicingNotFoundError(SERVICING_NOT_FOUND);
+  return snapshot;
 };
+
+const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
+  (await requireServicingSnapshot(id)).event;
 
 export const createServicingEvent = async (
   input: ServicingEventInput,
 ): Promise<ServicingEvent> => {
-  const { createInput, name } = prepareServicingCreate(input);
-  const createResult = await attendeesApi.createAttendeeAtomic(createInput);
+  const name = assertServicingInput(input);
+  const [answers, activity] = await Promise.all([
+    prepareServicingAnswers(0, input.questionAnswers),
+    sealBookedActivities([
+      {
+        listing: input.bookings[0]?.listingId,
+        message: `Service event '${name}' created`,
+      },
+    ]),
+  ]);
+  const createResult = await attendeesApi.createAttendeeAtomic(
+    normalizedCreateInput(input, name),
+    undefined,
+    (tokenIndex) => [
+      ...(answers ? bookedAnswerSaveStatements(answers, tokenIndex) : []),
+      ...bookingActivityStatements(activity, tokenIndex),
+    ],
+  );
   if (!createResult.success) {
     throw await servicingRefusalError(createResult);
   }
@@ -195,15 +214,6 @@ export const createServicingEvent = async (
     createResult.attendees,
     "Servicing create returned no attendee",
   );
-  const primaryListingId = input.bookings[0]?.listingId ?? null;
-  // Compensate if post-create side effects fail so no partial event remains.
-  try {
-    await saveServicingAnswers(id, input.questionAnswers);
-    await logActivity(`Service event '${name}' created`, primaryListingId, id);
-  } catch (error) {
-    await deleteAttendee(id);
-    throw error;
-  }
   return requireServicingEvent(id);
 };
 
@@ -267,59 +277,6 @@ const serviceDateUpdate = (
   serviceDate: string | null,
 ): SqlStatement => update(tables.attendees, { serviceDate }).where({ id });
 
-const servicingEditOptions = (
-  id: number,
-  source: Pick<ServicingEventInput, "bookings" | "date">,
-  allowOverbook: boolean,
-  before: SqlStatement[] = [],
-) => ({
-  allowEmptyLines: true,
-  allowOverbook,
-  work: {
-    after: [serviceDateUpdate(id, resolvedServiceDate(source))],
-    before,
-  },
-});
-
-const applyGuardedServicingEdit = async (
-  id: number,
-  expectedRevision: string,
-  run: () => Promise<UpdateAttendeeAtomicResult>,
-): Promise<UpdateAttendeeAtomicResult> => {
-  try {
-    return await run();
-  } catch (error) {
-    const latest = await getServicingEvent(id);
-    if (latest && servicingStateRevision(latest) !== expectedRevision) {
-      throw new StaleServicingEditError(latest);
-    }
-    throw error;
-  }
-};
-
-const restoreServicingState = async (
-  id: number,
-  before: ServicingEvent,
-  existingBefore: ExistingHold[],
-  answersBefore: AttendeeAnswerSet,
-): Promise<void> => {
-  await attendeesApi.applyAttendeeAtomicEdit(
-    id,
-    servicingPii(before.name, before.ticketToken),
-    desiredLinesFromExisting(existingBefore),
-    servicingEditOptions(id, before, true),
-  );
-  await saveAttendeeAnswers(new Map([[id, answersBefore]]));
-};
-
-const snapshotAnswerSet = (
-  id: number,
-  batch: AttendeeAnswersBatch,
-): AttendeeAnswerSet => ({
-  answerIds: batch.answerIds.get(id) ?? [],
-  textAnswers: textAnswersOf(batch.textAnswers.get(id) ?? new Map()),
-});
-
 export const updateServicingEvent = async (
   id: number,
   input: ServicingEventInput,
@@ -331,19 +288,17 @@ export const updateServicingEvent = async (
     holds,
     piiBlob,
     serviceDate,
-  } = requireValue(await servicingSnapshotOrNull(id), SERVICING_NOT_FOUND);
+  } = await requireServicingSnapshot(id);
   if (
     expectedRevision !== undefined &&
     expectedRevision !== servicingStateRevision(current)
   ) {
     throw new StaleServicingEditError(current);
   }
-  const existingBefore = holds.map(existingLineFor);
-  const answersBeforeBatch = await getAttendeeAnswersBatch([id], {
-    privateKey: await requestKey(),
-    texts: true,
-  });
-  const answersBefore = snapshotAnswerSet(id, answersBeforeBatch);
+  const [existing, answers] = await Promise.all([
+    loadExistingLines(id),
+    prepareServicingAnswers(id, input.questionAnswers),
+  ]);
   const guard =
     expectedRevision === undefined
       ? []
@@ -354,42 +309,51 @@ export const updateServicingEvent = async (
             serviceDate,
           }),
         ];
-  const runEdit = () =>
-    attendeesApi.applyAttendeeAtomicEdit(
-      id,
-      servicingPii(name, current.ticketToken),
-      desiredLines(input, existingBefore),
-      servicingEditOptions(id, input, input.allowOverbook ?? false, guard),
-    );
-  const editResult =
-    expectedRevision === undefined
-      ? await runEdit()
-      : await applyGuardedServicingEdit(id, expectedRevision, runEdit);
-  if (!editResult.success) {
-    throw await servicingRefusalError(editResult);
-  }
-  // Compensate if answer persistence fails so edits do not land half-applied.
-  try {
-    await saveServicingAnswers(id, input.questionAnswers);
-  } catch (error) {
-    await restoreServicingState(id, current, existingBefore, answersBefore);
-    throw error;
-  }
+  const editResult = await attendeesApi.applyAttendeeAtomicEdit(
+    id,
+    servicingPii(name, current.ticketToken),
+    desiredLines(input, existing),
+    {
+      allowEmptyLines: true,
+      allowOverbook: input.allowOverbook ?? false,
+      existing,
+      work: {
+        after: [
+          serviceDateUpdate(id, resolvedServiceDate(input)),
+          ...(answers ? attendeeAnswerSaveStatements(answers) : []),
+        ],
+        before: guard,
+        onGuardFailure: async (failed) => {
+          if (failed === "before") {
+            // A no-op save also replaces the sealed name. The guard proves
+            // the conflict even if the visible revision matches again.
+            const latest = await runWithPrimaryReads(() =>
+              requireServicingEvent(id),
+            );
+            throw new StaleServicingEditError(latest);
+          }
+          throw new ServicingInputError(
+            formatServicingCapacityError(
+              failed === "capacity" ? "capacity_exceeded" : "answers_held",
+            ),
+          );
+        },
+      },
+    },
+  );
+  if (!editResult.success) throw await servicingRefusalError(editResult);
   return requireServicingEvent(id);
 };
 
 export const deleteServicingEvent = async (id: number): Promise<void> => {
-  if (!(await getServicingEvent(id))) {
-    throw new Error(SERVICING_NOT_FOUND);
-  }
+  await requireServicingEvent(id);
   await deleteAttendee(id);
 };
 
 export const duplicateServicingEvent = async (
   id: number,
 ): Promise<ServicingEvent> => {
-  const original = await getServicingEvent(id);
-  if (!original) throw new Error(SERVICING_NOT_FOUND);
+  const original = await requireServicingEvent(id);
   return createServicingEvent(buildDuplicateServicingInput(original));
 };
 

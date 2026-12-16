@@ -248,6 +248,7 @@ export const renderServicingPage = ({
   costs = [],
   deletedHolds = [],
   event,
+  guardConflict = false,
   listings,
   prefill = emptyServicingPrefill(),
   session,
@@ -256,6 +257,7 @@ export const renderServicingPage = ({
   costs?: ServicingCostRecord[];
   deletedHolds?: number[];
   event: ServicingEvent | null;
+  guardConflict?: boolean;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
   session: AuthSession;
@@ -319,7 +321,12 @@ export const renderServicingPage = ({
           })}
         </AdminFieldset>
         <HoldPreview />
-        {revision && <RevisionChoice conflict={conflict} revision={revision} />}
+        {revision && (
+          <RevisionChoice
+            conflict={guardConflict || conflict}
+            revision={revision}
+          />
+        )}
         <SubmitButton icon={event ? "save" : "plus"}>
           {t(
             event

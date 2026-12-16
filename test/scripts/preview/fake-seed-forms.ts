@@ -113,7 +113,7 @@ export const fakeAdminFormRoutes = (
             .map((cost) => `<tr><td>${cost.memo}</td></tr>`)
             .join("")}</section>`;
     return htmlPage(
-      `<form method="post" action="/admin/servicing/${id}">${FORM_TOKEN}</form>${section}`,
+      `<form id="servicing-cost-form" method="post" action="/admin/servicing/${id}">${FORM_TOKEN}</form>${section}`,
     );
   };
 

@@ -225,9 +225,16 @@ describe("servicing draft restoration and account schema", () => {
     ).toBe('["Check","",["1::1:1"]]');
   });
 
-  it("keeps increases and reversals on the original cost account", () => {
+  it("keeps corrections and reversals on the original cost account and date", () => {
     const account = { id: "8", type: BUSINESS_COST };
-    const current = { account, amount: 5000, costId: 7, revision: 2 };
+    const occurredAt = "2099-07-01T04:00:00.000Z";
+    const current = {
+      account,
+      amount: 5000,
+      costId: 7,
+      occurredAt,
+      revision: 2,
+    };
     expect(planServiceCostAdjustment(current, 5000, 99)).toEqual({
       kind: "saved",
     });
@@ -247,6 +254,7 @@ describe("servicing draft restoration and account schema", () => {
         kind: "post",
         leg: { amount, destination, source },
         memo: "\x00svc_adj:7",
+        occurredAt,
         parts: ["service_cost_revision", 7, 2, target],
       });
     }
@@ -379,6 +387,18 @@ describe("servicing draft restoration and account schema", () => {
       "data-missing-date": "Need date.",
       "data-standard": "Standard",
     });
+    expect(
+      formatHoldPreview(
+        {
+          badDateInput: true,
+          daysValid: true,
+          daysValue: "1",
+          fields: [],
+          startDate: "",
+        },
+        copy,
+      ),
+    ).toBe("Bad date.");
     expect(holdPreviewDateSpan("2028-02-28", 1)).toBe("28 February 2028");
     expect(holdPreviewDateSpan("2028-02-28", 3)).toBe(
       "28 February 2028 – 1 March 2028",

@@ -8,8 +8,11 @@ import {
 import { KIND } from "#accounting/kinds.ts";
 import type { RefPart } from "#accounting/refs.ts";
 import { signedLegParts } from "#accounting/signed-leg.ts";
+import { serviceCostDecision } from "#db/attendees/service-cost-machine-spec.ts";
+import { sumOf } from "#fp";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { namedError } from "#shared/named-error.ts";
+import { itemAt } from "#shared/required-value.ts";
 
 export type RecordServiceCostInput = {
   readonly servicingId: number;
@@ -36,6 +39,7 @@ export type CostEditResult =
 export type ServiceCostPlan = {
   readonly leg: Pick<TransferInput, "amount" | "destination" | "source">;
   readonly memo: string;
+  readonly occurredAt: string;
   readonly parts: RefPart[];
 };
 
@@ -47,6 +51,7 @@ export const LISTING_NOT_HELD = "service cost must target a held listing";
 export class ServiceCostInputError extends namedError(
   "ServiceCostInputError",
 ) {}
+export class BlankCostReferenceError extends ServiceCostInputError {}
 export class CostReplayMismatchError extends namedError(
   "CostReplayMismatchError",
 ) {}
@@ -76,6 +81,18 @@ export const serviceCostAccount = ({
 /** A NUL separates the internal adjustment memo from every operator note. */
 export const ADJ_MEMO_PREFIX = "\x00svc_adj:";
 
+/** The event group identifies a legacy cost even if its raw key looks like a digest. */
+export const legacyCostParts = (
+  input: Omit<RecordServiceCostInput, "memo">,
+): RefPart[] => [
+  KIND.serviceCost,
+  input.servicingId,
+  input.reference ?? "",
+  input.listingId ?? BUSINESS_COST,
+  input.occurredAt,
+  input.amount,
+];
+
 export const planServiceCost = (
   input: RecordServiceCostInput,
 ): ServiceCostPlan => {
@@ -85,17 +102,28 @@ export const planServiceCost = (
       "service cost note cannot contain NUL characters",
     );
   }
+  if (input.reference?.trim() === "") {
+    throw new BlankCostReferenceError("The service cost request key is blank.");
+  }
   return {
     leg: signedLegParts(WORLD, serviceCostAccount(input))(input.amount),
     memo: input.memo,
-    parts: [
-      KIND.serviceCost,
-      input.servicingId,
-      input.reference ?? "",
-      input.listingId ?? BUSINESS_COST,
-      input.occurredAt,
-      input.amount,
-    ],
+    occurredAt: input.occurredAt,
+    parts:
+      input.reference === undefined
+        ? [...legacyCostParts(input), input.memo]
+        : ["service_cost_request", input.reference],
+  };
+};
+
+/** The newest leg distinguishes two visits to the same amount. */
+export const serviceCostBalance = (
+  group: readonly { readonly amount: number; readonly id: number }[],
+) => {
+  const latest = itemAt(group, 0, "Missing original service cost");
+  return {
+    amount: sumOf((change: typeof latest) => change.amount)(group),
+    revision: latest.id,
   };
 };
 
@@ -105,6 +133,7 @@ export const planServiceCostAdjustment = (
     readonly account: AccountRef;
     readonly costId: number;
     readonly amount: number;
+    readonly occurredAt: string;
     readonly revision: number;
   },
   targetAmount: number,
@@ -112,18 +141,34 @@ export const planServiceCostAdjustment = (
 ):
   | Exclude<CostEditResult, { kind: "not_found" }>
   | (ServiceCostPlan & { kind: "post" }) => {
-  const delta = targetAmount - current.amount;
-  if (delta === 0) return { kind: "saved" };
-  if (current.amount === 0) return { kind: "reversed" };
-  if (revision !== current.revision) {
-    return { amount: current.amount, kind: "stale" };
+  const kind = serviceCostDecision(
+    current.amount,
+    targetAmount,
+    revision === current.revision,
+  );
+  switch (kind) {
+    case "saved":
+    case "reversed":
+      return { kind };
+    case "stale":
+      return { amount: current.amount, kind };
+    case "post":
+      return {
+        kind,
+        leg: signedLegParts(
+          WORLD,
+          current.account,
+        )(targetAmount - current.amount),
+        memo: `${ADJ_MEMO_PREFIX}${current.costId}`,
+        occurredAt: current.occurredAt,
+        parts: [
+          "service_cost_revision",
+          current.costId,
+          current.revision,
+          targetAmount,
+        ],
+      };
   }
-  return {
-    kind: "post",
-    leg: signedLegParts(WORLD, current.account)(delta),
-    memo: `${ADJ_MEMO_PREFIX}${current.costId}`,
-    parts: ["service_cost_revision", current.costId, revision, targetAmount],
-  };
 };
 
 /** A deleted service event leaves its original transfer but no cost row. */
@@ -148,3 +193,13 @@ export const matchesStoredCostReplay = (
   stored.amount === input.amount &&
   stored.listingId === input.listingId &&
   stored.memo === input.memo;
+
+export const serviceCostReplayReceipt = (
+  replay: StoredCostReplay & { readonly occurredAt: string },
+  amountFor: (id: number) => { readonly amount: number },
+): ServiceCostReceipt => ({
+  amount: amountFor(replay.transferId).amount,
+  id: replay.transferId,
+  kind: "replayed",
+  occurredAt: replay.occurredAt,
+});

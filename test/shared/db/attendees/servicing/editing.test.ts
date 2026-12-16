@@ -10,6 +10,7 @@ import { sql } from "#db/sql.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import {
   createDailyTestListing,
   deactivateTestListing,
@@ -105,6 +106,24 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
       }),
       /not found/,
     );
+  });
+
+  it("propagates a constraint failure on the first write when no revision guard was sent", async () => {
+    const { event } = await createServicingHold();
+    await expect(
+      withDbFault(
+        sql`CREATE TRIGGER reject_name BEFORE UPDATE OF pii_blob ON attendees
+            BEGIN
+              INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+              VALUES (NULL, NEW.id, 1);
+            END`,
+        "reject_name",
+        () => updateServicingEvent(event.id, { ...event, name: "Changed" }),
+      ),
+    ).rejects.toThrow(
+      "NOT NULL constraint failed: listing_attendees.listing_id",
+    );
+    expect(await getServicingEvent(event.id)).toEqual(event);
   });
 
   it("editing onto a full date is rejected by the atomic capacity guard", async () => {
@@ -241,7 +260,7 @@ describeWithEnv(
       expect(rejected?.reason).toBeInstanceOf(StaleServicingEditError);
     });
 
-    it("rethrows when the event is deleted concurrently before the guarded batch commits", async () => {
+    it("reports a missing event when a delete wins before the guarded batch", async () => {
       const { event } = await createServicingHold({ name: "Vanishing job" });
       const initialRevision = servicingStateRevision(event);
       using _raceDelete = aroundDbRead(readsAtomicEditLines, async (read) => {
@@ -255,10 +274,33 @@ describeWithEnv(
           { bookings: [], name: "After delete" },
           initialRevision,
         ),
-      ).rejects.toThrow(
-        "NOT NULL constraint failed: listing_attendees.listing_id",
-      );
+      ).rejects.toMatchObject({
+        message: "servicing event not found",
+        name: "ServicingNotFoundError",
+      });
       expect(await getServicingEvent(event.id)).toBeNull();
+    });
+
+    it("reports a conflict if a saved hold disappears before the edit reads its lines", async () => {
+      const { event } = await createServicingHold();
+      const reads = makeCounter();
+      using _overlap = aroundDbRead(
+        (text) => readsServiceEvent(text) && reads.next() === 0,
+        async (read) => {
+          const original = await read();
+          await updateServicingEvent(event.id, {
+            bookings: [],
+            name: "Released",
+          });
+          return original;
+        },
+      );
+      await expect(
+        updateServicingEvent(event.id, event, servicingStateRevision(event)),
+      ).rejects.toMatchObject({
+        current: { bookings: [], name: "Released" },
+        name: "StaleServicingEditError",
+      });
     });
 
     it("a held listing that has been deleted shows a removal indicator", async () => {

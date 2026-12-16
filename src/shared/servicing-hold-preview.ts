@@ -6,7 +6,7 @@
 
 import { compact, mapNotNullish, once, partition } from "#fp";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { isRealCalendarDay } from "#shared/validation/date-string.ts";
+import { isIsoDate } from "#shared/validation/date-string.ts";
 import {
   parseNonNegativeInt,
   parsePositiveInt,
@@ -40,6 +40,7 @@ export type HoldPreviewField = {
 };
 
 export type HoldPreviewDraft = {
+  readonly badDateInput?: boolean;
   readonly daysValid: boolean;
   readonly daysValue: string;
   readonly fields: readonly HoldPreviewField[];
@@ -108,13 +109,15 @@ const places = (
   return `${label}: ${names.join(", ")}.`;
 };
 
-const dateProblem = (
+/** An incomplete browser date has an empty value, even when the box is not empty. */
+export const serviceDateProblem = (
   start: string,
   hasDaily: boolean,
-  copy: HoldPreviewCopy,
-): string | null => {
-  if (start === "") return hasDaily ? copy["missing-date"] : null;
-  return isRealCalendarDay(start) ? null : copy["invalid-date"];
+  badInput = false,
+): "invalid-date" | "missing-date" | null => {
+  if (badInput) return "invalid-date";
+  if (start === "") return hasDaily ? "missing-date" : null;
+  return isIsoDate(start) ? null : "invalid-date";
 };
 
 /** Format the live hold summary for one draft service event state. */
@@ -128,7 +131,12 @@ export const formatHoldPreview = (
   }
   const [daily, standard] = byDay(holds);
   const count = parsePositiveInt(draft.daysValue || "1");
-  const dateIssue = dateProblem(draft.startDate, daily.length > 0, copy);
+  const issue = serviceDateProblem(
+    draft.startDate,
+    daily.length > 0,
+    draft.badDateInput,
+  );
+  const dateIssue = issue === null ? null : copy[issue];
   const invalidDays =
     count === null || count > MAX_DURATION_DAYS || !draft.daysValid;
   const valid = !dateIssue && !invalidDays;

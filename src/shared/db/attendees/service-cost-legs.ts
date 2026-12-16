@@ -10,6 +10,7 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   ADJ_MEMO_PREFIX,
   serviceCostAccount,
+  serviceCostBalance,
 } from "#db/attendees/service-cost-rules.ts";
 import { queryAll, resultRows, type TxScope } from "#db/client.ts";
 import {
@@ -19,10 +20,9 @@ import {
   sqlList,
   sqlLiteral,
 } from "#db/sql.ts";
-import { requiredMapValue, sumOf, uniqueBy } from "#fp";
+import { requiredMapValue, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { itemAt } from "#shared/required-value.ts";
 
 /** One service cost in the cost list of `/admin/servicing/:id`. The id is the
  *  id of the original cost leg, which the edit route takes. The amount is
@@ -85,14 +85,7 @@ export const loadCostAmounts = async (
     : await queryAll<CostLeg>(statement);
   const changes = await Promise.all(legs.map(costChange));
   const byCost = Map.groupBy(changes, (change) => change.costId);
-  return (id: number) => {
-    const group = requiredMapValue(byCost, id);
-    const latest = itemAt(group, 0, "Missing original service cost");
-    return {
-      amount: sumOf((change: typeof latest) => change.amount)(group),
-      revision: latest.id,
-    };
-  };
+  return (id: number) => serviceCostBalance(requiredMapValue(byCost, id));
 };
 
 export const getServicingCosts = async (

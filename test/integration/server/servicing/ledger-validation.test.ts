@@ -19,6 +19,21 @@ import {
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
+  it("refuses a cost without an amount and a correction on the event form", async () => {
+    const { id } = await createServicingHold();
+    for (const servicingFormKind of ["cost", "correction"]) {
+      const { response } = await adminFormPost(`/admin/servicing/${id}`, {
+        memo: "Air filters",
+        servicingFormKind,
+        targetListingId: "business_cost",
+      });
+      expect(response.status).toBe(422);
+      const body = await response.text();
+      expect(body).toContain("Enter a valid positive cost amount.");
+      if (servicingFormKind === "cost") expect(body).toContain("Air filters");
+    }
+  });
+
   it("invalid create cost amounts write no service_cost transfer (form error, not 500)", async () => {
     const { id, listing } = await createServicingHold();
     const before = (await allTransfers()).length;

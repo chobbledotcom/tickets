@@ -5,6 +5,7 @@
  */
 
 import { mapSequential } from "#fp";
+import { SERVICING_COST_FORM_ID } from "#routes/admin/servicing/draft.ts";
 import {
   createdServicingIdOrNull,
   hasRecordedCost,
@@ -72,6 +73,7 @@ const ensureServicingCosts = async (
       page.html,
       servicingCostFields(eventId, cost, listingIdByName),
       path,
+      SERVICING_COST_FORM_ID,
     );
     if (sent.status !== FORM_ACCEPTED) {
       throw new Error(

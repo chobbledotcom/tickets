@@ -55,6 +55,7 @@ const setupPreview = (output: HTMLOutputElement): void => {
   const update = () => {
     const next = formatHoldPreview(
       {
+        badDateInput: start.validity.badInput,
         daysValid: days.validity.valid,
         daysValue: days.value,
         fields: quantities.map((read) => read()),
@@ -68,6 +69,9 @@ const setupPreview = (output: HTMLOutputElement): void => {
   };
   update();
   onFormEdit(form, update);
+  // An incomplete date can change badInput without a change to the value.
+  start.addEventListener("keyup", update);
+  start.addEventListener("blur", update);
 };
 
 export const initHoldPreview = (): void =>

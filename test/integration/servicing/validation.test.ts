@@ -156,6 +156,16 @@ describeWithEnv(
       expect(bookings[0]?.quantity).toBe(2);
     });
 
+    it("distinguishes a malformed daily date from a missing date", async () => {
+      const { id, listing } = await createDatedServicingScenario();
+      const { response } = await adminFormPost(`/admin/servicing/${id}`, {
+        [`quantity${listing.id}`]: "1",
+        name: "Invalid date",
+        startDate: "2027-02-29",
+      });
+      await expectFormErrorPage(response, "Enter a valid start date.", 422);
+    });
+
     it("a daily hold with no start date leaves the draft on the edit page", async () => {
       const { id, listing } = await createDatedServicingScenario();
       const { response } = await adminFormPost(`/admin/servicing/${id}`, {

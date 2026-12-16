@@ -38,13 +38,19 @@ export const holdPlaces = async (
   name: string,
   date: string,
   held: readonly { places: number; room: string }[],
+  durationDays = 1,
 ): Promise<void> => {
   // One room at a time. Each is made through the admin form, which signs in,
   // and two sign-ins at once collide on the session token.
   const bookings = [];
   for (const { places, room } of held) {
     const listing = await roomCalled(room);
-    bookings.push({ date, listingId: listing.id, quantity: places });
+    bookings.push({
+      date,
+      durationDays,
+      listingId: listing.id,
+      quantity: places,
+    });
   }
   const { id } = await createTestServicingEvent({ bookings, name });
   world.things.remember("record", name, id);

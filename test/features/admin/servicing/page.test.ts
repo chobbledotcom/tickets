@@ -286,6 +286,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
 
     expectIncludesAll(ownerBody, [
       'href="/admin/ledger?listing=3">Main hall</a>',
+      'href="/admin/ledger/cost/99">Deleted listing</a>',
       'aria-label="Amount for Deleted listing (Spare keys), cost 45"',
       `<td>${formatDateLabel("2026-07-01")}</td>`,
       `<td>${formatDateLabel("2026-07-02")}</td>`,
@@ -306,6 +307,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     // stays off their table.
     assertStringIncludes(editorBody, "Main hall");
     assert(!editorBody.includes("/admin/ledger?listing="));
+    assert(!editorBody.includes("/admin/ledger/cost/99"));
   });
 
   it("renders the servicing list's rows, deleted listings, and empty state", () => {

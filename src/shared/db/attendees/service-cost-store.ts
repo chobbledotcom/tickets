@@ -15,6 +15,7 @@ import {
   CostReplayMismatchError,
   LISTING_NOT_HELD,
   ListingNotHeldError,
+  legacyCostParts,
   matchesStoredCostReplay,
   planServiceCostAdjustment,
   type RecordServiceCostInput,
@@ -22,6 +23,7 @@ import {
   type ServiceCostReceipt,
   type StoredCostReplay,
   serviceCostAccount,
+  serviceCostReplayReceipt,
 } from "#db/attendees/service-cost-rules.ts";
 import { SERVICING_NOT_FOUND } from "#db/attendees/servicing-rules.ts";
 import {
@@ -76,41 +78,89 @@ const assertCostTargetTx = async (
   }
 };
 
-const serviceCostTransfer = async (
-  { leg, memo, parts }: ServiceCostPlan,
-  occurredAt: string,
-  reference?: string,
-): Promise<TransferInput & { memo: EnvKeyEncrypted }> => ({
+const serviceCostTransfer = async ({
+  leg,
+  memo,
+  occurredAt,
+  parts,
+}: ServiceCostPlan): Promise<TransferInput & { memo: EnvKeyEncrypted }> => ({
   ...leg,
   eventGroup: await eventGroup(parts),
   kind: KIND.serviceCost,
   memo: await encrypt(memo),
   occurredAt,
-  reference: reference ?? (await legReference(parts)),
+  reference: await legReference(parts),
 });
 
-/** A new reference has no transfer. Any existing transfer must still belong to
- * the same live service cost, even after the original event was deleted. */
-const costReplayOrNull = async (
+type CostReplayRow = {
+  transfer_id: number;
+  reference: string;
+  event_group: string;
+  amount: number;
+  listing_id: number | null;
+} & (
+  | {
+      servicing_attendee_id: number;
+      occurred_at: string;
+      memo: EnvKeyEncrypted;
+    }
+  | { servicing_attendee_id: null; occurred_at: null; memo: null }
+);
+
+/** Only a legacy group proves a raw match. A digest can itself be a key. */
+const matchesLegacyGroup = async (
+  stored: CostReplayRow,
+  reference: string | undefined,
+): Promise<boolean> => {
+  if (stored.servicing_attendee_id === null) {
+    throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
+  }
+  const parts = legacyCostParts({
+    amount: stored.amount,
+    listingId: stored.listing_id,
+    occurredAt: stored.occurred_at,
+    reference,
+    servicingId: stored.servicing_attendee_id,
+  });
+  return stored.event_group === (await eventGroup(parts));
+};
+
+/** A raw key and its digest can both exist as independent legacy requests. */
+const findCostRequestOrNull = async (
   tx: TxScope,
-  input: RecordServiceCostInput,
-  { reference, source }: TransferInput,
-): Promise<ServiceCostReceipt | null> => {
+  transfer: TransferInput,
+  legacyReference: string,
+  requestKey: string | undefined,
+): Promise<CostReplayRow | null> => {
   const result = await tx.execute(
-    sql`SELECT transfer.id AS transfer_id, transfer.amount,
+    sql`SELECT transfer.id AS transfer_id, transfer.amount, transfer.reference, transfer.event_group,
             cost.servicing_attendee_id, cost.listing_id, cost.memo, cost.occurred_at
        FROM transfers AS transfer
        LEFT JOIN service_costs AS cost ON cost.transfer_id = transfer.id
-      WHERE transfer.reference = ${reference}`,
+      WHERE transfer.reference IN (${transfer.reference}, ${legacyReference})`,
   );
-  const [stored] = resultRows<{
-    transfer_id: number;
-    amount: number;
-    servicing_attendee_id: number | null;
-    occurred_at: string | null;
-    listing_id: number | null;
-    memo: EnvKeyEncrypted | null;
-  }>(result);
+  const rows = resultRows<CostReplayRow>(result);
+  const keyed = rows.find((row) => row.reference === transfer.reference);
+  if (keyed?.event_group === transfer.eventGroup) return keyed;
+  const legacy = rows.find((row) => row.reference === legacyReference);
+  if (legacy && (await matchesLegacyGroup(legacy, requestKey))) return legacy;
+  if (keyed) throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
+  return null;
+};
+
+/** A deleted event leaves a transfer but no cost. */
+const costReplayOrNull = async (
+  tx: TxScope,
+  input: RecordServiceCostInput,
+  transfer: TransferInput,
+  legacyReference: string,
+): Promise<ServiceCostReceipt | null> => {
+  const stored = await findCostRequestOrNull(
+    tx,
+    transfer,
+    legacyReference,
+    input.reference,
+  );
   if (!stored) return null;
   const replay: StoredCostReplay = {
     amount: stored.amount,
@@ -120,16 +170,18 @@ const costReplayOrNull = async (
     servicingId: stored.servicing_attendee_id,
     transferId: stored.transfer_id,
   };
+  // A legacy implicit key covers every note for this amount on this day.
+  if (
+    stored.reference === legacyReference &&
+    input.reference === undefined &&
+    replay.memo !== input.memo
+  )
+    return null;
   if (!matchesStoredCostReplay(replay, input)) {
     throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
-  const amountFor = await loadCostAmounts([source], tx);
-  return {
-    amount: amountFor(replay.transferId).amount,
-    id: replay.transferId,
-    kind: "replayed",
-    occurredAt: replay.occurredAt,
-  };
+  const amountFor = await loadCostAmounts([transfer.source], tx);
+  return serviceCostReplayReceipt(replay, amountFor);
 };
 
 /** Post a service cost transfer and its `service_costs` row atomically. */
@@ -137,13 +189,11 @@ export const postServiceCostRecord = async (
   input: RecordServiceCostInput,
   plan: ServiceCostPlan,
 ): Promise<ServiceCostReceipt> => {
-  const transfer = await serviceCostTransfer(
-    plan,
-    input.occurredAt,
-    input.reference,
-  );
+  const transfer = await serviceCostTransfer(plan);
+  const legacyReference =
+    input.reference ?? (await legReference(legacyCostParts(input)));
   return withTransaction<ServiceCostReceipt>(async (tx) => {
-    const prior = await costReplayOrNull(tx, input, transfer);
+    const prior = await costReplayOrNull(tx, input, transfer, legacyReference);
     if (prior !== null) return prior;
     await assertCostTargetTx(tx, input);
     await postTransfersTx(tx, [transfer]);
@@ -178,10 +228,13 @@ export const postServiceCostAdjustment = (
 ): Promise<CostEditResult> =>
   withTransaction<CostEditResult>(async (tx) => {
     const result = await tx.execute(
-      sql`SELECT listing_id FROM service_costs
+      sql`SELECT listing_id, occurred_at FROM service_costs
           WHERE servicing_attendee_id = ${servicingId} AND transfer_id = ${costId}`,
     );
-    const [record] = resultRows<{ listing_id: number | null }>(result);
+    const [record] = resultRows<{
+      listing_id: number | null;
+      occurred_at: string;
+    }>(result);
     if (!record) return { kind: "not_found" };
     const account = serviceCostAccount({
       listingId: record.listing_id,
@@ -189,11 +242,11 @@ export const postServiceCostAdjustment = (
     });
     const amountFor = await loadCostAmounts([account], tx);
     const plan = planServiceCostAdjustment(
-      { account, costId, ...amountFor(costId) },
+      { account, costId, occurredAt: record.occurred_at, ...amountFor(costId) },
       targetAmount,
       revision,
     );
     if (plan.kind !== "post") return plan;
-    await postTransfersTx(tx, [await serviceCostTransfer(plan, nowIso())]);
+    await postTransfersTx(tx, [await serviceCostTransfer(plan)]);
     return { kind: "saved" };
   });

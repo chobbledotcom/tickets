@@ -80,6 +80,45 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       expect(june.html).not.toContain("−£25");
     }));
 
+  for (const destination of ["listing", "Other business cost"]) {
+    it(`keeps corrections and reversals in the original period for ${destination}`, async () => {
+      const { app, api } = await openShop();
+      const listing = await addListing(api, { max_attendees: 5, name: "Hall" });
+      const { id } = await createServiceEvent(app, {
+        name: "Annual inspection",
+        [`quantity${listing.id}`]: "1",
+        startDate: "2099-08-01",
+      });
+      const onListing = destination === "listing";
+      const recorded = await recordCost(app, id, {
+        amount: "50",
+        targetListingId: onListing ? String(listing.id) : "business_cost",
+      });
+      const action = costEditAction(recorded, id);
+      const scope = onListing ? `listing=${listing.id}` : "scope=business_cost";
+      const ledger = `${LEDGER_PATH}?${scope}`;
+      const expectTotal = async (period: string, total: string) => {
+        const report = await app.get(`${ledger}&${period}`);
+        expect(report.status).toBe(200);
+        expect(report.html).toContain(
+          `<th>Service event costs</th><td>${total}</td>`,
+        );
+        return report.html;
+      };
+      const originalDay = "from=2099-08-01&to=2099-08-01";
+      const corrected = await followed(
+        app,
+        await app.submitPage(recorded, action, { amount: "35" }),
+      );
+      await expectTotal(originalDay, "−£35");
+      await followed(app, await app.submitPage(corrected, `${action}/reverse`));
+      const reversed = await expectTotal(originalDay, "£0");
+      expectIncludesAll(reversed, ["£50", "£15", "£35"]);
+      const earlier = await expectTotal("to=2099-07-31", "£0");
+      expect(earlier).toContain("No money changes yet.");
+    });
+  }
+
   it("keeps the daily date for lists, dashboard, and cost dating on a mixed standard and daily event", async () => {
     const { app, api } = await openShop();
     const standard = await addListing(api, {

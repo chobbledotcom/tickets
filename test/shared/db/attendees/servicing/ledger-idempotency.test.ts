@@ -1,13 +1,19 @@
 import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
+import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
+import { eventGroup, legReference } from "#accounting/refs.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
   CostReplayMismatchError,
-  planServiceCost,
+  type RecordServiceCostInput,
+  ServiceCostInputError,
+  type ServiceCostReceipt,
 } from "#db/attendees/service-cost-rules.ts";
+import { sql } from "#db/sql.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashSuccess,
@@ -19,9 +25,11 @@ import {
   aroundDbRead,
   failDbTransactions,
 } from "#test-utils/db-helpers/row-check.ts";
+import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 import {
   createServicingHold,
   deleteServicingEvent,
+  editServiceCost,
   expectRejects,
   listingCostOf,
   recordServiceCost,
@@ -39,6 +47,34 @@ const costForHold = async () => {
     reference: `cost-${id}-${listing.id}`,
     servicingId: id,
   };
+};
+
+const expectReplay = async (
+  cost: RecordServiceCostInput,
+  receipt: ServiceCostReceipt,
+) => {
+  expect(await recordServiceCost(cost)).toEqual({
+    ...receipt,
+    kind: "replayed",
+  });
+};
+
+const recordLegacyCost = async (cost: RecordServiceCostInput) => {
+  const receipt = await recordServiceCost(cost);
+  const parts = [
+    KIND.serviceCost,
+    cost.servicingId,
+    cost.reference ?? "",
+    cost.listingId ?? BUSINESS_COST,
+    cost.occurredAt,
+    cost.amount,
+  ];
+  const reference = cost.reference ?? (await legReference(parts));
+  await runWrite(
+    sql`UPDATE transfers SET reference = ${reference}, event_group = ${await eventGroup(parts)}
+        WHERE id = ${receipt.id}`,
+  );
+  return receipt;
 };
 
 const withConcurrentCostReads = async <T>(submit: () => Promise<T>) => {
@@ -76,16 +112,130 @@ const submitTogether = async (
 };
 
 describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
-  it("posting a cost is idempotent (same deterministic reference adds no second leg)", async () => {
+  it("stores an opaque global request key and replays it without a second leg", async () => {
     const cost = await costForHold();
     const first = await recordServiceCost(cost);
     expect(first.kind).toBe("recorded");
-    expect(await recordServiceCost(cost)).toEqual({
-      ...first,
-      kind: "replayed",
-    });
-    expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
+    await expectReplay(cost, first);
+    const [stored] = await transfersOfKind(KIND.serviceCost);
+    assertExists(stored);
+    const parts = ["service_cost_request", cost.reference];
+    expect(stored.reference).toBe(await legReference(parts));
+    expect(stored.eventGroup).toBe(await eventGroup(parts));
     expect(await listingCostOf(cost.listingId)).toBe(9000);
+  });
+
+  it("rejects blank explicit keys without a transfer", async () => {
+    const cost = await costForHold();
+    for (const reference of ["", " \t"]) {
+      await expect(recordServiceCost({ ...cost, reference })).rejects.toThrow(
+        ServiceCostInputError,
+      );
+    }
+    const { response } = await adminFormPost(
+      `/admin/servicing/${cost.servicingId}`,
+      {
+        amount: "25",
+        costIdempotencyKey: "",
+        targetListingId: "business_cost",
+      },
+    );
+    await expectFormErrorPage(
+      response,
+      "Reload the page and enter the cost again.",
+      422,
+    );
+    expect(await transfersOfKind(KIND.serviceCost)).toEqual([]);
+  });
+
+  it("uses the note to distinguish costs without a request key", async () => {
+    const cost = { ...(await costForHold()), reference: undefined };
+    const labour = { ...cost, memo: "Labour" };
+    for (const input of [cost, labour]) {
+      const receipt = await recordServiceCost(input);
+      expect(receipt.kind).toBe("recorded");
+      await expectReplay(input, receipt);
+    }
+    expect(await listingCostOf(cost.listingId)).toBe(18000);
+  });
+
+  it("replays an old implicit cost while allowing a second note on the same day", async () => {
+    const cost = { ...(await costForHold()), reference: undefined };
+    const first = await recordLegacyCost(cost);
+    const labour = { ...cost, memo: "Labour" };
+    const second = await recordServiceCost(labour);
+    expect(second.kind).toBe("recorded");
+    await expectReplay(cost, first);
+    await expectReplay(labour, second);
+    expect(await listingCostOf(cost.listingId)).toBe(18000);
+  });
+
+  it("replays a raw key at its original date and current amount until deletion", async () => {
+    const cost = { ...(await costForHold()), listingId: null };
+    const first = await recordLegacyCost(cost);
+    const time = new Date("2026-10-10T13:45:00.000Z");
+    using _clock = new FakeTime(time);
+    await editServiceCost(
+      first.id,
+      { amount: 8000, revision: first.id },
+      cost.servicingId,
+    );
+    const retry = { ...cost, occurredAt: time.toISOString() };
+    await expectReplay(retry, { ...first, amount: 8000 });
+    const audit = await rawDbClient().execute(
+      sql`SELECT occurred_at, recorded_at FROM transfers WHERE id > ${first.id} AND kind = ${KIND.serviceCost}`,
+    );
+    expect(audit.rows).toEqual([
+      {
+        occurred_at: Date.parse(SERVICE_DATE),
+        recorded_at: time.getTime(),
+      },
+    ]);
+    await expectRejects(
+      recordServiceCost({ ...retry, memo: "Other" }),
+      COST_REPLAY_MISMATCH,
+    );
+    await deleteServicingEvent(cost.servicingId);
+    await expectRejects(recordServiceCost(retry), COST_REPLAY_MISMATCH);
+  });
+
+  it("never treats a stored digest as a raw replay key", async () => {
+    const cost = await costForHold();
+    const first = await recordServiceCost(cost);
+    const [leg] = await transfersOfKind(KIND.serviceCost);
+    assertExists(leg);
+    const second = { ...cost, reference: leg.reference };
+    const receipt = await recordServiceCost(second);
+    expect(receipt.kind).toBe("recorded");
+    await expectReplay(second, receipt);
+    await expectReplay(cost, first);
+    expect(await listingCostOf(cost.listingId)).toBe(18000);
+  });
+
+  it("refuses to replay a legacy raw key that occupies the new digest", async () => {
+    const cost = await costForHold();
+    const reference = await legReference([
+      "service_cost_request",
+      cost.reference,
+    ]);
+    const legacy = { ...cost, reference };
+    const receipt = await recordLegacyCost(legacy);
+    await expectRejects(recordServiceCost(cost), COST_REPLAY_MISMATCH);
+    await expectReplay(legacy, receipt);
+    expect(await listingCostOf(cost.listingId)).toBe(cost.amount);
+  });
+
+  it("replays both old raw keys when one equals the digest of the other", async () => {
+    const cost = await costForHold();
+    const first = await recordLegacyCost(cost);
+    const second = {
+      ...cost,
+      reference: await legReference(["service_cost_request", cost.reference]),
+    };
+    const other = await recordLegacyCost(second);
+    await expectReplay(cost, first);
+    await expectReplay(second, other);
+    expect(await listingCostOf(cost.listingId)).toBe(18000);
   });
 
   it("rejects the other note when two costs share a key, date and amount", async () => {
@@ -241,19 +391,6 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(await getServicingCosts(second.id)).toEqual([]);
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
     expect(await listingCostOf(second.listing.id)).toBe(0);
-  });
-
-  it("keeps service events distinct even when they supply the same reference", () => {
-    const shared = {
-      amount: 1000,
-      listingId: null,
-      memo: "Note",
-      occurredAt: SERVICE_DATE,
-      reference: "shared-key",
-    };
-    expect(planServiceCost({ ...shared, servicingId: 1 }).parts).not.toEqual(
-      planServiceCost({ ...shared, servicingId: 2 }).parts,
-    );
   });
 
   it("lets unexpected operational faults propagate instead of flashing a false cost refusal", async () => {

@@ -259,13 +259,8 @@ const createWith =
       : strategy.noBooking();
   };
 
-/** The refusal a failed write answers with. The guarded batch cannot say
- * which statement it aborted on, so the order is asked again on the primary.
- * The retry walks every prefix of a typical order in one snapshot batch, or
- * a longer one narrowing a bracket over a few stride batches. The first line
- * that does not fit at the last batch's snapshot is named. Capacity that
- * changed between batches is honoured: a room freed names none, and a room
- * consumed names the earlier line it made unfit. */
+/** Recheck the order on the primary. If capacity changed after the refusal,
+ * name the first line that no longer fits, or none if the order now fits. */
 const capacityFailure = async (
   bookings: AttendeeInput["bookings"],
 ): Promise<CreateAttendeeResult> => ({

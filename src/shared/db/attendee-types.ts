@@ -155,8 +155,7 @@ export type AttendeeInput = ContactFields & {
   /** Business time the booking happened, when the caller stamps a historical
    * one. Defaults to the create-time clock. */
   created?: string;
-  /** Optional YYYY-MM-DD date stored on the attendee row for servicing events
-   * that hold no listings. */
+  /** The service event's own calendar day, independent of any listing. */
   serviceDate?: string | null;
 };
 

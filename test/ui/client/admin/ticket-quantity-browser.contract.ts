@@ -45,6 +45,57 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
     });
   });
 
+  it("distinguishes a partial date from an empty optional date", async () => {
+    await contract.withPage(async (page) => {
+      await page.goto("/admin/servicing/new");
+      const date = page.locator('#servicing-form [name="startDate"]');
+      await date.press("ArrowUp");
+      expect(await date.inputValue()).toBe("");
+      expect(
+        await date.evaluate(
+          (input) =>
+            input instanceof HTMLInputElement && input.validity.badInput,
+        ),
+      ).toBe(true);
+      expect(await page.locator("#servicing-form output").innerText()).toBe(
+        "Enter a valid start date.",
+      );
+    });
+  });
+
+  it("keeps the replacement choice after a stale draft fails validation", async () => {
+    const room = await createDailyTestListing({ name: "Studio" });
+    await contract.withPage(async (page) => {
+      await page.goto("/admin/servicing/new");
+      const form = page.locator("#servicing-form");
+      // single-assignment-ignore: Playwright fills the service name.
+      await form.locator('[name="name"]').fill("Inspection");
+      await form.getByRole("button", { name: "Create service event" }).click();
+      await page.waitForURL((url) => /\/servicing\/\d+$/.test(url.pathname));
+      const current = await page.context().newPage();
+      await current.goto(page.url());
+      // single-assignment-ignore: Playwright fills the newer name.
+      await current.locator('#servicing-form [name="name"]').fill("Newer job");
+      await current.getByRole("button", { name: "Save service event" }).click();
+      await current.getByRole("heading", { name: "Newer job" }).waitFor();
+      await current.close();
+      const places = form.locator(`[name="quantity${room.id}"]`);
+      // single-assignment-ignore: Playwright requests a daily hold without a date.
+      await places.fill("1");
+      const response = page.waitForNavigation();
+      await form.getByRole("button", { name: "Save service event" }).click();
+      expect((await response)?.status()).toBe(422);
+      expect(await places.inputValue()).toBe("1");
+      const replace = form.getByRole("checkbox", {
+        name: /Replace the saved event/,
+      });
+      expect(await replace.isChecked()).toBe(false);
+      expect(await replace.getAttribute("required")).toBe("");
+      await page.goto(page.url());
+      expect(await page.locator("h1").innerText()).toBe("Newer job");
+    });
+  });
+
   it("previews the daily dates separately from standard holds before save", async () => {
     await createDailyTestListing({ name: "Workshop" });
     await createTestListing({ name: "Main hall" });

@@ -309,8 +309,9 @@ Read `scripts/verify-models/attendee-capacity.ts`,
 `attendee-capacity-seed.ts` in the same directory, and
 `verification/AttendeeCapacity.tla`. `fitsFor` executes the statement from
 `lineStatementFor`. `batchFactFor` runs `buildAttendeeEditBatch` in write mode
-and reads committed totals through `storedAfter`. The seed uses the production
-schema. This is stronger evidence than a second implementation of a SQL guard.
+and reads totals before and after the attempt through `storedTotals`.
+`attendee-capacity-service.ts` runs service edits against the production schema.
+It checks the saved date and holds after success, refusal or a concurrent delete.
 
 The fixtures cover one attendee, two representative slots with caps three and
 two, null dates, and selected package paths. They do not establish every group

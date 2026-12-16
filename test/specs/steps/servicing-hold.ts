@@ -2,13 +2,23 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { submitRenderedAdminForm } from "#test/specs/support/browser.ts";
+import {
+  scenarioBrowser,
+  submitRenderedAdminForm,
+} from "#test/specs/support/browser.ts";
+import {
+  boxOffered,
+  rowsOnList,
+} from "#test/specs/support/form-controls/reading.ts";
+import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
 import {
   listingIdNamed,
   rememberListing,
 } from "#test/specs/support/listings.ts";
+import { servicingCopy } from "#test/specs/support/service-work.ts";
 import {
   requiredWorldValue,
+  step,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -20,6 +30,13 @@ import {
   renderAdminPage,
 } from "#test-utils/servicing.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+import {
+  eventPath,
+  heldListingId,
+  openSecondTab,
+  sendFirstTab,
+} from "./servicing-tabs.ts";
 
 const ROOM_A = "Room A";
 const ANNUAL_ROOM = "Annual Room";
@@ -28,7 +45,7 @@ const ANNUAL_INSPECTION = "Annual Inspection";
 const STUDIO_LISTING = "Ceramics Studio Sessions";
 const STUDIO_HOLD = "Studio floor treatment";
 const STUDIO_HOLD_DATE = "2099-07-06";
-const VAN_MOT = "Van MOT";
+const SAVE = "Save service event";
 
 const rememberServicingEvent = (world: TicketsWorld, eventId: number): void => {
   // single-assignment-ignore: Cucumber World holds scenario state
@@ -58,6 +75,30 @@ const createHoldViaProduction = async (
   world.holdListingId = listing.id;
   return { eventId: event.id, listingId: listing.id };
 };
+
+Given(
+  "the organiser schedules Boiler Service for 1 July 2099 on standard listing Room A",
+  step(async (world) => {
+    const room = await createTestListing({ maxAttendees: 5, name: ROOM_A });
+    const browser = await submitRenderedAdminForm(
+      world,
+      "/admin/servicing/new",
+      "Create service event",
+      {
+        name: BOILER_SERVICE,
+        startDate: "2099-07-01",
+        [`quantity${room.id}`]: "1",
+      },
+    );
+    const id = requiredWorldValue(
+      browser.currentUrl.match(/^\/admin\/servicing\/(\d+)$/)?.[1],
+      "new event id",
+    );
+    rememberServicingEvent(world, Number(id));
+    // single-assignment-ignore: Cucumber retains the chosen listing.
+    world.holdListingId = room.id;
+  }),
+);
 
 Given(
   "an organiser has created a Boiler Service hold on Room A",
@@ -133,43 +174,25 @@ Given(
 When(
   "the organiser duplicates the service event",
   async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    await submitRenderedAdminForm(this, `/admin/servicing/${id}`, "Duplicate");
+    await submitRenderedAdminForm(this, eventPath(this), "Duplicate");
   },
 );
 
 When(
   "the organiser deletes the service event",
   async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    await submitRenderedAdminForm(
-      this,
-      `/admin/servicing/${id}`,
-      "Delete Service Event",
-    );
-  },
-);
-
-When(
-  "the organiser records a cost of 90.00 for Boiler Service",
-  async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    const listingId = requiredWorldValue(this.holdListingId, "hold listing id");
     const browser = await submitRenderedAdminForm(
       this,
-      `/admin/servicing/${id}`,
-      "Record service event cost",
-      {
-        amount: "90.00",
-        memo: "Boiler part",
-        targetListingId: String(listingId),
-      },
+      eventPath(this),
+      "Delete service event",
     );
-    expect(browser.currentUrl).toBe(`/admin/servicing/${id}`);
+    expect(browser.pageText).toContain(
+      await servicingCopy("servicing.success.deleted"),
+    );
   },
 );
 
-When(
+Given(
   "the organiser creates a Van MOT service event with no listing",
   async function (this: TicketsWorld): Promise<void> {
     const browser = await submitRenderedAdminForm(
@@ -177,7 +200,7 @@ When(
       "/admin/servicing/new",
       "Create service event",
       {
-        name: VAN_MOT,
+        name: "Van MOT",
         startDate: STUDIO_HOLD_DATE,
       },
     );
@@ -194,22 +217,99 @@ When(
   },
 );
 
+const quantity = (world: TicketsWorld) => `quantity${heldListingId(world)}`;
+
 When(
-  "the organiser records an other business cost of 55.00 for Van MOT",
-  async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
+  "the organiser releases the Room A hold",
+  step(async (world) => {
     const browser = await submitRenderedAdminForm(
-      this,
-      `/admin/servicing/${id}`,
-      "Record service event cost",
+      world,
+      eventPath(world),
+      SAVE,
       {
-        amount: "55.00",
-        memo: "MOT test fee",
-        targetListingId: "business_cost",
+        [quantity(world)]: "0",
       },
     );
-    expect(browser.currentUrl).toBe(`/admin/servicing/${id}`);
-  },
+    expect(browser.pageText).toContain(
+      await servicingCopy("servicing.success.updated", {
+        name: BOILER_SERVICE,
+      }),
+    );
+  }),
+);
+
+Given(
+  "the organiser increases the hold to two places in a second tab",
+  step(async (world) => {
+    const browser = await openSecondTab(world);
+    await fillSelectedAndSend(browser, browser.selectForm(SAVE), {
+      [quantity(world)]: "2",
+    });
+    expect(browser.pageText).toContain(
+      await servicingCopy("servicing.success.updated", {
+        name: ANNUAL_INSPECTION,
+      }),
+    );
+  }),
+);
+
+When(
+  "the organiser tries to release the hold in the first tab",
+  step((world) => sendFirstTab(world, SAVE, { [quantity(world)]: "0" })),
+);
+
+const annualInspectionRow = async (world: TicketsWorld) => {
+  const page = await renderAdminPage("/admin/servicing");
+  const rows = rowsOnList(page, /^\/admin\/servicing\/(\d+)$/);
+  const row = rows.find(({ wayIn }) => wayIn === eventPath(world));
+  return pageText(requiredWorldValue(row, ANNUAL_INSPECTION).element);
+};
+
+Then(
+  "the two places stay held and the organiser must choose whether to replace the saved event",
+  step(async (world) => {
+    const browser = scenarioBrowser(world);
+    expectIncludesAll(browser.pageText, [
+      await servicingCopy("servicing.error.event_changed"),
+      "Saved holds right now: Annual Room (2)",
+      await servicingCopy("servicing.action.replace_saved"),
+    ]);
+    const { form } = browser.selectForm(SAVE);
+    expect(boxOffered(form, "servicingRevision")).toMatchObject({
+      insisted: true,
+      ticked: false,
+    });
+    const discard = await servicingCopy("servicing.action.reload_saved");
+    expect(browser.findLink(discard)).toBe(eventPath(world));
+    expect(await annualInspectionRow(world)).toMatch(/Annual Room 2$/);
+  }),
+);
+
+When(
+  "the organiser confirms that the draft replaces the saved event",
+  step(async (world) => {
+    const browser = scenarioBrowser(world);
+    const selected = browser.selectForm(SAVE);
+    const box = boxOffered(selected.form, "servicingRevision");
+    await fillSelectedAndSend(
+      browser,
+      selected,
+      {},
+      { [box.field]: [box.value] },
+    );
+    expect(browser.pageText).toContain(
+      await servicingCopy("servicing.success.updated", {
+        name: ANNUAL_INSPECTION,
+      }),
+    );
+  }),
+);
+
+Then(
+  "Annual Inspection holds no places",
+  step(async (world) => {
+    expect(await annualInspectionRow(world)).toContain("No places held 0");
+  }),
 );
 
 Then(
@@ -248,44 +348,9 @@ Then(
 );
 
 Then(
-  "the service event page shows the recorded cost",
-  async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    const path = `/admin/servicing/${id}`;
-    // The page carrying the cost this story just recorded, for a screenshot.
-    leaveEvidencePage(this, ["maintenance-cost-on-a-room"], path);
-    const body = await renderAdminPage(path);
-    expectIncludesAll(body, [">£90<", "Boiler part"]);
-  },
-);
-
-Then(
   "the held listing has its full capacity restored",
-  async function (this: TicketsWorld): Promise<void> {
-    const listingId = requiredWorldValue(this.holdListingId, "hold listing id");
-    expect(await getListingRemainingForRange(listingId, "2099-07-01")).toBe(1);
-  },
-);
-
-Then(
-  "the service event page shows the other business cost",
-  async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    const body = await renderAdminPage(`/admin/servicing/${id}`);
-    expectIncludesAll(body, ["Other business cost", ">£55<", "MOT test fee"]);
-  },
-);
-
-Then(
-  "the Money page shows Van MOT under Other business costs",
-  async function (this: TicketsWorld): Promise<void> {
-    const id = requiredWorldValue(this.servicingEventId, "service event id");
-    const body = await renderAdminPage("/admin/ledger?scope=business_cost");
-    expectIncludesAll(body, [
-      "Other business costs",
-      `href="/admin/servicing/${id}"`,
-      VAN_MOT,
-      "−£55",
-    ]);
-  },
+  step(async (world) => {
+    const id = heldListingId(world);
+    expect(await getListingRemainingForRange(id, "2099-07-01")).toBe(1);
+  }),
 );

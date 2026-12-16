@@ -2,6 +2,7 @@
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { ServicingEventInput } from "#db/attendees/servicing.ts";
+import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { t } from "#i18n";
 import {
   LINE_LISTING_PREFIX,
@@ -21,8 +22,10 @@ import {
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
-import { HOLD_LISTING_TYPE_DAILY } from "#shared/servicing-hold-preview.ts";
-import { isIsoDate } from "#shared/validation/date-string.ts";
+import {
+  HOLD_LISTING_TYPE_DAILY,
+  serviceDateProblem,
+} from "#shared/servicing-hold-preview.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
 import { type ListingWithCount, MAX_DURATION_DAYS } from "#types";
@@ -62,7 +65,7 @@ const servicingFields = (form: FormParams): FormParams => {
   const lines = submittedQuantities(form).flatMap<[string, string]>(
     ({ listingId, value }, index) => {
       if (listingId === null) {
-        throw new Error(t("servicing.error.listing_gone"));
+        throw new ServicingInputError(t("servicing.error.listing_gone"));
       }
       return [
         [`${LINE_LISTING_PREFIX}${index}`, String(listingId)],
@@ -118,17 +121,22 @@ export const normalizeServicingForSave = (
   // attendee parser can omit them from that set.
   for (const line of parsed.lines) {
     const error = lineValidationError(line);
-    if (error !== null) throw new Error(error);
+    if (error !== null) throw new ServicingInputError(error);
   }
-  if (parsed.startDate === "" || !isIsoDate(parsed.startDate)) {
-    const hasDailyBooking = parsed.lines.some(
-      (line) =>
-        isBookedLine(line) &&
-        line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
+  const daily = parsed.lines.some(
+    (line) =>
+      isBookedLine(line) &&
+      line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
+  );
+  const problem = serviceDateProblem(parsed.startDate, daily);
+  if (problem !== null) {
+    throw new ServicingInputError(
+      t(
+        problem === "missing-date"
+          ? "servicing.error.daily_start_date"
+          : "servicing.error.invalid_date",
+      ),
     );
-    if (hasDailyBooking) throw new Error(t("servicing.error.daily_start_date"));
-    if (parsed.startDate !== "")
-      throw new Error(t("servicing.error.invalid_date"));
   }
   return {
     bookings: toCreateInput(parsed).bookings.filter((b) => holdQuantity(b) > 0),
