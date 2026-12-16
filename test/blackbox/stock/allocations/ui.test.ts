@@ -198,7 +198,8 @@ describeWithEnv(
           other,
           "reserved",
         ],
-        [own, "mark_lost", date, "not_yours", speaker, "checked_out"],
+        [own, "cancel", date, "not_yours", speaker, "checked_out"],
+        [own, "mark_lost", date, "invalid_request", speaker, "checked_out"],
         [
           own,
           "return",
