@@ -22,7 +22,7 @@ import {
   removePageItem,
   sitePageItemOrder,
 } from "#db/site-page-items.ts";
-import { type SitePageWriteInput, sitePageOrder } from "#db/site-pages.ts";
+import { sitePageOrder } from "#db/site-pages.ts";
 import { t } from "#i18n";
 import { formGuard, SITE_FORM } from "#routes/auth.ts";
 import {
@@ -34,12 +34,12 @@ import { errorRedirect } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { eligibleChildPages } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import type { SitePageItemTarget } from "#shared/site-pages/target.ts";
-import { normalizeSlug } from "#shared/slug.ts";
 import {
   adminSitePageDeletePage,
   adminSitePageNewPage,
@@ -50,42 +50,26 @@ import {
   type SitePage,
   type SitePageItemType,
 } from "#types";
-import { seoContentInput } from "./content-form-fields.ts";
 import {
   contentPagePaths,
   contentRecordRoutes,
+  contentSlugInput,
   saveContent,
 } from "./content-save.ts";
 import { buildListModel, offerableListing } from "./site-pages-data.ts";
-import { sitePageEditForm, sitePageForm } from "./site-pages-form.ts";
+import { getSitePageEditForm, getSitePageForm } from "./site-pages-form.ts";
 import { sitePageEntityPage } from "./site-pages-page.ts";
-
-// ─── Field validation ───────────────────────────────────────────
-
-/** The encrypted content columns shared by create and update, plus the
- * Hidden box. The form sends "1" when the box is ticked and nothing when it
- * is not. */
-const contentFields = (
-  values: Parameters<typeof seoContentInput>[0] & { hidden: string },
-  slug: string,
-): SitePageWriteInput => ({
-  ...seoContentInput(values),
-  hidden: values.hidden === "1",
-  slug,
-});
 
 // ─── Page CRUD ──────────────────────────────────────────────────
 
 const LIST_PATH = adminPattern("sitePages");
 
-const pageSlugInput = (
-  values: Parameters<typeof contentFields>[0] & { slug: string },
-): SitePageWriteInput => contentFields(values, normalizeSlug(values.slug));
+const pageSlugInput = contentSlugInput(SITE_PAGE_FIELDS);
 
 const pages = recordPages(sitePageRecord, {
   ...contentPagePaths(sitePageRecord),
-  editForm: sitePageEditForm,
-  form: sitePageForm,
+  editForm: getSitePageEditForm(),
+  form: getSitePageForm(),
   renderDelete: adminSitePageDeletePage,
   renderEditError: sitePageEntityPage.renderEditError,
   renderList: async (navRows, session, successMessage) =>

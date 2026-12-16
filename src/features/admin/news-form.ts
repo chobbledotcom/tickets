@@ -1,28 +1,14 @@
 // effects: pure
 /**
- * The news-post create and edit forms (name, SEO meta, plain-text snippet,
- * markdown content), built by the shared content-forms factory and rendered by
- * the admin templates. A new post's `/news/:slug` permalink is auto-generated,
- * so only the edit form carries the editable slug (with its public link).
+ * The news-post create and edit forms derived from NEWS_FIELDS. A new post's
+ * `/news/:slug` permalink is auto-generated, so only the edit form carries the
+ * editable slug with its public link.
  */
 
-import { t } from "#i18n";
-import { defineContentForms } from "./content-form-fields.ts";
+import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
+import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { contentFormWithSlug } from "./content-form-fields.ts";
 
-const MAX_SNIPPET = 500;
+export const getNewsPostForm = fieldsForm(NEWS_FIELDS);
 
-export const { createForm: newsPostForm, editForm: newsPostEditForm } =
-  defineContentForms({
-    createSlugFields: [],
-    extraFields: [
-      {
-        hint: t("news.field.snippet_hint"),
-        label: t("news.field.snippet"),
-        maxlength: MAX_SNIPPET,
-        name: "snippet",
-        type: "textarea",
-      },
-    ] as const,
-    nameLabel: t("news.field.name"),
-    publicLinkPath: (slug) => `/news/${slug}`,
-  });
+export const getNewsPostEditForm = contentFormWithSlug(NEWS_FIELDS, "/news");

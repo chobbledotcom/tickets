@@ -78,6 +78,7 @@ const CASES: readonly NamedRecordCase[] = [
         filenameThumb: nonEmptyString("name-thumb.webp"),
         name,
       }),
+    label: "Image name",
     name: "Image",
   },
   {
@@ -112,6 +113,7 @@ const CASES: readonly NamedRecordCase[] = [
         name,
         snippet: "",
       }),
+    label: "Post Name",
     name: "News post",
   },
   {
@@ -124,6 +126,7 @@ const CASES: readonly NamedRecordCase[] = [
         name,
         slug: "about",
       }),
+    label: "Page Name",
     name: "Page",
   },
   {
@@ -154,7 +157,6 @@ describe("the name limit on an update", () => {
       max: MAX_INPUT_LENGTH,
     }),
   });
-  const refusal = refusalNaming("Name");
   const longName = "x".repeat(MAX_INPUT_LENGTH + 1);
 
   it("a table record refuses it before reading the row", async () => {
@@ -173,6 +175,6 @@ describe("the name limit on an update", () => {
         name: longName,
         slug: "about",
       }),
-    ).toEqual(refusal);
+    ).toEqual(refusalNaming("Page Name"));
   });
 });

@@ -24,6 +24,7 @@ import {
 } from "#shared/subscriptions/plan.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
+import { formattingHint } from "#templates/components/formatting-hint.ts";
 import {
   blankThenPicklistOptions,
   catalogLabel,
@@ -199,7 +200,9 @@ const boxHint = (
   const text = `${field.hintPrefix ?? ""}${
     field.hint === undefined ? "" : t(field.hint, params)
   }`;
-  const html = definedProperties({ hintHtml: field.hintHtml });
+  const html = definedProperties({
+    hintHtml: field.formattingHelp === true ? formattingHint() : field.hintHtml,
+  });
   if (text === "") return html;
   return field.hintFirst === true
     ? { ...html, hint: text, hintFirst: true }
@@ -354,17 +357,20 @@ const wholeNumberBox = (
   ...extra,
 });
 
-/** A text box of the type its kind shows. A Markdown field takes a textarea. */
+/** A text box of the type its kind shows. A Markdown or multiline field takes a
+ *  textarea. */
 const textBox = (
   field: FormField & { kind: TextKind },
   params?: CopyParams,
 ): FreeTextBox<string, string> =>
   field.markdown === true
     ? { ...textFacts(field, params), markdown: true, type: "textarea" }
-    : {
-        ...textFacts(field, params),
-        type: field.inputType === "url" ? "url" : BOX_TYPES[field.kind],
-      };
+    : field.multiline === true
+      ? { ...textFacts(field, params), type: "textarea" }
+      : {
+          ...textFacts(field, params),
+          type: field.inputType === "url" ? "url" : BOX_TYPES[field.kind],
+        };
 
 type BoxBuilder = (field: FormField, params?: CopyParams) => AnyFieldBox;
 

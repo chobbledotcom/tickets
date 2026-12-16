@@ -76,7 +76,10 @@ describe("the image picker template", () => {
     expectIncludesAll(html, [
       '<span data-copy="title">Choose an image</span>',
       '<div class="md-image-picker">',
+      '<div class="md-image-columns">',
+      '<div class="md-image-selection">',
       '<div class="md-image-grid"></div>',
+      'class="md-image-confirm"',
     ]);
     expect(html).not.toContain("<dialog");
   });

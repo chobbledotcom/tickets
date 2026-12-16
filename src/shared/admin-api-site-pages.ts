@@ -6,12 +6,12 @@
  */
 
 import * as v from "valibot";
+import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,
   fieldViews,
   textField,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
@@ -70,17 +70,6 @@ export const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
   method,
   subpath: page.name,
 }));
-
-/* jscpd:ignore-start -- a list of strings, not code */
-const SITE_PAGE_FIELDS = [
-  { key: "content", kind: "text" },
-  { key: "hidden", kind: "switch" },
-  { key: "metaDescription", kind: "text" },
-  { key: "metaTitle", kind: "text" },
-  { key: "name", kind: "name", required: true },
-  { key: "slug", kind: "name", required: true },
-] as const satisfies FieldSpecs;
-/* jscpd:ignore-end */
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),

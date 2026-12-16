@@ -37,7 +37,8 @@ import {
   planParentChange,
   toFixedPageContent,
   toListingsPageUpdate,
-  toPageWrite,
+  toPageCreate,
+  toPageUpdate,
 } from "./api-site-pages-input.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
@@ -184,7 +185,7 @@ export const sitePageApiRoutes = recordApi(
           : planParentChange(existing, body.parent),
     },
     stripKeys: ["slug_index"],
-    toCreateInput: toPageWrite,
-    toUpdateInput: toPageWrite,
+    toCreateInput: toPageCreate,
+    toUpdateInput: toPageUpdate,
   },
 );

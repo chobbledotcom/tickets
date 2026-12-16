@@ -18,13 +18,14 @@ import { renderedFieldsSaveForm } from "#templates/components/admin-save-forms.t
 export const contentEntityEditPanel =
   <E extends { id: number; name: string }>(
     listPath: string,
-    editForm: {
+    getEditForm: () => {
       fields: readonly Field[];
       render: (values: FieldValues) => string;
     },
   ) =>
-  (entity: E, submitted: SubmittedValueProps = {}): JSX.Element =>
-    editPanel(submitted.error)(
+  (entity: E, submitted: SubmittedValueProps = {}): JSX.Element => {
+    const editForm = getEditForm();
+    return editPanel(submitted.error)(
       renderedFieldsSaveForm(t("common.save_changes"), entity.name)(
         `${listPath}/${entity.id}/edit`,
         editForm.render(
@@ -32,3 +33,4 @@ export const contentEntityEditPanel =
         ),
       ),
     );
+  };

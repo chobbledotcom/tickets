@@ -408,4 +408,40 @@ describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
     expect(optionalCount).toMatchObject({ min: 0, required: false });
     expect(optionalCap).toMatchObject({ max: 50, min: 0, required: false });
   });
+
+  it("supports plain multiline textareas and shared formattingHelp hints", () => {
+    const [snippet, body] = fieldsToBoxes([
+      {
+        key: "snippet",
+        kind: "text",
+        label: "news.field.snippet",
+        max: 500,
+        multiline: true,
+        required: false,
+      },
+      {
+        formattingHelp: true,
+        key: "content",
+        kind: "text",
+        label: "fields.content",
+        markdown: true,
+        required: false,
+      },
+    ] as const satisfies readonly FormField[]);
+
+    expect(snippet).toEqual({
+      label: t("news.field.snippet"),
+      maxlength: 500,
+      name: "snippet",
+      required: false,
+      type: "textarea",
+    });
+    expect(body).toMatchObject({
+      hintHtml: `<a href="/admin/formatting" target="_blank" rel="noopener">${t("common.formatting_help")}</a>`,
+      markdown: true,
+      name: "content",
+      required: false,
+      type: "textarea",
+    });
+  });
 });

@@ -13,7 +13,6 @@ import {
   removePageItem,
 } from "#db/site-page-items.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
-import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   type CreateSitePageBodySchema,
@@ -21,24 +20,21 @@ import {
   ListingsPageBodySchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
-import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
-import { cappedBoxText, type Field } from "#shared/forms/field.ts";
-import { withinCaps } from "#shared/forms/text-cap.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
-import { parseApiBody, writeRequiredText } from "#shared/rest/crud-parsers.ts";
 import {
-  errorResult,
-  okResult,
-  parseEach,
-  type Result,
-} from "#shared/result.ts";
+  CONTENT_BODY_FIELD,
+  SITE_PAGE_FIELDS,
+} from "#shared/records/content-fields.ts";
+import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
+import { readOpenBody } from "#shared/rest/field-reads.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { wouldCreateCycle } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage, SitePageItem } from "#types";
-import { sitePageEditForm } from "./site-pages-form.ts";
 
 /** JSON body accepted by POST /api/admin/site-pages. A new page is always a
  *  root page, so the create body carries no parent. */
@@ -51,85 +47,35 @@ export type UpdateSitePageBody = v.InferOutput<typeof UpdateSitePageBodySchema>;
 // DELETE /api/admin/site-pages/:pageId takes the shared DeleteBody the
 // crud-parsers module exports.
 
-/** The boxes of the page's edit form, by name. Each box's label and cap are
- *  the ones the form's own length refusal uses, so both doors answer with
- *  the same words. */
-const PAGE_BOXES: ReadonlyMap<string, Field> = new Map(
-  sitePageEditForm.fields.map((box) => [box.name, box]),
-);
-
-/** The text, or the length refusal of the edit form's box of that name. */
-const withinCap = (
-  boxName: (typeof sitePageEditForm.fields)[number]["name"],
-  text: string,
-): Result<string> =>
-  withinCaps(cappedBoxText(requiredMapValue(PAGE_BOXES, boxName), text), text);
-
-/** The page's text fields, in the order a write checks them. */
-const TEXT_FIELDS = ["content", "metaDescription", "metaTitle"] as const;
-
-type TextField = (typeof TEXT_FIELDS)[number];
-
-/** One text field, cleaned the way its box cleans it. A Markdown box keeps
- *  the indentation of the text. A value past the cap of the box gets the
- *  length refusal of the form. */
-const cleanedText = (value: string, key: TextField): Result<string> => {
-  const box = requiredMapValue(PAGE_BOXES, key);
-  const text = box.markdown === true ? markdownSource(value) : value.trim();
-  return withinCap(key, text);
-};
-
-/** The slug: absent keeps the stored one. A supplied value normalises and
- *  validates through the same rule the form's slug field runs, then its length
- *  cap. `sitePageRecord`'s rule enforces reserved slugs, and the write itself
- *  refuses a slug a listing, group, or page already owns. */
-const optionalSlug = (body: UpdateSitePageBody, stored: string) => {
-  const slug = normalizeSlug(body.slug ?? stored);
-  const invalid = validateSlug(slug);
-  if (invalid) return errorResult(invalid);
-  return withinCap("slug", slug);
-};
-
-/** Each text field of one write, cleaned. A field that the body leaves out
- *  keeps the stored text, or is empty on a create. */
-const pageText = (
-  write: CamelCased<UpdateSitePageBody>,
-  existing: SitePage | null,
-): Result<Record<TextField, string>> => {
-  const read = parseEach((key: TextField) => {
-    const cleaned = cleanedText(write[key] ?? existing?.[key] ?? "", key);
-    return cleaned.ok ? okResult([key, cleaned.value] as const) : cleaned;
-  })(TEXT_FIELDS);
-  // Each text field holds the text read for it.
-  return read.ok
-    ? okResult(Object.fromEntries(read.value) as Record<TextField, string>)
-    : read;
-};
-
-/** The shared input mapping for a page create or update: the same fields,
- *  the same rules and the same messages on both surfaces. `existing` is null
- *  on a create, where every absent field takes the form's own default. */
-export const toPageWrite = (
+/** Map one create or update body through SITE_PAGE_FIELDS and the slug rule.
+ *  `sitePageRecord` runs the length caps for every declared field before write. */
+const toPageWriteFor = (
   write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
+  rawSlug: string,
 ): Result<SitePageWriteInput> => {
-  const named = writeRequiredText("name", write.name, existing?.name ?? null);
-  if (!named.ok) return named;
-  // The site-page record declares no FieldSpecs list, so the page's own form
-  // box cap runs here.
-  const name = withinCap("name", named.value);
-  if (!name.ok) return name;
-  const slug = optionalSlug(write, existing?.slug ?? "");
-  if (!slug.ok) return slug;
-  const text = pageText(camelCaseKeys(write), existing);
-  if (!text.ok) return text;
+  const read = readOpenBody(SITE_PAGE_FIELDS, write, existing);
+  if (!read.ok) return read;
+  const slug = normalizeSlug(rawSlug);
+  const invalid = validateSlug(slug);
+  if (invalid) return errorResult(invalid);
   return okResult({
-    ...text.value,
-    hidden: write.hidden ?? existing?.hidden ?? false,
-    name: name.value,
-    slug: slug.value,
+    ...read.value,
+    metaDescription: read.value.metaDescription.trim(),
+    metaTitle: read.value.metaTitle.trim(),
+    slug,
   });
 };
+
+export const toPageCreate = (
+  write: CreateSitePageBody,
+): Result<SitePageWriteInput> => toPageWriteFor(write, null, write.slug);
+
+export const toPageUpdate = (
+  write: UpdateSitePageBody,
+  existing: SitePage,
+): Result<SitePageWriteInput> =>
+  toPageWriteFor(write, existing, write.slug ?? existing.slug);
 
 /** The content-page write fields a fixed page does not carry: every update
  *  body key outside the fixed-page body, in name order. A body that names
@@ -150,8 +96,12 @@ const barredFieldError = (body: Record<string, unknown>): string | null => {
 const optionalContent = (
   raw: string | undefined,
   stored: string,
-): Result<string> =>
-  raw === undefined ? okResult(stored) : cleanedText(raw, "content");
+): Result<string> => {
+  if (raw === undefined) return okResult(stored);
+  const content = markdownSource(raw);
+  const tooLong = fieldsTooLongErrorOrNull([CONTENT_BODY_FIELD], { content });
+  return tooLong === null ? okResult(content) : errorResult(tooLong);
+};
 
 const parseFixedPage = <
   T extends v.GenericSchema<unknown, { content?: string | undefined }>,

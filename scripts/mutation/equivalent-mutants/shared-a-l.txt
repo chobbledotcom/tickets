@@ -243,5 +243,5 @@ src/shared/email/answers.ts::entryKey~0yhgzf9   → "mutated" audited:1jyir74 # 
 src/shared/email/answers.ts::heldOnEntry~13mkotc  ?? → || audited:1jyir74 # the slice of a stored start_at answers 10 characters or undefined, and a stored start_at is never "", so null stands in for the same absent date under both operators
 src/shared/email/answers.ts::withoutMemberNames.question~1d1r96x  ?? → || audited:1jyir74 # a concealed question is built by lineAnswerName from a question text and a package name, so it is never ""
 src/shared/email/answers.ts::answerTextFor~1u3kjbm  ?? → || audited:1jyir74 # chosen?.text answers an option text or undefined; answerTextForm requires the option text, so it is never ""
-src/shared/admin-api-images.ts::imageBodies.createOnly.content_type~05er9ky  content_type→"" audited:0p5vjhm # nonEmptyTextField never reads its first argument, so no input behaves differently
-src/shared/admin-api-images.ts::imageBodies.createOnly.file~0lvexu4  file→"" audited:0p5vjhm # nonEmptyTextField never reads its first argument, so no input behaves differently
+src/shared/admin-api-images.ts::imageBodies.createOnly.content_type~05er9ky  content_type→"" audited:0yewqh9 # nonEmptyTextField never reads its first argument, so no input behaves differently
+src/shared/admin-api-images.ts::imageBodies.createOnly.file~0lvexu4  file→"" audited:0yewqh9 # nonEmptyTextField never reads its first argument, so no input behaves differently
