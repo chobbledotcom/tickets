@@ -7,7 +7,10 @@ import {
 import { join } from "@std/path";
 import sharp from "sharp";
 import * as v from "valibot";
-import { removeIfPresent } from "#scripts/cleanup.ts";
+import { mapNotNullish } from "#fp";
+import { removeTreeIfPresent } from "#scripts/cleanup.ts";
+import { uniqueMapBy } from "#scripts/fp.ts";
+import { writeJsonFile } from "#scripts/read-json.ts";
 import { SCREENSHOT_PROFILES } from "#scripts/screenshots/profile.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -52,28 +55,31 @@ const attachmentKey = (caseId: string, filename: string): string =>
   `${caseId}\0${filename}`;
 
 const indexMessages = (messages: readonly Envelope[]): IndexedMessages => {
-  const documents = new Map<string, GherkinDocument>();
-  const pickles = new Map<string, Pickle>();
-  const pickleIdByTestCase = new Map<string, string>();
-  const pickleIdByStartedCase = new Map<string, string>();
-  for (const message of messages) {
-    if (message.gherkinDocument?.uri) {
-      documents.set(message.gherkinDocument.uri, message.gherkinDocument);
-    }
-    if (message.pickle) pickles.set(message.pickle.id, message.pickle);
-    if (message.testCase) {
-      pickleIdByTestCase.set(message.testCase.id, message.testCase.pickleId);
-    }
-  }
-  for (const message of messages) {
+  const mapMessages = <Value>(
+    pick: (message: Envelope) => readonly [string, Value] | undefined,
+  ): Map<string, Value> => new Map(mapNotNullish(pick)(messages));
+  const documents = mapMessages((message) =>
+    message.gherkinDocument?.uri
+      ? [message.gherkinDocument.uri, message.gherkinDocument]
+      : undefined,
+  );
+  const pickles = mapMessages((message) =>
+    message.pickle ? [message.pickle.id, message.pickle] : undefined,
+  );
+  const pickleIdByTestCase = mapMessages((message) =>
+    message.testCase
+      ? [message.testCase.id, message.testCase.pickleId]
+      : undefined,
+  );
+  const pickleIdByStartedCase = mapMessages((message) => {
     const started = message.testCaseStarted;
-    if (!started) continue;
+    if (!started) return;
     const pickleId = pickleIdByTestCase.get(started.testCaseId);
     if (!pickleId) {
       throw new Error(`No Pickle for Cucumber test case ${started.testCaseId}`);
     }
-    pickleIdByStartedCase.set(started.id, pickleId);
-  }
+    return [started.id, pickleId];
+  });
   return { documents, pickleIdByStartedCase, pickles };
 };
 
@@ -104,15 +110,19 @@ const scenarioForAttachment = (
   return resolveEvidenceScenario(catalog, document, pickle);
 };
 
-const collectAttachment = (
+const parseAttachment = (
   message: Envelope,
   catalog: SpecCatalog,
   index: IndexedMessages,
   expected: ReadonlySet<string>,
-  collected: Map<string, CollectedAttachment>,
-): void => {
+): {
+  attachment: NonNullable<Envelope["attachment"]>;
+  filename: string;
+  key: string;
+  scenario: ReturnType<typeof resolveEvidenceScenario>;
+} | null => {
   const attachment = message.attachment;
-  if (!attachment) return;
+  if (!attachment) return null;
   const filename = attachment.fileName;
   if (!filename || attachment.mediaType !== "image/png") {
     throw new Error(
@@ -124,10 +134,7 @@ const collectAttachment = (
   if (!expected.has(key)) {
     throw new Error(`Unexpected evidence attachment ${filename}`);
   }
-  if (collected.has(key)) {
-    throw new Error(`Duplicate evidence attachment ${filename}`);
-  }
-  collected.set(key, { bytes: attachmentBytes(attachment), scenario });
+  return { attachment, filename, key, scenario };
 };
 
 const collectAttachments = (
@@ -140,11 +147,29 @@ const collectAttachments = (
       ),
     ),
   );
-  const collected = new Map<string, CollectedAttachment>();
   const index = indexMessages(input.messages);
-  for (const message of input.messages) {
-    collectAttachment(message, input.catalog, index, expected, collected);
-  }
+  const parsed = mapNotNullish((message: Envelope) =>
+    parseAttachment(message, input.catalog, index, expected),
+  )(input.messages);
+  const byKey = uniqueMapBy(
+    parsed,
+    (entry) => entry.key,
+    (_key, group) => {
+      throw new Error(`Duplicate evidence attachment ${group[1]!.filename}`);
+    },
+  );
+  const collected = new Map(
+    [...byKey].map(
+      ([key, entry]) =>
+        [
+          key,
+          {
+            bytes: attachmentBytes(entry.attachment),
+            scenario: entry.scenario,
+          },
+        ] as const,
+    ),
+  );
   for (const key of expected) {
     if (collected.has(key)) continue;
     throw new Error(
@@ -168,10 +193,9 @@ export const buildEvidenceBundle = async (
   input: EvidenceBundleInput,
 ): Promise<EvidenceBundle> => {
   const attachments = collectAttachments(input);
-  const assets = new Map<string, Uint8Array>();
-  const captures = await Promise.all(
-    [...input.declarations]
-      .sort((left, right) => left.id.localeCompare(right.id))
+  const results = await Promise.all(
+    input.declarations
+      .toSorted((left, right) => left.id.localeCompare(right.id))
       .map(async (declaration) => {
         const firstProfile = requireValue(
           declaration.profiles[0],
@@ -186,41 +210,48 @@ export const buildEvidenceBundle = async (
           ),
           `No evidence scenario for ${declaration.id}`,
         ).scenario;
-        const captureAssets = await Promise.all(
-          [...declaration.profiles].sort().map(async (profileName) => {
+        const profileAssets = await Promise.all(
+          declaration.profiles.toSorted().map(async (profileName) => {
             const filename = filenameFor(declaration, profileName);
             const attachment = requireValue(
               attachments.get(attachmentKey(declaration.caseId, filename)),
               `Missing evidence attachment ${filename}`,
             );
             const path = `assets/${filename}`;
-            assets.set(path, attachment.bytes);
             const profile = SCREENSHOT_PROFILES[profileName];
             return {
-              ...(await imageSize(attachment.bytes)),
-              mediaType: "image/png" as const,
-              path,
-              profile: profileName,
-              sha256: await sha256Hex(attachment.bytes),
-              viewport: {
-                deviceScaleFactor: profile.deviceScaleFactor,
-                height: profile.viewport.height,
-                width: profile.viewport.width,
+              asset: {
+                ...(await imageSize(attachment.bytes)),
+                mediaType: "image/png" as const,
+                path,
+                profile: profileName,
+                sha256: await sha256Hex(attachment.bytes),
+                viewport: {
+                  deviceScaleFactor: profile.deviceScaleFactor,
+                  height: profile.viewport.height,
+                  width: profile.viewport.width,
+                },
               },
+              entry: [path, attachment.bytes] as const,
             };
           }),
         );
         return {
-          assets: captureAssets,
-          case: scenario.case,
-          id: declaration.id,
-          presentation: declaration.presentation,
-          rule: scenario.rule,
-          steps: scenario.steps,
-          story: scenario.story,
+          assetEntries: profileAssets.map(({ entry }) => entry),
+          capture: {
+            assets: profileAssets.map(({ asset }) => asset),
+            case: scenario.case,
+            id: declaration.id,
+            presentation: declaration.presentation,
+            rule: scenario.rule,
+            steps: scenario.steps,
+            story: scenario.story,
+          },
         };
       }),
   );
+  const assets = new Map(results.flatMap(({ assetEntries }) => assetEntries));
+  const captures = results.map(({ capture }) => capture);
   const manifest = v.parse(EvidenceManifestSchema, {
     app: { commit: input.commit, repository: EVIDENCE_REPOSITORY },
     captures,
@@ -229,13 +260,8 @@ export const buildEvidenceBundle = async (
   return { assets, manifest };
 };
 
-const evidenceManifestJson = (manifest: EvidenceManifest): string =>
-  `${JSON.stringify(manifest, null, 2)}\n`;
-
 export const clearEvidenceOutput = async (outputDir: string): Promise<void> => {
-  await removeIfPresent(outputDir, (path) =>
-    Deno.remove(path, { recursive: true }),
-  );
+  await removeTreeIfPresent(outputDir);
 };
 
 export const writeEvidenceBundle = async (
@@ -250,8 +276,5 @@ export const writeEvidenceBundle = async (
       Deno.writeFile(join(outputDir, path), bytes),
     ),
   );
-  await Deno.writeTextFile(
-    join(outputDir, "manifest.json"),
-    evidenceManifestJson(bundle.manifest),
-  );
+  await writeJsonFile(join(outputDir, "manifest.json"), bundle.manifest);
 };

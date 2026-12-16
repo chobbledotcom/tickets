@@ -18,8 +18,7 @@ export const LINE_LIMIT = 500;
  * rather than starting an empty one, the way a person counts them. */
 export const countLines = (content: string): number => {
   const lines = content.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-  return lines.length;
+  return lines.at(-1) === "" ? lines.length - 1 : lines.length;
 };
 
 /** Whether `content` sits past `limit`. */

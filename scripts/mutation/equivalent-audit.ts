@@ -1,9 +1,11 @@
+import { compact, mapSequential, partition } from "#fp";
 import {
   type RegistryScope,
   type ResolvedEntry,
   readEquivalentRegistry,
   registryEntryId,
   registryRewrites,
+  summarizeEntries,
 } from "./equivalent-registry.ts";
 import { type ProofReview, proofReviews } from "./equivalent-review.ts";
 import { createStaticGates, type StaticGate } from "./execution.ts";
@@ -108,18 +110,28 @@ const auditEntries = async (
     }
   }
 
-  const killedByLint: string[] = [];
-  const killedByTypeCheck: string[] = [];
-  const killedChunks = new Set<string>();
-  for (const entry of entries) {
+  const outcomes = await mapSequential(async (entry: ResolvedEntry) => {
     context.signal.throwIfAborted();
-    const failed = await failedGateFor(entry, context);
-    if (!failed) continue;
-    const target = failed === "lint" ? killedByLint : killedByTypeCheck;
-    target.push(entry.line);
-    killedChunks.add(registryEntryId(entry));
-  }
-  return { killedByLint, killedByTypeCheck, killedChunks };
+    return { entry, failed: await failedGateFor(entry, context) };
+  })(entries);
+  const killed = outcomes.filter(
+    (
+      outcome,
+    ): outcome is { entry: ResolvedEntry; failed: "lint" | "type-check" } =>
+      outcome.failed !== null,
+  );
+  const [lintKilled, typeCheckKilled] = partition(
+    (outcome: { entry: ResolvedEntry; failed: "lint" | "type-check" }) =>
+      outcome.failed === "lint",
+  )(killed);
+  const { chunks: killedChunks } = summarizeEntries(
+    killed.map(({ entry }) => entry),
+  );
+  return {
+    killedByLint: lintKilled.map(({ entry }) => entry.line),
+    killedByTypeCheck: typeCheckKilled.map(({ entry }) => entry.line),
+    killedChunks,
+  };
 };
 
 const reviewSurvivors = async (
@@ -127,13 +139,10 @@ const reviewSurvivors = async (
   killedChunks: ReadonlySet<string>,
 ): Promise<ProofReview[]> => {
   const reviewEntry = proofReviews();
-  const reviews: ProofReview[] = [];
-  for (const entry of survivors) {
-    if (killedChunks.has(registryEntryId(entry))) continue;
-    const review = await reviewEntry(entry);
-    if (review !== null) reviews.push(review);
-  }
-  return reviews;
+  const remaining = survivors.filter(
+    (entry) => !killedChunks.has(registryEntryId(entry)),
+  );
+  return compact(await mapSequential(reviewEntry)(remaining));
 };
 
 /** Run checks against exact matches, then classify the remaining records. */
@@ -153,37 +162,38 @@ export const auditEquivalentMutants = async (
     workspace: root,
   });
 
-  const { killedChunks } = staticResult;
-  let killedByTests: string[] = [];
-  let untested: string[] = [];
   const survivors = resolved.filter(
-    (entry) => !killedChunks.has(registryEntryId(entry)),
+    (entry) => !staticResult.killedChunks.has(registryEntryId(entry)),
   );
-  if (deps.reprove && survivors.length > 0) {
-    const reproved = await deps.reprove(survivors, { root, signal });
-    for (const id of reproved.killedChunks) killedChunks.add(id);
-    killedByTests = reproved.killedLines;
-    untested = reproved.untested;
-  }
+  const reproved =
+    deps.reprove && survivors.length > 0
+      ? await deps.reprove(survivors, { root, signal })
+      : { killedChunks: new Set<string>(), killedLines: [], untested: [] };
+  const killedChunks = new Set([
+    ...staticResult.killedChunks,
+    ...reproved.killedChunks,
+  ]);
 
   const unconfirmed = await reviewSurvivors(survivors, killedChunks);
 
+  const { chunks: missingChunks, lines: missingLines } =
+    summarizeEntries(missing);
   signal.throwIfAborted();
   if (options.write && (killedChunks.size > 0 || missing.length > 0)) {
-    const removals = new Map<string, string>();
-    for (const id of killedChunks) removals.set(id, "");
-    for (const entry of missing) removals.set(registryEntryId(entry), "");
+    const removals = new Map<string, string>(
+      [...killedChunks, ...missingChunks].map((id) => [id, ""]),
+    );
     const changes = registryRewrites(registries, removals);
     await writeCheckedFiles(root, changes, (entry) => entry.after);
   }
   return {
     checked: resolved.length + missing.length,
     killedByLint: staticResult.killedByLint,
-    killedByTests,
+    killedByTests: reproved.killedLines,
     killedByTypeCheck: staticResult.killedByTypeCheck,
-    missing: missing.map((entry) => entry.line),
+    missing: missingLines,
     retained: resolved.length - killedChunks.size - unconfirmed.length,
     unconfirmed,
-    untested,
+    untested: reproved.untested,
   };
 };

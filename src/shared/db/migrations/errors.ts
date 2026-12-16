@@ -34,5 +34,7 @@ const missingTableError =
 
 export const isMissingSettingsTableError: (error: unknown) => boolean =
   missingTableError("settings");
+export const isMissingMaintenanceTableError =
+  missingTableError("maintenance_tasks");
 export const isMissingMigrationsTableError: (error: unknown) => boolean =
   missingTableError("schema_migrations");

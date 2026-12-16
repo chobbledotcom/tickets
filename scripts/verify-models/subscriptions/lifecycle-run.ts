@@ -5,6 +5,8 @@ import { eventGroup } from "#accounting/refs.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
+import { mapSequential } from "#fp";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
@@ -55,25 +57,29 @@ const foundSubscription = (id: string, world: World) => ({
   status: "found" as const,
 });
 
+const countCall = (
+  ref: RecordCell<World>,
+  field: "cancels" | "invoiceReads" | "reads",
+): World => ref.patch({ [field]: ref.get()[field] + 1 });
+
 /** Stripe ends a live subscription on request. It refuses to cancel an ended
  * one, as the real service does. */
-const cancelAt = (id: string, world: World) => {
-  world.cancels++;
-  const ended = SUBSCRIPTION_NODE_OF[world.provider] === "ended";
-  if (world.reply === "subscription-refused" || ended) return REFUSAL;
-  world.provider = "canceled";
-  return foundSubscription(id, world);
+const cancelAt = (id: string, ref: RecordCell<World>) => {
+  const afterCount = countCall(ref, "cancels");
+  const ended = SUBSCRIPTION_NODE_OF[afterCount.provider] === "ended";
+  if (afterCount.reply === "subscription-refused" || ended) return REFUSAL;
+  return foundSubscription(id, ref.patch({ provider: "canceled" }));
 };
 
-const readAt = (id: string, world: World) => {
-  world.reads++;
+const readAt = (id: string, ref: RecordCell<World>) => {
+  const world = countCall(ref, "reads");
   return world.reply === "subscription-refused"
     ? REFUSAL
     : foundSubscription(id, world);
 };
 
-const invoicesAt = (_id: string, world: World) => {
-  world.invoiceReads++;
+const invoicesAt = (_id: string, ref: RecordCell<World>) => {
+  const world = countCall(ref, "invoiceReads");
   if (world.reply === "invoices-refused") return REFUSAL;
   const invoices = world.paid > 0 ? [paidInvoice(invoiceOf(world.row))] : [];
   return { resource: invoices, status: "found" as const };
@@ -127,25 +133,15 @@ const COMMAND_RUNNERS = { cancel: runCancel, check: runCheck };
 
 /** One step of a case, on the row that the case owns. */
 type CaseStep<Result> = (
-  worlds: Map<string, World>,
+  world: RecordCell<World>,
   sample: LifecycleCase,
   row: number,
 ) => Promise<Result>;
 
 /** Put the row and Stripe in the state of the case. The real writer posts
  * the renewal that the state already holds. */
-const seedState: CaseStep<World> = async (worlds, sample, row) => {
+const seedState: CaseStep<void> = async (world, sample, row) => {
   const id = subscriptionOf(row);
-  const world: World = {
-    cancels: 0,
-    invoiceReads: 0,
-    paid: sample.recorded,
-    provider: "active",
-    reads: 0,
-    reply: "answers",
-    row,
-  };
-  worlds.set(id, world);
   await seedBooking({
     attendeeId: row,
     id: row,
@@ -161,17 +157,16 @@ const seedState: CaseStep<World> = async (worlds, sample, row) => {
   await execute(
     sql`UPDATE listing_attendees SET subscription_status = ${sample.stored} WHERE id = ${row}`,
   );
-  Object.assign(world, {
+  world.patch({
     invoiceReads: 0,
     paid: sample.paid,
     provider: sample.provider,
     reply: sample.reply,
   });
-  return world;
 };
 
-const observeCase: CaseStep<Move> = async (worlds, sample, row) => {
-  const world = await seedState(worlds, sample, row);
+const observeCase: CaseStep<Move> = async (world, sample, row) => {
+  await seedState(world, sample, row);
   const before = await ledgerOf(row);
   const outcome = await COMMAND_RUNNERS[sample.command](row);
   const after = await ledgerOf(row);
@@ -179,17 +174,18 @@ const observeCase: CaseStep<Move> = async (worlds, sample, row) => {
     await getSubscribedRowOrNull(row),
     "The subscription row is absent after its command",
   );
+  const finalWorld = world.get();
   return {
-    cancels: world.cancels,
+    cancels: finalWorld.cancels,
     command: sample.command,
-    invoiceReads: world.invoiceReads,
+    invoiceReads: finalWorld.invoiceReads,
     otherLegs: after.other - before.other,
     outcome,
     paid: sample.paid,
     position: row,
     provider: sample.provider,
-    providerAfter: world.provider,
-    reads: world.reads,
+    providerAfter: finalWorld.provider,
+    reads: finalWorld.reads,
     recorded: before.recorded,
     recordedAfter: after.recorded,
     reply: sample.reply,
@@ -202,11 +198,11 @@ const observeCase: CaseStep<Move> = async (worlds, sample, row) => {
 /** One request of a model subscription reaches its own Stripe state. A
  * request for another id fails. */
 const withLifecycleProvider = async (
-  worlds: Map<string, World>,
+  worlds: ReadonlyMap<string, RecordCell<World>>,
   run: () => Promise<Move[]>,
 ): Promise<Move[]> => {
   const answerWith =
-    <Answer>(reply: (id: string, world: World) => Answer) =>
+    <Answer>(reply: (id: string, world: RecordCell<World>) => Answer) =>
     (id: string): Promise<Answer> =>
       Promise.resolve(
         reply(
@@ -229,11 +225,25 @@ export const lifecycleMoves = (
   cases: readonly LifecycleCase[],
 ): Promise<Move[]> =>
   withSubscriptionDb(async () => {
-    const worlds = new Map<string, World>();
-    return await withLifecycleProvider(worlds, async () => {
-      const moves: Move[] = [];
-      for (const [index, sample] of cases.entries())
-        moves.push(await observeCase(worlds, sample, index + 1));
-      return moves;
+    const entries = cases.map((sample, index) => {
+      const row = index + 1;
+      const world = recordCell<World>({
+        cancels: 0,
+        invoiceReads: 0,
+        paid: sample.recorded,
+        provider: "active",
+        reads: 0,
+        reply: "answers",
+        row,
+      });
+      return { row, sample, world };
     });
+    const worlds = new Map(
+      entries.map(({ row, world }) => [subscriptionOf(row), world]),
+    );
+    return await withLifecycleProvider(worlds, () =>
+      mapSequential(({ row, sample, world }: (typeof entries)[number]) =>
+        observeCase(world, sample, row),
+      )(entries),
+    );
   });

@@ -94,7 +94,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
       listingsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
     });
     expect((await followed(app, tooLong)).html).toContain(
-      `${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      `Listings intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
     );
     const badMode = await app.submit(SITE_LISTINGS, {
       listingMode: "nonsense",

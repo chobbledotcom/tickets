@@ -1,3 +1,6 @@
+import { fromFileUrl } from "@std/path";
+import { directoryEntries } from "./walk-files.ts";
+
 /**
  * Re-throw `error` unless it is a Deno `NotFound` — the common "treat a missing
  * file/dir as absent, surface everything else" guard for filesystem catches.
@@ -30,15 +33,15 @@ export const namesInDirectory = async (
   dir: string | URL,
   keep: (entry: Deno.DirEntry) => boolean,
 ): Promise<string[]> => {
-  const names: string[] = [];
   try {
-    for await (const entry of Deno.readDir(dir)) {
-      if (keep(entry)) names.push(entry.name);
-    }
+    const entries = await directoryEntries(
+      typeof dir === "string" ? dir : fromFileUrl(dir),
+    );
+    return entries.filter(keep).map((entry) => entry.name);
   } catch (error) {
     rethrowUnlessNotFound(error);
+    return [];
   }
-  return names;
 };
 
 /** What one of Deno's look-at-a-path calls says, or `null` when nothing is there. */
@@ -49,6 +52,10 @@ const infoOrNull =
 
 export const statOrNull: (path: string) => Promise<Deno.FileInfo | null> =
   infoOrNull("stat");
+
+/** True when a file or directory exists at `path`. */
+export const pathExists = async (path: string): Promise<boolean> =>
+  (await statOrNull(path)) !== null;
 
 /** As `statOrNull`, but tells you about a link rather than what it points at. */
 export const lstatOrNull: (path: string) => Promise<Deno.FileInfo | null> =

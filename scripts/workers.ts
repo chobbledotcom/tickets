@@ -61,18 +61,13 @@ export const precommitDenoJobs = (
   hardwareConcurrency: number,
   ci: boolean,
   currentDenoJobs: string | undefined,
-): number => {
-  if (currentDenoJobs !== undefined) {
-    const explicit = parseWorkerCount(currentDenoJobs, 0);
-    if (explicit > 0) return explicit;
-  }
-  return resolveDenoJobs(
+): number =>
+  resolveDenoJobs(
     hardwareConcurrency,
     ci,
-    undefined,
+    currentDenoJobs,
     Math.min(
       precommitWorkerCount(hardwareConcurrency, ci),
       COVERAGE_WORKER_CAP,
     ),
   );
-};

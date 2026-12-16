@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { withCleanup } from "#scripts/cleanup.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
 import type { LoopbackServer } from "#scripts/loopback-server.ts";
 import type { Browser, BrowserContext, Page } from "#scripts/playwright.ts";
 import {
@@ -62,7 +63,7 @@ const browserCookie = async (
 const blockOutboundRequests = async (
   context: BrowserContext,
   baseUrl: string,
-  blocked: Set<string>,
+  onBlocked: (url: string) => void,
 ): Promise<void> => {
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -70,7 +71,7 @@ const blockOutboundRequests = async (
       await route.continue();
       return;
     }
-    blocked.add(url.href);
+    onBlocked(url.href);
     await route.abort("blockedbyclient");
   });
 };
@@ -78,7 +79,7 @@ const blockOutboundRequests = async (
 const assertNoBlockedRequests = (blocked: ReadonlySet<string>): void => {
   if (blocked.size === 0) return;
   throw new Error(
-    `Evidence page requested blocked URLs: ${[...blocked].sort().join(", ")}`,
+    `Evidence page requested blocked URLs: ${[...blocked].toSorted().join(", ")}`,
   );
 };
 
@@ -98,29 +99,36 @@ const captureProfile = async (
     ...screenshotContextOptions(profile),
   });
   await withCleanup(async () => {
-    const blocked = new Set<string>();
-    await blockOutboundRequests(context, baseUrl, blocked);
-    await context.addCookies([
-      await browserCookie(
-        baseUrl,
-        world.evidenceCookies.get(declaration.id) ??
-          (await dependencies.getCookie()),
-      ),
-    ]);
-    const page = await context.newPage();
-    page.setDefaultTimeout(CAPTURE_TIMEOUT_MS);
-    const path = evidencePagePath(declaration, world.evidencePages);
-    await page.goto(path, {
-      waitUntil: "domcontentloaded",
-    });
-    // Download previews are self-contained documents, so they cannot read the
-    // custom CSS stored for application pages.
-    if (path.startsWith("data:text/html,") && theme !== "") {
-      await page.addStyleTag({ content: theme });
-    }
-    await dependencies.waitForPage(page);
-    const { png } = await dependencies.capturePage(page, declaration.element);
-    assertNoBlockedRequests(blocked);
+    const { items: blocked, result: png } = await collectItemsAsync(
+      async (recordBlocked: (url: string) => void) => {
+        await blockOutboundRequests(context, baseUrl, recordBlocked);
+        await context.addCookies([
+          await browserCookie(
+            baseUrl,
+            world.evidenceCookies.get(declaration.id) ??
+              (await dependencies.getCookie()),
+          ),
+        ]);
+        const page = await context.newPage();
+        page.setDefaultTimeout(CAPTURE_TIMEOUT_MS);
+        const path = evidencePagePath(declaration, world.evidencePages);
+        await page.goto(path, {
+          waitUntil: "domcontentloaded",
+        });
+        // Download previews are self-contained documents, so they cannot read the
+        // custom CSS stored for application pages.
+        if (path.startsWith("data:text/html,") && theme !== "") {
+          await page.addStyleTag({ content: theme });
+        }
+        await dependencies.waitForPage(page);
+        const { png } = await dependencies.capturePage(
+          page,
+          declaration.element,
+        );
+        return png;
+      },
+    );
+    assertNoBlockedRequests(new Set(blocked));
     await world.attach(Buffer.from(png), {
       fileName: `${declaration.id}--${profile.name}.png`,
       mediaType: "image/png",
@@ -150,20 +158,21 @@ export const defineEvidenceCapture =
       );
     }
     const server = dependencies.startServer();
-    let browser: Browser | undefined;
     await withCleanup(async () => {
-      browser = await dependencies.launchBrowser();
-      for (const declaration of selected) {
-        for (const profile of declaration.profiles) {
-          await captureProfile(
-            browser,
-            server.baseUrl,
-            world,
-            declaration,
-            profile,
-            dependencies,
-          );
+      const browser = await dependencies.launchBrowser();
+      await withCleanup(async () => {
+        for (const declaration of selected) {
+          for (const profile of declaration.profiles) {
+            await captureProfile(
+              browser,
+              server.baseUrl,
+              world,
+              declaration,
+              profile,
+              dependencies,
+            );
+          }
         }
-      }
-    }, [async () => await browser?.close(), () => server.close()]);
+      }, [() => browser.close()]);
+    }, [() => server.close()]);
   };

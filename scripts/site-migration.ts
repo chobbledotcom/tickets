@@ -1,5 +1,6 @@
 #!/usr/bin/env -S deno run --allow-env --allow-read --allow-write --allow-net --allow-sys --allow-ffi
 
+import { setDenoEnv } from "#scripts/environment-values.ts";
 import { runDenoScript } from "#scripts/script-runner.ts";
 import { runSiteMigrationTui } from "#scripts/site-migration/run.ts";
 import { fetchSites } from "#scripts/site-migration/sites.ts";
@@ -18,7 +19,7 @@ await runDenoScript(async (io) =>
     fetchSites: (instance) => fetchSites(instance, fetch, signal),
     setSiteSecrets: async (bunnyApiKey, scriptId, secrets) => {
       // The Bunny client reads its key from the environment, like a site does.
-      Deno.env.set("BUNNY_API_KEY", bunnyApiKey);
+      setDenoEnv("BUNNY_API_KEY", bunnyApiKey);
       requireSuccess(await bunnyHostingProvider.setSecrets(scriptId, secrets));
     },
   }),

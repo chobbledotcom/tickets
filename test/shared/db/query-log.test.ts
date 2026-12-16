@@ -264,28 +264,33 @@ describe("query-log", () => {
       });
     });
 
-    it("throws when the same read crosses the threshold", async () => {
-      await withRequestContext(async () => {
-        for (let i = 0; i < N_PLUS_ONE_THRESHOLD; i++) {
-          await trackSql("SELECT 1", () => Promise.resolve("ok"));
-        }
-        await expect(
-          trackSql("SELECT 1", () => Promise.resolve("ok")),
-        ).rejects.toThrow(/N\+1 query detected/);
+    for (const read of ["SELECT 1", "-- report\n/* totals */ SELECT 1"]) {
+      it(`counts repeated reads of ${read}`, async () => {
+        await withRequestContext(async () => {
+          for (let i = 0; i < N_PLUS_ONE_THRESHOLD; i++) {
+            await trackSql(read, () => Promise.resolve("ok"));
+          }
+          await expect(
+            trackSql(read, () => Promise.resolve("ok")),
+          ).rejects.toThrow(/N\+1 query detected/);
+        });
       });
-    });
+    }
 
-    it("does not count writes toward the guard", async () => {
-      await withRequestContext(async () => {
-        let last: unknown;
-        for (let i = 0; i < N_PLUS_ONE_THRESHOLD * 2; i++) {
-          last = await trackSql("INSERT INTO t (id) VALUES (?)", () =>
-            Promise.resolve("ok"),
-          );
-        }
-        expect(last).toBe("ok");
+    for (const write of [
+      "INSERT INTO t (id) VALUES (?)",
+      "WITH chosen AS (SELECT 1 AS id) UPDATE t SET id = (SELECT id FROM chosen)",
+    ]) {
+      it(`does not count repeated writes of ${write}`, async () => {
+        await withRequestContext(async () => {
+          let last: unknown;
+          for (let i = 0; i < N_PLUS_ONE_THRESHOLD * 2; i++) {
+            last = await trackSql(write, () => Promise.resolve("ok"));
+          }
+          expect(last).toBe("ok");
+        });
       });
-    });
+    }
 
     it("counts each distinct read separately", async () => {
       await withRequestContext(async () => {

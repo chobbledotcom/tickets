@@ -2,10 +2,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   type AgentFilter,
+  agentFilterOptions,
   agentFilterParam,
   assignmentMatchesAgentFilter,
   parseAgentFilter,
-  renderAgentFilter,
 } from "#shared/logistics-filter.ts";
 import type { LogisticsAgent } from "#types";
 
@@ -63,63 +63,41 @@ describe("logistics-filter assignmentMatchesAgentFilter", () => {
   });
 });
 
-describe("logistics-filter renderAgentFilter", () => {
+describe("logistics-filter agentFilterOptions", () => {
   const href = (f: AgentFilter): string => `/x?agent=${agentFilterParam(f)}`;
 
-  it("renders All / None / each agent in order, with an agent id active", () => {
-    const html = renderAgentFilter(1, agents, href);
-    expect(html).toBe(
-      '<div class="table-actions">Agent: ' +
-        '<a href="/x?agent=">All</a>' +
-        ' / <a href="/x?agent=none">None</a>' +
-        " / <strong><u>Van 1</u></strong>" +
-        ' / <a href="/x?agent=2">Van 2</a>' +
-        "</div>",
-    );
+  it("offers All / None / each agent in order, with an agent id active", () => {
+    expect(agentFilterOptions(1, agents, href)).toEqual([
+      { active: false, href: "/x?agent=", label: "All" },
+      { active: false, href: "/x?agent=none", label: "None" },
+      { active: true, href: "/x?agent=1", label: "Van 1" },
+      { active: false, href: "/x?agent=2", label: "Van 2" },
+    ]);
   });
 
-  it("bolds the All option when it is active", () => {
-    const html = renderAgentFilter("all", agents, href);
-    expect(html).toBe(
-      '<div class="table-actions">Agent: ' +
-        "<strong><u>All</u></strong>" +
-        ' / <a href="/x?agent=none">None</a>' +
-        ' / <a href="/x?agent=1">Van 1</a>' +
-        ' / <a href="/x?agent=2">Van 2</a>' +
-        "</div>",
-    );
+  it("marks the All option active when it is the filter", () => {
+    expect(agentFilterOptions("all", agents, href)[0]).toEqual({
+      active: true,
+      href: "/x?agent=",
+      label: "All",
+    });
   });
 
-  it("bolds the None option when it is active", () => {
-    const html = renderAgentFilter("none", agents, href);
-    expect(html).toBe(
-      '<div class="table-actions">Agent: ' +
-        '<a href="/x?agent=">All</a>' +
-        " / <strong><u>None</u></strong>" +
-        ' / <a href="/x?agent=1">Van 1</a>' +
-        ' / <a href="/x?agent=2">Van 2</a>' +
-        "</div>",
-    );
+  it("marks the None option active when it is the filter", () => {
+    expect(agentFilterOptions("none", agents, href)[1]).toEqual({
+      active: true,
+      href: "/x?agent=none",
+      label: "None",
+    });
   });
 
-  it("renders just All / None when there are no agents", () => {
-    const html = renderAgentFilter("all", [], href);
-    expect(html).toBe(
-      '<div class="table-actions">Agent: ' +
-        "<strong><u>All</u></strong>" +
-        ' / <a href="/x?agent=none">None</a>' +
-        "</div>",
-    );
+  it("offers just All / None when there are no agents", () => {
+    expect(agentFilterOptions("all", [], href)).toHaveLength(2);
   });
 
-  it("escapes agent names to prevent HTML injection", () => {
-    const html = renderAgentFilter("all", [{ id: 9, name: "<b>x</b>" }], href);
-    expect(html).toBe(
-      '<div class="table-actions">Agent: ' +
-        "<strong><u>All</u></strong>" +
-        ' / <a href="/x?agent=none">None</a>' +
-        ' / <a href="/x?agent=9">&lt;b&gt;x&lt;/b&gt;</a>' +
-        "</div>",
-    );
+  it("carries agent names through unchanged for the bar to escape", () => {
+    expect(
+      agentFilterOptions("all", [{ id: 9, name: "<b>x</b>" }], href)[2],
+    ).toEqual({ active: false, href: "/x?agent=9", label: "<b>x</b>" });
   });
 });

@@ -1,5 +1,6 @@
 import { mapNotNullish } from "#fp";
 import type { ScriptIo } from "#scripts/script-runner.ts";
+import { parseBunnyErrorMessage } from "./bunny-api.ts";
 import type { FetchText, FetchTextResult } from "./fetch-text.ts";
 
 export const BUNNY_API_BASE = "https://api.bunny.net";
@@ -95,24 +96,15 @@ export const getAccessKey = (
     return value ? value : undefined;
   })([...ACCESS_KEY_ENV_KEYS]).at(0);
 
-const parseBunnyMessage = (text: string): string => {
-  const fallback = text.trim() || "empty response";
-  try {
-    const json = JSON.parse(text) as { Message?: unknown };
-    if (typeof json.Message === "string" && json.Message.trim()) {
-      return json.Message.trim();
-    }
-  } catch {
-    /* use raw response text */
-  }
-  return fallback;
-};
-
 export const formatBunnyError = (
   label: string,
   response: FetchTextResult,
-): string =>
-  `${label} failed (${response.status}): ${parseBunnyMessage(response.text)}`;
+): string => {
+  const detail =
+    parseBunnyErrorMessage(response.text) ??
+    (response.text.trim() || "empty response");
+  return `${label} failed (${response.status}): ${detail}`;
+};
 
 /** One Bunny API request with the account key. A body is JSON text. */
 export const bunnyRequest = (
@@ -138,16 +130,11 @@ const postScriptAction = async (
   label: string,
   fetchText: FetchText,
 ): Promise<BunnyDeployResult> => {
-  const response = await fetchText(
-    `${BUNNY_API_BASE}/compute/script/${encodeURIComponent(scriptId)}/${action}`,
-    {
-      body: JSON.stringify(body),
-      headers: {
-        AccessKey: accessKey,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    },
+  const response = await bunnyRequest(
+    { accessKey, fetchText },
+    `/compute/script/${encodeURIComponent(scriptId)}/${action}`,
+    "POST",
+    JSON.stringify(body),
   );
 
   return response.ok
@@ -207,16 +194,22 @@ interface DeployBuiltBundleDeps extends Pick<ScriptIo, "stderr" | "stdout"> {
   scriptId: string;
 }
 
+const readBundleCode = async (
+  deps: Pick<DeployBuiltBundleDeps, "bundlePath" | "readTextFile" | "stderr">,
+): Promise<string | null> => {
+  try {
+    return await deps.readTextFile(deps.bundlePath);
+  } catch (error) {
+    deps.stderr(`Failed to read ${deps.bundlePath}: ${String(error)}`);
+    return null;
+  }
+};
+
 const deployBuiltBundle = async (
   deps: DeployBuiltBundleDeps,
 ): Promise<number> => {
-  let code: string;
-  try {
-    code = await deps.readTextFile(deps.bundlePath);
-  } catch (error) {
-    deps.stderr(`Failed to read ${deps.bundlePath}: ${String(error)}`);
-    return 1;
-  }
+  const code = await readBundleCode(deps);
+  if (code === null) return 1;
 
   deps.stdout(
     `Uploading ${deps.labelPath} to Bunny script ${deps.scriptId}...`,

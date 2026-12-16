@@ -2,50 +2,53 @@
 
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { type Faults, producerFor } from "./controls.ts";
+import { mapSequential } from "#fp";
+import { appendPatchedRow, type Faults, producerFor } from "./controls.ts";
 import { withSubscriptionDb } from "./environment.ts";
 import { failedJourneyFacts, observeJourney } from "./journey.ts";
 import { arithmeticFacts, RENEWAL_CASES } from "./renewal-cases.ts";
 import { type RenewalFacts, renderRenewals } from "./renewal-facts.ts";
-import { observeCase } from "./renewal-observations.ts";
+import { combinePassFacts, observeCase } from "./renewal-observations.ts";
 
 /** Every invocation observes a fresh database; fault tests cannot read cached facts. */
 export const renewalFacts = async (
   corruption: "none" | "stored_vat" = "none",
 ): Promise<RenewalFacts> => {
-  const facts = await withSubscriptionDb(async () => {
-    const facts: RenewalFacts = {
-      arithmetic: arithmeticFacts(),
-      expected: RENEWAL_CASES.flatMap((example) =>
-        example.passes.map((_, index) => ({
-          attempt: `${example.name}:${index}`,
-          scenario: example.name,
-        })),
-      ),
-      expectedInvoices: [],
-      failedJoins: [],
-      invoices: [],
-      journeys: [],
-      operations: [],
-      reads: [],
-      scenarios: [],
-      snapshots: [],
-    };
+  const observed = await withSubscriptionDb(async () => {
     if (corruption === "stored_vat")
       await execute(
         sql`CREATE TRIGGER model_corrupt_renewal_vat AFTER INSERT ON transfers
      WHEN NEW.kind = 'vat' AND NEW.source_id = '1'
      BEGIN UPDATE transfers SET amount = amount + 1 WHERE id = NEW.id; END`,
       );
-    for (const [index, example] of RENEWAL_CASES.entries()) {
-      await observeCase(facts, example, index);
-    }
-    await observeJourney(facts);
-    return facts;
+    const cases = await mapSequential(
+      ([index, example]: [number, (typeof RENEWAL_CASES)[number]]) =>
+        observeCase(example, index),
+    )([...RENEWAL_CASES.entries()]);
+    const journey = await observeJourney();
+    return {
+      ...combinePassFacts([...cases, journey]),
+      arithmetic: arithmeticFacts(),
+      expected: [
+        ...RENEWAL_CASES.flatMap((example) =>
+          example.passes.map((_, index) => ({
+            attempt: `${example.name}:${index}`,
+            scenario: example.name,
+          })),
+        ),
+        ...journey.expected,
+      ],
+      journeys: journey.journeys,
+      scenarios: [
+        ...cases.flatMap((entry) => entry.scenarios),
+        ...journey.scenarios,
+      ],
+    };
   });
-  facts.failedJoins = await failedJourneyFacts();
-  return facts;
+  return {
+    ...observed,
+    failedJoins: await failedJourneyFacts(),
+  };
 };
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -169,10 +172,15 @@ export const { controls, modelData } = producerFor(
       phase: "step",
     },
     {
-      data: changedData((facts) => {
-        const first = requireValue(facts.reads[0], "Missing provider read");
-        facts.reads.push({ ...first, ordinal: 1 });
-      }),
+      data: changedData((facts) =>
+        appendPatchedRow(
+          facts,
+          "reads",
+          facts.reads[0],
+          "Missing provider read",
+          { ordinal: 1 },
+        ),
+      ),
       name: "duplicate-provider-read",
       phase: "initial",
     },

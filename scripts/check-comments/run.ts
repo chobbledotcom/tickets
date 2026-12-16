@@ -79,21 +79,20 @@ export const runCommentCheck = async (
   );
   // Which names exist is a whole-tree fact, so every file — exempt ones included
   // — is read before any link is judged.
-  const known = new Set<string>();
-  for (const { content } of sources) {
-    for (const name of namesMentioned(content)) known.add(name);
-  }
-  const found: string[] = [];
-  for (const { content, file } of sources) {
-    const issues = [
+  const known = new Set(
+    sources.flatMap(({ content }) => [...namesMentioned(content)]),
+  );
+  const found = sources.flatMap(({ content, file }) =>
+    [
       ...(isExempt(relativeTo(root, file))
         ? []
         : findCommentIssues(content, limits)),
       ...findDeadLinks(content, known),
       ...findGateCitations(file, content),
-    ].sort(byLine);
-    for (const issue of issues) found.push(formatIssue(file, issue));
-  }
+    ]
+      .toSorted(byLine)
+      .map((issue) => formatIssue(file, issue)),
+  );
   return reportCheck({
     ...output,
     found,

@@ -77,6 +77,7 @@ describe("exported Valibot pipelines", () => {
       export const withType = (): Schema => v.pipe(a, b);
       export function declared(): Schema { return v.pipeAsync(a, b); }
       export const parsed = (text: string) => v.parse(v.pipe(a, b), text);
+      export const fromOptions = ({ text }: Options) => v.parse(v.pipe(a, b), text);
       export const options = v.picklist(["one", "two"]);
       export const fields = { ...base, entries: v.object(entries).entries };
       export const unrelated = pipe(a, b), other = pipeAsync(a, b);

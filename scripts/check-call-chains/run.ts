@@ -29,7 +29,7 @@ export const runCallChainCheck = async (
     ...output,
     found: findIssues(sites)
       .map((finding) => formatFinding(finding.where, finding))
-      .sort(),
+      .toSorted(),
     guide: '"Keep methods flat" in AGENTS.md',
     noun: "repeated chain",
     success: "No chain of three or more methods repeats at another site.",

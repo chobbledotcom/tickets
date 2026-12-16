@@ -171,6 +171,6 @@ export const groupHolding = async (
   }
 };
 
-/** The owner gives the site its name, which heads every public page. */
+/** The owner gives the site its name, which appears in public page titles. */
 export const siteIsCalled = (title: string): Promise<void> =>
   settings.update.websiteTitle(title);

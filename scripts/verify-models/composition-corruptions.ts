@@ -23,70 +23,63 @@ const OVERSHOOT_TAG = "a discount that exceeds the units";
 /** The failure modes the checker must reject. */
 export type Corruption = "compounding" | "overshooting discount" | "stale fee";
 
+type NumberField<Row> = {
+  [Field in keyof Row]: Row[Field] extends number ? Field : never;
+}[keyof Row];
+
+const corruptTable =
+  <Key extends "orderFacts" | "passFacts">(
+    table: Key,
+    isVictim: (fact: CompositionFacts[Key][number]) => boolean,
+    missingMessage: string,
+    invalid: (fact: CompositionFacts[Key][number]) => boolean,
+    invalidMessage: string,
+    targetField: NumberField<CompositionFacts[Key][number]>,
+    sourceField: NumberField<CompositionFacts[Key][number]>,
+  ) =>
+  (facts: CompositionFacts): CompositionFacts => ({
+    ...facts,
+    [table]: corruptOneFact<CompositionFacts[Key][number]>(
+      facts[table],
+      isVictim,
+      missingMessage,
+      (fact) => {
+        if (invalid(fact)) throw new Error(invalidMessage);
+        return { ...fact, [targetField]: fact[sourceField] };
+      },
+    ),
+  });
+
 const corruptions: Readonly<
   Record<Corruption, (facts: CompositionFacts) => CompositionFacts>
 > = {
-  compounding: ({ orderFacts, passFacts, unitFacts }) => ({
-    orderFacts,
-    passFacts: corruptOneFact(
-      passFacts,
-      (fact) => fact.orderTag === COMPOUND_TAG && fact.passIndex === 2,
-      `The composition holds no second pass for "${COMPOUND_TAG}". There is no pass to corrupt.`,
-      (fact) => {
-        if (fact.currentSubtotal === fact.origSubtotal) {
-          throw new Error(
-            `The second "${COMPOUND_TAG}" pass reads no reduced subtotal. There is no compounding to corrupt.`,
-          );
-        }
-        return { ...fact, scopedSubtotal: fact.currentSubtotal };
-      },
-    ),
-    unitFacts,
-  }),
-  "overshooting discount": ({ orderFacts, passFacts, unitFacts }) => {
-    const victim = passFacts.find((fact) => fact.orderTag === OVERSHOOT_TAG);
-    if (!victim) {
-      throw new Error(
-        `The composition holds no pass for "${OVERSHOOT_TAG}". There is no discount to corrupt.`,
-      );
-    }
-    if (victim.requested <= victim.currentSubtotal) {
-      throw new Error(
-        `The "${OVERSHOOT_TAG}" discount does not exceed its units. There is no overshoot to corrupt.`,
-      );
-    }
-    return {
-      orderFacts,
-      passFacts: passFacts.map((fact) =>
-        fact.orderTag === OVERSHOOT_TAG
-          ? { ...fact, removed: fact.requested }
-          : fact,
-      ),
-      unitFacts,
-    };
-  },
-  "stale fee": ({ orderFacts, passFacts, unitFacts }) => {
-    const victim = orderFacts.find((fact) => fact.orderTag === COMPOUND_TAG);
-    if (!victim) {
-      throw new Error(
-        `The composition holds no "${COMPOUND_TAG}" order. There is no fee basis to corrupt.`,
-      );
-    }
-    if (victim.baseLineTotal === victim.subtotal) {
-      throw new Error(
-        `The "${COMPOUND_TAG}" fee basis equals the final subtotal. There is no stale basis to corrupt.`,
-      );
-    }
-    return {
-      orderFacts: orderFacts.map((fact) =>
-        fact.orderTag === COMPOUND_TAG
-          ? { ...fact, feeSubtotal: fact.baseLineTotal }
-          : fact,
-      ),
-      passFacts,
-      unitFacts,
-    };
-  },
+  compounding: corruptTable(
+    "passFacts",
+    (fact) => fact.orderTag === COMPOUND_TAG && fact.passIndex === 2,
+    `The composition holds no second pass for "${COMPOUND_TAG}". There is no pass to corrupt.`,
+    (fact) => fact.currentSubtotal === fact.origSubtotal,
+    `The second "${COMPOUND_TAG}" pass reads no reduced subtotal. There is no compounding to corrupt.`,
+    "scopedSubtotal",
+    "currentSubtotal",
+  ),
+  "overshooting discount": corruptTable(
+    "passFacts",
+    (fact) => fact.orderTag === OVERSHOOT_TAG,
+    `The composition holds no pass for "${OVERSHOOT_TAG}". There is no discount to corrupt.`,
+    (fact) => fact.requested <= fact.currentSubtotal,
+    `The "${OVERSHOOT_TAG}" discount does not exceed its units. There is no overshoot to corrupt.`,
+    "removed",
+    "requested",
+  ),
+  "stale fee": corruptTable(
+    "orderFacts",
+    (fact) => fact.orderTag === COMPOUND_TAG,
+    `The composition holds no "${COMPOUND_TAG}" order. There is no fee basis to corrupt.`,
+    (fact) => fact.baseLineTotal === fact.subtotal,
+    `The "${COMPOUND_TAG}" fee basis equals the final subtotal. There is no stale basis to corrupt.`,
+    "feeSubtotal",
+    "baseLineTotal",
+  ),
 };
 
 /** One corrupted proof-data set. The checker must report a counterexample

@@ -7,14 +7,26 @@ import { bumpSettingsVersion, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectRedirect, expectStatus } from "#test-utils/assertions.ts";
+import {
+  expectHtmlResponse,
+  expectRedirect,
+  expectStatus,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 const footerTag = `<footer class="site-footer">`;
+
+const privateHome = async (...contains: string[]): Promise<string> =>
+  expectHtmlResponse(
+    await awaitTestRequest("/", { cookie: "visit=1" }),
+    200,
+    ...contains,
+  );
 
 /** Record every statement the client runs, passing each through to the real
  * client. Restore the client before reading the list back. */
@@ -51,7 +63,7 @@ describeWithEnv(
       expect(sqls.some((sql) => sql.includes("FROM images"))).toBe(true);
     });
 
-    it("a warm render re-serves the cold lookup until a settings write", async () => {
+    it("a home request with a cookie reuses footer images until a settings write", async () => {
       await enablePublicSite();
       const image = await makeImage("FooterMemo");
       const footerText = `Thanks for coming.![FooterMemo](img#${image.id})`;
@@ -61,7 +73,7 @@ describeWithEnv(
 
       let coldHtml = "";
       const coldSqls = await withRecordedSql(async () => {
-        coldHtml = await assertPublicHtml("/");
+        coldHtml = await privateHome();
       });
       expect(coldSqls.filter((sql) => sql.includes("FROM images")).length).toBe(
         1,
@@ -69,7 +81,7 @@ describeWithEnv(
 
       let warmHtml = "";
       const warmSqls = await withRecordedSql(async () => {
-        warmHtml = await assertPublicHtml("/");
+        warmHtml = await privateHome();
       });
       expect(warmSqls.some((sql) => sql.includes("FROM images"))).toBe(false);
       // The warm render serves the cold lookup's own table, so the footer is
@@ -81,7 +93,7 @@ describeWithEnv(
       await settings.update.siteFooter(footerText);
       let rewrittenHtml = "";
       const rewrittenSqls = await withRecordedSql(async () => {
-        rewrittenHtml = await assertPublicHtml("/");
+        rewrittenHtml = await privateHome();
       });
       expect(
         rewrittenSqls.filter((sql) => sql.includes("FROM images")).length,
@@ -100,7 +112,7 @@ describeWithEnv(
       );
 
       const coldSqls = await withRecordedSql(async () => {
-        await assertPublicHtml("/", `<img src="/image/${image.filename}"`);
+        await privateHome(`<img src="/image/${image.filename}"`);
       });
       expect(coldSqls.filter((sql) => sql.includes("FROM images")).length).toBe(
         1,
@@ -108,7 +120,7 @@ describeWithEnv(
 
       // The warm render re-serves the cold lookup, so it runs no images query.
       const warmSqls = await withRecordedSql(async () => {
-        await assertPublicHtml("/");
+        await privateHome();
       });
       expect(warmSqls.some((sql) => sql.includes("FROM images"))).toBe(false);
 
@@ -121,10 +133,15 @@ describeWithEnv(
       await executeWithoutCacheInvalidation(
         sql`DELETE FROM images WHERE id = ${image.id}`,
       );
+      // A public render must not reuse the private request's warm image.
+      await assertPublicHtml(
+        "/",
+        "<p>Thanks for coming.FooterOtherIsolate</p>",
+      );
       await bumpSettingsVersion();
 
       const afterSqls = await withRecordedSql(async () => {
-        const html = await assertPublicHtml("/");
+        const html = await privateHome();
         assert(!html.includes(`<img src="/image/${image.filename}"`));
         // The reference's name stays visible and no empty picture loads.
         assert(!html.includes('<img src=""'));

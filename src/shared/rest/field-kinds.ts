@@ -120,9 +120,8 @@ export type FormReadName =
  *  it leaves out. `nullValue` is the value a JSON `null` writes, from the
  *  value the field keeps. `newRow` is the first value of a new row.
  *  `transferSkip` is true when a stored value carries nothing a transfer must
- *  keep. `wholeNumber` gives the form box the whole-number rule. `capped`
- *  gives the field the input length cap. `docs` is the value form on the
- *  docs page. */
+ *  keep. `capped` gives the field the input length cap. `docs` is the value
+ *  form on the docs page. */
 type KindSpec = {
   readonly bodyRead: BodyReadName;
   readonly capped: boolean;
@@ -139,7 +138,6 @@ type KindSpec = {
     field: FieldSpec,
   ) => v.GenericSchema;
   readonly view: (field: FieldSpec, kind: KindSpec) => unknown;
-  readonly wholeNumber: boolean;
 };
 
 /** Names the type of the value a kind stores. The value itself is unused. */
@@ -207,7 +205,6 @@ const PLAIN_VALUE = {
   refusal: (key: string) => `${key} has an invalid value`,
   transferSkip: constant(false),
   view: optionalViews,
-  wholeNumber: false,
 } as const satisfies Omit<KindSpec, "docs" | "stored" | "value">;
 
 /** A text that a JSON `null` empties. */
@@ -289,7 +286,6 @@ export const FIELD_KINDS = {
     ...DECLARED_NUMBER,
     docs: (field) => ({ form: "whole_number", min: field.min ?? 0 }),
     value: (message, field) => integerAtLeast(field.min ?? 0, message),
-    wholeNumber: true,
   },
   date: {
     ...PLAIN_VALUE,

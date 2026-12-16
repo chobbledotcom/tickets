@@ -80,22 +80,35 @@ const seedPublicSite = async () => {
       })
     ).status,
   ).toBe(201);
+  await app.submit("/admin/site", {
+    homepageText: "# Welcome",
+    websiteTitle: "Lantern Hall",
+  });
+  await app.submit(
+    "/admin/site/order",
+    { orderEnabled: "true" },
+    "/admin/site/order/toggle",
+  );
   await app.submit(
     "/admin/site/reviews",
     { reviewsEnabled: "true" },
     "/admin/site/reviews/toggle",
   );
 
-  const livePaths = [
+  const htmlPaths = [
     "/",
     "/listings",
     "/contact",
     "/terms",
+    "/order",
     "/news",
     `/news/${newsSlug}`,
     "/page/about",
     "/reviews",
     "/category/shows",
+  ];
+  const livePaths = [
+    ...htmlPaths,
     "/feeds/news.rss",
     "/feeds/listings.rss",
     "/feeds/listings.ics",
@@ -105,19 +118,28 @@ const seedPublicSite = async () => {
     "/page/no-such-page",
     "/category/no-such-category",
   ];
-  return { app, livePaths, unknownPaths };
+  return { app, htmlPaths, livePaths, unknownPaths };
 };
 
 describeWithEnv("blackbox > public site gate", { db: true }, () => {
   it("serves every seeded public route while Site is on and redirects every route to /admin/login once Site is off", async () => {
-    const { app, livePaths, unknownPaths } = await seedPublicSite();
+    const { app, htmlPaths, livePaths, unknownPaths } = await seedPublicSite();
     const visitor = createApp(inProcess);
 
+    const htmlSet = new Set(htmlPaths);
     const onFailures = (
       await Promise.all(
         livePaths.map(async (path) => {
           const page = await visitor.get(path);
-          return page.status === 200 ? null : `${path} answered ${page.status}`;
+          if (page.status !== 200) return `${path} answered ${page.status}`;
+          if (!htmlSet.has(path)) return null;
+          if (page.html.includes("<h1>Lantern Hall</h1>")) {
+            return `${path} rendered site-name <h1>`;
+          }
+          if (!/<title>[^<]*Lantern Hall[^<]*<\/title>/.test(page.html)) {
+            return `${path} omitted websiteTitle from <title>`;
+          }
+          return null;
         }),
       )
     ).filter((line): line is string => line !== null);

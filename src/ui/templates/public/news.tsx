@@ -11,7 +11,7 @@ import { seoContentPage } from "./content-page.tsx";
 import {
   PublicImageGallery,
   type PublicNavProps,
-  publicPage,
+  publicIntroPage,
   renderListingImage,
 } from "./shared.tsx";
 
@@ -32,19 +32,18 @@ export const newsListPage = (
   posts: NewsPostCard[],
   nav: PublicNavProps,
   websiteTitle: string,
-): string => {
-  const newsTitle = t("nav.public.news");
-  const title = websiteTitle ? `${newsTitle} - ${websiteTitle}` : newsTitle;
-  return publicPage(
-    title,
+  introText: string,
+): string =>
+  publicIntroPage(
+    t("nav.public.news"),
     websiteTitle,
     nav,
+    introText,
   )(
     <div class={CARD_GRID_CLASS}>
       <Raw html={posts.map(newsCard).join("")} />
     </div>,
   );
-};
 
 /** Passes `showHeading: false` so the heading and date sit inside `.prose` as
  * part of the article instead of page chrome. */

@@ -16,6 +16,7 @@ const concatBytes = (...parts: Uint8Array[]): Bytes => {
   const size = parts.reduce((total, part) => total + part.byteLength, 0);
   const bytes = new Uint8Array(size);
   parts.reduce((offset, part) => {
+    // single-assignment-ignore: copies byte chunks into output typed array
     bytes.set(part, offset);
     return offset + part.byteLength;
   }, 0);
@@ -31,8 +32,9 @@ const randomIv = (): Bytes => crypto.getRandomValues(new Uint8Array(12));
 
 /** Run `body` ITERS times and return the elapsed milliseconds. */
 const timeLoop = async (body: () => Promise<void> | void): Promise<number> => {
+  const iterations = Array.from({ length: ITERS });
   const t0 = performance.now();
-  for (let i = 0; i < ITERS; i++) await body();
+  for (const _ of iterations) await body();
   return performance.now() - t0;
 };
 
@@ -58,23 +60,33 @@ const subtleDec = async (iv: Bytes, ct: Bytes) =>
 
 type Result = Record<string, unknown>;
 
-const run = async (): Promise<Result> => {
-  const out: Result = {};
-
-  // 1) Can we even load node:crypto on this runtime?
-  let nc: typeof import("node:crypto");
+const loadNodeCrypto = async (): Promise<
+  { nc: typeof import("node:crypto"); ok: true } | { ok: false; result: Result }
+> => {
   try {
-    nc = await import("node:crypto");
-    out.nodeCryptoLoaded = true;
-    out.createCipheriv = typeof nc.createCipheriv;
+    return { nc: await import("node:crypto"), ok: true };
   } catch (e) {
     return {
-      error: String(e),
-      nodeCryptoLoaded: false,
-      verdict:
-        "node:crypto NOT available on this edge runtime — stay on crypto.subtle",
+      ok: false,
+      result: {
+        error: String(e),
+        nodeCryptoLoaded: false,
+        verdict:
+          "node:crypto NOT available on this edge runtime — stay on crypto.subtle",
+      },
     };
   }
+};
+
+const run = async (): Promise<Result> => {
+  // 1) Can we even load node:crypto on this runtime?
+  const loaded = await loadNodeCrypto();
+  if (!loaded.ok) return loaded.result;
+  const { nc } = loaded;
+  const base: Result = {
+    createCipheriv: typeof nc.createCipheriv,
+    nodeCryptoLoaded: true,
+  };
 
   // node:crypto helpers — match WebCrypto layout (tag appended to ciphertext)
   const nodeEnc = (pt: Bytes) => {
@@ -98,13 +110,14 @@ const run = async (): Promise<Result> => {
   try {
     // 2) node round-trips itself
     const a = nodeEnc(pt);
-    out.nodeRoundTrip = dec.decode(nodeDec(a.iv, a.ct)) === SAMPLE;
+    const nodeRoundTrip = dec.decode(nodeDec(a.iv, a.ct)) === SAMPLE;
 
     // 3) Interop both directions — proves existing subtle data stays decryptable
     const s = await subtleEnc(pt);
-    out.nodeDecryptsSubtle = dec.decode(nodeDec(s.iv, s.ct)) === SAMPLE;
+    const nodeDecryptsSubtle = dec.decode(nodeDec(s.iv, s.ct)) === SAMPLE;
     const n = nodeEnc(pt);
-    out.subtleDecryptsNode = dec.decode(await subtleDec(n.iv, n.ct)) === SAMPLE;
+    const subtleDecryptsNode =
+      dec.decode(await subtleDec(n.iv, n.ct)) === SAMPLE;
 
     // 4) Micro-bench (small payload, the hot path)
     const subtleMs = await timeLoop(async () => {
@@ -116,23 +129,29 @@ const run = async (): Promise<Result> => {
       nodeDec(x.iv, x.ct);
     });
 
-    out.iterations = ITERS;
-    out.subtle_us_per_op = +((subtleMs * 1000) / ITERS).toFixed(2);
-    out.node_us_per_op = +((nodeMs * 1000) / ITERS).toFixed(2);
-    out.node_speedup = +(subtleMs / nodeMs).toFixed(2);
-
-    const interopOk =
-      out.nodeRoundTrip && out.nodeDecryptsSubtle && out.subtleDecryptsNode;
-    out.verdict = interopOk
-      ? `node:crypto works and is interoperable — ~${out.node_speedup}x faster on small payloads`
-      : "node:crypto loaded but interop FAILED — do not swap";
+    const nodeSpeedup = +(subtleMs / nodeMs).toFixed(2);
+    const interopOk = nodeRoundTrip && nodeDecryptsSubtle && subtleDecryptsNode;
+    return {
+      ...base,
+      iterations: ITERS,
+      node_speedup: nodeSpeedup,
+      node_us_per_op: +((nodeMs * 1000) / ITERS).toFixed(2),
+      nodeDecryptsSubtle,
+      nodeRoundTrip,
+      subtle_us_per_op: +((subtleMs * 1000) / ITERS).toFixed(2),
+      subtleDecryptsNode,
+      verdict: interopOk
+        ? `node:crypto works and is interoperable — ~${nodeSpeedup}x faster on small payloads`
+        : "node:crypto loaded but interop FAILED — do not swap",
+    };
   } catch (e) {
-    out.benchError = String(e);
-    out.verdict =
-      "node:crypto loaded but threw at runtime — stay on crypto.subtle";
+    return {
+      ...base,
+      benchError: String(e),
+      verdict:
+        "node:crypto loaded but threw at runtime — stay on crypto.subtle",
+    };
   }
-
-  return out;
 };
 
 BunnySDK.net.http.serve(async (): Promise<Response> => {

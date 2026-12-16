@@ -1,6 +1,7 @@
 import { LibsqlError } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { DatabaseBusyError } from "#db/busy-error.ts";
 import {
   classifyDatabaseError,
   DATABASE_RETRY,
@@ -72,6 +73,7 @@ describe("db > error kinds", () => {
   });
 
   it("isDatabaseError says which errors the database layer raised", () => {
+    expect(isDatabaseError(new DatabaseBusyError())).toBe(true);
     expect(isDatabaseError(new Error("SQLITE_BUSY: database is locked"))).toBe(
       true,
     );

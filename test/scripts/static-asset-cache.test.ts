@@ -302,7 +302,7 @@ describe("static asset cache", () => {
         ]);
         const left = [];
         for await (const entry of Deno.readDir(dir)) left.push(entry.name);
-        expect(left.filter((name) => name.endsWith(".pending"))).toEqual([]);
+        expect(left.filter((name) => name.endsWith(".tmp"))).toEqual([]);
       });
     });
 

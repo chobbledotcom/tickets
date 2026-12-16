@@ -1,3 +1,4 @@
+import { mapSequential, sumOf } from "#fp";
 import { walkFiles } from "./walk-files.ts";
 
 type LineCount = {
@@ -26,25 +27,18 @@ const extensionForPath = (path: string): string => {
 const countLines = (bytes: Uint8Array): number =>
   bytes.reduce((total, byte) => total + (byte === NEWLINE_BYTE ? 1 : 0), 0);
 
-const summarizeLineCounts = (files: FileLineCount[]): LineCountRow[] => {
-  const counts = new Map<string, LineCount>();
-
-  for (const file of files) {
-    const extension = extensionForPath(file.path);
-    const current = counts.get(extension) ?? { files: 0, lines: 0 };
-    current.files += 1;
-    current.lines += file.lines;
-    counts.set(extension, current);
-  }
-
-  return [...counts]
-    .map(([extension, count]) => ({ extension, ...count }))
-    .sort(
-      (left, right) =>
-        right.lines - left.lines ||
-        left.extension.localeCompare(right.extension),
-    );
-};
+const summarizeLineCounts = (files: FileLineCount[]): LineCountRow[] =>
+  Array.from(
+    Map.groupBy(files, (file) => extensionForPath(file.path)),
+    ([extension, group]): LineCountRow => ({
+      extension,
+      files: group.length,
+      lines: sumOf((file: FileLineCount) => file.lines)(group),
+    }),
+  ).toSorted(
+    (left, right) =>
+      right.lines - left.lines || left.extension.localeCompare(right.extension),
+  );
 
 const totalLineCount = (rows: LineCountRow[]): LineCountRow =>
   rows.reduce(
@@ -71,17 +65,18 @@ const formatLineCounts = (rows: LineCountRow[]): string =>
     formatRow(totalLineCount(rows)),
   ].join("\n");
 
+const collectRootLineCounts = (root: string): Promise<FileLineCount[]> =>
+  Array.fromAsync(walkFiles(root), async (path) => ({
+    lines: countLines(await Deno.readFile(path)),
+    path,
+  }));
+
 const collectLineCounts = async (
   roots: readonly string[],
-): Promise<LineCountRow[]> => {
-  const files: FileLineCount[] = [];
-  for (const root of roots) {
-    for await (const path of walkFiles(root)) {
-      files.push({ lines: countLines(await Deno.readFile(path)), path });
-    }
-  }
-  return summarizeLineCounts(files);
-};
+): Promise<LineCountRow[]> =>
+  summarizeLineCounts(
+    (await mapSequential(collectRootLineCounts)(roots)).flat(),
+  );
 
 export const printLineCounts = async (
   roots: readonly string[],

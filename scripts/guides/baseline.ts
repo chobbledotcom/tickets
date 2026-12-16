@@ -14,7 +14,7 @@ import {
 
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
 
-const BaselineSchema = v.strictObject({
+export const BaselineSchema = v.strictObject({
   anchors: v.pipe(
     v.record(
       StableIdSchema,

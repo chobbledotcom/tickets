@@ -1,6 +1,6 @@
 import { countRows, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
@@ -19,7 +19,6 @@ import {
   recordCheckoutBooking,
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
-import { observeInOrder } from "#scripts/verify-models/subscriptions/environment.ts";
 
 export type BundleState = "order" | "receipt" | "gone";
 
@@ -170,7 +169,7 @@ const observeReadableDelivery =
         ledgerAfter:
           (await countRows("transfers")) > 0 ? "recorded" : "unrecorded",
         ledgerBefore: spec.ledgerBefore,
-        refunds: probe.refunds > 0,
+        refunds: probe.get().refunds > 0,
         rowAfter: await observedRowState(session.id),
         rowBefore: spec.rowBefore,
       };
@@ -180,9 +179,8 @@ const observeReadableDelivery =
 export const observeReadableDeliveries = once(
   async (): Promise<readonly Delivery[]> => {
     const publicKey = await checkoutPublicKey();
-    return await observeInOrder(
+    return await mapSequential(observeReadableDelivery(publicKey))(
       READABLE_SPECS,
-      observeReadableDelivery(publicKey),
     );
   },
 );

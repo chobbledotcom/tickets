@@ -5,15 +5,13 @@
 import { dirname, fromFileUrl, join } from "@std/path";
 import { once } from "#fp";
 import { encodeBody } from "#routes/response.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { CSS, JS, SVG } from "#shared/content-types.ts";
 
 const currentDir = dirname(fromFileUrl(import.meta.url));
 const staticDir = join(currentDir, "..", "ui", "static");
 
-/** Cache for 1 year (immutable assets) */
-const CACHE_HEADERS = {
-  "cache-control": "public, max-age=31536000, immutable",
-};
+const CACHE_HEADERS = { "cache-control": PUBLIC_IMMUTABLE };
 
 /** Create a handler that serves a static file with the given content type */
 const staticHandler = (

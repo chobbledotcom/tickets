@@ -1,4 +1,6 @@
+import { associateWith } from "@std/collections/associate-with";
 import { mapKeys } from "@std/collections/map-keys";
+import { mapValues } from "@std/collections/map-values";
 import type * as v from "valibot";
 import { chunk, unique } from "#fp";
 
@@ -30,10 +32,39 @@ export type ModelDataSource = () => Promise<string>;
 export const integerFields = <const Names extends readonly string[]>(
   names: Names,
 ): Record<Names[number], "Int"> =>
-  Object.fromEntries(names.map((name) => [name, "Int"])) as Record<
-    Names[number],
-    "Int"
-  >;
+  associateWith(names, () => "Int") as Record<Names[number], "Int">;
+
+export type PrefixedFields<
+  Prefix extends string,
+  Fields extends Readonly<Record<string, unknown>>,
+> = {
+  readonly [Key in keyof Fields &
+    string as `${Prefix}${Capitalize<Key>}`]: Fields[Key];
+};
+
+/** Prefix each key of `fields` with `prefix`, capitalizing the first letter. */
+export const prefixFields = <
+  Prefix extends string,
+  const Fields extends Readonly<Record<string, unknown>>,
+>(
+  prefix: Prefix,
+  fields: Fields,
+): PrefixedFields<Prefix, Fields> =>
+  mapKeys(
+    fields,
+    (key) => `${prefix}${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+  ) as PrefixedFields<Prefix, Fields>;
+
+/** Concatenate each named fact list across groups into one record of lists. */
+export const concatFactTables = <
+  Tables extends Readonly<Record<string, readonly unknown[]>>,
+>(
+  keys: readonly (keyof Tables)[],
+  groups: readonly Tables[],
+): Tables =>
+  Object.fromEntries<readonly unknown[]>(
+    keys.map((key) => [key, groups.flatMap((group) => group[key])]),
+  ) as Tables;
 
 /** Expand state fields into paired `before*` and `after*` TLA schema fields. */
 export const beforeAfterFields = <
@@ -95,7 +126,7 @@ export const tlaSet = (values: readonly string[]): string =>
 
 const record = (value: TlaRecord, name: string): string =>
   `[${Object.entries(value)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .toSorted(([left], [right]) => left.localeCompare(right))
     .map(([field, value]) => `${field} |-> ${atom(value, `${name}.${field}`)}`)
     .join(", ")}]`;
 
@@ -280,18 +311,11 @@ const TLA_TYPE_OF: Record<string, "Int" | "Bool" | "Str"> = {
  *  checker set. */
 export const tlaSchemaOf = <T extends v.ObjectEntries>(
   schema: v.ObjectSchema<T, undefined>,
-): Record<string, "Int" | "Bool" | "Str"> => {
-  const entries = Object.entries(schema.entries) as [
-    string,
-    { type: string },
-  ][];
-  return Object.fromEntries(
-    entries.map(([name, field]) => {
-      const tlaType = TLA_TYPE_OF[field.type];
-      if (tlaType === undefined) {
-        throw new Error(`No checker type note for field type ${field.type}.`);
-      }
-      return [name, tlaType];
-    }),
-  );
-};
+): Record<string, "Int" | "Bool" | "Str"> =>
+  mapValues(schema.entries, (field) => {
+    const tlaType = TLA_TYPE_OF[field.type];
+    if (tlaType === undefined) {
+      throw new Error(`No checker type note for field type ${field.type}.`);
+    }
+    return tlaType;
+  });

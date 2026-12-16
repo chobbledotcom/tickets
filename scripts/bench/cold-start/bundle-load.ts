@@ -11,7 +11,7 @@
  */
 
 import { encodeBase64 } from "jsr:@std/encoding@^1.0.0/base64";
-import { emptyListsFor } from "#fp";
+import { groupToMap, mapSequential, range } from "#fp";
 import {
   buildEdgeBundle,
   buildServeAppBundle,
@@ -105,8 +105,8 @@ const measureOnce = async (
     "--allow-env",
     "scripts/bench/cold-start/measure-import.ts",
     bundle,
+    ...(mode === "request" ? ["request"] : []),
   ];
-  if (mode === "request") args.push("request");
   // Generous timeout so a never-resolving bundle fails instead of blocking.
   return spawnChildJson<ChildTimings>(
     args,
@@ -167,16 +167,17 @@ const measureVariants = async (
   for (const variant of variants) {
     await measureOnce(variant.bundle, variant.mode);
   }
-  const samples = emptyListsFor<string, ChildTimings>(
-    variants.map((variant) => variant.name),
+  const schedule = range(0, RUNS).flatMap((run) =>
+    balancedRotation(variants, run),
   );
-  for (let run = 0; run < RUNS; run++) {
-    for (const variant of balancedRotation(variants, run)) {
-      samplesFor(samples, variant.name).push(
-        await measureOnce(variant.bundle, variant.mode),
-      );
-    }
-  }
+  const measured = await mapSequential(async (variant: Variant) => ({
+    name: variant.name,
+    timing: await measureOnce(variant.bundle, variant.mode),
+  }))(schedule);
+  const samples = groupToMap(
+    (entry: { name: string; timing: ChildTimings }) => entry.name,
+    (entry) => entry.timing,
+  )(measured);
   return {
     reports: await Promise.all(
       variants.map((variant) =>

@@ -80,7 +80,7 @@ export const guideVideoInputsHash = async ({
     await sha256Hex(
       JSON.stringify({
         anchors: Object.keys(anchors)
-          .sort()
+          .toSorted()
           .map((captureId) => [captureId, anchors[captureId]]),
         pipeline: GUIDE_PIPELINE_VERSION,
         slug,

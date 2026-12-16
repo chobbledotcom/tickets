@@ -9,6 +9,7 @@
  */
 
 import * as v from "valibot";
+import { uniqueBy } from "#fp";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { RequiredTextSchema } from "#shared/validation/string.ts";
 import { StableIdSchema, type WithReadonlyValues } from "./schema-parts.ts";
@@ -105,16 +106,14 @@ export interface StoryboardEvidence {
 /** The evidence captures a storyboard uses, in the order it first uses one. */
 export const storyboardEvidence = (
   storyboard: GuideStoryboard,
-): StoryboardEvidence[] => {
-  const seen = new Set<string>();
-  const found: StoryboardEvidence[] = [];
-  for (const action of storyboard.actions) {
-    if (action.kind !== "evidence" || seen.has(action.captureId)) continue;
-    seen.add(action.captureId);
-    found.push({ captureId: action.captureId, caseId: action.caseId });
-  }
-  return found;
-};
+): StoryboardEvidence[] =>
+  uniqueBy((item: StoryboardEvidence) => item.captureId)(
+    storyboard.actions.flatMap((action) =>
+      action.kind === "evidence"
+        ? [{ captureId: action.captureId, caseId: action.caseId }]
+        : [],
+    ),
+  );
 
 export const parseGuideStoryboard = (input: unknown): GuideStoryboard => {
   const storyboard = v.parse(StoryboardSchema, input);

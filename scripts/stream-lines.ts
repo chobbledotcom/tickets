@@ -1,4 +1,10 @@
+import { stateCell } from "#scripts/fp.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
+
+type StreamState = {
+  readonly buffered: string;
+  readonly text: string;
+};
 
 /**
  * Read a byte stream to completion, decoding as UTF-8 and returning the full
@@ -11,21 +17,23 @@ export const readStream = async (
   onLine?: (line: string) => void,
 ): Promise<string> => {
   const decoder = new TextDecoder();
-  let buffered = "";
-  let text = "";
+  const state = stateCell<StreamState>({ buffered: "", text: "" });
 
   const flush = (chunk: string, final: boolean): void => {
-    text += chunk;
-    if (!onLine) return;
-    buffered += chunk;
-    if (final) {
-      if (buffered) onLine(buffered);
-      return;
-    }
-    const lines = buffered.split(/\r?\n/);
-    // `split` always yields at least one element, so `pop` is never undefined.
-    buffered = lines.pop()!;
-    for (const line of lines) onLine(line);
+    state.update((current) => {
+      const text = current.text + chunk;
+      if (!onLine) return { buffered: current.buffered, text };
+      const buffered = current.buffered + chunk;
+      if (final) {
+        if (buffered) onLine(buffered);
+        return { buffered: "", text };
+      }
+      const lines = buffered.split(/\r?\n/);
+      // `split` always yields at least one element, so the last entry exists.
+      const remaining = lines.at(-1)!;
+      for (const line of lines.slice(0, -1)) onLine(line);
+      return { buffered: remaining, text };
+    });
   };
 
   try {
@@ -36,5 +44,5 @@ export const readStream = async (
     flush(decoder.decode(), true);
   }
 
-  return text;
+  return state.get().text;
 };

@@ -7,9 +7,7 @@ import { encodeBody } from "#routes/response.ts";
 import { effectiveDomainFromSettings } from "#shared/config.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-/** A body with the short public cache: it follows settings an operator can
- *  flip, so no proxy holds it for long. /robots.txt and /sitemap.xml share
- *  it, so the two static documents cannot age differently. */
+/** A short cache for a public document that follows a site setting. */
 export const publicCacheResponse = (
   body: string,
   contentType: string,

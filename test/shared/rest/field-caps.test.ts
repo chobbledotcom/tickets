@@ -21,7 +21,9 @@ describe("the field caps", () => {
       fieldCapOrNull({ key: "text", kind: "text", max: 9 }),
       fieldCapOrNull({ key: "text", kind: "text" }),
       fieldCapOrNull({ key: "notes", kind: "privateText", markdown: true }),
-    ]).toEqual([MAX_INPUT_LENGTH, MAX_INPUT_LENGTH, 9, null, null]);
+      fieldCapOrNull({ key: "months", kind: "count", max: 24 }),
+      fieldCapOrNull({ key: "limit", kind: "optionalCount", max: 50 }),
+    ]).toEqual([MAX_INPUT_LENGTH, MAX_INPUT_LENGTH, 9, null, null, null, null]);
   });
 
   it("accept a name inside or at the input limit", () => {

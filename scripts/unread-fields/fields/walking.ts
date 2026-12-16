@@ -6,6 +6,7 @@
 
 import ts from "typescript";
 import { filter } from "#fp";
+import { childrenOf } from "#scripts/unread-fields/host.ts";
 import { onlyWraps } from "#scripts/unread-fields/writes.ts";
 import {
   holdsElements,
@@ -142,10 +143,5 @@ const worthWalking =
 /** The parts of a node the walk goes on through. */
 export const membersOf =
   (checker: ts.TypeChecker, root: string): ((node: ts.Node) => ts.Node[]) =>
-  (node: ts.Node): ts.Node[] => {
-    const parts: ts.Node[] = [];
-    ts.forEachChild(node, (child) => {
-      parts.push(child);
-    });
-    return filter(worthWalking(checker, root)(node))(parts);
-  };
+  (node: ts.Node): ts.Node[] =>
+    filter(worthWalking(checker, root)(node))(childrenOf(node));

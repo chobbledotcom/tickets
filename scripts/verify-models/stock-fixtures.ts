@@ -3,17 +3,18 @@ import {
   type StockLocationInput,
   stockLocationWrites,
 } from "#db/stock/locations.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import {
   corruptOneFact,
   type ModelDataSource,
+  type PrefixedFields,
+  prefixFields,
   type TlaFact,
   tlaModule,
   tlaRecords,
 } from "#scripts/verify-models/data.ts";
 import {
   installModelOwnerKey,
-  observeInOrder,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
@@ -93,42 +94,39 @@ export const sendInOrder = <Event extends string>(
   name: string,
   send: (event: Event) => Promise<Result<unknown, string>>,
 ) =>
-  observeInOrder(events, async (event) =>
+  mapSequential(async (event: Event) =>
     requireSuccess(
       await send(event),
       `The model cannot send ${event} to ${name}`,
     ),
-  );
+  )(events);
 
 /** The stored values of one row on each side of a command, as flat fields:
  *  `status` gives `beforeStatus` and `afterStatus`. */
-type Sides<State> = {
-  readonly [Key in keyof State & string as
-    | `after${Capitalize<Key>}`
-    | `before${Capitalize<Key>}`]: State[Key];
+type Sides<State extends Readonly<Record<string, unknown>>> = PrefixedFields<
+  "after",
+  State
+> &
+  PrefixedFields<"before", State>;
+
+type RevisionState = Readonly<Record<string, unknown>> & {
+  readonly revision: number;
 };
 
 /** What one command shows: the verdict, and the row on each side. */
-type Observed<State, Action> = {
+type Observed<State extends Readonly<Record<string, unknown>>, Action> = {
   readonly action: Action;
   readonly outcome: string;
   readonly requestRevision: number;
 } & Sides<State>;
 
-const sideOf = (side: "after" | "before", state: object) =>
-  Object.entries(state).map(([key, value]) => [
-    `${side}${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-    value,
-  ]);
-
-export const commandSides = <State extends object>(
+export const commandSides = <State extends Readonly<Record<string, unknown>>>(
   before: State,
   after: State,
-): Sides<State> =>
-  Object.fromEntries([
-    ...sideOf("after", after),
-    ...sideOf("before", before),
-  ]) as Sides<State>;
+): Sides<State> => ({
+  ...prefixFields("after", after),
+  ...prefixFields("before", before),
+});
 
 /** The read of the stored values of one row, and its delete. */
 type RowAccess<State> = {
@@ -141,7 +139,7 @@ type RowAccess<State> = {
  *  after the page read its revision. An unexpected error does not become a
  *  refusal fact. */
 const observeCommand = async <
-  State extends { readonly revision: number },
+  State extends RevisionState,
   Action extends string,
 >(
   spec: {
@@ -211,7 +209,7 @@ export const commandModel = <
     readonly stale: boolean;
     readonly status: string;
   },
-  State extends { readonly revision: number },
+  State extends RevisionState,
 >(
   module: string,
   fields: Fields,
@@ -245,7 +243,7 @@ export const commandModel = <
     );
   const proofFacts = once(
     (): Promise<Fact[]> =>
-      withStockDb(() => observeInOrder([...cases.entries()], observe)),
+      withStockDb(() => mapSequential(observe)([...cases.entries()])),
   );
   const commandData =
     (change?: (facts: readonly Fact[]) => readonly Fact[]): ModelDataSource =>

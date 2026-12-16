@@ -1,9 +1,10 @@
 // test-groups: run-alone - this suite verifies isolate-lived wake throttling.
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import {
   bufferRequestIfNeeded,
+  canWakeOnRevalidation,
   ensureCustomCssResponse,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
@@ -11,6 +12,7 @@ import {
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "#routes/app/rules.ts";
+import { resetAllCaches } from "#shared/cache-registry.ts";
 
 const request = (method: string, contentType?: string): Request =>
   new Request("https://example.com/path", {
@@ -19,6 +21,10 @@ const request = (method: string, contentType?: string): Request =>
   });
 
 describe("request rules", () => {
+  beforeEach(() => {
+    resetAllCaches();
+  });
+
   it("buffers an eligible request body", async () => {
     const original = new Request("https://example.com/path", {
       body: "payload",
@@ -59,7 +65,14 @@ describe("request rules", () => {
     await runOrganicMaintenanceWhenDue("POST", "/", 200, run("post"), 120_000);
     await runOrganicMaintenanceWhenDue("GET", "/", 199, run("early"), 120_000);
     await runOrganicMaintenanceWhenDue("GET", "/", 404, run("error"), 120_000);
-    expect(calls).toEqual(["get", "head"]);
+    await runOrganicMaintenanceWhenDue(
+      "GET",
+      "/terms",
+      304,
+      run("cached"),
+      120_000,
+    );
+    expect(calls).toEqual(["get", "head", "cached"]);
   });
 
   it("excludes checkout, payment, webhook, and setup paths", async () => {
@@ -74,6 +87,7 @@ describe("request rules", () => {
       "/sms/webhook",
       "/ticket/listing",
       "/setup",
+      "/",
     ]) {
       await runOrganicMaintenanceWhenDue(
         "GET",
@@ -85,7 +99,15 @@ describe("request rules", () => {
         120_000,
       );
     }
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(["/"]);
+  });
+
+  it("checks whether a revalidation path can wake organic maintenance", async () => {
+    expect(canWakeOnRevalidation("/sitemap.xml")).toBe(false);
+    expect(canWakeOnRevalidation("/order")).toBe(false);
+    expect(canWakeOnRevalidation("/listings")).toBe(true);
+    await runOrganicMaintenanceWhenDue("GET", "/listings", 200, () => {});
+    expect(canWakeOnRevalidation("/listings")).toBe(false);
   });
 
   it("throttles repeated organic wakes in one warm isolate", async () => {
@@ -93,10 +115,10 @@ describe("request rules", () => {
     const run = (time: number) => () => {
       calls.push(time);
     };
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(120_000), 120_000);
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(179_999), 179_999);
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(180_000), 180_000);
-    expect(calls).toEqual([120_000, 180_000]);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(240_000), 240_000);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(299_999), 299_999);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(300_000), 300_000);
+    expect(calls).toEqual([240_000, 300_000]);
   });
 
   it("recognizes only the setup path family", () => {

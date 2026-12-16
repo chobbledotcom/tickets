@@ -30,7 +30,7 @@ import * as v from "valibot";
 import { notCoveredBy, sameOrder, unique } from "#fp";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
-import { readJsonOrNull } from "#scripts/read-json.ts";
+import { readJsonOrNull, writeTextFileAtomic } from "#scripts/read-json.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import { staticAssetOutputFiles } from "./outfiles.ts";
 
@@ -194,7 +194,7 @@ export const writeStaticAssetManifest = async (
   build: CompletedStaticAssetBuild,
   path = STATIC_ASSET_MANIFEST_PATH,
 ): Promise<void> => {
-  const paths = unique([...build.inputs, ...build.outputs].sort());
+  const paths = unique([...build.inputs, ...build.outputs].toSorted());
   const tracked = await Promise.all(paths.map(trackFile));
   const files = tracked.filter((file): file is TrackedFile => file !== null);
   const missing = notCoveredBy(
@@ -208,12 +208,10 @@ export const writeStaticAssetManifest = async (
   }
   const byPath = new Map(files.map((file) => [file.path, file]));
   if (sourcesMovedUnderBuild(build, (path) => byPath.get(path) ?? null)) return;
-  const pending = `${path}.${crypto.randomUUID()}.pending`;
-  await Deno.writeTextFile(
-    pending,
+  await writeTextFileAtomic(
+    path,
     JSON.stringify({ files, outputs: build.outputs }),
   );
-  await Deno.rename(pending, path);
 };
 
 /** True when every file the last build read and wrote is still untouched, so

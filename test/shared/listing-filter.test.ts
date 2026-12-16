@@ -1,10 +1,10 @@
-import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import {
   filterListingsByType,
+  groupFilterOptions,
   groupIdFromRequest,
   intersectListingIds,
   isListingFilter,
@@ -14,8 +14,7 @@ import {
   listingFilterLabel,
   listingTypeFromRequest,
   readChosenId,
-  renderGroupFilter,
-  renderTypeFilter,
+  typeFilterOptions,
 } from "#shared/listing-filter.ts";
 import type { ListingType } from "#types";
 
@@ -145,77 +144,57 @@ describe("filterListingsByType", () => {
   });
 });
 
-describe("renderTypeFilter", () => {
+describe("typeFilterOptions", () => {
   const href = (f: ListingFilter): string => `/admin/listings?type=${f}`;
 
-  it("renders 'all' plus only the present categories, in canonical order", () => {
-    const html = renderTypeFilter("all", ["daily", "standard"], href);
-    expect(html).toBe(
-      '<div class="table-actions">Showing: ' +
-        "<strong><u>All</u></strong>" +
-        ' / <a href="/admin/listings?type=standard">Standard</a>' +
-        ' / <a href="/admin/listings?type=daily">Daily</a>' +
-        "</div>",
-    );
+  it("offers 'all' plus only the present categories, in canonical order", () => {
+    expect(
+      typeFilterOptions("all", ["daily", "standard"], href).map(
+        (option) => option.label,
+      ),
+    ).toEqual(["All", "Standard", "Daily"]);
   });
 
-  it("bolds the active option and links the rest via hrefFor", () => {
-    const html = renderTypeFilter("daily", ["standard", "daily"], href);
-    expect(html).toBe(
-      '<div class="table-actions">Showing: ' +
-        '<a href="/admin/listings?type=all">All</a>' +
-        ' / <a href="/admin/listings?type=standard">Standard</a>' +
-        " / <strong><u>Daily</u></strong>" +
-        "</div>",
-    );
+  it("marks the active option and leaves the rest as links", () => {
+    const options = typeFilterOptions("daily", ["standard", "daily"], href);
+    expect(options.map((option) => option.active)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(options.map((option) => option.href)).toEqual([
+      "/admin/listings?type=all",
+      "/admin/listings?type=standard",
+      "/admin/listings?type=daily",
+    ]);
   });
 
   it("omits categories that are not present", () => {
-    const html = renderTypeFilter("all", ["standard"], href);
-    expect(html).toBe(
-      '<div class="table-actions">Showing: ' +
-        "<strong><u>All</u></strong>" +
-        ' / <a href="/admin/listings?type=standard">Standard</a>' +
-        "</div>",
-    );
-    assert(!html.includes("?type=daily"));
-    assert(!html.includes("No check-in"));
+    const options = typeFilterOptions("all", ["standard"], href);
+    expect(options.map((option) => option.label)).toEqual(["All", "Standard"]);
   });
 
   it("does not duplicate 'All' when 'all' is itself passed in categories", () => {
-    const html = renderTypeFilter("standard", ["all", "standard"], href);
-    expect(html).toBe(
-      '<div class="table-actions">Showing: ' +
-        '<a href="/admin/listings?type=all">All</a>' +
-        " / <strong><u>Standard</u></strong>" +
-        "</div>",
-    );
+    const options = typeFilterOptions("standard", ["all", "standard"], href);
     // The leading "all" option must appear exactly once, never echoed by the
     // categories list — this is what the `f !== "all"` guard protects.
-    expect(html.match(/type=all/g)).toHaveLength(1);
+    expect(
+      options.filter((option) => option.href === "/admin/listings?type=all"),
+    ).toHaveLength(1);
   });
 
   it("offers only 'All' when no categories are present", () => {
-    const html = renderTypeFilter("all", [], href);
-    expect(html).toBe(
-      '<div class="table-actions">Showing: <strong><u>All</u></strong></div>',
-    );
+    expect(
+      typeFilterOptions("all", [], href).map((option) => option.label),
+    ).toEqual(["All"]);
   });
 
-  it("renders all four options with 'purchase-only' labelled 'No check-in'", () => {
-    const html = renderTypeFilter(
-      "purchase-only",
-      ["standard", "daily", "purchase-only"],
-      href,
-    );
-    expect(html).toBe(
-      '<div class="table-actions">Showing: ' +
-        '<a href="/admin/listings?type=all">All</a>' +
-        ' / <a href="/admin/listings?type=standard">Standard</a>' +
-        ' / <a href="/admin/listings?type=daily">Daily</a>' +
-        " / <strong><u>No check-in</u></strong>" +
-        "</div>",
-    );
+  it("labels 'purchase-only' from the catalog", () => {
+    expect(
+      typeFilterOptions("purchase-only", ["purchase-only"], href).map(
+        (option) => option.label,
+      ),
+    ).toContain("No check-in");
   });
 });
 
@@ -292,43 +271,21 @@ describe("intersectListingIds", () => {
   });
 });
 
-describe("renderGroupFilter", () => {
+describe("groupFilterOptions", () => {
   const href = (groupId: number | null): string =>
     groupId === null ? "/admin/listings" : `/admin/listings?group=${groupId}`;
 
-  it("renders All groups plus one entry per stored group, by name", () => {
-    const html = renderGroupFilter(null, GROUPS, href);
-    expect(html).toBe(
-      '<div class="table-actions">Group: ' +
-        "<strong><u>All groups</u></strong>" +
-        ' / <a href="/admin/listings?group=1">Autumn fair</a>' +
-        ' / <a href="/admin/listings?group=2">Weekend</a>' +
-        "</div>",
-    );
+  it("offers All groups plus one entry per stored group, by name", () => {
+    expect(groupFilterOptions(null, GROUPS, href)).toEqual([
+      { active: true, href: "/admin/listings", label: "All groups" },
+      { active: false, href: "/admin/listings?group=1", label: "Autumn fair" },
+      { active: false, href: "/admin/listings?group=2", label: "Weekend" },
+    ]);
   });
 
-  it("bolds the active group and links the rest", () => {
-    const html = renderGroupFilter(2, GROUPS, href);
-    expect(html).toBe(
-      '<div class="table-actions">Group: ' +
-        '<a href="/admin/listings">All groups</a>' +
-        ' / <a href="/admin/listings?group=1">Autumn fair</a>' +
-        " / <strong><u>Weekend</u></strong>" +
-        "</div>",
-    );
-  });
-
-  it("escapes a group name that carries HTML", () => {
-    const html = renderGroupFilter(
-      null,
-      [{ id: 4, name: "<img src=x onerror=alert(1)>" }],
-      href,
-    );
-    assertStringIncludes(html, "&lt;img src=x onerror=alert(1)&gt;");
-    assert(!html.includes("<img"));
-  });
-
-  it("renders nothing when the site stores no groups", () => {
-    expect(renderGroupFilter(null, [], href)).toBe("");
+  it("marks the active group and leaves the rest as links", () => {
+    expect(
+      groupFilterOptions(2, GROUPS, href).map((option) => option.active),
+    ).toEqual([false, false, true]);
   });
 });

@@ -152,7 +152,7 @@ export const LoginFooter = (): JSX.Element => (
 export const MarkdownProse = ({
   markdown,
 }: {
-  markdown: string;
+  markdown?: string | null | undefined;
 }): JSX.Element | null =>
   markdown ? (
     <div class="prose">
@@ -278,31 +278,47 @@ const seoPageHead = (
   };
 };
 
-/** The `<Layout>` shell every public page shares: the `public-page` content
- *  class, the head extras, the page title, and a `beforeContent` slot for the
- *  nav (and any homepage heading). Both public-page helpers render through it so
- *  the Layout prop block lives in one place. */
-const PublicLayout = ({
-  title,
-  headExtra,
-  beforeContent,
-  children,
-}: {
-  title: string;
-  headExtra: string;
-  beforeContent: Child;
-  children: Child;
-}): JSX.Element => (
-  <Layout
-    beforeContent={beforeContent}
-    contentClassName="public-page"
-    family="public"
-    headExtra={headExtra}
-    title={title}
-  >
-    {children}
-  </Layout>
-);
+/** Shared public-page shell. Set `showLoginFooter` only on the true homepage so
+ *  visitors find the admin login link there. Every other public page omits it. */
+export const publicPage =
+  (
+    title: string,
+    nav: PublicNavProps,
+    showLoginFooter = false,
+    headExtra: string = feedDiscoveryTags(nav.hasNews),
+  ) =>
+  (body: Child): string =>
+    String(
+      <Layout
+        beforeContent={<PublicNav {...nav} />}
+        contentClassName="public-page"
+        family="public"
+        headExtra={headExtra}
+        title={title}
+      >
+        {body}
+        {showLoginFooter && <LoginFooter />}
+      </Layout>,
+    );
+
+/** Public page titled with the site name and led by optional Markdown intro. */
+export const publicIntroPage =
+  (
+    baseTitle: string,
+    websiteTitle: string,
+    nav: PublicNavProps,
+    introText?: string | null,
+  ) =>
+  (body: Child): string =>
+    publicPage(
+      titleWithSiteName(baseTitle, websiteTitle),
+      nav,
+    )(
+      <>
+        <MarkdownProse markdown={introText} />
+        {body}
+      </>,
+    );
 
 /** Curried shell for an operator-authored SEO page (site page or news post).
  * Renders the SEO head, public nav, and (unless `showHeading` is false) the
@@ -317,15 +333,16 @@ export const publicSeoPage =
   ) =>
   (body: Child): string => {
     const { title, headExtra } = seoPageHead(page, websiteTitle, nav.hasNews);
-    return String(
-      <PublicLayout
-        beforeContent={<PublicNav {...nav} />}
-        headExtra={headExtra}
-        title={title}
-      >
+    return publicPage(
+      title,
+      nav,
+      false,
+      headExtra,
+    )(
+      <>
         {showHeading && <h1>{page.name}</h1>}
         {body}
-      </PublicLayout>,
+      </>,
     );
   };
 
@@ -354,34 +371,6 @@ export const PackagesSection = ({
       {children}
     </>
   ) : null;
-
-/** Shared public-page shell. Set `showLoginFooter` only on the true homepage so
- *  visitors find the admin login link there. Every other public page omits it. */
-export const publicPage =
-  (
-    title: string,
-    websiteTitle: string,
-    nav: PublicNavProps,
-    showLoginFooter = false,
-    headExtra: string = feedDiscoveryTags(nav.hasNews),
-    showWebsiteTitle = true,
-  ) =>
-  (body: Child): string =>
-    String(
-      <PublicLayout
-        beforeContent={
-          <>
-            {showWebsiteTitle && websiteTitle && <h1>{websiteTitle}</h1>}
-            <PublicNav {...nav} />
-          </>
-        }
-        headExtra={headExtra}
-        title={title}
-      >
-        {body}
-        {showLoginFooter && <LoginFooter />}
-      </PublicLayout>,
-    );
 
 export const renderListingImage = (
   listing: Pick<ItemImageColumns, "imageUrl" | "imageThumbUrl"> & {

@@ -155,18 +155,17 @@ const workerFences = (): WorkerFenceFact[] =>
  *  cutoff that makes `isClaimStale` say so. An absent row is one owner whose
  *  claim is missing. */
 const takeFacts = (): TakeFact[] => {
-  const owners = new Map<string, RefundClaim | undefined>([
+  const owners: readonly (readonly [string, RefundClaim | undefined])[] = [
     ["none", undefined],
     ...RUNS.map((run) => [run.id, claimFor(run)] as const),
-  ]);
-  const facts: TakeFact[] = [];
-  for (const taker of RUNS) {
-    for (const stale of [false, true]) {
-      for (const [owner, existing] of owners) {
+  ];
+  return RUNS.flatMap((taker) =>
+    [false, true].flatMap((stale) =>
+      owners.map(([owner, existing]) => {
         const staleBefore = stale
           ? FAR_FUTURE
           : (existing?.writtenAt ?? FAR_FUTURE);
-        facts.push({
+        return {
           admitted: holdsTheRow(decideClaim(existing, REQUEST, staleBefore)),
           existingClaimStale: stale,
           existingOwner: owner,
@@ -174,38 +173,32 @@ const takeFacts = (): TakeFact[] => {
           newPhase: "checking",
           newWrittenAt: taker.writtenAt,
           worker: taker.id,
-        });
-      }
-    }
-  }
-  return facts;
+        };
+      }),
+    ),
+  );
 };
 
 /** Every settle attempt on a stored claim, from the real row transition. Each
  *  fence changes at most one comparison fact, so the model can prove each
  *  component of the hold fence on its own. */
-const settleFacts = (): SettleFact[] => {
-  const facts: SettleFact[] = [];
-  for (const owner of RUNS) {
+const settleFacts = (): SettleFact[] =>
+  RUNS.flatMap((owner) => {
     const stored = claimFor(owner);
-    for (const run of RUNS) {
-      for (const fence of fencesFor(run)) {
-        facts.push({
-          accepted: settleAccepts(stored, fence),
-          fenceCommandId: fence.commandId,
-          fencePhase: fence.phase,
-          fenceWorker: fence.worker,
-          fenceWrittenAt: fence.writtenAt,
-          storedCommandId: stored.commandId,
-          storedOwner: owner.id,
-          storedPhase: stored.phase,
-          storedWrittenAt: stored.writtenAt,
-        });
-      }
-    }
-  }
-  return facts;
-};
+    return RUNS.flatMap((run) =>
+      fencesFor(run).map((fence) => ({
+        accepted: settleAccepts(stored, fence),
+        fenceCommandId: fence.commandId,
+        fencePhase: fence.phase,
+        fenceWorker: fence.worker,
+        fenceWrittenAt: fence.writtenAt,
+        storedCommandId: stored.commandId,
+        storedOwner: owner.id,
+        storedPhase: stored.phase,
+        storedWrittenAt: stored.writtenAt,
+      })),
+    );
+  });
 
 const workerDataFor = (settles: readonly SettleFact[]): string =>
   tlaModule("TwoWorkersData", [

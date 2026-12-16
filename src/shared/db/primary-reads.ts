@@ -1,3 +1,4 @@
+import { publicPageCache } from "#db/public-page-reads.ts";
 import { nowMs } from "#shared/now.ts";
 import { createBooleanScope } from "#shared/request-scoped.ts";
 
@@ -10,7 +11,8 @@ const primaryReads = createBooleanScope();
 export const runWithPrimaryReads = primaryReads.runUnder;
 
 /** Whether reads in the current async scope must use the primary. */
-export const mustReadFromPrimary = (): boolean => primaryReads.read();
+export const mustReadFromPrimary = (): boolean =>
+  publicPageCache() !== undefined || primaryReads.read();
 
 /** A cache refill that uses the primary for a short time after invalidation. */
 export interface PrimaryCacheRefill {

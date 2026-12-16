@@ -27,7 +27,6 @@ const factsOf = ([kind, entry]: [FieldKind, Entry]) => [
     nullValue: entry.nullValue("kept"),
     refusal: entry.refusal("box_name"),
     skips: [entry.transferSkip({}), entry.transferSkip({ 1: 500 })],
-    wholeNumber: entry.wholeNumber,
   },
 ];
 
@@ -47,7 +46,6 @@ const plain = (docs: object, facts: object = {}) => ({
   nullValue: "kept",
   refusal: INVALID,
   skips: [false, false],
-  wholeNumber: false,
   ...facts,
 });
 
@@ -75,7 +73,6 @@ describe("FIELD_KINDS", () => {
             { form: "whole_number", min: 1 },
           ],
           formRead: "wholeNumber",
-          wholeNumber: true,
         },
       ),
       date: plain(

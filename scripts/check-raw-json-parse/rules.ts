@@ -21,10 +21,10 @@ const collectRawJsonStarts = (file: string, content: string): number[] =>
     ? []
     : [
         ...new Set<number>(
-          [...nodesOf(parseProgram(file, content))]
+          nodesOf(parseProgram(file, content))
             .filter((node) => node.type === "TryStatement")
             .flatMap((tryNode) =>
-              [...nodesOf(tryNode.block, isNestedFunction)]
+              nodesOf(tryNode.block, isNestedFunction)
                 .filter(isJsonParseCall)
                 .map((call) => call.start as number),
             ),

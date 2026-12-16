@@ -1,5 +1,7 @@
 import { assert } from "@std/assert";
 import { Lexer, type Token, type Tokens } from "marked";
+import { iterateUntil } from "#fp";
+import { mapWithState } from "#scripts/fp.ts";
 
 export interface ProseBlock {
   columns: number[];
@@ -76,23 +78,35 @@ const policyOf = (token: Token): Policy =>
 
 // Marked removes container prefixes, so a container's text is its lines
 // without the markers: locate each line of `text` in `source`, in order.
-const locateParts = (source: ProseBlock) => {
-  let cursor = 0;
-  return (text: string): ProseBlock => {
-    const lines: number[] = [];
-    const columns: number[] = [];
-    for (const part of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
+const locateParts = (
+  source: ProseBlock,
+  text: string,
+  start: number,
+): readonly [number, ProseBlock] => {
+  const spans = mapWithState(
+    text.match(/[^\n]*\n|[^\n]+$/g) ?? [],
+    start,
+    (cursor, part) => {
       const index = source.text.indexOf(part, cursor);
       assert(
         index >= 0,
         `Cannot locate Markdown source: ${JSON.stringify(part)}`,
       );
-      lines.push(...source.lines.slice(index, index + part.length));
-      columns.push(...source.columns.slice(index, index + part.length));
-      cursor = index + part.length;
-    }
-    return { columns, lines, text };
-  };
+      const end = index + part.length;
+      return [end, { end, index }] as const;
+    },
+  );
+  const nextCursor = spans.at(-1)?.end ?? start;
+  return [
+    nextCursor,
+    {
+      columns: spans.flatMap(({ index, end }) =>
+        source.columns.slice(index, end),
+      ),
+      lines: spans.flatMap(({ index, end }) => source.lines.slice(index, end)),
+      text,
+    },
+  ];
 };
 
 /** Every token the policies walk into carries its children and its own
@@ -107,11 +121,14 @@ const textOf = (token: MarkdownToken): string => {
   return token.text;
 };
 
-const replacement = (source: ProseBlock, text: string): ProseBlock => ({
-  columns: Array.from({ length: text.length }, () => source.columns[0]!),
-  lines: Array.from({ length: text.length }, () => source.lines[0]!),
+const span = (text: string, line: number, column: number): ProseBlock => ({
+  columns: Array.from({ length: text.length }, () => column),
+  lines: Array.from({ length: text.length }, () => line),
   text,
 });
+
+const replacement = (source: ProseBlock, text: string): ProseBlock =>
+  span(text, source.lines[0]!, source.columns[0]!);
 
 const joinText = (parts: ProseBlock[]): ProseBlock => ({
   columns: parts.flatMap((part) => part.columns),
@@ -122,56 +139,59 @@ const joinText = (parts: ProseBlock[]): ProseBlock => ({
 /** Escape literal marker characters so prose cannot copy an exempt span's identity. */
 const escapedText = (source: ProseBlock): ProseBlock =>
   joinText(
-    source.text.split("").map((text, index) =>
-      replacement(
-        {
-          columns: [source.columns[index]!],
-          lines: [source.lines[index]!],
-          text,
-        },
-        /[%\\]/.test(text) ? `\\${text}` : text,
+    source.text
+      .split("")
+      .map((ch, index) =>
+        span(
+          /[%\\]/.test(ch) ? `\\${ch}` : ch,
+          source.lines[index]!,
+          source.columns[index]!,
+        ),
       ),
-    ),
   );
+
+type TokenReader<T> = ((token: MarkdownToken, raw: ProseBlock) => T) | null;
 
 const readTokens = <T>(
   tokens: Token[],
   source: ProseBlock,
-  read: (token: MarkdownToken, locate: (text: string) => ProseBlock) => T,
-): T[] => {
-  const locate = locateParts(source);
-  return tokens.map((token) => read(token as MarkdownToken, locate));
-};
+  readers: Record<Policy, TokenReader<T>>,
+  empty: T,
+): T[] =>
+  mapWithState(tokens, 0, (cursor, rawToken) => {
+    const token = rawToken as MarkdownToken;
+    const reader = readers[policyOf(token)];
+    if (reader === null) return [cursor, empty];
+    const [nextCursor, located] = locateParts(source, token.raw, cursor);
+    return [nextCursor, reader(token, located)];
+  });
 
-/** A token's own raw, located by the shared cursor: readers that use the raw
- * call this, and readers that skip the token (a checkbox, a code block)
- * leave the cursor for the next one. */
+/** Read a token's children against its own located text. */
 const readChildren = <T>(
   read: (tokens: Token[], source: ProseBlock) => T,
   token: MarkdownToken,
-  locate: (text: string) => ProseBlock,
-): T => read(childrenOf(token), locateParts(locate(token.raw))(textOf(token)));
+  raw: ProseBlock,
+): T => read(childrenOf(token), locateParts(raw, textOf(token), 0)[1]);
 
 /** The ways one inline Markdown token turns into prose parts. */
-const INLINE_READERS: Record<
-  "inline" | "text" | "span",
-  (token: MarkdownToken, locate: (text: string) => ProseBlock) => ProseBlock
-> = {
-  inline: (token, locate) =>
+const INLINE_READERS: Record<Policy, TokenReader<ProseBlock>> = {
+  container: null,
+  inline: (token, raw) =>
     token.type === "link" && !token.raw.startsWith("[")
-      ? replacement(locate(token.raw), "%")
-      : readChildren(inlineText, token, locate),
-  span: (_token, locate) => replacement(locate(_token.raw), "%"),
-  text: (token, locate) => {
+      ? replacement(raw, "%")
+      : readChildren(inlineText, token, raw),
+  list: null,
+  omit: null,
+  prose: null,
+  span: (_token, raw) => replacement(raw, "%"),
+  text: (token, raw) => {
     if (token.type === "escape" && textOf(token) === '"') {
       // An escaped double quote opens and closes no quoted span, so it
       // reads as the machine placeholder.
-      return replacement(locate(token.raw), "%");
+      return replacement(raw, "%");
     }
     return escapedText(
-      token.type === "escape"
-        ? locateParts(locate(token.raw))(textOf(token))
-        : locate(token.raw),
+      token.type === "escape" ? locateParts(raw, textOf(token), 0)[1] : raw,
     );
   },
 };
@@ -179,41 +199,36 @@ const INLINE_READERS: Record<
 /** The prose of one run of inline Markdown. */
 const inlineText = (tokens: Token[], source: ProseBlock): ProseBlock =>
   joinText(
-    readTokens(tokens, source, (token, locate) =>
-      INLINE_READERS[policyOf(token) as "inline" | "text" | "span"](
-        token,
-        locate,
-      ),
-    ),
+    readTokens(tokens, source, INLINE_READERS, {
+      columns: [],
+      lines: [],
+      text: "",
+    }),
   );
 
 /** One shared reader for paragraph prose and a list item's text: the same
  * inline children, read and normalised. */
-const readAsProse = (
-  token: MarkdownToken,
-  locate: (text: string) => ProseBlock,
-): ProseBlock[] => [normalizeInBlock(readChildren(inlineText, token, locate))];
+const readAsProse = (token: MarkdownToken, raw: ProseBlock): ProseBlock[] => [
+  normalizeInBlock(readChildren(inlineText, token, raw)),
+];
 
-/** The ways one block Markdown token turns into prose blocks. */
-const BLOCK_READERS: Record<
-  "list" | "container" | "prose" | "text" | "span" | "omit",
-  (token: MarkdownToken, locate: (text: string) => ProseBlock) => ProseBlock[]
-> = {
-  container: (token, locate) => readChildren(blocksFrom, token, locate),
-  list: (token, locate) => {
+/** The ways one block Markdown token turns into prose blocks. Null skips the
+ * token without advancing the cursor (e.g. a checkbox or code block). */
+const BLOCK_READERS: Record<Policy, TokenReader<ProseBlock[]>> = {
+  container: (token, raw) => readChildren(blocksFrom, token, raw),
+  inline: null,
+  list: (token, raw) => {
     assert(token.type === "list", "Not a list token");
-    return blocksFrom(token.items, locate(token.raw));
+    return blocksFrom(token.items, raw);
   },
-  omit: () => [],
+  omit: null,
   prose: readAsProse,
-  span: () => [],
+  span: null,
   text: readAsProse,
 };
 
 const blocksFrom = (tokens: Token[], source: ProseBlock): ProseBlock[] =>
-  readTokens(tokens, source, (token, locate) =>
-    BLOCK_READERS[policyOf(token) as keyof typeof BLOCK_READERS](token, locate),
-  ).flat();
+  readTokens(tokens, source, BLOCK_READERS, []).flat();
 
 /** Whether a still-open error constructor call holds the end of `before`:
  * the last `new XError(` in it with every parenthesis it opened still
@@ -222,18 +237,17 @@ const insideErrorCall = (before: string): boolean => {
   const calls = [...before.matchAll(/\bnew\s+[A-Za-z]*Error\s*\(/gi)];
   if (calls.length === 0) return false;
   const call = calls[calls.length - 1]!;
-  let depth = 0;
-  for (
-    let index = call.index + call[0].length;
-    index < before.length;
-    index += 1
-  ) {
-    const character = before[index];
-    if (character === "(") depth += 1;
-    if (character === ")") depth -= 1;
-    if (depth < 0) return false;
-  }
-  return true;
+  return iterateUntil(
+    { depth: 0, index: call.index + call[0].length },
+    ({ depth, index }) => {
+      if (index >= before.length) return { done: true, value: true };
+      const character = before[index];
+      const nextDepth =
+        depth + (character === "(" ? 1 : character === ")" ? -1 : 0);
+      if (nextDepth < 0) return { done: true, value: false };
+      return { done: false, next: { depth: nextDepth, index: index + 1 } };
+    },
+  );
 };
 
 /** The one linking token that may sit between the noun and the quotation:
@@ -253,63 +267,69 @@ const errorOrCodeQuote = (before: string): boolean =>
   /:\s*$/.test(before) ||
   NOUN_THROUGH_EG.test(before);
 
-/** One prose part at its own source position: a whitespace run becomes one
- * space, any other text stays whole, and `as` overrides the text whole. */
+/** One prose part at its own source positions: a whitespace run becomes one
+ * space at its opening position, `as` overrides the span at its opening
+ * position, and any other text keeps each character's own position. */
 const partOf = (
   source: ProseBlock,
   text: string,
   at: number,
   as?: string,
-): ProseBlock =>
-  replacement(
-    { columns: [source.columns[at]!], lines: [source.lines[at]!], text },
-    as ?? (/\s/.test(text) ? " " : text),
-  );
+): ProseBlock => {
+  if (as !== undefined || /\s/.test(text)) {
+    return span(as ?? " ", source.lines[at]!, source.columns[at]!);
+  }
+  const end = at + text.length;
+  return {
+    columns: source.columns.slice(at, end),
+    lines: source.lines.slice(at, end),
+    text,
+  };
+};
+
+/** Whether a token is a complete double-quoted span rather than a lone quote. */
+const isQuotedSpan = (text: string): boolean =>
+  text.startsWith('"') && text.length > 1;
 
 /** The parts one quoted span adds. A machine-owned span becomes one
- * placeholder at the opening quote — and when the noun links it through
- * "e.g.", the linking token is blanked too, or the wordy rule would judge
- * the token that made the span exempt. A prose span keeps its words, each
+ * placeholder at the opening quote. A prose span keeps its words, each
  * whitespace run as one space, each part at its own source position. */
 const quotedPartsOf = (
   source: ProseBlock,
   text: string,
   at: number,
-  parts: ProseBlock[],
-  eGPart: number,
-): ProseBlock[] => {
-  if (!errorOrCodeQuote(source.text.slice(0, at))) {
-    return [...text.matchAll(/\s+|[^\s]/g)].map((inner) =>
-      partOf(source, inner[0], at + inner.index!),
-    );
-  }
-  if (eGPart >= 0 && NOUN_THROUGH_EG.test(source.text.slice(0, at))) {
-    parts[eGPart] = replacement(parts[eGPart]!, "%");
-  }
-  return [partOf(source, text, at, "%")];
-};
+): ProseBlock[] =>
+  errorOrCodeQuote(source.text.slice(0, at))
+    ? [partOf(source, text, at, "%")]
+    : [...text.matchAll(/\s+|[^\s]+/g)].map((inner) =>
+        partOf(source, inner[0], at + inner.index!),
+      );
 
 /** Collapse whitespace, so the block's identity is stable under rewrapping
  * and exempt-span length changes. */
 const normalizeInBlock = (source: ProseBlock): ProseBlock => {
-  const parts: ProseBlock[] = [];
-  // The parts index of the last "e.g." token: the linking exemption swaps
-  // it for the placeholder. No quote can reuse an older token's index,
-  // because the exemption's tail test only holds while whitespace
-  // separates the token from the quote.
-  let eGPart = -1;
-  for (const match of source.text.matchAll(
-    /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|[^\s]/g,
-  )) {
+  const matches = [
+    ...source.text.matchAll(
+      /"(?:[^"\\]|\\[\s\S])*"|\s+|\b[eE]\.[gG]\.|(?:(?!\b[eE]\.[gG]\.)[^"\s])+|"/g,
+    ),
+  ];
+  // When the noun links an exempt quote through "e.g.", blank the linking
+  // token too, or the wordy rule judges the token that made the span exempt.
+  const blankedEgStarts = new Set(
+    matches.flatMap((match) => {
+      if (!isQuotedSpan(match[0])) return [];
+      const before = source.text.slice(0, match.index);
+      return NOUN_THROUGH_EG.test(before) ? [before.trimEnd().length - 4] : [];
+    }),
+  );
+  const parts = matches.flatMap((match) => {
     const text = match[0];
     const at = match.index;
-    if (text.startsWith('"') && text.length > 1) {
-      parts.push(...quotedPartsOf(source, text, at, parts, eGPart));
-      continue;
-    }
-    if (/^[eE]\.[gG]\.$/.test(text)) eGPart = parts.length;
-    parts.push(partOf(source, text, at));
-  }
+    if (isQuotedSpan(text)) return quotedPartsOf(source, text, at);
+    return [
+      partOf(source, text, at, blankedEgStarts.has(at) ? "%" : undefined),
+    ];
+  });
   const joined = joinText(parts);
   const start = joined.text.length - joined.text.trimStart().length;
   const end = joined.text.trimEnd().length;
@@ -320,26 +340,26 @@ const normalizeInBlock = (source: ProseBlock): ProseBlock => {
   };
 };
 
+const expandLine = (row: string, line: number): ProseBlock[] =>
+  mapWithState(
+    [...row.split("").entries()],
+    0,
+    (visualColumn, [index, character]) => {
+      const expanded =
+        character === "\t" ? " ".repeat(4 - (visualColumn % 4)) : character;
+      return [
+        visualColumn + expanded.length,
+        span(expanded, line, index + 1),
+      ] as const;
+    },
+  );
+
 export const proseBlocks = (content: string): ProseBlock[] => {
-  let text = "";
-  let line = 1;
-  let column = 1;
-  let visualColumn = 0;
-  const columns: number[] = [];
-  const lines: number[] = [];
-  for (const character of content.replace(/\r\n?/g, "\n").split("")) {
-    const expanded =
-      character === "\t" ? " ".repeat(4 - (visualColumn % 4)) : character;
-    text += expanded;
-    lines.push(...Array.from({ length: expanded.length }, () => line));
-    columns.push(...Array.from({ length: expanded.length }, () => column));
-    column++;
-    visualColumn += expanded.length;
-    if (character === "\n") {
-      line++;
-      column = 1;
-      visualColumn = 0;
-    }
-  }
-  return blocksFrom(Lexer.lex(text), { columns, lines, text });
+  const rows = content.replace(/\r\n?/g, "\n").split("\n");
+  const block = joinText(
+    rows.flatMap((row, rowIndex) =>
+      expandLine(rowIndex < rows.length - 1 ? `${row}\n` : row, rowIndex + 1),
+    ),
+  );
+  return blocksFrom(Lexer.lex(block.text), block);
 };

@@ -4,6 +4,7 @@ import {
   type SnapshotQueryCheck,
   type SnapshotQueryResult,
 } from "#scripts/database-snapshot-lib.ts";
+import { errorMessage } from "#shared/error-message.ts";
 import { parseApiError } from "#shared/fetch.ts";
 import type { DatabaseCredentials } from "#shared/provider-types.ts";
 import { requireSuccess } from "#shared/result.ts";
@@ -68,12 +69,8 @@ const databaseUploadUrl = (dbUrl: string): URL => {
 const UPLOAD_DEADLINE_MS = 10 * 60_000;
 
 /** The error an interrupted or overdue upload rejects with. */
-const abortReason = (signal: AbortSignal): Error => {
-  const reason = signal.reason;
-  return new Error(
-    `Upload aborted: ${reason instanceof Error ? reason.message : String(reason)}`,
-  );
-};
+const abortReason = (signal: AbortSignal): Error =>
+  new Error(`Upload aborted: ${errorMessage(signal.reason)}`);
 
 /** Fetch derives Content-Length from the body, not the supplied header. */
 class UploadFileBody extends Blob {

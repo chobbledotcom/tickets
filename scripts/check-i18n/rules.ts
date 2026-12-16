@@ -5,6 +5,9 @@
  * directions; this module holds the per-file rule both callers share.
  */
 
+import { lineAt } from "#scripts/line-column.ts";
+import { blankedViews, callArguments } from "#scripts/typescript-lex.ts";
+
 /** t("key") / t('key') / t(`key`) not preceded by an identifier char. */
 export const T_CALL = /(?<![A-Za-z0-9_$])t\(\s*(["'`])([^"'`]+)\1/g;
 
@@ -58,24 +61,21 @@ type MatchLabel = (
 ) => string;
 
 /** Wordy matches of `re`, each reported through `label` with its line number.
- * `lineAt` derives the number from the match start, so one scan serves a
+ * `lineOf` derives the number from the match start, so one scan serves a
  * single line (a fixed number) and a whole file (counted from the newlines
- * before the match). `valueOf` returns the user-facing value, or "" to drop
+ * before the match). `valueFrom` returns the user-facing value, or "" to drop
  * the match. */
 const wordyMatches = (
   src: string,
   re: RegExp,
   valueFrom: (m: RegExpMatchArray) => string,
-  lineAt: (start: number) => number,
+  lineOf: (start: number) => number,
   label: MatchLabel,
-): string[] => {
-  const out: string[] = [];
-  for (const m of src.matchAll(re)) {
+): string[] =>
+  [...src.matchAll(re)].flatMap((m) => {
     const value = valueFrom(m);
-    if (wordy(value)) out.push(label(m, value, lineAt(m.index)));
-  }
-  return out;
-};
+    return wordy(value) ? [label(m, value, lineOf(m.index))] : [];
+  });
 
 const matchesOnLine = (
   line: string,
@@ -129,7 +129,7 @@ const templatePropLeftovers = (src: string): string[] =>
       // The template regex captures the value in every match.
       return m[2]!.replaceAll(/\s+/g, " ").trim();
     },
-    (start) => src.slice(0, start).split("\n").length,
+    (start) => lineAt(src, start),
     propHit,
   );
 
@@ -142,99 +142,6 @@ const FLASH_CALL =
 const BARE_LITERAL =
   /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`)$/;
 
-/** One call argument: its text and where the text starts in the source. */
-type CallArg = { start: number; text: string };
-
-/** Quote, bracket, and closer characters, as flat membership sets so the
- * argument walk stays a short chain of checks. */
-const QUOTES = "\"'`";
-const OPENERS = "([{";
-const CLOSERS = ")]}";
-
-/** The index of the quote that closes the region opening at `open`, or the
- * source length when the source ends first, so the walk stops on its own. */
-const closeQuoteAt = (src: string, open: number): number => {
-  for (let i = open + 1; i < src.length; i++) {
-    if (src[i] === "\\") i++;
-    else if (src[i] === src[open]) return i;
-  }
-  return src.length;
-};
-
-/** One bracket character's effect on nesting depth: +1, -1, or 0. */
-const depthStep = (ch: string): number =>
-  OPENERS.includes(ch) ? 1 : CLOSERS.includes(ch) ? -1 : 0;
-
-/** The index where the comment starting at `open` ends, or the source length
- * when it never ends. A line comment ends before its newline; a block comment
- * ends after its closer. */
-const commentStopAt = (src: string, open: number, block: boolean): number => {
-  const end = src.indexOf(block ? "*/" : "\n", open + 2);
-  if (end === -1) return src.length;
-  return block ? end + 2 : end;
-};
-
-/** Blanks the comment characters from `start` to `stop`, keeping newlines. */
-const blankRange = (
-  out: string[],
-  src: string,
-  start: number,
-  stop: number,
-): void => {
-  for (let j = start; j < stop; j++) {
-    if (src[j] !== "\n") out[j] = " ";
-  }
-};
-
-/** The source with line and block comments blanked to spaces. Lengths and
- * line breaks stay identical, so match positions keep pointing at the same
- * characters. A quoted region keeps its comment-like characters: a message
- * may hold a URL. */
-const blankComments = (src: string): string => {
-  const out = src.split("");
-  let i = 0;
-  while (i < src.length) {
-    if (QUOTES.includes(src[i]!)) {
-      i = closeQuoteAt(src, i) + 1;
-      continue;
-    }
-    const opensComment =
-      src[i] === "/" && (src[i + 1] === "/" || src[i + 1] === "*");
-    if (opensComment) {
-      const stop = commentStopAt(src, i, src[i + 1] === "*");
-      blankRange(out, src, i, stop);
-      i = stop;
-      continue;
-    }
-    i++;
-  }
-  return out.join("");
-};
-
-/** Reads a call's top-level arguments, honouring strings and nesting. Returns
- * null when the call never closes, so a broken match never reports. */
-const topLevelArgs = (src: string, open: number): CallArg[] | null => {
-  const args: CallArg[] = [];
-  let depth = 0;
-  let start = open + 1;
-  for (let i = open; i < src.length; i++) {
-    const ch = src[i]!;
-    if (QUOTES.includes(ch)) {
-      i = closeQuoteAt(src, i);
-      continue;
-    }
-    depth += depthStep(ch);
-    const closesCall = depth === 0;
-    const splitsArgs = ch === "," && depth === 1;
-    if (closesCall || splitsArgs) {
-      args.push({ start, text: src.slice(start, i) });
-    }
-    if (closesCall) return args;
-    if (splitsArgs) start = i + 1;
-  }
-  return null;
-};
-
 /** The hard-coded flash messages one route source still passes to redirect,
  * errorRedirect, or infoRedirect. The message is the second argument, so the
  * scan reads that argument alone: a quoted path in the first argument and a
@@ -244,36 +151,36 @@ const topLevelArgs = (src: string, open: number): CallArg[] | null => {
  * inside a comment never matches and a comment inside a call never hides its
  * message argument. */
 export const flashLiterals = (source: string): string[] => {
-  const src = blankComments(source);
-  const hits: string[] = [];
-  for (const call of src.matchAll(FLASH_CALL)) {
-    const message = topLevelArgs(src, call.index + call[0].length - 1)?.[1];
-    if (message === undefined) continue;
-    const lead = message.text.length - message.text.trimStart().length;
-    const literal = message.text.trim().match(BARE_LITERAL);
-    if (literal === null) continue;
+  const { blank, code } = blankedViews(source);
+  return [...code.matchAll(FLASH_CALL)].flatMap((call) => {
+    const { args, closed } = callArguments(
+      code,
+      blank,
+      call.index + call[0].length - 1,
+    );
+    const message = closed ? args[1] : undefined;
+    if (message === undefined) return [];
+    const literal = message.text.match(BARE_LITERAL);
+    if (literal === null) return [];
     // The match exists, so exactly one quote-style group holds the text.
     const value = (literal[1] ?? literal[2] ?? literal[3])!.trim();
-    if (!wordy(value)) continue;
-    const at = message.start + lead + literal.index!;
-    const line = src.slice(0, at).split("\n").length;
-    hits.push(`L${line} flash "${value}"`);
-  }
-  return hits;
+    if (!wordy(value)) return [];
+    return [`L${lineAt(code, message.start)} flash "${value}"`];
+  });
 };
 
 /** Hard-coded user-facing strings still present in a file's source. */
-export const leftoverLiterals = (src: string, isTs: boolean): string[] => {
-  const hits: string[] = [];
-  src.split("\n").forEach((line, idx) => {
-    if (isCommentLine(line)) return;
+export const leftoverLiterals = (src: string, isTs: boolean): string[] => [
+  ...src.split("\n").flatMap((line, idx) => {
+    if (isCommentLine(line)) return [];
     const lineNo = idx + 1;
-    hits.push(...jsxLeftovers(line, lineNo));
-    hits.push(...propLeftovers(line, lineNo, isTs));
-  });
-  hits.push(...templatePropLeftovers(src));
-  return hits;
-};
+    return [
+      ...jsxLeftovers(line, lineNo),
+      ...propLeftovers(line, lineNo, isTs),
+    ];
+  }),
+  ...templatePropLeftovers(src),
+];
 
 /** Whether one source module ends in .ts rather than .tsx. */
 export const isTsModule = (file: string): boolean => file.endsWith(".ts");

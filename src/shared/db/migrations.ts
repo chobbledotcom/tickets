@@ -8,7 +8,9 @@
  * and routes to the right response.
  */
 
-import { executeBatch, executeScript, getDb } from "#db/client.ts";
+import { executeBatch, executeScript, getDb, queryAll } from "#db/client.ts";
+import { publicPageCache } from "#db/public-page-reads.ts";
+import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import {
   type SqlStatement,
   sql,
@@ -117,8 +119,8 @@ const runProbeQuery = async (
   onMissingHistory?: () => Promise<DbProbe>,
 ): Promise<DbProbe> => {
   try {
-    const result = await getDb().execute(probe);
-    return toProbe(rowsToMap(result.rows));
+    const rows = await queryAll<Record<string, unknown>>(probe);
+    return toProbe(rowsToMap(rows));
   } catch (error) {
     if (isMissingSettingsTableError(error)) return MISSING_SETTINGS_PROBE;
     if (onMissingHistory && isMissingMigrationsTableError(error)) {
@@ -159,6 +161,7 @@ const sealFreshSchema = async (): Promise<void> => {
   const migrations = await loadMigrations();
   const appliedAt = nowIso();
   await executeBatch([
+    INSTALL_CONTENT_REVISION,
     ...schemaMarkerStatements(),
     ...migrations.map((migration) =>
       migrationMarkerStatement(migration, appliedAt),
@@ -248,7 +251,9 @@ export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
   // gating the first response. Callers outside a request scope still wait for
   // it.
   const recorded = recordScriptVersion();
-  if (hasPendingWorkScope()) {
+  // A public render checks the revision right after rendering, so wait here
+  // instead of bumping content_revision after the ETag is frozen.
+  if (hasPendingWorkScope() && !publicPageCache()) {
     addPendingWork(recorded);
   } else {
     await recorded;

@@ -17,6 +17,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -96,6 +97,6 @@ const handleSitePage = async (slug: string): Promise<Response> => {
 /** Route `/page/*` requests (public-site gate first, then slug resolution). */
 export const routeSitePage = createRouter(
   defineRoutes({
-    "GET /page/:slug": publicSlugRoute(handleSitePage),
+    [PUBLIC_PAGES.sitePage.get]: publicSlugRoute(handleSitePage),
   }),
 );

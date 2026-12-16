@@ -9,6 +9,7 @@
  * assertions on the finished bundle text.
  */
 
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import type { PublishedStaticAssets } from "./static-cdn.ts";
 
@@ -67,14 +68,14 @@ export const buildAssetPathsModule = (
       return `export const ${pathConst} = "/${filename}${cacheBuster}";`;
     });
   const cdnOrigin = published ? published.origin : null;
-  paths.push(`export const ASSET_CDN_ORIGIN = ${JSON.stringify(cdnOrigin)};`);
-  const guideEntries = Object.entries(guideVideos ?? {}).sort(([a], [b]) =>
+  const guideEntries = Object.entries(guideVideos ?? {}).toSorted(([a], [b]) =>
     a.localeCompare(b),
   );
-  paths.push(
+  return [
+    ...paths,
+    `export const ASSET_CDN_ORIGIN = ${JSON.stringify(cdnOrigin)};`,
     `export const GUIDE_VIDEOS = ${JSON.stringify(Object.fromEntries(guideEntries))};`,
-  );
-  return paths.join("\n");
+  ].join("\n");
 };
 
 /** Build the inline assets module with pre-read content and handler functions. */
@@ -89,7 +90,7 @@ export const buildAssetsModule = (
       : [`const v${i} = ${JSON.stringify(staticAssets[filename])};`],
   );
 
-  const cacheHeader = `const CACHE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };`;
+  const cacheHeader = `const CACHE_HEADERS = { "cache-control": "${PUBLIC_IMMUTABLE}" };`;
   const freshHeader = `const FRESH_HEADERS = { "cache-control": "no-cache" };`;
 
   const handlerLines = assetDefs.map(

@@ -7,6 +7,7 @@
  */
 
 import type * as v from "valibot";
+import { mapSequential } from "#fp";
 import { attempt } from "#scripts/importers/command.ts";
 import { cleanListingName } from "#scripts/importers/etsy/match.ts";
 import type { RowImageReport } from "#scripts/importers/etsy/report.ts";
@@ -182,18 +183,18 @@ export const mirrorImages = async (
   limit: number,
 ): Promise<ImageMirror> => {
   const byName = new Map(images.map((image) => [image.name, image]));
-  const results: ImageResult[] = [];
-  const slice = context.row.images.slice(0, limit);
-  for (const [index, url] of slice.entries()) {
-    const name = imageName(context.row.id, index + 1);
-    const stored = byName.get(name);
-    // single-assignment-ignore: The report keeps one result per image.
-    results.push(
-      stored === undefined
-        ? await createImage(context, name, url, index + 1)
-        : await linkImage(context, stored, name),
-    );
-  }
+  const entries = context.row.images
+    .slice(0, limit)
+    .map((url, index) => [index + 1, url] as const);
+  const results = await mapSequential(
+    ([position, url]: readonly [number, string]) => {
+      const name = imageName(context.row.id, position);
+      const stored = byName.get(name);
+      return stored === undefined
+        ? createImage(context, name, url, position)
+        : linkImage(context, stored, name);
+    },
+  )(entries);
   return {
     errors: results.flatMap((result) =>
       result.error === null ? [] : [`Image ${result.name}: ${result.error}`],

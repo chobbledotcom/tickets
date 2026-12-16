@@ -1,7 +1,7 @@
 {
-  "src": 1000,
-  "test": 4111,
-  "scripts": 1087,
+  "src": 976,
+  "test": 4099,
+  "scripts": 0,
   "cli": 0,
   "e2e-payments": 0
 }

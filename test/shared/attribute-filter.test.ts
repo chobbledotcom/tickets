@@ -6,6 +6,7 @@ import type {
   ListingAttributesById,
 } from "#db/attributes.ts";
 import {
+  attributeFilterBarOptions,
   attributeFilterGroupsFor,
   attributeFilterParam,
   facetedAttributeFilterGroups,
@@ -134,6 +135,15 @@ describe("listing attribute filters", () => {
     expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
   });
 
+  it("ignores a non-canonical attribute key on the listings reader", () => {
+    const filters = attributeFilterGroupsFor([101], listingAttributes());
+    const request = new Request("http://localhost/admin?attribute_01=11");
+
+    // The listings reader keys by known group id, so a malformed key never
+    // matches. The stock parser refuses the same key; see filter-parse tests.
+    expect(selectedAttributeFiltersFromRequest(request, filters).size).toBe(0);
+  });
+
   it("keeps listings matching every selected attribute option", () => {
     const a = testListingWithCount({ id: 101, name: "A" });
     const b = testListingWithCount({ id: 102, name: "B" });
@@ -235,5 +245,30 @@ describe("listing attribute filters", () => {
         "Attribute filter",
       ),
     ).toEqual(["Power: Mains", "Attribute filter"]);
+  });
+
+  it("builds one option per group option, marking the active one", () => {
+    const options = attributeFilterBarOptions(
+      {
+        id: 1,
+        name: "A & B",
+        options: [
+          { id: 11, sortOrder: 1, text: "Easy <Hard>" },
+          { id: 12, sortOrder: 2, text: "Hard" },
+        ],
+        sortOrder: 1,
+      },
+      new Map([[1, 12]]),
+      (attributeId, optionId) =>
+        optionId === null
+          ? `/admin/?clear=${attributeId}`
+          : `/admin/?attribute_${attributeId}=${optionId}`,
+    );
+
+    expect(options).toEqual([
+      { active: false, href: "/admin/?clear=1", label: "All" },
+      { active: false, href: "/admin/?attribute_1=11", label: "Easy <Hard>" },
+      { active: true, href: "/admin/?attribute_1=12", label: "Hard" },
+    ]);
   });
 });

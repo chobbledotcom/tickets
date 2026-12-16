@@ -12,6 +12,7 @@ import {
   publicMessageGroups,
 } from "#locales/groups.ts";
 import { defineRoutes } from "#routes/router.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
@@ -38,8 +39,8 @@ import {
 } from "./prefix-setting-keys.ts";
 
 export const PREFIXES_A_L = {
-  "": {
-    ...publicPageRoute("", (pages) => pages.handleHome),
+  [PUBLIC_PAGES.home.prefix]: {
+    ...publicPageRoute(PUBLIC_PAGES.home.path, (pages) => pages.handleHome),
     messageGroups: publicMessageGroups("public-site"),
     settings: [
       ...PUBLIC_NAV_SETTINGS,
@@ -104,7 +105,7 @@ export const PREFIXES_A_L = {
   },
   // One public category page. The page lists the category's child categories
   // and its visible listings.
-  category: {
+  [PUBLIC_PAGES.category.prefix]: {
     ...publicSiteGetRoute(
       routerFromModule(
         () => import("#routes/public/category.ts"),
@@ -134,23 +135,21 @@ export const PREFIXES_A_L = {
     ],
   },
   // Contact form submission sends an email to the business address.
-  contact: {
-    gate: requirePublicSiteGet("/contact"),
+  [PUBLIC_PAGES.contact.prefix]: {
+    gate: requirePublicSiteGet(PUBLIC_PAGES.contact.path),
     handler: getPostRoute(
       () => import("#routes/public/pages.ts"),
       "handlePublicContact",
       "handlePublicContactSubmit",
-      "contact",
+      PUBLIC_PAGES.contact.path,
     ),
     messageGroups: publicMessageGroups("contact", "public-site", "validation"),
     settings: [...PUBLIC_NAV_SETTINGS, CONFIG_KEYS.COUNTRY, ...EMAIL_SETTINGS],
   },
-  // The custom stylesheet route reads only the custom_css setting. The CSP
-  // rebuild reads the derived flag, which is infra.
   "custom.css": {
     getOnly: true,
     handler: customCssPrefixHandler,
-    settings: [CONFIG_KEYS.CUSTOM_CSS],
+    settings: [],
   },
   demo: {
     handler: routeFromModule(
@@ -171,7 +170,7 @@ export const PREFIXES_A_L = {
     settings: [],
   },
   // Feeds (ICS/RSS): website title + country (timezone).
-  feeds: {
+  [PUBLIC_PAGES.listingsIcs.prefix]: {
     getOnly: true,
     handler: feedRoutes,
     settings: [CONFIG_KEYS.WEBSITE_TITLE, CONFIG_KEYS.COUNTRY],

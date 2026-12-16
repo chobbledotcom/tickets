@@ -59,18 +59,23 @@ const stepSection = (
   step: ModelGuide["steps"][number],
   number: number,
 ): string => {
-  const lines = [`### Step ${number}: ${step.title}`, "", step.what];
-  if (step.values !== undefined && step.values.length > 0) {
-    lines.push(
-      "",
-      "| Value | This step |",
-      "| --- | --- |",
-      ...step.values.map(
-        (value) => `| \`${cell(value.name)}\` | ${cell(value.value)} |`,
-      ),
-    );
-  }
-  return lines.join("\n");
+  const valueLines =
+    step.values !== undefined && step.values.length > 0
+      ? [
+          "",
+          "| Value | This step |",
+          "| --- | --- |",
+          ...step.values.map(
+            (value) => `| \`${cell(value.name)}\` | ${cell(value.value)} |`,
+          ),
+        ]
+      : [];
+  return [
+    `### Step ${number}: ${step.title}`,
+    "",
+    step.what,
+    ...valueLines,
+  ].join("\n");
 };
 
 const NOTATION_ROWS = [
@@ -91,8 +96,26 @@ const MODEL_GUIDE_NOTE = [
   "method and its limits.",
 ] as const;
 
-const page = (guide: ModelGuide, sources: GuideSources): string => {
-  const lines = [
+const stepLines = (
+  guide: ModelGuide,
+  sources: GuideSources,
+  step: ModelGuide["steps"][number],
+  index: number,
+): string[] => [
+  stepSection(step, index + 1),
+  "",
+  ...step.rules.flatMap((name) => {
+    const definition = sources.definition(name);
+    if (definition === undefined) {
+      throw new Error(`${guide.module} has no rule named ${name}.`);
+    }
+    return [ruleSection(name, definition, sources.model.module), ""];
+  }),
+  ...step.code.flatMap((anchor) => [codeSection(sources.source(anchor)), ""]),
+];
+
+const page = (guide: ModelGuide, sources: GuideSources): string =>
+  [
     `# ${guide.title}`,
     "",
     `[Read the model](../../verification/${guide.module}.tla).`,
@@ -113,21 +136,9 @@ const page = (guide: ModelGuide, sources: GuideSources): string => {
     "",
     "## The walkthrough",
     "",
-  ];
-  guide.steps.forEach((step, index) => {
-    lines.push(stepSection(step, index + 1), "");
-    for (const name of step.rules) {
-      const definition = sources.definition(name);
-      if (definition === undefined) {
-        throw new Error(`${guide.module} has no rule named ${name}.`);
-      }
-      lines.push(ruleSection(name, definition, sources.model.module), "");
-    }
-    for (const anchor of step.code) {
-      lines.push(codeSection(sources.source(anchor)), "");
-    }
-  });
-  lines.push(
+    ...guide.steps.flatMap((step, index) =>
+      stepLines(guide, sources, step, index),
+    ),
     "## The safety claim",
     "",
     guide.safety,
@@ -149,9 +160,7 @@ const page = (guide: ModelGuide, sources: GuideSources): string => {
     "",
     ...MODEL_GUIDE_NOTE,
     "",
-  );
-  return lines.join("\n");
-};
+  ].join("\n");
 
 /* jscpd:ignore-start -- static data, not code */
 const INDEX_HEAD = [

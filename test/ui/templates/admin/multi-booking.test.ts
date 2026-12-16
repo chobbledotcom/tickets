@@ -15,6 +15,11 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import type { ListingWithCount } from "#types";
 
+const venueOptions = [
+  { id: 101, sortOrder: 0, text: "Hall" },
+  { id: 102, sortOrder: 1, text: "Field" },
+];
+
 describe("adminListingsPage multi-booking link", () => {
   beforeAll(setupAdminPageTest);
 
@@ -212,15 +217,7 @@ describe("adminListingsPage multi-booking link", () => {
       {
         activeAttributeFilters: new Map([[10, 101]]),
         attributeFilters: [
-          {
-            id: 10,
-            name: "Venue",
-            options: [
-              { id: 101, sortOrder: 0, text: "Hall" },
-              { id: 102, sortOrder: 1, text: "Field" },
-            ],
-            sortOrder: 0,
-          },
+          { id: 10, name: "Venue", options: venueOptions, sortOrder: 0 },
         ],
         attributesByListing: new Map([
           [1, [venue(101)]],
@@ -234,6 +231,41 @@ describe("adminListingsPage multi-booking link", () => {
     expectIncludesAll(html, [
       'data-multi-booking-slug="ab12c"',
       'data-multi-booking-slug="cd34e"',
+    ]);
+  });
+
+  it("renders the attribute bar on the listings page with the page path and fixed filters", () => {
+    const html = adminListingsPage(
+      [
+        testListingWithCount({
+          active: true,
+          id: 1,
+          name: "Hall Show",
+          slug: "ab12c",
+        }),
+      ],
+      OWNER_SESSION,
+      undefined,
+      {
+        activeAttributeFilters: new Map([[10, 101]]),
+        attributeFilters: [
+          {
+            id: 10,
+            name: "Venue & <b>Hall</b>",
+            options: venueOptions,
+            sortOrder: 0,
+          },
+        ],
+        attributesByListing: new Map([[1, []]]),
+      },
+    );
+    // The bar is labelled by the group, escapes the group name, marks the
+    // active option, and links through the listings path with the active id.
+    expectIncludesAll(html, [
+      "Venue &amp; &lt;b&gt;Hall&lt;/b&gt;:",
+      '<a href="/admin/listings">All</a>',
+      "<strong><u>Hall</u></strong>",
+      '<a href="/admin/listings?attribute_10=102">Field</a>',
     ]);
   });
 });

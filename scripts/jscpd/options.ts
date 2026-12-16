@@ -4,6 +4,8 @@
  * argument forwarded straight to jscpd.
  */
 
+import { mapNotNullish } from "#fp";
+import { unfold } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** What one scan run does. */
@@ -77,32 +79,40 @@ const valueFlag = (
         value: checkedValue(spec, arg.slice(spec.name.length + 1)),
       };
 
+interface ScanPiece {
+  forwarded: string[];
+  named?: readonly [string, string];
+}
+
 /** The options of one scan, read from `input`, and the jscpd arguments that
  * remain. A flag that names no value fails loudly, and so does a run that
  * names no config. */
 export const scanOptions = (input: readonly string[]): ScanOptions => {
-  const args: string[] = [];
-  const named = new Map<string, string>();
-  let index = 0;
-  while (index < input.length) {
+  const pieces = unfold<number, ScanPiece>(0, (index) => {
+    if (index >= input.length) return null;
     const arg = requireValue(input[index], "A cpd argument is missing.");
     const spec = VALUE_FLAGS.find((value) => isFlag(arg, value));
     if (spec === undefined) {
-      args.push(arg);
-      index += 1;
-      continue;
+      return { next: index + 1, value: { forwarded: [arg] } };
     }
     const read = valueFlag(spec, arg, input[index + 1]);
-    named.set(spec.name, read.value);
-    if (spec.forwards) args.push(spec.name, read.value);
-    index += read.consumed;
-  }
+    return {
+      next: index + read.consumed,
+      value: {
+        forwarded: spec.forwards ? [spec.name, read.value] : [],
+        named: [spec.name, read.value],
+      },
+    };
+  });
+  const named = new Map(
+    mapNotNullish((piece: ScanPiece) => piece.named)(pieces),
+  );
   const config = named.get(CONFIG_NAME);
   if (config === undefined) {
     throw new Error("scripts/cpd.ts needs --config <file>");
   }
   return {
-    args,
+    args: pieces.flatMap((piece) => piece.forwarded),
     config,
     focusTree: named.get(FOCUS_TREE_NAME),
   };

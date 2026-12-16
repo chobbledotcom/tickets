@@ -1,7 +1,7 @@
 /** Keep stock by SKU, locations by path and pools by name across deploys. */
 
 import * as v from "valibot";
-import { requiredMapValue } from "#fp";
+import { mapSequential, requiredMapValue } from "#fp";
 import { hireUnitStatuses } from "#scripts/preview/hires.ts";
 import {
   type Ensured,
@@ -15,7 +15,7 @@ import {
   recordLines,
   warehouseRecordLine,
 } from "#scripts/preview/records.ts";
-import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+import { foldInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
@@ -149,7 +149,7 @@ const stockKindFor =
         readonly key: string;
       }[],
     ): Promise<string[]> =>
-      mapInOrder(records, ({ ensured, events, key }) => {
+      mapSequential(({ ensured, events, key }: (typeof records)[number]) => {
         if (!ensured.created) {
           const actual = ensured.row.status;
           const expected = planStatusTrail(machine, events).status;
@@ -181,7 +181,7 @@ const stockKindFor =
           );
           return warehouseRecordLine(noun, key, true, finalRow.status);
         });
-      }),
+      })(records),
   });
 
 /** The report line for one seeded stock link (kit, item listing, or pool listing). */
@@ -239,16 +239,15 @@ const ensureStockLinks = async <Link>(
   isRetired: (itemId: number, targetId: number) => boolean,
 ): Promise<string[]> => {
   const { entry, noun, readIds, route } = LINK_KINDS[kind];
-  const groups = await mapInOrder(
-    [...grouped.entries()],
-    async ([source, links]) => {
+  const groups = await mapSequential(
+    async ([source, links]: readonly [string, readonly Link[]]) => {
       const itemId = requiredMapValue(sourceIds, source);
       const existingIds = createdIds.has(itemId)
         ? new Set<number>()
         : new Set(
             readIds(await adminApiCustomRoute(transport, entry, route, itemId)),
           );
-      return mapInOrder(links, async (link) => {
+      return mapSequential(async (link: Link) => {
         const targetKey = targetKeyOf(link);
         const targetId = requiredMapValue(targetIdByKey, targetKey);
         if (existingIds.has(targetId)) {
@@ -269,9 +268,9 @@ const ensureStockLinks = async <Link>(
           ),
         );
         return stockLinkLine(noun, source, targetKey, true);
-      });
+      })(links);
     },
-  );
+  )([...grouped.entries()]);
   return groups.flat();
 };
 

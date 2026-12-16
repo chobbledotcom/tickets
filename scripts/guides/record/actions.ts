@@ -5,6 +5,7 @@
  */
 
 import sharp from "sharp";
+import { mapSequential, range } from "#fp";
 import type { GuideAction } from "#scripts/guides/storyboard.ts";
 import type {
   GuideRect,
@@ -12,6 +13,8 @@ import type {
 } from "#scripts/guides/timeline.ts";
 import type { Locator, Page } from "#scripts/playwright.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";
+import { fillLocator } from "#scripts/screenshots/setup.ts";
+import { errorMessage } from "#shared/error-message.ts";
 
 const CURSOR_MOVE_MS = 300;
 const DEFAULT_PER_CHARACTER_MS = 70;
@@ -29,6 +32,7 @@ export interface ActionRecorder {
 }
 
 const record = (recorder: ActionRecorder, event: GuideTimelineEvent): void => {
+  // single-assignment-ignore: appends recorded timeline event to shared session recorder
   if (!recorder.muted) recorder.events.push(event);
 };
 
@@ -97,6 +101,7 @@ const movePointer = async (
   await page.mouse.move(point.x, point.y, { steps: 1 });
   await page.waitForTimeout(CURSOR_MOVE_MS);
   recordCursor(recorder, point);
+  // single-assignment-ignore: updates shared pointer position across guide actions
   recorder.cursor = point;
 };
 
@@ -198,7 +203,7 @@ const uploadGuideImage = async (
     page,
     recorder,
     '.md-image-picker input[name="name"]',
-    (field) => field.fill(action.name),
+    (field) => fillLocator(field, action.name),
   );
   const altText = action.altText;
   if (altText !== undefined) {
@@ -206,7 +211,7 @@ const uploadGuideImage = async (
       page,
       recorder,
       '.md-image-picker textarea[name="altText"]',
-      (field) => field.fill(altText),
+      (field) => fillLocator(field, altText),
     );
   }
   const file = picker.locator('input[type="file"]').first();
@@ -267,7 +272,7 @@ export const executeGuideAction = async (
     }
     case "type": {
       await withClickedField(page, recorder, action.selector, async (field) => {
-        await field.fill("");
+        await fillLocator(field, "");
         await field.pressSequentially(action.text, {
           delay: action.perCharacterMs ?? DEFAULT_PER_CHARACTER_MS,
         });
@@ -278,7 +283,7 @@ export const executeGuideAction = async (
     case "select":
     case "check": {
       await withClickedField(page, recorder, action.selector, async (field) => {
-        if (action.kind === "fill") await field.fill(action.value);
+        if (action.kind === "fill") await fillLocator(field, action.value);
         else if (action.kind === "select") {
           await field.selectOption(action.value);
         } else await field.check();
@@ -288,10 +293,10 @@ export const executeGuideAction = async (
     case "scroll": {
       const steps = action.steps ?? DEFAULT_SCROLL_STEPS;
       const settleMs = action.settleMs ?? DEFAULT_SCROLL_SETTLE_MS;
-      for (let step = 0; step < steps; step += 1) {
+      await mapSequential(async () => {
         await page.mouse.wheel(0, action.deltaY / steps);
         await page.waitForTimeout(settleMs);
-      }
+      })(range(0, steps));
       return;
     }
     case "focus": {
@@ -347,7 +352,7 @@ export const executeGuideActions = async (
       await executeGuideAction(page, action, recorder);
     } catch (error) {
       throw new Error(
-        `Guide action ${index + 1} (${action.kind}) failed: ${error instanceof Error ? error.message : String(error)}`,
+        `Guide action ${index + 1} (${action.kind}) failed: ${errorMessage(error)}`,
         { cause: error },
       );
     }

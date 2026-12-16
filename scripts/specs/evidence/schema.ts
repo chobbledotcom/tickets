@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { firstDuplicateBy } from "#scripts/fp.ts";
 import { SCREENSHOT_PROFILE_NAMES } from "#scripts/screenshots/profile.ts";
 import {
   type SpecCatalog,
@@ -199,16 +200,18 @@ export const parseEvidenceDeclarations = (
   catalog: SpecCatalog,
 ): EvidenceCaptureDeclaration[] => {
   const declarations = v.parse(EvidenceCaptureDeclarationsSchema, input);
-  const captureIds = new Set<string>();
+  const duplicate = firstDuplicateBy(
+    (declaration: EvidenceCaptureDeclaration) => declaration.id,
+  )(declarations);
+  if (duplicate) {
+    throw new Error(`Duplicate evidence capture id ${duplicate}`);
+  }
   const caseIds = catalogCaseIds(catalog);
-  for (const declaration of declarations) {
-    if (captureIds.has(declaration.id)) {
-      throw new Error(`Duplicate evidence capture id ${declaration.id}`);
-    }
-    if (!caseIds.has(declaration.caseId)) {
-      throw new Error(`Unknown @case:${declaration.caseId} in evidence`);
-    }
-    captureIds.add(declaration.id);
+  const unknown = declarations.find(
+    (declaration) => !caseIds.has(declaration.caseId),
+  );
+  if (unknown) {
+    throw new Error(`Unknown @case:${unknown.caseId} in evidence`);
   }
   return declarations;
 };
@@ -217,6 +220,6 @@ export const evidenceTagExpression = (
   declarations: readonly EvidenceCaptureDeclaration[],
 ): string =>
   [...new Set(declarations.map(({ caseId }) => caseId))]
-    .sort()
+    .toSorted()
     .map((caseId) => `@case:${caseId}`)
     .join(" or ");

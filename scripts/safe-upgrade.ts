@@ -10,11 +10,49 @@
  *   deno run --allow-read --allow-write --allow-net scripts/safe-upgrade.ts --min-age-days=30
  */
 
+import { parseArgs } from "@std/cli/parse-args";
+import { join } from "@std/path";
+import * as v from "valibot";
 import { errorMessage } from "#shared/error-message.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { NonNegativeIntSchema } from "#shared/validation/number.ts";
+import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import { projectRoot } from "./project-root.ts";
+import { readParsedJson } from "./read-json.ts";
 
 const DEFAULT_MIN_AGE_DAYS = 14;
-const DENO_JSON_PATH = new URL("../deno.json", import.meta.url).pathname;
+const DENO_JSON_PATH = join(projectRoot, "deno.json");
+
+const CliArgsSchema = v.object({
+  "dry-run": v.boolean(),
+  "min-age-days": v.pipe(
+    v.array(NonNegativeIntSchema),
+    v.transform((values) => values.at(-1) ?? DEFAULT_MIN_AGE_DAYS),
+  ),
+});
+
+const NpmPackageSchema = v.object({
+  time: stringRecordSchema,
+});
+
+const JsrVersionEntrySchema = v.object({
+  createdAt: v.string(),
+  version: v.string(),
+});
+
+const JsrVersionsSchema = v.union([
+  v.array(JsrVersionEntrySchema),
+  v.pipe(
+    v.object({
+      items: v.optional(v.array(JsrVersionEntrySchema), []),
+    }),
+    v.transform(({ items }) => items),
+  ),
+]);
+
+const DenoJsonSchema = v.object({
+  imports: stringRecordSchema,
+});
 
 interface VersionInfo {
   publishedAt: Date;
@@ -37,20 +75,21 @@ interface AvailableUpgrade extends UpgradeResult {
   newVersion: string;
 }
 
-function parseArgs(): { dryRun: boolean; minAgeDays: number } {
-  let dryRun = false;
-  let minAgeDays = DEFAULT_MIN_AGE_DAYS;
-  for (const arg of Deno.args) {
-    if (arg === "--dry-run") dryRun = true;
-    else if (arg.startsWith("--min-age-days=")) {
-      minAgeDays = Number.parseInt(arg.slice("--min-age-days=".length), 10);
-      if (Number.isNaN(minAgeDays) || minAgeDays < 0) {
-        console.error("Invalid --min-age-days value");
-        Deno.exit(1);
-      }
-    }
+function parseCliArgs(): { dryRun: boolean; minAgeDays: number } {
+  const raw = parseArgs(Deno.args, {
+    boolean: ["dry-run"],
+    collect: ["min-age-days"],
+    string: ["min-age-days"],
+  });
+  const result = v.safeParse(CliArgsSchema, raw);
+  if (!result.success) {
+    console.error("Invalid --min-age-days value");
+    Deno.exit(1);
   }
-  return { dryRun, minAgeDays };
+  return {
+    dryRun: result.output["dry-run"],
+    minAgeDays: result.output["min-age-days"],
+  };
 }
 
 /** Extract the base version from a specifier like ^0.17.0, ^5, ~1.2, or 1 */
@@ -85,22 +124,23 @@ function compareVersions(a: string, b: string): number {
   return patchA - patchB;
 }
 
+const isStableSemver = (version: string): boolean =>
+  !/[-+]/.test(version) && /^\d+\.\d+\.\d+$/.test(version);
+
 async function fetchNpmVersions(pkg: string): Promise<VersionInfo[]> {
   const resp = await fetch(`https://registry.npmjs.org/${pkg}`);
   if (!resp.ok) {
     throw new Error(`npm registry returned ${resp.status} for ${pkg}`);
   }
-  const data = await resp.json();
-  const time = data.time as Record<string, string>;
-  const versions: VersionInfo[] = [];
-  for (const [ver, dateStr] of Object.entries(time)) {
-    if (ver === "created" || ver === "modified") continue;
-    // Skip pre-release versions
-    if (/[-+]/.test(ver)) continue;
-    if (!/^\d+\.\d+\.\d+$/.test(ver)) continue;
-    versions.push({ publishedAt: new Date(dateStr), version: ver });
-  }
-  return versions;
+  const { time } = v.parse(NpmPackageSchema, await resp.json());
+  return Object.entries(time)
+    .filter(
+      ([ver]) => ver !== "created" && ver !== "modified" && isStableSemver(ver),
+    )
+    .map(([ver, dateStr]) => ({
+      publishedAt: new Date(dateStr),
+      version: ver,
+    }));
 }
 
 async function fetchJsrVersions(
@@ -113,21 +153,13 @@ async function fetchJsrVersions(
   if (!resp.ok) {
     throw new Error(`JSR API returned ${resp.status} for @${scope}/${name}`);
   }
-  const raw = await resp.json();
-  const data = (Array.isArray(raw) ? raw : (raw.items ?? [])) as Array<{
-    version: string;
-    createdAt: string;
-  }>;
-  const versions: VersionInfo[] = [];
-  for (const entry of data) {
-    if (/[-+]/.test(entry.version)) continue;
-    if (!/^\d+\.\d+\.\d+$/.test(entry.version)) continue;
-    versions.push({
+  const data = v.parse(JsrVersionsSchema, await resp.json());
+  return data
+    .filter((entry) => isStableSemver(entry.version))
+    .map((entry) => ({
       publishedAt: new Date(entry.createdAt),
       version: entry.version,
-    });
-  }
-  return versions;
+    }));
 }
 
 /**
@@ -175,66 +207,64 @@ async function checkUpgrade(
   specifier: string,
   cutoffDate: Date,
 ): Promise<UpgradeResult> {
-  const result: UpgradeResult = {
+  const registry = specifier.startsWith("npm:") ? "npm" : "jsr";
+  const base: UpgradeResult = {
     currentSpec: specifier,
     currentVersion: null,
     error: null,
     name,
     newPublishedAt: null,
     newVersion: null,
-    registry: specifier.startsWith("npm:") ? "npm" : "jsr",
+    registry,
     skippedNewer: null,
   };
 
+  const parsedSpecifier = parsePackageSpecifier(specifier);
+  if ("error" in parsedSpecifier) {
+    return { ...base, error: parsedSpecifier.error };
+  }
+  const { pkgName, versionRange } = parsedSpecifier;
+
+  const parsed = parseVersionSpec(versionRange);
+  if (!parsed) {
+    return { ...base, error: `can't parse version spec: ${versionRange}` };
+  }
+  const withVersion: UpgradeResult = {
+    ...base,
+    currentVersion: parsed.version,
+  };
+
   try {
-    const parsedSpecifier = parsePackageSpecifier(specifier);
-    if ("error" in parsedSpecifier) {
-      result.error = parsedSpecifier.error;
-      return result;
-    }
-    const { pkgName, versionRange } = parsedSpecifier;
-
-    const parsed = parseVersionSpec(versionRange);
-    if (!parsed) {
-      result.error = `can't parse version spec: ${versionRange}`;
-      return result;
-    }
-    result.currentVersion = parsed.version;
-
-    const allVersions = await fetchVersionsFor(result.registry, pkgName);
+    const allVersions = await fetchVersionsFor(registry, pkgName);
 
     // Sort all stable versions descending — no semver range filtering,
     // we want the latest version overall (like `deno outdated --update --latest`)
-    const sorted = allVersions.sort((a, b) =>
+    const sorted = allVersions.toSorted((a, b) =>
       compareVersions(b.version, a.version),
     );
 
     const latest = sorted[0];
     if (latest === undefined) {
-      result.error = "no versions found";
-      return result;
+      return { ...withVersion, error: "no versions found" };
     }
 
     // Latest version that's old enough
-    const safe = sorted.find((v) => v.publishedAt <= cutoffDate);
+    const safe = sorted.find((entry) => entry.publishedAt <= cutoffDate);
 
-    if (!safe || compareVersions(safe.version, result.currentVersion) <= 0) {
+    if (!safe || compareVersions(safe.version, parsed.version) <= 0) {
       // Already at or ahead of the latest safe version
-      return result;
+      return withVersion;
     }
 
-    result.newVersion = safe.version;
-    result.newPublishedAt = safe.publishedAt;
-
-    // Note if we skipped a newer version because it's too fresh
-    if (latest.version !== safe.version) {
-      result.skippedNewer = latest.version;
-    }
-
-    return result;
+    return {
+      ...withVersion,
+      newPublishedAt: safe.publishedAt,
+      newVersion: safe.version,
+      // Note if we skipped a newer version because it's too fresh
+      skippedNewer: latest.version !== safe.version ? latest.version : null,
+    };
   } catch (e) {
-    result.error = errorMessage(e);
-    return result;
+    return { ...withVersion, error: errorMessage(e) };
   }
 }
 
@@ -246,7 +276,7 @@ const hasUpgrade = (result: UpgradeResult): result is AvailableUpgrade => {
 };
 
 async function main() {
-  const { dryRun, minAgeDays } = parseArgs();
+  const { dryRun, minAgeDays } = parseCliArgs();
   const cutoffDate = new Date(Date.now() - minAgeDays * 24 * 60 * 60 * 1000);
 
   console.log(
@@ -257,8 +287,7 @@ async function main() {
   if (dryRun) console.log("DRY RUN — no changes will be written\n");
   else console.log("");
 
-  const denoJson = JSON.parse(await Deno.readTextFile(DENO_JSON_PATH));
-  const imports = denoJson.imports as Record<string, string>;
+  const { imports } = await readParsedJson(DENO_JSON_PATH, DenoJsonSchema);
 
   // Collect external dependencies (npm: and jsr:)
   const deps = Object.entries(imports).filter(
@@ -328,17 +357,14 @@ function printUpgrades(upgrades: AvailableUpgrade[], minAgeDays: number): void {
 const printErrors = printResults("Errors", (r) => `  ${r.name}: ${r.error}`);
 
 async function applyUpgrades(upgrades: AvailableUpgrade[]): Promise<void> {
-  let denoJsonText = await Deno.readTextFile(DENO_JSON_PATH);
-  for (const r of upgrades) {
+  const initialText = await Deno.readTextFile(DENO_JSON_PATH);
+  const denoJsonText = upgrades.reduce((text, r) => {
     // Replace the full specifier, updating to ^newVersion
     const oldSpec = r.currentSpec;
     const versionPart = oldSpec.slice(oldSpec.lastIndexOf("@") + 1);
     const newSpec = oldSpec.replace(versionPart, `^${r.newVersion}`);
-    denoJsonText = denoJsonText.replace(
-      JSON.stringify(oldSpec),
-      JSON.stringify(newSpec),
-    );
-  }
+    return text.replace(JSON.stringify(oldSpec), JSON.stringify(newSpec));
+  }, initialText);
   await Deno.writeTextFile(DENO_JSON_PATH, denoJsonText);
   console.log(`Updated deno.json with ${upgrades.length} upgrade(s)`);
   console.log("Run 'deno task precommit' to verify everything still works");

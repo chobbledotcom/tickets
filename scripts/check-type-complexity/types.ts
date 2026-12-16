@@ -11,8 +11,9 @@ import type {
 } from "npm:oxc-parser@0.132.0";
 import { join } from "@std/path";
 import { spelling } from "#scripts/check-aliases/bindings.ts";
+import { unwrapExportDeclaration } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
-import type { Finding } from "./finding.ts";
+import { type Finding, withoutShadowed } from "./finding.ts";
 import { pipelineFindings } from "./types-pipelines.ts";
 
 const inDatabase = /(?:^|\/)src\/shared\/db\//;
@@ -40,8 +41,7 @@ const fromModule = (
 const bindings = (program: Program, file: string, database: boolean) =>
   new Map(
     program.body.flatMap((item): [string, string][] => {
-      const declaration =
-        item.type === "ExportNamedDeclaration" ? item.declaration : item;
+      const declaration = unwrapExportDeclaration(item);
       if (
         database &&
         inDatabase.test(file) &&
@@ -68,7 +68,7 @@ const bindings = (program: Program, file: string, database: boolean) =>
     }),
   );
 
-const syntax = (root: unknown): IteratorObject<Node> =>
+const syntax = (root: unknown): Node[] =>
   nodesOf(root).filter(
     (node): node is ProgramNode & Node => typeof node.type === "string",
   );
@@ -151,8 +151,7 @@ const mentions = (root: unknown, key: string) =>
 /** A local lookup such as KindOf<Fields, Key> can hide the Extract. */
 const extractParameters = (program: Program) => {
   const lookups = program.body.flatMap((item): [string, number][] => {
-    const alias =
-      item.type === "ExportNamedDeclaration" ? item.declaration : item;
+    const alias = unwrapExportDeclaration(item);
     if (alias?.type !== "TSTypeAliasDeclaration" || !alias.typeParameters)
       return [];
     const result = alias.typeAnnotation;
@@ -241,23 +240,18 @@ const typeUses = (
   const key = id?.type === "Identifier" ? id.name : "module";
   const params =
     "typeParameters" in owner ? (owner.typeParameters?.params ?? []) : [];
-  const names = params.some((p) => db.has(p.name.name))
-    ? new Map(
-        db
-          .entries()
-          .filter(([name]) => !params.some((p) => p.name.name === name)),
-      )
-    : db;
-  return syntax(owner)
-    .flatMap((node) => {
-      if (node.type === "TSTypeReference" && names.size)
-        return broadTable(node, key, names);
-      if (node.type === "TSMappedType")
-        return mappedWarnings(node, key, names, params, extracts);
-      if (node.type === "TSTypeAliasDeclaration") return readonlyWrapper(node);
-      return [];
-    })
-    .toArray();
+  const names = withoutShadowed(
+    db,
+    params.map((p) => p.name.name),
+  );
+  return syntax(owner).flatMap((node) => {
+    if (node.type === "TSTypeReference" && names.size)
+      return broadTable(node, key, names);
+    if (node.type === "TSMappedType")
+      return mappedWarnings(node, key, names, params, extracts);
+    if (node.type === "TSTypeAliasDeclaration") return readonlyWrapper(node);
+    return [];
+  });
 };
 
 export const typeFindings = (file: string, program: Program): Finding[] => {
@@ -268,10 +262,9 @@ export const typeFindings = (file: string, program: Program): Finding[] => {
     : [];
   const types = program.body.flatMap((item) => {
     const owner =
-      item.type === "ExportNamedDeclaration" ||
       item.type === "ExportDefaultDeclaration"
         ? item.declaration
-        : item;
+        : unwrapExportDeclaration(item);
     if (
       !owner ||
       (!db.size &&

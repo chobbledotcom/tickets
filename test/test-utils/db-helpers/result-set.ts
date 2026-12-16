@@ -30,3 +30,10 @@ export const emptyResultSet = (): ResultSet => stubResultSet([]);
  */
 export const stubClient = (members: Partial<Client>): Client =>
   members as Client;
+
+/** One simulated driver call, either a native read or a transactional write. */
+export const stubStatementClient = (run: () => Promise<ResultSet>): Client =>
+  stubClient({
+    batch: async () => [await run(), emptyResultSet()],
+    execute: run,
+  });

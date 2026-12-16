@@ -44,6 +44,24 @@ describe("schema shape", () => {
     });
   });
 
+  it("reads an integer pipe with a numeric minimum as a whole number", () => {
+    expect(schemaShape(v.pipe(v.number(), v.integer(), v.minValue(1)))).toEqual(
+      { kind: "whole_number", min: 1 },
+    );
+    expect(
+      schemaShape(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+    ).toEqual({ kind: "whole_number", min: 0 });
+    expect(schemaShape(v.pipe(v.number(), v.integer()))).toEqual({
+      kind: "number",
+    });
+    expect(schemaShape(v.pipe(v.number(), v.integer(), v.maxValue(5)))).toEqual(
+      { kind: "number" },
+    );
+    expect(schemaShape(v.pipe(v.number(), v.minValue(1)))).toEqual({
+      kind: "number",
+    });
+  });
+
   it("keeps the valibot type of a schema it cannot name", () => {
     expect(schemaShape(v.date())).toEqual({ kind: "unknown", type: "date" });
   });

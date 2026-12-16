@@ -79,17 +79,27 @@ const fileHeaderArea = (line: string): Area | null | undefined => {
 const opensBlock = (line: string, open: string, close: string): boolean =>
   line.includes(open) && !line.includes(close);
 
+/** One classified line paired with the next multi-line state for its side. */
+type ClassifiedLine = { kind: Kind; next: SideState };
+
 /** While a block comment or import block is open, classify its continuation
  * lines and close the run when its terminator arrives. Returns null when no run
  * is open, so the caller falls through to single-line classification. */
-const continueOpenRun = (line: string, state: SideState): Kind | null => {
+const continueOpenRun = (
+  line: string,
+  state: SideState,
+): ClassifiedLine | null => {
   if (state.inBlockComment) {
-    if (line.includes("*/")) state.inBlockComment = false;
-    return "comment";
+    return {
+      kind: "comment",
+      next: { ...state, inBlockComment: !line.includes("*/") },
+    };
   }
   if (state.inImport) {
-    if (line.includes("}")) state.inImport = false;
-    return "import";
+    return {
+      kind: "import",
+      next: { ...state, inImport: !line.includes("}") },
+    };
   }
   return null;
 };
@@ -116,26 +126,56 @@ const isImportLine = (line: string): boolean =>
   (/^export\s+(type\s+)?[*{]/.test(line) &&
     (/\bfrom\s+["']/.test(line) || opensBlock(line, "{", "}")));
 
-/** Classify one changed line, advancing `state` for multi-line constructs. */
-export const classify = (raw: string, state: SideState): Kind => {
+/** Classify one changed line and return the next multi-line state. */
+const classifyNext = (raw: string, state: SideState): ClassifiedLine => {
   const line = raw.trim();
 
   const open = continueOpenRun(line, state);
   if (open !== null) return open;
 
   if (line.startsWith("/*")) {
-    state.inBlockComment = opensBlock(line, "/*", "*/");
-    return "comment";
+    return {
+      kind: "comment",
+      next: { ...state, inBlockComment: opensBlock(line, "/*", "*/") },
+    };
   }
-  if (line === "") return "blank";
-  if (line.startsWith("//") || line.startsWith("*")) return "comment";
+  if (line === "") return { kind: "blank", next: state };
+  if (line.startsWith("//") || line.startsWith("*")) {
+    return { kind: "comment", next: state };
+  }
 
   if (isImportLine(line)) {
-    state.inImport = opensBlock(line, "{", "}");
-    return "import";
+    return {
+      kind: "import",
+      next: { ...state, inImport: opensBlock(line, "{", "}") },
+    };
   }
-  return "code";
+  return { kind: "code", next: state };
 };
+
+/** Classify one changed line, advancing `state` for multi-line constructs. */
+export const classify = (raw: string, state: SideState): Kind => {
+  const { kind, next } = classifyNext(raw, state);
+  // single-assignment-ignore: updates caller state for exported API
+  state.inBlockComment = next.inBlockComment;
+  // single-assignment-ignore: updates caller state for exported API
+  state.inImport = next.inImport;
+  return kind;
+};
+
+/** Copy an area map with one field in one area increased by `delta`. */
+export const addToAreaField = <
+  Field extends string,
+  Bucket extends Readonly<Record<Field, number>>,
+>(
+  tallies: Readonly<Record<Area, Bucket>>,
+  area: Area,
+  field: Field,
+  delta: number,
+): Record<Area, Bucket> => ({
+  ...tallies,
+  [area]: { ...tallies[area], [field]: tallies[area][field] + delta },
+});
 
 export type Counts = {
   added: Record<Area, Tally>;
@@ -159,17 +199,19 @@ type WalkState = {
   inHeader: boolean;
 };
 
-/** Handle a file-header or hunk-boundary line, updating the walk state. Returns
- * true when the line was header/boundary metadata the caller should skip.
+/** Handle a file-header or hunk-boundary line and return the next walk state,
+ * or null when the line is not header/boundary metadata.
  *
  * `--- a/…` / `+++ b/…` only name the file inside the header section between a
  * `diff --git` marker and the first `@@` hunk. Scoping header handling to that
  * section keeps a dash-prefixed content line (e.g. a removed SQL `-- comment`,
  * which diffs to `--- comment`) from being mistaken for a header and dropped. */
-const applyBoundaryLine = (line: string, state: WalkState): boolean => {
+const nextBoundaryState = (
+  line: string,
+  state: WalkState,
+): WalkState | null => {
   if (line.startsWith("diff --git ")) {
-    state.inHeader = true;
-    return true;
+    return { ...state, inHeader: true };
   }
   if (state.inHeader) {
     const headerArea = fileHeaderArea(line);
@@ -178,41 +220,61 @@ const applyBoundaryLine = (line: string, state: WalkState): boolean => {
       // the removed side. A `/dev/null` side (null) leaves that side's area as
       // set by the file's other header — a deletion has no added lines and a
       // creation no removed lines, so the stale side is never tallied against.
-      if (headerArea !== null) {
-        if (line.startsWith("+++")) state.addArea = headerArea;
-        else state.removeArea = headerArea;
-      }
-      return true;
+      if (headerArea === null) return state;
+      return line.startsWith("+++")
+        ? { ...state, addArea: headerArea }
+        : { ...state, removeArea: headerArea };
     }
   }
   if (line.startsWith("@@")) {
     // The first hunk ends the header; a new hunk also breaks any open
     // import/comment run carried over from the previous hunk.
-    state.inHeader = false;
-    state.addState = freshState();
-    state.removeState = freshState();
-    return true;
+    return {
+      ...state,
+      addState: freshState(),
+      inHeader: false,
+      removeState: freshState(),
+    };
   }
-  return false;
+  return null;
 };
 
 /** Tally one changed content line under its side's current area, by its kind. */
-const tallyContentLine = (line: string, state: WalkState): void => {
+const tallyContentLine = (line: string, state: WalkState): WalkState => {
   const isAdd = line.startsWith("+");
-  if (!isAdd && !line.startsWith("-")) return;
-  const sideState = isAdd ? state.addState : state.removeState;
-  const bucket = isAdd
-    ? state.counts.added[state.addArea]
-    : state.counts.removed[state.removeArea];
-  bucket[classify(line.slice(1), sideState)] += 1;
+  if (!isAdd && !line.startsWith("-")) return state;
+  const { kind, next } = classifyNext(
+    line.slice(1),
+    isAdd ? state.addState : state.removeState,
+  );
+  return isAdd
+    ? {
+        ...state,
+        addState: next,
+        counts: {
+          ...state.counts,
+          added: addToAreaField(state.counts.added, state.addArea, kind, 1),
+        },
+      }
+    : {
+        ...state,
+        counts: {
+          ...state.counts,
+          removed: addToAreaField(
+            state.counts.removed,
+            state.removeArea,
+            kind,
+            1,
+          ),
+        },
+        removeState: next,
+      };
 };
 
 /** Fold one diff line into the running walk state: boundary lines update the
  * state and are skipped, content lines are tallied. */
-const foldLine = (state: WalkState, line: string): WalkState => {
-  if (!applyBoundaryLine(line, state)) tallyContentLine(line, state);
-  return state;
-};
+const foldLine = (state: WalkState, line: string): WalkState =>
+  nextBoundaryState(line, state) ?? tallyContentLine(line, state);
 
 const freshWalkState = (): WalkState => ({
   addArea: "other",
@@ -261,9 +323,9 @@ export const formatReport = (counts: Counts): string => {
     "Code lines changed (added + removed), imports/comments/blanks excluded:",
     `  src : ${srcCode}`,
     `  test: ${testCode}`,
+    ...(srcCode > 0
+      ? [`  test/src ratio: ${(testCode / srcCode).toFixed(2)}`]
+      : []),
   ];
-  if (srcCode > 0) {
-    lines.push(`  test/src ratio: ${(testCode / srcCode).toFixed(2)}`);
-  }
   return lines.join("\n");
 };

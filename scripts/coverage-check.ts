@@ -4,8 +4,8 @@
  */
 
 import { pathToFileURL } from "node:url";
-import { sortedNumbers } from "#fp";
-import { escapeAnnotationValue } from "#scripts/check-report.ts";
+import { range, sortedNumbers } from "#fp";
+import { formatErrorAnnotations } from "#scripts/check-report.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { projectRoot } from "./project-root.ts";
@@ -66,7 +66,6 @@ export type CoverageCheckOptions = {
 
 const SNIPPET_CONTEXT_LINES = 1;
 const MAX_SNIPPET_LINES_PER_FILE = 18;
-const MAX_GITHUB_ANNOTATIONS = 100;
 
 /** Line numbers captured by group 1 of every match of `pattern` in `record`.
  * Every caller's pattern has a `(\d+)` group 1, so each match always carries
@@ -92,23 +91,17 @@ const formatRanges = (nums: number[]): string => {
   const sorted = sortedNumbers(nums);
   if (sorted.length === 0) return "unknown";
 
-  const ranges: string[] = [];
-  let start = sorted[0]!;
-  let end = start;
-  const flushRange = (): void => {
-    ranges.push(start === end ? String(start) : `${start}-${end}`);
-  };
-  for (const line of sorted.slice(1)) {
-    if (line === end + 1) {
-      end = line;
-      continue;
-    }
-    flushRange();
-    start = line;
-    end = line;
-  }
-  flushRange();
-  return ranges.join(", ");
+  const starts = sorted.filter(
+    (line, i) => i === 0 || line !== sorted[i - 1]! + 1,
+  );
+  const ends = sorted.filter(
+    (line, i) => i === sorted.length - 1 || line !== sorted[i + 1]! - 1,
+  );
+  return starts
+    .map((start, i) =>
+      start === ends[i] ? String(start) : `${start}-${ends[i]}`,
+    )
+    .join(", ");
 };
 
 /** Check a coverage metric (lines or branches) in an lcov record */
@@ -200,15 +193,15 @@ const snippetLineNumbers = (failure: CoverageFailure): number[] =>
 const sourceLineNumbersForSnippet = (
   failure: CoverageFailure,
   sourceLineCount: number,
-): number[] => {
-  const wanted = new Set<number>();
-  for (const line of snippetLineNumbers(failure)) {
-    const first = Math.max(1, line - SNIPPET_CONTEXT_LINES);
-    const last = Math.min(sourceLineCount, line + SNIPPET_CONTEXT_LINES);
-    for (let next = first; next <= last; next++) wanted.add(next);
-  }
-  return [...wanted].sort((a, b) => a - b);
-};
+): number[] =>
+  sortedNumbers(
+    snippetLineNumbers(failure).flatMap((line) =>
+      range(
+        Math.max(1, line - SNIPPET_CONTEXT_LINES),
+        Math.min(sourceLineCount, line + SNIPPET_CONTEXT_LINES) + 1,
+      ),
+    ),
+  );
 
 const readSourceSnippet = async (
   failure: CoverageFailure,
@@ -220,58 +213,53 @@ const readSourceSnippet = async (
   const lines = sourceLineNumbersForSnippet(failure, sourceLines.length);
   const visible = lines.slice(0, MAX_SNIPPET_LINES_PER_FILE);
   const width = String(visible.at(-1) ?? 1).length;
-  const snippets: string[] = [];
-  let previous = 0;
+  const formatted = visible.flatMap((line, index) => {
+    const formattedLine = `    ${String(line).padStart(width, " ")} | ${sourceLines[line - 1]}`;
+    return index > 0 && line > visible[index - 1]! + 1
+      ? ["    ...", formattedLine]
+      : [formattedLine];
+  });
 
-  for (const line of visible) {
-    if (previous > 0 && line > previous + 1) snippets.push("    ...");
-    snippets.push(
-      `    ${String(line).padStart(width, " ")} | ${sourceLines[line - 1]}`,
-    );
-    previous = line;
-  }
-
-  if (lines.length > visible.length) {
-    snippets.push(`    ... ${lines.length - visible.length} more source lines`);
-  }
-  return snippets;
+  return lines.length > visible.length
+    ? [
+        ...formatted,
+        `    ... ${lines.length - visible.length} more source lines`,
+      ]
+    : formatted;
 };
+
+const uncoveredAnnotations = (
+  file: string,
+  kind: string,
+  lines: number[] | undefined,
+): { file: string; line: number; message: string }[] =>
+  (lines ?? []).map((line) => ({
+    file,
+    line,
+    message: `${kind} coverage missing at ${file}:${line}`,
+  }));
 
 const githubAnnotationEntries = (
   failures: CoverageFailure[],
-): { file: string; line: number; message: string }[] => {
-  const entries: { file: string; line: number; message: string }[] = [];
-  for (const failure of failures) {
-    const pushUncovered = (kind: string, lines: number[] | undefined): void => {
-      for (const line of lines ?? []) {
-        entries.push({
-          file: failure.file,
-          line,
-          message: `${kind} coverage missing at ${failure.file}:${line}`,
-        });
-      }
-    };
-    pushUncovered("line", failure.lines?.uncovered);
-    pushUncovered("branch", failure.branches?.uncovered);
-  }
-  return entries;
-};
+): { file: string; line: number; message: string }[] =>
+  failures.flatMap((failure) => [
+    ...uncoveredAnnotations(failure.file, "line", failure.lines?.uncovered),
+    ...uncoveredAnnotations(
+      failure.file,
+      "branch",
+      failure.branches?.uncovered,
+    ),
+  ]);
 
 const emitGithubAnnotations = (failures: CoverageFailure[]): void => {
   if (!Deno.env.get("GITHUB_ACTIONS")) return;
 
-  const entries = githubAnnotationEntries(failures);
-  for (const entry of entries.slice(0, MAX_GITHUB_ANNOTATIONS)) {
-    console.error(
-      `::error file=${escapeAnnotationValue(entry.file)},line=${entry.line}::${escapeAnnotationValue(entry.message)}`,
-    );
-  }
-
-  if (entries.length > MAX_GITHUB_ANNOTATIONS) {
-    console.error(
-      `::error::${entries.length - MAX_GITHUB_ANNOTATIONS} additional coverage annotations omitted; see grouped coverage report below`,
-    );
-  }
+  const lines = formatErrorAnnotations(
+    githubAnnotationEntries(failures),
+    (omitted) =>
+      `::error::${omitted} additional coverage annotations omitted; see grouped coverage report below`,
+  );
+  for (const line of lines) console.error(line);
 };
 
 export const printFailureSummary = async (

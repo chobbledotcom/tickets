@@ -15,7 +15,25 @@ export type SchemaShape =
   | { kind: "optional"; of: SchemaShape }
   | { kind: "picklist"; options: readonly string[] }
   | { kind: "string" }
-  | { kind: "unknown"; type: string };
+  | { kind: "unknown"; type: string }
+  | { kind: "whole_number"; min: number };
+
+type PipeAction = { readonly requirement?: unknown; readonly type: string };
+
+/** Read integer-with-minimum constraints attached via `v.pipe(...)`. */
+const numberShapeOf = (schema: v.GenericSchema): SchemaShape => {
+  const pipe = (schema as { readonly pipe?: readonly PipeAction[] }).pipe;
+  if (!pipe) return { kind: "number" };
+  const isWhole = pipe.some(
+    (item) => item.type === "integer" || item.type === "safe_integer",
+  );
+  const minAction = pipe.find(
+    (item) => item.type === "min_value" && typeof item.requirement === "number",
+  );
+  return isWhole && minAction !== undefined
+    ? { kind: "whole_number", min: minAction.requirement as number }
+    : { kind: "number" };
+};
 
 /** An optional never field rejects a key. No JSON value can set it. */
 const acceptsField = (schema: v.GenericSchema): boolean =>
@@ -46,7 +64,7 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
         ),
       };
     case "number":
-      return { kind: "number" };
+      return numberShapeOf(schema);
     case "object": {
       const entries = (schema as v.ObjectSchema<v.ObjectEntries, undefined>)
         .entries;

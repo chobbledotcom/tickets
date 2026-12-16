@@ -5,12 +5,14 @@
  *
  * Exit codes: 0 the report printed, drift or not, 1 a step failed. */
 
+import { filterKeys } from "@std/collections/filter-keys";
 import { join } from "@std/path";
-import * as v from "valibot";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
+import { denoEnvWithout } from "#scripts/environment-values.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
-import type { CapturedOutput } from "#scripts/process.ts";
+import { type CapturedOutput, removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { formatDrift } from "./diff.ts";
 import { type Contracts, ContractsSchema, currentContracts } from "./dump.ts";
 
@@ -37,23 +39,7 @@ const CHECKOUT_CONTEXT: Record<string, true> = {
  * directory, and the base worktree stands on its own gitdir. */
 export const withoutCheckoutContext = (
   env: Record<string, string>,
-): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(env).filter(([key]) => !CHECKOUT_CONTEXT[key]),
-  );
-
-/** The dump child's whole environment, without DENO_COVERAGE_DIR. A
- * coverage run puts that variable in every child, and a `deno run` child
- * then writes coverage files of its own. The base worktree is gone before
- * the coverage step reads the report, so the fetch of the dumped module
- * fails. The dump is the same code the suite covers in process. `clearEnv`
- * must carry this map, because a child otherwise merges the variable back
- * from this process. */
-const dumpChildEnv = (): Record<string, string> => {
-  const env = { ...Deno.env.toObject() };
-  delete env.DENO_COVERAGE_DIR;
-  return env;
-};
+): Record<string, string> => filterKeys(env, (key) => !CHECKOUT_CONTEXT[key]);
 
 export interface DriftDeps {
   readonly copyDumpModule: (worktreeDir: string) => Promise<void>;
@@ -100,18 +86,35 @@ export const defaultDriftDeps = (
     mergeBase: () => mergeBaseWithMain(deps),
     output: consoleOutput,
     parentEnv: overrides.parentEnv ?? (() => Deno.env.toObject()),
-    removeTree: (path) => Deno.remove(path, { recursive: true }),
+    removeTree,
     runBaseDump: (worktreeDir) =>
       runCommand(
         ["deno", "run", "--no-check", join(DUMP_DIR, "dump-entry.ts")],
         {
           clearEnv: true,
           cwd: worktreeDir,
-          env: dumpChildEnv(),
+          // Drop DENO_COVERAGE_DIR so a coverage run's child does not write
+          // coverage files for the deleted base worktree.
+          env: denoEnvWithout("DENO_COVERAGE_DIR"),
         },
       ),
   };
   return deps;
+};
+
+const unshallowMergeBase = async (
+  deps: DriftDeps,
+  mergeBase: readonly string[],
+): Promise<CapturedOutput | undefined> => {
+  const shallow = await deps.git(["rev-parse", "--is-shallow-repository"]);
+  if (shallow.stdout.trim() !== "true") return;
+  await deps.git([
+    "fetch",
+    "--unshallow",
+    "origin",
+    "+refs/heads/*:refs/remotes/origin/*",
+  ]);
+  return await deps.git(mergeBase);
 };
 
 /** The commit this branch and origin/main share. A one-commit checkout, the
@@ -133,18 +136,8 @@ const mergeBaseWithMain = async (deps: DriftDeps): Promise<string> => {
   ]);
   const second = await deps.git(mergeBase);
   if (second.success) return second.stdout.trim();
-  const shallow = await deps.git(["rev-parse", "--is-shallow-repository"]);
-  let third: CapturedOutput | undefined;
-  if (shallow.stdout.trim() === "true") {
-    await deps.git([
-      "fetch",
-      "--unshallow",
-      "origin",
-      "+refs/heads/*:refs/remotes/origin/*",
-    ]);
-    third = await deps.git(mergeBase);
-    if (third.success) return third.stdout.trim();
-  }
+  const third = await unshallowMergeBase(deps, mergeBase);
+  if (third?.success) return third.stdout.trim();
   // Every failed git step's stderr travels with the error, so an auth or
   // network failure names its cause instead of only the missing base.
   throw new Error(
@@ -167,17 +160,6 @@ const failed = (deps: DriftDeps, message: string): null => {
   return null;
 };
 
-/** Parse the base dump's JSON, or null when it is not the dump's shape.
- * The dump prints it, so anything else means the dump did not run. */
-const parseContracts = (text: string): Contracts | null => {
-  try {
-    const result = v.safeParse(ContractsSchema, JSON.parse(text));
-    return result.success ? result.output : null;
-  } catch {
-    return null;
-  }
-};
-
 /** Copy the dump module in and run it inside the worktree. Returns null,
  * with the failure already logged, when a step fails. */
 const dumpBase = async (
@@ -193,7 +175,7 @@ const dumpBase = async (
       `the base dump at ${baseRef} did not run\n${dump.stderr.trim()}`,
     );
   }
-  const contracts = parseContracts(dump.stdout);
+  const contracts = parseJsonSchemaOrNull(ContractsSchema, dump.stdout);
   if (contracts === null) {
     return failed(deps, `the base dump at ${baseRef} printed no contracts`);
   }

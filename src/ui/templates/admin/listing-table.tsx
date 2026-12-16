@@ -13,7 +13,7 @@
  */
 
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { markdownToPlainText } from "#shared/markdown-plain-text.ts";
@@ -235,11 +235,11 @@ export const ListingsTableBlock = (
   args: ListingTableArgs & {
     csvExport?: boolean | undefined;
     csvHref?: string | undefined;
-    headerHtml?: string | undefined;
+    header?: Child | undefined;
   },
 ): JSX.Element => (
   <PageBlock>
-    {args.headerHtml !== undefined && <Raw html={args.headerHtml} />}
+    {args.header}
     {renderListingsTableSection({
       ...args,
       emptyText: t("admin.dashboard.no_listings"),

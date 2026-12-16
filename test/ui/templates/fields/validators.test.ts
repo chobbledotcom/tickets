@@ -5,8 +5,6 @@ import { ensureMessageGroups } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
-  buildDescriptionField,
-  buildHiddenField,
   getSlugField,
   getUsernameFieldBase,
   PHONE_FIELD_LENGTH,
@@ -223,45 +221,9 @@ describe("fields validators", () => {
       expectRejects(validateDescription, "x".repeat(MAX_TEXTAREA_LENGTH + 1));
     });
 
-    it("keeps optional HTML hints in description fields", () => {
-      expect(buildDescriptionField("Hint")).not.toHaveProperty("hintHtml");
-      expect(buildDescriptionField("Hint", "<b>Hint</b>")).toMatchObject({
-        hint: "Hint",
-        hintHtml: "<b>Hint</b>",
-        markdown: true,
-        name: "description",
-        type: "textarea",
-      });
-    });
-
     it("validates local datetimes", () => {
       expectAccepts(validateDatetime, "2026-07-20T12:30");
       expectRejects(validateDatetime, "not-a-datetime");
-    });
-
-    it("uses distinct listing and group visibility copy", () => {
-      const listing = buildHiddenField("Listing");
-      const group = buildHiddenField("Group");
-      expect(listing.name).toBe("hidden");
-      expect(listing.hint).not.toBe(group.hint);
-      expect(listing.label).not.toBe(group.label);
-      expect(listing.options).toEqual([
-        { label: "Hide from public listings list", value: "1" },
-      ]);
-    });
-    it("gives each visibility kind its own wording, not the other kind's", () => {
-      // A swapped hint or label would still make the two kinds distinct,
-      // so the exact copy of each is pinned here on its own.
-      expect(buildHiddenField("Listing").label).toBe("Hidden listing");
-      assertStringIncludes(
-        buildHiddenField("Listing").hint ?? "",
-        "The listing is still bookable",
-      );
-      expect(buildHiddenField("Group").label).toBe("Hidden Group");
-      assertStringIncludes(
-        buildHiddenField("Group").hint ?? "",
-        "The group is still bookable",
-      );
     });
   });
 

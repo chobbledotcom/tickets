@@ -3,6 +3,7 @@
  * person reads from a pass, a failure, or a silent exit. Kept apart from
  * the reporter so tests can pin the wording without a TAP stream. */
 
+import { mapNotNullish, unique } from "#fp";
 import { stripAnsi } from "./ansi.ts";
 
 export type Location = {
@@ -78,7 +79,7 @@ const decodedCodePoint = (code: number, text: string): string =>
     ? String.fromCodePoint(code)
     : text;
 
-const decodeXmlEntities = (value: string): string =>
+export const decodeXmlEntities = (value: string): string =>
   value.replace(
     /&(?:#(?<decimal>\d+)|#x(?<hexadecimal>[0-9a-fA-F]+)|(?<word>[A-Za-z][A-Za-z0-9]*));/g,
     (text, decimal, hexadecimal, word) => {
@@ -122,25 +123,24 @@ const xmlNumber = (
  *  and matching it would run the body on to the next errored record's
  *  closing tag, reporting the passed test's declare site and dropping the
  *  errored record. */
-export const junitErroredTests = (junit: string): JunitErroredTest[] => {
-  const errored: JunitErroredTest[] = [];
-  const testcase =
-    /<testcase\b(?<tag>[^>]*[^/])?>(?<body>[\s\S]*?)<\/testcase>/g;
-  for (const { groups } of junit.matchAll(testcase)) {
+export const junitErroredTests = (junit: string): JunitErroredTest[] =>
+  mapNotNullish(({ groups }: RegExpMatchArray): JunitErroredTest | null => {
     const { tag, body } = groups as { tag: string; body: string };
     const error = body.match(/<error\b(?<errorTag>[^>]*)>/);
     const errorTag = error?.groups?.errorTag;
-    if (errorTag === undefined) continue;
-    errored.push({
+    if (errorTag === undefined) return null;
+    return {
       column: xmlNumber(tag, "col"),
       file: xmlAttribute(tag, "classname"),
       line: xmlNumber(tag, "line"),
       message: xmlAttribute(errorTag, "message"),
       name: xmlAttribute(tag, "name"),
-    });
-  }
-  return errored;
-};
+    };
+  })(
+    junit.matchAll(
+      /<testcase\b(?<tag>[^>]*[^/])?>(?<body>[\s\S]*?)<\/testcase>/g,
+    ),
+  );
 
 /** Strip the escape sequences, then keep every line Deno's own failure line
  *  does not already cover. */
@@ -155,16 +155,14 @@ const usefulStderr = (stderr: string): string =>
  * reporter drops the text of an uncaught error, but its JUnit report still
  * names the file it aborted, so the summary can point at the entry that was
  * running. */
-export const junitErrorFiles = (junit: string): string[] => {
-  const names = new Set<string>();
-  const suite = /<testsuite\b[^>]*>/g;
-  for (const tag of junit.matchAll(suite)) {
-    const name = tag[0].match(/\bname="([^"]+)"/)?.[1];
-    const errors = tag[0].match(/\berrors="([1-9]\d*)"/)?.[1];
-    if (name && errors) names.add(name);
-  }
-  return [...names];
-};
+export const junitErrorFiles = (junit: string): string[] =>
+  unique(
+    mapNotNullish((tag: RegExpMatchArray): string | undefined => {
+      const name = tag[0].match(/\bname="([^"]+)"/)?.[1];
+      const errors = tag[0].match(/\berrors="([1-9]\d*)"/)?.[1];
+      return name && errors ? name : undefined;
+    })(junit.matchAll(/<testsuite\b[^>]*>/g)),
+  );
 
 const describeStatus = (status: {
   code: number;

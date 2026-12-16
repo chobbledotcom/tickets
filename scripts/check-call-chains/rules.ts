@@ -7,11 +7,16 @@
  * repeats.
  */
 
+import { filterValues } from "@std/collections/filter-values";
+import { slidingWindows } from "@std/collections/sliding-windows";
 import ts from "typescript";
-import { joinStrings, map } from "#fp";
+import { compact, joinStrings, map, uniqueBy } from "#fp";
 import type { Counts } from "#scripts/check-runner.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { countBy } from "#scripts/count-by.ts";
+import { unfold } from "#scripts/fp.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
+import { descendantsOf } from "#scripts/unread-fields/host.ts";
 
 /** The fewest methods one chain must name to count. */
 const CHAIN_LENGTH = 3;
@@ -59,19 +64,17 @@ const closesInRow = (node: ts.Node, row: Row): boolean =>
 
 /** The named calls round one call, outermost first, so a curried application
  * keeps the methods it applies. */
-const chainRound = (call: ts.CallExpression, row: Row): string[] => {
-  const names: string[] = [];
-  for (
-    let node: ts.Node | undefined = call;
-    node !== undefined;
-    node = node.parent
-  ) {
-    if (!ts.isCallExpression(node) || !closesInRow(node, row)) continue;
-    const name = calleeName(node);
-    if (name !== null) names.unshift(name);
-  }
-  return names;
-};
+const chainRound = (call: ts.CallExpression, row: Row): string[] =>
+  compact(
+    unfold<ts.Node | undefined, string | null>(call, (node) => {
+      if (node === undefined) return null;
+      const name =
+        ts.isCallExpression(node) && closesInRow(node, row)
+          ? calleeName(node)
+          : null;
+      return { next: node.parent, value: name };
+    }),
+  ).toReversed();
 
 /** The chains one row closes, with a shorter chain that a longer chain in the
  * same row already holds left out, so one row counts once. */
@@ -83,9 +86,7 @@ const rowChains = (
     .filter((call) => closesInRow(call, row))
     .map((call) => chainRound(call, row))
     .filter((names) => names.length >= CHAIN_LENGTH);
-  const unique = [
-    ...new Map(held.map((names) => [names.join("("), names])).values(),
-  ];
+  const unique = uniqueBy((names: string[]) => names.join("("))(held);
   return unique.filter(
     (names) =>
       !unique.some(
@@ -107,23 +108,14 @@ export const chainSitesOf = (file: string, content: string): ChainSite[] => {
     ts.ScriptTarget.Latest,
     true,
   );
-  const calls: ts.CallExpression[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) calls.push(node);
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  const sites: ChainSite[] = [];
-  for (const row of rows) {
-    for (const names of rowChains(calls, row)) {
-      sites.push({
-        file,
-        line: lineColumnAt(content, row.start).line,
-        names,
-      });
-    }
-  }
-  return sites;
+  const calls = descendantsOf(source).filter(ts.isCallExpression);
+  return rows.flatMap((row) =>
+    rowChains(calls, row).map((names) => ({
+      file,
+      line: lineAt(content, row.start),
+      names,
+    })),
+  );
 };
 
 /** The chain one run of names names, written `a(b(c(`. */
@@ -132,11 +124,7 @@ export const signatureOf = (names: readonly string[]): string =>
 
 /** Every chain of `CHAIN_LENGTH` adjacent methods inside one chain. */
 export const runsOf = (names: readonly string[]): string[] =>
-  names.flatMap((_, start) =>
-    start + CHAIN_LENGTH > names.length
-      ? []
-      : [signatureOf(names.slice(start, start + CHAIN_LENGTH))],
-  );
+  slidingWindows(names, CHAIN_LENGTH).map(signatureOf);
 
 /** One chain name at each site that holds it, in reading order. */
 const occurrencesOf = (
@@ -148,15 +136,13 @@ const occurrencesOf = (
 
 /** How many sites hold each chain that repeats at `REPEAT_LIMIT` sites or
  * more. A chain fewer sites hold is no duplication, so it counts nothing. */
-export const countBySignature = (sites: readonly ChainSite[]): Counts => {
-  const counts: Counts = {};
-  for (const { signature } of occurrencesOf(sites)) {
-    counts[signature] = (counts[signature] ?? 0) + 1;
-  }
-  return Object.fromEntries(
-    Object.entries(counts).filter(([, count]) => count >= REPEAT_LIMIT),
+export const countBySignature = (sites: readonly ChainSite[]): Counts =>
+  filterValues(
+    countBy(({ signature }: { signature: string }) => signature)(
+      occurrencesOf(sites),
+    ),
+    (count) => count >= REPEAT_LIMIT,
   );
-};
 
 /** One finding, at the site a reader meets it. */
 interface ChainFinding {

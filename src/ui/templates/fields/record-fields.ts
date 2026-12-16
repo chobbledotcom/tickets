@@ -3,34 +3,70 @@
  *  follows the active language. */
 
 import { t } from "#i18n";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import {
   type ChoiceField,
+  type ChoiceOptions,
   definedProperties,
   type Field,
   type InputField,
+  requireChoiceOptions,
   type TextareaField,
 } from "#shared/forms/field.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
 import { largestCount } from "#shared/rest/field-kinds.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
+import {
+  type RecurringIntervalChoice,
+  RecurringIntervalSchema,
+} from "#shared/subscriptions/plan.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import {
+  blankThenPicklistOptions,
+  catalogLabel,
+  picklistOptions,
+} from "#templates/fields/picklist-options.ts";
+import {
   getSlugField,
+  validateBookableDays,
   validateDate,
+  validateDatetime,
+  validateListingFields,
+  wholeNumberCheck,
   wholeNumberFieldShape,
 } from "#templates/fields/validators.ts";
+import {
+  ContactFieldSchema,
+  type ListingType,
+  ListingTypeSchema,
+  MAX_DURATION_DAYS,
+} from "#types";
 
-/** The text kinds and the box type each one shows. */
-type TextKind = Exclude<FormFieldKind, "select" | "switch">;
+/** Interpolation parameters passed to `t(...)` when building boxes. */
+export type CopyParams = Record<string, unknown>;
+
+type TextKind = Exclude<
+  FormFieldKind,
+  | "contactFields"
+  | "listingType"
+  | "recurringInterval"
+  | "select"
+  | "switch"
+  | "weekdays"
+>;
 
 /* jscpd:ignore-start -- static data, not code */
 const BOX_TYPES = {
   count: "number",
   date: "date",
+  datetime: "datetime",
+  durationDays: "number",
   name: "text",
   optionalCount: "number",
+  optionalDatetime: "datetime",
   optionalUrl: "url",
   price: "text",
   privateText: "text",
@@ -39,16 +75,21 @@ const BOX_TYPES = {
   text: "text",
 } as const satisfies Record<TextKind, InputField["type"]>;
 
-/** The rule each text kind checks before the record reads the value. A kind
- *  that can hold no value takes a blank box. */
 const BOX_RULES: Record<
   TextKind,
   Pick<InputField, "max" | "min" | "required" | "validate">
 > = {
   count: {},
   date: { validate: validateDate },
+  datetime: { validate: validateDatetime },
+  durationDays: {
+    max: MAX_DURATION_DAYS,
+    min: 1,
+    validate: wholeNumberCheck(() => t("fields.validation.duration_whole")),
+  },
   name: {},
-  optionalCount: { required: false },
+  optionalCount: { min: 0, required: false },
+  optionalDatetime: { validate: validateDatetime },
   optionalUrl: { required: false },
   price: {},
   privateText: {},
@@ -58,37 +99,111 @@ const BOX_RULES: Record<
 };
 /* jscpd:ignore-end */
 
-/** One box: a text input, a text area, a one-option checkbox group worth
- *  "1", or a select of the field's choices. */
-type FieldBox<
-  Key extends string,
-  Kind extends FormFieldKind = FormFieldKind,
-> = Kind extends "switch"
-  ? ChoiceField<"checkbox-group", "1", Key>
-  : Kind extends "select"
-    ? ChoiceField<"select", string, Key>
-    : Kind extends "count" | "optionalCount" | "price"
-      ? TextBox<Key>
-      : TextBox<Key> | TextareaField<Key>;
+/** Kinds that allow a blank box by default unless `required` is declared. */
+const OPTIONAL_TEXT_KINDS: ReadonlySet<TextKind> = new Set([
+  "datetime",
+  "optionalDatetime",
+  "privateText",
+]);
 
-/** The box of each field, keyed by its own kind. */
-type FieldBoxes<Fields extends readonly FormField[]> = {
-  readonly [Index in keyof Fields]: FieldBox<
-    Fields[Index]["key"],
-    Fields[Index]["kind"]
+type TextBox<
+  Key extends string,
+  Type extends InputField["type"] = (typeof BOX_TYPES)[TextKind],
+  Section extends string = string,
+> = InputField<Key, Section> & { readonly type: Type };
+
+type FreeTextBox<Key extends string, Section extends string> =
+  | TextBox<Key, InputField["type"], Section>
+  | TextareaField<Key, Section>;
+
+type SectionOf<Spec> = Spec extends {
+  readonly section: infer S extends string;
+}
+  ? S
+  : string;
+
+type WithSection<Box, Spec> = Spec extends {
+  readonly section: infer S extends string;
+}
+  ? Box & { readonly section: S }
+  : Box;
+
+type CountRequired<Spec> = Spec extends { readonly required: false }
+  ? unknown
+  : { readonly required: true };
+
+type KindBoxMap<
+  Key extends string,
+  Section extends string,
+  Spec extends FormField,
+> = {
+  contactFields: ChoiceField<"checkbox-group", string, Key, Section>;
+  count: TextBox<Key, "number", Section> & CountRequired<Spec>;
+  date: FreeTextBox<Key, Section>;
+  datetime: TextBox<Key, "datetime", Section>;
+  durationDays: TextBox<Key, "number", Section> & { readonly required: true };
+  listingType: ChoiceField<"select", ListingType, Key, Section>;
+  name: FreeTextBox<Key, Section>;
+  optionalCount: TextBox<Key, "number", Section>;
+  optionalDatetime: TextBox<Key, "datetime", Section>;
+  optionalUrl: FreeTextBox<Key, Section>;
+  price: TextBox<Key, "text", Section>;
+  privateText: FreeTextBox<Key, Section>;
+  rating: TextBox<Key, "number", Section>;
+  recurringInterval: ChoiceField<
+    "select",
+    RecurringIntervalChoice,
+    Key,
+    Section
   >;
+  sealedText: FreeTextBox<Key, Section>;
+  select: ChoiceField<"select", string, Key, Section>;
+  switch: ChoiceField<"checkbox-group", "1", Key, Section>;
+  text: FreeTextBox<Key, Section>;
+  weekdays: ChoiceField<"checkbox-group", string, Key, Section>;
 };
 
-/** The translated hint, after its literal prefix, and where it shows. Nothing
- *  when the field declares neither text. */
-const boxHint = (field: FormField): Pick<InputField, "hint" | "hintFirst"> => {
+type FieldBox<Spec extends FormField> = Spec extends unknown
+  ? WithSection<
+      KindBoxMap<Spec["key"], SectionOf<Spec>, Spec>[Spec["kind"]],
+      Spec
+    >
+  : never;
+
+type AnyFieldBox =
+  | ChoiceField<"checkbox-group">
+  | ChoiceField<"select">
+  | FreeTextBox<string, string>;
+
+/** The box of each field, keyed by its own kind and section. */
+type FieldBoxes<Fields extends readonly FormField[]> = {
+  readonly [Index in keyof Fields]: FieldBox<Fields[Index]>;
+};
+
+const mergedParams = (
+  field: FormField,
+  params?: CopyParams,
+): CopyParams | undefined =>
+  field.copyParams === undefined ? params : { ...params, ...field.copyParams };
+
+const translated = (
+  key: string | undefined,
+  params?: CopyParams,
+): string | undefined => (key === undefined ? undefined : t(key, params));
+
+/** The translated hint, after its literal prefix, plus any HTML hint. */
+const boxHint = (
+  field: FormField,
+  params?: CopyParams,
+): Pick<InputField, "hint" | "hintFirst" | "hintHtml"> => {
   const text = `${field.hintPrefix ?? ""}${
-    field.hint === undefined ? "" : t(field.hint)
+    field.hint === undefined ? "" : t(field.hint, params)
   }`;
-  if (text === "") return {};
+  const html = definedProperties({ hintHtml: field.hintHtml });
+  if (text === "") return html;
   return field.hintFirst === true
-    ? { hint: text, hintFirst: true }
-    : { hint: text };
+    ? { ...html, hint: text, hintFirst: true }
+    : { ...html, hint: text };
 };
 
 /** The either/or pair, with its translated explanation, or nothing. */
@@ -102,46 +217,80 @@ const boxExclusive = (field: FormField): Pick<InputField, "exclusive"> =>
         },
       };
 
-/** A switch box: the one-option checkbox group the status page uses. Its
- *  label travels on the option unless the field declares a legend. */
-const switchBox = (field: FormField): ChoiceField<"checkbox-group", "1"> => ({
-  ...boxExclusive(field),
-  ...boxHint(field),
-  label: field.legendLabel === undefined ? "" : t(field.legendLabel),
+/** Shared label, name, and hint properties for choice controls. */
+const choiceBase = (field: FormField, params?: CopyParams) => ({
+  ...boxHint(field, params),
+  label: t(field.label, params),
   name: field.key,
-  options: [{ label: t(field.optionLabel ?? field.label), value: "1" }],
+});
+
+/** A select box with pre-built options and optional extra properties. */
+const selectChoice = <TValue extends string>(
+  field: FormField,
+  options: ChoiceOptions<TValue>,
+  params?: CopyParams,
+  extra?: Pick<ChoiceField<"select">, "defaultValue" | "invalidMessage">,
+): ChoiceField<"select", TValue> => ({
+  ...choiceBase(field, params),
+  ...extra,
+  options,
+  type: "select",
+});
+
+/** A checkbox-group box with pre-built options and validator. */
+const checkboxGroupChoice = (
+  field: FormField,
+  options: ChoiceOptions<string>,
+  validate: (value: string) => string | null,
+  params?: CopyParams,
+): ChoiceField<"checkbox-group"> => ({
+  ...choiceBase(field, params),
+  options,
+  type: "checkbox-group",
+  validate,
+});
+
+/** A switch box: a one-option checkbox group worth "1". */
+const switchBox = (
+  field: FormField,
+  params?: CopyParams,
+): ChoiceField<"checkbox-group", "1"> => ({
+  ...boxExclusive(field),
+  ...boxHint(field, params),
+  label: field.legendLabel === undefined ? "" : t(field.legendLabel, params),
+  name: field.key,
+  options: [
+    {
+      label: t(
+        field.optionLabel === undefined ? field.label : field.optionLabel,
+        params,
+      ),
+      value: "1",
+    },
+  ],
   type: "checkbox-group",
 });
 
 /** A select box of the field's own choices. */
 const selectBox = (
   field: FormField & { kind: "select" },
+  params?: CopyParams,
 ): ChoiceField<"select"> => {
-  const choices = requireValue(
-    field.choices,
-    `The select field ${field.key} declares no choices`,
-  );
+  const missing = `The select field ${field.key} declares no choices`;
+  const choices = requireValue(field.choices, missing);
   const options = firstOf(
-    choices.map(({ label, value }) => ({
-      label: t(label),
-      value,
-    })),
-    `The select field ${field.key} declares no choices`,
+    choices.map(({ label, value }) => ({ label: t(label, params), value })),
+    missing,
   );
-  return {
-    ...boxHint(field),
-    ...definedProperties({
-      defaultValue: defaultText(field),
-      invalidMessage:
-        field.invalidMessageKey === undefined
-          ? undefined
-          : t(field.invalidMessageKey),
-    }),
-    label: t(field.label),
-    name: field.key,
+  return selectChoice(
+    field,
     options,
-    type: "select",
-  };
+    params,
+    definedProperties({
+      defaultValue: defaultText(field),
+      invalidMessage: translated(field.invalidMessageKey, params),
+    }),
+  );
 };
 
 /** The box's maxlength: the cap that the record's write checks. */
@@ -150,107 +299,162 @@ const boxCap = (field: FormField): Pick<InputField, "maxlength"> => {
   return max === null ? {} : { maxlength: max };
 };
 
-/** One text box: with the required fact and type its field kind shows. */
-type TextBox<Key extends string> = InputField<Key> & {
-  readonly type: (typeof BOX_TYPES)[TextKind];
+/** Numeric defaults on prices are minor-unit column defaults, not form text. */
+const defaultText = (field: FormField): string | undefined =>
+  field.default === undefined ||
+  (field.kind === "price" && typeof field.default === "number")
+    ? undefined
+    : String(field.default);
+
+const textRequired = (
+  field: FormField & { kind: TextKind },
+): Pick<InputField, "required"> => {
+  if (field.required !== undefined) return { required: field.required };
+  if (
+    OPTIONAL_TEXT_KINDS.has(field.kind) ||
+    (field.kind === "price" && field.default !== undefined)
+  ) {
+    return {};
+  }
+  return { required: field.default === undefined };
 };
 
-/** The text of a declared default, or nothing when the field declares none. */
-const defaultText = (field: FormField): string | undefined =>
-  field.default === undefined ? undefined : String(field.default);
-
-/** The facts every text box takes from its field: required unless the field
- *  declares a default, with the texts and rule the field declares. */
-const textFacts = (field: FormField & { kind: TextKind }) => ({
-  ...boxHint(field),
+/** The facts every text box takes from its field. */
+const textFacts = (
+  field: FormField & { kind: TextKind },
+  params?: CopyParams,
+) => ({
+  ...boxHint(field, params),
   ...boxCap(field),
   ...definedProperties({
     autocomplete: field.autocomplete,
+    autofocus: field.autofocus,
     defaultValue: defaultText(field),
-    hintHtml: field.hintHtml,
     parse: field.parse,
-    placeholder:
-      field.placeholder === undefined ? undefined : t(field.placeholder),
-    requiredMessage:
-      field.requiredMessageKey === undefined
-        ? undefined
-        : t(field.requiredMessageKey),
+    pattern: field.pattern,
+    placeholder: translated(field.placeholder, params),
+    requiredMessage: translated(field.requiredMessageKey, params),
+    title: translated(field.title, params),
     validate: field.validate,
   }),
-  label: t(field.label),
+  label: t(field.label, params),
   name: field.key,
-  required: field.required ?? field.default === undefined,
+  ...textRequired(field),
   ...BOX_RULES[field.kind],
 });
 
-/** The facts of a box that takes a whole number. */
-const wholeNumberFacts = (
+/** Shared whole-number input box builder for `count` and `optionalCount`. */
+const wholeNumberBox = (
   field: FormField & { kind: "count" | "optionalCount" },
-) => ({
-  ...textFacts(field),
-  ...wholeNumberFieldShape(t(field.label)),
+  params: CopyParams | undefined,
+  extra: Pick<InputField, "max" | "min" | "parse" | "required" | "validate">,
+): TextBox<string, "number"> => ({
+  ...textFacts(field, params),
+  ...wholeNumberFieldShape(t(field.label, params)),
+  ...extra,
 });
 
-/** A whole-number box. Its kind's own rule applies unless the field declares
- *  a parse or a check. */
-const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
-  ...wholeNumberFacts(field),
-  min: field.min ?? 0,
-  required: field.required ?? true,
-  ...definedProperties({ parse: field.parse, validate: field.validate }),
-});
-
-/** A whole-number box that can stay blank. The field gives the largest
- *  number that it accepts. */
-const optionalCountBox = (
-  field: FormField & { kind: "optionalCount" },
-): TextBox<string> => ({
-  ...wholeNumberFacts(field),
-  max: largestCount(field),
-  min: field.min ?? 0,
-});
-
-/** A money box. The field supplies its parse and its check. */
-const priceBox = (field: FormField & { kind: "price" }): TextBox<string> => ({
-  ...textFacts(field),
-  inputmode: "decimal",
-  type: "text",
-});
-
-/** A text box of the type its kind shows. A Markdown field takes a text
- *  area. */
+/** A text box of the type its kind shows. A Markdown field takes a textarea. */
 const textBox = (
   field: FormField & { kind: TextKind },
-): TextBox<string> | TextareaField =>
+  params?: CopyParams,
+): FreeTextBox<string, string> =>
   field.markdown === true
-    ? { ...textFacts(field), markdown: true, type: "textarea" }
-    : { ...textFacts(field), type: BOX_TYPES[field.kind] };
+    ? { ...textFacts(field, params), markdown: true, type: "textarea" }
+    : {
+        ...textFacts(field, params),
+        type: field.inputType === "url" ? "url" : BOX_TYPES[field.kind],
+      };
+
+type BoxBuilder = (field: FormField, params?: CopyParams) => AnyFieldBox;
 
 /** The builders that do more than a text box. */
-const OTHER_BOXES: Partial<
-  Record<FormFieldKind, (field: FormField) => FieldBox<string>>
-> = {
-  count: (field) => countBox(field as FormField & { kind: "count" }),
-  optionalCount: (field) =>
-    optionalCountBox(field as FormField & { kind: "optionalCount" }),
-  price: (field) => priceBox(field as FormField & { kind: "price" }),
-  select: (field) => selectBox(field as FormField & { kind: "select" }),
+const OTHER_BOXES: Partial<Record<FormFieldKind, BoxBuilder>> = {
+  contactFields: (field, params) =>
+    checkboxGroupChoice(
+      field,
+      picklistOptions(
+        ContactFieldSchema,
+        catalogLabel("fields.listing.contact"),
+      ),
+      validateListingFields,
+      params,
+    ),
+  count: (field, params) =>
+    wholeNumberBox(field as FormField & { kind: "count" }, params, {
+      min: field.min ?? 0,
+      required: field.required ?? true,
+      ...definedProperties({
+        max: field.max,
+        parse: field.parse,
+        validate: field.validate,
+      }),
+    }),
+  durationDays: (field, params) => ({
+    ...textFacts(field as FormField & { kind: "durationDays" }, params),
+    parse: parseSignedInt,
+    required: true,
+    type: "number",
+  }),
+  listingType: (field, params) =>
+    selectChoice(
+      field,
+      picklistOptions(ListingTypeSchema, catalogLabel("fields.listing.type")),
+      params,
+      { invalidMessage: t("fields.validation.listing_type") },
+    ),
+  optionalCount: (field, params) =>
+    wholeNumberBox(field as FormField & { kind: "optionalCount" }, params, {
+      max: largestCount(field),
+    }),
+  price: (field, params) => ({
+    ...textFacts(field as FormField & { kind: "price" }, params),
+    inputmode: "decimal",
+    type: "text",
+  }),
+  recurringInterval: (field, params) =>
+    selectChoice(
+      field,
+      blankThenPicklistOptions(
+        t("fields.listing.recurring_interval_none"),
+        RecurringIntervalSchema,
+        "fields.listing.recurring_interval",
+      ),
+      params,
+    ),
+  select: (field, params) =>
+    selectBox(field as FormField & { kind: "select" }, params),
   switch: switchBox,
+  weekdays: (field, params) =>
+    checkboxGroupChoice(
+      field,
+      requireChoiceOptions(
+        t(field.label, params),
+        VALID_DAY_NAMES.map((day) => ({ label: day, value: day })),
+      ),
+      validateBookableDays,
+      params,
+    ),
 };
 
 /** The box of one field, in the section that the field names. */
-const fieldBox = (field: FormField): FieldBox<string> => ({
-  ...(OTHER_BOXES[field.kind] ?? textBox)(
-    field as FormField & { kind: TextKind },
-  ),
-  ...definedProperties({ section: field.section }),
-});
+const fieldBox = (field: FormField, params?: CopyParams): AnyFieldBox => {
+  const build = OTHER_BOXES[field.kind];
+  return {
+    ...(build === undefined ? textBox : build)(
+      field as FormField & { kind: TextKind },
+      mergedParams(field, params),
+    ),
+    ...definedProperties({ section: field.section, visible: field.visible }),
+  };
+};
 
 /** The boxes of every field, in declaration order. */
 export const fieldsToBoxes = <const Fields extends readonly FormField[]>(
   fields: Fields,
+  params?: CopyParams,
 ): FieldBoxes<Fields> =>
-  fields.map((field) => fieldBox(field)) as FieldBoxes<Fields>;
+  fields.map((field) => fieldBox(field, params)) as FieldBoxes<Fields>;
 
 /** The per-request form of a builder that makes a fresh box list. */
 export const fieldsFormFrom = <const Fields extends readonly Field[]>(

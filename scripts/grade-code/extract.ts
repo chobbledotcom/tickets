@@ -6,14 +6,15 @@
  * `deno task precommit` would say about the file.
  */
 
-import { isNotNullish } from "#fp";
+import { isNotNullish, mapNotNullish } from "#fp";
 import { readComments } from "#scripts/check-comments/rules.ts";
 import { countLines } from "#scripts/check-file-lengths/rules.ts";
 import { topLevelImports } from "#scripts/check-imports/rules.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { isFunctionExpression } from "#scripts/node-rule.ts";
 import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 import { blankSpans, stringSpanTexts } from "#scripts/typescript-lex.ts";
-import { walkNodes } from "#scripts/walk-nodes.ts";
+import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
 /** Which tree a file sits in, because the rules that apply differ. */
 export type CodeKind =
@@ -85,10 +86,10 @@ const lineTextAt = (content: string, index: number): string => {
 };
 
 /** The hit one match makes: its line, with that line's source. */
-const hitAtIndex = (content: string, index: number): LineHit => {
-  const { line } = lineColumnAt(content, index);
-  return { line, text: lineTextAt(content, index) };
-};
+const hitAtIndex = (content: string, index: number): LineHit => ({
+  line: lineAt(content, index),
+  text: lineTextAt(content, index),
+});
 
 /** Every regex match on `text`, as a line-addressed hit. */
 const hitsFrom = (content: string, text: string, pattern: RegExp): LineHit[] =>
@@ -105,20 +106,17 @@ const assertionHits = (
   content: string,
   statements: ParsedStatement[],
 ): { assertions: LineHit[]; casts: LineHit[] } => {
-  const assertions: LineHit[] = [];
-  const casts: LineHit[] = [];
-  walkNodes(statements, (node) => {
-    if (node.type === "TSNonNullExpression") {
-      assertions.push(hitAtIndex(content, node.start as number));
-    }
-    if (
-      node.type === "TSAsExpression" &&
-      !/\bas\s+const\b/.test(nodeText(content, node))
-    ) {
-      casts.push(hitAtIndex(content, node.start as number));
-    }
-  });
-  return { assertions, casts };
+  const nodes = nodesOf(statements);
+  const hitsFor = (keep: (node: ProgramNode) => boolean): LineHit[] =>
+    nodes.filter(keep).map((node) => hitAtIndex(content, node.start as number));
+  return {
+    assertions: hitsFor((node) => node.type === "TSNonNullExpression"),
+    casts: hitsFor(
+      (node) =>
+        node.type === "TSAsExpression" &&
+        !/\bas\s+const\b/.test(nodeText(content, node)),
+    ),
+  };
 };
 
 /** A function the file declares at the top level, and where it starts. The
@@ -147,8 +145,7 @@ const functionsDeclaredBy = (node: ParsedStatement): DeclaredFunction[] => {
     if (
       one.id.type !== "Identifier" ||
       init === null ||
-      (init.type !== "ArrowFunctionExpression" &&
-        init.type !== "FunctionExpression")
+      !isFunctionExpression(init)
     ) {
       return [];
     }
@@ -189,11 +186,7 @@ const untypedObjectStarts = (
     if (value.type === "Identifier") {
       return untypedLocalStart(local, value.name as string);
     }
-    if (
-      (value.type === "ArrowFunctionExpression" ||
-        value.type === "FunctionExpression") &&
-      !isNotNullish(value.returnType)
-    ) {
+    if (isFunctionExpression(value) && !isNotNullish(value.returnType)) {
       return [value.start as number];
     }
     return [];
@@ -249,10 +242,8 @@ const untypedExportStarts = (
   if (declaration.type === "ObjectExpression") {
     return untypedObjectStarts(declaration, local);
   }
-  const isFunction =
-    declaration.type === "ArrowFunctionExpression" ||
-    declaration.type === "FunctionExpression";
-  return isFunction && !isNotNullish(declaration.returnType)
+  return isFunctionExpression(declaration) &&
+    !isNotNullish(declaration.returnType)
     ? [statement.start]
     : [];
 };
@@ -269,7 +260,7 @@ const missingReturnTypeHits = (
   );
   return statements
     .flatMap((statement) => untypedExportStarts(content, statement, local))
-    .sort((left, right) => left - right)
+    .toSorted((left, right) => left - right)
     .map((start) => hitAtIndex(content, start));
 };
 
@@ -301,16 +292,12 @@ const WRITE_CALL = new RegExp(
 
 const writeCallsFrom = (content: string): LineHit[] => {
   const codeOnly = blankSpans(content, true);
-  const hits: LineHit[] = [];
-  for (const match of codeOnly.matchAll(WRITE_CALL)) {
-    const callee = match[0]
-      .replace(/\s*\(\s*$/, "")
-      .split(".")
-      .pop()!;
-    if (NON_WRITE_HELPERS[callee] === true) continue;
-    hits.push(hitAtIndex(content, match.index));
-  }
-  return hits;
+  return [...codeOnly.matchAll(WRITE_CALL)]
+    .filter((match) => {
+      const callee = match[0].replace(/\s*\(\s*$/, "").replace(/^.*\./, "");
+      return NON_WRITE_HELPERS[callee] !== true;
+    })
+    .map((match) => hitAtIndex(content, match.index));
 };
 
 /** A statement's first words, as SQL writes them. Bare "delete" and
@@ -332,7 +319,7 @@ const JARGON_RE =
 /** Computer-science words the file leans on, for the language question. */
 const jargonHits = (content: string): { line: number; word: string }[] =>
   [...content.matchAll(JARGON_RE)].map((match) => ({
-    line: lineColumnAt(content, match.index).line,
+    line: lineAt(content, match.index),
     word: match[0].toLowerCase(),
   }));
 
@@ -357,23 +344,16 @@ const hrefTextOf = (
 
 /** The href sources in JSX: the string of a literal, or the full text of an
  * expression, nested braces included. */
-const jsxHrefs = (content: string, statements: ParsedStatement[]): string[] => {
-  const hrefs: string[] = [];
-  walkNodes(statements, (node) => {
-    const href = hrefTextOf(content, node);
-    if (href !== null) hrefs.push(href);
-  });
-  return hrefs;
-};
+const jsxHrefs = (content: string, statements: ParsedStatement[]): string[] =>
+  mapNotNullish((node: ProgramNode) => hrefTextOf(content, node))(
+    nodesOf(statements),
+  );
 
 /** Whether the parsed program renders JSX, so the copy questions apply. */
-const hasJsx = (statements: ParsedStatement[]): boolean => {
-  let found = false;
-  walkNodes(statements, (node) => {
-    if (node.type === "JSXElement" || node.type === "JSXFragment") found = true;
-  });
-  return found;
-};
+const hasJsx = (statements: ParsedStatement[]): boolean =>
+  nodesOf(statements).some(
+    (node) => node.type === "JSXElement" || node.type === "JSXFragment",
+  );
 
 /** Read one file into every fact the grader needs. */
 export const extractCode = (file: string, content: string): CodeFacts => {

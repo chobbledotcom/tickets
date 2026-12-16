@@ -1,4 +1,5 @@
-import { splitFlagValues } from "#scripts/flag-values.ts";
+import { requireFlagValues } from "#scripts/flag-values.ts";
+import { unfold } from "#scripts/fp.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
 
@@ -27,9 +28,11 @@ interface SpecSelection {
 export const shouldCheckUnusedSteps = (selection: SpecSelection): boolean =>
   selection.paths === undefined && selection.tags === undefined;
 
+const TAGS_ERROR = "--tags needs a tag expression";
+
 const tagExpression = (value: string | undefined): string => {
   if (!value || value.startsWith("--")) {
-    throw new Error("--tags needs a tag expression");
+    throw new Error(TAGS_ERROR);
   }
   return value;
 };
@@ -61,35 +64,53 @@ const directArgumentCount = (args: string[], index: number): number => {
 };
 
 export const parseSpecArgs = (args: string[]): SpecCliOptions => {
-  const { rest, values } = splitFlagValues(args, "--tags");
+  const { rest, values } = requireFlagValues(args, "--tags", TAGS_ERROR);
   const unknown = rest.find((value) => value.startsWith("--"));
   if (unknown) throw new Error(`Unknown specs option ${unknown}`);
   // Every occurrence is checked, and like repeated flags anywhere, the last wins.
-  const tags = values.map(tagExpression).at(-1);
+  const tags = values.at(-1);
   return { paths: rest, ...(tags === undefined ? {} : { tags }) };
 };
 
-export const focusedTargets = (args: string[]): FocusedTargets => {
-  const specPaths: string[] = [];
-  const testArgs: string[] = [];
-  let tags: string | undefined;
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index]!;
-    if (arg === "--tags") {
-      tags = tagExpression(args[++index]);
-      continue;
-    }
-    const directCount = directArgumentCount(args, index);
-    if (directCount > 0) {
-      testArgs.push(...args.slice(index, index + directCount));
-      index += directCount - 1;
-      continue;
-    }
-    if (isFeaturePath(arg) || isSpecPath(arg)) {
-      specPaths.push(arg);
-      continue;
-    }
-    testArgs.push(arg);
+type TargetPiece =
+  | { kind: "spec"; values: string[] }
+  | { kind: "tags"; values: string[] }
+  | { kind: "test"; values: string[] };
+
+const readTargetPiece = (
+  args: string[],
+  index: number,
+): { next: number; value: TargetPiece } => {
+  const arg = args[index]!;
+  if (arg === "--tags") {
+    return {
+      next: index + 2,
+      value: { kind: "tags", values: [tagExpression(args[index + 1])] },
+    };
   }
-  return { specPaths, testArgs, ...(tags === undefined ? {} : { tags }) };
+  const directCount = directArgumentCount(args, index);
+  if (directCount > 0) {
+    return {
+      next: index + directCount,
+      value: { kind: "test", values: args.slice(index, index + directCount) },
+    };
+  }
+  if (isFeaturePath(arg) || isSpecPath(arg)) {
+    return { next: index + 1, value: { kind: "spec", values: [arg] } };
+  }
+  return { next: index + 1, value: { kind: "test", values: [arg] } };
+};
+
+export const focusedTargets = (args: string[]): FocusedTargets => {
+  const pieces = unfold(0, (index) =>
+    index >= args.length ? null : readTargetPiece(args, index),
+  );
+  const valuesOf = (kind: TargetPiece["kind"]): string[] =>
+    pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
+  const tags = valuesOf("tags").at(-1);
+  return {
+    specPaths: valuesOf("spec"),
+    testArgs: valuesOf("test"),
+    ...(tags === undefined ? {} : { tags }),
+  };
 };

@@ -1,9 +1,10 @@
 import { encodeBase64 } from "jsr:@std/encoding@^1.0.0/base64";
-import { fromFileUrl } from "@std/path";
+import { join } from "@std/path";
 import type { OnLoadResult, OnResolveResult, Plugin } from "esbuild";
 import { map } from "#fp";
 import { normalizePath } from "#scripts/path.ts";
 import { ASSETS, readAsset } from "#shared/images/wasm-assets.ts";
+import { projectRoot } from "./project-root.ts";
 import { STATIC_CDN_REQUEST_TIMEOUT_MS } from "./static-cdn.ts";
 
 type ExportAsset = Pick<(typeof ASSETS)[number], "exportName">;
@@ -11,9 +12,7 @@ type ExportAsset = Pick<(typeof ASSETS)[number], "exportName">;
 export const wasmFilename = (asset: ExportAsset): string =>
   `${asset.exportName}.wasm`;
 
-const IMAGES_DIR = fromFileUrl(
-  new URL("../src/shared/images", import.meta.url),
-);
+const IMAGES_DIR = join(projectRoot, "src", "shared", "images");
 const NAMESPACE = "inline-jsquash-wasm";
 
 export const isBytesImport = (
@@ -43,14 +42,14 @@ export const buildModule = <Entry extends ExportAsset>(
     "  return out;",
     "};",
   ];
-  for (const asset of assets) {
+  const assetLines = assets.flatMap((asset) => {
     const b64 = encodeBase64(readBytes(asset));
-    lines.push(
+    return [
       `const ${asset.exportName}Bytes = b64ToBytes(${JSON.stringify(b64)});`,
       `export const ${asset.exportName} = () => ${asset.exportName}Bytes;`,
-    );
-  }
-  return lines.join(";");
+    ];
+  });
+  return [...lines, ...assetLines].join(";");
 };
 
 export const buildPackageModule = (): string =>

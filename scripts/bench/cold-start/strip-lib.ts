@@ -26,15 +26,15 @@ export const stripBase64Payloads = (
   code: string,
   minChars: number,
 ): StripResult => {
-  const stripped: StrippedPayload[] = [];
-  const out = code.replace(
-    new RegExp(`"[A-Za-z0-9+/=]{${minChars},}"`, "g"),
-    (match, offset: number) => {
-      stripped.push({ lengthChars: match.length - 2, startIndex: offset });
-      return '""';
-    },
+  const pattern = new RegExp(`"[A-Za-z0-9+/=]{${minChars},}"`, "g");
+  const stripped: StrippedPayload[] = Array.from(
+    code.matchAll(pattern),
+    (match) => ({
+      lengthChars: match[0].length - 2,
+      startIndex: match.index,
+    }),
   );
-  return { code: out, stripped };
+  return { code: code.replace(pattern, '""'), stripped };
 };
 
 /** Total characters removed by a strip pass. */
@@ -43,7 +43,7 @@ export const strippedChars = (result: StripResult): number =>
 
 /** Middle value of a sorted copy — the stable summary for noisy timings. */
 export const median = (values: readonly number[]): number => {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const upper = sorted[Math.floor(sorted.length / 2)];
   if (upper === undefined) return Number.NaN;
   if (sorted.length % 2 === 1) return upper;

@@ -8,6 +8,7 @@
  */
 
 import { globToRegExp, join, normalize, SEPARATOR } from "@std/path";
+import { mapSequential } from "#fp";
 import { statOrNull } from "#scripts/not-found.ts";
 import { collectFiles } from "#scripts/walk-files.ts";
 
@@ -24,12 +25,11 @@ const GLOB_CHARS = /[*?{}[\]!()\\]/;
  * leading separator to start from.
  */
 const staticBase = (glob: string): string => {
-  const fixed: string[] = [];
-  for (const segment of normalize(glob).split(SEPARATOR)) {
-    if (GLOB_CHARS.test(segment)) break;
-    fixed.push(segment);
-  }
-  return fixed.join(SEPARATOR);
+  const segments = normalize(glob).split(SEPARATOR);
+  const firstGlob = segments.findIndex((segment) => GLOB_CHARS.test(segment));
+  return (firstGlob < 0 ? segments : segments.slice(0, firstGlob)).join(
+    SEPARATOR,
+  );
 };
 
 /** Every file a glob names below `basePath` — or the path itself, when the
@@ -53,18 +53,15 @@ export const expand = async (
   globs: string[],
   from: string = Deno.cwd(),
 ): Promise<string[]> => {
-  const paths = new Set<string>();
-  for (const glob of globs) {
+  const matched = await mapSequential(async (glob: string) => {
     const absGlob = join(from, glob);
     const pattern = globToRegExp(absGlob, { extended: true, globstar: true });
     const basePath = staticBase(absGlob);
     const base = await statOrNull(basePath);
-    if (base === null) continue;
-    for (const path of await matchesUnder(base, basePath, (candidate) =>
+    if (base === null) return [];
+    return await matchesUnder(base, basePath, (candidate) =>
       pattern.test(candidate),
-    )) {
-      paths.add(path);
-    }
-  }
-  return [...paths].sort();
+    );
+  })(globs);
+  return [...new Set(matched.flat())].toSorted();
 };

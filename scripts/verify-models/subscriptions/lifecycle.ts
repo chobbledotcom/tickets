@@ -87,11 +87,12 @@ export const { controls, modelData } = producerFor(
   ),
   (changedData) => [
     {
-      data: changedData((facts) => {
-        facts.moves = facts.moves.map((fact) =>
+      data: changedData((facts) => ({
+        ...facts,
+        moves: facts.moves.map((fact) =>
           fact.scenario === LAST_RENEWAL ? { ...fact, recordedAfter: 0 } : fact,
-        );
-      }),
+        ),
+      })),
       name: "end before the last renewal",
       phase: "step",
     },

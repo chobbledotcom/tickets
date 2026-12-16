@@ -17,13 +17,8 @@ const isErrorLine = (line: string): boolean =>
 
 /** Collect lines from the first section-start onward */
 const collectFromSections = (lines: string[]): string[] => {
-  const output: string[] = [];
-  let capturing = false;
-  for (const line of lines) {
-    if (isSectionStart(line)) capturing = true;
-    if (capturing) output.push(line);
-  }
-  return output;
+  const first = lines.findIndex(isSectionStart);
+  return first === -1 ? [] : lines.slice(first);
 };
 
 /** Extract only failures and errors from deno test output */

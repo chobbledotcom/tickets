@@ -74,16 +74,17 @@ export const admissionFacts = (): {
   facts: CheckoutFacts["admissions"];
   universe: string[];
 } => {
-  const facts: CheckoutFacts["admissions"] = [];
-  const universe: string[] = [];
-  for (const provider of [...PaymentProviderSchema.options, null]) {
-    for (const { shape, intent, total } of admissionCases()) {
-      const scenario = `${provider ?? "none"}-${shape}`;
-      universe.push(scenario);
+  const cases = admissionCases();
+  const facts: CheckoutFacts["admissions"] = [
+    ...PaymentProviderSchema.options,
+    null,
+  ].flatMap((provider) =>
+    cases.map(({ shape, intent, total }) => {
+      const providerName = provider ?? "none";
       const recurring = intent.items.filter(
         (line) => line.recurring !== undefined,
       );
-      facts.push({
+      return {
         attempt: 1,
         checkoutAccepted: subscriptionCheckoutError(provider, intent) === null,
         deposit: intent.reservationAmount !== undefined,
@@ -95,13 +96,13 @@ export const admissionFacts = (): {
               (allocation) => allocation.childId === line.listingId,
             ),
         ),
-        provider: provider ?? "none",
-        scenario,
+        provider: providerName,
+        scenario: `${providerName}-${shape}`,
         shape,
         subscriptions: recurring.length,
         total,
-      });
-    }
-  }
-  return { facts, universe };
+      };
+    }),
+  );
+  return { facts, universe: facts.map((fact) => fact.scenario) };
 };

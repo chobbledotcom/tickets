@@ -5,6 +5,9 @@
  *  equal candidates are the operator's to separate.
  */
 
+import { associateWith } from "@std/collections/associate-with";
+import { slidingWindows } from "@std/collections/sliding-windows";
+import { sumByKey } from "#fp";
 import { matchKey } from "#shared/keys.ts";
 
 export type ListingRef = { readonly id: number; readonly name: string };
@@ -28,14 +31,14 @@ export type ListingChoice =
   | { readonly kind: "no-title" };
 
 /** Filler words that do not name a product in an Etsy title. */
-const GENERIC: Readonly<Record<string, true>> = Object.fromEntries(
+const GENERIC: Readonly<Record<string, true>> = associateWith(
   `spa gift box hamper set care self pamper for her him them mum mother
    sister friend wife girlfriend women ladies lady personalised personalized
    handmade natural organic vegan luxury beauty bath body products xmas
    christmas birthday unique thoughtful best selling listing new sale`
     .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => [word, true] as const),
+    .filter(Boolean),
+  () => true,
 );
 
 /** A clean listing name. The first title segment names the product; when that
@@ -72,18 +75,14 @@ const words = (text: string): string[] =>
 /** The adjacent letter pairs of a text. */
 const letterPairs = (text: string): string[] => {
   const letters = text.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return Array.from({ length: Math.max(0, letters.length - 1) }, (_, index) =>
-    letters.slice(index, index + 2),
-  );
+  return slidingWindows([...letters], 2).map((pair) => pair.join(""));
 };
 
 /** How many times each pair appears. */
-const countsOf = (pairs: readonly string[]): Map<string, number> =>
-  pairs.reduce((counts, pair) => {
-    // single-assignment-ignore: The count records each pair once.
-    counts.set(pair, (counts.get(pair) ?? 0) + 1);
-    return counts;
-  }, new Map<string, number>());
+const countsOf = sumByKey(
+  (pair: string) => pair,
+  () => 1,
+);
 
 /** The number of pairs that appear in both lists, each occurrence once. */
 const sharedPairs = (

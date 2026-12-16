@@ -1,8 +1,7 @@
 /** Production-backed checkout evidence. No live provider or application DB is used. */
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import { tlaModule, tlaStringSet } from "#scripts/verify-models/data.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { admissionFacts } from "./checkout-admission.ts";
 import { CHECKOUT_TABLES, type CheckoutFacts } from "./checkout-facts.ts";
 import {
@@ -20,54 +19,48 @@ const runCheckoutFacts = (
 ): Promise<CheckoutFacts> =>
   withSubscriptionDb(async () => {
     const admissions = admissionFacts();
-    const facts: CheckoutFacts = {
-      admissions: admissions.facts,
-      admissionUniverse: admissions.universe,
-      plans: [],
-      planUniverse: [],
-      requests: [],
-      requestUniverse: [],
-    };
-    const storePlans = async (
-      example: CheckoutCase,
-      start: SubscriptionStart,
-    ): Promise<void> => {
-      const plans = await observePlans(example, start, boundary);
-      facts.plans.push(...plans.facts);
-      facts.planUniverse.push(...plans.universe);
-    };
     const cases = checkoutCases();
-    for (const example of cases) {
-      facts.requestUniverse.push(example.scenario);
+    const checkoutRuns = await mapSequential(async (example: CheckoutCase) => {
       const observed = await observeCheckout(example, boundary);
-      facts.requests.push(observed.request);
-      await storePlans(example, observed.start);
-    }
+      const plans = await observePlans(example, observed.start, boundary);
+      return { plans, request: observed.request };
+    })(cases);
     const first = requireValue(cases[0], "Checkout has no calendar domain");
     // These supplied amounts check local attachment arithmetic, not Stripe price
     // acceptance. A quantity-zero retained row can still have a live plan.
-    for (const [offset, amount] of [0, 3, 9007199254740000].entries()) {
-      const index = cases.length + offset + 1;
-      const start = {
-        ...first.start,
-        amount,
-        id: `sub_local_${index}`,
-        listingId: index * 10 + 1,
-      };
-      const example = {
-        ...first,
-        index,
-        policy: {
-          mode: "calculate_from_total",
-          rateBasisPoints: offset === 1 ? 10000 : 0,
-        } as const,
-        quantity: 0,
-        scenario: `local-${index}`,
-        start,
-      };
-      await storePlans(example, start);
-    }
-    return facts;
+    const localCases: CheckoutCase[] = [0, 3, 9007199254740000].map(
+      (amount, offset) => {
+        const index = cases.length + offset + 1;
+        return {
+          ...first,
+          index,
+          policy: {
+            mode: "calculate_from_total",
+            rateBasisPoints: offset === 1 ? 10000 : 0,
+          } as const,
+          quantity: 0,
+          scenario: `local-${index}`,
+          start: {
+            ...first.start,
+            amount,
+            id: `sub_local_${index}`,
+            listingId: index * 10 + 1,
+          },
+        };
+      },
+    );
+    const localPlans = await mapSequential((example: CheckoutCase) =>
+      observePlans(example, example.start, boundary),
+    )(localCases);
+    const allPlans = [...checkoutRuns.map((run) => run.plans), ...localPlans];
+    return {
+      admissions: admissions.facts,
+      admissionUniverse: admissions.universe,
+      plans: allPlans.flatMap((plans) => plans.facts),
+      planUniverse: allPlans.flatMap((plans) => plans.universe),
+      requests: checkoutRuns.map((run) => run.request),
+      requestUniverse: cases.map((example) => example.scenario),
+    };
   });
 
 /** Clean facts run once for each process; injected boundaries run fresh. */
@@ -188,9 +181,10 @@ export const { controls, modelData } = producerFor(
   ({ admissions, plans, requests }) => ({ admissions, plans, requests }),
   FAULTS,
   () => [],
-  (facts) => [
-    facts.admissionUniverse,
-    facts.requestUniverse,
-    facts.planUniverse,
-  ],
+  (facts) => ({
+    ...facts,
+    admissionUniverse: [],
+    planUniverse: [],
+    requestUniverse: [],
+  }),
 );

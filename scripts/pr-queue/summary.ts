@@ -117,19 +117,27 @@ type ReviewThread = GraphQlPr["reviewThreads"]["nodes"][number];
 const UNKNOWN_REVIEWER = "an unknown reviewer";
 const aggregateUnresolved = (
   pr: GraphQlPr,
-): Map<string, { current: number; outdated: number }> =>
-  reduce((by, thread: ReviewThread) => {
-    if (thread.isResolved) return by;
-    // An empty or missing first-comment author both read as an unknown
-    // reviewer — an open thread must never vanish for want of a login.
-    const author = thread.comments.nodes[0]?.author?.login || UNKNOWN_REVIEWER;
-    const entry = by.get(author) ?? { current: 0, outdated: 0 };
-    thread.isOutdated ? entry.outdated++ : entry.current++;
-    by.set(author, entry);
-    return by;
-  }, new Map<string, { current: number; outdated: number }>())(
-    pr.reviewThreads.nodes,
+): Map<string, { current: number; outdated: number }> => {
+  const unresolved = pr.reviewThreads.nodes.filter(
+    (thread: ReviewThread) => !thread.isResolved,
   );
+  // An empty or missing first-comment author both read as an unknown
+  // reviewer — an open thread must never vanish for want of a login.
+  return new Map(
+    [
+      ...Map.groupBy(
+        unresolved,
+        (thread) => thread.comments.nodes[0]?.author?.login || UNKNOWN_REVIEWER,
+      ),
+    ].map(([author, threads]) => {
+      const outdated = threads.filter((thread) => thread.isOutdated).length;
+      return [
+        author,
+        { current: threads.length - outdated, outdated },
+      ] as const;
+    }),
+  );
+};
 
 /**
  * Total current (on-the-latest-code) open threads, across all commenters. Only

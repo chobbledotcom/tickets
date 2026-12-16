@@ -21,7 +21,7 @@ import {
   sql,
   sqlName,
 } from "#db/sql.ts";
-import { isReadSql } from "#db/sql-text.ts";
+import { isReadSql, writesRows } from "#db/sql-text.ts";
 import type { StatementClient } from "#db/statement-client.ts";
 import { trackedTxBatch, trackedTxExecute } from "#db/tracked-transaction.ts";
 import { lazyRef } from "#fp";
@@ -41,6 +41,10 @@ export const executeScript = async (
   const bound = statements.find((statement) => statement.args.length > 0);
   if (bound) {
     throw new Error(`A script statement cannot bind values: ${bound.sql}`);
+  }
+  const write = statements.find(writesRows);
+  if (write) {
+    throw new Error(`A script statement cannot write rows: ${write.sql}`);
   }
   const script = `${statements.map((statement) => statement.sql).join(";\n")};`;
   await withRoundTripGuard(dbGetter()).executeMultiple(script);
@@ -99,7 +103,9 @@ export const queryAllPrimary = async <T>(statement: Read<T>): Promise<T[]> => {
 
 /** Query all rows as a typed array, pinning to the primary when required. */
 export const queryAll = async <T>(statement: Read<T>): Promise<T[]> =>
-  mustReadFromPrimary() && primaryReadMode() !== "read"
+  mustReadFromPrimary() &&
+  primaryReadMode() !== "read" &&
+  isReadSql(statement.sql)
     ? queryAllPrimary<T>(statement)
     : resultRows<T>(await execute(statement));
 

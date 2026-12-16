@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { requiredMapValue } from "#fp";
+import { mapSequential, requiredMapValue } from "#fp";
 import { assignTourVan, ensureTourVan } from "#scripts/preview/deliveries.ts";
 import { PREVIEW_ATTENDEES } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
@@ -13,7 +13,7 @@ import {
   readPage,
   type SiteClient,
 } from "#scripts/preview/site-client.ts";
-import { mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+import { namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
   adminApiCustomRoute,
@@ -113,7 +113,7 @@ const reserveHires = async (
     (row) => row.listing_attendee_id,
   );
   return (line: number, { status, stock }: Hire) =>
-    mapInOrder(stock, ({ sku, kit = false, quantity = 1 }) =>
+    mapSequential(({ sku, kit = false, quantity = 1 }: Hire["stock"][number]) =>
       namedStep(sku, async () => {
         const itemId = requiredMapValue(ids, sku);
         const saved = byLine
@@ -145,7 +145,7 @@ const reserveHires = async (
           );
         }
       }),
-    );
+    )(stock);
 };
 
 export const ensureHires = async (
@@ -158,17 +158,18 @@ export const ensureHires = async (
   const van = await ensureTourVan(client, username);
   const reserve = await reserveHires(transport, itemIds);
   const groups = Map.groupBy(PREVIEW_HIRES, (hire) => hire.listingName);
-  const rosters = await mapInOrder([...groups], async ([name, hires]) => {
-    const listingId = requiredMapValue(listingIds, name);
-    return { hires, listingId, rows: await roster(transport, listingId) };
-  });
+  const rosters = await mapSequential(
+    async ([name, hires]: readonly [string, Hire[]]) => {
+      const listingId = requiredMapValue(listingIds, name);
+      return { hires, listingId, rows: await roster(transport, listingId) };
+    },
+  )([...groups]);
   const day = await firstDay(
     transport,
     firstOf(rosters, "Missing hire roster")[0].rows,
   );
-  const lines = await mapInOrder(
-    rosters,
-    async ({ hires, listingId, rows }) => {
+  const lines = await mapSequential(
+    async ({ hires, listingId, rows }: (typeof rosters)[number]) => {
       const customers = await ensureRecords(
         "name",
         () => Promise.resolve(rows),
@@ -189,17 +190,17 @@ export const ensureHires = async (
           ),
         ),
       );
-      return mapInOrder(
-        pairEnsured(hires, customers),
-        ({ ensured: { line, row }, spec: hire }) =>
+      const paired = pairEnsured(hires, customers);
+      return mapSequential(
+        ({ ensured: { line, row }, spec: hire }: (typeof paired)[number]) =>
           namedStep(row.name, async () => {
             await assignTourVan(client, van, row.id, ...hire.times);
             if (hire.stock.length)
               await reserve(await stockLine(client, row.id), hire);
             return line;
           }),
-      );
+      )(paired);
     },
-  );
+  )(rosters);
   return lines.flat();
 };

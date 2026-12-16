@@ -18,11 +18,11 @@ import {
   setEdgeScriptSecretImpl,
 } from "#shared/bunny-edge-script.ts";
 import {
+  configurePullZoneCacheImpl,
   type EdgeScriptLookup,
   findPullZoneIdImpl,
   getCdnHostnameImpl,
   getEdgeScriptImpl,
-  updatePullZoneImpl,
   validateCustomDomainImpl,
 } from "#shared/bunny-pull-zone.ts";
 import { delay } from "#shared/now.ts";
@@ -50,6 +50,7 @@ export const bunnyCdnApi = {
     checkSubdomainAvailableImpl({
       getDnsZone: () => bunnyCdnApi.getDnsZone(),
     })(subdomain),
+  configurePullZoneCache: configurePullZoneCacheImpl,
   createEdgeScript: createEdgeScriptImpl,
   delay,
   deleteDnsRecord: deleteDnsRecordImpl,
@@ -71,7 +72,6 @@ export const bunnyCdnApi = {
         bunnyCdnApi.validateCustomDomain(hostname),
     })(subdomain),
   setEdgeScriptSecret: setEdgeScriptSecretImpl,
-  updatePullZone: updatePullZoneImpl,
   validateCustomDomain: (hostname: string): Promise<BunnyApiResult> =>
     validateCustomDomainImpl({
       findPullZoneId: () => bunnyCdnApi.findPullZoneId(),
@@ -88,9 +88,7 @@ export const bunnyHostingProvider: HostingProviderApi = {
     const createResult = await bunnyCdnApi.createEdgeScript(name, code);
     if (!createResult.ok) return createResult;
     const { scriptId, pullZoneId, defaultHostname } = createResult;
-    const pzResult = await bunnyCdnApi.updatePullZone(pullZoneId, {
-      DisableCookies: false,
-    });
+    const pzResult = await bunnyCdnApi.configurePullZoneCache(pullZoneId);
     if (!pzResult.ok) return pzResult;
     const allSecrets: [string, string][] = [
       ...secrets,

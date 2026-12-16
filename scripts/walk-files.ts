@@ -1,4 +1,5 @@
 import { join } from "@std/path";
+import { mapSequential } from "#fp";
 
 /**
  * What `directory` holds, as a list. A directory that is not there fails here,
@@ -7,11 +8,7 @@ import { join } from "@std/path";
  */
 export const directoryEntries = async (
   directory: string,
-): Promise<Deno.DirEntry[]> => {
-  const entries: Deno.DirEntry[] = [];
-  for await (const entry of Deno.readDir(directory)) entries.push(entry);
-  return entries;
-};
+): Promise<Deno.DirEntry[]> => await Array.fromAsync(Deno.readDir(directory));
 
 /** Recursively yield every file path beneath `directory` (depth-first). */
 export async function* walkFiles(directory: string): AsyncGenerator<string> {
@@ -29,13 +26,8 @@ export async function* walkFiles(directory: string): AsyncGenerator<string> {
 export const collectFiles = async (
   directory: string,
   keep: (path: string) => boolean,
-): Promise<string[]> => {
-  const files: string[] = [];
-  for await (const path of walkFiles(directory)) {
-    if (keep(path)) files.push(path);
-  }
-  return files.sort();
-};
+): Promise<string[]> =>
+  (await Array.fromAsync(walkFiles(directory))).filter(keep).toSorted();
 
 /** Every file beneath a directory whose path matches, sorted. */
 const collectMatching =
@@ -45,6 +37,9 @@ const collectMatching =
 
 /** Every TypeScript file beneath `directory`, sorted. */
 export const collectSourceFiles = collectMatching(/\.[cm]?tsx?$/);
+
+/** Every test or spec file beneath `directory`, sorted. */
+export const collectTestFiles = collectMatching(/\.(?:test|spec)\.tsx?$/);
 
 /**
  * Files no code check reads: the browser bundles in `ui/static`, which esbuild
@@ -76,7 +71,7 @@ export const collectGateFiles = async (
     await collectMatching(/\.(?:css|scss)$/)(directory)
   ).filter((file) => file.endsWith(".scss") || !isGeneratedFile(file));
   const shellScripts = await collectMatching(/\.sh$/)(directory);
-  return [...gateScripts, ...stylesheets, ...shellScripts].sort();
+  return [...gateScripts, ...stylesheets, ...shellScripts].toSorted();
 };
 
 /**
@@ -89,11 +84,10 @@ export const collectFromFiles = async <Item>(
   collect: (root: string) => Promise<string[]>,
   read: (file: string, content: string) => Item[],
 ): Promise<Item[]> => {
-  const items: Item[] = [];
-  for (const root of roots) {
-    for (const file of await collect(root)) {
-      items.push(...read(file, await Deno.readTextFile(file)));
-    }
-  }
-  return items;
+  const files = (await mapSequential(collect)(roots)).flat();
+  return (
+    await mapSequential(async (file: string) =>
+      read(file, await Deno.readTextFile(file)),
+    )(files)
+  ).flat();
 };

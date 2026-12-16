@@ -15,7 +15,7 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import {
   corruptOneFact,
   type TlaFact,
@@ -30,7 +30,6 @@ import {
   withStockDb,
   writeOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
-import { observeInOrder } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
@@ -99,9 +98,10 @@ type Fact = TlaFact<typeof fields>;
 
 const facts = once(() =>
   withStockDb(() =>
-    observeInOrder(
-      StockTargetKindSchema.options,
-      async (kind): Promise<Fact> => {
+    mapSequential(
+      async (
+        kind: (typeof StockTargetKindSchema.options)[number],
+      ): Promise<Fact> => {
         const { id, remove, retire, revision, save } = await commands[kind]();
         const target = { id, kind };
         const attribute = await records.attributes.insert({
@@ -156,7 +156,7 @@ const facts = once(() =>
           staleOutcome: writeOutcome(old),
         };
       },
-    ),
+    )(StockTargetKindSchema.options),
   ),
 );
 

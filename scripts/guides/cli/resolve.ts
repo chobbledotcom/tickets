@@ -5,7 +5,7 @@ import { hideGuideVideos, writeGuideVideosOutput } from "./github-output.ts";
 
 const cdnUrl = loadCdnUrl(Deno.env.toObject());
 if (cdnUrl === null) {
-  await hideGuideVideos("No CDN_URL");
+  hideGuideVideos("No CDN_URL");
 } else {
   const resolved = await resolveGuideVideos({
     fetcher: fetch,
@@ -19,5 +19,5 @@ if (cdnUrl === null) {
   console.log(
     `Using the current guide video(s):\n${JSON.stringify(resolved.videos, null, 2)}`,
   );
-  await writeGuideVideosOutput(resolved.videos);
+  writeGuideVideosOutput(resolved.videos);
 }

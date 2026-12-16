@@ -106,6 +106,18 @@ const writeManifestSummary = (
   return schemaMismatch;
 };
 
+const tryOrReport = async <T>(
+  run: () => T | Promise<T>,
+  onError: (error: unknown) => void,
+): Promise<{ ok: true; value: T } | { ok: false }> => {
+  try {
+    return { ok: true, value: await run() };
+  } catch (error) {
+    onError(error);
+    return { ok: false };
+  }
+};
+
 export const runRestoreCli = async (deps: RestoreCliDeps): Promise<number> => {
   if (deps.args.length !== 1 || !deps.args[0]?.trim()) {
     deps.stderr(RESTORE_USAGE);
@@ -117,22 +129,22 @@ export const runRestoreCli = async (deps: RestoreCliDeps): Promise<number> => {
   if (dbUrl === null) return 1;
 
   deps.stdout(`Reading ${path}...`);
-  let data: Uint8Array;
-  try {
-    data = await deps.readFile(path);
-  } catch (error) {
-    deps.stderr(`Could not read ${path}: ${errorMessage(error)}`);
-    return 1;
-  }
+  const read = await tryOrReport(
+    () => deps.readFile(path),
+    (error) => deps.stderr(`Could not read ${path}: ${errorMessage(error)}`),
+  );
+  if (!read.ok) return 1;
+  const data = read.value;
 
-  let inspection: ReturnType<RestoreCliDeps["inspectBackupZip"]>;
-  try {
-    inspection = deps.inspectBackupZip(data);
-  } catch (error) {
-    deps.stderr(`${path} is not a valid database backup.`);
-    deps.stderr(errorMessage(error));
-    return 1;
-  }
+  const inspected = await tryOrReport(
+    () => deps.inspectBackupZip(data),
+    (error) => {
+      deps.stderr(`${path} is not a valid database backup.`);
+      deps.stderr(errorMessage(error));
+    },
+  );
+  if (!inspected.ok) return 1;
+  const inspection = inspected.value;
 
   deps.stdout(`Backup file: ${path} (${formatBytes(data.byteLength)})`);
   deps.stdout(`Target database: ${dbUrl}`);
@@ -173,16 +185,16 @@ export const runRestoreCli = async (deps: RestoreCliDeps): Promise<number> => {
   }
 
   deps.stdout("Database restored successfully.");
-  let commit: string;
-  try {
-    commit = await deps.readRecordedScriptCommit();
-  } catch (error) {
-    deps.stderr(
-      "The database was restored, but its build information could not be read: " +
-        errorMessage(error),
-    );
-    return 1;
-  }
+  const recorded = await tryOrReport(
+    () => deps.readRecordedScriptCommit(),
+    (error) =>
+      deps.stderr(
+        "The database was restored, but its build information could not be read: " +
+          errorMessage(error),
+      ),
+  );
+  if (!recorded.ok) return 1;
+  const commit = recorded.value;
   if (/^[0-9a-f]{40}$/.test(commit)) {
     deps.stdout(`The backup was running commit ${commit}.`);
     deps.stdout(

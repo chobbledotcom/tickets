@@ -8,10 +8,10 @@ import {
   reportCheck,
 } from "#scripts/check-report.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { parseModule } from "#scripts/parse-program.ts";
 import {
-  gitStdout,
+  gitNullPaths,
   mergeBaseOrThrow,
   type RunCommand,
 } from "#scripts/precommit/git.ts";
@@ -22,18 +22,11 @@ import {
 } from "#scripts/walk-files.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { dependencyFindings } from "./dependencies.ts";
-import type { Finding } from "./finding.ts";
+import { type Finding, findingKey } from "./finding.ts";
 import { typeFindings } from "./types.ts";
 
 const aliases = (text: string): Alias[] =>
   v.parse(AliasesSchema, parseJsonOrNull(text));
-
-const paths = async (run: RunCommand, args: string[]): Promise<string[]> => {
-  const text = await gitStdout(run, args, ({ stderr }) => {
-    throw new Error(`git ${args[0]} failed: ${stderr.trim()}`);
-  });
-  return text.split("\0").filter(Boolean);
-};
 
 const findings = (file: string, text: string, imports: Alias[]): Finding[] => {
   const parsed = parseModule(file, text);
@@ -44,7 +37,7 @@ const findings = (file: string, text: string, imports: Alias[]): Finding[] => {
 };
 
 const group = (items: Finding[]) =>
-  Map.groupBy(items, ({ rule, key }) => JSON.stringify([rule, key]));
+  Map.groupBy(items, (item) => findingKey(item));
 
 /** Each previous occurrence pays for one use, independent of line order. */
 const additions = (base: Finding[], head: Finding[]): Finding[] => {
@@ -98,14 +91,19 @@ export const checkComplexity = async (
   const base = await mergeBaseOrThrow(run, "type complexity check");
   const original = (file: string) => fileAtRevision(run, base, file);
   const changed = unique([
-    ...(await paths(run, [
+    ...(await gitNullPaths(run, [
       "diff",
       "--name-only",
       "--diff-filter=d",
       "-z",
       base,
     ])),
-    ...(await paths(run, ["ls-files", "--others", "--exclude-standard", "-z"])),
+    ...(await gitNullPaths(run, [
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ])),
   ]);
   const main = SOURCE_DIRS.filter((root) => root !== payments);
   const projects = [
@@ -128,7 +126,7 @@ export const checkComplexity = async (
       const prior = old === undefined ? [] : findings(file, old, before);
       return additions(prior, head).map(
         ({ message, rule, severity, start }) => {
-          const { line } = lineColumnAt(text, start);
+          const line = lineAt(text, start);
           const where = `${escapeAnnotationValue(file)}:${line}`;
           return { severity, text: `${where} [${rule}] ${message}` };
         },

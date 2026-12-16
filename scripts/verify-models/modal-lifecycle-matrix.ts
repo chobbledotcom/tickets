@@ -1,3 +1,4 @@
+import { range } from "#fp";
 import {
   type TlaFact,
   type TlaRecordSchema,
@@ -41,25 +42,33 @@ const orderedIds = <Row>(
 export const modalTargets = (
   facts: TargetFacts,
 ): readonly (readonly number[])[] => {
-  if (facts.snapshots.length === 0 || facts.events.length === 0) {
+  const snapshotCount = facts.snapshots.length;
+  const eventCount = facts.events.length;
+  if (snapshotCount === 0 || eventCount === 0) {
     throw new Error("Empty modal transition domain");
   }
   orderedIds(facts.snapshots, (row) => row.id, "state");
   orderedIds(facts.events, (row) => row.event, "event");
-  const rows = Array.from({ length: facts.snapshots.length }, () =>
-    Array<number | undefined>(facts.events.length),
+  const validated = facts.edges.map((edge) => ({
+    event: boundedIndex(edge.event, eventCount, "event"),
+    source: boundedIndex(edge.source, snapshotCount, "source"),
+    target: boundedIndex(edge.target, snapshotCount, "target"),
+  }));
+  const byCell = new Map(
+    validated.map((edge) => [
+      edge.source * eventCount + edge.event,
+      edge.target,
+    ]),
   );
-  for (const edge of facts.edges) {
-    const source = boundedIndex(edge.source, rows.length, "source");
-    const event = boundedIndex(edge.event, facts.events.length, "event");
-    const target = boundedIndex(edge.target, rows.length, "target");
-    const row = rows[source]!;
-    if (row[event] !== undefined) throw new Error("Duplicate modal transition");
-    row[event] = target;
+  if (byCell.size !== validated.length) {
+    throw new Error("Duplicate modal transition");
   }
-  return rows.map((row, source) =>
-    Array.from(row, (target, event) =>
-      requireValue(target, `Missing modal transition ${source}/${event}`),
+  return range(0, snapshotCount).map((source) =>
+    range(0, eventCount).map((event) =>
+      requireValue(
+        byCell.get(source * eventCount + event),
+        `Missing modal transition ${source}/${event}`,
+      ),
     ),
   );
 };

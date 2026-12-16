@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { compact, sameOrder } from "#fp";
+import { compact, mapSequential, sameOrder } from "#fp";
 import { ensureAttendees, ensureHires } from "#scripts/preview/bookings.ts";
 import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
@@ -39,7 +39,6 @@ import {
   andThen,
   catchResult,
   eachInOrder,
-  mapInOrder,
   namedStep,
   type Pace,
   poll,
@@ -169,9 +168,12 @@ const ensureImages = async (
       lines: recordLines("Image", body.name),
     })),
   );
-  return mapInOrder(
-    pairEnsured(PREVIEW_IMAGES, ensured),
-    ({ ensured: found, spec: { body, itemTypes } }) => {
+  const imageEntries = pairEnsured(PREVIEW_IMAGES, ensured);
+  return mapSequential(
+    ({
+      ensured: found,
+      spec: { body, itemTypes },
+    }: (typeof imageEntries)[number]) => {
       const items: ItemRef[] = itemTypes.map((item_type) => ({
         item_id: itemIds[item_type],
         item_type,
@@ -193,7 +195,7 @@ const ensureImages = async (
         return `Image ${body.name} linked.`;
       });
     },
-  );
+  )(imageEntries);
 };
 
 /** Put the listing on the about page, or keep the existing link. */
@@ -299,9 +301,10 @@ const seedSignedIn = async (
     "Missing primary preview listing",
   ).ensured;
   const listingIdByName = ensuredIdByKey(ensuredListings);
-  const listingTexts = await mapInOrder(seededListings, ({ ensured, spec }) =>
-    ensureListingText(transport, ensured, spec),
-  );
+  const listingTexts = await mapSequential(
+    ({ ensured, spec }: (typeof seededListings)[number]) =>
+      ensureListingText(transport, ensured, spec),
+  )(seededListings);
   const categories = await ensureCategories(transport, {
     groupId: group.id,
     listingId: listing.id,

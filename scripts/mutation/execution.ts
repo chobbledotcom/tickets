@@ -1,4 +1,4 @@
-import { partition } from "#fp";
+import { compact, lazyRef, partition } from "#fp";
 import { commandExitCode } from "#scripts/deno-command.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { isFeaturePath } from "#scripts/specs/paths.ts";
@@ -70,9 +70,9 @@ export const mutantTestEnv = (
   baseEnv: Record<string, string>,
   rebuildTestState: boolean,
 ): Record<string, string> => {
-  const env = { ...baseEnv };
-  if (rebuildTestState) delete env[TEST_STATE_DIR_ENV];
-  return env;
+  if (!rebuildTestState) return { ...baseEnv };
+  const { [TEST_STATE_DIR_ENV]: _stateDir, ...rest } = baseEnv;
+  return rest;
 };
 
 export interface StaticGateDeps {
@@ -178,27 +178,34 @@ export interface TestExecutionDeps {
 
 const realTestDeps: TestExecutionDeps = { runBatch: runTestBatch };
 
-interface BatchCursor {
-  batches: string[][];
-  next: number;
-}
+type WorkerOutcome =
+  | { outcome: "cancelled" }
+  | { failure: BatchFailure; outcome: "failed" }
+  | { outcome: "passed" };
 
 interface BatchRunContext {
   controller: AbortController;
   deps: TestExecutionDeps;
   env: Record<string, string>;
-  /** First failing batch, kept for the run's report. */
-  failure: { current: BatchFailure | null };
   /** First batch that outlived the limit, kept so the run can name the cause. */
-  frozen: { current: FrozenTestRun | null };
+  getFrozen(): FrozenTestRun | null;
   limitMs: number | null;
+  setFrozen(frozen: FrozenTestRun): void;
   signal: AbortSignal;
 }
 
 const runOneBatch = async (
   batch: string[],
-  { controller, deps, env, failure, frozen, limitMs, signal }: BatchRunContext,
-): Promise<Outcome | null> => {
+  {
+    controller,
+    deps,
+    env,
+    getFrozen,
+    limitMs,
+    setFrozen,
+    signal,
+  }: BatchRunContext,
+): Promise<WorkerOutcome | null> => {
   const startedAt = performance.now();
   // The batch clock compares this batch with the run's baseline. It can only
   // stop the run and name the cause; it never gives a mutant a verdict.
@@ -206,43 +213,46 @@ const runOneBatch = async (
     limitMs === null
       ? undefined
       : setTimeout(() => {
-          frozen.current = {
+          setFrozen({
             batch,
             durationMs: performance.now() - startedAt,
             limitMs,
-          };
+          });
           controller.abort();
         }, limitMs);
+  const wasCancelled = (): boolean => getFrozen() !== null || signal.aborted;
   try {
     const result = await deps
       .runBatch(batch, controller.signal, env)
       .finally(() => clearTimeout(timer));
     // An aborted run terminated this child, so its exit status says nothing
     // about the tests; report the cancellation, never a bogus failure.
-    if (frozen.current !== null || signal.aborted) return "cancelled";
+    if (wasCancelled()) return { outcome: "cancelled" };
     if (result.code === 0) return null;
-    failure.current ??= { batch, output: result.output };
     controller.abort();
-    return "failed";
+    return {
+      failure: { batch, output: result.output },
+      outcome: "failed",
+    };
   } catch (error) {
-    if (frozen.current !== null || signal.aborted) return "cancelled";
+    if (wasCancelled()) return { outcome: "cancelled" };
     if (controller.signal.aborted) return null;
     throw error;
   }
 };
 
 const runBatchWorker = async (
-  cursor: BatchCursor,
+  queue: IterableIterator<string[]>,
   context: BatchRunContext,
-): Promise<Outcome | null> => {
+): Promise<WorkerOutcome | null> => {
   const { controller, signal } = context;
   while (!controller.signal.aborted) {
-    const batch = cursor.batches[cursor.next++];
-    if (!batch) return null;
-    const outcome = await runOneBatch(batch, context);
+    const next = queue.next();
+    if (next.done) return null;
+    const outcome = await runOneBatch(next.value, context);
     if (outcome) return outcome;
   }
-  if (signal.aborted) return "cancelled";
+  if (signal.aborted) return { outcome: "cancelled" };
   return null;
 };
 
@@ -250,16 +260,17 @@ const runBatchWorker = async (
  *  the batches stopped beside it were killed by the limit, so their codes say
  *  nothing about the tests. */
 const batchOutcome = (
-  outcomes: readonly (Outcome | null)[],
+  outcomes: (WorkerOutcome | null)[],
   frozen: FrozenTestRun | null,
-): Outcome =>
-  frozen !== null
-    ? "cancelled"
-    : outcomes.includes("failed")
-      ? "failed"
-      : outcomes.includes("cancelled")
-        ? "cancelled"
-        : "passed";
+): WorkerOutcome => {
+  if (frozen !== null) return { outcome: "cancelled" };
+  const entries = compact(outcomes);
+  const failed = entries.find((entry) => entry.outcome === "failed");
+  if (failed !== undefined) return failed;
+  return entries.some((entry) => entry.outcome === "cancelled")
+    ? { outcome: "cancelled" }
+    : { outcome: "passed" };
+};
 
 export const runTests = async (
   { batchJobs, env, limitMs, testFiles }: TestRunConfig,
@@ -273,27 +284,38 @@ export const runTests = async (
   const startedAt = performance.now();
   try {
     const [features, direct] = partition(isFeaturePath)(testFiles);
-    const cursor = { batches: batchTestFiles(direct), next: 0 };
-    const failure = { current: null as BatchFailure | null };
-    const frozen = { current: null as FrozenTestRun | null };
-    const context = { controller, deps, env, failure, frozen, limitMs, signal };
-    const jobs = Math.min(
-      Math.max(1, batchJobs),
-      Math.max(1, cursor.batches.length),
-    );
+    const batches = batchTestFiles(direct);
+    const queue = batches.values();
+    const [getFrozen, setFrozen] = lazyRef<FrozenTestRun | null>(() => null);
+    const context: BatchRunContext = {
+      controller,
+      deps,
+      env,
+      getFrozen,
+      limitMs,
+      setFrozen,
+      signal,
+    };
+    const jobs = Math.min(Math.max(1, batchJobs), Math.max(1, batches.length));
     const outcomes = await Promise.all(
-      Array.from({ length: jobs }, () => runBatchWorker(cursor, context)),
+      Array.from({ length: jobs }, () => runBatchWorker(queue, context)),
     );
-    let outcome = batchOutcome(outcomes, frozen.current);
-    if (outcome === "passed" && features.length > 0) {
-      outcome = (await runOneBatch(features, context)) ?? "passed";
-    }
+    const directResult = batchOutcome(outcomes, getFrozen());
+    const finalResult =
+      directResult.outcome === "passed" && features.length > 0
+        ? ((await runOneBatch(features, context)) ?? {
+            outcome: "passed" as const,
+          })
+        : directResult;
     const durationMs = performance.now() - startedAt;
+    const frozen = getFrozen();
     return {
       durationMs,
-      ...(failure.current === null ? {} : { failure: failure.current }),
-      ...(frozen.current === null ? {} : { frozen: frozen.current }),
-      outcome,
+      ...(finalResult.outcome === "failed"
+        ? { failure: finalResult.failure }
+        : {}),
+      ...(frozen === null ? {} : { frozen }),
+      outcome: finalResult.outcome,
     };
   } finally {
     signal.removeEventListener("abort", forwardAbort);

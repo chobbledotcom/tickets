@@ -8,7 +8,7 @@
  * written and whatever became of the child's process id.
  */
 
-import { chunk } from "#fp";
+import { chunk, mapSequential } from "#fp";
 import { removeTree } from "#scripts/process.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { runClaimIsFresh, withRunClaimGuard } from "./isolation-lock.ts";
@@ -99,20 +99,15 @@ const RUNS_CLEARED_AT_ONCE = 8;
 export const removeFinishedRuns = async (
   records: MutationRunRecord[],
 ): Promise<CleanedRuns> => {
-  const results: {
-    outcome: RemoveRunResult | null;
-    record: MutationRunRecord;
-  }[] = [];
-  for (const someRuns of chunk(RUNS_CLEARED_AT_ONCE)(records)) {
-    results.push(
-      ...(await Promise.all(
-        someRuns.map(async (record) => ({
-          outcome: await removeRun(record),
-          record,
-        })),
-      )),
-    );
-  }
+  const batches = await mapSequential((someRuns: MutationRunRecord[]) =>
+    Promise.all(
+      someRuns.map(async (record) => ({
+        outcome: await removeRun(record),
+        record,
+      })),
+    ),
+  )(chunk(RUNS_CLEARED_AT_ONCE)(records));
+  const results = batches.flat();
   return {
     failed: results
       .map(({ outcome }) => outcome)

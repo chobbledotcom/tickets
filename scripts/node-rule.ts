@@ -7,7 +7,7 @@
 import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { evaluateIgnoreMarkers } from "#scripts/ignore-markers.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { parseModule, parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
@@ -64,6 +64,14 @@ export const FUNCTION_NODE_TYPES = new Set([
 export const isNestedFunction = (node: ProgramNode): boolean =>
   FUNCTION_NODE_TYPES.has(node.type as string);
 
+/** Whether `node` is a function expression (`() => ...` or `function(...) {}`). */
+export const isFunctionExpression = <Node extends { type?: unknown }>(
+  node: Node,
+): node is Node & {
+  type: "ArrowFunctionExpression" | "FunctionExpression";
+} =>
+  node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+
 /** Build a per-file rule from offending byte offsets, optionally filtering
  * lines covered by `// <markerPrefix>: <reason>` markers. */
 export const positionsRule =
@@ -76,13 +84,11 @@ export const positionsRule =
     const starts = collectStarts(file, content);
     if (!markerPrefix) {
       return starts
-        .map((start) => ({ ...copy, line: lineColumnAt(content, start).line }))
+        .map((start) => ({ ...copy, line: lineAt(content, start) }))
         .toSorted(byLine);
     }
     const { comments } = parseModule(file, content);
-    const lines = [
-      ...new Set(starts.map((start) => lineColumnAt(content, start).line)),
-    ];
+    const lines = [...new Set(starts.map((start) => lineAt(content, start)))];
     const { coveredLines, markerProblems } = evaluateIgnoreMarkers(
       markerPrefix,
       content,
@@ -104,7 +110,7 @@ export const nodeRule = (
 ): ((file: string, content: string) => PerFileFinding[]) =>
   positionsRule(
     (file, content) =>
-      [...nodesOf(parseProgram(file, content))]
+      nodesOf(parseProgram(file, content))
         .filter(matches)
         .map((node) => node.start as number),
     copy,

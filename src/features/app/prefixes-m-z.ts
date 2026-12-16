@@ -10,6 +10,7 @@ import {
   PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
@@ -33,21 +34,28 @@ import {
 
 /* jscpd:ignore-start -- declarative route prefix table */
 export const PREFIXES_M_Z = {
-  listings: {
-    ...publicPageRoute("listings", (pages) => pages.handlePublicListings),
+  [PUBLIC_PAGES.listings.prefix]: {
+    ...publicPageRoute(
+      PUBLIC_PAGES.listings.path,
+      (pages) => pages.handlePublicListings,
+    ),
     messageGroups: PUBLIC_LISTINGS_MESSAGE_GROUPS,
     settings: [...PUBLIC_LISTINGS_SETTINGS, CONFIG_KEYS.LISTINGS_INTRO_TEXT],
   },
   // Public news list + post pages. The full public nav renders, and the
   // published-date display reads the country for its timezone.
-  news: {
+  [PUBLIC_PAGES.news.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(() => import("#routes/public/news.ts"), "routeNews"),
     ),
     messageGroups: publicMessageGroups("news", "public-site"),
-    settings: [...PUBLIC_NAV_SETTINGS, CONFIG_KEYS.COUNTRY],
+    settings: [
+      ...PUBLIC_NAV_SETTINGS,
+      CONFIG_KEYS.NEWS_INTRO_TEXT,
+      CONFIG_KEYS.COUNTRY,
+    ],
   },
-  order: {
+  [PUBLIC_PAGES.order.prefix]: {
     getOnly: true,
     handler: routeFromModule(
       () => import("#routes/public/order.ts"),
@@ -83,7 +91,7 @@ export const PREFIXES_M_Z = {
   // User-created content pages. The full public nav renders, and its
   // group-liveness check reaches the timezone-aware calendar reads, so the
   // country key rides along.
-  page: {
+  [PUBLIC_PAGES.sitePage.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
         () => import("#routes/public/site-page.ts"),
@@ -127,7 +135,7 @@ export const PREFIXES_M_Z = {
       () => import("#routes/public/renewal.ts"),
       "handleRenewal",
       "handleRenewal",
-      "renew",
+      "/renew",
     ),
     messageGroups: publicMessageGroups(
       "address-lookup",
@@ -142,7 +150,7 @@ export const PREFIXES_M_Z = {
   },
   // Public reviews page. The full public nav renders. The page switch is in
   // the infra settings bundle.
-  reviews: {
+  [PUBLIC_PAGES.reviews.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
         () => import("#routes/public/reviews.ts"),
@@ -182,8 +190,11 @@ export const PREFIXES_M_Z = {
       ...GOOGLE_WALLET_SETTINGS,
     ],
   },
-  terms: {
-    ...publicPageRoute("terms", (pages) => pages.handlePublicTerms),
+  [PUBLIC_PAGES.terms.prefix]: {
+    ...publicPageRoute(
+      PUBLIC_PAGES.terms.path,
+      (pages) => pages.handlePublicTerms,
+    ),
     messageGroups: publicMessageGroups("public-site"),
     settings: PUBLIC_NAV_SETTINGS,
   },
@@ -213,7 +224,7 @@ export const PREFIXES_M_Z = {
       () => import("#routes/public/unsubscribe.ts"),
       "handleUnsubscribeGet",
       "handleUnsubscribePost",
-      "unsubscribe",
+      "/unsubscribe",
     ),
     messageGroups: publicMessageGroups("unsubscribe", "validation"),
     settings: [CONFIG_KEYS.WEBSITE_TITLE],

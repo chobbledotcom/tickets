@@ -36,4 +36,4 @@ export const CSS_ENTRY = `${STATIC_DIR}/style.scss`;
 export const staticAssetOutputFiles = (): string[] =>
   Object.values(STATIC_ASSET_OUTFILES)
     .map((outfile) => resolve(Deno.cwd(), outfile))
-    .sort();
+    .toSorted();

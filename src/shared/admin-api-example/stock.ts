@@ -15,7 +15,6 @@ import type {
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
-import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
 import {
@@ -106,7 +105,7 @@ const stockDocs =
       readonly TransitionSchema: v.GenericSchema;
     },
     one: string,
-    createBody: { readonly name: string },
+    createBody: object,
     example: object,
     newName: string,
     event: NoInfer<Event>,
@@ -131,9 +130,6 @@ const stockDocs =
     return shownFor(view)(resource, [
       ...recordDocsFor(view.access)(path, one, {
         createBody,
-        deleteBody: {
-          confirm_identifier: createBody.name,
-        } satisfies DeleteBody,
         example: startRow,
         ...(listExtras === undefined ? {} : { listExtras }),
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
@@ -308,7 +304,7 @@ const childCollectionDocs = <
   ...childWriteDocs([resource, child], {
     createBody: spec.createBody,
     created: { [spec.responseKey]: spec.row },
-    deleteBody: { confirm_identifier: spec.deleteName } satisfies DeleteBody,
+    deleteBody: { confirm_identifier: spec.deleteName },
     desc: [spec.desc[1], spec.desc[2], spec.desc[3]],
     updateBody: spec.updateBody,
     updated: { [spec.responseKey]: { ...spec.row, ...spec.updateBody } },
@@ -402,14 +398,12 @@ export const stockListingChildDocs = <
     updateBody: { quantity_required: updatedQuantity },
   });
 
+const { parent_item_id: _parentItemId, ...ACCESSORY_CREATE_BODY } =
+  ACCESSORY_ROW;
+
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   ...childCollectionDocs(ITEM_RESOURCE, "accessories", {
-    createBody: {
-      accessory_item_id: ACCESSORY_ROW.accessory_item_id,
-      packed_inside_parent: ACCESSORY_ROW.packed_inside_parent,
-      quantity_required: ACCESSORY_ROW.quantity_required,
-      required_in_kit: ACCESSORY_ROW.required_in_kit,
-    },
+    createBody: ACCESSORY_CREATE_BODY,
     deleteName: "Tent pegs",
     desc: [
       "List accessories attached to a stock item, its parents, and its kit summary",

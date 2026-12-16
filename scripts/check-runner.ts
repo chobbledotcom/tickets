@@ -13,6 +13,7 @@ import {
   formatFinding,
   reportCheck,
 } from "./check-report.ts";
+import { countBy } from "./count-by.ts";
 import {
   REGISTRIES,
   type RegistryName,
@@ -34,13 +35,8 @@ export type CountsCheck = (
 
 /** One count per path of the findings a whole-tree rule reports, so a file the
  * fix cleared drops its registry entry. */
-export const countsByPath = (findings: readonly { path: string }[]): Counts => {
-  const counts: Counts = {};
-  for (const finding of findings) {
-    counts[finding.path] = (counts[finding.path] ?? 0) + 1;
-  }
-  return counts;
-};
+export const countsByPath: (findings: readonly { path: string }[]) => Counts =
+  countBy((finding) => finding.path);
 
 /** Whether any count in `fresh` rose above the number `recorded` holds for
  * the same key — a count that was never recorded starts at zero, so a new
@@ -141,7 +137,7 @@ export const staleEntryLines = (
     (path: string) => path,
     read,
   )(keys)
-    .sort()
+    .toSorted()
     .map((path) =>
       formatFinding(path, {
         fix,
@@ -152,9 +148,6 @@ export const staleEntryLines = (
 
 /** One collector a whole-tree check reads its files through. */
 export type Collector = (root: string) => Promise<string[]>;
-
-/** One per-file rule a registry-free whole-tree check runs. */
-type FileRule = (file: string, content: string) => PerFileFinding[];
 
 /** One per-file rule that also reads the check's counts registry. */
 export type CountedFileRule = (
@@ -175,22 +168,6 @@ export const reportFound = (
     ...words,
   });
 
-/** Build a whole-tree check from one per-file rule over one collector. */
-export const perFileCheck =
-  (
-    collect: Collector,
-    rule: FileRule,
-    words: CheckWords,
-  ): ((roots: readonly string[], output: CheckOutput) => Promise<number>) =>
-  async (roots, output) =>
-    reportFound(
-      output,
-      await collectFromFiles(roots, collect, (file, content) =>
-        fileFindingLines(file, rule(file, content)),
-      ),
-      words,
-    );
-
 /**
  * Build a whole-tree check whose per-file rule reads a counts registry: the
  * rule sees the recorded counts, and every registry entry whose key names
@@ -205,16 +182,19 @@ export const registryCheck =
     name: RegistryName,
   ): CountsCheck =>
   async (roots, accepted, output) => {
-    const paths: string[] = [];
-    const found = await collectFromFiles(roots, collect, (file, content) => {
-      paths.push(file);
-      return fileFindingLines(file, rule(file, content, accepted));
-    });
+    const perFile = await collectFromFiles(roots, collect, (file, content) => [
+      { file, lines: fileFindingLines(file, rule(file, content, accepted)) },
+    ]);
+    const found = perFile.flatMap(({ lines }) => lines);
     const stale = staleEntryLines(
-      paths,
+      perFile.map(({ file }) => file),
       Object.keys(accepted),
       REGISTRIES[name].file,
       "delete the entry",
     );
-    return reportFound(output, [...found, ...stale].sort(), REGISTRIES[name]);
+    return reportFound(
+      output,
+      [...found, ...stale].toSorted(),
+      REGISTRIES[name],
+    );
   };

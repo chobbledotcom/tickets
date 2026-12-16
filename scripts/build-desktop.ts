@@ -11,6 +11,7 @@ import { parseArgs } from "@std/cli/parse-args";
 import { basename, dirname } from "@std/path";
 import sharp from "sharp";
 import { runStaticAssetBuild } from "./build-static-assets.ts";
+import { removeTreeIfPresent } from "./cleanup.ts";
 import {
   DESKTOP_TARGETS,
   type DesktopArchiveKind,
@@ -20,7 +21,6 @@ import {
   resolveDesktopTarget,
   wrapPngAsIco,
 } from "./desktop/artifacts.ts";
-import { removeTree } from "./guides/remove-tree.ts";
 
 const STAGE_DIR = "dist/desktop";
 const DEFAULT_RELEASE_DIR = "dist/desktop/release";
@@ -81,7 +81,7 @@ const archiveBundle = async (
   archiveFile: string,
   kind: Exclude<DesktopArchiveKind, "none">,
 ): Promise<void> => {
-  await removeTree(archiveFile);
+  await removeTreeIfPresent(archiveFile);
   const parentDir = dirname(bundleDir);
   const folderName = basename(bundleDir);
   if (kind === "zip") {
@@ -111,7 +111,7 @@ const compileDesktop = async (
   iconPath: string,
   crossTarget: ReturnType<typeof resolveDesktopTarget> | undefined,
 ): Promise<void> => {
-  await removeTree(outputPath);
+  await removeTreeIfPresent(outputPath);
   const { command, env } = desktopBinary();
   await runChecked(
     command,
@@ -144,12 +144,12 @@ const main = async (): Promise<void> => {
   }
 
   const outDir = flags["out-dir"] ?? DEFAULT_RELEASE_DIR;
-  await removeTree(outDir);
+  await removeTreeIfPresent(outDir);
   await Deno.mkdir(outDir, { recursive: true });
   const outputs = releaseOutputs(target, STAGE_DIR, outDir);
   // Build under the product name so the embedded app bundle and desktop entry
   // show "Tickets", then rename only the uploadable file with its platform tag.
-  await removeTree(`${STAGE_DIR}/Tickets`);
+  await removeTreeIfPresent(`${STAGE_DIR}/Tickets`);
   await compileDesktop(outputs.stagedPackageFile, iconPath, crossTarget);
   await Deno.rename(outputs.stagedPackageFile, outputs.packageFile);
   if (outputs.archiveFile && spec.archiveKind !== "none") {

@@ -1,15 +1,21 @@
 /** Checker-resolved values that syntax-only utility types hide. */
 
 import ts from "typescript";
+import { groupToMap, identity } from "#fp";
+import { answered, descendantsOf } from "#scripts/unread-fields/host.ts";
+import { remembered } from "#shared/remembered.ts";
 import {
-  answered,
-  declaredByTheLanguage,
-} from "#scripts/unread-fields/host.ts";
-import { fieldPath, shapeAround, writtenNames } from "./declarations.ts";
-import type { FieldName } from "./names.ts";
-import { standsFor } from "./shapes.ts";
+  belongsToAnotherExport,
+  fieldPath,
+  writtenNames,
+} from "./declarations.ts";
 import {
+  ASYNC_CONTAINERS,
+  ELEMENT_CONTAINERS,
+  isLanguageSymbol,
+  MAP_CONTAINERS,
   type PathChange,
+  parameterWay,
   type Step,
   throughResult,
   throughWay,
@@ -21,10 +27,6 @@ import type {
   VisitType,
   WalkState,
 } from "./walk-state.ts";
-
-const ELEMENT_TYPES = new Set(["Set", "ReadonlySet", "Record"]);
-const MAP_TYPES = new Set(["Map", "ReadonlyMap"]);
-const ASYNC_TYPES = new Set(["Promise", "PromiseLike"]);
 
 const typeArgumentsOf = (
   checker: ts.TypeChecker,
@@ -40,13 +42,7 @@ const typeArgumentsOf = (
 const builtInNameOf = (type: ts.Type, root: string): string | undefined => {
   const reference = type as ts.TypeReference;
   const symbol = type.aliasSymbol ?? reference.target?.symbol ?? type.symbol;
-  const declarations = symbol?.declarations ?? [];
-  return declarations.length > 0 &&
-    declarations.every((declaration) =>
-      declaredByTheLanguage(root, declaration),
-    )
-    ? symbol?.name
-    : undefined;
+  return isLanguageSymbol(root, symbol) ? symbol.name : undefined;
 };
 
 const acceptedBuiltInName = (
@@ -63,73 +59,35 @@ const isAcceptedBuiltIn =
   (type) =>
     acceptedBuiltInName(type, names, root) !== undefined;
 
-const parameterPath = (
-  path: readonly Step[],
-  declaration: ts.ParameterDeclaration,
-  index: number,
-): readonly Step[] => [
-  ...path,
-  {
-    way: ts.isIdentifier(declaration.name)
-      ? declaration.name.text
-      : String(index),
-  },
-];
-
 export const createTypeVisitor = (
   context: VisitContext,
   visitNode: VisitNode,
 ): VisitType => {
-  const { checker, isExportedTarget, remember, root } = context;
+  const { checker, remember, root } = context;
   const underElement = throughWay("[]");
-  const typeNodesByTarget = new Map<
-    ts.Symbol,
-    ReadonlyMap<ts.Type, readonly ts.TypeNode[]>
-  >();
 
-  const typeNodesOf = (
-    target: ts.Symbol,
-  ): ReadonlyMap<ts.Type, readonly ts.TypeNode[]> => {
-    const cached = typeNodesByTarget.get(target);
-    if (cached) return cached;
-    // The target a type walk starts from is the shape the walk was opened
-    // for, so it always kept the declaration that named it.
-    const declarations = answered(
-      target.declarations,
-      "the shape a type walk started from",
-    );
-    const nodes = new Map<ts.Type, ts.TypeNode[]>();
-    const index = (node: ts.Node): void => {
-      if (ts.isTypeNode(node)) {
-        const type = checker.getTypeAtLocation(node);
-        const saved = nodes.get(type) ?? [];
-        saved.push(node);
-        nodes.set(type, saved);
-      }
-      ts.forEachChild(node, index);
-    };
-    for (const declaration of declarations) index(declaration);
-    typeNodesByTarget.set(target, nodes);
-    return nodes;
-  };
+  const typeNodesOf = remembered(
+    (target: ts.Symbol): ReadonlyMap<ts.Type, readonly ts.TypeNode[]> => {
+      // The target a type walk starts from is the shape the walk was opened
+      // for, so it always kept the declaration that named it.
+      const declarations = answered(
+        target.declarations,
+        "the shape a type walk started from",
+      );
+      const typeNodes = declarations
+        .flatMap(descendantsOf)
+        .filter(ts.isTypeNode);
+      return groupToMap(
+        (node: ts.TypeNode) => checker.getTypeAtLocation(node),
+        identity,
+      )(typeNodes);
+    },
+  );
 
   const visitWrittenType: TryVisitType = (path, type, state) => {
     const nodes = typeNodesOf(state.rootTarget).get(type) ?? [];
     for (const node of nodes) visitNode(path, node, state);
     return nodes.length > 0;
-  };
-
-  const entersAnotherExport = (name: FieldName, state: WalkState): boolean => {
-    const holder = shapeAround(name);
-    if (!holder) return false;
-    // A shape's name is written where the checker can read it, so the symbol
-    // is always there.
-    const symbol = answered(
-      checker.getSymbolAtLocation(holder.name),
-      "the symbol of a shape's name",
-    );
-    const target = standsFor(checker, symbol);
-    return target !== state.rootTarget && isExportedTarget(target);
   };
 
   type ArgumentPathAt = (index: number) => PathChange | undefined;
@@ -164,7 +122,7 @@ export const createTypeVisitor = (
   );
 
   const visitElementContainer: TryVisitType = (path, type, state) => {
-    const name = acceptedBuiltInName(type, ELEMENT_TYPES, root);
+    const name = acceptedBuiltInName(type, ELEMENT_CONTAINERS, root);
     if (!name) return false;
     if (name === "Record" && visitWrittenType(path, type, state)) return true;
     const value = typeArgumentsOf(checker, type).at(-1);
@@ -173,11 +131,11 @@ export const createTypeVisitor = (
   };
 
   const visitMap = visitArguments(
-    isAcceptedBuiltIn(MAP_TYPES, root),
+    isAcceptedBuiltIn(MAP_CONTAINERS, root),
     pathsByPlace([throughWay("keys()"), throughWay("values()")]),
   );
   const visitAsyncType = visitArguments(
-    isAcceptedBuiltIn(ASYNC_TYPES, root),
+    isAcceptedBuiltIn(ASYNC_CONTAINERS, root),
     pathsByPlace([throughResult]),
   );
 
@@ -203,7 +161,7 @@ export const createTypeVisitor = (
         "the declaration of a signature parameter",
       ) as ts.ParameterDeclaration;
       const type = checker.getTypeOfSymbolAtLocation(parameter, declaration);
-      visitType(parameterPath(callPath, declaration, index), type, state);
+      visitType([...callPath, parameterWay(declaration, index)], type, state);
     });
     visitType(
       throughResult(callPath),
@@ -235,7 +193,8 @@ export const createTypeVisitor = (
       const value = checker.getTypeOfSymbolAtLocation(property, firstName);
       for (const name of names) {
         const inside =
-          state.recordsFields && !entersAnotherExport(name, state)
+          state.recordsFields &&
+          !belongsToAnotherExport(context, state.rootTarget, name)
             ? remember(path, name)
             : fieldPath(path, name);
         visitType(inside, value, state);
@@ -252,7 +211,7 @@ export const createTypeVisitor = (
     }
     const next = {
       ...state,
-      activeTypes: new Set(state.activeTypes).add(type),
+      activeTypes: new Set([...state.activeTypes, type]),
     };
     if (type.isUnion()) {
       for (const part of type.types) visitType(path, part, next);

@@ -8,7 +8,9 @@
  */
 
 import ts from "typescript";
+import { uniqueBy } from "#fp";
 import type { Step } from "#scripts/unread-fields/fields/steps.ts";
+import { sourceRelativePath } from "#scripts/unread-fields/host.ts";
 import { ownerKey } from "#scripts/unread-fields/identity.ts";
 import {
   EXEMPTION_KINDS,
@@ -94,7 +96,7 @@ const invalidAt = (
   const source = tag.getSourceFile();
   const { line } = source.getLineAndCharacterOfPosition(tag.getStart(source));
   return {
-    file: source.fileName.replace(`${root}/`, ""),
+    file: sourceRelativePath(root, source),
     kind: "invalid rule",
     line: line + 1,
     message,
@@ -107,27 +109,15 @@ interface ClaimedTag {
   readonly tag: ts.JSDocTag;
 }
 
-const dedupeClaims = (claims: readonly ClaimedTag[]): readonly ClaimedTag[] => {
-  const byKey = new Map(
-    claims.map((claim) => [
-      `${ownerKey(claim.exportedFrom, claim.path)}::${claim.tag.pos}`,
-      claim,
-    ]),
-  );
-  return [...byKey.values()];
-};
+const dedupeClaims = uniqueBy(
+  (claim: ClaimedTag) =>
+    `${ownerKey(claim.exportedFrom, claim.path)}::${claim.tag.pos}`,
+);
 
-const dedupeInvalid = (
-  problems: readonly InvalidRuleProblem[],
-): readonly InvalidRuleProblem[] => {
-  const byKey = new Map(
-    problems.map((problem) => [
-      `${problem.file}:${problem.line}:${problem.message}`,
-      problem,
-    ]),
-  );
-  return [...byKey.values()];
-};
+const dedupeInvalid = uniqueBy(
+  (problem: InvalidRuleProblem) =>
+    `${problem.file}:${problem.line}:${problem.message}`,
+);
 
 /** Extract inline `@unread-fields` rules from exported shapes and fields, and
  * report any malformed or misplaced tags found in `sources`. */

@@ -8,14 +8,30 @@
  * `--focus-tree` is given, names the worst duplication family, and fails on
  * any clone with a reminder of the project's zero-duplication policy.
  *
- * Usage: deno run -A scripts/cpd.ts --config <file> [--focus-tree <dir>] [jscpd args...]
+ * Usage:
+ *   deno run -A scripts/cpd.ts --all
+ *   deno run -A scripts/cpd.ts --config <file> [--focus-tree <dir>] [jscpd args...]
  */
 
 import { resolve } from "node:path";
 import * as v from "valibot";
+import { removeIfPresent } from "#scripts/cleanup.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
+import { readTextFileOrNull } from "#scripts/not-found.ts";
+import { captureOutput } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
+import { mapConcurrent } from "#shared/concurrency.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
-import { scanOptions } from "./jscpd/options.ts";
+import { type ScanOptions, scanOptions } from "./jscpd/options.ts";
+import {
+  CPD_SCANS,
+  type CpdOutcome,
+  combinedCpdExitCode,
+  cpdWorkerCount,
+  jscpdEnv,
+  scanSpecToOptions,
+} from "./jscpd/scans.ts";
 import {
   describeWorstFamily,
   pairsTouchingTree,
@@ -23,47 +39,18 @@ import {
   readClonePairs,
 } from "./jscpd/worst.ts";
 import { bold, red, yellow } from "./precommit/colors.ts";
+import { checkTla } from "./tla-cpd.ts";
 
-const options = scanOptions(Deno.args);
+interface BufferedScan extends CpdOutcome {
+  readonly isJscpd: boolean;
+  readonly stderr: string;
+  readonly stdout: string;
+  readonly worstLines: readonly string[];
+}
 
-/** The report that this scan writes, read from the config that `--config`
- * names. jscpd writes `output` from the working directory, so the report sits
- * under the project root. */
-const reportPath = async (): Promise<string> => {
-  const { output } = v.parse(
-    v.object({ output: v.string() }),
-    JSON.parse(await Deno.readTextFile(options.config)),
-  );
-  return resolve(projectRoot, output, "jscpd-report.json");
-};
+const encoder = new TextEncoder();
 
-const report = await reportPath();
-// A crash before jscpd writes its report must not show the last run's report.
-await Deno.remove(report).catch((error) => {
-  if (!(error instanceof Deno.errors.NotFound)) throw error;
-});
-
-const { code } = await new Deno.Command(await ensureJscpd(), {
-  args: options.args,
-}).spawn().status;
-
-const rawPairs = readClonePairs(JSON.parse(await Deno.readTextFile(report)));
-const pairs =
-  options.focusTree === undefined
-    ? rawPairs
-    : pairsTouchingTree(rawPairs, projectRoot, options.focusTree);
-const worstLines = describeWorstFamily(
-  options.config,
-  rankCloneFamilies(pairs),
-  projectRoot,
-);
-
-console.error(yellow(worstLines.join("\n")));
-
-const failed = code !== 0 || pairs.length > 0;
-
-if (failed) {
-  console.error(`
+const FAILURE_GUIDANCE = `
 ${bold(red("━━━ jscpd: duplicated code found — no duplication is allowed ━━━"))}
 
 Do NOT reach for ${bold("/* jscpd:ignore */")} to silence this. Fix the duplication:
@@ -91,7 +78,113 @@ Do NOT reach for ${bold("/* jscpd:ignore */")} to silence this. Fix the duplicat
      stay standing. That hides the signal and keeps the duplication. The
      question is "how do I make these two things one thing", not "how do I
      make jscpd stop flagging this".
-`);
-}
+`;
 
-Deno.exit(code !== 0 ? code : failed ? 1 : 0);
+/** The report that this scan writes, read from the config that `--config`
+ * names. jscpd writes `output` from the working directory, so the report sits
+ * under the project root. */
+const reportPath = async (config: string): Promise<string> => {
+  const { output } = await readParsedJson(
+    config,
+    v.object({ output: v.string() }),
+  );
+  return resolve(projectRoot, output, "jscpd-report.json");
+};
+
+const runJscpdScan = async (
+  binary: string,
+  options: ScanOptions,
+  env: Record<string, string>,
+): Promise<BufferedScan> => {
+  const report = await reportPath(options.config);
+  // A crash before jscpd writes its report must not show the last run's report.
+  await removeIfPresent(report);
+  const { code, stderr, stdout } = await captureOutput(
+    new Deno.Command(binary, {
+      args: options.args,
+      env,
+      stderr: "piped",
+      stdout: "piped",
+    }),
+  );
+  const reportText = await readTextFileOrNull(report);
+  if (reportText === null) {
+    return {
+      code: code || 1,
+      failed: true,
+      isJscpd: true,
+      stderr,
+      stdout,
+      worstLines: [],
+    };
+  }
+  const rawPairs = readClonePairs(JSON.parse(reportText));
+  const pairs =
+    options.focusTree === undefined
+      ? rawPairs
+      : pairsTouchingTree(rawPairs, projectRoot, options.focusTree);
+  return {
+    code,
+    failed: code !== 0 || pairs.length > 0,
+    isJscpd: true,
+    stderr,
+    stdout,
+    worstLines: describeWorstFamily(
+      options.config,
+      rankCloneFamilies(pairs),
+      projectRoot,
+    ),
+  };
+};
+
+const runTlaScan = async (binary: string): Promise<BufferedScan> => {
+  const {
+    items: outLines,
+    result: { items: errLines, result: code },
+  } = await collectItemsAsync<string, { items: string[]; result: number }>(
+    (log) =>
+      collectItemsAsync<string, number>((logError) =>
+        checkTla(["verification"], {
+          binaryPath: binary,
+          output: { log, logError },
+        }),
+      ),
+  );
+  return {
+    code,
+    failed: code !== 0,
+    isJscpd: false,
+    stderr: errLines.length > 0 ? `${errLines.join("\n")}\n` : "",
+    stdout: outLines.length > 0 ? `${outLines.join("\n")}\n` : "",
+    worstLines: [],
+  };
+};
+
+const flushOutcome = (outcome: BufferedScan): void => {
+  if (outcome.stdout) Deno.stdout.writeSync(encoder.encode(outcome.stdout));
+  if (outcome.stderr) Deno.stderr.writeSync(encoder.encode(outcome.stderr));
+  if (outcome.worstLines.length > 0) {
+    console.error(yellow(outcome.worstLines.join("\n")));
+  }
+};
+
+const binary = await ensureJscpd();
+const env = jscpdEnv(Deno.env.toObject());
+const isAll = Deno.args.length === 1 && Deno.args[0] === "--all";
+const outcomes = isAll
+  ? await mapConcurrent(
+      cpdWorkerCount(navigator.hardwareConcurrency),
+      (run: () => Promise<BufferedScan>) => run(),
+    )([
+      ...CPD_SCANS.map(
+        (spec) => () => runJscpdScan(binary, scanSpecToOptions(spec), env),
+      ),
+      () => runTlaScan(binary),
+    ])
+  : [await runJscpdScan(binary, scanOptions(Deno.args), env)];
+
+for (const outcome of outcomes) flushOutcome(outcome);
+if (outcomes.some((outcome) => outcome.isJscpd && outcome.failed)) {
+  console.error(FAILURE_GUIDANCE);
+}
+Deno.exit(combinedCpdExitCode(outcomes));

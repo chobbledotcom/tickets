@@ -1,9 +1,11 @@
 /** Shared provider observations and stored-ledger projections for cancellation. */
 import { pick } from "@std/collections/pick";
 import { eventGroup } from "#accounting/refs.ts";
+import { mapSequential, once, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import type { RecordCell } from "#scripts/fp.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export type CancellationProbe = {
   cancels: number;
@@ -33,22 +35,47 @@ export const cancellationProbe = (): CancellationProbe => ({
   requestId: "",
 });
 
-const readFields = {
-  invoice: ["invoiceReads", "invoiceRequestId", "invoiceIdentityKept"],
-  subscription: ["reads", "readRequestId", "readIdentityKept"],
-} as const;
+const READ_BOUNDARIES: Record<
+  "invoice" | "subscription",
+  {
+    identityKept: (current: CancellationProbe) => boolean;
+    patch: (
+      current: CancellationProbe,
+      id: string,
+      kept: boolean,
+    ) => Partial<CancellationProbe>;
+  }
+> = {
+  invoice: {
+    identityKept: (current) => current.invoiceIdentityKept,
+    patch: (current, id, kept) => ({
+      invoiceIdentityKept: kept,
+      invoiceReads: current.invoiceReads + 1,
+      invoiceRequestId: id,
+    }),
+  },
+  subscription: {
+    identityKept: (current) => current.readIdentityKept,
+    patch: (current, id, kept) => ({
+      readIdentityKept: kept,
+      readRequestId: id,
+      reads: current.reads + 1,
+    }),
+  },
+};
 
 /** Keep the subscription and invoice targets independent, including on replay. */
 export const observeCancellationRead = (
-  probe: CancellationProbe,
-  boundary: keyof typeof readFields,
+  probe: Pick<RecordCell<CancellationProbe>, "get" | "patch">,
+  boundary: keyof typeof READ_BOUNDARIES,
   id: string,
   expectedId: string,
 ): void => {
-  const [count, request, identity] = readFields[boundary];
-  probe[count]++;
-  probe[request] = id;
-  probe[identity] &&= id === expectedId;
+  const entry = READ_BOUNDARIES[boundary];
+  const current = probe.get();
+  probe.patch(
+    entry.patch(current, id, entry.identityKept(current) && id === expectedId),
+  );
 };
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -69,23 +96,52 @@ export const cancellationProbeFacts = (
   probe: CancellationProbe,
 ): CancellationProbe => pick(probe, PROBE_FIELDS);
 
-/** Capture before installing faults; restore every touched provider boundary. */
-export const restoreCancellationProvider = (): (() => void) => {
-  const previous = { ...stripeApi };
-  return () => Object.assign(stripeApi, previous);
-};
+/** Forward a provider read to `"sub_wrong"` when a wrong-target fault is active. */
+export const withWrongReadTarget =
+  <Result>(
+    wrongTarget: boolean,
+    read: (id: string) => Result,
+  ): ((id: string) => Result) =>
+  (id) =>
+    read(wrongTarget ? "sub_wrong" : id);
 
-/** Runs one observation with its probe, then restores the provider boundaries. */
-export const withRestoredProvider = async <Probe, Result>(
-  restore: () => void,
-  probe: Probe,
-  run: (probe: Probe) => Promise<Result>,
-): Promise<Result> => {
-  try {
-    return await run(probe);
-  } finally {
-    restore();
-  }
+/** Build a memoized fact producer that reruns only the scenario targeted by `fault`. */
+export const faultedScenarioFacts = <
+  Sample extends { readonly scenario: string },
+  Fact extends { readonly scenario: string },
+>(
+  label: string,
+  cases: readonly Sample[],
+  faultScenarios: Partial<Record<CancellationFault, string>>,
+  run: (sample: Sample, fault: CancellationFault) => Promise<Fact[]>,
+): ((fault: CancellationFault) => Promise<Fact[]>) => {
+  const cleanFacts = once(
+    async (): Promise<Fact[]> =>
+      (
+        await mapSequential((sample: Sample) => run(sample, "none"))(cases)
+      ).flat(),
+  );
+  return async (fault) => {
+    const clean = structuredClone(await cleanFacts());
+    const targetScenario = faultScenarios[fault];
+    if (targetScenario === undefined) return clean;
+    const sample = requireValue(
+      cases.find((entry) => entry.scenario === targetScenario),
+      `Missing ${label} case for fault: ${fault}`,
+    );
+    const replacement = await run(sample, fault);
+    const firstIndex = clean.findIndex(
+      (fact) => fact.scenario === targetScenario,
+    );
+    const withoutTarget = clean.filter(
+      (fact) => fact.scenario !== targetScenario,
+    );
+    return [
+      ...withoutTarget.slice(0, firstIndex),
+      ...replacement,
+      ...withoutTarget.slice(firstIndex),
+    ];
+  };
 };
 
 const refusedReads = [
@@ -126,17 +182,16 @@ export const cancellationLedgerSummary = (
   kind: string,
   group?: string,
 ) => {
-  let cash = 0;
-  let matching = 0;
-  let legs = 0;
-  for (const row of rows) {
-    if (group !== undefined && row.event_group !== group) continue;
-    legs++;
-    if (row.kind !== kind) continue;
-    matching++;
-    cash += row.amount;
-  }
-  return { cash, legs, matching };
+  const inGroup =
+    group === undefined
+      ? rows
+      : rows.filter((row) => row.event_group === group);
+  const matched = inGroup.filter((row) => row.kind === kind);
+  return {
+    cash: sumOf((row: CancellationLeg) => row.amount)(matched),
+    legs: inGroup.length,
+    matching: matched.length,
+  };
 };
 
 export const cancellationInvoiceEvidence = async (

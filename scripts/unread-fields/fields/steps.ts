@@ -30,6 +30,20 @@ type StepFromNode<Result> = (
   node: ts.Node,
 ) => Result;
 
+/** Whether `symbol` has declarations and every one belongs to the language. */
+export const isLanguageSymbol = (
+  root: string,
+  symbol: ts.Symbol | undefined,
+): symbol is ts.Symbol => {
+  const declarations = symbol?.declarations ?? [];
+  return (
+    declarations.length > 0 &&
+    declarations.every((declaration) =>
+      declaredByTheLanguage(root, declaration),
+    )
+  );
+};
+
 /** A built-in type this reference names, picked from a list. A type the
  * repository wrote itself under a borrowed name (`type Partial<T> = ...`)
  * never matches: its declarations are the repository's own, not the
@@ -46,12 +60,7 @@ const builtInNamed =
     ) {
       return false;
     }
-    const symbol = checker.getSymbolAtLocation(node.typeName) as ts.Symbol;
-    // A resolved built-in always carries the language's own declarations.
-    const declarations = symbol.declarations as readonly ts.Declaration[];
-    return declarations.every((declaration) =>
-      declaredByTheLanguage(root, declaration),
-    );
+    return isLanguageSymbol(root, checker.getSymbolAtLocation(node.typeName));
   };
 
 /** The generics a reader reaches one member at a time. `Array<Row>` and
@@ -63,7 +72,7 @@ const builtInNamed =
  * unless the generic hands it on unchanged. A `Record` keyed by fixed names
  * rather than a key domain stays out too. Its members are named and reached as
  * `record.fixed`, so the checker reports them like any other named member. */
-const ELEMENT_CONTAINERS = new Set([
+export const ELEMENT_CONTAINERS: ReadonlySet<string> = new Set([
   "Array",
   "ReadonlyArray",
   "Record",
@@ -159,13 +168,23 @@ export const fixedMembers: StepFromNode<FixedMember[] | undefined> = (
   }));
 };
 
+/** Built-in key/value map containers. */
+export const MAP_CONTAINERS: ReadonlySet<string> = new Set([
+  "Map",
+  "ReadonlyMap",
+]);
+
+/** Built-in asynchronous containers. */
+export const ASYNC_CONTAINERS: ReadonlySet<string> = new Set([
+  "Promise",
+  "PromiseLike",
+]);
+
 /** The generics that hold two different kinds of thing at once. The key and
  * the value of a map are reached by two different calls, so a field of each
  * with one name stays two fields. Exported for the walk, which keeps a
  * generic's argument out unless the generic hands it on unchanged. */
-export const holdsKeysAndValues: TypeQuestion = builtInNamed(
-  new Set(["Map", "ReadonlyMap"]),
-);
+export const holdsKeysAndValues: TypeQuestion = builtInNamed(MAP_CONTAINERS);
 
 /** A pass-through generic hands its argument's members on unchanged.
  * `Partial<T>`, `Required<T>` and `Readonly<T>` keep every member of T, with
@@ -175,9 +194,7 @@ export const passesMembersThrough: TypeQuestion = builtInNamed(
 );
 
 /** A built-in asynchronous value whose fulfilled value a reader receives. */
-export const holdsAnAsyncResult: TypeQuestion = builtInNamed(
-  new Set(["Promise", "PromiseLike"]),
-);
+export const holdsAnAsyncResult: TypeQuestion = builtInNamed(ASYNC_CONTAINERS);
 
 /** One step down to a field. A `name` is what a field is called, and a `way`
  * is how a reader reaches through a member with no name of its own. The two
@@ -395,11 +412,17 @@ const stepsWrittenOnThePart = (node: ts.Node): readonly Step[] | undefined => {
   return;
 };
 
+/** The path step for a parameter: its identifier name, or its position index. */
+export const parameterWay = (
+  node: ts.ParameterDeclaration,
+  index: number,
+): { way: string } => ({
+  way: ts.isIdentifier(node.name) ? node.name.text : String(index),
+});
+
 /** The steps a parameter adds: its own name, and the way its caller supplied
  * it (through `new ()`, through a call, or plainly). */
-const stepsOfAParameter = (node: ts.ParameterDeclaration): readonly Step[] => {
-  const way = ts.isIdentifier(node.name)
-    ? node.name.text
-    : String(node.parent.parameters.indexOf(node));
-  return [...stepsBeforeTheParametersOwn(node), { way }];
-};
+const stepsOfAParameter = (node: ts.ParameterDeclaration): readonly Step[] => [
+  ...stepsBeforeTheParametersOwn(node),
+  parameterWay(node, node.parent.parameters.indexOf(node)),
+];

@@ -56,8 +56,7 @@ export const createMutantTestState = async (
   deps: TestStateDeps = realDeps,
 ): Promise<MutantTestStateResult> => {
   const dir = await deps.makeTempDir();
-  const builderEnv = { ...baseEnv };
-  delete builderEnv[TEST_STATE_DIR_ENV];
+  const { [TEST_STATE_DIR_ENV]: _stateDir, ...builderEnv } = baseEnv;
   try {
     const output = await deps.run(dir, builderEnv, signal);
     if (output.code !== 0) {

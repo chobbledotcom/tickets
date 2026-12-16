@@ -2,6 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addReview,
@@ -46,12 +47,16 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect(off.html).not.toContain('action="/admin/site/reviews/intro"');
       expect((await app.get("/reviews")).status).toBe(404);
 
-      await saveRedirect(
+      const enabled = await followed(
         app,
-        "/admin/site/reviews",
-        { reviewsEnabled: "true" },
-        "/admin/site/reviews/toggle",
+        await saveRedirect(
+          app,
+          "/admin/site/reviews",
+          { reviewsEnabled: "true" },
+          "/admin/site/reviews/toggle",
+        ),
       );
+      expect(enabled.html).toContain("Reviews page enabled");
 
       const on = await app.get("/admin/site/reviews");
       expectIncludesAll(on.html, [
@@ -69,16 +74,33 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect(created.html).toContain("Review created");
       expect((await app.get("/reviews")).status).toBe(200);
 
-      await saveRedirect(
+      const savedIntro = await followed(
         app,
-        "/admin/site/reviews",
-        { reviewsIntroText: "Read **our reviews**." },
-        "/admin/site/reviews/intro",
+        await saveRedirect(
+          app,
+          "/admin/site/reviews",
+          { reviewsIntroText: "Read **our reviews**." },
+          "/admin/site/reviews/intro",
+        ),
       );
+      expect(savedIntro.html).toContain("Reviews page updated");
       expectIncludesAll((await app.get("/reviews")).html, [
         "Read <strong>our reviews</strong>.",
         "An intro reviewer",
       ]);
+
+      const tooLongIntro = await followed(
+        app,
+        await saveRedirect(
+          app,
+          "/admin/site/reviews",
+          { reviewsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },
+          "/admin/site/reviews/intro",
+        ),
+      );
+      expect(tooLongIntro.html).toContain(
+        `Reviews intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      );
     } finally {
       await setReviewsPageEnabled(false);
       await disablePublicSite();

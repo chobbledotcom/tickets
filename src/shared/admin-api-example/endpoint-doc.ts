@@ -15,13 +15,13 @@ import {
 } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
+import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import {
   apiClosedFields,
   closedFields,
   featureClosedKeys,
   type WriteAccess,
 } from "#shared/rest/field-specs.ts";
-import { DECLARED_FIELDS } from "./declared-fields.ts";
 import {
   type FieldDocRow,
   type FieldDocs,
@@ -136,7 +136,7 @@ export const childWriteDocs = <Children extends Record<string, ChildWithBody>>(
   c: {
     createBody: unknown;
     created: unknown;
-    deleteBody: unknown;
+    deleteBody: DeleteBody;
     desc: [string, string, string];
     updateBody: unknown;
     updated: unknown;
@@ -197,14 +197,13 @@ export type DocKeys = {
 const NO_KEYS: DocKeys = { closed: new Set(), hidden: new Set() };
 
 /** The keys the docs of one resource leave out. The rules are the access
- *  rules that the server reads. The field list on the table entry, or the
- *  entry in DECLARED_FIELDS, gives them, so the docs show what a write
- *  accepts. A resource that declares neither closes no key. */
+ *  rules that the server reads, from `entry.access` or `entry.fields`. A
+ *  resource that declares neither closes no key. */
 export const docKeysOf = (
   entry: AdminApiResource,
   access: WriteAccess | undefined,
 ): DocKeys => {
-  const rules = entry.fields ?? DECLARED_FIELDS[entry.path]?.access;
+  const rules = entry.access === undefined ? entry.fields : entry.access;
   if (rules === undefined) return NO_KEYS;
   if (access === undefined) {
     throw new Error(
@@ -217,20 +216,22 @@ export const docKeysOf = (
   };
 };
 
-/** The field rows of one resource. A field list on its table entry or in
- *  DECLARED_FIELDS gives them, with the body keys the list does not declare.
+/** The field rows of one resource. A field list on its table entry gives its
+ *  declared fields, merged with any extra keys from its body schemas.
  *  Otherwise the two body schemas in the resource table give them. */
 const resourceFieldDocs = (
   entry: AdminApiResource,
   closed: ReadonlySet<string>,
 ): FieldDocs => {
-  const { fields } = entry;
-  if (fields !== undefined) return specFieldDocs(fields, {}, closed);
-  const declared = DECLARED_FIELDS[entry.path];
-  if (declared !== undefined) {
-    return specFieldDocs(declared.fields, declared.extras, closed);
+  const { createBodySchema, fields, updateBodySchema, updateRequiredKeys } =
+    entry;
+  if (fields !== undefined) {
+    return specFieldDocs(fields, closed, {
+      create: createBodySchema,
+      update: updateBodySchema,
+      updateRequired: updateRequiredKeys,
+    });
   }
-  const { createBodySchema, updateBodySchema } = entry;
   if (createBodySchema === undefined || updateBodySchema === undefined) {
     throw new Error(
       `${entry.label} has no declared field list and no body schemas`,
@@ -248,13 +249,26 @@ const resourceFieldDocs = (
  *  Descriptions are passed in, because they carry per-resource wording such
  *  as the holiday's owner-only note. `desc` is [list, get, create, update,
  *  delete]. */
+/** The delete confirmation body. When absent, confirms `example.name`. */
+const confirmBody = (
+  example: object,
+  deleteBody: DeleteBody | undefined,
+  label: string,
+): DeleteBody => {
+  if (deleteBody !== undefined) return deleteBody;
+  const name = (example as { name?: unknown }).name;
+  if (typeof name === "string") return { confirm_identifier: name };
+  throw new Error(`${label} needs deleteBody when its example has no name`);
+};
+
 /** What the docs of one resource are built from. */
 export type CrudDocsParts = {
   entry: AdminApiResource;
   example: object;
   createBody: object;
   updateBody: object;
-  deleteBody: unknown;
+  /** The delete confirmation body. Absent confirms `example.name`. */
+  deleteBody?: DeleteBody;
   desc: [string, string, string, string, string];
   /** What the list answers beside its rows. */
   listExtras?: Record<string, unknown>;
@@ -302,7 +316,11 @@ export const crudDocsFor =
       [base, byId],
       [create, update, del],
       fields,
-      [createBody, updateBody, c.deleteBody],
+      [
+        createBody,
+        updateBody,
+        confirmBody(c.example, c.deleteBody, c.entry.label),
+      ],
       [created, updated],
     );
     const routes: readonly (readonly [keyof AdminApiServes, EndpointDoc])[] = [

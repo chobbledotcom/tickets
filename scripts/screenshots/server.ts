@@ -4,6 +4,7 @@ import {
   failAfterCleanups,
   runCleanups,
 } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 
 export interface StartupCleanup {
   add: (cleanup: CleanupTask) => void;
@@ -26,15 +27,30 @@ export const startOnFirstUse = (
 export const startWithFailureCleanup = async <T>(
   start: (cleanup: StartupCleanup) => Promise<T>,
 ): Promise<T> => {
-  const cleanups: CleanupTask[] = [];
+  const cleanups = stateCell<readonly CleanupTask[]>([]);
   const cleanup: StartupCleanup = {
-    add: (task) => cleanups.unshift(task),
-    run: () => runCleanups(cleanups),
+    add: (task) => {
+      cleanups.update((list) => [task, ...list]);
+    },
+    run: () => runCleanups(cleanups.get()),
   };
   try {
     return await start(cleanup);
   } catch (error) {
-    return await failAfterCleanups(error, cleanups);
+    return await failAfterCleanups(error, cleanups.get());
+  }
+};
+
+const checkHealthy = async (
+  request: () => Promise<Response>,
+): Promise<boolean> => {
+  try {
+    const response = await request();
+    const healthy = response.ok;
+    await response.body?.cancel();
+    return healthy;
+  } catch {
+    return false;
   }
 };
 
@@ -44,16 +60,7 @@ export const waitForHealthy = async (
   beforeDeadline: () => boolean,
 ): Promise<boolean> => {
   while (beforeDeadline()) {
-    let response: Response;
-    try {
-      response = await request();
-    } catch {
-      await wait();
-      continue;
-    }
-    const healthy = response.ok;
-    await response.body?.cancel();
-    if (healthy) return true;
+    if (await checkHealthy(request)) return true;
     await wait();
   }
   return false;

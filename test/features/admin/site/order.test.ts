@@ -103,7 +103,9 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       });
       await expectFlashRedirect(
         "/admin/site/order",
-        expect.stringContaining(`${MAX_TEXTAREA_LENGTH} characters or fewer`),
+        expect.stringContaining(
+          `Order intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+        ),
         false,
       )(response);
     });

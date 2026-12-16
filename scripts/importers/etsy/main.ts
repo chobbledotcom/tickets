@@ -27,6 +27,7 @@ import {
   parseSnapshotText,
   snapshotText,
 } from "#scripts/importers/etsy/snapshot.ts";
+import { writeTextFileAtomic } from "#scripts/read-json.ts";
 import { errorMessage } from "#shared/error-message.ts";
 
 const writeSnapshot = async (
@@ -35,9 +36,7 @@ const writeSnapshot = async (
 ): Promise<void> => {
   const directory = dirname(path);
   if (directory !== ".") await Deno.mkdir(directory, { recursive: true });
-  const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-  await Deno.writeTextFile(temporary, snapshotText(rows));
-  await Deno.rename(temporary, path);
+  await writeTextFileAtomic(path, snapshotText(rows));
 };
 
 const scrape = async (options: ScrapeOptions): Promise<number> => {

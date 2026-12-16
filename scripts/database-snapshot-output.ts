@@ -1,3 +1,4 @@
+import { lazyRef } from "#fp";
 import type { SnapshotProgress } from "#scripts/database-snapshot-lib.ts";
 import { formatMs } from "#shared/format-units.ts";
 
@@ -14,17 +15,6 @@ export interface SnapshotProgressOutput {
   stop(): void;
 }
 
-interface RenderedProgress {
-  message: SnapshotProgress;
-  renderedLine: string;
-  startedAt: number;
-}
-
-interface ActiveProgress {
-  progress: RenderedProgress;
-  timer: number;
-}
-
 export const createSnapshotProgressOutput = ({
   terminal,
   write,
@@ -36,43 +26,41 @@ export const createSnapshotProgressOutput = ({
     };
   }
 
-  let active: ActiveProgress | null = null;
+  const [getFinish, setFinish] = lazyRef<(() => void) | null>(() => null);
 
-  const render = (progress: RenderedProgress): void => {
-    const elapsed = Date.now() - progress.startedAt;
-    const line =
-      elapsed < UPDATE_INTERVAL_MS
-        ? progress.message
-        : `${progress.message} (${formatMs(elapsed)})`;
-    if (line === progress.renderedLine) return;
-    progress.renderedLine = line;
-    write(`${CLEAR_LINE}${line}`);
-  };
-
-  const finish = (progress: ActiveProgress): void => {
-    clearInterval(progress.timer);
-    render(progress.progress);
-    write("\n");
+  const startProgress = (message: SnapshotProgress): (() => void) => {
+    const startedAt = Date.now();
+    const [getRenderedLine, setRenderedLine] = lazyRef(() => "");
+    const render = (): void => {
+      const elapsed = Date.now() - startedAt;
+      const line =
+        elapsed < UPDATE_INTERVAL_MS
+          ? message
+          : `${message} (${formatMs(elapsed)})`;
+      if (line === getRenderedLine()) return;
+      setRenderedLine(line);
+      write(`${CLEAR_LINE}${line}`);
+    };
+    render();
+    const timer = setInterval(render, UPDATE_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      render();
+      write("\n");
+    };
   };
 
   return {
     report: (message) => {
-      if (active !== null) finish(active);
-      const progress = {
-        message,
-        renderedLine: "",
-        startedAt: Date.now(),
-      };
-      render(progress);
-      active = {
-        progress,
-        timer: setInterval(() => render(progress), UPDATE_INTERVAL_MS),
-      };
+      const current = getFinish();
+      if (current !== null) current();
+      setFinish(startProgress(message));
     },
     stop: () => {
-      if (active === null) return;
-      finish(active);
-      active = null;
+      const finish = getFinish();
+      if (finish === null) return;
+      finish();
+      setFinish(null);
     },
   };
 };

@@ -4,34 +4,20 @@
  * Every `toBeDefined()` call in a test file is a finding. The check has no
  * exceptions list (see "Test Quality Standards" in AGENTS.md). The exact
  * matcher `toBeUndefined()` stays allowed where the code documents an absent
- * value, so the pattern names `toBeDefined` alone.
+ * value, so the check names `toBeDefined` alone.
  */
 
-import type { PerFileFinding } from "#scripts/check-runner.ts";
-import {
-  findWeakPattern,
-  type TestQualityFinding,
-} from "#scripts/test-quality-audit-model.ts";
+import { memberPropertyName, nodeRule } from "#scripts/node-rule.ts";
+import type { ProgramNode } from "#scripts/walk-nodes.ts";
 
-/** The matcher this check reports, in comment-and-string-blanked code. */
-export const PRESENCE_PATTERN = /\.toBeDefined\s*\(\s*\)/g;
+const isPresenceAssertion = (node: ProgramNode): boolean =>
+  node.type === "CallExpression" &&
+  (node.arguments as unknown[]).length === 0 &&
+  memberPropertyName(node.callee as ProgramNode) === "toBeDefined";
 
-const RULE = "presence-only";
-const PROBLEM = "presence-only assertion: toBeDefined() checks presence alone";
-const FIX = "assert the value, shape, or invariant instead";
-
-/** Every `toBeDefined()` call in one test file, with its position. */
-export const presenceFindings = (
-  path: string,
-  content: string,
-): TestQualityFinding[] =>
-  findWeakPattern(path, content, { message: RULE, pattern: PRESENCE_PATTERN });
-
-/** Every `toBeDefined()` call in one test file, as a finding. */
-export const findIssues = (file: string, content: string): PerFileFinding[] =>
-  presenceFindings(file, content).map((finding) => ({
-    fix: FIX,
-    line: finding.line,
-    problem: PROBLEM,
-    rule: RULE,
-  }));
+/** Every zero-argument `.toBeDefined()` call in one test file, in line order. */
+export const findIssues = nodeRule(isPresenceAssertion, {
+  fix: "assert the value, shape, or invariant instead",
+  problem: "presence-only assertion: toBeDefined() checks presence alone",
+  rule: "presence-only",
+});

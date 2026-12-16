@@ -19,12 +19,12 @@
 
 import { mapNotNullish } from "#fp";
 import { byLine, type LineIssue } from "#scripts/check-report.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import {
-  blankSpans,
+  blankedViews,
+  callArguments,
   type LexicalSpan,
-  lexicalSpans,
 } from "#scripts/typescript-lex.ts";
-import { topLevelCommas } from "#shared/top-level-commas.ts";
 
 /** The catalog, flattened to what a label or key is checked against. */
 export interface CatalogCopy {
@@ -95,30 +95,6 @@ const T_KEY_CALL = /(?<![.\w$])t\s*\(\s*(["'])([a-z0-9_.-]+)\1/g;
  * is the group's name, group 4 the key. */
 const CATALOG_WORDS_CALL =
   /(?<![.\w$])catalogWords\s*\(\s*(["'])([a-z0-9_-]+)\1\s*,\s*(["'])([a-z0-9_.-]+)\3/g;
-
-/**
- * The top-level argument texts of the call whose "(" sits at `open`, in
- * order. Structure is read from `blank`, the copy with comments and strings
- * blanked, and each argument is sliced from `code`, where the strings still
- * hold their text. The shared top-level comma scan does the structure work.
- */
-const topLevelArgs = (code: string, blank: string, open: number): string[] => {
-  const { commas, end } = topLevelCommas(blank, {
-    closers: ")]}",
-    openers: "([{",
-    start: open + 1,
-    stopWhenClosed: true,
-  });
-  let start = open + 1;
-  const args = commas.map((comma) => {
-    const piece = code.slice(start, comma).trim();
-    start = comma + 1;
-    return piece;
-  });
-  const last = code.slice(start, end).trim();
-  if (last !== "") args.push(last);
-  return args;
-};
 
 /** Replacement text for each named escape. Identity escapes (`\'`, `\"`,
  * `\\`) need no row: the decoder returns the escaped character unchanged. */
@@ -238,7 +214,7 @@ const callSiteIssues = (
   lineOf: LineOf,
 ): LabelIssue[] => {
   const open = match.index + match[0].length - 1;
-  const args = topLevelArgs(code, blank, open);
+  const args = callArguments(code, blank, open).args.map((arg) => arg.text);
   // A spread argument hides the positions, so no static read is possible.
   if (args.some((one) => one.startsWith("..."))) return [];
   const arg = args[how.argument - 1];
@@ -309,28 +285,22 @@ export const findLabelIssues = (
   source: string,
   catalog: CatalogCopy,
 ): LabelIssue[] => {
-  // Comments become spaces, so a call site named in prose cannot be read.
-  const code = blankSpans(source, false);
-  // Strings become spaces too, so brackets and commas inside them cannot
-  // masquerade as call structure.
-  const blank = blankSpans(source, true);
-  const lineOf: LineOf = (index) => source.slice(0, index).split("\n").length;
+  const { blank, code, spans } = blankedViews(source);
+  const lineOf: LineOf = (index) => lineAt(source, index);
 
-  const issues: LabelIssue[] = [];
-  for (const [method, how] of Object.entries(LABEL_CALLS)) {
+  const callIssues = Object.entries(LABEL_CALLS).flatMap(([method, how]) => {
     const call = new RegExp(
       how.form === "free"
         ? `(?<![.\\w$])${method}\\s*\\(`
         : `\\.${method}\\s*\\(`,
       "g",
     );
-    for (const match of code.matchAll(call)) {
-      issues.push(
-        ...callSiteIssues(code, blank, method, how, match, catalog, lineOf),
-      );
-    }
-  }
-  issues.push(...keyIssues(code, [...lexicalSpans(source)], catalog, lineOf));
+    return [...code.matchAll(call)].flatMap((match) =>
+      callSiteIssues(code, blank, method, how, match, catalog, lineOf),
+    );
+  });
 
-  return issues.sort(byLine);
+  return [...callIssues, ...keyIssues(code, spans, catalog, lineOf)].toSorted(
+    byLine,
+  );
 };
