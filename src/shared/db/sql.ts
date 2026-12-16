@@ -14,8 +14,8 @@
 import type { InValue } from "@libsql/client";
 import { iterateUntil, requiredMapValue, unique } from "#fp";
 import { occurrencesIn } from "#fp-strings";
-import { collectItems } from "#shared/fp-cells.ts";
 import { refusalOf } from "#shared/fp-records.ts";
+import { objectMetadata } from "#shared/object-tag.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 declare const MADE_BY_SQL_TAG: unique symbol;
@@ -55,13 +55,13 @@ type Piece = string | { readonly bound: InValue };
 
 /** The pieces behind each statement, so a statement inside another statement
  * is numbered again as part of the whole. */
-const piecesBehind = new WeakMap<SqlStatement, readonly Piece[]>();
+const piecesBehind = objectMetadata<SqlStatement, readonly Piece[]>();
 
 /** Whether a value is a statement that this module made. */
 export const isSqlStatement = (slot: unknown): slot is SqlStatement =>
   typeof slot === "object" &&
   slot !== null &&
-  piecesBehind.has(slot as SqlStatement);
+  piecesBehind.read(slot as SqlStatement) !== undefined;
 
 const isBindable = (slot: unknown): slot is InValue =>
   slot === null ||
@@ -71,7 +71,7 @@ const isBindable = (slot: unknown): slot is InValue =>
   slot instanceof Date;
 
 const piecesOf = (statement: SqlStatement): readonly Piece[] =>
-  requireValue(piecesBehind.get(statement), "SQL statement pieces missing");
+  requireValue(piecesBehind.read(statement), "SQL statement pieces missing");
 
 /** The pieces one template slot adds. */
 const piecesOfSlot = (slot: SqlSlot): readonly Piece[] => {
@@ -106,9 +106,7 @@ const statementOf = (pieces: readonly Piece[]): SqlStatement => {
     .join("");
   const statement = { args, sql: text } as SqlStatement;
   Object.defineProperty(statement, "toString", { value: refuseToBeText });
-  // single-assignment-ignore: records statement pieces in WeakMap
-  piecesBehind.set(statement, pieces);
-  return statement;
+  return piecesBehind.attach(statement, pieces);
 };
 
 /** Where a reader of SQL text is: in SQL, in a quoted literal, or in a comment. */
@@ -161,15 +159,14 @@ export const sql = (
   ...slots: readonly SqlSlot[]
 ): SqlStatement => {
   refuseSlotInQuotes(strings);
-  // Emit pieces one at a time: a spread of a long list overflows the stack.
-  const pieces = collectItems<Piece>((emit) => {
-    emit(requireValue(strings[0], "SQL template head missing"));
-    for (const [index, slot] of slots.entries()) {
-      for (const piece of piecesOfSlot(slot)) emit(piece);
-      emit(requireValue(strings[index + 1], "SQL template segment missing"));
-    }
-  });
-  return statementOf(pieces);
+  const head: readonly Piece[] = [
+    requireValue(strings[0], "SQL template head missing"),
+  ];
+  const tail: readonly (readonly Piece[])[] = slots.flatMap((slot, index) => [
+    piecesOfSlot(slot),
+    [requireValue(strings[index + 1], "SQL template segment missing")],
+  ]);
+  return statementOf([head, ...tail].flat());
 };
 
 /** Statements joined into one, with `separator` between each pair. */
@@ -178,14 +175,11 @@ export const sqlJoin = (
   separator: SqlStatement,
 ): SqlStatement => {
   const separatorPieces = piecesOf(separator);
-  const pieces = collectItems<Piece>((emit) => {
-    for (const [index, part] of parts.entries()) {
-      if (index > 0) {
-        for (const piece of separatorPieces) emit(piece);
-      }
-      for (const piece of piecesOf(part)) emit(piece);
-    }
-  });
+  const pieces = parts
+    .flatMap((part, index) =>
+      index > 0 ? [separatorPieces, piecesOf(part)] : [piecesOf(part)],
+    )
+    .flat();
   return statementOf(pieces);
 };
 

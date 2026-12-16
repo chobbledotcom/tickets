@@ -73,20 +73,25 @@ const orientationEntryValue = (
   ifdOffset: number,
   littleEndian: boolean,
 ): number | undefined => {
-  const entryCount = readUint(tiff, ifdOffset, littleEndian, 2);
-  for (const entry of range(0, entryCount)) {
-    const at = ifdOffset + 2 + entry * 12;
-    if (at + 12 > tiff.length) return;
-    if (readUint(tiff, at, littleEndian, 2) !== EXIF_ORIENTATION_TAG) continue;
-    if (readUint(tiff, at + 2, littleEndian, 2) !== 3) {
-      return; // SHORT is the only type cameras write
-    }
-    if (readUint(tiff, at + 4, littleEndian, 4) !== 1) {
-      return; // one value: only then does the inline field carry it
-    }
-    return readUint(tiff, at + 8, littleEndian, 2);
+  const maxEntries = Math.min(
+    readUint(tiff, ifdOffset, littleEndian, 2),
+    Math.max(0, Math.floor((tiff.length - ifdOffset - 2) / 12)),
+  );
+  const offsets = range(0, maxEntries).map(
+    (index) => ifdOffset + 2 + index * 12,
+  );
+  const at = offsets.find(
+    (offset) =>
+      readUint(tiff, offset, littleEndian, 2) === EXIF_ORIENTATION_TAG,
+  );
+  if (at === undefined) return;
+  if (readUint(tiff, at + 2, littleEndian, 2) !== 3) {
+    return; // SHORT is the only type cameras write
   }
-  return;
+  if (readUint(tiff, at + 4, littleEndian, 4) !== 1) {
+    return; // one value: only then does the inline field carry it
+  }
+  return readUint(tiff, at + 8, littleEndian, 2);
 };
 
 /** Read the TIFF structure from an APP1 payload and return the orientation

@@ -1,7 +1,8 @@
 import { settings } from "#db/settings.ts";
-import { unique } from "#fp";
+import { partition, unique } from "#fp";
 import { collectItemsAsync, recordCell } from "#shared/fp-cells.ts";
 import { withDeferredErrorReports } from "#shared/logger.ts";
+import { tryResultAsync } from "#shared/result.ts";
 import {
   getSubrequestRemaining,
   getSubrequestUsage,
@@ -59,11 +60,13 @@ const enabledTasks = async (
       task,
     })),
   );
+  const [enabledStates, disabledStates] = partition(
+    (state: { enabled: boolean; task: MaintenanceTaskDeclaration }) =>
+      state.enabled,
+  )(states);
   return {
-    disabledNames: states
-      .filter((state) => !state.enabled)
-      .map(({ task }) => task.name),
-    enabled: states.filter((state) => state.enabled).map(({ task }) => task),
+    disabledNames: disabledStates.map(({ task }) => task.name),
+    enabled: enabledStates.map(({ task }) => task),
   };
 };
 
@@ -134,12 +137,11 @@ const runTaskOrFailure = async (
   task: MaintenanceTaskDeclaration,
   claim: MaintenanceClaim,
 ): Promise<TaskFailure | null> => {
-  try {
-    const failure = await runClaimedTask(task, claim);
-    return failure === null ? null : { error: failure, name: task.name };
-  } catch (error) {
-    return { error, name: task.name };
-  }
+  const attempt = await tryResultAsync(() => runClaimedTask(task, claim));
+  if (!attempt.ok) return { error: attempt.error, name: task.name };
+  return attempt.value === null
+    ? null
+    : { error: attempt.value, name: task.name };
 };
 
 const runWithinAllowance = async (

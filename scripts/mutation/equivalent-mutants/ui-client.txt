@@ -7,9 +7,8 @@
 # --- External order widget (src/ui/client/order.ts, src/ui/client/cart-dom.ts) --
 # URL matches and catalog entries are either non-empty strings/objects or absent,
 # so these nullish and truthy fallbacks have the same result.
-src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:15u15l3 # RegExp match group is a non-empty slug or undefined
-src/ui/client/order.ts::resolveEntry~18potx4  ?? → || audited:15u15l3 # catalogRecord returns an entry object or undefined
-src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:15u15l3 # quantity 1 takes the fallback 1 instead of returning 1
+src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:0vp59na # RegExp match group is a non-empty slug or undefined
+src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:0vp59na # quantity 1 takes the fallback 1 instead of returning 1
 
 # Every `= → +=` below writes to a newly-created DOM element property whose DOM
 # default is "". Concatenating the assigned text onto "" is exactly assignment.
@@ -18,8 +17,8 @@ src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:15u15l3 # quan
 
 # buildButton's initial values are overwritten by the constructor's render
 # before the button is exposed.
-src/ui/client/cart-dom.ts::buildButton.button%2ehidden~054o62q  true → false audited:0n3duji # constructor render immediately sets hidden from the cart count
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" audited:0n3duji # constructor render immediately writes the current numeric count
+src/ui/client/cart-dom.ts::buildButton.button.hidden~03kmjxj  true → false audited:0tfmaos # constructor render immediately sets hidden from the cart count
+src/ui/client/cart-dom.ts::buildButton~1qifrgi  0 → "" audited:0tfmaos # constructor render immediately writes the current numeric count
 
 # The widget owns this global registry: before init it is undefined, afterwards
 # it is an object. Both are mapped to the same object by these operators.
@@ -27,8 +26,8 @@ src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" aud
 # Dataset values are strings when present. At initial scan the selector requires
 # the attribute; after enhancement, an absent value and either fallback string
 # all fail both resolvers and preserve normal navigation.
-src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:15u15l3 # fallback is unreachable for the matching selector
-src/ui/client/order.ts::init.enhance.current~03ascww   → "mutated" audited:15u15l3 # absent fallback values resolve to neither listing nor package
+src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:0vp59na # fallback is unreachable for the matching selector
+src/ui/client/order.ts::init.enhance.entry~03ascww   → "mutated" audited:0vp59na # absent fallback values resolve to neither listing nor package
 
 # --- Rich markdown editor (src/ui/client/admin/markdown-editor*.ts) ------------
 # The ordered-list input rule's `match[1]` vs `match[0]`: the regex is
@@ -36,10 +35,6 @@ src/ui/client/order.ts::init.enhance.current~03ascww   → "mutated" audited:15u
 # (Number trims whitespace and "N." is the same decimal) — no typed input can
 # tell them apart.
 src/ui/client/admin/markdown-editor-setup.ts::editorInputRules.order~10i2z5p  1 → 0 audited:0d72fsc # Number("N. ") === Number("N") for every ordered-list match
-
-# bundle-loader.ts assigns script.src on a freshly-created element. Its
-# left-hand value is empty, so `=` and `+=` produce the same final string.
-src/ui/client/admin/bundle-loader.ts::loadBundleWhen.script%2esrc~0zshzaj  = → += audited:1b9jij0 # fresh script.src is empty
 
 # One answer takes the overlay's handlers away through the abort signal. A
 # handler left behind can only answer a question already settled: the resolve
@@ -83,14 +78,13 @@ src/ui/client/confirm-dialog.ts::askOverlay.finish~1vwbyrm listeners.abort();→
 
 
 # --- External order widget additions (2026-10 sessions) -------------------------
-src/ui/client/order.ts::continueUrl~0mcdhcj  0→-1 audited:15u15l3 # continueUrl is read only by continueButton, which renderCartBody appends only when lines.length > 0
-src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:0n3duji # the remove button's setQuantity(slug, n) removes for any n <= 0
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0→"0 mutated"  audited:0n3duji # the constructor's render() rewrites the count text from the live total before anything reads it
+src/ui/client/order.ts::continueUrl~0mcdhcj  0→-1 audited:0vp59na # continueUrl is read only by continueButton, which renderCartBody appends only when lines.length > 0
+src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:0tfmaos # the remove button's setQuantity(slug, n) removes for any n <= 0
+src/ui/client/cart-dom.ts::buildButton~1qifrgi  0→"0 mutated"  audited:0tfmaos # the constructor's render() rewrites the count text from the live total before anything reads it
 
 # --- Embed loader additions -----------------------------------------------------
-src/ui/client/embed.ts::initEmbed.parentScript%2esrc~0fzfrm7  =→+= audited:1n7suux # fresh script has no src attribute; the getter returns ""
-src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audited:1n7suux # a fresh element's style declaration is empty, so "" + "none" === "none"
-src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:1n7suux # a fresh element's style declaration is empty, so "" + "100%" === "100%"
+src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "none" === "none"
+src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "100%" === "100%"
 
 # --- Admin attendee merge additions ---------------------------------------------
 src/features/admin/attendees-merge.ts::oneChoiceOf~16ss0cv  ??→|| audited:1w04616 # find returns a member of a non-empty known list or undefined; both fallbacks agree
@@ -108,22 +102,22 @@ src/ui/client/admin/sortable.ts::postMove.path~1l7v88b  path → ""  audited:123
 src/ui/client/admin/sortable.ts::startDrag.item~1jcpfmq  sortable item → ""  audited:1233jp6   # the handle is found among the list's own handles, so a direct child of the list always holds it
 
 # --- Listing images field (src/ui/client/admin/listing-images.ts) ---------------
-src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:0iz3j5l   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
+src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:1mbobi2   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
 # A card is a newly created li and its remove control a newly created button. The
 # DOM default of className and textContent is "", and createButton sets neither text.
 # find gives an image object or undefined, and served.get gives an element or
 # undefined. An object is never falsy, so both operators give the same value.
-src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:0iz3j5l   # find gives an option object or undefined, and an object is never falsy
-src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:0iz3j5l   # served.get gives an element or undefined, and an element is never falsy
+src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:1mbobi2   # find gives an option object or undefined, and an object is never falsy
+src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:1mbobi2   # served.get gives an element or undefined, and an element is never falsy
 src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0bkhmpq   # the schema reads error as undefined or a non-empty string, so ?? and || pick the same side
 
 # The offline queue and UI: the settled rows are bare list items, so their
 # class writes start from the empty string.
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:02na1ym # split always answers at least one part, so the default for the kind never applies
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:02na1ym # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:02na1ym # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:0ag6xle # split always answers at least one part, so the default for the kind never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:0ag6xle # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:0ag6xle # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
 
 # The offline store: page start-up catches the unreadable queue by its type
 # and shows its own words, and a later read reaches the door as the page
 # error. The error's message never shows.
-src/ui/client/scanner-offline.ts::readQueue~1t8liby The stored check-in queue is not in this build's shape→"" audited:1k05cqx # start-up catches UnreadableQueueError by type and shows offlineQueueUnreadable; any later read shows pageError, so the message is never read
+src/ui/client/scanner-offline.ts::readQueue~1w3701q The stored check-in queue is not in this build's shape→"" audited:08in6ts # start-up catches UnreadableQueueError by type and shows offlineQueueUnreadable; any later read shows pageError, so the message is never read

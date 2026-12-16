@@ -1,9 +1,14 @@
 // effects: pure
+import * as v from "valibot";
 import { isSecureMode } from "#shared/config.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import { SESSION_MAX_AGE_S } from "#shared/limits.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 
 const secureAttribute = (): string => (isSecureMode() ? "; Secure" : "");
+
+const formatCookie = (name: string, value: string, maxAge: number): string =>
+  `${name}=${value}; HttpOnly${secureAttribute()}; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 
 export const getSessionCookieName = (): string =>
   isSecureMode() ? "__Host-session" : "session";
@@ -11,13 +16,15 @@ export const getSessionCookieName = (): string =>
 export const buildSessionCookie = (
   token: string,
   options?: { maxAge?: number },
-): string => {
-  const maxAge = options?.maxAge ?? SESSION_MAX_AGE_S;
-  return `${getSessionCookieName()}=${token}; HttpOnly${secureAttribute()}; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
-};
+): string =>
+  formatCookie(
+    getSessionCookieName(),
+    token,
+    options?.maxAge ?? SESSION_MAX_AGE_S,
+  );
 
 export const clearSessionCookie = (): string =>
-  `${getSessionCookieName()}=; HttpOnly${secureAttribute()}; SameSite=Strict; Path=/; Max-Age=0`;
+  formatCookie(getSessionCookieName(), "", 0);
 
 /** Cookie name prefix for flash messages (keyed by per-request ID) */
 const FLASH_COOKIE_PREFIX = "flash_";
@@ -35,6 +42,13 @@ const FLASH_TYPE_CHAR: Record<FlashLevel, string> = {
   info: "i",
   success: "s",
 };
+
+const FlashCookieSchema = v.object({
+  f: v.optional(v.string()),
+  m: v.string(),
+  r: v.optional(v.string()),
+  t: v.picklist(["e", "i", "s"]),
+});
 
 /** Build a flash cookie containing a success, error, or info message, keyed by
  * ID. `level` defaults to success/error from `succeeded`. Pass it to override.
@@ -59,22 +73,17 @@ export const buildFlashCookie = (
     t: type,
   };
   const value = encodeURIComponent(JSON.stringify(obj));
-  return `${flashCookieName(
-    id,
-  )}=${value}; HttpOnly${secureAttribute()}; SameSite=Strict; Path=/; Max-Age=10`;
+  return formatCookie(flashCookieName(id), value, 10);
 };
 
 /** Clear a keyed flash cookie (set after reading) */
 export const clearFlashCookie = (id: string): string =>
-  `${flashCookieName(
-    id,
-  )}=; HttpOnly${secureAttribute()}; SameSite=Strict; Path=/; Max-Age=0`;
+  formatCookie(flashCookieName(id), "", 0);
 
 /** Parse a flash cookie value into type, message, optional result, and the
  * optional form re-fill stash token. */
 export const parseFlashValue = (value: string): Flash => {
-  const decoded = decodeURIComponent(value);
-  const obj = JSON.parse(decoded);
+  const obj = parseJson(FlashCookieSchema, decodeURIComponent(value));
   return {
     error: obj.t === "e" ? obj.m : undefined,
     formToken: obj.f,

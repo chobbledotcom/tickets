@@ -1,12 +1,13 @@
 import { resultRows, type TxScope } from "#db/client.ts";
-import type { DayPriceRow } from "#db/listing-prices.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
+import { dayPricesFromRows, PRICE_TYPE_DAY_COUNT } from "#db/price-types.ts";
 import { records } from "#db/record-table.ts";
-import { tableNode } from "#db/select/query.ts";
+import { from, tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
-import { requiredMapValue, unique } from "#fp";
+import { firstProblem, requiredMapValue, unique } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 import {
   childBookingError,
   type EdgeBookingFacts,
@@ -14,9 +15,14 @@ import {
   type ParentChildEdge,
 } from "#shared/listing-parents-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { DayPrices } from "#types";
 
 type EdgeListingRow = Omit<EdgeBookingListing, "dayPrices">;
+
+type EdgeDayPriceRow = {
+  listingId: number;
+  priceId: string;
+  unitPrice: number;
+};
 
 type AddOnScopeRow = {
   listing_id: number;
@@ -26,20 +32,15 @@ type AddOnScopeRow = {
 
 const listingById = (
   rows: EdgeListingRow[],
-  prices: DayPriceRow[],
+  prices: readonly EdgeDayPriceRow[],
 ): Map<number, EdgeBookingListing> => {
-  const pricesByListing = Map.groupBy(prices, (row) => row.listing_id);
+  const pricesByListing = Map.groupBy(prices, (row) => row.listingId);
   return new Map(
     rows.map((listing) => [
       listing.id,
       {
         ...listing,
-        dayPrices: Object.fromEntries(
-          (pricesByListing.get(listing.id) ?? []).map((row) => [
-            Number(row.price_id),
-            row.unit_price,
-          ]),
-        ) as DayPrices,
+        dayPrices: dayPricesFromRows(pricesByListing.get(listing.id) ?? []),
       },
     ]),
   );
@@ -70,11 +71,9 @@ export const currentEdgeBookingFactsTx = async (
         "assignBuiltSite",
         "minQuantity",
       ),
-    sql`SELECT listingPrice.listing_id, listingPrice.price_id,
-                   listingPrice.unit_price
-              FROM listing_prices AS listingPrice
-             WHERE listingPrice.listing_id IN (${ids})
-               AND listingPrice.price_type = 'day_count'`,
+    from(tables.listing_prices)
+      .where({ listingId: listingIds, priceType: PRICE_TYPE_DAY_COUNT })
+      .pick("listingId", "priceId", "unitPrice"),
     ADD_ON_NAME.decoded(sql`WITH optionalModifier AS (
               SELECT modifier.id, modifier.name, modifier.scope
                 FROM modifiers AS modifier
@@ -103,7 +102,7 @@ export const currentEdgeBookingFactsTx = async (
     resultRows<EdgeListingRow>(
       requireValue(listingResult, "Listing relationship read missing"),
     ),
-    resultRows<DayPriceRow>(
+    resultRows<EdgeDayPriceRow>(
       requireValue(priceResult, "Listing day-price read missing"),
     ),
   );
@@ -113,11 +112,9 @@ export const currentEdgeBookingFactsTx = async (
     ),
     (row) => row.listing_id,
   );
-  const modifiers = new Map(
-    [...scopes].map(([id, rows]) => [
-      id,
-      new Set(rows.map((row) => row.modifier_id)),
-    ]),
+  const modifiers = mapMapValues(
+    scopes,
+    (rows) => new Set(rows.map((row) => row.modifier_id)),
   );
   return {
     childOnlyAddOn: (childId, parentId) => {
@@ -140,15 +137,13 @@ const relationshipErrorTx = async (
     edges.flatMap(({ childId, parentId }) => [childId, parentId]),
   );
   const { listings, childOnlyAddOn } = await currentEdgeBookingFactsTx(tx, ids);
-  for (const edge of edges) {
-    const error = childBookingError(
+  return firstProblem((edge: ParentChildEdge) =>
+    childBookingError(
       requiredMapValue(listings, edge.parentId),
       requiredMapValue(listings, edge.childId),
       childOnlyAddOn,
-    );
-    if (error) return error;
-  }
-  return null;
+    ),
+  )(edges);
 };
 
 export const requireCurrentRelationshipRules =

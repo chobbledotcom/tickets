@@ -12,38 +12,27 @@
  */
 
 import { Temporal } from "temporal-polyfill";
-import { lazyRef } from "#fp";
 import { formatIsoForPreview } from "#shared/bulk-replace.ts";
 import {
   notePublicPageChange,
   publicPageClock,
 } from "#shared/public-page-deadline.ts";
+import { memoizeLast } from "#shared/remembered.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { succeeds } from "#shared/validation/succeeds.ts";
 
 /** Pad a number to two digits */
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
-type LongDateFormatter = {
-  formatter: Intl.DateTimeFormat;
-  timezone: string;
-};
-
-const [getLongDateFormatter, setLongDateFormatter] =
-  lazyRef<LongDateFormatter | null>(() => null);
-
-const longDateFormatter = (timezone: string): Intl.DateTimeFormat => {
-  const cached = getLongDateFormatter();
-  if (cached?.timezone === timezone) return cached.formatter;
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    timeZone: timezone,
-    timeZoneName: "short",
-    weekday: "long",
-  });
-  setLongDateFormatter({ formatter, timezone });
-  return formatter;
-};
+const longDateFormatter = memoizeLast(
+  (timezone: string): Intl.DateTimeFormat =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "long",
+      timeZone: timezone,
+      timeZoneName: "short",
+      weekday: "long",
+    }),
+);
 
 /** Convert epoch milliseconds to a ZonedDateTime in the given timezone */
 const msToZoned = (ms: number, tz: string): Temporal.ZonedDateTime =>

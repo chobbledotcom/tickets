@@ -77,7 +77,7 @@ describeWithEnv("db logistics agents", { db: true }, () => {
       name: "Cached Van",
     });
     await logisticsAgents.getAll();
-    await records.logistics_agents.delete(agent.id);
+    await records.logistics_agents.remove(agent.id);
     logisticsAgents.invalidate();
     const agents = await logisticsAgents.getAll();
     expect(agents.find((a) => a.id === agent.id)).toBe(undefined);

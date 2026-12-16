@@ -26,7 +26,8 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
+import { mapBy, requiredMapValue } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 
 /** Edits target booked rows only. Merge also carries answers on held rows
  * whose quantity is now zero. */
@@ -61,20 +62,14 @@ const normalizeAnswerSet = (
 const arrayOrEmpty = <T>(value: T[] | undefined): T[] =>
   value === undefined ? [] : value;
 
-const dedupeByQuestion = <T extends { questionId: number }>(
-  answers: T[],
-): T[] => [
-  ...new Map(answers.map((answer) => [answer.questionId, answer])).values(),
-];
+/** One item per key: a repeat keeps the last. */
+const lastBy =
+  <T, K>(keyOf: (item: T) => K) =>
+  (items: readonly T[]): T[] => [
+    ...new Map(items.map((item) => [keyOf(item), item])).values(),
+  ];
 
-/** One answer for each write key: a repeat keeps the last. */
-const dedupeByWriteKey = (
-  answers: AttendeeLineAnswerWrite[],
-): AttendeeLineAnswerWrite[] => [
-  ...new Map(
-    answers.map((answer) => [lineAnswerWriteKey(answer), answer]),
-  ).values(),
-];
+const lastTextByQuestion = lastBy((answer: TextAnswer) => answer.questionId);
 
 type NormalizedAnswerSet = AttendeeAnswerSet & {
   lineAnswers: AttendeeLineAnswerWrite[];
@@ -288,9 +283,10 @@ const answerSaveStatements = (
   const choiceRows = attendeeRows(normalized, (set) =>
     set.answerIds.map((answerId, position) => ({ answerId, position })),
   );
-  const textIndexByText = new Map(
-    preparedStringRows.map((row) => [row.text, row.textIndex]),
-  );
+  const textIndexByText = mapBy(
+    "text",
+    (row: PreparedStringRow) => row.textIndex,
+  )(preparedStringRows);
   const textRows = attendeeRows(normalized, (set) => set.textAnswers);
   return [
     ...bookingAnswerDeletes(normalized, ref),
@@ -347,18 +343,18 @@ const answerSaveStatements = (
 export const prepareAttendeeAnswerSave = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
 ): Promise<PreparedAnswerSave> => {
-  const normalized = new Map<number, NormalizedAnswerSet>(
-    [...answersByAttendee].map(([id, set]) => {
+  const normalized = mapMapValues(
+    answersByAttendee,
+    (set): NormalizedAnswerSet => {
       const answerSet = normalizeAnswerSet(set);
-      return [
-        id,
-        {
-          ...answerSet,
-          lineAnswers: dedupeByWriteKey(arrayOrEmpty(answerSet.lineAnswers)),
-          textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
-        },
-      ];
-    }),
+      return {
+        ...answerSet,
+        lineAnswers: lastBy(lineAnswerWriteKey)(
+          arrayOrEmpty(answerSet.lineAnswers),
+        ),
+        textAnswers: lastTextByQuestion(arrayOrEmpty(answerSet.textAnswers)),
+      };
+    },
   );
   const preparedStringRows = await prepareStringRows(
     [...normalized.values()].flatMap((set) => [
@@ -456,19 +452,17 @@ export const groupListingAnswerSets = (
     .filter(
       ({ added }) => added.answerIds.length > 0 || added.textAnswers.length > 0,
     );
-  return new Map(
-    [...Map.groupBy(nonEmpty, (entry) => entry.attendeeId)].map(
-      ([attendeeId, group]): [number, AttendeeAnswerSet] => {
-        const answerIds = group.flatMap(({ added }) => added.answerIds);
-        const textAnswers = dedupeByQuestion(
-          group.flatMap(({ added }) => added.textAnswers),
-        );
-        return [
-          attendeeId,
-          textAnswers.length > 0 ? { answerIds, textAnswers } : { answerIds },
-        ];
-      },
-    ),
+  return mapMapValues(
+    Map.groupBy(nonEmpty, (entry) => entry.attendeeId),
+    (group): AttendeeAnswerSet => {
+      const answerIds = group.flatMap(({ added }) => added.answerIds);
+      const textAnswers = lastTextByQuestion(
+        group.flatMap(({ added }) => added.textAnswers),
+      );
+      return textAnswers.length > 0
+        ? { answerIds, textAnswers }
+        : { answerIds };
+    },
   );
 };
 

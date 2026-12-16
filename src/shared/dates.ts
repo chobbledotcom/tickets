@@ -3,6 +3,7 @@
  * Date computation for daily listings.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { filter, once } from "#fp";
@@ -18,10 +19,11 @@ import {
 } from "#shared/timezone.ts";
 import {
   type DateString,
-  isRealCalendarDay,
+  IsoDateSchema,
   parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { clampDurationDays, type Listing, type SortableListing } from "#types";
 
 /** Days in each month (1-indexed, index 0 unused) */
@@ -193,10 +195,8 @@ export const getBookableStartDates = (
 
 /** Parse a user-supplied YYYY-MM-DD value (a `?date=` query param): the string
  * when well-formed and a real calendar date, else null. */
-export const parseIsoDateParam = (value: string | null): string | null => {
-  if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  return isRealCalendarDay(value) ? value : null;
-};
+export const parseIsoDateParam = (value: string | null): string | null =>
+  parseOrNull(IsoDateSchema, value);
 
 /**
  * Check whether `days` consecutive days from `date` are valid for a daily
@@ -296,15 +296,10 @@ export const widestDatedEntry = <
 >(
   entries: readonly T[],
 ): T | null =>
-  entries.reduce<{ widest: T | null; widestEnd: string }>(
-    (acc, entry) => {
-      if (!entry.attendee.date) return acc;
-      const end = String(entry.attendee.end_date ?? "");
-      if (acc.widest !== null && end <= acc.widestEnd) return acc;
-      return { widest: entry, widestEnd: end };
-    },
-    { widest: null, widestEnd: "" },
-  ).widest;
+  maxBy(
+    entries.filter((entry) => Boolean(entry.attendee.date)),
+    (entry) => entry.attendee.end_date ?? "",
+  ) ?? null;
 
 /**
  * Format an ISO datetime string for display in the given timezone.

@@ -16,8 +16,10 @@ import { executeBatch, queryAllPrimary, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlRows } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { collectPages, iterateUntilAsync } from "#fp";
+import { collectPages } from "#fp";
+import { followAsync } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 
 /** One (refund group → booking group) attribution. */
 type ReversesPair = readonly [refundGroup: string, bookingGroup: string];
@@ -144,19 +146,19 @@ export const backfillReversesGroup = async (
 ): Promise<void> => {
   // A zero or negative page size walks nothing yet still writes the terminal
   // mark, so the walk stays skipped forever. Refuse it before any read.
-  if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
+  if (!isPositiveSafeInteger(pageSize)) {
     throw new RangeError(
       `backfillReversesGroup: pageSize must be a positive whole number, got ${pageSize}`,
     );
   }
   const initialCursor = await readCursor();
   if (initialCursor === CURSOR_COMPLETE) return;
-  await iterateUntilAsync<GroupCursor, void>(initialCursor, async (after) => {
+  await followAsync(initialCursor, async (after) => {
     const bookingGroups = await eventGroupsPage(
       pageSize,
       sql`kind NOT ${REFUND_KIND} AND event_group > ${after}`,
     );
-    if (bookingGroups.length === 0) return { done: true, value: undefined };
+    if (bookingGroups.length === 0) return;
     const next = cursorAfter(bookingGroups);
     const pairs = await pagePairs(
       pageSize,
@@ -164,7 +166,7 @@ export const backfillReversesGroup = async (
     );
     if (pairs.length > 0) await executeBatch([pageUpdate(pairs)]);
     await saveCursor(next);
-    return { done: false, next };
+    return next;
   });
 
   const orphans = await unattributedRefundGroups(pageSize);

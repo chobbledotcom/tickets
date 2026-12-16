@@ -7,6 +7,7 @@
  * page folds over these, so the map updates itself whenever the code changes. */
 
 import { uniqueBy } from "#fp";
+import { tryOrNull } from "#shared/validation/succeeds.ts";
 
 export type AtlasActor = "owner" | "provider" | "system";
 
@@ -82,13 +83,7 @@ export type AtlasTrigger<State> = {
 export const attemptTransition = <State>(
   run: (state: State) => State,
   from: State,
-): State | null => {
-  try {
-    return run(from);
-  } catch {
-    return null;
-  }
-};
+): State | null => tryOrNull(() => run(from));
 
 /** The distinct edges of one state. A transition tried against several
  * representative states (keyed and keyless) can produce the same target twice,

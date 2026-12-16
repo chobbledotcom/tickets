@@ -9,10 +9,10 @@
  * lists only the extra ones an area serves without a page of its own.
  */
 
-import { requiredMapValue } from "#fp";
+import { associateBy } from "@std/collections/associate-by";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
 export interface AdminSurfaceContext {
@@ -213,36 +213,29 @@ const foldArea = (
 const assertUniqueDestinations = (
   allDestinations: readonly AdminDestinationDef[],
 ): void => {
-  const byId = Map.groupBy(allDestinations, (destination) => destination.id);
-  const byPat = Map.groupBy(
+  // Two areas that claim one id leave the loser unreachable and point every
+  // link at the winner.
+  const duplicateId = firstDuplicateOrNull(
+    allDestinations,
+    (destination) => destination.id,
+  );
+  if (duplicateId !== null) {
+    throw new Error(
+      `Admin route "${duplicateId.item.id}" is declared by both ` +
+        `"${duplicateId.first.area}" and "${duplicateId.item.area}"`,
+    );
+  }
+  // Two ids at one path give the page two audiences, and path lookups pick
+  // whichever was declared second.
+  const duplicatePattern = firstDuplicateOrNull(
     allDestinations,
     (destination) => destination.pattern,
   );
-  for (const destination of allDestinations) {
-    // Allowing two areas to claim one id leaves the loser silently
-    // unreachable and points every link at the winner.
-    const [claimed] = firstOf(
-      requiredMapValue(byId, destination.id),
-      "grouped destination id is empty",
+  if (duplicatePattern !== null) {
+    throw new Error(
+      `Admin path "${duplicatePattern.item.pattern}" is declared by both ` +
+        `"${duplicatePattern.first.id}" and "${duplicatePattern.item.id}"`,
     );
-    if (claimed !== destination) {
-      throw new Error(
-        `Admin route "${destination.id}" is declared by both ` +
-          `"${claimed.area}" and "${destination.area}"`,
-      );
-    }
-    // Allowing two ids at one path gives the page two audiences, and path
-    // lookups pick whichever was declared second.
-    const [sharing] = firstOf(
-      requiredMapValue(byPat, destination.pattern),
-      "grouped destination pattern is empty",
-    );
-    if (sharing !== destination) {
-      throw new Error(
-        `Admin path "${destination.pattern}" is declared by both ` +
-          `"${sharing.id}" and "${destination.id}"`,
-      );
-    }
   }
 };
 
@@ -260,11 +253,13 @@ export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
   const areas = Object.fromEntries(
     folded.map(([areaId, area]) => [areaId, area.segments]),
   );
-  const destinations = Object.fromEntries(
-    allDestinations.map((destination) => [destination.id, destination]),
+  const destinations = associateBy(
+    allDestinations,
+    (destination) => destination.id,
   );
-  const byPattern = Object.fromEntries(
-    allDestinations.map((destination) => [destination.pattern, destination]),
+  const byPattern = associateBy(
+    allDestinations,
+    (destination) => destination.pattern,
   );
 
   validateAfterSave(destinations);

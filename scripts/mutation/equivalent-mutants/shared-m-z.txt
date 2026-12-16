@@ -17,9 +17,9 @@ src/features/api/webhooks.ts::getWebhookSignatureHeader~09vhuo6  ?? → || audit
 # incident has been recorded, flushPendingWork intentionally consumes either
 # fulfilment or rejection with Promise.allSettled, so changing the one-error
 # rethrow threshold has no further observable result.
-src/shared/webhook/delivery.ts::sendRegistrationNotifications~0pfucc6@2  0 → 1 audited:179ab05 # one error is already reported; pending-work consumes the later rejection
-src/shared/webhook/delivery.ts::sendRegistrationNotifications~166dat4  0 → 1 audited:179ab05 # the rethrown error's value is unobservable: every caller hands the promise to pending-work, which settles it with allSettled
-src/shared/webhook/delivery.ts::sendRegistrationWebhooks.facts~007uooi  ?? → || audited:179ab05 # suppliedFacts is undefined or a RegistrationPackageFacts object; every present object is truthy
+src/shared/webhook/delivery.ts::sendRegistrationNotifications~0pfucc6@2  0 → 1 audited:0x8yqo7 # one error is already reported; pending-work consumes the later rejection
+src/shared/webhook/delivery.ts::sendRegistrationNotifications~166dat4  0 → 1 audited:0x8yqo7 # the rethrown error's value is unobservable: every caller hands the promise to pending-work, which settles it with allSettled
+src/shared/webhook/delivery.ts::sendRegistrationWebhooks.facts~007uooi  ?? → || audited:0x8yqo7 # suppliedFacts is undefined or a RegistrationPackageFacts object; every present object is truthy
 # Re-derived against the five delivery suites on this branch. The
 # needsPackageFacts "> → <=" mutant and the packageFacts ternary arm swap died
 # once the budget tests counted exactly (a call past a tight subrequest limit
@@ -31,9 +31,9 @@ src/shared/webhook/delivery.ts::sendRegistrationWebhooks.facts~007uooi  ?? → |
 # mutant below survives: when it skips the queue load, sendRegistrationWebhooks
 # performs the same facts read and reports a failed read through the same
 # incident path.
-src/shared/webhook/delivery.ts::loadOrRestorePackageFacts.needsPackageFacts~0u9opea  0 → 1 audited:179ab05 # as above: with one webhook URL the mutated gate defers to the send's own fallback load, which is the same read with the same result
-src/shared/webhook/delivery.ts::loadOrRestorePackageFacts~0fhpirc  ?? → || audited:179ab05 # suppliedPackageFacts is undefined or a RegistrationPackageFacts object; every present object is truthy
-src/shared/webhook/delivery.ts::queueRegistrationSends~18zsvut  ?? → || audited:179ab05 # siteAssignmentEntries is undefined or an EmailEntry array; arrays are always truthy
+src/shared/webhook/delivery.ts::loadOrRestorePackageFacts.needsPackageFacts~0u9opea  0 → 1 audited:0x8yqo7 # as above: with one webhook URL the mutated gate defers to the send's own fallback load, which is the same read with the same result
+src/shared/webhook/delivery.ts::loadOrRestorePackageFacts~0fhpirc  ?? → || audited:0x8yqo7 # suppliedPackageFacts is undefined or a RegistrationPackageFacts object; every present object is truthy
+src/shared/webhook/delivery.ts::queueRegistrationSends~18zsvut  ?? → || audited:0x8yqo7 # siteAssignmentEntries is undefined or an EmailEntry array; arrays are always truthy
 
 # public-listing.ts: both ?? fallbacks guard an array-typed value, and every
 # array is truthy, so the ?? and || fallbacks agree — only undefined/null fall
@@ -118,7 +118,7 @@ src/shared/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → -1 audited:01t
 # step — non-string, empty, too long, uppercase, spaces, symbols, a leading or
 # trailing separator, and two separators in a row — gives the same first
 # message under both true and false.
-src/shared/validation/parse.ts::validatorFor.result.abortPipeEarly~0d98clm  true → false audited:1svmz0v # abortPipeEarly: issues[0] is the first failing step's message either way, for any pipe schema
+src/shared/validation/parse.ts::validatorFor.result.abortPipeEarly~0d98clm  true → false audited:0kancd9 # abortPipeEarly: issues[0] is the first failing step's message either way, for any pipe schema
 
 # url-safety.ts: isInternalHostname and isIpLiteral are private helpers only
 # ever called (via isSafeServerFetchUrl) with `url.hostname` from an already
@@ -205,7 +205,7 @@ src/shared/merge/diff-rules.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?
 # survivors here were provably unobservable: needsIcu routes plain copy
 # through ICU unchanged. The needsIcu entries fell out of this list when
 # direct tests started killing both string mutants, so they are gone.
-src/shared/rebrand.ts::buildReplacer.pairs.from~0hbvux2   → "mutated" audited:1622z84 # buildReplacer `const [from = ""` default: `pair.split("|")` always returns at least one element, so element 0 (`from`) is always present and the default is never used — dead code, unobservable
+src/shared/rebrand.ts::buildReplacer.pairs.from~0hbvux2   → "mutated" audited:0yj2a5c # buildReplacer `const [from = ""` default: `pair.split("|")` always returns at least one element, so element 0 (`from`) is always present and the default is never used — dead code, unobservable
 src/shared/i18n.ts::parseAcceptLanguage.parsed.lang~1poz3xi   → "mutated" audited:0611mvw # parseAcceptLanguage `const [lang = ""` default: `part.trim().split(";")` always returns at least one element, so `lang` (element 0) is always present and the default is never used — dead code, unobservable
 
 # A header part without "=" has no value. Its key cannot affect timestamp or
@@ -213,8 +213,8 @@ src/shared/i18n.ts::parseAcceptLanguage.parsed.lang~1poz3xi   → "mutated" audi
 # is added only when its value is truthy. These alternate key expressions differ
 # only for that value-less case, so every parsed result is identical.
 src/shared/stripe/runtime.ts::requestConfig.configured~1bwwf56  ?? → || audited:0viu7hk # mockConfig returns a config object or undefined; every object is truthy, so both operators pick the same config
-src/shared/stripe/webhook.ts::readHeaderPart.key~0pq15rq  ?: → alternate only audited:0vigv5y # with "=", both arms slice the same key; without it, no value can be consumed
-src/shared/stripe/webhook.ts::readHeaderPart.key~05rrw2z  1 → 2 audited:0vigv5y # this changes only the no-separator key arm; value-less recognized and unknown keys are all ignored
+src/shared/stripe/webhook.ts::readHeaderPart.key~0pq15rq  ?: → alternate only audited:1cuna5m # with "=", both arms slice the same key; without it, no value can be consumed
+src/shared/stripe/webhook.ts::readHeaderPart.key~05rrw2z  1 → 2 audited:1cuna5m # this changes only the no-separator key arm; value-less recognized and unknown keys are all ignored
 
 # SumUp client: values that are never falsy apart from null.
 
@@ -229,13 +229,13 @@ src/shared/square/transport.ts::readInvalidField~1u7zvmn  ?? → || audited:0x5q
 # tagIsCode is read in exactly one place: stepTag's close, reachable only while
 # inTag is true — and every assignment of inTag=true (stepProse's unfinished
 # tag) also assigns tagIsCode. So a stale tagIsCode value can never be read.
-src/shared/rebrand.ts::freshScan.tagIsCode~0lmqhnz  false → true audited:1622z84 # freshScan's tagIsCode: inTag starts false, so stepTag cannot run before stepProse has overwritten tagIsCode — the initial value is never read
-src/shared/rebrand.ts::finishTag.state.tagIsCode~0lmqhnz  false → true audited:1622z84 # finishTag's tagIsCode reset after closing: inTag is false from here, and the next inTag=true assignment rewrites tagIsCode first — the residual value is never read
+src/shared/rebrand.ts::freshScan.tagIsCode~0lmqhnz  false → true audited:0yj2a5c # freshScan's tagIsCode: inTag starts false, so stepTag cannot run before stepProse has overwritten tagIsCode — the initial value is never read
+src/shared/rebrand.ts::finishTag.state.tagIsCode~0lmqhnz  false → true audited:0yj2a5c # finishTag's tagIsCode reset after closing: inTag is false from here, and the next inTag=true assignment rewrites tagIsCode first — the residual value is never read
 # scanTagEnd treats "<" as an inert character (it is neither a quote nor ">"),
 # so starting the scan at the "<" itself instead of one past it visits one
 # extra no-op character and returns the same index with the same quote state.
-src/shared/rebrand.ts::stepProse~17odbj7  + → * audited:1622z84 # `open + 1` → `open * 1` = open: the scan starts on the inert "<" and behaves identically
-src/shared/rebrand.ts::stepProse~17odbj7  1 → 0 audited:1622z84 # `open + 0` = open: same inert-"<" start, identical result
+src/shared/rebrand.ts::stepProse~17odbj7  + → * audited:0yj2a5c # `open + 1` → `open * 1` = open: the scan starts on the inert "<" and behaves identically
+src/shared/rebrand.ts::stepProse~17odbj7  1 → 0 audited:0yj2a5c # `open + 0` = open: same inert-"<" start, identical result
 
 # Payment plumbing (main #2020): an ignored success flag, non-empty provider
 # strings, a sort tie-break, and validation messages nothing reads.
@@ -248,12 +248,6 @@ src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be
 # data), so no caller, page, or log can ever see this string — no input
 # distinguishes it from "".
 src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~17dw9jt  Refund claim attendee ids must be sorted and unique → "" audited:1cb18pf # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
-
-# superuser.ts — the cache generation's starting number. Only a CHANGE in the
-# generation matters: a lookup snapshots it before its await and compares that
-# snapshot with the current value, so every comparison is between two readings
-# of the same counter. Starting the count anywhere gives the same answers.
-src/shared/superuser.ts::%3cfile%3e~0ljtci5  0 → 1 audited:1intx9o # the generation is only ever compared against itself across an await, never against a fixed number
 
 # db/modifier-resolve.ts — fallbacks whose left side can never be a
 # falsy-but-present value. Each map holds whole counts, arrays, or objects,
@@ -314,14 +308,6 @@ src/shared/sumup-observation.ts::toSumupCheckout.status~1l27hu1  The ladder acce
 # sumup/money.ts: Array.find gives back a refund read object or nothing.
 
 
-# link-end.ts's jsonOrNull: its one caller (squareLinkEndEventOf) reads only
-# body.errors and body.cancelled_order_id off the result. JSON.parse never
-# yields a function, and a property read on a JSON primitive (string, number,
-# boolean) yields undefined without throwing, so returning a cast primitive
-# instead of null is indistinguishable from returning null through that
-# caller; arrays are objects and pass both forms unchanged.
-src/shared/square/link-end.ts::jsonOrNull~06gum1e  && → || audited:0icyc17 # JSON.parse yields primitive|object|array; a primitive's property reads give undefined, so the caller reads the same answer either way
-
 # Each node has one representative. Its tag only labels graph cases and proof
 # identities. Plain moves ignore it. All proof joins use that same label.
 src/shared/payment/square-link-end-machine-spec.ts::LINK_END_NODES.reps~0d31yr8  row_deleted → "" audited:0c93z0k # This opaque label stays the same on both sides of each proof join.
@@ -350,7 +336,7 @@ src/shared/records/images.ts::uploadImageFiles.filename~1k7olk9  image filename�
 src/shared/records/images.ts::uploadImageFiles.filenameThumb~1phf0ix  image thumbnail filename→"" audited:0kid6db # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty
 src/shared/records/listing-base-joins.ts::persistListingBaseJoins.groupIds~0ey19t2  ?? → || audited:09d1dxz # value.groupIds is an array or undefined, and arrays are always truthy
 src/shared/records/questions.ts::questionRule.answerLevel~1ymm8ru  ??→|| audited:08omuuk # input.answerLevel is QuestionAnswerLevel | undefined ("booking" | "listing" | "quantity"), so every present value is a non-empty string and ?? and || always agree
-src/shared/rest/record.ts::buildRecord.rule~0wug6os  ??→|| audited:083jjvh # spec.rule is a function or undefined; a function is never falsy, so ?? and || pick the same value
+src/shared/rest/record.ts::buildRecord.rule~0wug6os  ??→|| audited:1uvill1 # spec.rule is a function or undefined; a function is never falsy, so ?? and || pick the same value
 src/shared/rest/record-pages.ts::recordPages.paths~12ka3fc  ??→|| audited:1xsm9r5 # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
 src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audited:0ikjm5v # config.updateSavePath is a function or undefined; a function is never falsy, so ?? and || pick the same value
 

@@ -1,3 +1,4 @@
+import { maxBy } from "@std/collections/max-by";
 import {
   ATTENDEE,
   attendeeAccount,
@@ -23,10 +24,10 @@ import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { mapSequential, sumOf } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
-import { firstOf } from "#shared/required-value.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
@@ -78,38 +79,31 @@ const legacyAssessments = (
   attendeeId: number,
   legs: readonly Transfer[],
   persisted: ReadonlySet<string>,
-): [string, StoredTaxAssessment][] => {
-  const originals = Map.groupBy(
-    legs.filter((leg) => leg.kind === KIND.sale || leg.kind === KIND.modifier),
+): [string, StoredTaxAssessment][] =>
+  mapGroupedRows(
+    legs.filter(
+      (leg) =>
+        (leg.kind === KIND.sale || leg.kind === KIND.modifier) &&
+        !persisted.has(leg.eventGroup),
+    ),
     (leg) => leg.eventGroup,
-  );
-  return [...originals].flatMap(([bookingGroup, original]) => {
-    if (persisted.has(bookingGroup)) return [];
-    const [firstLeg] = firstOf(
-      original,
-      `Legacy booking group ${bookingGroup} has no legs`,
-    );
-    const assessment = assessTax(originalBasis(original), NO_TAX);
-    return [
-      [
+    (bookingGroup, firstLeg, original): [string, StoredTaxAssessment] => [
+      bookingGroup,
+      {
+        attendeeId,
         bookingGroup,
-        {
-          attendeeId,
-          bookingGroup,
-          eventGroup: bookingGroup,
-          occurredAt: firstLeg.occurredAt,
-          state: {
-            assessment,
-            kind: legs.some((leg) => leg.reversesGroup === bookingGroup)
-              ? "refunded"
-              : "active",
-            revision: 0,
-          },
+        eventGroup: bookingGroup,
+        occurredAt: firstLeg.occurredAt,
+        state: {
+          assessment: assessTax(originalBasis(original), NO_TAX),
+          kind: legs.some((leg) => leg.reversesGroup === bookingGroup)
+            ? "refunded"
+            : "active",
+          revision: 0,
         },
-      ] as [string, StoredTaxAssessment],
-    ];
-  });
-};
+      },
+    ],
+  );
 
 type PlannedRecord = {
   after: SqlStatement[];
@@ -229,7 +223,7 @@ export const buildTaxSavePlan = async (
     ...legacyAssessments(attendeeId, legs, persisted),
   ]);
   const beforeBalance = -balanceOf(account)(legs);
-  const highWater = legs.reduce((last, leg) => Math.max(last, leg.id), 0);
+  const highWater = maxBy(legs, (leg) => leg.id)?.id ?? 0;
   const token = await eventGroup([
     "tax-save",
     attendeeId,

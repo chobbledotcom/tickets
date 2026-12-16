@@ -72,11 +72,8 @@ export const orderedSelectionKeys = (params: URLSearchParams): string[] => {
     ...parseSelectedPackageIds(params).map(packageOptionKey),
   ];
   const selected = new Set(selectedKeys);
-  const ordered = unique(
-    (params.get(ORDER_FIELD) ?? "")
-      .split(",")
-      .filter((key) => selected.has(key)),
-  );
-  const orderedSet = new Set(ordered);
-  return [...ordered, ...selectedKeys.filter((key) => !orderedSet.has(key))];
+  const ordered = (params.get(ORDER_FIELD) ?? "")
+    .split(",")
+    .filter((key) => selected.has(key));
+  return unique([...ordered, ...selectedKeys]);
 };

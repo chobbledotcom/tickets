@@ -26,6 +26,7 @@ import { bracket, iterateUntil } from "#fp";
 import { makeCounter } from "#shared/counter.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
+import { withErrorHandler } from "#shared/result.ts";
 
 type BatchStatement = Parameters<Client["batch"]>[0][number];
 
@@ -155,10 +156,7 @@ export const databaseFetch = async (
   // A protobuf body is bytes, not text. A text read decodes and re-encodes
   // it, and non-UTF-8 sequences change. A bodyless GET must send no body
   // at all: fetch rejects a GET that carries one.
-  const headers = new Headers();
-  for (const [name, value] of input.headers.entries()) {
-    headers.set(name, value);
-  }
+  const headers = new Headers([...input.headers.entries()]);
   const nativeInit: RequestInit = {
     headers,
     method: input.method,
@@ -196,14 +194,10 @@ export const PROXY_ENV_NAMES = [
  * auto-commit, and the next batch rolls them back.
  */
 const wrapFileClient = (client: Client): Client => {
-  const runWithReset = async <T>(run: () => Promise<T>): Promise<T> => {
-    try {
-      return await run();
-    } catch (error) {
+  const runWithReset = <T>(run: () => Promise<T>): Promise<T> =>
+    withErrorHandler(run, async (error) => {
       if (classifyDatabaseError(error) === "locked") await client.reconnect();
-      throw error;
-    }
-  };
+    });
   return proxyMembers(client, {
     batch: (statements: BatchStatement[], mode?: TransactionMode) =>
       runWithReset(() => client.batch(statements, mode)),
@@ -211,11 +205,34 @@ const wrapFileClient = (client: Client): Client => {
   });
 };
 
+const closeableSlot = <Resource extends { close: () => void }>(
+  create: () => Resource,
+): { close: () => void; get: () => Resource } => {
+  const slot = stateCell<Resource | undefined>(undefined);
+  return {
+    close: () => {
+      slot.get()?.close();
+      slot.write(undefined);
+    },
+    get: () => {
+      const current = slot.get();
+      if (current !== undefined) return current;
+      const created = create();
+      slot.write(created);
+      return created;
+    },
+  };
+};
+
 export const createDatabaseClient = (callerConfig: Config): Client => {
   const usesProxy = PROXY_ENV_NAMES.some(
     (name) => process.env[name] !== undefined,
   );
-  const pool = stateCell<Deno.HttpClient | undefined>(undefined);
+  const pool = closeableSlot(() =>
+    Deno.createHttpClient({
+      poolIdleTimeout: DATABASE_POOL_IDLE_TIMEOUT_MS,
+    }),
+  );
   // Close and reconnect are the only transitions that invalidate work
   // already in flight. The token moves on each of them, so a suspended
   // request that resumes after one rejects at the boundary. This holds
@@ -225,14 +242,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     input: Request,
     engineInit?: RequestInit,
   ): Promise<Response> => {
-    const requestPool = usesProxy
-      ? undefined
-      : (pool.get() ??
-        pool.write(
-          Deno.createHttpClient({
-            poolIdleTimeout: DATABASE_POOL_IDLE_TIMEOUT_MS,
-          }),
-        ));
+    const requestPool = usesProxy ? undefined : pool.get();
     const requestLifecycle = lifecycle.current();
     // The gate reads the body to suspend this callback, and the adapter
     // reads its own clone. One read never consumes the other's body. The
@@ -278,12 +288,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     wrapTransactionOperations(tx, (operation, run) =>
       operation === "commit" || operation === "rollback" ? run() : limit(run),
     );
-  const pipeline = stateCell<HttpClient | undefined>(undefined);
-  const getPipeline = (): HttpClient => {
-    if (client.closed)
-      throw new LibsqlError("The database client is closed", "CLIENT_CLOSED");
-    const existing = pipeline.get();
-    if (existing !== undefined) return existing;
+  const pipeline = closeableSlot(() => {
     const created = openHttp(
       encodeBaseUrl(expanded.scheme, expanded.authority, expanded.path),
       expanded.authToken,
@@ -292,12 +297,13 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     );
     // single-assignment-ignore: configures hrana client int mode after open
     created.intMode = expanded.intMode;
-    pipeline.write(created);
     return created;
-  };
-  const resetPipeline = (): void => {
-    pipeline.get()?.close();
-    pipeline.write(undefined);
+  });
+  const getPipeline = (): HttpClient => {
+    if (client.closed) {
+      throw new LibsqlError("The database client is closed", "CLIENT_CLOSED");
+    }
+    return pipeline.get();
   };
   return proxyMembers(client, {
     batch: async (
@@ -312,17 +318,16 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
       ),
     close: () => {
       lifecycle.next();
-      resetPipeline();
+      pipeline.close();
       client.close();
-      pool.get()?.close();
-      pool.write(undefined);
+      pool.close();
     },
     execute: wrapExecute(client, (_statement, run) => limit(run)),
     executeMultiple: limited(client.executeMultiple.bind(client)),
     migrate: limited(client.migrate.bind(client)),
     reconnect: () => {
       lifecycle.next();
-      resetPipeline();
+      pipeline.close();
       return client.reconnect();
     },
     transaction: async (mode?: TransactionMode) =>

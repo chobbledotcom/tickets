@@ -1,18 +1,18 @@
 // effects: pure
 /// <reference lib="dom" />
 // Browser-only code - bundled with jsQR by scripts/build-static-assets.ts
-import * as v from "valibot";
 import {
   ScannerWordsSchema,
   type Wording,
   wordingOf,
 } from "#shared/scanner-words.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import { initManualCheckin } from "#src/ui/client/admin/manual-checkin.ts";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import {
+  metaCsrfToken,
   requiredAttribute,
   requiredById,
-  requiredChild,
 } from "#src/ui/client/dom.ts";
 import { bindCameraStart, startQrCamera } from "#src/ui/client/qr-camera.ts";
 import {
@@ -139,16 +139,10 @@ const init = (): void => {
   const video = requiredById<HTMLVideoElement>("scanner-video");
   const statusEl = requiredById<HTMLElement>("scanner-status");
   const startBtn = requiredById<HTMLElement>("scanner-start");
-  const csrfToken = requiredChild<HTMLMetaElement>(
-    document,
-    'meta[name="csrf-token"]',
-  ).content;
+  const csrfToken = metaCsrfToken();
   const scanPath = requiredAttribute(container, "data-scan-path");
   const wording = wordingOf(
-    v.parse(
-      ScannerWordsSchema,
-      JSON.parse(requiredAttribute(container, "data-words")),
-    ),
+    parseJson(ScannerWordsSchema, requiredAttribute(container, "data-words")),
   );
   const say: Say = (text, type) => showStatus(statusEl, text, type);
   const reportFailure = failLoudly(wording, say);

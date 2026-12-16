@@ -10,6 +10,7 @@
  * - manifest.json enables preflight schema compatibility checks before restore
  */
 
+import { zip } from "@std/collections/zip";
 import * as v from "valibot";
 import {
   BACKUP_TABLE_NAMES,
@@ -52,14 +53,14 @@ import {
 } from "#db/restore-legacy-columns.ts";
 import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { type SqlStatement, sql, sqlFromDump, sqlName } from "#db/sql.ts";
-import { compact, sum } from "#fp";
+import { compact, mapNotNullish, sumOf } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
-import { collectItems, stateCell } from "#shared/fp-cells.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { uploadRaw } from "#shared/storage.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
 
 /** Thrown by restoreFromSql when a step fails after resetDatabase() runs.
@@ -153,20 +154,17 @@ const openBackup = (zipData: Uint8Array): OpenBackup => ({
  * stay inside their INSERT. Both SQL quote forms escape themselves by doubling.
  */
 export const splitStatements = (sql: string): string[] => {
-  if (sql.trim() === "") return [];
   const normalized = sql.replace(/\r\n/g, "\n");
   const quoteOrStatementEnd = /'(?:''|[^'])*'|"(?:""|[^"])*"|;/gs;
-  const starts = stateCell(0);
-  return collectItems<string>((emit) => {
-    for (const token of normalized.matchAll(quoteOrStatementEnd)) {
-      if (token[0] !== ";") continue;
-      const statement = normalized.slice(starts.get(), token.index).trim();
-      if (statement !== "") emit(`${statement};`);
-      starts.write(token.index + 1);
-    }
-    const remainder = normalized.slice(starts.get()).trim();
-    if (remainder !== "") emit(`${remainder};`);
-  });
+  const ends = [...normalized.matchAll(quoteOrStatementEnd)]
+    .filter((token) => token[0] === ";")
+    .map((token) => token.index);
+  const starts = [0, ...ends.map((index) => index + 1)];
+  const bounds = zip(starts, [...ends, normalized.length]);
+  return mapNotNullish(([start, end]: readonly [number, number]) => {
+    const statement = normalized.slice(start, end).trim();
+    return statement === "" ? null : `${statement};`;
+  })(bounds);
 };
 
 /** Build the manifest object for a backup */
@@ -244,10 +242,11 @@ const readManifestOrNull = (
 ): BackupManifest | null => {
   const manifestBytes = files["manifest.json"];
   if (!manifestBytes) return null;
-  const parsed: unknown = JSON.parse(new TextDecoder().decode(manifestBytes));
-  const result = v.safeParse(BackupManifestSchema, parsed);
-  if (!result.success) throw new Error("Backup manifest is invalid");
-  return result.output;
+  return parseOrThrow(
+    BackupManifestSchema,
+    JSON.parse(new TextDecoder().decode(manifestBytes)),
+    () => new Error("Backup manifest is invalid"),
+  );
 };
 
 interface InspectedSqlFile {
@@ -312,7 +311,9 @@ const inspectOpenBackup = (backup: OpenBackup): BackupInspection => {
     );
   }
 
-  const statementCount = sum(sqlFiles.map((file) => file.statementCount));
+  const statementCount = sumOf((file: InspectedSqlFile) => file.statementCount)(
+    sqlFiles,
+  );
   const manifest = readManifestOrNull(backup.files);
   const statementsByTable = new Map(
     sqlFiles.map(({ statementCount, table }) => [table, statementCount]),

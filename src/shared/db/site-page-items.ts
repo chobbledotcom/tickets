@@ -76,7 +76,7 @@ export const getAllPageItems = (): Promise<SitePageItem[]> =>
 
 /** The same read, as one the nav can batch with its other small ones. */
 export const allPageItemsRead: FillableRead = {
-  fill: (result) => itemsCache.prime(resultRows<SitePageItem>(result)),
+  prime: (result) => itemsCache.prime(resultRows<SitePageItem>(result)),
   statement: allItemsStatement,
 };
 

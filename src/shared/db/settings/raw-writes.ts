@@ -19,8 +19,8 @@ import {
 import { tables } from "#db/select/tables.ts";
 import {
   bumpSettingsVersion,
+  mergeCacheEntries,
   settingsVersionIncrement,
-  syncCache,
 } from "#db/settings/cache.ts";
 import {
   type StringSettingKey,
@@ -51,17 +51,7 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 /** Mirror a committed setting and keep later reads on this request in memory. */
 export const syncStoredSetting = (key: string, value: string | null): void => {
   recordSettingsLoaded([key]);
-  syncCache((state) => {
-    if (value === null) {
-      // single-assignment-ignore: removes deleted setting from in-memory cache
-      state.values.delete(key);
-    } else {
-      // single-assignment-ignore: updates stored setting in in-memory cache
-      state.values.set(key, value);
-    }
-    // single-assignment-ignore: marks setting key loaded in cache
-    state.loaded.add(key);
-  });
+  mergeCacheEntries([[key, value]]);
 };
 
 /** Mirror a setting value already written by a specialised database statement
@@ -98,14 +88,7 @@ const settingsBatchStatements = (values: SettingsBatch): SqlStatement[] => [
  *  Shared by every batch write path. */
 const syncWrittenBatch = (values: SettingsBatch): void => {
   recordSettingsLoaded(values.map(([key]) => key));
-  syncCache((state) => {
-    for (const [key, value] of values) {
-      // single-assignment-ignore: updates batch setting in in-memory cache
-      state.values.set(key, value);
-      // single-assignment-ignore: marks batch setting loaded in cache
-      state.loaded.add(key);
-    }
-  });
+  mergeCacheEntries(values);
 };
 
 /** Persist several related settings in one transaction and one version bump. */

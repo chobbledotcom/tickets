@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { lazyRef } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
 import {
   IMAGE_LIBRARY_CHANGED,
   type ImageOption,
@@ -30,23 +30,21 @@ const fetchImageOptions = async (): Promise<ImageOption[]> => {
 };
 
 export const createImageLibrary = (): ImageLibrary => {
-  const [getPending, setPending] = lazyRef<Promise<ImageOption[]> | null>(
-    () => null,
-  );
+  const cached = stateCell<Promise<ImageOption[]> | null>(null);
   document.addEventListener(IMAGE_LIBRARY_CHANGED, () => {
-    setPending(null);
+    cached.write(null);
   });
   return {
     load: () => {
-      const existing = getPending();
+      const existing = cached.get();
       if (existing !== null) return existing;
       const pending = fetchImageOptions().catch((error) => {
         // A failed load must not poison later opens, and a stale failure must
         // not clear a newer load that started after a change event.
-        if (getPending() === pending) setPending(null);
+        if (cached.get() === pending) cached.write(null);
         throw error;
       });
-      setPending(pending);
+      cached.write(pending);
       return pending;
     },
   };

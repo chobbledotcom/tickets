@@ -15,7 +15,7 @@ import { toBase64Url } from "#crypto/utils.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { WalletPassData } from "#routes/tickets/token-utils.ts";
-import { getDecimalPlaces } from "#shared/currency.ts";
+import { currencyFormat } from "#shared/currency-format.ts";
 import { startOfHour } from "#shared/dates.ts";
 
 /** Google Wallet credentials from service account */
@@ -89,7 +89,7 @@ export const buildListingTicketObject: WalletPartBuilder = (data, creds) => {
       : null,
     data.pricePaid > 0
       ? {
-          body: `${data.pricePaid / 10 ** getDecimalPlaces(data.currencyCode)} ${data.currencyCode}`,
+          body: `${data.pricePaid / currencyFormat(data.currencyCode).divisor} ${data.currencyCode}`,
           header: t("fields.wallet.google.price_label"),
           id: "price",
         }

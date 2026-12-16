@@ -1,6 +1,5 @@
 // effects: pure
-import { range } from "#fp";
-import { collectItemsAsync } from "#shared/fp-cells.ts";
+import { collectPages } from "#fp";
 
 /** One page of a paged read: its rows, and whether more pages follow. */
 export interface PagedRows<Row> {
@@ -14,19 +13,19 @@ export interface PagedRows<Row> {
  * reporting more pages past it has a page cursor that stopped advancing.
  * This throws rather than reading forever.
  */
-export const readAllPages = async <Row>(
+export const readAllPages = <Row>(
   maxPages: number,
   readPage: (page: number) => Promise<PagedRows<Row>>,
-): Promise<Row[]> => {
-  const { items } = await collectItemsAsync<Row, void>(async (emit) => {
-    for (const page of range(0, maxPages)) {
-      const result = await readPage(page);
-      for (const row of result.rows) emit(row);
-      if (!result.hasNext) return;
+): Promise<Row[]> =>
+  collectPages<number, Row>(0, async (page) => {
+    if (page >= maxPages) {
+      throw new Error(
+        `Paged read still reported more rows after ${maxPages} pages`,
+      );
     }
-    throw new Error(
-      `Paged read still reported more rows after ${maxPages} pages`,
-    );
+    const result = await readPage(page);
+    return {
+      items: result.rows,
+      next: result.hasNext ? page + 1 : null,
+    };
   });
-  return items;
-};

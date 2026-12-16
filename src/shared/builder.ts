@@ -279,8 +279,7 @@ const buildSiteOnProvider = async (
     ok: false;
   }): Promise<BuildSiteResult> => {
     try {
-      // single-assignment-ignore: Deletes database row through table method.
-      await records.built_sites.delete(retainedId);
+      await records.built_sites.remove(retainedId);
     } catch (deleteError) {
       return {
         error: `${failed.error}; the retained record could not be deleted: ${errorMessage(deleteError)}`,

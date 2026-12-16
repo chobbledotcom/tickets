@@ -1,9 +1,12 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-import { recordCell, type StateCell, stateCell } from "#shared/fp-cells.ts";
-import { stringEntries } from "#shared/string-entries.ts";
+import * as v from "valibot";
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { requiredAttribute, setValue } from "#src/ui/client/dom.ts";
+import { createAbortSlot, createTimerSlot } from "#src/ui/client/lifecycle.ts";
+import { formSearchParams } from "./form-params.ts";
 
 /** Live availability for the public order gallery.
  *
@@ -19,16 +22,20 @@ import { requiredAttribute, setValue } from "#src/ui/client/dom.ts";
 
 const REFRESH_DELAY_MS = 200;
 
-/** Build the availability query from the form (checkboxes, date, order). */
-const availabilityQuery = (form: HTMLFormElement): URLSearchParams =>
-  new URLSearchParams(stringEntries(new FormData(form).entries()));
+/* jscpd:ignore-start -- static data, not code */
+const CardStateSchema = v.object({
+  label: v.string(),
+  state: v.string(),
+});
 
-type CardState = { state: string; label: string };
+const AvailabilityBodySchema = v.object({
+  dateNeeded: v.optional(v.boolean()),
+  states: v.optional(v.record(v.string(), CardStateSchema)),
+});
+/* jscpd:ignore-end */
 
-type AvailabilityBody = {
-  dateNeeded?: boolean;
-  states?: Record<string, CardState>;
-};
+type CardState = v.InferOutput<typeof CardStateSchema>;
+type AvailabilityBody = v.InferOutput<typeof AvailabilityBodySchema>;
 
 /** Ask the availability endpoint how each card stands beside the current
  * form state, or null on a non-OK answer. */
@@ -37,10 +44,12 @@ const fetchStates = async (
   signal: AbortSignal,
 ): Promise<AvailabilityBody | null> => {
   const response = await fetch(
-    `/order/availability?${availabilityQuery(form)}`,
+    `/order/availability?${formSearchParams(form)}`,
     { signal },
   );
-  return response.ok ? ((await response.json()) as AvailabilityBody) : null;
+  return response.ok
+    ? parseOrNull(AvailabilityBodySchema, await response.json())
+    : null;
 };
 
 const trackAddedOrder = (
@@ -52,14 +61,13 @@ const trackAddedOrder = (
   }
   const key = target.closest<HTMLElement>("[data-order-key]")?.dataset.orderKey;
   if (!key) return null;
-  const next = added.update((current) => {
-    const present = current.includes(key);
-    if (target.checked && !present) return [...current, key];
-    if (!target.checked && present) {
-      return current.filter((item) => item !== key);
-    }
-    return current;
-  });
+  const next = added.update((current) =>
+    target.checked
+      ? current.includes(key)
+        ? current
+        : [...current, key]
+      : current.filter((item) => item !== key),
+  );
   return next.join(",");
 };
 
@@ -96,27 +104,22 @@ export const initOrderGallery = (): void => {
     dateWrap?.classList.toggle("order-date--needed", dateNeeded);
   };
 
-  const pending = recordCell<{
-    inFlight: AbortController | null;
-    timer: ReturnType<typeof setTimeout> | undefined;
-  }>({ inFlight: null, timer: undefined });
+  const timer = createTimerSlot();
+  const inFlight = createAbortSlot();
   const refresh = (): void => {
-    clearTimeout(pending.get().timer);
-    pending.patch({
-      timer: setTimeout(async () => {
-        pending.get().inFlight?.abort();
-        const controller = new AbortController();
-        pending.patch({ inFlight: controller });
-        try {
-          const data = await fetchStates(form, controller.signal);
-          if (data !== null) {
-            applyStates(data.states ?? {}, data.dateNeeded === true);
-          }
-        } catch {
-          // Aborted or offline — the booking page re-checks availability anyway.
+    timer.schedule(async () => {
+      const controller = inFlight.replace();
+      try {
+        const data = await fetchStates(form, controller.signal);
+        if (data !== null) {
+          applyStates(data.states ?? {}, data.dateNeeded === true);
         }
-      }, REFRESH_DELAY_MS),
-    });
+      } catch {
+        // Aborted or offline — the booking page re-checks availability anyway.
+      } finally {
+        inFlight.finish(controller);
+      }
+    }, REFRESH_DELAY_MS);
   };
 
   form.addEventListener("change", (event) => {

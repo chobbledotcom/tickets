@@ -9,8 +9,7 @@ import { LEGACY_LISTING_ATTRIBUTE_LINKS } from "#db/migrations/attribute-option-
 import { SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
-import { chunk, iterateUntilAsync, mapSequential, sumOf } from "#fp";
-import { collectItemsAsync } from "#shared/fp-cells.ts";
+import { chunk, collectPages, mapSequential, sumOf } from "#fp";
 import { readLimit } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -93,6 +92,29 @@ const columnSpec = (row: BackupRow): ColumnSpec => {
   return { colList: cols.map(quoteId).join(", "), cols };
 };
 
+type ExportCursor = {
+  columns: ColumnSpec | null;
+  cursor: number;
+  suppliedPage: BackupRow[] | undefined;
+};
+
+type InsertChunk = { count: number; sql: string };
+
+const pageInserts = (
+  quoted: string,
+  columns: ColumnSpec,
+  rows: BackupRow[],
+): InsertChunk[] => {
+  const tuple = (row: BackupRow): string =>
+    `(${columns.cols.map((c) => escapeSql(row[c])).join(", ")})`;
+  return chunk(ROWS_PER_INSERT)(rows).map((group) => ({
+    count: group.length,
+    sql: `INSERT INTO ${quoted} (${columns.colList}) VALUES ${group
+      .map(tuple)
+      .join(", ")};`,
+  }));
+};
+
 /** Export a single table as multi-row INSERT statements (deterministic order).
  *  Reads are keyset-paginated by rowid so no single response exceeds libsqld's
  *  payload cap. Every page comes from the caller's snapshot, so a dump mixes
@@ -107,53 +129,30 @@ export const exportTable = async (
   const quoted = quoteId(table);
   // App invariant: every table's rowids are positive autoincrement ids, so a
   // cursor starting below 1 reads the whole table.
-  const { items: statements, result: rowCount } = await collectItemsAsync<
-    string,
-    number
-  >((emit) =>
-    iterateUntilAsync(
-      {
-        columns: null as ColumnSpec | null,
-        cursor: 0,
-        rowCount: 0,
-        suppliedPage: firstPage,
-      },
-      async (state) => {
-        const rows =
-          state.suppliedPage ??
-          (await read(tablePageStatement(table, state.cursor, pageSize)));
-        const [firstRow] = rows;
-        if (!firstRow) return { done: true, value: state.rowCount };
-        const columns = state.columns ?? columnSpec(firstRow);
-        const tuple = (row: Record<string, unknown>): string =>
-          `(${columns.cols.map((c) => escapeSql(row[c])).join(", ")})`;
-        for (const group of chunk(ROWS_PER_INSERT)(rows)) {
-          emit(
-            `INSERT INTO ${quoted} (${columns.colList}) VALUES ${group
-              .map(tuple)
-              .join(", ")};`,
-          );
-        }
-        const nextRowCount = state.rowCount + rows.length;
-        if (rows.length < pageSize) {
-          return { done: true, value: nextRowCount };
-        }
-        const nextCursor = Number(
-          requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
-        );
-        return {
-          done: false,
-          next: {
-            columns,
-            cursor: nextCursor,
-            rowCount: nextRowCount,
-            suppliedPage: undefined,
-          },
-        };
-      },
-    ),
+  const inserts = await collectPages<ExportCursor, InsertChunk>(
+    { columns: null, cursor: 0, suppliedPage: firstPage },
+    async (state) => {
+      const rows =
+        state.suppliedPage ??
+        (await read(tablePageStatement(table, state.cursor, pageSize)));
+      const [firstRow] = rows;
+      if (!firstRow) return { items: [], next: null };
+      const columns = state.columns ?? columnSpec(firstRow);
+      const items = pageInserts(quoted, columns, rows);
+      if (rows.length < pageSize) return { items, next: null };
+      const nextCursor = Number(
+        requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
+      );
+      return {
+        items,
+        next: { columns, cursor: nextCursor, suppliedPage: undefined },
+      };
+    },
   );
-  return { rowCount, sql: statements.join("\n") };
+  return {
+    rowCount: sumOf((entry: InsertChunk) => entry.count)(inserts),
+    sql: inserts.map((entry) => entry.sql).join("\n"),
+  };
 };
 
 /** Row counts for every schema table, in SCHEMA order, in one round trip. */

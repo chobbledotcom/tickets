@@ -29,7 +29,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
-import { firstOf } from "#shared/required-value.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 
 /** Which leg of a delivery a run-sheet entry represents. */
 export type DeliveryLegKind = "start" | "end";
@@ -105,8 +105,9 @@ const runSheetLegWhere = (
  *  * collapsed leg reads done only when EVERY path row is done — a path added
  *  * after the run was ticked resurfaces as outstanding. */
 const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
-  [
-    ...Map.groupBy(legs, (leg) =>
+  mapGroupedRows(
+    legs,
+    (leg) =>
       [
         leg.attendeeId,
         leg.listingId,
@@ -115,11 +116,11 @@ const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
         leg.date,
         leg.time,
       ].join("|"),
-    ).values(),
-  ].map((group) => {
-    const [first] = firstOf(group, "Run-sheet leg group missing");
-    return { ...first, done: group.every((leg) => leg.done) };
-  });
+    (_key, first, group) => ({
+      ...first,
+      done: group.every((leg) => leg.done),
+    }),
+  );
 
 /**
  * Load the run-sheet legs for a set of logistics agents on the given calendar

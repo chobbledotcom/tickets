@@ -9,11 +9,13 @@
 
 import { fromBase64Url } from "#crypto/utils.ts";
 import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { matchingPeople } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { hmacHex } from "#shared/sha256.ts";
 import type { TicketCacheEntry } from "#shared/ticket-cache.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ManualOffline, Person } from "./admin/manual-search.ts";
 import { requiredAttribute, requiredById } from "./dom.ts";
 import { showQuantitySelect } from "./quantity-select.ts";
@@ -32,10 +34,10 @@ import {
 import { wireOfflineSwitch } from "./scanner-offline-switch.ts";
 import {
   appendQueuedRow,
+  createQueueSync,
   type QueueRow,
   renderQueuePanel,
   type SettleDelivery,
-  syncQueue,
 } from "./scanner-offline-sync.ts";
 
 /** The offline side's queue panel. It holds the page elements of the
@@ -88,15 +90,11 @@ const bannerWord = (
  * server cannot tell a resend from a first send, so the page sends no
  * queued check-in this old. A day count that is not a whole number
  * above zero throws. */
-const replayWindowMs = (pageDays: string): number => {
-  const days = Number(pageDays);
-  if (!Number.isSafeInteger(days) || days <= 0) {
-    throw new Error(
-      "The scanner page carries no usable data-scan-operation-retention-days",
-    );
-  }
-  return days * DAY_MS;
-};
+const replayWindowMs = (pageDays: string): number =>
+  requireValue(
+    parsePositiveInt(pageDays),
+    "The scanner page carries no usable data-scan-operation-retention-days",
+  ) * DAY_MS;
 
 /** Run `use` on the door's saved entries when the list can vouch for a
  * check-in. Null after the door hears why it cannot: no list on this
@@ -230,10 +228,6 @@ export const initOfflineScanner = ({
   const container = requiredById("scanner-container");
   const reportFailure = failLoudly(wording, say);
   const cachePath = requiredAttribute(container, "data-scan-cache-path");
-  /** The queue's sync, wired to this page's door. Its failure reaches the
-   * door like any other. */
-  const sync = () =>
-    syncQueue(say, wording, panel, settleDelivery).catch(reportFailure);
   const panel: QueuePanel = {
     container: requiredById("scanner-queue"),
     // The page is the only response that holds a door's key. The bytes
@@ -246,8 +240,13 @@ export const initOfflineScanner = ({
     ),
     rows: stateCell<QueueRow[]>([]),
     summary: requiredById("scanner-queue-summary"),
-    sync,
+    // The queue's sync, wired to this page's door. Its failure reaches the
+    // door like any other.
+    sync: () => {
+      void runSync().catch(reportFailure);
+    },
   };
+  const runSync = createQueueSync(say, wording, panel, settleDelivery);
   const banner = requiredById("scanner-offline-banner");
   const bannerText = requiredById("scanner-offline-banner-text");
   const toggle = requiredById("scanner-offline-toggle");
@@ -266,7 +265,7 @@ export const initOfflineScanner = ({
     onChange: renderOfflineState,
     // Turning off settles what the door queued while the switch held the
     // scans, the same way a reload or a returning connection does.
-    onTurnedOff: sync,
+    onTurnedOff: panel.sync,
     progress: requiredById("scanner-offline-progress"),
     reportFailure,
     say,
@@ -279,14 +278,14 @@ export const initOfflineScanner = ({
   // connection flips re-word the banner.
   window.addEventListener("online", () => {
     renderOfflineState();
-    sync();
+    panel.sync();
   });
   window.addEventListener("offline", renderOfflineState);
 
   registerScannerWorker().catch(reportFailure);
   offlineSwitch.refresh();
   renderOfflineState();
-  sync();
+  panel.sync();
 
   return panel;
 };

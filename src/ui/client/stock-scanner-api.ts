@@ -7,6 +7,7 @@
 
 import * as v from "valibot";
 import { compact } from "#fp";
+import type { RecordCell } from "#shared/fp-cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
@@ -18,6 +19,7 @@ import {
   ScannerTransitionResponseSchema,
   StockLocationOverloadConflictSchema,
 } from "#shared/stock/wire.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import { jsonPostInit } from "#src/ui/client/dom.ts";
 import type { QrCameraLoop } from "#src/ui/client/qr-camera.ts";
@@ -48,10 +50,8 @@ export const requestJson = async (
 
 const ApiErrorBodySchema = v.object({ error: v.string() });
 
-export const apiErrorText = (body: unknown, fallback: string): string => {
-  const parsed = v.safeParse(ApiErrorBodySchema, body);
-  return parsed.success ? parsed.output.error : fallback;
-};
+export const apiErrorText = (body: unknown, fallback: string): string =>
+  parseOrNull(ApiErrorBodySchema, body)?.error ?? fallback;
 
 export const newIdempotencyKey = (): string =>
   crypto.randomUUID().replaceAll("-", "");
@@ -64,7 +64,6 @@ export type ScannerState = {
   mode: StockScanMode;
   pendingRetry: (() => Promise<void>) | null;
   putawayTarget: { id: number; path: string } | null;
-  requestSeq: number;
 };
 
 export type ScannerContext = InspectViewOptions & {
@@ -84,7 +83,7 @@ export type ScannerContext = InspectViewOptions & {
   readonly putawayTargetEl: HTMLElement;
   readonly renderAudit: () => void;
   readonly say: Say;
-  readonly state: ScannerState;
+  readonly state: RecordCell<ScannerState>;
 };
 
 export const sendTracked = async (
@@ -185,10 +184,8 @@ const moveMessage = (
 
 export const parseConflict =
   <Schema extends v.GenericSchema>(schema: Schema) =>
-  (res: HttpResult): v.InferOutput<Schema> | null => {
-    const parsed = res.status === 409 ? v.safeParse(schema, res.body) : null;
-    return parsed?.success ? parsed.output : null;
-  };
+  (res: HttpResult): v.InferOutput<Schema> | null =>
+    res.status === 409 ? parseOrNull(schema, res.body) : null;
 
 const parseOverloadConflict = parseConflict(
   StockLocationOverloadConflictSchema,

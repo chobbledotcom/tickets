@@ -1,6 +1,7 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
+import { range } from "#fp";
 import { askInTurn, askOverlay } from "#src/ui/client/confirm-dialog.ts";
 import { createElement, requiredById, setValue } from "#src/ui/client/dom.ts";
 
@@ -17,13 +18,12 @@ export const showQuantitySelect = (
   askInTurn(() => {
     const select = requiredById<HTMLSelectElement>("scanner-quantity-select");
     select.replaceChildren(
-      ...Array.from({ length: max }, (_, index) => {
-        const count = index + 1;
-        return createElement("option", {
+      ...range(1, max + 1).map((count) =>
+        createElement("option", {
           textContent: formatOption(count),
           value: String(count),
-        });
-      }),
+        }),
+      ),
     );
     // The whole party is the common case, so it starts selected.
     setValue(select, String(max));

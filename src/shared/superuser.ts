@@ -6,9 +6,10 @@ import {
   getUserByUsername,
   onUsersInvalidated,
 } from "#db/users.ts";
-import { iterateUntil, lazyRef, ttlCache } from "#fp";
+import { iterateUntil, ttlCache } from "#fp";
 import { readAdminEmailEnv } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { makeCounter } from "#shared/counter.ts";
 import type { EmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
 import { MAX_ADMIN_EMAIL_LOCAL_PART } from "#shared/limits.ts";
@@ -81,11 +82,10 @@ const superuserAccountCache = ttlCache<string, SuperuserAccount>(
 // Bumped on every users-cache invalidation. A lookup that began before an
 // invalidation captured the old generation, so it must not write stale data
 // back. This mirrors the keyed cache's own generation guard.
-const [getCacheGeneration, setCacheGeneration] = lazyRef<number>(() => 0);
+const cacheGeneration = makeCounter();
 onUsersInvalidated(() => {
-  // single-assignment-ignore: Clears TTL cache on users invalidation.
-  superuserAccountCache.clear();
-  setCacheGeneration(getCacheGeneration() + 1);
+  superuserAccountCache.invalidate();
+  cacheGeneration.next();
 });
 
 /** Resolve the superuser account state, serving from cache when warm. */
@@ -97,15 +97,14 @@ const getSuperuserAccount = async (
   // Snapshot the generation before the await. If a user write invalidates the
   // cache while getUserByUsername runs, this result predates the write. Return
   // it to this caller without caching it.
-  const generation = getCacheGeneration();
+  const generation = cacheGeneration.current();
   const user = await getUserByUsername(username);
   const account: SuperuserAccount = {
     activated: user !== null && user.wrappedDataKey !== null,
     userExists: user !== null,
   };
-  if (generation === getCacheGeneration()) {
-    // single-assignment-ignore: Stores superuser state in TTL cache.
-    superuserAccountCache.set(username, account);
+  if (generation === cacheGeneration.current()) {
+    superuserAccountCache.put(username, account);
   }
   return account;
 };

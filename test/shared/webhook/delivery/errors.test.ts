@@ -213,7 +213,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
       // reported with its name beside it.
       expectIncludesAll(report, [
         "E_REGISTRATION_DELIVERY",
-        "A recovery's flag restore failed",
+        "Restoring a recovery's claimed flags failed",
       ]);
       // The refused restore leaves the claimed flags at zero: the raised
       // values could not land, and the logged incident names the state.

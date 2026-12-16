@@ -21,6 +21,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { compact, requiredMapValue, sumOf, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import type { StandInName } from "#shared/package-privacy.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
@@ -374,11 +375,9 @@ export const resolvedByNodeKey = (
   tree: BookingTree,
 ): Map<string, TicketListing> => {
   const topById = new Map(topLevel.map((e) => [e.listing.id, e]));
-  const childByParent = new Map<number, Map<number, TicketListing>>(
-    [...childrenByParentId].map(([parentId, children]) => [
-      parentId,
-      new Map(children.map((c) => [c.listing.id, c])),
-    ]),
+  const childByParent = mapMapValues(
+    childrenByParentId,
+    (children) => new Map(children.map((c) => [c.listing.id, c])),
   );
   // Each nodeKey is unique, so any full walk reaches them all — order is moot.
   return new Map(

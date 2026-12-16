@@ -8,15 +8,14 @@
 // back. It marks the answer on its own row.
 
 import { iterateUntilAsync } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
 import type { PlainWord, Wording } from "#shared/scanner-words.ts";
-import { NetworkError, UnreadableAnswerError } from "./dom.ts";
+import { NetworkError, textElement, UnreadableAnswerError } from "./dom.ts";
+import { createCoalescedRunner } from "./lifecycle.ts";
 import type { ScanAnswer } from "./scan-answer.ts";
 import type { Say } from "./scanner-messages.ts";
 import {
   deliveryExpired,
   dropFromQueue,
-  isSyncing,
   type QueuedCheckIn,
   queueHolds,
   readQueue,
@@ -85,8 +84,7 @@ const queuedRow = (
   wording: Wording,
   item: QueuedCheckIn,
 ): QueueRow => {
-  const row = document.createElement("li");
-  row.textContent = wording.word("queueItemQueued");
+  const row = textElement("li", wording.word("queueItemQueued"));
   panel.list.appendChild(row);
   return { item, row };
 };
@@ -120,27 +118,17 @@ export const appendQueuedRow = (
     queuedRow(panel, wording, item),
   ]);
 
-/** A sync asked for while another runs re-runs once the running one ends.
- * The ask that arrives mid-run — a returning connection, a disarm — must
- * not die with the run it interrupted. */
-const askAgain = stateCell(false);
-
-/** Send every queued check-in and report each one's outcome on its own row.
- * An item leaves the queue only after the door answered it with a scan
- * decision. Nothing is lost when the connection drops mid-sync or the door
- * refuses the page's session. The door answers a replayed check-in with
- * already_checked_in rather than checking anyone in twice. */
-export const syncQueue = async (
+/** Build a coalesced sync runner that sends every queued check-in and reports
+ * each outcome on its own row. An item leaves the queue only after the door
+ * answers with a scan decision. Nothing is lost when the connection drops
+ * mid-sync or the door refuses the session. A sync asked for while another
+ * runs re-runs once after the running one ends. */
+export const createQueueSync = (
   say: Say,
   wording: Wording,
   panel: QueuePanel,
   settleDelivery: SettleDelivery,
-): Promise<void> => {
-  if (isSyncing()) {
-    askAgain.write(true);
-    return;
-  }
-
+): (() => Promise<void>) => {
   /** Retire one check-in past the door's replay window: it leaves the
    * store without a send. Its row tells the door to scan the ticket
    * again. */
@@ -205,10 +193,8 @@ export const syncQueue = async (
       return { done: false, next: index + 1 };
     });
 
-  await iterateUntilAsync(undefined, async () => {
-    if (!navigator.onLine || readQueue().length === 0) {
-      return { done: true, value: undefined };
-    }
+  return createCoalescedRunner(async () => {
+    if (!navigator.onLine || readQueue().length === 0) return;
     setSyncing(true);
     try {
       say(wording.word("syncRunning"), "success");
@@ -221,8 +207,5 @@ export const syncQueue = async (
     } finally {
       setSyncing(false);
     }
-    if (!askAgain.get()) return { done: true, value: undefined };
-    askAgain.write(false);
-    return { done: false, next: undefined };
   });
 };

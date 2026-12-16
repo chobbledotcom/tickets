@@ -7,6 +7,8 @@
  * can open the page. Every path segment that carries one is a secret.
  */
 
+import { replacing } from "#shared/replacements.ts";
+
 /** Routes that put a secret in the segment straight after the route name. */
 const SECRET_AFTER_ROUTE = ["t", "ticket", "wallet", "checkin"];
 
@@ -34,9 +36,4 @@ const RULES: readonly (readonly [RegExp, string])[] = [
  * Redact the dynamic segments of a path. The result is safe to log, to send to
  * an error reporter, and to group error reports by.
  */
-export const redactPath = (path: string): string =>
-  RULES.reduce(
-    (redacted, [pattern, replacement]) =>
-      redacted.replace(pattern, replacement),
-    path,
-  );
+export const redactPath: (path: string) => string = replacing(...RULES);

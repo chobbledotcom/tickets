@@ -8,7 +8,7 @@
  * reading the answer differ per call. Only those two are therefore passed in.
  */
 
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, type Result, tryResultAsync } from "#shared/result.ts";
 
 /** What one provider call needs to know beyond the call itself. */
 export type ProviderCall<Account, Answer, Result> = {
@@ -30,13 +30,11 @@ const callProvider = async <Account, Answer, ResultValue>(
   ask: (account: Account) => Promise<Answer>,
   failure: (error: unknown) => ResultValue | undefined,
 ): Promise<Result<Answer, ResultValue>> => {
-  try {
-    return okResult(await ask(account));
-  } catch (error) {
-    const result = failure(error);
-    if (result === undefined) throw error;
-    return errorResult(result);
-  }
+  const response = await tryResultAsync(() => ask(account));
+  if (response.ok) return response;
+  const result = failure(response.error);
+  if (result === undefined) throw response.error;
+  return errorResult(result);
 };
 
 /** Ask one provider one thing. Only the call itself is caught: a bug in the

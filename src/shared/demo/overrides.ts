@@ -97,17 +97,16 @@ export const FOOTER_DEMO_FIELDS: DemoFieldMap = {
  * Mutates and returns the same URLSearchParams for chaining.
  */
 export const applyDemoOverrides = (
-  form: FormParams,
+  searchParams: FormParams,
   mapping: DemoFieldMap,
 ): FormParams => {
-  if (!isDemoMode()) return form;
+  if (!isDemoMode()) return searchParams;
   for (const [field, values] of Object.entries(mapping)) {
-    if (form.has(field) && form.get(field) !== "") {
-      // single-assignment-ignore: overrides URLSearchParams field in place for demo mode
-      form.set(field, randomChoice(values));
+    if (searchParams.has(field) && searchParams.get(field) !== "") {
+      searchParams.set(field, randomChoice(values));
     }
   }
-  return form;
+  return searchParams;
 };
 
 /** Apply demo-mode overrides to the form, then run the loader. This is the

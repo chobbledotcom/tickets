@@ -20,14 +20,12 @@ import {
   type DenoRevision,
   DenoRevisionSchema,
 } from "#shared/deno-deploy-schema.ts";
-import { errorMessage } from "#shared/error-message.ts";
-import { stateCell } from "#shared/fp-cells.ts";
 import type {
   HostingProviderApi,
   PrepareSiteFn,
 } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { retryWithBackoff } from "#shared/retry.ts";
+import { pollWithBackoff } from "#shared/retry.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
 const DENO_API_BASE = "https://api.deno.com/v2";
@@ -167,7 +165,10 @@ const setEnvVarsImpl = (appId: string, secrets: [string, string][]) =>
 
 const REVISION_POLL_BACKOFF_MS = Array.from({ length: 20 }, () => 1_000);
 
-class RevisionPendingError extends Error {}
+type RevisionPoll =
+  | { kind: "done"; result: Result<void> }
+  | { kind: "pending" }
+  | { kind: "unreadable"; error: string };
 
 const revisionOutcome = (revision: DenoRevision): Result<void> | null => {
   if (revision.status === "succeeded") return okResult(undefined);
@@ -190,46 +191,34 @@ const fetchRevision = async (
     (text) => parseJson(DenoRevisionSchema, text),
   );
 
-const nextRevision = async (
+const pollRevision = async (
   initial: DenoRevision,
-  shouldFetch: boolean,
-): Promise<DenoRevision> => {
-  if (!shouldFetch) return initial;
-  const fetched = await fetchRevision(initial.id);
-  if (!fetched.ok) throw new Error(fetched.error);
-  return fetched.value;
+  attempt: number,
+): Promise<RevisionPoll> => {
+  const current =
+    attempt === 0 ? okResult(initial) : await fetchRevision(initial.id);
+  if (!current.ok) return { error: current.error, kind: "unreadable" };
+  const outcome = revisionOutcome(current.value);
+  return outcome ? { kind: "done", result: outcome } : { kind: "pending" };
 };
 
 const waitForRevision = async (
   initial: DenoRevision,
 ): Promise<Result<void>> => {
-  const fetchNext = stateCell(false);
-  try {
-    return await retryWithBackoff(
-      async () => {
-        const current = await nextRevision(initial, fetchNext.get());
-        const outcome = revisionOutcome(current);
-        if (outcome) return outcome;
-        fetchNext.write(true);
-        throw new RevisionPendingError();
-      },
-      REVISION_POLL_BACKOFF_MS,
-      (error, { willRetry }) => {
-        if (willRetry) return;
-        if (error instanceof RevisionPendingError) {
-          throw new Error(
-            `Deno revision ${initial.id} did not finish within ${REVISION_POLL_BACKOFF_MS.length} seconds`,
-          );
-        }
-        throw new Error(
-          `Deno revision ${initial.id} could not be read: ${errorMessage(error)}`,
-          { cause: error },
-        );
-      },
+  const final = await pollWithBackoff(
+    (attempt) => pollRevision(initial, attempt),
+    (poll) => poll.kind === "done",
+    REVISION_POLL_BACKOFF_MS,
+  );
+  if (final.kind === "done") return final.result;
+  if (final.kind === "unreadable") {
+    return errorResult(
+      `Deno revision ${initial.id} could not be read: ${final.error}`,
     );
-  } catch (error) {
-    return errorResult(errorMessage(error));
   }
+  return errorResult(
+    `Deno revision ${initial.id} did not finish within ${REVISION_POLL_BACKOFF_MS.length} seconds`,
+  );
 };
 
 /**

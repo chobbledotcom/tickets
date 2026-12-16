@@ -16,12 +16,14 @@
 
 // Type-only import — erased at bundle time, so it pulls no server code into the
 // browser bundle while keeping the catalog shape in one place.
+import { sumOf } from "#fp";
 import type {
   Catalog,
   CatalogListing,
   CatalogPackage,
 } from "#shared/external-order.ts";
 import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import {
   buildActionButton,
@@ -29,9 +31,8 @@ import {
   buildCartShell,
   bumpButton,
   setText,
-  textElement,
 } from "./cart-dom.ts";
-import { forEachMatch } from "./dom.ts";
+import { forEachMatch, textElement } from "./dom.ts";
 
 // Injected by the server immediately above this module body.
 declare const CATALOG: Catalog;
@@ -48,11 +49,13 @@ interface CartLine {
   slug: string;
 }
 
+type CatalogEntry =
+  | { entry: CatalogListing; kind: "listing" }
+  | { entry: CatalogPackage; kind: "package" };
+
 /** One cart line with its catalog entry: a priced listing, or a whole package
  *  whose count and price its own page owns. */
-type ResolvedLine =
-  | { entry: CatalogListing; kind: "listing"; quantity: number }
-  | { entry: CatalogPackage; kind: "package"; quantity: number };
+type ResolvedLine = CatalogEntry & { quantity: number };
 
 /** Type guard for a stored cart line, rejecting corrupt host sessionStorage
  * values. Hand-rolled instead of valibot: this widget ships to external
@@ -114,25 +117,24 @@ const ticketSlug = (raw: string): string | null => {
   return url.pathname.match(/^\/ticket\/([^/+]+)$/)?.[1] ?? null;
 };
 
-/** Resolve a `data-add-listing` URL to an entry of `records`, or null when it
- * is not an enhanceable single-slug URL on the tickets origin. */
-const resolveEntry = <TEntry>(
-  records: Record<string, TEntry>,
-  raw: string,
-): TEntry | null => {
-  const slug = ticketSlug(raw);
-  return slug ? (catalogRecord(records, slug) ?? null) : null;
+/** Look up a slug across the catalog's listings and packages. */
+const catalogEntry = (slug: string): CatalogEntry | null => {
+  const listing = catalogRecord(CATALOG.listings, slug);
+  if (listing !== undefined) return { entry: listing, kind: "listing" };
+  const pkg = catalogRecord(CATALOG.packages, slug);
+  return pkg !== undefined ? { entry: pkg, kind: "package" } : null;
 };
 
-/** A package entry carries no listing id: its count and price belong to its
- * own page, so the cart treats it as one bundle. */
-const isPackageEntry = (
-  entry: CatalogListing | CatalogPackage,
-): entry is CatalogPackage => !("id" in entry);
+/** Resolve a `data-add-listing` URL to its catalog entry, or null when it is
+ * not an enhanceable single-slug URL on the tickets origin. */
+const resolveCatalogEntry = (raw: string): CatalogEntry | null => {
+  const slug = ticketSlug(raw);
+  return slug ? catalogEntry(slug) : null;
+};
 
 /** Explain why a `data-add-listing` value cannot be enhanced, so the skip log
  * says WHY rather than just naming the link. Mirrors the checks in
- * `ticketSlug` and `resolveEntry`. */
+ * `ticketSlug` and `resolveCatalogEntry`. */
 const skipReason = (raw: string): string => {
   if (!raw) return "no data-add-listing value";
   const url = parseUrl(raw);
@@ -166,40 +168,30 @@ const hasFixedPrice = (
 ): item is Extract<ResolvedLine, { kind: "listing" }> =>
   item.kind === "listing" && !item.entry.variablePrice;
 
-/** Whether a stored slug still exists in the catalog as a package or listing. */
-const catalogKind = (slug: string): "listing" | "package" | null => {
-  if (catalogRecord(CATALOG.packages, slug) !== undefined) return "package";
-  return catalogRecord(CATALOG.listings, slug) !== undefined ? "listing" : null;
-};
-
-/** Read raw stored cart JSON, flipping to memory-only on storage errors. */
-const readStoredCart = (
-  storageKey: string,
-  state: CartState,
-): { ok: true; raw: string | null } | { ok: false } => {
+/** Run a sessionStorage operation, flipping to memory-only on failure. */
+const tryStorage = <T>(state: CartState, op: () => T): T | undefined => {
   try {
-    return { ok: true, raw: sessionStorage.getItem(storageKey) };
+    return op();
   } catch {
     state.patch({ memoryOnly: true });
-    debugLog("sessionStorage unavailable; cart is memory-only");
-    return { ok: false };
+    return;
   }
 };
 
 /** Read the stored cart. A storage *access* failure flips to memory-only,
  * but a corrupt JSON value is just dropped (storage still works). */
 const loadCart = (storageKey: string, state: CartState): CartLine[] => {
-  const stored = readStoredCart(storageKey, state);
-  if (!stored.ok || !stored.raw) return [];
-  const parsed = parseJsonResult(stored.raw);
+  const raw = tryStorage(state, () => sessionStorage.getItem(storageKey));
+  if (raw === undefined) {
+    debugLog("sessionStorage unavailable; cart is memory-only");
+    return [];
+  }
+  if (!raw) return [];
+  const parsed = parseJsonResult(raw);
   if (!parsed.ok) {
     // Bad JSON from the host page — discard it but keep using storage.
     debugLog("discarding corrupt stored cart");
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {
-      state.patch({ memoryOnly: true });
-    }
+    tryStorage(state, () => sessionStorage.removeItem(storageKey));
     return [];
   }
   // Untrusted host-page state, not app data: keep only well-formed entries
@@ -210,51 +202,42 @@ const loadCart = (storageKey: string, state: CartState): CartLine[] => {
 const saveCart = (storageKey: string, state: CartState): void => {
   const { lines, memoryOnly } = state.get();
   if (memoryOnly) return;
-  try {
-    sessionStorage.setItem(storageKey, JSON.stringify(lines));
-  } catch {
-    state.patch({ memoryOnly: true });
-  }
+  tryStorage(state, () =>
+    sessionStorage.setItem(storageKey, JSON.stringify(lines)),
+  );
 };
+
+const sumQuantity = sumOf((item: { quantity: number }) => item.quantity);
+
+const resolvedLines = (lines: readonly CartLine[]): ResolvedLine[] =>
+  lines.flatMap((line) => {
+    const found = catalogEntry(line.slug);
+    return found !== null ? [{ ...found, quantity: line.quantity }] : [];
+  });
 
 /** Drop stored slugs missing from the catalog (hidden, removed, or inactive)
  * and merge duplicate lines for one slug. Corrupt storage can hold both.
  * Unmerged duplicates emit `q_<id>` twice in the Continue URL, where only
  * the first counts. Records a notice when items are dropped. */
 const reconcileLines = (lines: CartLine[], state: CartState): CartLine[] => {
-  const valid = lines.flatMap((line) => {
-    const kind = catalogKind(line.slug);
-    return kind !== null ? [{ kind, line }] : [];
-  });
+  const valid = resolvedLines(lines);
   if (valid.length < lines.length) {
     state.patch({
       notice: "Some items are no longer available and were removed.",
     });
     debugLog("reconcile dropped unavailable cart items");
   }
-  return [...Map.groupBy(valid, (item) => item.line.slug)].map(
-    ([slug, group]) => ({
+  return mapGroupedRows(
+    valid,
+    (item) => item.entry.slug,
+    (slug, first, group) => ({
       // A package is one bundle per line, so corrupt or doubled stored lines
       // never raise its count past one.
-      quantity: group.some((item) => item.kind === "package")
-        ? 1
-        : group.reduce((total, item) => total + item.line.quantity, 0),
+      quantity: first.kind === "package" ? 1 : sumQuantity(group),
       slug,
     }),
   );
 };
-
-const resolvedLines = (lines: readonly CartLine[]): ResolvedLine[] =>
-  lines.flatMap((line): ResolvedLine[] => {
-    const listing = catalogRecord(CATALOG.listings, line.slug);
-    if (listing) {
-      return [{ entry: listing, kind: "listing", quantity: line.quantity }];
-    }
-    const pkg = catalogRecord(CATALOG.packages, line.slug);
-    return pkg
-      ? [{ entry: pkg, kind: "package", quantity: line.quantity }]
-      : [];
-  });
 
 const continueUrl = (lines: readonly ResolvedLine[]): string | null => {
   if (lines.length === 0) return null;
@@ -309,16 +292,10 @@ const renderCartBody = (
   // A package's price is fixed on its own page, so it keeps the subtotal
   // indicative exactly as a variable-price listing does.
   const hasVariable = lines.some((item) => !hasFixedPrice(item));
-  const subtotal = lines.reduce(
-    (total, item) =>
-      hasFixedPrice(item)
-        ? total + item.entry.unitPrice * item.quantity
-        : total,
-    0,
-  );
-  for (const item of lines) {
-    bodyEl.appendChild(renderCartRow(item, onSetQuantity));
-  }
+  const subtotal = sumOf((item: ResolvedLine) =>
+    hasFixedPrice(item) ? item.entry.unitPrice * item.quantity : 0,
+  )(lines);
+  bodyEl.append(...lines.map((item) => renderCartRow(item, onSetQuantity)));
 
   if (lines.length > 0) {
     const subtotalText = hasVariable
@@ -342,9 +319,7 @@ const renderCartBody = (
 
 /** Rebuild the button label and (if open) the dialog body. */
 const renderCart = (ctx: CartContext): void => {
-  const count = ctx.state
-    .get()
-    .lines.reduce((sum, line) => sum + line.quantity, 0);
+  const count = sumQuantity(ctx.state.get().lines);
   ctx.button.hidden = count === 0;
   ctx.button.setAttribute(
     "aria-label",
@@ -359,8 +334,7 @@ const setCartQuantity = (
   slug: string,
   quantity: number,
 ): void => {
-  ctx.state.update((current) => ({
-    ...current,
+  ctx.state.patch((current) => ({
     lines: current.lines.flatMap((line) => {
       if (line.slug !== slug) return [line];
       return quantity > 0 ? [{ quantity, slug }] : [];
@@ -372,30 +346,32 @@ const setCartQuantity = (
 
 const addCartEntry = (
   ctx: CartContext,
-  entry: CatalogListing | CatalogPackage,
+  item: CatalogEntry,
   quantity: number,
 ): void => {
-  const { lines } = ctx.state.get();
-  const existing = lines.find((line) => line.slug === entry.slug);
-  // A package is one bundle per line — its own page owns the count — so its
-  // quantity stays at one however often its link is clicked.
-  const added = isPackageEntry(entry)
-    ? 1
-    : (existing?.quantity ?? 0) + quantity;
-  const nextLines = existing
-    ? lines.map((line) =>
-        line.slug === entry.slug ? { ...line, quantity: added } : line,
-      )
-    : [...lines, { quantity: added, slug: entry.slug }];
-  ctx.state.patch({ lines: nextLines });
+  const { slug } = item.entry;
+  const { lines: nextLines } = ctx.state.patch((current) => {
+    const existing = current.lines.find((line) => line.slug === slug);
+    // A package is one bundle per line — its own page owns the count — so its
+    // quantity stays at one however often its link is clicked.
+    const added =
+      item.kind === "package" ? 1 : (existing?.quantity ?? 0) + quantity;
+    return {
+      lines: existing
+        ? current.lines.map((line) =>
+            line.slug === slug ? { ...line, quantity: added } : line,
+          )
+        : [...current.lines, { quantity: added, slug }],
+    };
+  });
   saveCart(ctx.storageKey, ctx.state);
   renderCart(ctx);
   bumpButton(ctx.button);
-  debugLog("add", entry.slug, `x${quantity}`, "cart now", nextLines);
+  debugLog("add", slug, `x${quantity}`, "cart now", nextLines);
 };
 
 const createCartController = (): ((
-  entry: CatalogListing | CatalogPackage,
+  item: CatalogEntry,
   quantity: number,
 ) => void) => {
   const storageKey = STORAGE_PREFIX + CATALOG.origin;
@@ -443,10 +419,7 @@ const init = (): void => {
   const enhance = (link: HTMLAnchorElement): void => {
     if (link.dataset.chobbleEnhanced) return;
     const raw = link.dataset.addListing ?? "";
-    if (
-      !resolveEntry(CATALOG.listings, raw) &&
-      !resolveEntry(CATALOG.packages, raw)
-    ) {
+    if (!resolveCatalogEntry(raw)) {
       debugLog(
         "skipped un-enhanceable link",
         link.dataset.addListing,
@@ -460,10 +433,7 @@ const init = (): void => {
       // Re-resolve at click time: an SPA can repoint `data-add-listing` after
       // enhancement, and re-scans skip already-enhanced links. If it now points
       // outside the catalog, fall through to normal navigation.
-      const current = link.dataset.addListing ?? "";
-      const entry =
-        resolveEntry(CATALOG.listings, current) ??
-        resolveEntry(CATALOG.packages, current);
+      const entry = resolveCatalogEntry(link.dataset.addListing ?? "");
       if (entry) {
         event.preventDefault();
         addEntry(entry, parseAddQuantity(link.dataset.addQuantity));

@@ -163,14 +163,14 @@ describe("buildFlashCookie", () => {
       "abc123",
       "Saved",
       true,
-      undefined,
+      "res-1",
       undefined,
       "stash-token",
     );
     assertStringIncludes(
       cookie,
       encodeURIComponent(
-        JSON.stringify({ f: "stash-token", m: "Saved", t: "s" }),
+        JSON.stringify({ f: "stash-token", m: "Saved", r: "res-1", t: "s" }),
       ),
     );
   });
@@ -252,6 +252,9 @@ describe("parseFlashValue", () => {
 
   it("throws for invalid format", () => {
     expect(() => parseFlashValue("invalid")).toThrow();
+    expect(() =>
+      parseFlashValue(JSON.stringify({ m: "Bad", t: "x" })),
+    ).toThrow();
   });
 });
 

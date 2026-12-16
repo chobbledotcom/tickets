@@ -136,7 +136,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
       name: "Ghost",
     });
     const raced = await racedBy(
-      () => records.logistics_agents.delete(id),
+      () => records.logistics_agents.remove(id),
       () => adminFormPost(`/admin/logistics/${id}/edit`, { name: "Renamed" }),
     );
 

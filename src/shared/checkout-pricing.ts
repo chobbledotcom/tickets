@@ -14,7 +14,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { groupCartPrices } from "#shared/cart-price-lines.ts";
-import { mapWithState } from "#shared/fp-cells.ts";
+import { replaceMatching } from "#shared/fp-records.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import type {
   CheckoutIntent,
@@ -355,16 +355,12 @@ const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
     scoped.map((u) => u.price),
     -appliedDelta,
   );
-  const units = mapWithState(pass.units, 0, (next, u) =>
-    modifierCoversListing(spec.listingIds, u.item.listingId)
-      ? [
-          next + 1,
-          {
-            ...u,
-            price: requireValue(reduced[next], "Missing discounted unit price"),
-          },
-        ]
-      : [next, u],
+  const units = replaceMatching(
+    pass.units,
+    (u) => modifierCoversListing(spec.listingIds, u.item.listingId),
+    reduced,
+    (u, price) => ({ ...u, price }),
+    "Missing discounted unit price",
   );
   const applied = sum(scoped.map((u) => u.price)) - sum(reduced);
   return withApplication(

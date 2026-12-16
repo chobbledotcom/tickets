@@ -12,13 +12,14 @@ import {
   currentVersion,
   getCurrentSettingsVersion,
 } from "#db/settings/cache.ts";
-import { mapById, mapNotNullish } from "#fp";
+import { mapById } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { partitionCached } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {
   currentRequestStore,
   storeSlot,
-  withRequestSlot,
+  updateRequestSlot,
 } from "#shared/request-context.ts";
 
 /** The id→uid-URL table the markdown render resolves the editor's `img#N`
@@ -81,13 +82,9 @@ export const imageUrlsFor = async (
   const version = await imageCacheVersion();
   const cache = getCache();
   const cached = cache?.version === version ? cache.urls : undefined;
-  const cachedEntries = new Map(
-    mapNotNullish((id: number): [number, string] | null => {
-      const url = cached?.get(id);
-      return url === undefined ? null : [id, url];
-    })(ids),
+  const { hits: cachedEntries, missing } = partitionCached(ids, (id) =>
+    cached?.get(id),
   );
-  const missing = ids.filter((id) => !cachedEntries.has(id));
   if (missing.length === 0) return cachedEntries;
   const fetched = mapById((row: { id: number; filename: string }) =>
     getImageProxyUrl(row.filename),
@@ -114,13 +111,9 @@ const pageImageUrlsSlot = storeSlot(
 /** Merge one id→URL table into the request's page-image slot, which
  * renderMarkdown's default reads. No-op outside a request, so out-of-request
  * work cannot seed a table into any later one. */
-export const mergePageImageUrls = (table: ImageUrls): void =>
-  withRequestSlot(pageImageUrlsSlot, (urls) => {
-    for (const [id, url] of table) {
-      // single-assignment-ignore: merges resolved image URL into request slot
-      urls.set(id, url);
-    }
-  });
+export const mergePageImageUrls = (table: ImageUrls): void => {
+  updateRequestSlot(pageImageUrlsSlot, (urls) => new Map([...urls, ...table]));
+};
 
 /** Run the bounded lookup for the texts' img#N references and merge the
  * result into the request's page-image slot. No request context → no-op.

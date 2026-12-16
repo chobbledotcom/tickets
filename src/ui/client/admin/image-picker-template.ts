@@ -8,7 +8,7 @@
  * grid notes, and the upload POST.
  */
 
-import { stateCell } from "#shared/fp-cells.ts";
+import { makeCounter } from "#shared/counter.ts";
 import {
   IMAGE_LIBRARY_CHANGED,
   IMAGE_PICKER_ID,
@@ -54,7 +54,7 @@ export interface PickerParts {
 }
 
 /** Counts the pickers, so that each one has its own window name. */
-const pickerCount = stateCell(0);
+const pickerCount = makeCounter(1);
 
 /** The page's picker template. Null on a page without image storage. */
 export const pickerTemplateOrNull = (): HTMLTemplateElement | null =>
@@ -118,12 +118,11 @@ export const clonePicker = (template: HTMLTemplateElement): PickerParts => {
     requiredChild<HTMLElement>(template.content, ".md-image-picker"),
   );
   const form = requiredChild<HTMLFormElement>(content, "form");
-  const nextCount = pickerCount.update((count) => count + 1);
   return {
     content,
     form,
     grid: requiredChild<HTMLElement>(content, ".md-image-grid"),
-    key: `image-picker:${nextCount}`,
+    key: `image-picker:${pickerCount.next()}`,
     name: requiredChild<HTMLInputElement>(form, 'input[name="name"]'),
     submit: requiredChild<HTMLButtonElement>(form, 'button[type="submit"]'),
     template,

@@ -10,10 +10,9 @@
 import type { ResultSet } from "@libsql/client";
 import type { LineBooking } from "#db/attendee-types.ts";
 import {
-  addDemandToBucket,
   buildCartCapacitySql,
+  buildCartDemand,
   type CartDemand,
-  getOrCreateBucket,
 } from "#db/capacity-batch.ts";
 import { queryBatchPrimary, resultRows } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
@@ -23,11 +22,11 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   groupToMap,
   iterateUntilAsync,
+  range,
   requiredMapValue,
   sortedNumbers,
   unique,
 } from "#fp";
-import { unfold } from "#shared/fp-cells.ts";
 import { MAX_FORM_LINES } from "#shared/limits.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ListingCapacityRow } from "./types.ts";
@@ -41,35 +40,20 @@ type LineListingFacts = {
 const linesDemand = (
   lines: LineBooking[],
   factsById: Map<number, LineListingFacts>,
-): CartDemand => {
-  const demand: CartDemand = {
-    groupDemand: new Map(),
-    listingDemand: new Map(),
-  };
-  for (const line of lines) {
-    const facts = requiredMapValue(factsById, line.listingId);
-    const item = {
-      durationDays: line.durationDays,
-      listingId: line.listingId,
-      quantity: line.quantity,
-    };
-    addDemandToBucket(
-      getOrCreateBucket(demand.listingDemand, line.listingId),
-      facts,
-      item,
-      line.date,
-    );
-    for (const groupId of facts.groupIds) {
-      addDemandToBucket(
-        getOrCreateBucket(demand.groupDemand, groupId),
-        facts,
-        item,
-        line.date,
-      );
-    }
-  }
-  return demand;
-};
+): CartDemand =>
+  buildCartDemand(
+    lines.map((line) => {
+      const facts = requiredMapValue(factsById, line.listingId);
+      return {
+        date: line.date,
+        durationDays: line.durationDays,
+        groupIds: facts.groupIds,
+        listingId: line.listingId,
+        listingType: facts.listingType,
+        quantity: line.quantity,
+      };
+    }),
+  );
 
 /** Prefixes one probe batch samples. Eight keeps a whole typical order's
  * diagnosis inside one snapshot batch. A longer order narrows its bracket by
@@ -94,9 +78,10 @@ const batchProbePrefixes = (
   shortestUnfit: number,
   orderLength: number,
 ): number[] => {
-  const step = Math.ceil((shortestUnfit - longestFit) / PROBE_STRIDE);
-  const sampled = unfold(longestFit + step, (prefix) =>
-    prefix < shortestUnfit ? { next: prefix + step, value: prefix } : null,
+  const span = shortestUnfit - longestFit;
+  const step = Math.ceil(span / PROBE_STRIDE);
+  const sampled = range(1, Math.ceil(span / step)).map(
+    (index) => longestFit + index * step,
   );
   // Ascending, so the bracket walk below finds the first unfit prefix in
   // numeric order rather than insertion order.
@@ -160,8 +145,7 @@ const listingFactsChanged = (
 ): boolean =>
   listingIds.some((id) => {
     const groupsThatMattered = (facts: LineListingFacts): string =>
-      facts.listingType +
-      JSON.stringify(facts.groupIds.toSorted((left, right) => left - right));
+      facts.listingType + JSON.stringify(sortedNumbers(facts.groupIds));
     return (
       groupsThatMattered(requiredMapValue(withDemand, id)) !==
       groupsThatMattered(requiredMapValue(atSnapshot, id))

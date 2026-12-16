@@ -13,6 +13,7 @@
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { listingParents } from "#db/listing-parents.ts";
 import { requiredMapValue } from "#fp";
+import { mapDefinedBy } from "#shared/fp-records.ts";
 
 /** The first parent of each child that is itself booked in this order, keyed by
  * child listing id. Children with no in-order parent are omitted. */
@@ -23,13 +24,11 @@ const inOrderParentByChild = async (
   const parentsByChild =
     suppliedParents ?? (await listingParents.getIdsByKeys(listingIds));
   const bookedInOrder = new Set(listingIds);
-  return new Map(
-    [...parentsByChild].flatMap(([childId, parentIds]): [number, number][] => {
-      const inOrderParent = parentIds.find((parentId) =>
-        bookedInOrder.has(parentId),
-      );
-      return inOrderParent === undefined ? [] : [[childId, inOrderParent]];
-    }),
+  return mapDefinedBy(
+    [...parentsByChild],
+    ([childId]) => childId,
+    ([, parentIds]) =>
+      parentIds.find((parentId) => bookedInOrder.has(parentId)),
   );
 };
 

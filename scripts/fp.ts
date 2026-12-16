@@ -6,13 +6,13 @@
  * O(n^2) array spreads.
  */
 
+import { iterateUntil } from "#fp";
 import { mapConcurrent } from "#shared/concurrency.ts";
 import { collectItems, collectItemsAsync } from "#shared/fp-cells.ts";
 
 export {
   collectItems,
   collectItemsAsync,
-  follow,
   mapWithState,
   type RecordCell,
   recordCell,
@@ -20,6 +20,18 @@ export {
   stateCell,
   unfold,
 } from "#shared/fp-cells.ts";
+
+/** Advance `state` while `step` returns a next value, then return the final state. */
+export const follow = <State>(
+  initial: State,
+  step: (state: State) => State | undefined,
+): State =>
+  iterateUntil(initial, (current) => {
+    const next = step(current);
+    return next === undefined
+      ? { done: true, value: current }
+      : { done: false, next };
+  });
 
 const bfsQueue = <Node>(roots: readonly Node[]) => {
   const seen = new Set<Node>();

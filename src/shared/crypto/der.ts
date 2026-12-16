@@ -5,6 +5,7 @@ import { concatBytes } from "#crypto/utils.ts";
 import { range } from "#fp";
 import { unfold } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 
 export interface DerValue {
   contents: Uint8Array;
@@ -69,8 +70,10 @@ export const sortDerValues = (values: readonly Uint8Array[]): Uint8Array[] =>
 export const encodeSet = (values: readonly Uint8Array[]): Uint8Array =>
   encodeDer(0x31, sortDerValues(values));
 
+const isNonNegativeDerInteger = safeIntegerAtLeast(0);
+
 export const encodeInteger = (value: number): Uint8Array => {
-  if (!Number.isSafeInteger(value) || value < 0) {
+  if (!isNonNegativeDerInteger(value)) {
     throw new Error(`Invalid DER integer: ${value}`);
   }
   const bytes = unsignedBytes(value);

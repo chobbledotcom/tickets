@@ -35,7 +35,7 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
       const doomed = await seedTemplate("bye-subject", "bye-body");
       const kept = await seedTemplate("stay-subject", "stay-body");
 
-      await records.email_templates.delete(doomed);
+      await records.email_templates.remove(doomed);
 
       expect(
         await withTestSession(() =>

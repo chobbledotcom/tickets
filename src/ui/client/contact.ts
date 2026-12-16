@@ -11,7 +11,7 @@
  */
 
 import BotpoisonDefault from "@botpoison/browser";
-import { recordCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { createHiddenInput, setValue } from "#src/ui/client/dom.ts";
 
 const FIELD = "_botpoison";
@@ -40,7 +40,7 @@ export const initContactForm = (): void => {
   if (!publicKey) return;
 
   const botpoison = new Botpoison({ publicKey });
-  const state = recordCell({ solved: false, solving: false });
+  const phase = stateCell<"idle" | "solving" | "solved">("idle");
 
   const solveAndSubmit = async (): Promise<void> => {
     try {
@@ -56,16 +56,16 @@ export const initContactForm = (): void => {
     } catch {
       // Leave the solution unset. The server rejects unverified submissions.
     } finally {
-      state.patch({ solved: true });
+      phase.write("solved");
       form.requestSubmit();
     }
   };
 
   form.addEventListener("submit", (event) => {
-    if (state.get().solved) return; // already solved — let the real submit proceed
+    if (phase.get() === "solved") return; // already solved — let the real submit proceed
     event.preventDefault();
-    if (state.get().solving) return; // a solve is already in flight
-    state.patch({ solving: true });
+    if (phase.get() === "solving") return; // a solve is already in flight
+    phase.write("solving");
     void solveAndSubmit();
   });
 };

@@ -5,7 +5,7 @@
  * manual check-in's status sits under its form. Both paint the same way,
  * each with its own class prefix. */
 
-import { stateCell } from "#shared/fp-cells.ts";
+import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
 
 /** The kind of one outcome, which picks its colour. */
 export type StatusType = "success" | "warning" | "error";
@@ -35,7 +35,7 @@ export const paintStatus = (
   el.classList.add(prefix, `${prefix}-${type}`);
 };
 
-const fadeTimer = stateCell(0);
+const fadeTimer = createTimerSlot();
 
 /** Show one outcome on the camera's status. A success or a warning fades
  * out after `FADE_DELAY_MS`. An error stays until the next outcome. */
@@ -44,13 +44,11 @@ export const showStatus = (
   text: string,
   type: StatusType,
 ): void => {
-  clearTimeout(fadeTimer.get());
+  fadeTimer.cancel();
   paintStatus(el, "scanner-status", text, type);
   if (type !== "error") {
-    fadeTimer.write(
-      setTimeout(() => {
-        el.classList.add("scanner-status-fade-out");
-      }, FADE_DELAY_MS),
-    );
+    fadeTimer.schedule(() => {
+      el.classList.add("scanner-status-fade-out");
+    }, FADE_DELAY_MS);
   }
 };

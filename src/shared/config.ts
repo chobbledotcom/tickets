@@ -86,6 +86,11 @@ const isLocalDevelopmentHost = (domain: string): boolean =>
   domain === "::1" ||
   isIpv4Loopback(domain);
 
+const writeEffectiveDomain = (domain: string): void => {
+  setRequestEffectiveDomain(domain);
+  fallbackDomain.write(domain);
+};
+
 /** Load the effective domain from DB, falling back to the request URL hostname. */
 export const loadEffectiveDomain = (requestUrl: URL): string => {
   const domain = effectiveDomainFromSettings(
@@ -94,8 +99,7 @@ export const loadEffectiveDomain = (requestUrl: URL): string => {
     settingsRead.customDomainLastValidated,
     requestUrl.hostname,
   );
-  setRequestEffectiveDomain(domain);
-  fallbackDomain.write(domain);
+  writeEffectiveDomain(domain);
   return domain;
 };
 
@@ -123,8 +127,7 @@ export const effectiveDomainFromSettings = (
  * loadEffectiveDomain() once the custom domain is known.
  */
 export const seedEffectiveDomainHost = (requestUrl: URL): void => {
-  setRequestEffectiveDomain(requestUrl.hostname);
-  fallbackDomain.write(requestUrl.hostname);
+  writeEffectiveDomain(requestUrl.hostname);
 };
 
 /** Get the effective domain synchronously: the live request's own domain, or
@@ -146,15 +149,13 @@ export const isSecureMode = (): boolean =>
 
 /** Reset effective domain cache back to the default (for testing). */
 export const resetEffectiveDomain = (): void => {
-  setRequestEffectiveDomain(DEFAULT_DOMAIN);
-  fallbackDomain.write(DEFAULT_DOMAIN);
+  writeEffectiveDomain(DEFAULT_DOMAIN);
 };
 
 /** Set effective domain directly (for testing): the live request's store when
  * one is being served, the out-of-request fallback otherwise. */
 export const setEffectiveDomainForTest = (domain: string): void => {
-  setRequestEffectiveDomain(domain);
-  fallbackDomain.write(domain);
+  writeEffectiveDomain(domain);
 };
 
 /**

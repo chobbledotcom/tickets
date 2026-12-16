@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
-import { chunk, mapSequential, partition, sumOf } from "#fp";
+import { chunk, mapSequential, partition, range, sumOf } from "#fp";
 import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
   bearerAuth,
@@ -60,15 +60,12 @@ interface AcceptedBatch {
   refused: number[];
 }
 
-const everyPlace = (size: number): number[] =>
-  Array.from({ length: size }, (_, index) => index);
-
 /** A request the provider refused loses every message in the batch. Its
  * status is the whole reason, so it names none per message. */
 const wholeBatchRefused = (size: number): AcceptedBatch => ({
   confirmed: [],
   reasons: [],
-  refused: everyPlace(size),
+  refused: range(0, size),
 });
 
 /** Reads an accepted reply for what it says about each message. */
@@ -82,7 +79,7 @@ interface BulkProviderSpec {
 
 /** Most providers take or refuse a whole batch, so the status says it all. */
 const acceptedMeansSent: AcceptedReplyReader = (_body, batchSize) => ({
-  confirmed: everyPlace(batchSize),
+  confirmed: range(0, batchSize),
   reasons: [],
   refused: [],
 });

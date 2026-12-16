@@ -8,13 +8,14 @@
 import type { InStatement } from "@libsql/client";
 import type { SqlStatement } from "#db/sql.ts";
 import { columnName } from "#shared/column-names.ts";
+import { objectMetadata } from "#shared/object-tag.ts";
 
 /** A column of a declared table. */
 export type Source = Readonly<{ table: string; column: string }>;
 
-const columnSources = new WeakMap<SqlStatement, Source>();
+const columnSources = objectMetadata<SqlStatement, Source>();
 
-const readSources = new WeakMap<
+const readSources = objectMetadata<
   object,
   readonly (readonly [string, Source])[]
 >();
@@ -23,11 +24,7 @@ const readSources = new WeakMap<
 export const fromColumn = <Statement extends SqlStatement>(
   statement: Statement,
   source: Source,
-): Statement => {
-  // single-assignment-ignore: records column source metadata in WeakMap
-  columnSources.set(statement, source);
-  return statement;
-};
+): Statement => columnSources.attach(statement, source);
 
 /** Mark a read with the column behind each name it gives. A value that no
  *  column is behind gets no mark. */
@@ -36,14 +33,12 @@ export const withSources = <Statement extends SqlStatement>(
   picked: readonly (readonly [string, SqlStatement])[],
 ): Statement => {
   const sources = picked.flatMap(([name, value]) => {
-    const source = columnSources.get(value);
+    const source = columnSources.read(value);
     return source === undefined ? [] : [[name, source] as const];
   });
-  if (sources.length > 0) {
-    // single-assignment-ignore: records read source metadata in WeakMap
-    readSources.set(statement, sources);
-  }
-  return statement;
+  return sources.length > 0
+    ? readSources.attach(statement, sources)
+    : statement;
 };
 
 /** The column behind each name a statement gives. A statement that the
@@ -51,7 +46,7 @@ export const withSources = <Statement extends SqlStatement>(
 export const sourcesOf = (
   statement: InStatement,
 ): readonly (readonly [string, Source])[] =>
-  typeof statement === "string" ? [] : (readSources.get(statement) ?? []);
+  typeof statement === "string" ? [] : (readSources.read(statement) ?? []);
 
 /** Mark a statement whose rows are the named fields of `table`, such as a
  *  write that returns the rows it wrote. */
@@ -59,13 +54,10 @@ export const withColumnsOf = <Statement extends SqlStatement>(
   statement: Statement,
   table: string,
   fields: readonly string[],
-): Statement => {
-  // single-assignment-ignore: records table column sources in WeakMap
-  readSources.set(
+): Statement =>
+  readSources.attach(
     statement,
     fields.map(
       (field) => [field, { column: columnName(field), table }] as const,
     ),
   );
-  return statement;
-};

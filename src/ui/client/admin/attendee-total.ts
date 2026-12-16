@@ -22,6 +22,7 @@ import {
   integerAtLeast,
   parseNonNegativeInt,
 } from "#shared/validation/number.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
 
 /** The controls of one listing row that the total reads. */
@@ -73,9 +74,9 @@ export const initAttendeeTotal = (): void => {
   if (!total) return;
   const form = requireValue(total.closest("form"), "attendee total form");
   const currency = requiredAttribute(total, "data-currency");
-  const policy = v.parse(
+  const policy = parseJson(
     TaxPolicySchema,
-    JSON.parse(requiredAttribute(total, "data-tax-policy")),
+    requiredAttribute(total, "data-tax-policy"),
   );
   const output = requiredChild<HTMLOutputElement>(total, "output");
   const rows = Array.from(

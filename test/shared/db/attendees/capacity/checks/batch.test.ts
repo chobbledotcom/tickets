@@ -8,11 +8,9 @@ import {
   checkLinesCapacity,
 } from "#db/attendees/capacity/checks.ts";
 import {
-  addDemandToBucket,
   buildCartCapacitySql,
-  type CapacityBucket,
+  buildCartDemand,
   type CartDemand,
-  getOrCreateBucket,
 } from "#db/capacity-batch.ts";
 import { getDb, queryOne } from "#db/client.ts";
 import { enableQueryLog } from "#db/query-log.ts";
@@ -360,19 +358,16 @@ describeWithEnv(
         booked: [{ day: "2026-05-01", quantity: 1 }],
         maxAttendees: 1,
       });
-      const demandFor = (...listingIds: number[]): CartDemand => {
-        const listingDemand = new Map<number, CapacityBucket>();
-        for (const listingId of listingIds) {
-          const bucket = getOrCreateBucket(listingDemand, listingId);
-          addDemandToBucket(
-            bucket,
-            { listingType: "daily" },
-            { listingId, quantity: 1 },
-            "2026-05-01",
-          );
-        }
-        return { groupDemand: new Map(), listingDemand };
-      };
+      const demandFor = (...listingIds: number[]): CartDemand =>
+        buildCartDemand(
+          listingIds.map((listingId) => ({
+            date: "2026-05-01",
+            groupIds: [],
+            listingId,
+            listingType: "daily",
+            quantity: 1,
+          })),
+        );
 
       // The free listing fits; the statement runs and returns one row.
       const fits = buildCartCapacitySql(demandFor(free.id));

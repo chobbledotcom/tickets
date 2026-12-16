@@ -1,6 +1,7 @@
 // effects: pure
 /** Shared types and helpers for wallet settings factories. */
 
+import { mapValues } from "@std/collections/map-values";
 import { getEnv } from "#shared/env.ts";
 import {
   createHostConfigOverride,
@@ -75,9 +76,7 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
 
   const hostOverride = createHostConfigOverride<T>(() =>
     opts.build(
-      Object.fromEntries(
-        keys.map((k) => [k, getEnv(opts.fields[k].envKey)]),
-      ) as Record<K, string | undefined>,
+      mapValues(opts.fields, (field: WalletFieldDef) => getEnv(field.envKey)),
     ),
   );
 
@@ -93,10 +92,9 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
       dbConfig: {
         enumerable: true,
         get(): T | null {
-          const vals = Object.fromEntries(
-            keys.map((k) => [k, this[k] as string]),
-          ) as Record<K, string>;
-          return opts.build(vals);
+          return opts.build(
+            mapValues(opts.fields, (_field, k) => this[k] as string),
+          );
         },
       },
       hasDbConfig: {
@@ -113,9 +111,7 @@ export const createWalletSettingsKit = <T, K extends string>(opts: {
   const createUpdateSettings = (
     encryptedUpdate: EncryptedUpdateFn,
   ): Record<K, (v: string) => Promise<void>> =>
-    Object.fromEntries(
-      keys.map((k) => [k, encryptedUpdate(opts.fields[k].dbKey)]),
-    ) as Record<K, (v: string) => Promise<void>>;
+    mapValues(opts.fields, (field) => encryptedUpdate(field.dbKey));
 
   return {
     createReadSettings,

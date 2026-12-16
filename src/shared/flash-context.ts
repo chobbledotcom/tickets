@@ -7,9 +7,9 @@
 
 import {
   currentRequestStore,
-  requestSlot,
+  patchRequestSlot,
+  requestSlotAction,
   storeSlot,
-  withRequestStore,
 } from "#shared/request-context.ts";
 
 /** Flash message shape — fields are only present when a message exists */
@@ -23,7 +23,7 @@ export type Flash = {
    * flash cookie and consumed at the read seam. Never stored in the flash
    * context itself.
    */
-  formToken?: string;
+  formToken?: string | undefined;
 };
 
 /**
@@ -35,29 +35,20 @@ export type Flash = {
 export type FlashStore = Flash & { formId?: string; consumed?: boolean };
 
 const FLASH_SLOT = storeSlot("flash", () => ({}));
-
-const patchFlashStore = (patch: Partial<FlashStore>): void => {
-  const existing = requestSlot(FLASH_SLOT);
-  if (existing === undefined) return;
-  withRequestStore((store) => {
-    FLASH_SLOT.write(store, { ...existing, ...patch });
-  });
-};
+const patchFlash = patchRequestSlot(FLASH_SLOT);
 
 /** Record which form a redirect targeted. The matching CsrfForm then renders
  *  the flash inline instead of the Layout rendering it at the top of the
  *  page. */
 export const setFlashFormId = (formId: string | null): void => {
-  if (formId) patchFlashStore({ formId });
+  if (formId) patchFlash({ formId });
 };
 
 export const getFlashFormId = (): string | undefined =>
   currentRequestStore()?.flash?.formId;
 
 /** Mark the flash as rendered, so the Layout backstop will not render it again. */
-export const consumeFlash = (): void => {
-  patchFlashStore({ consumed: true });
-};
+export const consumeFlash = requestSlotAction(FLASH_SLOT, { consumed: true });
 
 /** Whether the flash has already been rendered this request. */
 export const flashConsumed = (): boolean =>
@@ -67,19 +58,15 @@ export const flashConsumed = (): boolean =>
  *  Throws outside a request scope: a silent drop hides the buyer's
  *  message. */
 export const setFlashContext = (flash: Flash): void => {
-  const existing = requestSlot(FLASH_SLOT);
-  if (existing === undefined) {
+  const updated = patchFlash({
+    error: flash.error,
+    info: flash.info,
+    result: flash.result,
+    success: flash.success,
+  });
+  if (!updated) {
     throw new Error("setFlashContext ran outside a request scope");
   }
-  withRequestStore((store) => {
-    FLASH_SLOT.write(store, {
-      ...existing,
-      error: flash.error,
-      info: flash.info,
-      result: flash.result,
-      success: flash.success,
-    });
-  });
 };
 
 /** Get the current flash message (for use in templates/handlers) */

@@ -2,7 +2,6 @@
  *  with certificate retry, and record cleanup. */
 
 import * as v from "valibot";
-import { iterateUntilAsync } from "#fp";
 import {
   type BunnyApiResult,
   bunnyClient,
@@ -18,6 +17,7 @@ import {
 } from "#shared/config.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { Failure } from "#shared/result.ts";
+import { pollWithBackoff } from "#shared/retry.ts";
 
 const BunnyDnsRecordSchema = v.object({
   Id: v.number(),
@@ -94,11 +94,8 @@ export const checkSubdomainAvailableImpl =
     return { available: !taken, fullDomain, ok: true };
   };
 
-/** Maximum number of retries for certificate loading after DNS record creation. */
-const CERT_RETRY_COUNT = 4;
-
-/** Delay in ms between certificate loading retries (5s, 10s, 15s, 20s). */
-const certRetryDelay = (attempt: number): number => (attempt + 1) * 5000;
+/** Backoff delays in ms between certificate loading retries. */
+const CERT_RETRY_BACKOFF_MS = [5_000, 10_000, 15_000, 20_000] as const;
 
 /** The cross-resource collaborators registerBunnySubdomain routes through the
  * API seam: availability check, CDN target, hostname validation, cleanup, and
@@ -162,19 +159,17 @@ const addCnameRecord = async (
 };
 
 /** Validate the hostname on the pull zone, waiting between tries so the fresh
- *  DNS record can propagate. One first try, then CERT_RETRY_COUNT retries. */
+ *  DNS record can propagate. One first try, then CERT_RETRY_BACKOFF_MS retries. */
 const retryCertificateSetup = (
   deps: SubdomainRegistrarDeps,
   fullDomain: string,
 ): Promise<BunnyApiResult> =>
-  iterateUntilAsync(0, async (attempt) => {
-    const cdnResult = await deps.validateCustomDomain(fullDomain);
-    if (cdnResult.ok || attempt >= CERT_RETRY_COUNT) {
-      return { done: true, value: cdnResult };
-    }
-    await deps.delay(certRetryDelay(attempt));
-    return { done: false, next: attempt + 1 };
-  });
+  pollWithBackoff(
+    () => deps.validateCustomDomain(fullDomain),
+    (result) => result.ok,
+    CERT_RETRY_BACKOFF_MS,
+    deps.delay,
+  );
 
 /** The registration flow: availability, CNAME record, hostname validation
  *  with retries, and cleanup when validation fails. */

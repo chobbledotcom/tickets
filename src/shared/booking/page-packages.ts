@@ -1,6 +1,7 @@
 // effects: pure
 import type { PackagePrices } from "#db/groups/statements.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { compact } from "#fp";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import type { Group } from "#types";
 
 /**
@@ -104,15 +105,18 @@ export const soleParentPackageIds = (
   lines: readonly { listingId: number; packageGroupId?: number | undefined }[],
 ): Map<number, number> =>
   new Map(
-    [...Map.groupBy(lines, (line) => line.listingId)].flatMap(
-      ([listingId, groupLines]): readonly [number, number][] => {
-        const [first] = firstOf(groupLines, "grouped parent lines are empty");
-        const sole = first.packageGroupId ?? 0;
-        return sole !== 0 &&
-          groupLines.every((line) => (line.packageGroupId ?? 0) === sole)
-          ? [[listingId, sole]]
-          : [];
-      },
+    compact(
+      mapGroupedRows(
+        lines,
+        (line) => line.listingId,
+        (listingId, first, groupLines): readonly [number, number] | null => {
+          const sole = first.packageGroupId ?? 0;
+          return sole !== 0 &&
+            groupLines.every((line) => (line.packageGroupId ?? 0) === sole)
+            ? [listingId, sole]
+            : null;
+        },
+      ),
     ),
   );
 

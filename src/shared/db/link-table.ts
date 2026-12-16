@@ -8,13 +8,8 @@
  * one read.
  */
 
-import {
-  execute,
-  executeBatch,
-  queryAll,
-  resultRows,
-  type TxScope,
-} from "#db/client.ts";
+import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
+import { queryAllOn } from "#db/on-tx.ts";
 import { wholeCondition } from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
@@ -29,7 +24,7 @@ import {
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
 import { groupToMap, requiredMapValue } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { groupToMapForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
 
 /** A link write run on a caller's open write transaction. */
@@ -40,8 +35,6 @@ type TxIdsWrite = (
 ) => Promise<void>;
 
 export type LinkTableSide = {
-  /** Remove every row for this key (used before deleting the record). */
-  clear: (keyId: number) => Promise<void>;
   /** The statement that copies all links from one key to another. A duplicate
    * runs it with its own writes, so the new record keeps its links
    * atomically. */
@@ -53,6 +46,8 @@ export type LinkTableSide = {
    * {@link ReadIdsByKeys} shape, cache-backed without a transaction and read
    * through it with one. */
   getIdsByKeys: ReadIdsByKeys;
+  /** Remove every row for this key (used before deleting the record). */
+  removeAll: (keyId: number) => Promise<void>;
   /** Replace a key's linked set with exactly `ids` (deduped): delete the key's
    * rows, then insert the new ones. The delete and the insert run as a single
    * batch, so a failure never leaves a partial set. */
@@ -245,9 +240,6 @@ export const linkTableSide: OverLinkTable<
   };
 
   const linkSide: LinkTableSide = {
-    clear: async (keyId) => {
-      await execute(clearStatement([keyId]));
-    },
     copyLinksStatement: (sourceKeyId, newKeyId) =>
       sql`INSERT INTO ${linkTable} (${columns})
             SELECT ${sqlCommas([
@@ -262,12 +254,14 @@ export const linkTableSide: OverLinkTable<
       if (keyIds.length === 0) return new Map();
       return rowsToIdsByKeys(
         keyIds,
-        resultRows<LinkRow>(
-          await tx.execute(
-            byKeysStatement(table, keyColumn, valueColumn, keyIds, pinned),
-          ),
+        await queryAllOn<LinkRow>(
+          byKeysStatement(table, keyColumn, valueColumn, keyIds, pinned),
+          tx,
         ),
       );
+    },
+    removeAll: async (keyId) => {
+      await execute(clearStatement([keyId]));
     },
     setIds: (keyId, ids) => executeBatch(replaceStatements([[keyId, ids]])),
     setIdsByKeysTx: async (tx, idsByKey) => {
@@ -323,9 +317,7 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
       valueColumn,
       sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`,
     );
-    const rows = tx
-      ? resultRows<LinkRow>(await tx.execute(statement))
-      : await queryAll<LinkRow>(statement);
+    const rows = await queryAllOn<LinkRow>(statement, tx);
     const pointsAtById = groupLinkDirection("key_id", "value_id")(rows);
     const pointedAtById = groupLinkDirection("value_id", "key_id")(rows);
     return new Map(
@@ -345,11 +337,9 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
   const directionReader =
     (direction: keyof BothDirections): ReadIdsByKeys =>
     async (keyIds) =>
-      new Map(
-        [...(await linksById.getMany(keyIds))].map(([id, links]) => [
-          id,
-          links[direction],
-        ]),
+      mapMapValues(
+        await linksById.getMany(keyIds),
+        (links) => links[direction],
       );
 
   return {

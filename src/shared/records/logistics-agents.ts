@@ -25,10 +25,8 @@ export const logisticsAgentRecord = defineNamedRowRecord<
   nameLabel: "logistics.name_label",
   onDelete: async (id) => {
     await clearLogisticsAgentReferences(id);
-    // single-assignment-ignore: clears agent-user rows from database table
-    await agentUsers.clear(id);
-    // single-assignment-ignore: deletes logistics-agent row from database table
-    await records.logistics_agents.delete(id);
+    await agentUsers.removeAll(id);
+    await records.logistics_agents.remove(id);
   },
   surface: "settingsLogistics",
   table: tables.logistics_agents,

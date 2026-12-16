@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { NonNegativeIntSchema } from "#shared/validation/number.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 import { UptimeKumaError } from "./error.ts";
 import { withEventTimeout } from "./event-capture.ts";
 import type { SocketListener, UptimeKumaSocket } from "./socket.ts";
@@ -47,11 +48,11 @@ export const captureVersion = (socket: UptimeKumaSocket): VersionCapture => {
   const outcome = Promise.withResolvers<VersionOutcome>();
   const listener: SocketListener = (value) => {
     try {
-      const parsed = v.safeParse(InfoSchema, value);
-      if (!parsed.success) {
-        throw new UptimeKumaError("unsupported_version", "invalid_info");
-      }
-      const info = parsed.output;
+      const info = parseOrThrow(
+        InfoSchema,
+        value,
+        () => new UptimeKumaError("unsupported_version", "invalid_info"),
+      );
       if (info.version === undefined) {
         socket.once("info", listener);
         return;

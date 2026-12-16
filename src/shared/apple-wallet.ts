@@ -12,7 +12,7 @@
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { signManifest } from "#shared/apple-wallet/cms.ts";
-import { getDecimalPlaces } from "#shared/currency.ts";
+import { currencyFormat } from "#shared/currency-format.ts";
 import { WALLET_ICONS } from "#shared/wallet-icons.ts";
 import { zipSync } from "#shared/zip.ts";
 
@@ -153,7 +153,7 @@ const buildEventTicketFields = (data: PassData): EventTicketFields => {
           currencyCode: data.currencyCode,
           key: "price",
           label: t("fields.wallet.apple.price_label"),
-          value: data.pricePaid / 10 ** getDecimalPlaces(data.currencyCode),
+          value: data.pricePaid / currencyFormat(data.currencyCode).divisor,
         }
       : null,
   ]);

@@ -1,9 +1,11 @@
 /** Fixed-size database pruning used by the maintenance task and owner actions. */
 
+import { runningReduce } from "@std/collections/running-reduce";
 import { decrypt } from "#crypto/encryption.ts";
 import { addressCachePruneStatement } from "#db/address-cache.ts";
 import { attendeesRemoval } from "#db/attendees/delete.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
+import { totalRowsAffected } from "#db/on-tx.ts";
 import { orphanIdsBatch } from "#db/orphan-attendees.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { among, equal, notEqual } from "#db/select/expression.ts";
@@ -17,7 +19,6 @@ import {
   refundAuthorityWorkSql,
 } from "#payment/refund-authority-lifecycle.ts";
 import { RECOVERY_PRUNABLE_NODES } from "#payment/sumup-recovery-machine-spec.ts";
-import { mapWithState } from "#shared/fp-cells.ts";
 import {
   CHECKOUT_BUNDLE_RETENTION_MS,
   MAINTENANCE_PRUNE_BATCH,
@@ -36,7 +37,8 @@ import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { isPositiveSafeInteger } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 import type { User } from "#types";
 
 export interface DatabasePruningResult {
@@ -206,14 +208,14 @@ type InvitePage = {
   hasMore: boolean;
 };
 
-const checkpointId = (checkpoint: string | null): number | null => {
-  if (checkpoint === null) return null;
-  const id = Number(checkpoint);
-  if (!isPositiveSafeInteger(id)) {
-    throw new Error(`Invalid invite pruning checkpoint: ${checkpoint}`);
-  }
-  return id;
-};
+const checkpointId = (checkpoint: string | null): number | null =>
+  checkpoint === null
+    ? null
+    : parseOrThrow(
+        PositiveIntSchema,
+        checkpoint,
+        () => new Error(`Invalid invite pruning checkpoint: ${checkpoint}`),
+      );
 
 const expiredInvitePage = async (
   checkpoint: string | null,
@@ -271,10 +273,7 @@ const inviteStatements = (ids: number[]): SqlStatement[] => {
 };
 
 const lastResultIndexes = (batches: SqlStatement[][]): number[] =>
-  mapWithState(batches, -1, (previous, batch) => {
-    const next = previous + batch.length;
-    return [next, next] as const;
-  });
+  runningReduce(batches, (previous, batch) => previous + batch.length, -1);
 
 export const runDatabasePruning = async (
   checkpoint: string | null = null,
@@ -293,10 +292,7 @@ export const runDatabasePruning = async (
         requireValue(results[index], "Prune batch result missing")
           .rowsAffected === MAINTENANCE_PRUNE_BATCH,
     );
-  const deleted = results.reduce(
-    (total, result) => total + result.rowsAffected,
-    0,
-  );
+  const deleted = totalRowsAffected(results);
   if (deleted > 0) logDebug("Prune", `deleted ${deleted} expired rows`);
   return { checkpoint: invitePage.checkpoint, fullBatch };
 };

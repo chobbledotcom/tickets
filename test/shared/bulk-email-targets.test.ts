@@ -1,21 +1,26 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isBulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
+import * as v from "valibot";
+import { BulkEmailTargetSchema } from "#shared/bulk-email-targets/types.ts";
 
 describe("bulk email targets", () => {
   it("accepts every target kind", () => {
-    expect(isBulkEmailTarget({ audience: "active", kind: "audience" })).toBe(
+    expect(
+      v.is(BulkEmailTargetSchema, { audience: "active", kind: "audience" }),
+    ).toBe(true);
+    expect(v.is(BulkEmailTargetSchema, { kind: "listing", listingId: 3 })).toBe(
       true,
     );
-    expect(isBulkEmailTarget({ kind: "listing", listingId: 3 })).toBe(true);
     expect(
-      isBulkEmailTarget({
+      v.is(BulkEmailTargetSchema, {
         day: "2026-03-02",
         kind: "listing-day",
         listingId: 3,
       }),
     ).toBe(true);
-    expect(isBulkEmailTarget({ kind: "attendee", token: "tok123" })).toBe(true);
+    expect(
+      v.is(BulkEmailTargetSchema, { kind: "attendee", token: "tok123" }),
+    ).toBe(true);
   });
 
   it("rejects incomplete and invalid targets", () => {
@@ -38,7 +43,7 @@ describe("bulk email targets", () => {
       null,
       "nope",
     ]) {
-      expect(isBulkEmailTarget(target)).toBe(false);
+      expect(v.is(BulkEmailTargetSchema, target)).toBe(false);
     }
   });
 });

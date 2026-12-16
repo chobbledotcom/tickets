@@ -1,6 +1,8 @@
 // effects: pure
-import { iterateUntil, partition, requiredMapValue, sumOf } from "#fp";
-import { mapWithState, unfold } from "#shared/fp-cells.ts";
+import { runningReduce } from "@std/collections/running-reduce";
+import { iterateUntil, partition, range, requiredMapValue, sumOf } from "#fp";
+import { unfold } from "#shared/fp-cells.ts";
+import { remembered } from "#shared/remembered.ts";
 import { requireValue } from "#shared/required-value.ts";
 /** The exact combined capacity of one parent's required children.
  *
@@ -78,6 +80,12 @@ const adjustEdge = (
   row[to] = valueAt(row, to) + delta;
 };
 
+/** Remaining pool places and child lines still owed for one feasibility check. */
+type PoolNeed = {
+  need: number;
+  residual: ReadonlyMap<number, number>;
+};
+
 /** The largest flow from the children to the pools. Each child sends at
  *  most its own ceiling, and each pool receives at most its residual.
  *
@@ -88,8 +96,7 @@ const adjustEdge = (
 const childFlowBound = (
   children: readonly CappedChild[],
   poolIds: readonly number[],
-  residual: ReadonlyMap<number, number>,
-  need: number,
+  { need, residual }: PoolNeed,
 ): number => {
   // Node ids: 0 the source, then the children, then the pools, then the
   // sink. Edge capacity holds what one unit can still cross.
@@ -137,11 +144,11 @@ const breadthFirstPath = (
   // single-assignment-ignore: Marks BFS source node as visited.
   where[0] = 0;
   const queue: number[] = [0];
+  const nodes = range(1, sink + 1);
   // single-assignment-ignore: Advances BFS queue head index in place.
   for (let head = 0; head < queue.length && where[sink] === -1; head++) {
     const from = valueAt(queue, head);
-    // single-assignment-ignore: Scans candidate BFS neighbor node indices.
-    for (let to = 1; to <= sink; to++) {
+    for (const to of nodes) {
       if (where[to] !== -1 || edgeCapacity(capacity, from, to) <= 0) continue;
       // single-assignment-ignore: Records BFS parent pointer for node.
       where[to] = from;
@@ -196,52 +203,43 @@ const roomForChild = (
  *  `i` on. The floor bound keeps every call's `left` within it, so no call
  *  can owe the tail more than it holds.
  *
- *  `memo` remembers each state's answer, keyed by the child index, the lines
- *  still owed, and every pool's free places. Many include/exclude paths meet
- *  in the same state, so the walk visits each state once. An unbounded
+ *  `placeKey` remembers each state's answer, keyed by the child index, the
+ *  lines still owed, and every pool's free places. Many include/exclude paths
+ *  meet in the same state, so the walk visits each state once. An unbounded
  *  catalogue of same-pool children can otherwise retry millions of paths
  *  for one midpoint. */
-const placeFrom = (
+const solveChildPlacement = (
   order: readonly CappedChild[],
   suffix: readonly number[],
-  index: number,
-  left: number,
-  remaining: Map<number, number>,
-  memo: Map<string, boolean>,
+  { need, residual }: PoolNeed,
 ): boolean => {
+  const remaining = new Map(residual);
+  const placeKey = remembered((key: string): boolean => {
+    const [indexText, leftText] = key.split(":");
+    const index = Number(indexText);
+    const left = Number(leftText);
+    const child = valueAt(order, index);
+    const room = roomForChild(child, left, remaining);
+    // The children after this one can carry at most suffix[index + 1] lines,
+    // so this child never sits out more than that.
+    const floor = Math.max(0, left - valueAt(suffix, index + 1));
+    return range(floor, room + 1)
+      .toReversed()
+      .some((units) => {
+        spendAcrossPools(remaining, child.pools, -units);
+        const placed = place(index + 1, left - units);
+        spendAcrossPools(remaining, child.pools, units);
+        return placed;
+      });
+  });
+  // Map keys keep their insertion order, so the joined levels name the state.
   // The caller's floor bound keeps `left` within the tail's total ceiling.
   // The walk therefore lands on an exact zero and never runs past the last
   // child with lines still owed.
-  if (left <= 0) return true;
-  const child = valueAt(order, index);
-  const room = roomForChild(child, left, remaining);
-  // The children after this one can carry at most suffix[index + 1] lines,
-  // so this child never sits out more than that.
-  const floor = Math.max(0, left - valueAt(suffix, index + 1));
-  // Map keys keep their insertion order, so the joined levels name the state.
-  const key = `${index}:${left}:${[...remaining.values()].join(",")}`;
-  const seen = memo.get(key);
-  if (seen !== undefined) return seen;
-  const fits = iterateUntil(room, (units) => {
-    if (units < floor) return { done: true, value: false };
-    spendAcrossPools(remaining, child.pools, -units);
-    // recursion-ignore: memoized backtracking bounded by capped children
-    const placed = placeFrom(
-      order,
-      suffix,
-      index + 1,
-      left - units,
-      remaining,
-      memo,
-    );
-    spendAcrossPools(remaining, child.pools, units);
-    return placed
-      ? { done: true, value: true }
-      : { done: false, next: units - 1 };
-  });
-  // single-assignment-ignore: Caches backtracking DP state for memoization.
-  memo.set(key, fits);
-  return fits;
+  const place = (index: number, left: number): boolean =>
+    left <= 0 ||
+    placeKey(`${index}:${left}:${[...remaining.values()].join(",")}`);
+  return place(0, need);
 };
 
 /** Move `units` of one child's lines across one pool, in place. The map
@@ -277,23 +275,23 @@ const spendAcrossPools = (
  *  instead of walking every count down. */
 const childLinesFit = (
   children: readonly CappedChild[],
-  residual: ReadonlyMap<number, number>,
-  need: number,
+  demand: PoolNeed,
 ): boolean => {
-  if (need <= 0) return true;
+  if (demand.need <= 0) return true;
   // A flow smaller than the need proves no split can serve it, without
   // enumerating one.
-  if (childFlowBound(children, poolIdsFor(children), residual, need) < need) {
+  if (childFlowBound(children, poolIdsFor(children), demand) < demand.need) {
     return false;
   }
   const order = children.toSorted((a, b) => b.ownMax - a.ownMax);
-  const running = mapWithState(order.toReversed(), 0, (total, child) => {
-    const nextTotal = total + child.ownMax;
-    return [nextTotal, nextTotal] as const;
-  });
+  const running = runningReduce(
+    order.toReversed(),
+    (total, child) => total + child.ownMax,
+    0,
+  );
   const suffix = [...running.toReversed(), 0];
   // One memo per check: the residual is this check's alone.
-  return placeFrom(order, suffix, 0, need, new Map(residual), new Map());
+  return solveChildPlacement(order, suffix, demand);
 };
 
 /** Whether one parent's stored minimum already refuses a date: fewer places
@@ -363,11 +361,10 @@ export const combinedChildCapacityForParent = (
   return iterateUntil({ high: ceiling, low: 0 }, ({ high, low }) => {
     if (low >= high) return { done: true, value: low };
     const mid = Math.ceil((low + high + 1) / 2);
-    return childLinesFit(
-      capped,
-      residualByPool(poolIds, remainingOf, parentGroupSet, mid),
-      mid - free,
-    )
+    return childLinesFit(capped, {
+      need: mid - free,
+      residual: residualByPool(poolIds, remainingOf, parentGroupSet, mid),
+    })
       ? { done: false, next: { high, low: mid } }
       : { done: false, next: { high: mid - 1, low } };
   });

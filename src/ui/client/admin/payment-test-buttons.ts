@@ -2,7 +2,11 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import type { ConnectionAnswer } from "#shared/credential-check.ts";
-import { postForJson, setButtonBusy } from "#src/ui/client/dom.ts";
+import {
+  csrfTokenFor,
+  postForJson,
+  setButtonBusy,
+} from "#src/ui/client/dom.ts";
 
 /** Show the result box with the given text, coloured green for a pass and red
  * for a failure. */
@@ -37,13 +41,10 @@ const setupTestButton = (provider: string) => {
     resultDiv.classList.add("hidden");
     resultDiv.classList.remove("success", "error");
     try {
-      const csrfInput = button
-        .closest("form")
-        ?.querySelector<HTMLInputElement>('input[name="csrfToken"]');
       const answer: ConnectionAnswer = await postForJson(
         `/admin/settings/${provider}/test`,
         {
-          body: `csrfToken=${encodeURIComponent(csrfInput?.value ?? "")}`,
+          body: `csrfToken=${encodeURIComponent(csrfTokenFor(button))}`,
           credentials: "same-origin",
           headers: { "content-type": "application/x-www-form-urlencoded" },
         },

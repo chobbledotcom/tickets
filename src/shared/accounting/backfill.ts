@@ -28,7 +28,8 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { iterateUntilAsync, mapSequential, sumOf } from "#fp";
+import { mapSequential, sumOf } from "#fp";
+import { followAsync } from "#shared/fp-cells.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
@@ -189,12 +190,12 @@ const attendeeStatements = async (
  * attendee count, defaulting to the edge-budget {@link ATTENDEE_PAGE}) is
  * lowered in tests to exercise the multi-page cursor.
  */
-export const backfillTransfers = (
+export const backfillTransfers = async (
   pageSize: number = ATTENDEE_PAGE,
-): Promise<void> =>
-  iterateUntilAsync<number, void>(0, async (afterId) => {
+): Promise<void> => {
+  await followAsync(0, async (afterId) => {
     const attendeeIds = await nextPaidAttendeeIds(afterId, pageSize);
-    if (attendeeIds.length === 0) return { done: true, value: undefined };
+    if (attendeeIds.length === 0) return;
     const ledgered = await alreadyLedgered(attendeeIds);
     const groups = Map.groupBy(await paidRowsForAttendees(attendeeIds), (row) =>
       Number(row.attendee_id),
@@ -215,8 +216,6 @@ export const backfillTransfers = (
     // stamp stay together in a single transaction, and the migration spends
     // O(pages) edge subrequests rather than one per attendee.
     await executeBatch(batches.flat());
-    return {
-      done: false,
-      next: requireValue(attendeeIds.at(-1), "backfill: empty attendee page"),
-    };
+    return requireValue(attendeeIds.at(-1), "backfill: empty attendee page");
   });
+};

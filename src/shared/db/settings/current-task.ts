@@ -10,10 +10,9 @@ import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  plaintextUpdate,
   publishStoredSetting,
-  writeOrDelete,
 } from "#db/settings/raw-writes.ts";
-import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { t } from "#i18n";
@@ -76,7 +75,6 @@ export const withCurrentTask = async <T>(
     const value = await fn();
     return { ok: true, value };
   } finally {
-    await writeOrDelete(CONFIG_KEYS.CURRENT_TASK, "");
-    setSnapshotField("current_task", "");
+    await plaintextUpdate(CONFIG_KEYS.CURRENT_TASK)("");
   }
 };

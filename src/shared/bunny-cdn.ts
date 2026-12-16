@@ -27,7 +27,12 @@ import {
 } from "#shared/bunny-pull-zone.ts";
 import { delay } from "#shared/now.ts";
 import type { HostingProviderApi } from "#shared/provider-types.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  eachResult,
+  errorResult,
+  okResult,
+  type Result,
+} from "#shared/result.ts";
 
 const bunnyVoidResult = (result: BunnyApiResult): Result<void> =>
   result.ok ? okResult(undefined) : errorResult(result.error);
@@ -78,6 +83,14 @@ export const bunnyCdnApi = {
     })(hostname),
 };
 
+const setScriptSecrets = (
+  scriptId: number,
+  secrets: readonly [string, string][],
+): Promise<Result<void>> =>
+  eachResult(secrets, ([name, value]) =>
+    bunnyCdnApi.setEdgeScriptSecret(scriptId, name, value),
+  );
+
 export const bunnyHostingProvider: HostingProviderApi = {
   configEnvVar: "BUNNY_API_KEY",
   async getSecretNames(hostingId) {
@@ -90,21 +103,12 @@ export const bunnyHostingProvider: HostingProviderApi = {
     const { scriptId, pullZoneId, defaultHostname } = createResult;
     const pzResult = await bunnyCdnApi.configurePullZoneCache(pullZoneId);
     if (!pzResult.ok) return pzResult;
-    const allSecrets: [string, string][] = [
+    const secretResult = await setScriptSecrets(scriptId, [
       ...secrets,
       ["BUNNY_SCRIPT_ID", String(scriptId)],
-    ];
-    for (const [secretName, secretValue] of allSecrets) {
-      const r = await bunnyCdnApi.setEdgeScriptSecret(
-        scriptId,
-        secretName,
-        secretValue,
-      );
-      if (!r.ok)
-        return {
-          error: `Failed to set secrets: ${r.error}`,
-          ok: false as const,
-        };
+    ]);
+    if (!secretResult.ok) {
+      return errorResult(`Failed to set secrets: ${secretResult.error}`);
     }
     return okResult({ defaultHostname, hostingId: String(scriptId) });
   },
@@ -116,11 +120,7 @@ export const bunnyHostingProvider: HostingProviderApi = {
   async setSecrets(hostingId, secrets) {
     const scriptId = Number(hostingId);
     if (Number.isNaN(scriptId)) return errorResult("No hostingId");
-    for (const [name, value] of secrets) {
-      const r = await bunnyCdnApi.setEdgeScriptSecret(scriptId, name, value);
-      if (!r.ok) return r;
-    }
-    return okResult(undefined);
+    return setScriptSecrets(scriptId, secrets);
   },
 };
 

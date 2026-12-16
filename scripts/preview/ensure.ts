@@ -15,7 +15,7 @@ import type {
 } from "#scripts/preview/bunny-api.ts";
 import type { PreviewNames } from "#scripts/preview/names.ts";
 import { andThen } from "#scripts/preview/steps.ts";
-import { okResult, type Result } from "#shared/result.ts";
+import { eachResult, okResult, type Result } from "#shared/result.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 
 export type EnsureInput = {
@@ -91,19 +91,14 @@ const openScript = (
 
 /** Write each missing secret, one after another, and stop at the first
  * failure. */
-const writeSecrets = async (
+const writeSecrets = (
   api: PreviewApi,
   scriptId: ScriptId,
   missing: [string, SecretSource][],
-): Promise<Result<void>> => {
-  for (const [name, source] of missing) {
-    const value = await source();
-    if (!value.ok) return value;
-    const written = await api.setSecret(scriptId, name, value.value);
-    if (!written.ok) return written;
-  }
-  return okResult(undefined);
-};
+): Promise<Result<void>> =>
+  eachResult(missing, ([name, source]) =>
+    andThen(source(), (value) => api.setSecret(scriptId, name, value)),
+  );
 
 export const ensurePreview = async (
   api: PreviewApi,

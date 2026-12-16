@@ -5,7 +5,7 @@ src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? �
 
 # Attendee group-capacity lookups: Map values are arrays (always truthy), and
 # duration normalization clamps both a default of 0 and 1 to one day.
-src/shared/db/attendees/capacity/snapshot.ts::loadCapacitySnapshot.membership~0tc0opa  ?? → || audited:11xlqps # knownMembership is a Map or undefined; every Map, including an empty one, is truthy
+src/shared/db/attendees/capacity/snapshot.ts::loadCapacitySnapshot.membership~0tc0opa  ?? → || audited:02fyfle # knownMembership is a Map or undefined; every Map, including an empty one, is truthy
 src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:0cs062o # daysOfSpan clamps the span back to one day, so a default of 0 reads the same single day
 
 # Listing relationship day prices are stored as plain objects. Existing objects
@@ -32,11 +32,11 @@ src/shared/db/capacity.ts::buildCapacityCondition.durationDays~18guaiu  1 → 0 
 
 # Capacity checks clamp a zero-day duration to one day. Demand maps contain
 # finite totals, and a missing total has the same zero value as a stored zero.
-src/shared/db/attendees/capacity/checks.ts::buildCapacityCheckedInsert.durationDays.durationDays~18guaiu  1 → 0 audited:0fxsl04 # dateToStartEnd clamps both duration values to one day
+src/shared/db/attendees/capacity/checks.ts::buildCapacityCheckedInsert.durationDays.durationDays~18guaiu  1 → 0 audited:0mwjsza # dateToStartEnd clamps both duration values to one day
 src/shared/db/attendees/capacity/range.ts::dateToStartEnd.durationDays~18guaiu  1 → 0 audited:0129u6k # dateToRange clamps the duration, and the clamp gives one day for zero as for one
-src/shared/db/attendees/capacity/checks.ts::checkListingAvailability.durationDays~18guaiu  1 → 0 audited:0fxsl04 # buildCapacityCondition applies the same duration clamp
-src/shared/db/capacity-batch.ts::addDemandToBucket~0k2ebng  ?? → || audited:1cahp43 # a supplied duration is a finite integer; zero and the fallback both expand to one clamped day
-src/shared/db/capacity-batch.ts::addDemandToBucket~0k2ebng  1 → 0 audited:1cahp43 # expandDailyRange clamps both fallback values to one day
+src/shared/db/attendees/capacity/checks.ts::checkListingAvailability.durationDays~18guaiu  1 → 0 audited:0mwjsza # buildCapacityCondition applies the same duration clamp
+src/shared/db/capacity-batch.ts::buildBucket.perDay~1y2h8m9  ?? → || audited:0slqa16 # a supplied duration is a finite integer; zero and the fallback both expand to one clamped day
+src/shared/db/capacity-batch.ts::buildBucket.perDay~1y2h8m9  1 → 0 audited:0slqa16 # expandDailyRange clamps both fallback values to one day
 
 # Atomic line values use non-empty timestamps and numeric package ids.
 
@@ -63,9 +63,9 @@ src/shared/db/images.ts::imageUseOrder.key~0srejmf  image_id → "" audited:1xm7
 
 # Group readers return truthy records and arrays. Their batch methods also make
 # an entry for each requested key before they read rows.
-src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:06l2t18 # Map.get returns a Group object or undefined, and each Group object is truthy
-src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:06l2t18 # blocked contains non-empty translated error strings, so both operators return the first error or null
-src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1ngldaa  ?? → || audited:1xzvzdj # both guards return a non-empty translated error string or null, so either operator returns the first error or null
+src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:1462dyi # Map.get returns a Group object or undefined, and each Group object is truthy
+src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:1462dyi # blocked contains non-empty translated error strings, so both operators return the first error or null
+src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1ngldaa  ?? → || audited:1211t0x # both guards return a non-empty translated error string or null, so either operator returns the first error or null
 
 # Accounting batch reads return arrays. An empty listing filter skips its SQL
 # clause because matchesNothing answers the read before the query runs.
@@ -74,7 +74,7 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 # the shared create resolver. The seed inserts a public default and the status
 # save and delete refuse to remove the last one, so no write path can make the
 # state the message names.
-src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:0b6zj6c   # the seed inserts a public default and the status save and delete refuse to remove the last one, so no write path can make the state the message names
+src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:1wpd1t9   # the seed inserts a public default and the status save and delete refuse to remove the last one, so no write path can make the state the message names
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
 src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:04hqesq # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
@@ -106,12 +106,9 @@ src/shared/db/refund-all-candidates.ts::refundCandidateCtes~195soyi  payment.→
 src/shared/db/refund-all-candidates.ts::refundCandidateCtes~0uj3b4g  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
 src/shared/db/refund-all-candidates.ts::refundCandidateCtes~1unwmuv  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
 
-src/shared/db/payment-admit-move.ts::moveSnapshot.refusalFor~0ghm19h  ?? → || audited:18q8npu # the subscription refusal is a declared sentence or null, never the empty string
-src/shared/db/payment-admit-move.ts::moveSnapshot.refusalFor~1pgo14j  ?? → || audited:18q8npu # every refusal is a declared sentence, never the empty string, so only null reaches the second reader
-
 # backup dump (shared/db/backup-snapshot.ts) — exportTable internals whose
 # intermediate values are type-guaranteed before any read.
-src/shared/db/backup-snapshot.ts::exportTable.rows~0fge9cr  ?? → || audited:1x47qdo # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
+src/shared/db/backup-snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:19espvv # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
 
 # settings/payment-provider.ts — `changePaymentProvider` binds `chosen` for all
 # four kinds, but only three of them can read it. The guard above it throws
@@ -122,7 +119,7 @@ src/shared/db/backup-snapshot.ts::exportTable.rows~0fge9cr  ?? → || audited:1x
 # `last_active_payment_provider` CASE takes the `= 'disable'` branch, and both
 # WHERE terms are already true before the `CASE ?` that spells the credential
 # key is reached.
-src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosen~08zft5u   → "mutated" audited:1r4pjbn # only kind "disable" takes this fallback, and the disable statement never evaluates a placeholder bound to chosen
+src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosen~08zft5u   → "mutated" audited:1veh69y # only kind "disable" takes this fallback, and the disable statement never evaluates a placeholder bound to chosen
 
 # settings/payment-provider.ts — the same shape one line down. The chosen
 # provider's credential key fills slot ?4, which the statement reads in exactly
@@ -130,7 +127,7 @@ src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosen~08zft5u
 # disable call omits the provider and so takes this empty fallback, and for
 # that kind the guard's left side is already true, so the row set is the same
 # whatever the key holds.
-src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosenCredentialKey~1i9l51c  → "mutated" audited:1r4pjbn # only kind "disable" takes this fallback, and for that kind RECOVERY_ALLOWED is satisfied before the key is read
+src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosenCredentialKey~1i9l51c  → "mutated" audited:1veh69y # only kind "disable" takes this fallback, and for that kind RECOVERY_ALLOWED is satisfied before the key is read
 
 # listing-parents.ts — `edgeIncompatibilityAfterChange` reads its two link maps
 # with a `?? []` fallback. The maps come from `listingsForLinks`, whose values
@@ -151,7 +148,7 @@ src/shared/db/settings/payment-provider.ts::changePaymentProvider.chosenCredenti
 # attendees/capacity — the refusal diagnosis. The fits SELECT holds only
 # expressions, so it always returns exactly one row; and every probe prefix
 # length is a positive whole number.
-src/shared/db/attendees/capacity/refusal-diagnosis.ts::batchProbePrefixes~05jxu72  0→1 audited:0x6tant # when the carried bound is 1, skipping its probe only widens the next bracket back to (0, 1 + step], which re-metres from below — same names, one different batch mix
+src/shared/db/attendees/capacity/refusal-diagnosis.ts::batchProbePrefixes~05jxu72  0→1 audited:1vmcnum # when the carried bound is 1, skipping its probe only widens the next bracket back to (0, 1 + step], which re-metres from below — same names, one different batch mix
 
 # attendees/create.ts — the refusal's booking-to-line mapping. A booking's
 # date is a validated YYYY-MM-DD string, null, or undefined — never "" — and
@@ -186,14 +183,14 @@ src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:07
 # settingsVersionIncrement inserts '1' or updates to CAST(value AS INTEGER)+1,
 # so the empty string — the only value where ?? and || differ — never reaches
 # this operand.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~07k086m  ?? → || audited:04lntjy # the version row holds whole-number text or is absent, so undefined is the only empty value here
+src/shared/db/settings/cache.ts::getCurrentSettingsVersion~07k086m  ?? → || audited:0uf8pf3 # the version row holds whole-number text or is absent, so undefined is the only empty value here
 
 # parseInt treats radix 0 exactly like radix 10, by the ECMAScript spec, so
 # no input distinguishes the two literals.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~18tvevh  10 → 0 audited:04lntjy # spec: radix 0 and 10 parse identically
+src/shared/db/settings/cache.ts::getCurrentSettingsVersion~18tvevh  10 → 0 audited:0uf8pf3 # spec: radix 0 and 10 parse identically
 
 # Contact token split (contact-tokens.ts) — the legacy (markerless) branch.
-src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:1m1t1eu # separatorAt === -1 distinguishes a legacy line with no tab; the mutant only relabels such lines to carry `raw.slice(0, -1)` as their marker while keeping the encrypted value identical (slice(0)). Every marker consumer (removeBookingToken, ensureBookingToken) compares that label against an HMAC blind marker computed from the token, which a ciphertext-derived prefix string can never equal through a production write — legacy rows store an AEAD ciphertext and marked rows name their marker behind a tab, and no writer emits the hybrid a distinguishing input would need
+src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:0h09omp # separatorAt === -1 distinguishes a legacy line with no tab; the mutant only relabels such lines to carry `raw.slice(0, -1)` as their marker while keeping the encrypted value identical (slice(0)). Every marker consumer (removeBookingToken, ensureBookingToken) compares that label against an HMAC blind marker computed from the token, which a ciphertext-derived prefix string can never equal through a production write — legacy rows store an AEAD ciphertext and marked rows name their marker behind a tab, and no writer emits the hybrid a distinguishing input would need
 
 # Daily switch (daily-switch.ts): the move builds one DesiredListingLine per
 # undated row and hands it to updateStatementFor, which targets the row by its
@@ -206,12 +203,12 @@ src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true�
 # complete predicate, so the clause selects the same rows without the opener.
 src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId~1jgxbsh  ?? → || audited:13edx5i # excludeAttendeeId is an attendee row id or undefined. A row id starts at 1, so the only falsy value is the absent one.
 src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
-src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:0pscagj # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
-src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:0pscagj # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
+src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
+src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:07b2z60 # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
-src/shared/db/select/expression.ts::and~0es27cz  1 → 0 audited:0gwh34l # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
-src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0tcwvy7 # the first grouped attribute is an object or undefined, and an object is never falsy
-src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:0b6zj6c # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws
+src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0ldiljv # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
+src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0yjmfj7 # the first grouped attribute is an object or undefined, and an object is never falsy
+src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1wpd1t9 # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
 src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.
 src/shared/db/listing-edge-write.ts::guardEdgeWriteTx.state~0n1ua00  Edge state query returned no row → "" audited:0tpjclx # the outer SELECT has no FROM or WHERE clause. Its EXISTS and COUNT subqueries give values even for empty sets, so success always returns one row. A query error throws before requireValue reads the result.

@@ -36,7 +36,7 @@ describeWithEnv("db > sms_messages", { db: true }, () => {
   it("records.sms_messages.delete removes the row", async () => {
     await record({ providerId: "gone" });
     const row = await getSmsMessageByProviderId("gone");
-    await records.sms_messages.delete(row!.id);
+    await records.sms_messages.remove(row!.id);
     expect(await getSmsMessageByProviderId("gone")).toBeNull();
   });
 

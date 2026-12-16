@@ -1,6 +1,12 @@
 import { settingsRead } from "#db/settings/read.ts";
-import { collectItems, recordCell } from "#shared/fp-cells.ts";
+import { mapNotNullish } from "#fp";
 import { ErrorCode } from "#shared/logger.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";
 import {
   type ProviderDelivery,
@@ -8,24 +14,18 @@ import {
   providerWebhookVerifier,
 } from "#shared/webhook-verification.ts";
 
-type HeaderPartResult =
-  | { ok: true; key: string; value: string | null }
-  | { ok: false; reason: string };
+type HeaderPart = { key: string; value: string | null };
 
-const readHeaderPart = (part: string): HeaderPartResult => {
+const readHeaderPart = (part: string): Result<HeaderPart> => {
   const separator = part.indexOf("=");
   const key = separator === -1 ? part : part.slice(0, separator);
   if (separator !== part.lastIndexOf("=")) {
-    return {
-      ok: false,
-      reason: key === "t" ? "invalid timestamp" : "invalid signature",
-    };
+    return errorResult(key === "t" ? "invalid timestamp" : "invalid signature");
   }
-  return {
+  return okResult({
     key,
-    ok: true,
     value: separator === -1 ? null : part.slice(separator + 1),
-  };
+  });
 };
 
 /** Read the `t` and `v1` entries of a Stripe-Signature header. The last `t`
@@ -33,27 +33,14 @@ const readHeaderPart = (part: string): HeaderPartResult => {
 const stripeSignatureParts = ({
   signature,
 }: ProviderDelivery): SignatureParts => {
-  const state = recordCell<{
-    failure: { ok: false; reason: string } | null;
-    timestamp: string | null;
-  }>({ failure: null, timestamp: null });
-  const signatures = collectItems<string>((emit) => {
-    for (const part of signature.split(",")) {
-      const parsed = readHeaderPart(part);
-      if (!parsed.ok) {
-        state.patch({ failure: parsed });
-        return;
-      }
-      const { key, value } = parsed;
-      if (key === "t") {
-        state.patch({ timestamp: value });
-      } else if (key === "v1" && value) {
-        emit(value);
-      }
-    }
-  });
-  const { failure, timestamp } = state.get();
-  return failure ?? { ok: true, signatures, timestamp };
+  const parsed = parseEach(readHeaderPart)(signature.split(","));
+  if (!parsed.ok) return { ok: false, reason: parsed.error };
+  const timestamp =
+    parsed.value.findLast(({ key }) => key === "t")?.value ?? null;
+  const signatures = mapNotNullish(({ key, value }: HeaderPart) =>
+    key === "v1" && value ? value : null,
+  )(parsed.value);
+  return { ok: true, signatures, timestamp };
 };
 
 /** Stripe signs `<seconds>.<body>` and sends hex digests in the header. */

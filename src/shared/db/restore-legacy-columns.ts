@@ -12,6 +12,7 @@
  * unknown column is corruption, so nothing is re-added and the INSERT throws.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { mapNotNullish, uniqueBy } from "#fp";
@@ -111,9 +112,11 @@ export const dumpMigrationState = (
 ): DumpMigrationState => {
   const recorded = recordedMigrationIds(statements);
   const known = new Set(knownIds);
-  const newestKnownDate = knownIds.reduce(
-    (newest, id) => (migrationDate(id) > newest ? migrationDate(id) : newest),
-    "",
+  const newestKnownDate = migrationDate(
+    requireValue(
+      maxBy(["", ...knownIds], migrationDate),
+      "Migration date list unexpectedly empty",
+    ),
   );
   const hasPending = knownIds.some((id) => !recorded.has(id));
   const isFromNewerBuild = (id: string): boolean => {

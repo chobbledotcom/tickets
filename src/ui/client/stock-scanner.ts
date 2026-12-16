@@ -8,7 +8,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { parseJsonOrNull } from "#shared/read-json.ts";
+import { recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_SCAN_MODES,
@@ -17,12 +17,16 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import {
   clickDelegate,
+  metaCsrfToken,
   requiredAttribute,
   requiredById,
   requiredChild,
+  setValue,
 } from "#src/ui/client/dom.ts";
+import { createRequestGate } from "#src/ui/client/lifecycle.ts";
 import {
   bindCameraStart,
   startQrCamera,
@@ -83,7 +87,7 @@ const wireDelegatedActions = (
 
   clickDelegate<HTMLButtonElement>("[data-scanner-retry]", () => {
     void requireValue(
-      ctx.state.pendingRetry,
+      ctx.state.get().pendingRetry,
       "retry button clicked without pending retry",
     )();
   })();
@@ -98,7 +102,7 @@ const wireDelegatedActions = (
 
   clickDelegate<HTMLButtonElement>("[data-audit-move]", (btn) => {
     const loc = requireValue(
-      ctx.state.auditLocation,
+      ctx.state.get().auditLocation,
       "audit move button clicked without active audit location",
     );
     const base = readButtonCommand(btn, "data-audit-move");
@@ -113,10 +117,10 @@ const wireDelegatedActions = (
       },
       (moved) => {
         const updated = toAuditItem(moved.item, loc);
-        // single-assignment-ignore: reconcile audit expected list after explicit move
-        ctx.state.auditExpected = upsertById(ctx.state.auditExpected, updated);
-        // single-assignment-ignore: reconcile audit scanned list after explicit move
-        ctx.state.auditScanned = upsertById(ctx.state.auditScanned, updated);
+        ctx.state.patch((current) => ({
+          auditExpected: upsertById(current.auditExpected, updated),
+          auditScanned: upsertById(current.auditScanned, updated),
+        }));
         ctx.renderAudit();
       },
     );
@@ -125,10 +129,11 @@ const wireDelegatedActions = (
   clickDelegate<HTMLButtonElement>("[data-audit-missing]", (btn) => {
     const base = readButtonCommand(btn, "data-audit-missing");
     void runTransition(ctx, { ...base, event: "report_missing" }, () => {
-      // single-assignment-ignore: remove missing item from expected audit list
-      ctx.state.auditExpected = ctx.state.auditExpected.filter(
-        (item) => item.id !== base.itemId,
-      );
+      ctx.state.patch((current) => ({
+        auditExpected: current.auditExpected.filter(
+          (item) => item.id !== base.itemId,
+        ),
+      }));
       ctx.renderAudit();
     });
   })();
@@ -195,12 +200,9 @@ export const initStockScanner = (): void => {
   } = readScannerDom();
 
   const wording = stockScannerWording(
-    v.parse(
-      StockScannerWordsSchema,
-      parseJsonOrNull(requiredAttribute(root, "data-words")),
-    ),
+    parseJson(StockScannerWordsSchema, requiredAttribute(root, "data-words")),
   );
-  const state: ScannerState = {
+  const state = recordCell<ScannerState>({
     auditExpected: [],
     auditLocation: null,
     auditScanned: [],
@@ -208,8 +210,8 @@ export const initStockScanner = (): void => {
     mode: "inspect",
     pendingRetry: null,
     putawayTarget: null,
-    requestSeq: 0,
-  };
+  });
+  const requestGate = createRequestGate();
 
   const say = (text: string, type: StatusType): void => {
     paintStatus(statusEl, "manual-checkin-status", text, type);
@@ -225,26 +227,17 @@ export const initStockScanner = (): void => {
       ambiguousEl.replaceChildren();
     },
     clearRetry: () => {
-      // single-assignment-ignore: clear pending retry action
-      state.pendingRetry = null;
+      state.patch({ pendingRetry: null });
       retryBar.classList.add("hidden");
       retryBar.replaceChildren();
     },
-    csrfToken: requiredChild<HTMLMetaElement>(
-      document,
-      'meta[name="csrf-token"]',
-    ).content,
+    csrfToken: metaCsrfToken(),
     eventSelect,
     includeAccessoriesEl,
-    isCurrent: (seq) => seq === state.requestSeq,
-    nextSeq: () => {
-      // single-assignment-ignore: monotonic async race-guard counter
-      state.requestSeq += 1;
-      return state.requestSeq;
-    },
+    isCurrent: requestGate.isCurrent,
+    nextSeq: requestGate.next,
     offerRetry: (retry) => {
-      // single-assignment-ignore: store retry action with stable idempotency key
-      state.pendingRetry = retry;
+      state.patch({ pendingRetry: retry });
       retryBar.replaceChildren(
         actionButton(
           wording.word("retryAction"),
@@ -265,12 +258,11 @@ export const initStockScanner = (): void => {
   };
 
   const setMode = (nextMode: StockScanMode): void => {
-    // single-assignment-ignore: active UI mode switch
-    state.mode = nextMode;
+    state.patch({ mode: nextMode });
     ctx.nextSeq();
     ctx.clearRetry();
     ctx.clearAmbiguous();
-    state.cameraLoop?.resetLastCode();
+    state.get().cameraLoop?.resetLastCode();
     syncModeTabs(root, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
     statusBar.classList.toggle("hidden", nextMode !== "status");
@@ -282,38 +274,34 @@ export const initStockScanner = (): void => {
   wireDelegatedActions(ctx, setMode);
 
   putawayClearBtn.addEventListener("click", () => {
-    // single-assignment-ignore: clear locked putaway location
-    state.putawayTarget = null;
+    state.patch({ putawayTarget: null });
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
-    state.cameraLoop?.resetLastCode();
+    state.get().cameraLoop?.resetLastCode();
   });
 
   auditClearBtn.addEventListener("click", () => {
-    // single-assignment-ignore: clear audit session state
-    state.auditLocation = null;
-    // single-assignment-ignore: clear audit session state
-    state.auditExpected = [];
-    // single-assignment-ignore: clear audit session state
-    state.auditScanned = [];
+    state.patch({
+      auditExpected: [],
+      auditLocation: null,
+      auditScanned: [],
+    });
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();
-    state.cameraLoop?.resetLastCode();
+    state.get().cameraLoop?.resetLastCode();
   });
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const raw = input.value;
-    // single-assignment-ignore: clear scan input for rapid USB scanning
-    input.value = "";
+    setValue(input, "");
     void scanRawInput(ctx, raw);
   });
 
   const stopCamera = (): void => {
-    state.cameraLoop?.stop();
-    // single-assignment-ignore: clear camera loop handle
-    state.cameraLoop = null;
+    state.get().cameraLoop?.stop();
+    state.patch({ cameraLoop: null });
     stopCameraStream(video);
     video.classList.add("hidden");
     stopBtn.classList.add("hidden");
@@ -330,10 +318,11 @@ export const initStockScanner = (): void => {
     onPageHide: stopCamera,
     onStarted: () => {
       stopBtn.classList.remove("hidden");
-      // single-assignment-ignore: store active camera loop handle
-      state.cameraLoop = startQrCamera(video, {
-        onCode: (code) => scanRawInput(ctx, code),
-        onError: () => say(wording.word("pageError"), "error"),
+      state.patch({
+        cameraLoop: startQrCamera(video, {
+          onCode: (code) => scanRawInput(ctx, code),
+          onError: () => say(wording.word("pageError"), "error"),
+        }),
       });
     },
     say,

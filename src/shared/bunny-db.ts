@@ -21,6 +21,7 @@ import {
 import { bunnyDryRunFetch } from "#shared/bunny-api.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { jsonHeaders } from "#shared/fetch.ts";
+import { collectItemsAsync } from "#shared/fp-cells.ts";
 import {
   type CreateDatabaseFn,
   type DatabaseProviderApi,
@@ -115,11 +116,12 @@ const generateToken = async (dbId: string): Promise<Result<string>> => {
 };
 
 /** Every database on the account, walked page by page. */
-const listDatabases = (): Promise<Result<ListedDatabase[]>> => {
-  const found: ListedDatabase[] = [];
-  return iterateUntilAsync<number, Result<ListedDatabase[]>>(
-    FIRST_PAGE,
-    async (page) => {
+const listDatabases = async (): Promise<Result<ListedDatabase[]>> => {
+  const { items, result } = await collectItemsAsync<
+    ListedDatabase,
+    Result<void>
+  >((emit) =>
+    iterateUntilAsync<number, Result<void>>(FIRST_PAGE, async (page) => {
       const listed = await dbClient.request(
         `/v2/databases?page=${page}&per_page=${LIST_PAGE_SIZE}`,
         { method: "GET" },
@@ -127,18 +129,15 @@ const listDatabases = (): Promise<Result<ListedDatabase[]>> => {
         "List databases",
       );
       if (!listed.ok) return { done: true, value: listed };
-      // single-assignment-ignore: accumulates paginated Bunny databases in O(n)
-      found.push(
-        ...listed.value.databases.map((database) => ({
-          host: addressHost(database.url),
-          id: database.id,
-        })),
-      );
+      for (const database of listed.value.databases) {
+        emit({ host: addressHost(database.url), id: database.id });
+      }
       return listed.value.page_info.has_more_items
         ? { done: false, next: page + 1 }
-        : { done: true, value: okResult(found) };
-    },
+        : { done: true, value: okResult(undefined) };
+    }),
   );
+  return result.ok ? okResult(items) : result;
 };
 
 /**

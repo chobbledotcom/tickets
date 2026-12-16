@@ -10,23 +10,20 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
-import { recordCell } from "#shared/fp-cells.ts";
 import { setDomProps } from "#src/ui/client/dom.ts";
+import {
+  createCoalescedRunner,
+  createTimerSlot,
+} from "#src/ui/client/lifecycle.ts";
+import { formSearchParams } from "./form-params.ts";
 
 const PII_FIELDS = ["name", "email", "phone", "address", "specialInstructions"];
 
 const RECALC_DELAY_MS = 250;
 
 /** Build the request body from the form, dropping PII and file entries. */
-const pricingBody = (form: HTMLFormElement): URLSearchParams => {
-  const params = new URLSearchParams();
-  for (const [key, value] of new FormData(form).entries()) {
-    if (typeof value === "string" && !PII_FIELDS.includes(key)) {
-      params.append(key, value);
-    }
-  }
-  return params;
-};
+const pricingBody = (form: HTMLFormElement): URLSearchParams =>
+  formSearchParams(form, (key) => !PII_FIELDS.includes(key));
 
 export const initRunningTotal = (): void => {
   const button = document.querySelector<HTMLButtonElement>(
@@ -47,40 +44,24 @@ export const initRunningTotal = (): void => {
   setDomProps(button, { type: "button" });
   button.classList.add("hidden");
 
-  const state = recordCell<{
-    inFlight: boolean;
-    queued: boolean;
-    timer: ReturnType<typeof setTimeout> | undefined;
-  }>({ inFlight: false, queued: false, timer: undefined });
-
-  const render = async (): Promise<void> => {
-    if (state.get().inFlight) {
-      state.patch({ queued: true });
-      return;
-    }
-    state.patch({ inFlight: true });
+  const timer = createTimerSlot();
+  const render = createCoalescedRunner(async () => {
     try {
-      do {
-        state.patch({ queued: false });
-        try {
-          const response = await fetch(action, {
-            body: pricingBody(form),
-            method: "POST",
-          });
-          output.innerHTML = await response.text();
-        } catch {
-          // A network hiccup leaves the previous total in place rather than
-          // flashing an error mid-typing.
-        }
-      } while (state.get().queued);
-    } finally {
-      state.patch({ inFlight: false });
+      const response = await fetch(action, {
+        body: pricingBody(form),
+        method: "POST",
+      });
+      output.innerHTML = await response.text();
+    } catch {
+      // A network hiccup leaves the previous total in place rather than
+      // flashing an error mid-typing.
     }
-  };
+  });
 
   const schedule = (): void => {
-    clearTimeout(state.get().timer);
-    state.patch({ timer: setTimeout(render, RECALC_DELAY_MS) });
+    timer.schedule(() => {
+      void render();
+    }, RECALC_DELAY_MS);
   };
 
   form.addEventListener("input", schedule);

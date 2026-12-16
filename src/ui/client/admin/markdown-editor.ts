@@ -15,7 +15,11 @@
 
 import { EditorView } from "prosemirror-view";
 import { stateCell } from "#shared/fp-cells.ts";
-import { createButton, setValue } from "#src/ui/client/dom.ts";
+import {
+  createButton,
+  createElement,
+  setValueAndNotify,
+} from "#src/ui/client/dom.ts";
 import { createImageToolbarItem } from "./markdown-editor-images.ts";
 import {
   createEditorState,
@@ -44,8 +48,7 @@ interface MarkdownEditorHandle {
 export const enhanceMarkdownTextarea = (
   textarea: HTMLTextAreaElement,
 ): MarkdownEditorHandle => {
-  const mount = document.createElement("div");
-  mount.className = "md-editor";
+  const mount = createElement("div", { className: "md-editor" });
   textarea.after(mount);
 
   // The field's markdown maxlength (−1 when unset). Rich-mode typing edits the
@@ -82,8 +85,7 @@ export const enhanceMarkdownTextarea = (
       // Keep the textarea current on every doc change (not just on submit) so
       // everything reading it — char counter, preview, unload warnings — sees
       // live content. The input event is what the char counter listens for.
-      setValue(textarea, nextMarkdown);
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      setValueAndNotify(textarea, nextMarkdown);
     },
     plugins: [imageItem.plugin],
     state: createEditorState(textarea.value),

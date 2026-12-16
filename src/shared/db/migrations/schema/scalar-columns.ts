@@ -20,6 +20,7 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
+import { objectMetadata } from "#shared/object-tag.ts";
 import type { ColumnKind, Filling } from "./types.ts";
 
 /** What a read must know about a column type beyond its SQL text. */
@@ -28,20 +29,16 @@ type ColumnFacts = {
   readonly canBeNull: boolean;
 };
 
-const factsOfType = new WeakMap<SqlStatement, ColumnFacts>();
+const factsOfType = objectMetadata<SqlStatement, ColumnFacts>();
 
 const withFacts = <Kind extends SqlStatement>(
   type: SqlStatement,
   facts: ColumnFacts,
-): Kind => {
-  // single-assignment-ignore: attaches column facts to statement in WeakMap
-  factsOfType.set(type, facts);
-  return type as Kind;
-};
+): Kind => factsOfType.attach(type, facts) as Kind;
 
 /** The facts of a column type. Every type that this module makes has them. */
 export const columnFacts = (type: SqlStatement): ColumnFacts => {
-  const facts = factsOfType.get(type);
+  const facts = factsOfType.read(type);
   if (facts === undefined) {
     throw new Error(`Not a column type from scalar-columns.ts: ${type.sql}`);
   }

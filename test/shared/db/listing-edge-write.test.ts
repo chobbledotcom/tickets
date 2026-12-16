@@ -59,7 +59,7 @@ describeWithEnv(
       const child = await createTestListing({ name: "Child" });
       const parent = await createTestListing({ name: "Vanishing parent" });
       const parentId = parent.id;
-      await records.listings.delete(parentId);
+      await records.listings.remove(parentId);
 
       await expect(
         guard({
@@ -147,7 +147,7 @@ describeWithEnv(
       const parent = await createTestListing({ name: "Base" });
       const child = await createTestListing({ name: "Vanishing child" });
       const childId = child.id;
-      await records.listings.delete(childId);
+      await records.listings.remove(childId);
       await expect(
         guard({
           childIds: [childId],

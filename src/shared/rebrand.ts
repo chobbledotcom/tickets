@@ -17,9 +17,10 @@ import {
 } from "@formatjs/icu-messageformat-parser";
 import { iterateUntil, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
 import { includesAny } from "#fp-strings";
-import { stateCell, unfold } from "#shared/fp-cells.ts";
+import { mapAccum, unfoldWithState } from "#shared/fp-cells.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { quoteStateAfter } from "#shared/top-level-commas.ts";
 
 /**
  * A message with neither `{` (ICU placeholder) nor `'` (ICU quote escaping)
@@ -58,7 +59,7 @@ type ScanState = {
   /** The unfinished tag is a `<code …>` opener, so closing it starts a code span. */
   tagIsCode: boolean;
   /** Inside a quoted attribute value, where a `>` is text, not the tag's end. */
-  quote: '"' | "'" | null;
+  quote: string | null;
 };
 
 const freshScan = (): ScanState => ({
@@ -68,35 +69,29 @@ const freshScan = (): ScanState => ({
   tagIsCode: false,
 });
 
+const TAG_QUOTES = `"'`;
+
 /**
  * The index of the `>` that really ends the tag, skipping any `>` inside a
  * quoted attribute value — or -1 when the tag runs past this node. The quote
  * state lives on the scan so a value an ICU argument split stays quoted into
  * the next node.
  */
-const nextTagQuote = (
-  quote: ScanState["quote"],
-  char: string,
-): ScanState["quote"] => {
-  if (quote) return char === quote ? null : quote;
-  return char === '"' || char === "'" ? char : null;
-};
-
 const scanTagEnd = (
   copy: string,
   from: number,
-  initialQuote: ScanState["quote"],
-): { end: number; quote: ScanState["quote"] } =>
+  initialQuote: string | null,
+): { end: number; quote: string | null } =>
   iterateUntil<
-    { i: number; quote: ScanState["quote"] },
-    { end: number; quote: ScanState["quote"] }
+    { i: number; quote: string | null },
+    { end: number; quote: string | null }
   >({ i: from, quote: initialQuote }, ({ i, quote }) => {
     if (i >= copy.length) return { done: true, value: { end: -1, quote } };
     const char = copy.charAt(i);
     if (!quote && char === ">") return { done: true, value: { end: i, quote } };
     return {
       done: false,
-      next: { i: i + 1, quote: nextTagQuote(quote, char) },
+      next: { i: i + 1, quote: quoteStateAfter(quote, char, TAG_QUOTES) },
     };
   });
 
@@ -184,25 +179,21 @@ const rebrandLiteral = (
   rebrandProse: ProseRewriter,
   initialState: ScanState,
 ): { state: ScanState; text: string } => {
-  const finalState = stateCell(initialState);
   // Every step emits at least one character, so a scan terminates cleanly.
   // A -1 means the span runs into a later node.
-  const parts = unfold<{ i: number; state: ScanState }, string>(
-    { i: 0, state: initialState },
-    ({ i, state }) => {
-      if (i === -1 || i >= copy.length) {
-        finalState.write(state);
-        return null;
-      }
-      const step = state.inCode
-        ? stepCode(copy, i, state)
-        : state.inTag
-          ? stepTag(copy, i, state)
-          : stepProse(copy, i, state, rebrandProse);
-      return { next: { i: step.next, state: step.state }, value: step.text };
-    },
-  );
-  return { state: finalState.get(), text: parts.join("") };
+  const { items: parts, state: final } = unfoldWithState<
+    { i: number; state: ScanState },
+    string
+  >(({ i, state }) => {
+    if (i === -1 || i >= copy.length) return null;
+    const step = state.inCode
+      ? stepCode(copy, i, state)
+      : state.inTag
+        ? stepTag(copy, i, state)
+        : stepProse(copy, i, state, rebrandProse);
+    return { next: { i: step.next, state: step.state }, value: step.text };
+  })({ i: 0, state: initialState });
+  return { state: final.state, text: parts.join("") };
 };
 
 /**
@@ -233,16 +224,16 @@ const advanceIcuNode = (
   node: MessageFormatElement,
   rebrandCopy: CopyRewriter,
   current: ScanState,
-): { node: MessageFormatElement; state: ScanState } => {
+): readonly [ScanState, MessageFormatElement] => {
   if (isLiteralElement(node)) {
     const next = rebrandCopy(node.value, current);
-    return { node: { ...node, value: next.text }, state: next.state };
+    return [next.state, { ...node, value: next.text }];
   }
   if (isPluralElement(node) || isSelectElement(node)) {
     const next = rebrandBranches(node.options, rebrandCopy, current);
-    return { node: { ...node, options: next.options }, state: next.state };
+    return [next.state, { ...node, options: next.options }];
   }
-  return { node, state: current };
+  return [current, node];
 };
 
 /**
@@ -255,13 +246,15 @@ const rebrandIcuNodes = (
   rebrandCopy: CopyRewriter,
   initialState: ScanState,
 ): { nodes: MessageFormatElement[]; state: ScanState } => {
-  const state = stateCell(initialState);
-  const rewritten = nodes.map((node): MessageFormatElement => {
-    const next = advanceIcuNode(node, rebrandCopy, state.get());
-    state.write(next.state);
-    return next.node;
-  });
-  return { nodes: rewritten, state: state.get() };
+  const { items: rewritten, state } = mapAccum<
+    ScanState,
+    MessageFormatElement,
+    MessageFormatElement
+  >((current, node) => advanceIcuNode(node, rebrandCopy, current))(
+    nodes,
+    initialState,
+  );
+  return { nodes: rewritten, state };
 };
 
 /**

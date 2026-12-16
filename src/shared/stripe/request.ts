@@ -10,9 +10,9 @@ import {
 } from "#payment/transport-error.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { parseJsonOrNull, parseJsonWith } from "#shared/read-json.ts";
-import { parseJson } from "#shared/validation/parse.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 import { encodeStripeForm, type StripeFormValue } from "./form.ts";
-import { StripeErrorBodySchema, type StripeErrorFields } from "./schemas.ts";
+import { StripeErrorBodySchema } from "./schemas.ts";
 
 export const STRIPE_API_VERSION = "2026-04-22.dahlia";
 export const STRIPE_MAX_NETWORK_RETRIES = 2;
@@ -82,17 +82,17 @@ const shouldRetry = (answer: FetchResult): boolean => {
  *
  * https://docs.stripe.com/rate-limits#object-lock-timeouts
  */
-const isLockTimeout = ({ status, text }: FetchResult): boolean => {
-  if (status !== 429) return false;
+const LockTimeoutSchema = v.object({
+  error: v.union([
+    v.object({ code: v.literal("lock_timeout") }),
+    v.object({ type: v.literal("lock_timeout") }),
+  ]),
+});
+
+const isLockTimeout = ({ status, text }: FetchResult): boolean =>
   // A 429 we cannot read is a rate limit, and Stripe marks the rate limits
   // it wants another attempt for with `stripe-should-retry`.
-  const body = parseJsonOrNull(text) as {
-    error?: { code?: unknown; type?: unknown };
-  } | null;
-  return (
-    body?.error?.code === "lock_timeout" || body?.error?.type === "lock_timeout"
-  );
-};
+  status === 429 && v.is(LockTimeoutSchema, parseJsonOrNull(text));
 
 /** Stripe's own rules for asking again, spent by the shared boundary. */
 const stripeRetries = (limit: number): ProviderRetries => ({
@@ -126,22 +126,26 @@ const unusableAnswer = (
       : "Invalid response received from the Stripe API",
   );
 
-const parseErrorBody = (answer: FetchResult): StripeErrorFields => {
-  try {
-    return parseJson(StripeErrorBodySchema, answer.text);
-  } catch (error) {
-    throw unusableAnswer(
-      answer.status,
-      error instanceof SyntaxError ? "json" : "shape",
-    );
-  }
+const parseStripeJson = <TSchema extends v.GenericSchema>(
+  text: string,
+  schema: TSchema,
+  statusCode: number | undefined,
+): v.InferOutput<TSchema> => {
+  const body = parseJsonWith(() => {
+    throw unusableAnswer(statusCode, "json");
+  })(text);
+  return parseOrThrow(schema, body, () => unusableAnswer(statusCode, "shape"));
 };
 
 /** Refuse one answer Stripe did not accept, in the words Stripe used. An
  *  error body we cannot read is unusable instead, because there is no refusal
  *  to quote. */
 const refuseAnswer = (answer: FetchResult): never => {
-  const parsed = parseErrorBody(answer);
+  const parsed = parseStripeJson(
+    answer.text,
+    StripeErrorBodySchema,
+    answer.status,
+  );
   throw transportError.answered(
     providerDetail.stripe({
       code: parsed.error.code,
@@ -155,14 +159,7 @@ const refuseAnswer = (answer: FetchResult): never => {
 
 const readAnswer = <T>(answer: FetchResult, schema: ResponseSchema<T>): T => {
   if (!answer.ok) refuseAnswer(answer);
-  const body = parseJsonWith(() => {
-    throw unusableAnswer(undefined, "json");
-  })(answer.text);
-  try {
-    return v.parse(schema, body);
-  } catch {
-    throw unusableAnswer(undefined, "shape");
-  }
+  return parseStripeJson(answer.text, schema, undefined);
 };
 
 /** Where one call goes. A GET carries its form on the query string. */

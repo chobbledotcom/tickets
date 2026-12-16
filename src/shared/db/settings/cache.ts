@@ -128,12 +128,33 @@ export const bumpSettingsVersion = async (): Promise<void> => {
 };
 
 /**
- * Mutate the in-memory raw cache in place. The version stamp, not this write,
- * decides reuse on the next load, so applying the new value is safe. This
- * keeps the rest of the request's reads consistent without forcing a reload.
+ * Replace the in-memory raw cache with `entries` merged in and `loadedKeys`
+ * marked loaded. A null value drops that key from `values`. The version stamp
+ * decides reuse on the next load. Updating the cache keeps later reads in this
+ * request consistent without a reload.
  */
-export const syncCache = (mutate: (state: CacheState) => void): void =>
-  mutate(getCacheState());
+export const mergeCacheEntries = (
+  entries: readonly (readonly [string, string | null])[],
+  loadedKeys: readonly string[] = entries.map(([key]) => key),
+): CacheState => {
+  const current = getCacheState();
+  const deleted = new Set(
+    entries.filter(([, value]) => value === null).map(([key]) => key),
+  );
+  const added = entries.filter(
+    (entry): entry is readonly [string, string] => entry[1] !== null,
+  );
+  const next: CacheState = {
+    loaded: new Set([...current.loaded, ...loadedKeys]),
+    values: new Map([
+      ...[...current.values].filter(([key]) => !deleted.has(key)),
+      ...added,
+    ]),
+    version: current.version,
+  };
+  setCacheState(next);
+  return next;
+};
 
 /** Reset the raw cache to a fresh, empty state stamped at `version`. */
 export const resetCache = (version: number): CacheState => {

@@ -67,7 +67,7 @@ export const audienceById = (id: AudienceId): Audience =>
 
 // Per-kind valibot schemas — each target kind's single source of truth for its
 // shape. The individual `*Target` types are inferred from them, and the union
-// guard (`isBulkEmailTarget`) is a variant composed from all of them.
+// schema (`BulkEmailTargetSchema`) is a variant composed from all of them.
 
 /** A named audience, chosen from the Emails page. */
 const audienceTargetSchema = v.object({
@@ -108,18 +108,14 @@ export type BulkEmailTarget =
   | ListingDayTarget
   | AttendeeTarget;
 
-/** Runtime schema for a target — a variant over the per-kind schemas above.
- * Drives {@link isBulkEmailTarget} and is exported so later validation tiers
- * can compose it (for example, into a draft schema). */
+/** Runtime schema for a target — a variant over the per-kind schemas above,
+ * composed into the stored draft schema. */
 export const BulkEmailTargetSchema = v.variant("kind", [
   audienceTargetSchema,
   listingTargetSchema,
   listingDayTargetSchema,
   attendeeTargetSchema,
 ]);
-
-/** Runtime guard for a deserialised target (drafts are stored as JSON). */
-export const isBulkEmailTarget = guardFor(BulkEmailTargetSchema);
 
 /** Human label (+ optional description) for the compose/preview pages. */
 export type TargetDescription = {

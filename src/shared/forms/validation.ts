@@ -21,17 +21,18 @@ import {
 } from "#shared/forms/submitted-value.ts";
 import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
-import { collectItems, stateCell } from "#shared/fp-cells.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
   | { valid: false; error: string };
 
 type ValidatedFieldValue = string | number | boolean | SecretFieldResult | null;
-
-type FieldValidationResult =
-  | { valid: true; value: ValidatedFieldValue }
-  | { valid: false; error: string };
 
 const isStrictChoiceField = (
   field: Field,
@@ -57,15 +58,11 @@ const hasInvalidChoice = (
   value: string,
 ): boolean => !field.options.some((option) => option.value === value);
 
-const requiredFieldError = (field: Field): FieldValidationResult => ({
-  error: field.requiredMessage ?? `${field.label} is required`,
-  valid: false,
-});
+const requiredFieldError = (field: Field): Result<ValidatedFieldValue> =>
+  errorResult(field.requiredMessage ?? `${field.label} is required`);
 
-const invalidFieldError = (field: Field): FieldValidationResult => ({
-  error: invalidFieldMessage(field),
-  valid: false,
-});
+const invalidFieldError = (field: Field): Result<ValidatedFieldValue> =>
+  errorResult(invalidFieldMessage(field));
 
 const isUnusableParsedValue = (value: string | number | null): boolean =>
   value === null || (typeof value === "number" && !Number.isFinite(value));
@@ -73,7 +70,7 @@ const isUnusableParsedValue = (value: string | number | null): boolean =>
 const collectFieldValue = (
   form: FormParams,
   field: Field,
-): string | FieldValidationResult => {
+): string | Result<ValidatedFieldValue> => {
   if (field.type === "checkbox-group") {
     const selection = form.getRepeatedPicklist(
       field.name,
@@ -81,12 +78,12 @@ const collectFieldValue = (
     );
     if (!selection.ok) {
       const error = field.validate?.(selection.error);
-      return error ? { error, valid: false } : invalidFieldError(field);
+      return error ? errorResult(error) : invalidFieldError(field);
     }
     return selection.value.join(",");
   }
   const raw = readSubmittedFieldValue(form, field);
-  if (raw === null) return { error: DATETIME_PARTIAL_ERROR, valid: false };
+  if (raw === null) return errorResult(DATETIME_PARTIAL_ERROR);
   return raw;
 };
 
@@ -113,16 +110,13 @@ const validateFieldText = (field: Field, value: string): string | null => {
 const directFieldResult = (
   form: FormParams,
   field: Field,
-): FieldValidationResult | null => {
-  if (field.type === "file") return { valid: true, value: null };
+): Result<ValidatedFieldValue> | null => {
+  if (field.type === "file") return okResult(null);
   if (field.type === "checkbox") {
-    return {
-      valid: true,
-      value: form.get(field.name) === "true",
-    };
+    return okResult(form.get(field.name) === "true");
   }
   if (field.secret) {
-    return { valid: true, value: processSecretField(form, field.name) };
+    return okResult(processSecretField(form, field.name));
   }
   return null;
 };
@@ -130,7 +124,7 @@ const directFieldResult = (
 const validateSingleField = (
   form: FormParams,
   field: Field,
-): FieldValidationResult => {
+): Result<ValidatedFieldValue> => {
   const direct = directFieldResult(form, field);
   if (direct !== null) return direct;
 
@@ -141,7 +135,7 @@ const validateSingleField = (
   if (field.required && !trimmed) return requiredFieldError(field);
 
   const textError = validateFieldText(field, trimmed);
-  if (textError !== null) return { error: textError, valid: false };
+  if (textError !== null) return errorResult(textError);
 
   const value = parseFieldValue(field, trimmed);
   if (trimmed && isUnusableParsedValue(value)) {
@@ -149,9 +143,9 @@ const validateSingleField = (
   }
   if (typeof value === "number") {
     const rangeError = outOfRangeError(field, value);
-    if (rangeError !== null) return { error: rangeError, valid: false };
+    if (rangeError !== null) return errorResult(rangeError);
   }
-  return { valid: true, value };
+  return okResult(value);
 };
 
 export const validateForm = <T = FieldValues>(
@@ -166,22 +160,15 @@ export const validateForm = <T = FieldValues>(
   );
   if (capError !== null) return { error: capError, valid: false };
 
-  const failure = stateCell<{ valid: false; error: string } | null>(null);
-  const entries = collectItems<readonly [string, ValidatedFieldValue]>(
-    (emit) => {
-      for (const field of visible) {
-        const result = validateSingleField(form, field);
-        if (!result.valid) {
-          failure.write(result);
-          return;
-        }
-        emit([field.name, result.value]);
-      }
+  const parsed = parseEach(
+    (field: Field): Result<readonly [string, ValidatedFieldValue]> => {
+      const result = validateSingleField(form, field);
+      return result.ok ? okResult([field.name, result.value]) : result;
     },
-  );
-  return (
-    failure.get() ?? { valid: true, values: Object.fromEntries(entries) as T }
-  );
+  )(visible);
+  return parsed.ok
+    ? { valid: true, values: Object.fromEntries(parsed.value) as T }
+    : { error: parsed.error, valid: false };
 };
 
 /** The form's parsed values, after its schema and any cross-field rule, or the

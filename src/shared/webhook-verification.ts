@@ -9,6 +9,7 @@ import {
   type SignedWebhookRefusal,
   type SignedWebhookScheme,
 } from "#shared/signed-webhook.ts";
+import { isRecord } from "#types";
 
 export type ProviderDelivery = {
   readonly bytes: Uint8Array;
@@ -73,9 +74,7 @@ const refusalLine = <Kind extends RefusalKind>(
  *  the event — as long as it is an object at all. Anything else carries no
  *  fields to read, and every reader of a `WebhookEvent` reads fields off it. */
 const signedWebhookEvent = (body: unknown): WebhookEvent | null =>
-  typeof body === "object" && body !== null && !Array.isArray(body)
-    ? (body as WebhookEvent)
-    : null;
+  isRecord(body) ? (body as WebhookEvent) : null;
 
 /** Refuse a delivery with its logged reason, or read the signed body as the
  * event. A body is read only after its signature matched. */

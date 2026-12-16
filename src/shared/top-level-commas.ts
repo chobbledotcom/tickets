@@ -35,10 +35,14 @@ export interface CommaSplit {
 const levelStep = (char: string, openers: string, closers: string): number =>
   (openers.includes(char) ? 1 : 0) - (closers.includes(char) ? 1 : 0);
 
+/** Depth change for one parenthesis token: +1 for "(", -1 for ")", else 0. */
+export const parenDelta = (token: string): number =>
+  token === "(" ? 1 : token === ")" ? -1 : 0;
+
 /** The quote state after one character. An opening quote enters a quoted
  * value, a matching one exits it. SQL doubling (a doubled quote) exits and
  * re-enters in one step. */
-const quoteStateAfter = (
+export const quoteStateAfter = (
   quoted: string | null,
   char: string,
   quotes: string | undefined,

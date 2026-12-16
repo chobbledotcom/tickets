@@ -8,7 +8,10 @@
  *
  * Fails open: if anything unexpected happens the form is allowed through and
  * the server-side validation handles it. */
+import { sumOf } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
+import { enhanceAll, textElement } from "#src/ui/client/dom.ts";
 
 type QuantityInput = HTMLSelectElement | HTMLInputElement;
 
@@ -16,37 +19,36 @@ type QuantityInput = HTMLSelectElement | HTMLInputElement;
  *  `packageQuantity<groupId>`. */
 const TICKET_QUANTITY_NAME = /^(quantity|packageQuantity)\d+$/;
 
-const selectedTicketQuantity = (inputs: QuantityInput[]): number =>
-  inputs.reduce((total, input) => {
-    const raw = input.value.trim();
-    const value = /^\d+$/.test(raw) ? Number(raw) : 0;
-    return Number.isSafeInteger(value) && value > 0 ? total + value : total;
-  }, 0);
+const selectedTicketQuantity = sumOf(
+  (input: QuantityInput) => parsePositiveInt(input.value) ?? 0,
+);
 
 const buildErrorBanner = (form: HTMLFormElement): HTMLDivElement => {
-  const errorEl = document.createElement("div");
-  errorEl.className = "error";
+  const errorEl = textElement(
+    "div",
+    "Please select at least one ticket",
+    "error",
+  );
   errorEl.setAttribute("role", "alert");
-  errorEl.textContent = "Please select at least one ticket";
   form.insertBefore(errorEl, form.firstChild);
   return errorEl;
 };
 
-export const initTicketQuantityRequired = (): void => {
-  const forms = document.querySelectorAll<HTMLFormElement>("form");
-  for (const form of forms) {
+export const initTicketQuantityRequired = enhanceAll<HTMLFormElement>(
+  "form",
+  (form) => {
     const qtyInputs = [
       ...form.querySelectorAll<QuantityInput>(
         '[name^="quantity"], [name^="packageQuantity"]',
       ),
     ].filter((input) => TICKET_QUANTITY_NAME.test(input.name));
-    if (qtyInputs.length === 0) continue;
+    if (qtyInputs.length === 0) return;
 
     const errorEl = stateCell<HTMLDivElement | null>(null);
 
     const ensureBanner = (): HTMLDivElement => {
-      const existing = errorEl.get();
-      if (existing) return existing;
+      const current = errorEl.get();
+      if (current !== null) return current;
       const created = buildErrorBanner(form);
       errorEl.write(created);
       return created;
@@ -65,5 +67,5 @@ export const initTicketQuantityRequired = (): void => {
         errorEl.write(null);
       });
     }
-  }
-};
+  },
+);

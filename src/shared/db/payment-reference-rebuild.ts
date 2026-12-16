@@ -19,6 +19,7 @@ import {
   queryAllPrimary,
   queryOnePrimary,
 } from "#db/client.ts";
+import { totalRowsAffected } from "#db/on-tx.ts";
 import {
   type IndexedPaymentReferenceSource,
   loadRowPaymentReference,
@@ -34,6 +35,7 @@ import {
   type TaggedPaymentReference,
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
+import { loadByUniqueIds } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { PaymentProviderType } from "#types";
 
@@ -117,35 +119,35 @@ const rebuiltReferenceStorage = async (
  * reference set against, so it is the only payment a provenance pointer can
  * name. One read covers the page: a per-row query spends the run's whole
  * subrequest allowance. */
-const attendeePiiPaymentIds = async (
+const attendeePiiPaymentIds = (
   rows: readonly LegacyPaymentReferenceRow[],
   privateKey: CryptoKey,
-): Promise<ReadonlyMap<number, string>> => {
-  const attendeeIds = [...new Set(rows.map((row) => row.attendee_id))];
-  if (attendeeIds.length === 0) {
-    return new Map();
-  }
-  const blobs = await queryAllPrimary<{
-    id: number;
-    piiBlob: OwnerKeyEncrypted | "";
-  }>(sealedContactsOf(attendeeIds));
-  return new Map(
-    await Promise.all(
-      blobs.map(
-        async (row): Promise<[number, string]> => [
-          row.id,
-          row.piiBlob === ""
-            ? ""
-            : (
-                await decryptPiiBlob(row.piiBlob, privateKey, {
-                  paidListing: true,
-                })
-              ).payment_id,
-        ],
-      ),
-    ),
+): Promise<ReadonlyMap<number, string>> =>
+  loadByUniqueIds(
+    rows.map((row) => row.attendee_id),
+    async (attendeeIds) => {
+      const blobs = await queryAllPrimary<{
+        id: number;
+        piiBlob: OwnerKeyEncrypted | "";
+      }>(sealedContactsOf(attendeeIds));
+      return new Map(
+        await Promise.all(
+          blobs.map(
+            async (row): Promise<[number, string]> => [
+              row.id,
+              row.piiBlob === ""
+                ? ""
+                : (
+                    await decryptPiiBlob(row.piiBlob, privateKey, {
+                      paidListing: true,
+                    })
+                  ).payment_id,
+            ],
+          ),
+        ),
+      );
+    },
   );
-};
 
 /** The rows the next run rewrites, read for the owner to state a
  * provider against. The page is the one the run takes, so a provider is never
@@ -262,9 +264,7 @@ export const rebuildLegacyPaymentReferences = async (
     referenceWrites.length > 0
       ? await executeBatchWithResults([...referenceWrites, ...provenanceWrites])
       : [];
-  const rebuilt = results
-    .slice(0, referenceWrites.length)
-    .reduce((sum, result) => sum + result.rowsAffected, 0);
+  const rebuilt = totalRowsAffected(results.slice(0, referenceWrites.length));
   const [remaining, unqualifiedAttendees] = await Promise.all([
     countLegacyPaymentReferences(),
     countUnqualifiedAttendees([...new Set(rows.map((row) => row.attendee_id))]),

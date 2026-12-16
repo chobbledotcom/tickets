@@ -24,6 +24,7 @@ import {
   waitForRegistrationDeliveries,
 } from "#shared/registration-package-facts.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { withErrorHandler } from "#shared/result.ts";
 import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
@@ -215,41 +216,35 @@ const restoreClaimedFor = (
     recoverSides,
   );
 
+/** The claim is a lease for sends that never ran. A failure before the send
+ * starts releases it, so the flags keep saying what is still owed. A failed
+ * restore leaves the lease held and is logged, without masking the refusal. */
+const withRecoveryRollback = <T>(
+  clearPendingFlagsFor: FlagOwningAttendees,
+  recoverSides: RecoveredSides,
+  run: () => T | Promise<T>,
+): Promise<T> =>
+  withErrorHandler(run, async () => {
+    if (recoverSides !== undefined && clearPendingFlagsFor !== undefined) {
+      await bestEffort(
+        "Restoring a recovery's claimed flags failed",
+        async () => {
+          await restoreClaimedFor(clearPendingFlagsFor, recoverSides);
+        },
+      );
+    }
+    await reportRegistrationDeliveryError(clearPendingFlagsFor === undefined);
+  });
+
 /** Which queued sides this send will attempt. Reading the email setup can
- * reject (an unknown stored provider). The claim is a lease for sends that
- * never run. A refusal here releases it and reports. The flags keep saying
- * what is still owed. */
-const attemptedSides = async (
+ * reject (an unknown stored provider). */
+const attemptedSides = (
   send: RegistrationSend,
   queued: readonly PendingNotificationSide[],
-): Promise<readonly PendingNotificationSide[]> => {
-  try {
-    return queued.filter((side) =>
-      NOTIFICATION_SIDES[side].attempted(send.entries),
-    );
-  } catch (error) {
-    if (
-      send.recoverSides !== undefined &&
-      send.clearPendingFlagsFor !== undefined
-    ) {
-      try {
-        await restoreClaimedFor(send.clearPendingFlagsFor, send.recoverSides);
-      } catch (restoreError) {
-        // A restore that itself fails is logged with its name. The
-        // original refusal is still the error this boundary throws, so
-        // the release never masks what the sends died of.
-        await logError({
-          code: ErrorCode.DB_QUERY,
-          detail: `A recovery's flag restore failed while the delivery was already refused: ${String(restoreError)}`,
-        });
-      }
-    }
-    await reportRegistrationDeliveryError(
-      send.clearPendingFlagsFor === undefined,
-    );
-    throw error;
-  }
-};
+): Promise<readonly PendingNotificationSide[]> =>
+  withRecoveryRollback(send.clearPendingFlagsFor, send.recoverSides, () =>
+    queued.filter((side) => NOTIFICATION_SIDES[side].attempted(send.entries)),
+  );
 
 /** Report beside the settled claimed flags: the error report when the
  * channels raised errors, and the failure activity when no flag
@@ -315,37 +310,20 @@ const sendRegistrationNotifications = async (
   if (errors.length > 0) throw errors[0];
 };
 
-const loadOrRestorePackageFacts = async (
+const loadOrRestorePackageFacts = (
   entries: EmailEntry[],
   suppliedPackageFacts: RegistrationPackageFacts | undefined,
   clearPendingFlagsFor: FlagOwningAttendees,
   recoverSides: RecoveredSides,
-): Promise<RegistrationPackageFacts | undefined> => {
-  try {
+): Promise<RegistrationPackageFacts | undefined> =>
+  withRecoveryRollback(clearPendingFlagsFor, recoverSides, async () => {
     const needsPackageFacts =
       registrationWebhookUrls(entries).length > 0 ||
       registrationEmailDelivery(entries) !== null;
     return needsPackageFacts
       ? (suppliedPackageFacts ?? (await loadRegistrationPackageFacts(entries)))
       : suppliedPackageFacts;
-  } catch (error) {
-    // The claim is a lease for sends that never ran. A preparation failure
-    // before the send starts releases it, so the flags keep saying what is
-    // still owed. A recovery claims one attendee. A failed restore leaves
-    // the lease held and is logged, but it must not replace the preparation
-    // failure as the reason this press failed.
-    if (recoverSides !== undefined && clearPendingFlagsFor !== undefined) {
-      await bestEffort(
-        "Restoring a recovery's claimed flags failed",
-        async () => {
-          await restoreClaimedFor(clearPendingFlagsFor, recoverSides);
-        },
-      );
-    }
-    await reportRegistrationDeliveryError(clearPendingFlagsFor === undefined);
-    throw error;
-  }
-};
+  });
 
 const queueRegistrationNotifications = async (
   entries: EmailEntry[],

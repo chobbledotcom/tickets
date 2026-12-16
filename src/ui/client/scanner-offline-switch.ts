@@ -6,9 +6,9 @@
 // door's ticket list downloads when a person turns the switch on. A page
 // load downloads it again while the switch is on.
 
-import { stateCell } from "#shared/fp-cells.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { NetworkError } from "./dom.ts";
+import { createAbortSlot } from "./lifecycle.ts";
 import type { Say } from "./scanner-messages.ts";
 import {
   downloadTicketCache,
@@ -45,7 +45,7 @@ export const wireOfflineSwitch = ({
   wording: Wording;
 }): { refresh: () => void } => {
   /** The running download's stop handle, or null when none runs. */
-  const runningDownload = stateCell<AbortController | null>(null);
+  const runningDownload = createAbortSlot();
 
   const showProgress = (done: number, total: number) => {
     progress.textContent = wording.format("offlineDownloading", {
@@ -87,8 +87,7 @@ export const wireOfflineSwitch = ({
    * off. A door already on keeps the list it holds until that list
    * expires. */
   const fetchList = async () => {
-    const stop = new AbortController();
-    runningDownload.write(stop);
+    const stop = runningDownload.replace();
     // Whether this download arms a door that is off: a door already on is
     // only refreshing, and its stored list must survive a refused write.
     const arming = !readManualMode(scanPath);
@@ -102,10 +101,10 @@ export const wireOfflineSwitch = ({
     } catch (error) {
       sayDownloadFailure(stop, error, arming);
     } finally {
-      if (runningDownload.get() === stop) runningDownload.write(null);
+      runningDownload.finish(stop);
       // A stopped download can end after a new one starts. The new one keeps
       // its own busy state and progress.
-      if (runningDownload.get() === null) {
+      if (!runningDownload.isActive()) {
         toggle.removeAttribute("aria-busy");
         progress.classList.add("hidden");
       }
@@ -115,15 +114,6 @@ export const wireOfflineSwitch = ({
 
   const startDownload = () => {
     fetchList().catch(reportFailure);
-  };
-
-  /** Stop a running download. Answers whether one was running. */
-  const stopDownload = () => {
-    const stop = runningDownload.get();
-    if (stop === null) return false;
-    stop.abort();
-    runningDownload.write(null);
-    return true;
   };
 
   const turnOff = () => {
@@ -136,7 +126,7 @@ export const wireOfflineSwitch = ({
   // A click while the list downloads stops it. A click on a door that is
   // on turns it off. Only a click on an idle door that is off turns it on.
   toggle.addEventListener("click", () => {
-    const stopped = stopDownload();
+    const stopped = runningDownload.abort();
     if (readManualMode(scanPath)) turnOff();
     else if (!stopped) startDownload();
   });

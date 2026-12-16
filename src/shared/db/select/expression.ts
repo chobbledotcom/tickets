@@ -18,6 +18,7 @@ import {
   sqlName,
   typedSql,
 } from "#db/sql.ts";
+import { objectFlag, objectMetadata } from "#shared/object-tag.ts";
 import { firstOf } from "#shared/required-value.ts";
 
 declare const VALUE: unique symbol;
@@ -48,32 +49,25 @@ export const named = <Value extends InValue = InValue>(
 
 /** Conditions that one operator cannot split: a comparison, a test, a call.
  *  They join with AND or OR without brackets. */
-const wholeConditions = new WeakSet<SqlStatement>();
+const wholeConditions = objectFlag<SqlStatement>();
 
 /** The conditions that each AND joins, so an AND inside an AND reads as one
  *  list. */
-const joinedByAnd = new WeakMap<SqlStatement, readonly Expr<boolean>[]>();
+const joinedByAnd = objectMetadata<SqlStatement, readonly Expr<boolean>[]>();
 
 /** SQL that no row can pass: a condition, or a read with such a condition. A
  *  runner can answer the read with no rows and skip the database. */
-const passedByNoRow = new WeakSet<SqlStatement>();
+const passedByNoRow = objectFlag<SqlStatement>();
 
 /** Name SQL as one condition that AND and OR cannot split: a comparison, a
  *  test, a call. A condition with a bare AND or OR in it is not whole. */
-export const wholeCondition = (statement: SqlStatement): Expr<boolean> => {
-  // single-assignment-ignore: records whole-condition metadata in WeakSet
-  wholeConditions.add(statement);
-  return valued(statement);
-};
+export const wholeCondition = (statement: SqlStatement): Expr<boolean> =>
+  valued(wholeConditions.mark(statement));
 
 /** Mark SQL that no row can pass. */
 export const matchingNothing = <Statement extends SqlStatement>(
   statement: Statement,
-): Statement => {
-  // single-assignment-ignore: records empty-match metadata in WeakSet
-  passedByNoRow.add(statement);
-  return statement;
-};
+): Statement => passedByNoRow.mark(statement);
 
 const ALWAYS = wholeCondition(sql`1`);
 const NEVER = matchingNothing(wholeCondition(sql`0`));
@@ -113,14 +107,11 @@ export const and: Joiner = (...conditions) => {
   const needed = conditions
     .filter((condition) => condition !== true)
     .map(asExpr)
-    .flatMap((condition) => joinedByAnd.get(condition) ?? [condition]);
+    .flatMap((condition) => joinedByAnd.read(condition) ?? [condition]);
   if (needed.length === 0) return ALWAYS;
   const all = joinedBy(needed, sql` AND `);
-  if (needed.length > 1) {
-    // single-assignment-ignore: records flattened AND operands in WeakMap
-    joinedByAnd.set(all, needed);
-  }
-  return needed.some(matchesNothing) ? matchingNothing(all) : all;
+  const tagged = needed.length > 1 ? joinedByAnd.attach(all, needed) : all;
+  return needed.some(matchesNothing) ? matchingNothing(tagged) : tagged;
 };
 
 /** The test of a value that the caller gave. Where the caller gave no value,

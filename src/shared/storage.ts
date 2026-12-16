@@ -5,8 +5,8 @@
  * Files are encrypted with DB_ENCRYPTION_KEY before upload.
  */
 
+import { dirname } from "@std/path/posix/dirname";
 import { decryptBytes, encryptBytes } from "#crypto/encryption.ts";
-import { concatBytes } from "#crypto/utils.ts";
 import { once } from "#fp";
 import { formatBytes } from "#shared/format-units.ts";
 import {
@@ -20,6 +20,7 @@ import type { ImageTargetTranscoder } from "#shared/images/transcode.ts";
 import { MAX_ATTACHMENT_SIZE, MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { readFileOrNull } from "#shared/read-file.ts";
+import { replacing } from "#shared/replacements.ts";
 import { listBunnyDir } from "#shared/storage/bunny-listing.ts";
 import {
   isStorageEnabled,
@@ -28,7 +29,7 @@ import {
   runWithStorageConfig,
   setStorageConfigForTest,
 } from "#shared/storage/config.ts";
-import { streamChunks } from "#shared/stream-chunks.ts";
+import { collectStreamBytes } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { getDeleteOverride } from "#shared/test-overrides.ts";
 
@@ -47,24 +48,19 @@ export const getMimeTypeFromFilename = (filename: string): ImageMime | null => {
   return EXT_TO_MIME[filename.slice(dotIndex)] || null;
 };
 
+const matchesImageMagic = (data: Uint8Array, mime: ImageMime): boolean =>
+  IMAGE_FORMATS[mime].magic.every(
+    ({ bytes, offset }) =>
+      data.length >= offset + bytes.length &&
+      bytes.every((byte, index) => data[offset + index] === byte),
+  );
+
 /**
  * Detect the actual image type from magic bytes.
  * Returns the MIME type if matched, null otherwise.
  */
-export const detectImageType = (data: Uint8Array): ImageMime | null => {
-  for (const mime of IMAGE_MIMES) {
-    const { magic } = IMAGE_FORMATS[mime];
-    const matches = magic.every(
-      ({ bytes, offset }) =>
-        data.length >= offset + bytes.length &&
-        bytes.every((byte, index) => data[offset + index] === byte),
-    );
-    if (matches) {
-      return mime;
-    }
-  }
-  return null;
-};
+export const detectImageType = (data: Uint8Array): ImageMime | null =>
+  IMAGE_MIMES.find((mime) => matchesImageMagic(data, mime)) ?? null;
 
 /** Image validation error */
 export type ImageValidationError =
@@ -116,7 +112,7 @@ const localWrite = async (
   filename: string,
 ): Promise<void> => {
   const path = `${dir}/${filename}`;
-  await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+  await Deno.mkdir(dirname(path), { recursive: true });
   await Deno.writeFile(path, data);
 };
 
@@ -220,14 +216,6 @@ export const uploadImageTargets: ImageTargetTranscoder<string[]> = async (
   );
 };
 
-/**
- * Collect a ReadableStream into a single Uint8Array.
- */
-const collectStream = async (
-  stream: ReadableStream<Uint8Array>,
-): Promise<Uint8Array> =>
-  concatBytes(await Array.fromAsync(streamChunks(stream)));
-
 /** Check if an error is a storage SDK "file not found" error */
 const isFileNotFound = (err: Error): boolean =>
   err.message.startsWith("File not found:");
@@ -244,7 +232,7 @@ export const downloadRaw = (filename: string): Promise<Uint8Array | null> =>
           filename,
           (file, sz, path) => file.download(sz, path),
         );
-        return collectStream(stream as ReadableStream<Uint8Array>);
+        return collectStreamBytes(stream as ReadableStream<Uint8Array>);
       } catch (err) {
         if (isFileNotFound(err as Error)) return null;
         throw err;
@@ -323,14 +311,7 @@ export const getBasename = (name: string): string =>
 export const sanitizeBasename = (
   name: string,
   ...rules: [RegExp, string][]
-): string => {
-  const cleaned = rules.reduce(
-    (basename, [pattern, replacement]) =>
-      basename.replace(pattern, replacement),
-    getBasename(name),
-  );
-  return cleaned || "file";
-};
+): string => replacing(...rules)(getBasename(name)) || "file";
 
 /** Sanitize a filename for use in CDN storage (strip path, collapse whitespace) */
 const sanitizeFilename = (name: string): string =>

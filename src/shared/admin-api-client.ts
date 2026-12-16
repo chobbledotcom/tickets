@@ -23,6 +23,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import { namedError } from "#shared/named-error.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 
 /** What the server answered: the parsed body, and the status when the
  *  transport can see it (the curl bridge cannot — it throws on failure). */
@@ -77,24 +78,16 @@ const parseEnvelope = <T>(
   resource: string,
   schema: v.GenericSchema<T>,
   response: AdminApiResponse,
-): T => {
-  const result = v.safeParse(schema, response.data);
-  if (!result.success) {
-    const issues = result.issues
-      .map(
-        (issue) =>
-          `${issue.path
-            ?.map((item: { key: unknown }) => String(item.key))
-            .join(".")}: ${issue.message}`,
-      )
+): T =>
+  parseOrThrow(schema, response.data, (issues) => {
+    const details = issues
+      .map((issue) => `${v.getDotPath(issue) ?? ""}: ${issue.message}`)
       .join("; ");
-    throw new AdminApiSchemaError(
-      `admin api ${resource} response failed validation: ${issues}`,
+    return new AdminApiSchemaError(
+      `admin api ${resource} response failed validation: ${details}`,
       response.status,
     );
-  }
-  return result.output;
-};
+  });
 
 /** Fail any non-2xx answer before any envelope validation runs. */
 const refuseErrorStatus = (response: AdminApiResponse): void => {

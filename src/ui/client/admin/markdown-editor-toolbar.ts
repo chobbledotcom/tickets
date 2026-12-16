@@ -20,7 +20,11 @@ import { wrapInList } from "prosemirror-schema-list";
 import type { Command, EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { range } from "#fp";
-import { createButton, setDomProps } from "#src/ui/client/dom.ts";
+import {
+  createElement,
+  labeledButton,
+  setDomProps,
+} from "#src/ui/client/dom.ts";
 
 const { marks, nodes } = schema;
 
@@ -168,10 +172,7 @@ export const createToolbarButton = (
   text: string,
   label: string,
 ): HTMLButtonElement => {
-  const button = setDomProps(createButton(className), {
-    textContent: text,
-    title: label,
-  });
+  const button = setDomProps(labeledButton(text, className), { title: label });
   button.setAttribute("aria-label", label);
   button.addEventListener("mousedown", (event) => event.preventDefault());
   return button;
@@ -179,8 +180,7 @@ export const createToolbarButton = (
 
 /** Build the toolbar DOM for one editor view. */
 export const createToolbar = (view: EditorView): Toolbar => {
-  const dom = document.createElement("div");
-  dom.className = "md-toolbar";
+  const dom = createElement("div", { className: "md-toolbar" });
   const buttons = TOOLBAR_ITEMS.map((item) => {
     const button = createToolbarButton(
       `md-toolbar-button md-toolbar-${item.key}`,

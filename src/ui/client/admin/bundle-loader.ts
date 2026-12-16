@@ -47,8 +47,10 @@ export const loadBundleWhen = (
       }),
     );
   }
-  const script = document.createElement("script");
-  script.src = bundleUrl(scriptPath);
-  script.defer = true;
-  document.head.appendChild(script);
+  document.head.appendChild(
+    createElement("script", {
+      defer: true,
+      src: bundleUrl(scriptPath),
+    }),
+  );
 };

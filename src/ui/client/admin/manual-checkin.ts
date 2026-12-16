@@ -17,6 +17,7 @@ import {
   type Person,
 } from "#src/ui/client/admin/manual-search.ts";
 import {
+  createElement,
   requiredById,
   requiredChild,
   setButtonBusy,
@@ -171,39 +172,38 @@ export const initManualCheckin = ({
     if (opt) selectOption(opt);
   });
 
-  /** Relabel one option with the tickets its person still owes. */
-  const relabelOption = (opt: HTMLElement, remaining: number) => {
+  /** Paint one option with the tickets its person still owes. */
+  const paintOption = (opt: HTMLElement, person: Person, remaining: number) => {
     opt.dataset.quantity = String(remaining);
-    opt.textContent = personLabel(
-      requiredMapValue(state.get().personByOption, opt),
-      remaining,
-    );
+    opt.textContent = personLabel(person, remaining);
   };
 
   /** Show what one search found as the options the door picks from. */
   const showFound = (people: Person[]) => {
     const entries = people.map((person): [HTMLElement, Person] => {
-      const opt = document.createElement("div");
+      const opt = createElement("div", { tabIndex: 0 });
       opt.setAttribute("role", "option");
-      opt.tabIndex = 0;
       opt.dataset.key = person.key;
+      paintOption(opt, person, person.quantity);
       return [opt, person];
     });
     state.patch({ personByOption: new Map(entries) });
-    listbox.replaceChildren(
-      ...entries.map(([opt, person]) => {
-        relabelOption(opt, person.quantity);
-        return opt;
-      }),
-    );
+    listbox.replaceChildren(...entries.map(([opt]) => opt));
   };
 
   /** A person the door still owes tickets keeps their option. The option
    * shows what is left: part of a party, or listings a scan did not cover. */
   const showRemaining = (key: string, remaining: number) => {
     for (const opt of allOptions().filter((o) => o.dataset.key === key)) {
-      if (remaining > 0) relabelOption(opt, remaining);
-      else opt.remove();
+      if (remaining > 0) {
+        paintOption(
+          opt,
+          requiredMapValue(state.get().personByOption, opt),
+          remaining,
+        );
+      } else {
+        opt.remove();
+      }
     }
   };
 

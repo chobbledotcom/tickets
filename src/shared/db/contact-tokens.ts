@@ -6,17 +6,17 @@
  * contact's other bookings without decrypting every attendee.
  */
 
-import type { ResultSet } from "@libsql/client";
 import { blindIndexFor } from "#crypto/hashing.ts";
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { openEach } from "#crypto/open-each.ts";
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { execute, queryOne, resultRows, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import {
   type ContactChannel,
   contactHash,
   preferenceOf,
 } from "#db/contact-preferences.ts";
+import { executeOn, queryOneOn } from "#db/on-tx.ts";
 import {
   type Condition,
   type Expr,
@@ -29,7 +29,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { chunk } from "#fp";
+import { chunk, firstMatch, mapNotNullish } from "#fp";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -75,26 +75,6 @@ type StoredTokenLine = {
   raw: string;
 };
 
-/**
- * Create one searchable token entry for the append-only tokens blob,
- * terminated by a newline so entries concatenate on the column without a
- * separator table. The marker is scoped to this contact row, so two contact
- * rows cannot be linked just because they share one booking token. The source
- * and token stay owner-key-encrypted.
- */
-const encryptTokenEntry = async (
-  hash: string,
-  source: BookingSource,
-  token: string,
-): Promise<string> => {
-  const marker = await tokenMarkerFor(hash, token);
-  const encrypted = await encryptWithOwnerKey(
-    `${SOURCE_TAG[source]}${token}`,
-    settingsRead.publicKey,
-  );
-  return `${marker}${TOKEN_LINE_SEPARATOR}${encrypted}\n`;
-};
-
 /** Split a tokens blob into its per-entry stored lines. */
 const splitTokenBlob = (blob: string): StoredTokenLine[] =>
   blob
@@ -130,6 +110,13 @@ type TokenEntryInput = {
   ticketToken: string;
 };
 
+/**
+ * Create one searchable token entry for the append-only tokens blob,
+ * terminated by a newline so entries concatenate on the column without a
+ * separator table. The marker is scoped to this contact row, so two contact
+ * rows cannot be linked just because they share one booking token. The source
+ * and token stay owner-key-encrypted.
+ */
 const preparedTokenEntry = async ({
   hash,
   source,
@@ -138,11 +125,17 @@ const preparedTokenEntry = async ({
   encrypted: string;
   marker: BlindIndex;
 }> => {
-  const [encrypted, marker] = await Promise.all([
-    encryptTokenEntry(hash, source, ticketToken),
+  const [marker, ciphertext] = await Promise.all([
     tokenMarkerFor(hash, ticketToken),
+    encryptWithOwnerKey(
+      `${SOURCE_TAG[source]}${ticketToken}`,
+      settingsRead.publicKey,
+    ),
   ]);
-  return { encrypted, marker };
+  return {
+    encrypted: `${marker}${TOKEN_LINE_SEPARATOR}${ciphertext}\n`,
+    marker,
+  };
 };
 
 /** Build the replay-safe visit + booking write for one contact. The marker is
@@ -213,40 +206,29 @@ const tokenAppend = (
     },
   );
 
-/** Run one token write on the caller's transaction, or as its own write when
- *  no caller transaction is open. */
-const writeTokenStatement = (
-  transaction: TxScope | undefined,
-  statement: SqlStatement,
-): Promise<ResultSet> =>
-  transaction === undefined
-    ? execute(statement)
-    : transaction.execute(statement);
-
 /** Append one encrypted ticket token without changing booking counts. */
 const appendBookingToken = async (
   input: TokenEntryInput,
   transaction?: TxScope,
 ): Promise<void> => {
   const entry = await preparedTokenEntry(input);
-  await writeTokenStatement(
-    transaction,
-    tokenAppend(input.hash, entry.encrypted, []),
-  );
+  await executeOn(tokenAppend(input.hash, entry.encrypted, []), transaction);
 };
 
 /** The contacts a person's non-empty email and phone name, in search order. */
 const contactsFor = (
   email: unknown,
   phone: unknown,
-): [ContactChannel, string][] => [
-  ...(typeof email === "string" && email.trim()
-    ? ([["email", email]] as [ContactChannel, string][])
-    : []),
-  ...(typeof phone === "string" && phone.trim()
-    ? ([["sms", phone]] as [ContactChannel, string][])
-    : []),
-];
+): [ContactChannel, string][] =>
+  mapNotNullish(
+    ([channel, value]: readonly [ContactChannel, unknown]):
+      | [ContactChannel, string]
+      | null =>
+      typeof value === "string" && value.trim() ? [channel, value] : null,
+  )([
+    ["email", email],
+    ["sms", phone],
+  ]);
 
 /** Build one replay-safe activity statement for each non-empty contact on an
  * order. These statements can be included in the booking transaction. */
@@ -287,14 +269,13 @@ const tokenBlobOf = (hash: string) =>
 const loadTokenBlob = async (
   hash: string,
   transaction?: TxScope,
-): Promise<string | null> => {
-  const row = transaction
-    ? resultRows<{ attendeeTokensBlob: string }>(
-        await transaction.execute(tokenBlobOf(hash)),
-      )[0]
-    : await queryOne<{ attendeeTokensBlob: string }>(tokenBlobOf(hash));
-  return row?.attendeeTokensBlob ?? null;
-};
+): Promise<string | null> =>
+  (
+    await queryOneOn<{ attendeeTokensBlob: string }>(
+      tokenBlobOf(hash),
+      transaction,
+    )
+  )?.attendeeTokensBlob ?? null;
 
 /** Split a loaded token blob, treating a missing or empty blob as no tokens. */
 const tokenLinesFrom = (blob: string | null): StoredTokenLine[] =>
@@ -325,28 +306,42 @@ export const decodeBookingTokens = async (
   return opened.flat();
 };
 
+type TokenLookup = {
+  privateKey: CryptoKey;
+  ticketToken: string;
+  transaction?: TxScope | undefined;
+};
+
+/** First stored booking source found across `contacts` in order, or null. */
+const firstStoredSource = async (
+  contacts: readonly (readonly [ContactChannel, string])[],
+  lookup: TokenLookup,
+): Promise<BookingSource | null> =>
+  (await firstMatch(
+    contacts.map(([channel, value]) => async () => {
+      const line = await findTokenLine(
+        await contactHash(channel, value),
+        lookup.ticketToken,
+        lookup.transaction,
+      );
+      return line
+        ? (await parseTokenEntry(line.encrypted, lookup.privateKey)).source
+        : undefined;
+    }),
+  )) ?? null;
+
 /** Read how one stored booking was made, from the contact history the booking
  * wrote when it happened. Looks in the contacts the attendee's email and phone
  * point at. Null when no contact still holds the token. The token list only
  * fills from bookings made after it shipped, and GDPR erasure removes it, so
  * the origin is then gone. */
-export const storedBookingSource = async (
+export const storedBookingSource = (
   email: string,
   phone: string,
   ticketToken: string,
   privateKey: CryptoKey,
-): Promise<BookingSource | null> => {
-  for (const [channel, value] of contactsFor(email, phone)) {
-    const line = await findTokenLine(
-      await contactHash(channel, value),
-      ticketToken,
-    );
-    if (line) {
-      return (await parseTokenEntry(line.encrypted, privateKey)).source;
-    }
-  }
-  return null;
-};
+): Promise<BookingSource | null> =>
+  firstStoredSource(contactsFor(email, phone), { privateKey, ticketToken });
 
 /** Find a contact's stored entry for one ticket token, or null when the
  * contact holds no such booking. */
@@ -366,24 +361,26 @@ const findTokenLine = async (
 /** Remove the first entry for `ticketToken` from a contact's encrypted list. */
 const removeBookingToken = async (
   hash: string,
-  ticketToken: string,
-  privateKey: CryptoKey,
-  transaction?: TxScope,
+  lookup: TokenLookup,
 ): Promise<BookingSource | null> => {
-  const match = await findTokenLine(hash, ticketToken, transaction);
+  const match = await findTokenLine(
+    hash,
+    lookup.ticketToken,
+    lookup.transaction,
+  );
   if (!match) return null;
-  const removed = await parseTokenEntry(match.encrypted, privateKey);
+  const removed = await parseTokenEntry(match.encrypted, lookup.privateKey);
   // Delete just this entry's ciphertext line in place. REPLACE reads the
   // column's current value at write time, so a concurrent keyless checkout
   // append survives instead of being overwritten.
-  await writeTokenStatement(
-    transaction,
+  await executeOn(
     update(tables.contact_preferences, (row) => ({
       attendeeTokensBlob: valued<string>(
         sql`REPLACE(${row.attendeeTokensBlob}, ${`${match.raw}\n`}, '')`,
       ),
       lastActivity: nowMs(),
     })).where({ contactHash: hash }),
+    lookup.transaction,
   );
   return removed.source;
 };
@@ -445,12 +442,11 @@ const syncChannelToken = async (
   const changed = oldHash !== newHash;
   const removedSource =
     oldHash !== null && changed
-      ? await removeBookingToken(
-          oldHash,
-          sync.ticketToken,
-          sync.privateKey,
+      ? await removeBookingToken(oldHash, {
+          privateKey: sync.privateKey,
+          ticketToken: sync.ticketToken,
           transaction,
-        )
+        })
       : null;
 
   if (!sync.hasBooking || newHash === null) return;
@@ -466,24 +462,22 @@ const syncChannelToken = async (
 /** The source the attendee's stored contact history already gives this
  * booking, or null when no contact holds the token. Scanned before either
  * channel sync writes, over the contacts the edit moves between. */
-const storedSourceFor = async (
+const storedSourceFor = (
   sync: ContactTokenSync,
   transaction?: TxScope,
 ): Promise<BookingSource | null> => {
-  for (const channel of ["email", "sms"] as const) {
-    for (const value of [
-      valueFor(channel, sync.before),
-      valueFor(channel, sync.after),
-    ]) {
-      const hash = await hashForValue(channel, value);
-      if (hash === null) continue;
-      const line = await findTokenLine(hash, sync.ticketToken, transaction);
-      if (line) {
-        return (await parseTokenEntry(line.encrypted, sync.privateKey)).source;
-      }
-    }
-  }
-  return null;
+  const candidates: [ContactChannel, string][] = (
+    ["email", "sms"] as const
+  ).flatMap((channel) =>
+    [valueFor(channel, sync.before), valueFor(channel, sync.after)]
+      .filter((value) => value.trim() !== "")
+      .map((value): [ContactChannel, string] => [channel, value]),
+  );
+  return firstStoredSource(candidates, {
+    privateKey: sync.privateKey,
+    ticketToken: sync.ticketToken,
+    transaction,
+  });
 };
 
 /** Keep an attendee's ticket token under the contacts that currently own it. */

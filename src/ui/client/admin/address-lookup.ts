@@ -14,21 +14,28 @@
  * can type or correct the address at any point.
  */
 
-// Type-only: erased at bundle time, so the server module never ships to the
-// browser — the client just shares the endpoint's AddressMatch shape.
-import type { AddressMatch } from "#shared/address-lookup/types.ts";
+import * as v from "valibot";
+import {
+  type AddressMatch,
+  AddressMatchSchema,
+} from "#shared/address-lookup/types.ts";
 import { type StateCell, stateCell } from "#shared/fp-cells.ts";
-import { createElement, setButtonBusy, setValue } from "#src/ui/client/dom.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
+import {
+  createElement,
+  setButtonBusy,
+  setValueAndNotify,
+} from "#src/ui/client/dom.ts";
 import { renderAddressDiff } from "./address-diff.ts";
 import { findPinInputs } from "./pin-inputs.ts";
 
 const ENDPOINT = "/address-lookup";
 
-type LookupResponse = {
-  addresses?: string[];
-  matches?: AddressMatch[];
-  error?: string;
-};
+const LookupResponseSchema = v.object({
+  addresses: v.optional(v.array(v.string())),
+  error: v.optional(v.string()),
+  matches: v.optional(v.array(AddressMatchSchema)),
+});
 
 type PanelParts = {
   panel: HTMLElement;
@@ -99,9 +106,9 @@ const search = async (parts: PanelParts): Promise<void> => {
       `${ENDPOINT}?search=${encodeURIComponent(query)}`,
       { credentials: "same-origin" },
     );
-    const data = (await response.json()) as LookupResponse;
-    if (!response.ok || !data.addresses) {
-      setStatus(status, data.error || panelText(panel, "error"));
+    const data = parseOrNull(LookupResponseSchema, await response.json());
+    if (!response.ok || !data?.addresses) {
+      setStatus(status, data?.error || panelText(panel, "error"));
       return;
     }
     showResults(parts, data.addresses, data.matches);
@@ -112,13 +119,6 @@ const search = async (parts: PanelParts): Promise<void> => {
   }
 };
 
-/** Set an input's value and fire an input event so dependent enhancements
- * (the map, char counters) react straight away. */
-const fillInput = (input: HTMLInputElement, value: string): void => {
-  setValue(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-};
-
 /** Update the page's lat/lng pin inputs for the chosen address. Sets the
  * match coordinates when present and clears them otherwise, so an old pin
  * never saves against a new address. Pages without the inputs are untouched. */
@@ -127,17 +127,16 @@ const fillCoordinates = (match: AddressMatch | undefined): void => {
   if (!inputs) return;
   const [lat, lng] =
     match?.lat && match.lng ? [match.lat, match.lng] : ["", ""];
-  fillInput(inputs.latInput, lat);
-  fillInput(inputs.lngInput, lng);
+  setValueAndNotify(inputs.latInput, lat);
+  setValueAndNotify(inputs.lngInput, lng);
 };
 
 const chooseAddress = (parts: PanelParts): void => {
   const { resultsLabel, select, textarea } = parts;
   if (!select.value) return;
   const typed = textarea.value;
-  setValue(textarea, select.value);
   resultsLabel.hidden = true;
-  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  setValueAndNotify(textarea, select.value);
   renderAddressDiff(typed, select.value);
   fillCoordinates(parts.coordsByLine.get().get(select.value));
 };

@@ -43,7 +43,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { filter, mapFields, mapNotNullish, unique } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows, mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
@@ -298,12 +298,9 @@ export const getSelectedAttributesForTargets = async (
   entityIds: number[],
 ): Promise<ListingAttributesById> => {
   const rows = await selectedOptionRows(kind, unique(entityIds));
-  const rowsByRecord = Map.groupBy(rows, (row) => row.listing_id);
-  return new Map(
-    Array.from(rowsByRecord, ([id, recordRows]) => [
-      id,
-      groupAttributeRows(recordRows),
-    ]),
+  return mapMapValues(
+    Map.groupBy(rows, (row) => row.listing_id),
+    groupAttributeRows,
   );
 };
 

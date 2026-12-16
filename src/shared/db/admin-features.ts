@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
@@ -17,6 +16,7 @@ import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import {
   type BooleanJsonField,
   booleanJsonField,
+  parseStoredValue,
 } from "#db/settings/json-field.ts";
 import {
   publishStoredSetting,
@@ -43,7 +43,6 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-const StoredValueSchema = v.object({ value: v.string() });
 const JSON_WRITE_ATTEMPTS = 8;
 
 const requireSettingCondition = abortUnless(
@@ -72,15 +71,14 @@ const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>
 
 /** Read every feature's usage in one database round trip. Money deliberately
  * has no usage rule: its switch only controls display and is always changeable. */
-export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> => {
-  const row = v.parse(
-    StoredValueSchema,
-    await queryOne<unknown>(
-      sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
+export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> =>
+  parseEnabledFeatures(
+    parseStoredValue(
+      await queryOne<unknown>(
+        sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
+      ),
     ),
   );
-  return parseEnabledFeatures(row.value);
-};
 
 const featureWriteStatement = (
   key: AdminFeatureKey,
@@ -117,7 +115,7 @@ const prepareLogisticsDefault = async (): Promise<PreparedLogisticsDefault> => {
   if (result === null) {
     return { current: null, nextEncrypted: null, nextPlain: null };
   }
-  const current = v.parse(StoredValueSchema, result).value;
+  const current = parseStoredValue(result);
   const defaults = parseListingDefaults(
     await decrypt(current as EnvKeyEncrypted),
   );
@@ -195,8 +193,7 @@ const saveLogisticsDisable = async (
   const { featureResultIndex, statements } =
     logisticsDisableStatements(prepared);
   const results = await executeBatchWithoutCacheInvalidation(statements);
-  const row = v.parse(
-    StoredValueSchema,
+  const stored = parseStoredValue(
     resultRows<unknown>(
       requireValue(
         results[featureResultIndex],
@@ -204,15 +201,14 @@ const saveLogisticsDisable = async (
       ),
     )[0],
   );
-  syncLogisticsDisable(prepared, row.value);
+  syncLogisticsDisable(prepared, stored);
 };
 
 const validateStoredFeatureSetting = async (): Promise<void> => {
   const stored = await requireOnePrimary<unknown>(
     sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
   );
-  const row = v.parse(StoredValueSchema, stored);
-  parseEnabledFeatures(row.value);
+  parseEnabledFeatures(parseStoredValue(stored));
 };
 
 const disableLogisticsFeature = async (): Promise<boolean> => {

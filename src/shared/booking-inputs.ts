@@ -9,7 +9,9 @@ import type {
   CreateReceipts,
 } from "#shared/checkout-complete.ts";
 import * as result from "#shared/result.ts";
-import { isPositiveSafeInteger } from "#shared/validation/number.ts";
+import { integerAtLeast, numberWhere } from "#shared/validation/number.ts";
+import { parseResult } from "#shared/validation/parse.ts";
+import { isRecord } from "#types";
 
 /** The per-purchase cap a booking line's quantity must respect: one line never
  *  books more places than its listing allows in a single purchase. */
@@ -30,55 +32,64 @@ export const isValidAdjustmentAmount = (amount: number): boolean =>
 export const parseLinePrice = (
   raw: unknown,
   at: string,
-): result.Result<number | undefined> => {
-  if (raw === undefined) return result.okResult(undefined);
-  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
-    return result.errorResult(
-      `${at}.price must be a whole number of pence or cents from 0`,
-    );
-  }
-  return result.okResult(raw);
-};
+): result.Result<number | undefined> =>
+  parseResult(
+    v.optional(
+      integerAtLeast(
+        0,
+        `${at}.price must be a whole number of pence or cents from 0`,
+      ),
+    ),
+    raw,
+  );
 
 /** One payment a create records: a positive minor-unit amount received. */
-const PAYMENT_SCHEMA = v.object({
-  amount: v.pipe(v.number(), v.check(isPositiveSafeInteger)),
-});
+const paymentSchema = (at: string) => {
+  const message = `${at}.amount must be a positive whole number of pence or cents`;
+  return v.pipe(
+    v.object({ amount: integerAtLeast(1, message) }, message),
+    v.transform(({ amount }) => amount),
+  );
+};
+
+const adjustmentSchema = (at: string) =>
+  v.pipe(
+    v.object({
+      amount: numberWhere(
+        isValidAdjustmentAmount,
+        `${at}.amount must be a whole number of pence or cents, not zero`,
+      ),
+      description: v.pipe(
+        v.string(`${at}.description must be text`),
+        v.minLength(1, `${at}.description must be text`),
+        v.maxLength(
+          ADJUSTMENT_DESCRIPTION_LIMIT,
+          `${at}.description must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
+        ),
+      ),
+      taxable: v.optional(v.boolean(`${at}.taxable must be true or false`)),
+    }),
+    v.check(
+      ({ amount, taxable }) => !taxable || amount > 0,
+      `${at}.taxable only applies to a charge, not a writeoff`,
+    ),
+    v.transform(
+      ({ amount, description, taxable }): CreateAdjustment =>
+        taxable === undefined
+          ? { amount, description }
+          : { amount, description, taxable },
+    ),
+  );
 
 /** One adjustment's refusal, or the validated entry. A taxable adjustment is a
  *  charge that the tax counts, so it must bill the attendee. */
 const parseAdjustment = (
   item: unknown,
   at: string,
-): result.Result<CreateAdjustment> => {
-  if (item === null || typeof item !== "object" || Array.isArray(item)) {
-    return result.errorResult(`${at} must name a description and an amount`);
-  }
-  const { amount, description, taxable } = item as Record<string, unknown>;
-  if (typeof description !== "string" || description === "") {
-    return result.errorResult(`${at}.description must be text`);
-  }
-  if (description.length > ADJUSTMENT_DESCRIPTION_LIMIT) {
-    return result.errorResult(
-      `${at}.description must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
-    );
-  }
-  if (typeof amount !== "number" || !isValidAdjustmentAmount(amount)) {
-    return result.errorResult(
-      `${at}.amount must be a whole number of pence or cents, not zero`,
-    );
-  }
-  if (taxable === undefined) return result.okResult({ amount, description });
-  if (typeof taxable !== "boolean") {
-    return result.errorResult(`${at}.taxable must be true or false`);
-  }
-  if (taxable && amount < 0) {
-    return result.errorResult(
-      `${at}.taxable only applies to a charge, not a writeoff`,
-    );
-  }
-  return result.okResult({ amount, description, taxable });
-};
+): result.Result<CreateAdjustment> =>
+  isRecord(item)
+    ? parseResult(adjustmentSchema(at), item)
+    : result.errorResult(`${at} must name a description and an amount`);
 
 /** Parse every element of an optional array, or the first refusal. Absent
  *  parses to an empty array. */
@@ -99,15 +110,9 @@ export const parseEach = <T>(
 /** The payments a create records, or the refusal. Each is one cash amount
  *  already received (minor units). Absent means nothing was collected. */
 export const parsePayments = (raw: unknown): result.Result<number[]> =>
-  parseEach(raw, "payments", (item, at) => {
-    const parsed = v.safeParse(PAYMENT_SCHEMA, item);
-    if (!parsed.success) {
-      return result.errorResult(
-        `${at}.amount must be a positive whole number of pence or cents`,
-      );
-    }
-    return result.okResult(parsed.output.amount);
-  });
+  parseEach(raw, "payments", (item, at) =>
+    parseResult(paymentSchema(at), item),
+  );
 
 /** The named one-off adjustments, or the refusal. Each names an amount
  *  (signed minor units, never zero) and a description. A positive amount bills

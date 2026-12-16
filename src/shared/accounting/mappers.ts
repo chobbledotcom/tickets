@@ -20,7 +20,7 @@ import {
   MANUAL_ATTENDEE_WRITEOFF,
 } from "#accounting/manual-entries.ts";
 import { eventGroup, legReference, type RefPart } from "#accounting/refs.ts";
-import { compact, sumByKey } from "#fp";
+import { compact, sum, sumByKey, sumOf } from "#fp";
 import {
   type AccountRef,
   minorUnits,
@@ -157,9 +157,11 @@ const bookingLegSpecs = (
   // are exactly the facts as booked.
   const charges = (facts.charges ?? []).map(({ gross }) => ({ gross }));
   const net =
-    [...grossByListing.values()].reduce((total, gross) => total + gross, 0) +
-    charges.reduce((total, charge) => total + charge.gross, 0) +
-    facts.modifiers.reduce((total, modifier) => total + modifier.delta, 0);
+    sum(grossByListing.values()) +
+    sumOf((charge: { gross: number }) => charge.gross)(charges) +
+    sumOf((modifier: BookingFacts["modifiers"][number]) => modifier.delta)(
+      facts.modifiers,
+    );
   const assessment =
     net < 0
       ? null
@@ -208,24 +210,28 @@ const bookingLegSpecs = (
  * `validateTransfer` ever sees them. A modifier
  * `delta` can be negative (a discount) but must still be a safe integer.
  */
-const amountProblem = (label: string, value: number): string | null => {
+const wholeNumberProblem = (
+  label: string,
+  value: number,
+  allowNegative: boolean,
+): string | null => {
   if (!Number.isFinite(value)) return `non-finite ${label}`;
-  if (value < 0) return `negative ${label}`;
+  if (!allowNegative && value < 0) return `negative ${label}`;
   if (!Number.isSafeInteger(value)) return `non-integer ${label}`;
   return null;
 };
 
+const amountProblem = (label: string, value: number): string | null =>
+  wholeNumberProblem(label, value, false);
+
 const modifierProblem = (
   modifier: BookingFacts["modifiers"][number],
-): string | null => {
-  if (!Number.isFinite(modifier.delta)) {
-    return `non-finite modifier ${modifier.modifierId} delta`;
-  }
-  if (!Number.isSafeInteger(modifier.delta)) {
-    return `non-integer modifier ${modifier.modifierId} delta`;
-  }
-  return null;
-};
+): string | null =>
+  wholeNumberProblem(
+    `modifier ${modifier.modifierId} delta`,
+    modifier.delta,
+    true,
+  );
 
 const assertValidFacts = (facts: BookingFacts): void => {
   const problems = compact([

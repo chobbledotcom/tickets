@@ -12,7 +12,6 @@
  * VALUES table — far under SQLite's expression-depth limit at 12 x 90 days.
  */
 
-import type { BatchAvailabilityItem } from "#db/attendee-types.ts";
 import { expandDailyRange } from "#db/attendees/capacity/range.ts";
 import type { ListingCapacityRow } from "#db/attendees/capacity/types.ts";
 import {
@@ -31,8 +30,9 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
-import { addToTotal } from "#fp";
+import { groupToMap, sumByKey, sumOf } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 /** One listing's or one group's cart demand. `perDay` holds the dated demand
@@ -40,16 +40,13 @@ import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
  * occupies the cap on every date too — lines on date-less-cap listings, whose
  * running total every statement counts. `undatedOnly` holds date-less lines
  * on per-date listings, which no dated statement of the write can ever see:
- * only the undated clause counts them. `runningTotal` holds every line's
- * quantity once, in write order — what the aggregate trigger adds to
- * `booked_quantity` per inserted line. `throughLastUndated` snapshots that
- * total at the bucket's last date-less line. Later dated lines raise the
- * running total, but no undated statement runs after that point. */
+ * only the undated clause counts them. `throughLastUndated` snapshots the
+ * cumulative quantity at the bucket's last date-less line. Later dated lines
+ * raise total quantity, but no undated statement runs after that point. */
 export type CapacityBucket = {
   everyDay: number;
   perDay: Map<string, number>;
   undatedOnly: number;
-  runningTotal: number;
   throughLastUndated: number;
 };
 
@@ -59,61 +56,73 @@ export type CartDemand = {
   listingDemand: Map<number, CapacityBucket>;
 };
 
-/** Find one bucket in the map, creating an empty one on first touch. */
-export const getOrCreateBucket = <K>(
-  buckets: Map<K, CapacityBucket>,
-  key: K,
-): CapacityBucket => {
-  const existing = buckets.get(key);
-  if (existing) return existing;
-  const created: CapacityBucket = {
-    everyDay: 0,
-    perDay: new Map(),
-    runningTotal: 0,
-    throughLastUndated: 0,
-    undatedOnly: 0,
-  };
-  // single-assignment-ignore: caches created bucket in caller map
-  buckets.set(key, created);
-  return created;
+/** One cart line carrying its listing and group facts for demand folding. */
+export type CartDemandLine = {
+  date?: string | null | undefined;
+  durationDays?: number | undefined;
+  groupIds: readonly number[];
+  listingId: number;
+  listingType: ListingCapacityRow["listingType"];
+  quantity: number;
 };
 
-/** Add one cart line's demand to its listing's or group's bucket. A
- * zero-quantity line demands nothing and adds nothing. Dated lines on
- * per-date counting listings occupy their days. Every other line only bumps
- * the running total that the write's statements count. A date-less line on a
- * per-date listing is visible to that total alone. It also pins the running
- * total its write statement reads. No undated statement runs after it, so
- * later dated lines never raise that state. */
-export const addDemandToBucket = (
-  bucket: CapacityBucket,
-  listing: Pick<ListingCapacityRow, "listingType">,
-  item: BatchAvailabilityItem,
-  date: string | null | undefined,
-): void => {
-  if (item.quantity <= 0) return;
-  // single-assignment-ignore: accumulates running total in caller bucket
-  bucket.runningTotal += item.quantity;
-  if (!countsPerDate(listing.listingType)) {
-    // single-assignment-ignore: accumulates dateless demand in caller bucket
-    bucket.everyDay += item.quantity;
-    // single-assignment-ignore: records running total at undated line
-    bucket.throughLastUndated = bucket.runningTotal;
-    return;
-  }
-  if (!date) {
-    // single-assignment-ignore: accumulates undated demand in caller bucket
-    bucket.undatedOnly += item.quantity;
-    // single-assignment-ignore: records running total at undated line
-    bucket.throughLastUndated = bucket.runningTotal;
-    return;
-  }
-  for (const day of expandDailyRange(
-    parseDateStringOrThrow(date, "a stored booking date"),
-    item.durationDays ?? 1,
-  )) {
-    addToTotal(bucket.perDay, day, item.quantity);
-  }
+const sumQuantity = sumOf((line: CartDemandLine) => line.quantity);
+
+const isUndatedLine = (line: CartDemandLine): boolean =>
+  !countsPerDate(line.listingType) || !line.date;
+
+/** Fold one key's positive-quantity cart lines into a single capacity bucket. */
+const buildBucket = (lines: readonly CartDemandLine[]): CapacityBucket => {
+  const everyDay = sumQuantity(
+    lines.filter((line) => !countsPerDate(line.listingType)),
+  );
+  const undatedOnly = sumQuantity(
+    lines.filter((line) => countsPerDate(line.listingType) && !line.date),
+  );
+  const lastUndatedIndex = lines.findLastIndex(isUndatedLine);
+  const throughLastUndated = sumQuantity(lines.slice(0, lastUndatedIndex + 1));
+  const perDay = sumByKey(
+    (entry: { day: string; quantity: number }) => entry.day,
+    (entry) => entry.quantity,
+  )(
+    lines.flatMap((line) => {
+      if (!countsPerDate(line.listingType) || !line.date) return [];
+      return expandDailyRange(
+        parseDateStringOrThrow(line.date, "a stored booking date"),
+        line.durationDays ?? 1,
+      ).map((day) => ({ day, quantity: line.quantity }));
+    }),
+  );
+  return { everyDay, perDay, throughLastUndated, undatedOnly };
+};
+
+const bucketsByKey = (
+  entries: readonly { key: number; line: CartDemandLine }[],
+): Map<number, CapacityBucket> =>
+  mapMapValues(
+    groupToMap(
+      (entry: { key: number; line: CartDemandLine }) => entry.key,
+      (entry) => entry.line,
+    )(entries),
+    buildBucket,
+  );
+
+/** Fold cart lines into listing and group demand buckets. Zero-quantity lines
+ * demand nothing and add no bucket. Dated lines on per-date listings occupy
+ * their days. Every other line raises the running total and pins the snapshot
+ * at the bucket's last date-less line. */
+export const buildCartDemand = (
+  lines: readonly CartDemandLine[],
+): CartDemand => {
+  const positive = lines.filter((line) => line.quantity > 0);
+  return {
+    groupDemand: bucketsByKey(
+      positive.flatMap((line) => line.groupIds.map((key) => ({ key, line }))),
+    ),
+    listingDemand: bucketsByKey(
+      positive.map((line) => ({ key: line.listingId, line })),
+    ),
+  };
 };
 
 const hasUndatedDemand = (bucket: CapacityBucket): boolean =>

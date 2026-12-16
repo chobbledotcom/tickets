@@ -1,5 +1,6 @@
 // effects: pure
-import { sumByKey } from "#fp";
+import { mapNotNullish, sumByKey } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import type {
   OrderOption,
@@ -47,14 +48,12 @@ const countOn = (source: PoolDayMap, pool: string, day: string) =>
   source.get(pool)?.get(day);
 
 const demandFromEntries = (entries: readonly PoolDayEntry[]): PoolDayMap =>
-  new Map(
-    [...Map.groupBy(entries, (entry) => entry.pool)].map(([pool, list]) => [
-      pool,
-      sumByKey(
-        (entry: PoolDayEntry) => entry.day,
-        (entry) => entry.amount,
-      )(list),
-    ]),
+  mapMapValues(
+    Map.groupBy(entries, (entry) => entry.pool),
+    sumByKey(
+      (entry: PoolDayEntry) => entry.day,
+      (entry) => entry.amount,
+    ),
   );
 
 /** The days one booking's demand occupies for one listing, from the spans
@@ -151,16 +150,11 @@ const firstShortPool = (
 /** Take the demand out of every tracked pool day (demand on untracked or
  * unlimited pools needs no bookkeeping). */
 const subtractDemand = (ledger: PoolDayMap, demand: PoolDayMap): PoolDayMap =>
-  new Map(
-    [...ledger].map(([pool, byDay]) => [
-      pool,
-      new Map(
-        [...byDay].map(([day, remaining]) => [
-          day,
-          remaining - (countOn(demand, pool, day) ?? 0),
-        ]),
-      ),
-    ]),
+  mapMapValues(ledger, (byDay, pool) =>
+    mapMapValues(
+      byDay,
+      (remaining, day) => remaining - (countOn(demand, pool, day) ?? 0),
+    ),
   );
 
 /** Whether this option's availability can be judged right now. */
@@ -227,10 +221,9 @@ export const evaluateOrder = (
   dateChosen: boolean,
 ): Map<string, OrderOptionState> => {
   const optionByKey = new Map(options.map((option) => [option.key, option]));
-  const selections = selectedKeys.flatMap((key) => {
-    const option = optionByKey.get(key);
-    return option === undefined ? [] : [option];
-  });
+  const selections = mapNotNullish((key: string) => optionByKey.get(key))(
+    selectedKeys,
+  );
   const selectedSet = new Set(selections.map((option) => option.key));
 
   // Commit each selection's demand in cart order. A selection whose demand no

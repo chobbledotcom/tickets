@@ -55,8 +55,7 @@ const getCachedSession = (token: string): Session | null | undefined => {
  * Cache a session lookup result
  */
 const cacheSession = (token: string, session: Session | null): void => {
-  // single-assignment-ignore: stores session entry in TTL cache
-  sessionCache.set(token, session);
+  sessionCache.put(token, session);
 };
 
 /**
@@ -64,8 +63,7 @@ const cacheSession = (token: string, session: Session | null): void => {
  * restores, and writes able to clear it without importing this module.
  */
 const resetSessionCache = (cause: CacheInvalidation = "manual"): void => {
-  // single-assignment-ignore: clears all entries from session cache
-  sessionCache.clear();
+  sessionCache.invalidate();
   primaryRefill.afterInvalidation(cause === "write");
 };
 

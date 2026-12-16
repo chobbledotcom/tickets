@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { askProvider } from "#payment/provider-call.ts";
 import { withExactRefundMoney } from "#payment/provider-failures.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
@@ -15,25 +16,25 @@ import {
   squareRefundFailure,
 } from "#shared/square/outcomes.ts";
 import type { SquarePayment, SquareRefund } from "#shared/square/wire.ts";
+import { guardFor } from "#shared/validation/guard.ts";
 
 /** The two client methods payment reads and refunds need. */
 export type SquarePaymentClient = Pick<SquareClient, "payments" | "refunds">;
 
 type GetSquarePaymentClient = () => Promise<SquarePaymentClient | null>;
 
-const SQUARE_PAYMENT_STATUSES = [
+const SquarePaymentStatusSchema = v.picklist([
   "APPROVED",
   "PENDING",
   "COMPLETED",
   "CANCELED",
   "FAILED",
-] as const;
-export type SquarePaymentStatus = (typeof SQUARE_PAYMENT_STATUSES)[number];
+]);
+export type SquarePaymentStatus = v.InferOutput<
+  typeof SquarePaymentStatusSchema
+>;
 
-export const isSquarePaymentStatus = (
-  status: string,
-): status is SquarePaymentStatus =>
-  SQUARE_PAYMENT_STATUSES.some((known) => known === status);
+export const isSquarePaymentStatus = guardFor(SquarePaymentStatusSchema);
 
 /** Read one Square payment without collapsing absence, outages, and invalid
  * data into the same answer. */

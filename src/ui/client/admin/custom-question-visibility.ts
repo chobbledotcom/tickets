@@ -14,6 +14,7 @@
  * answer for a ticket that the order does not take. */
 import { range } from "#fp";
 import {
+  cloneContent,
   requiredAttribute,
   requiredChild,
   setDomProps,
@@ -101,10 +102,7 @@ const newTicketField = (
   template: HTMLTemplateElement,
   unit: number,
 ): HTMLElement => {
-  const field = document.importNode(
-    template.content.firstElementChild as HTMLElement,
-    true,
-  );
+  const field = cloneContent(template.content.firstElementChild as HTMLElement);
   field.dataset.unit = String(unit);
   requiredChild(field, "[data-ticket-label]").textContent = requiredAttribute(
     group,

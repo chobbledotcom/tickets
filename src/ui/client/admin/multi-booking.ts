@@ -4,6 +4,7 @@
 import { buildEmbedSnippets } from "#shared/embed.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import {
+  forEachMatch,
   requiredAttribute,
   requiredChild,
   setValue,
@@ -17,23 +18,31 @@ export const initMultiBookingBuilder = (): void => {
   );
   if (!multiUrl) return;
 
-  const multiEmbedScript = requiredChild<HTMLInputElement>(
-    document,
-    "[data-multi-booking-embed-script]",
+  const bindField = (input: HTMLInputElement) => {
+    const placeholder = input.placeholder;
+    return (value: string): void => {
+      setValue(input, value);
+      input.placeholder = value === "" ? placeholder : "";
+    };
+  };
+
+  const setUrl = bindField(multiUrl);
+  const setScript = bindField(
+    requiredChild<HTMLInputElement>(
+      document,
+      "[data-multi-booking-embed-script]",
+    ),
   );
-  const multiEmbedIframe = requiredChild<HTMLInputElement>(
-    document,
-    "[data-multi-booking-embed-iframe]",
+  const setIframe = bindField(
+    requiredChild<HTMLInputElement>(
+      document,
+      "[data-multi-booking-embed-iframe]",
+    ),
   );
   const selectedSlugs = stateCell<string[]>([]);
   const domain = requiredAttribute(multiUrl, "data-domain");
-  const urlPlaceholder = multiUrl.placeholder;
-  const embedScriptPlaceholder = multiEmbedScript.placeholder;
-  const embedIframePlaceholder = multiEmbedIframe.placeholder;
 
-  for (const cb of document.querySelectorAll<HTMLInputElement>(
-    "[data-multi-booking-slug]",
-  )) {
+  forEachMatch<HTMLInputElement>("[data-multi-booking-slug]", (cb) => {
     cb.addEventListener("change", () => {
       const slug = requiredAttribute(cb, "data-multi-booking-slug");
       const slugs = selectedSlugs.update((current) =>
@@ -43,21 +52,15 @@ export const initMultiBookingBuilder = (): void => {
       );
       if (slugs.length >= 2) {
         const url = `https://${domain}/ticket/${slugs.join("+")}`;
-        setValue(multiUrl, url);
-        multiUrl.placeholder = "";
         const { script, iframe } = buildEmbedSnippets(url);
-        setValue(multiEmbedScript, script);
-        setValue(multiEmbedIframe, iframe);
-        multiEmbedScript.placeholder = "";
-        multiEmbedIframe.placeholder = "";
+        setUrl(url);
+        setScript(script);
+        setIframe(iframe);
       } else {
-        setValue(multiUrl, "");
-        multiUrl.placeholder = urlPlaceholder;
-        setValue(multiEmbedScript, "");
-        setValue(multiEmbedIframe, "");
-        multiEmbedScript.placeholder = embedScriptPlaceholder;
-        multiEmbedIframe.placeholder = embedIframePlaceholder;
+        setUrl("");
+        setScript("");
+        setIframe("");
       }
     });
-  }
+  });
 };

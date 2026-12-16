@@ -8,23 +8,11 @@
  * cart state and the storage behind it.
  */
 
-import { createButton, createElement, labeledButton } from "./dom.ts";
+import { createElement, labeledButton, textElement } from "./dom.ts";
 
 /** Set an element's text content if the element exists (escaping-safe). */
 export const setText = (el: Element | null, text: string): void => {
   if (el) el.textContent = text;
-};
-
-/** Create an element with text content and an optional class name. */
-export const textElement = <Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag,
-  text: string,
-  className?: string,
-): HTMLElementTagNameMap[Tag] => {
-  const el = document.createElement(tag);
-  if (className !== undefined) el.className = className;
-  el.textContent = text;
-  return el;
 };
 
 /** Build one cart row: its name, its price label, and its stepper or remove control. */
@@ -41,8 +29,7 @@ export const buildCartRow = ({
   priceText: string;
   quantity: number;
 }): HTMLElement => {
-  const row = document.createElement("div");
-  row.className = "row";
+  const row = createElement("div", { className: "row" });
   row.append(
     textElement("span", name, "name"),
     textElement("span", priceText, "price"),
@@ -99,14 +86,15 @@ export const buildCartShell = (
 };
 
 const buildButton = (onOpen: () => void): HTMLButtonElement => {
-  const button = createButton("cart-button");
-  button.hidden = true;
-  const count = document.createElement("span");
-  count.className = "count";
-  count.textContent = "0";
-  const label = document.createElement("span");
-  label.textContent = "Cart ";
-  button.append(label, count);
+  const button = createElement("button", {
+    className: "cart-button",
+    hidden: true,
+    type: "button",
+  });
+  button.append(
+    textElement("span", "Cart "),
+    textElement("span", "0", "count"),
+  );
   button.addEventListener("click", onOpen);
   return button;
 };
@@ -117,8 +105,7 @@ const buildStepperShell = (
   controls: HTMLElement[],
   onRemove: () => void,
 ): HTMLElement => {
-  const wrap = document.createElement("span");
-  wrap.className = "stepper";
+  const wrap = createElement("span", { className: "stepper" });
   const remove = buildActionButton("Remove", "", onRemove);
   wrap.append(...controls, remove);
   return wrap;
@@ -128,24 +115,18 @@ const buildStepper = (
   quantity: number,
   onChange: (next: number) => void,
 ): HTMLElement => {
-  /* jscpd:ignore-start -- plain DOM button creation coincidence */
   const stepButton = (
     symbol: string,
     label: string,
     delta: number,
   ): HTMLButtonElement => {
-    const button = createElement("button", {
-      textContent: symbol,
-      type: "button",
-    });
+    const button = labeledButton(symbol);
     button.setAttribute("aria-label", label);
     button.addEventListener("click", () => onChange(quantity + delta));
     return button;
   };
-  /* jscpd:ignore-end */
   const dec = stepButton("−", "Decrease quantity", -1);
-  const value = document.createElement("span");
-  value.textContent = String(quantity);
+  const value = textElement("span", String(quantity));
   const inc = stepButton("+", "Increase quantity", 1);
   return buildStepperShell([dec, value, inc], () => onChange(0));
 };

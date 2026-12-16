@@ -10,7 +10,7 @@
  *
  *  Pure: no table metadata — callers pass the valid keys in. */
 
-import { uniqueBy } from "#fp";
+import { mapNotNullish, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { parseEach, type Result } from "#shared/result.ts";
 
@@ -93,9 +93,9 @@ const parseColumnTemplate =
     }
 
     const filters = new Map<TKey, string>(
-      uniqueTags.flatMap(({ filter, key }) =>
-        filter ? [[key, filter] as const] : [],
-      ),
+      mapNotNullish(({ filter, key }: ParsedTag<TKey>) =>
+        filter ? ([key, filter] as const) : null,
+      )(uniqueTags),
     );
     return { ok: true, value: { columns, filters } };
   };

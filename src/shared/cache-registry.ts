@@ -107,10 +107,7 @@ export const resetAllCaches = (cause: CacheInvalidation = "write"): void => {
 const setsIntersect = (
   a: ReadonlySet<string>,
   b: ReadonlySet<string>,
-): boolean => {
-  for (const v of a) if (b.has(v)) return true;
-  return false;
-};
+): boolean => [...a].some((v) => b.has(v));
 
 /**
  * Register `invalidate` to run whenever any of `tables` is written.

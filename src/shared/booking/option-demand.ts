@@ -11,6 +11,7 @@
  * Pure: callers hand in the resolved listings, holidays, and date.
  */
 
+import { maxBy } from "@std/collections/max-by";
 import * as v from "valibot";
 import {
   childSelectableForSpan,
@@ -36,8 +37,14 @@ import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { collectItems, stateCell } from "#shared/fp-cells.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
 const UnitsMapSchema = v.map(v.number(), v.number());
@@ -104,16 +111,13 @@ type FoldedDemand = {
 /** One fold attempt at one span, or why the span fails. A parent's fold and
  * a whole option's fold share the shape, so the option fold sums the parent
  * folds. */
-type SpanFold =
-  | ({ ok: true } & FoldedDemand)
-  | { failure: SpanFailure; ok: false };
+type SpanFold = Result<FoldedDemand, SpanFailure>;
 
 /** A span the form can book where no child quantity is guaranteed yet. */
-const NOTHING_FOLDED: SpanFold = {
-  ok: true,
+const NOTHING_FOLDED: SpanFold = okResult({
   spans: new Map(),
   units: new Map(),
-};
+});
 
 const parentFoldsAtSpan = (
   state: ReturnType<typeof emptyFoldState>,
@@ -133,7 +137,7 @@ const parentFoldsAtSpan = (
     parent.listing.listingType === "daily" &&
     !isBookingRangeValid(parent.listing, date, durationDays, holidays)
   ) {
-    return { failure: "parent_date", ok: false };
+    return errorResult("parent_date");
   }
   // A parent without children folds trivially: the form's walk never
   // reaches the child resolver for it.
@@ -149,10 +153,9 @@ const parentFoldsAtSpan = (
     // children can serve the span, and the buyer must pick one — the form
     // can still book it. Only an empty bookable set refuses.
     if (candidates.length > 0) return NOTHING_FOLDED;
-    return {
-      failure: whyNoChildServes(children, date, durationDays, holidays),
-      ok: false,
-    };
+    return errorResult(
+      whyNoChildServes(children, date, durationDays, holidays),
+    );
   }
   for (const { child, qty } of resolved) {
     const error = foldChild(
@@ -163,10 +166,9 @@ const parentFoldsAtSpan = (
       parent.listing.id,
       undefined,
     );
-    if (error !== null) return { failure: "capacity", ok: false };
+    if (error !== null) return errorResult("capacity");
   }
-  return {
-    ok: true,
+  return okResult({
     spans: new Map(
       resolved.map(({ child }) => [child.listing.id, durationDays]),
     ),
@@ -174,7 +176,7 @@ const parentFoldsAtSpan = (
       ({ child }: { child: TicketListing; qty: number }) => child.listing.id,
       ({ qty }) => qty,
     )(resolved),
-  };
+  });
 };
 
 /** The units one parent books in the option, or 0 when it books none. */
@@ -261,18 +263,12 @@ const spanOutcome = (
     memberAtSpan(question, parent, dayCount),
   );
   if (requiredDurations(state.customisableDuration, members).size > 1) {
-    return { failure: "capacity", ok: false };
+    return errorResult("capacity");
   }
-  const failure = stateCell<SpanFailure | null>(null);
-  const folds = collectItems<FoldedDemand>((emit) => {
-    for (const {
-      parent,
-      parentQty,
-      durationDays,
-      children,
-      candidates,
-    } of members) {
-      const fold = parentFoldsAtSpan(
+  const choices = question.choices ?? new FormParams();
+  const folds = parseEach(
+    ({ parent, parentQty, durationDays, children, candidates }: SpanMember) =>
+      parentFoldsAtSpan(
         state,
         parent,
         children,
@@ -281,33 +277,22 @@ const spanOutcome = (
         durationDays,
         question.date,
         question.holidays,
-        question.choices ?? new FormParams(),
-      );
-      if (!fold.ok) {
-        failure.write(fold.failure);
-        return;
-      }
-      emit(fold);
-    }
-  });
-  const failed = failure.get();
-  if (failed !== null) return { failure: failed, ok: false };
+        choices,
+      ),
+  )(members);
+  if (!folds.ok) return folds;
   const units = sumByKey(
     ([listingId]: readonly [number, number]) => listingId,
     ([, qty]) => qty,
-  )(folds.flatMap((fold) => [...fold.units]));
-  const spans = new Map(
-    [
-      ...Map.groupBy(
-        folds.flatMap((fold) => [...fold.spans]),
-        ([listingId]) => listingId,
-      ),
-    ].map(([listingId, entries]) => [
-      listingId,
-      Math.max(...entries.map(([, span]) => span)),
-    ]),
+  )(folds.value.flatMap((fold) => [...fold.units]));
+  const spans = mapMapValues(
+    Map.groupBy(
+      folds.value.flatMap((fold) => [...fold.spans]),
+      ([listingId]) => listingId,
+    ),
+    (entries) => Math.max(...entries.map(([, span]) => span)),
   );
-  return { ok: true, spans, units };
+  return okResult({ spans, units });
 };
 
 /** The option's refusal. No demand folds in a refusal, so no span map
@@ -386,14 +371,11 @@ const alternativeOf = (
  * demand is the option's committed preview. */
 export const widestAlternative = (
   alternatives: readonly Alternative[],
-): Alternative => {
-  const [first] = firstOf(alternatives, "widestAlternative: no alternatives");
-  return alternatives.reduce(
-    (widest, alternative) =>
-      alternative.dayCount > widest.dayCount ? alternative : widest,
-    first,
+): Alternative =>
+  requireValue(
+    maxBy(alternatives, (alternative: Alternative) => alternative.dayCount),
+    "widestAlternative: no alternatives",
   );
-};
 
 /** Judge one option the way the booking form books it. It judges every span
  * the form's own page rules offer, at the chosen date, or date-less in the
@@ -418,15 +400,15 @@ export const judgeOptionDemand = (
     outcome: spanOutcome(question, dayCount),
   }));
   const failures = judged.flatMap(({ outcome }) =>
-    outcome.ok ? [] : [outcome.failure],
+    outcome.ok ? [] : [outcome.error],
   );
   const alternatives = judged.flatMap(({ dayCount, outcome }): Alternative[] =>
     outcome.ok
       ? [
           alternativeOf(question, {
             dayCount,
-            spans: outcome.spans,
-            units: outcome.units,
+            spans: outcome.value.spans,
+            units: outcome.value.units,
           }),
         ]
       : [],

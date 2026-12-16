@@ -6,6 +6,7 @@ import {
 } from "#accounting/store.ts";
 import { uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
+import { type Result, tryResultAsync } from "#shared/result.ts";
 import { logRefundLedgerError } from "./log.ts";
 import {
   type ComputedRefund,
@@ -26,28 +27,29 @@ const postComputedRefund = async (
   attendeeId: number,
   computed: ComputedRefund,
 ): Promise<RefundLedgerResult> => {
-  try {
-    await postTransferGroups(computed.groups, computed.statements);
-    return computed.result;
-  } catch (error) {
-    logRefundLedgerError({ attendeeId, error, kind: "single_post" });
-    return computed.postFailureResult;
-  }
+  const posted = await tryResultAsync(() =>
+    postTransferGroups(computed.groups, computed.statements),
+  );
+  if (posted.ok) return computed.result;
+  logRefundLedgerError({
+    attendeeId,
+    error: posted.error,
+    kind: "single_post",
+  });
+  return computed.postFailureResult;
 };
 
 const prepareAttendeeRefund = async (
   input: RefundPlanInput,
 ): Promise<ComputedRefund | null> => {
-  try {
-    return await computeAttendeeRefund(input);
-  } catch (error) {
-    logRefundLedgerError({
-      attendeeId: input.attendeeId,
-      error,
-      kind: "single_preparation",
-    });
-    return null;
-  }
+  const prepared = await tryResultAsync(() => computeAttendeeRefund(input));
+  if (prepared.ok) return prepared.value;
+  logRefundLedgerError({
+    attendeeId: input.attendeeId,
+    error: prepared.error,
+    kind: "single_preparation",
+  });
+  return null;
 };
 
 /**
@@ -110,21 +112,16 @@ const pairedPlans = (
     ),
   }));
 
-type RefundLedgerBatchStep<Result> =
-  | { kind: "completed"; result: Result }
-  | { kind: "failed" };
-
-const runRefundLedgerBatchStep = async <Result>(
+const runRefundLedgerBatchStep = async <T>(
   attendeeCount: number,
   kind: "batch_post" | "batch_preparation",
-  run: () => Promise<Result>,
-): Promise<RefundLedgerBatchStep<Result>> => {
-  try {
-    return { kind: "completed", result: await run() };
-  } catch (error) {
-    logRefundLedgerError({ attendeeCount, error, kind });
-    return { kind: "failed" };
+  run: () => Promise<T>,
+): Promise<Result<T, unknown>> => {
+  const attempt = await tryResultAsync(run);
+  if (!attempt.ok) {
+    logRefundLedgerError({ attendeeCount, error: attempt.error, kind });
   }
+  return attempt;
 };
 
 /** Record many attendees from one read snapshot and one bounded write. */
@@ -144,8 +141,8 @@ export const recordAttendeeRefundsBatch = async (
         })),
       ),
   );
-  if (computed.kind === "failed") return failureResults(targets);
-  const plans = pairedPlans(targets, computed.result);
+  if (!computed.ok) return failureResults(targets);
+  const plans = pairedPlans(targets, computed.value);
 
   const posted = await runRefundLedgerBatchStep(
     targets.length,
@@ -156,7 +153,7 @@ export const recordAttendeeRefundsBatch = async (
         plans.map((plan) => plan.computed.statements),
       ),
   );
-  if (posted.kind === "failed") {
+  if (!posted.ok) {
     return new Map(
       plans.map(({ attendeeId, computed }) => [
         attendeeId,
@@ -167,7 +164,7 @@ export const recordAttendeeRefundsBatch = async (
   return new Map(
     plans.map(({ attendeeId, computed }, index) => {
       const result = requireValue(
-        posted.result[index],
+        posted.value[index],
         `Refund ledger omitted attendee ${attendeeId}`,
       );
       if (result.kind === "conflict") {

@@ -113,8 +113,7 @@ const handleStatus =
   (payload: Record<string, unknown>): Promise<void> =>
     withReferencedRow(payload, async (row) => {
       await logActivity(note(payload), row.listing_id, row.attendee_id);
-      // single-assignment-ignore: records delete removes a database row
-      await records.sms_messages.delete(row.id);
+      await records.sms_messages.remove(row.id);
     });
 
 const inboundWebhookId = (payload: Record<string, unknown>): string =>

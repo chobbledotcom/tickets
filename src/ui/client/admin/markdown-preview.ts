@@ -14,7 +14,6 @@
  */
 
 import { once } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
 import {
   MARKDOWN_PREVIEW_TEMPLATE_ID,
   type PreviewCopy,
@@ -23,9 +22,11 @@ import {
 import { openAdminModal } from "#src/ui/client/admin/modal.ts";
 import {
   cloneContent,
+  createElement,
   csrfTokenFor,
   requiredChild,
 } from "#src/ui/client/dom.ts";
+import { createRequestGate } from "#src/ui/client/lifecycle.ts";
 
 /** A failed request leaves the field's text intact. */
 const fetchPreview = async (
@@ -82,16 +83,13 @@ export const initMarkdownPreview = (): void => {
     // the textarea's next sibling.
     const counter = counterAfter(textarea);
 
-    const footer = document.createElement("div");
-    footer.className = "md-editor-footer";
+    const footer = createElement("div", { className: "md-editor-footer" });
 
     const link = cloneContent(open);
-    const getContent = once(() => {
-      const content = document.createElement("div");
-      content.className = "md-preview-content prose";
-      return content;
-    });
-    const request = stateCell(0);
+    const getContent = once(() =>
+      createElement("div", { className: "md-preview-content prose" }),
+    );
+    const request = createRequestGate();
     link.addEventListener("click", async () => {
       const preview = openAdminModal(
         {
@@ -102,9 +100,9 @@ export const initMarkdownPreview = (): void => {
         getContent(),
       );
       preview.replaceChildren(cloneContent(notes.loading));
-      const current = request.update((count) => count + 1);
+      const current = request.next();
       const html = await fetchPreview(textarea);
-      if (current !== request.get()) return;
+      if (!request.isCurrent(current)) return;
       if (html === null || html === "") {
         const note = html === null ? notes.failed : notes.empty;
         preview.replaceChildren(cloneContent(note));

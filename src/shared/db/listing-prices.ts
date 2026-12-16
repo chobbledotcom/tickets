@@ -13,6 +13,7 @@ import * as v from "valibot";
 import { execute, queryAll, type TxScope } from "#db/client.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
 import {
+  dayPricesFromRows,
   PRICE_TYPE_DAY_COUNT,
   PRICE_TYPE_GROUP,
   PRICE_TYPE_GROUP_DAY,
@@ -32,9 +33,11 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
-import { loadByUniqueIds } from "#shared/fp-records.ts";
+import { foldGroupedForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type DayPrices, parseDayPrices } from "#types";
 
 /** The `price_id` composition for one (package group, day count) override. The
@@ -179,17 +182,38 @@ export const removeGroupPricesStatement = (
 };
 
 /** A raw day-price row as selected from `listing_prices`. */
-export type DayPriceRow = {
+type DayPriceRow = {
   listing_id: number;
   price_id: string;
   unit_price: number;
 };
 
-/** Fold `group_day` rows into a map of group id to day-count prices, deriving each
- * row's day count from its `"<groupId>/<n>"` price_id. */
+const parseGroupDayPriceId = (
+  priceId: string,
+): { dayCount: number; groupId: number } => {
+  const [groupText, dayText] = priceId.split("/");
+  return {
+    dayCount: requireValue(
+      parsePositiveInt(
+        requireValue(dayText, `Invalid group day-price id: ${priceId}`),
+      ),
+      `Invalid group day-price day count: ${priceId}`,
+    ),
+    groupId: requireValue(
+      parsePositiveInt(
+        requireValue(groupText, `Invalid group day-price id: ${priceId}`),
+      ),
+      `Invalid group day-price group id: ${priceId}`,
+    ),
+  };
+};
+
+/** Fold `group_day` rows into a map of listing id to day-count prices, deriving
+ * each row's day count from its `"<groupId>/<n>"` price_id. */
 const foldGroupDayRows = groupToNestedMap(
   (row: DayPriceRow) => row.listing_id,
-  (row) => [Number(row.price_id.split("/")[1]), row.unit_price] as const,
+  (row) =>
+    [parseGroupDayPriceId(row.price_id).dayCount, row.unit_price] as const,
 );
 
 /** One package group's per-day member overrides, or empty when none exist. The
@@ -218,15 +242,11 @@ export const getGroupDayPricesByGroupIds = (
       WHERE listingPrice.price_type = ${PRICE_TYPE_GROUP_DAY}
         AND groupListing.group_id IN (${sqlList(ids)})`,
     );
-    const rowsByGroup = Map.groupBy(rows, (row) =>
-      Number(row.price_id.split("/")[0]),
-    );
-    return new Map(
-      ids.map((groupId) => [
-        groupId,
-        foldGroupDayRows(rowsByGroup.get(groupId) ?? []),
-      ]),
-    );
+    return foldGroupedForKeys(
+      ids,
+      (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
+      foldGroupDayRows,
+    )(rows);
   });
 
 /** A full replace of a listing's per-day prices. These rows are the SOURCE of
@@ -272,9 +292,8 @@ export const getListingDayPrices = async (
       .where({ listingId, priceType: PRICE_TYPE_DAY_COUNT })
       .pick("priceId", "unitPrice"),
   );
-  const rows = v.parse(v.array(DayCountPriceRowSchema), result.rows);
-  return parseDayPrices(
-    Object.fromEntries(rows.map((row) => [Number(row.priceId), row.unitPrice])),
+  return dayPricesFromRows(
+    v.parse(v.array(DayCountPriceRowSchema), result.rows),
   );
 };
 

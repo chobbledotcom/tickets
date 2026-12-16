@@ -55,6 +55,7 @@ describe("constantTimeEqual", () => {
 
 describe("encoding helpers", () => {
   it("joins byte arrays in order", () => {
+    expect(concatBytes([])).toEqual(new Uint8Array());
     expect(
       concatBytes([
         new Uint8Array([0, 1]),

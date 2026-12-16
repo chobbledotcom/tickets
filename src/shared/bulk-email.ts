@@ -9,6 +9,7 @@
  * plus unsubscribe footer.
  */
 
+import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
@@ -30,7 +31,7 @@ import {
 import { loadTargetPiiBlobs } from "#shared/bulk-email-targets/registry.ts";
 import {
   type BulkEmailTarget,
-  isBulkEmailTarget,
+  BulkEmailTargetSchema,
   type TargetReader,
 } from "#shared/bulk-email-targets/types.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
@@ -51,7 +52,7 @@ import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
-import { isRecord } from "#types";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 // ── Recipient resolution ────────────────────────────────────────────
 
@@ -94,23 +95,20 @@ export type BulkEmailDraft = {
   readonly target: BulkEmailTarget;
 };
 
-const isBulkEmailDraft = (val: unknown): val is BulkEmailDraft =>
-  isRecord(val) &&
-  typeof val.subject === "string" &&
-  typeof val.body === "string" &&
-  typeof val.marketing === "boolean" &&
-  isBulkEmailTarget(val.target);
+const BulkEmailDraftSchema = v.object({
+  body: v.string(),
+  marketing: v.boolean(),
+  subject: v.string(),
+  target: BulkEmailTargetSchema,
+});
 
 /** Serialize a draft for storage in settings. */
 export const serializeDraft = (draft: BulkEmailDraft): string =>
   JSON.stringify(draft);
 
 /** Parse a stored draft, returning null for missing or malformed values. */
-export const parseDraft = (raw: string): BulkEmailDraft | null => {
-  if (!raw) return null;
-  const parsed = parseJsonOrNull(raw);
-  return isBulkEmailDraft(parsed) ? parsed : null;
-};
+export const parseDraft = (raw: string): BulkEmailDraft | null =>
+  raw ? parseOrNull(BulkEmailDraftSchema, parseJsonOrNull(raw)) : null;
 
 type DraftValidation =
   | { valid: true; draft: BulkEmailDraft }

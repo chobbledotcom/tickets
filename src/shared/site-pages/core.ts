@@ -10,7 +10,9 @@
  * lives here and is exercised by plain-object unit tests.
  */
 
-import { identity, mapById, requiredMapValue, uniqueBy } from "#fp";
+import { minWith } from "@std/collections/min-with";
+import { byId, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 import {
   sitePageItemTargets,
   targetOfPageItem,
@@ -68,31 +70,29 @@ export const buildForest = (
   pages: readonly SitePageNavRow[],
   items: readonly SitePageItem[],
 ): Forest => {
-  const byId = mapById(identity<SitePageNavRow>)(pages);
+  const pagesById = byId(pages);
 
-  const itemsByPage = new Map(
-    [...Map.groupBy(items, (item) => item.pageId)].map(([pageId, list]) => [
-      pageId,
-      list.toSorted(itemOrder),
-    ]),
+  const itemsByPage = mapMapValues(
+    Map.groupBy(items, (item) => item.pageId),
+    (list) => list.toSorted(itemOrder),
   );
 
   // First page-parent wins (the app guarantees at most one). An edge whose
-  // parent page is not in `byId` is ignored, so the child stays a root.
+  // parent page is not in `pagesById` is ignored, so the child stays a root.
   // Dangling edges from concurrent deletes or stale adds degrade safely
   // instead of breaking consumers that dereference a parent.
   const parentByChild = pageParentMapFromEdges(
     [...itemsByPage]
-      .filter(([pageId]) => byId.has(pageId))
+      .filter(([pageId]) => pagesById.has(pageId))
       .flatMap(([, list]) => list),
   );
 
-  const rootIds = [...byId.values()]
+  const rootIds = [...pagesById.values()]
     .filter((p) => !parentByChild.has(p.id))
     .toSorted(bySortOrderThenId)
     .map((p) => p.id);
 
-  return { byId, itemsByPage, parentByChild, rootIds };
+  return { byId: pagesById, itemsByPage, parentByChild, rootIds };
 };
 
 /** The minimal projection the ancestry/cycle walks read — a full {@link Forest}
@@ -181,15 +181,19 @@ const anchorPageId = (
   // A leaf can sit under several pages. Pick by the occurrence's own edge
   // `sort_order`, then page id. The parent page's root order is unused while
   // the page is nested.
-  const candidates = [...forest.itemsByPage]
-    .flatMap(([pid, list]) => {
+  const candidates = mapNotNullish(
+    ([pid, list]: [number, readonly SitePageItem[]]) => {
       const match = list.find((i) => i.itemType === kind && i.itemId === id);
       return match && forest.byId.has(pid)
-        ? [{ edgeOrder: match.sortOrder, pageId: pid }]
-        : [];
-    })
-    .toSorted((x, y) => x.edgeOrder - y.edgeOrder || x.pageId - y.pageId);
-  return candidates[0]?.pageId ?? null;
+        ? { edgeOrder: match.sortOrder, pageId: pid }
+        : null;
+    },
+  )(forest.itemsByPage);
+  const anchor = minWith(
+    candidates,
+    (x, y) => x.edgeOrder - y.edgeOrder || x.pageId - y.pageId,
+  );
+  return anchor?.pageId ?? null;
 };
 
 /** The page ids of the active nav chain, root-first: the anchor page and its
@@ -259,12 +263,10 @@ export const buildNavModel = (
 
   const levelOf = (pageId: number, i: number): NavNode[] => {
     const activeKey = activeKeyAt(i);
-    return (forest.itemsByPage.get(pageId) ?? [])
-      .map((item) => {
-        const key = sitePageItemTargets.key(targetOfPageItem(item));
-        return NODE_BUILDERS[item.itemType](item, key === activeKey);
-      })
-      .filter((n): n is NavNode => n !== null);
+    return mapNotNullish((item: SitePageItem) => {
+      const key = sitePageItemTargets.key(targetOfPageItem(item));
+      return NODE_BUILDERS[item.itemType](item, key === activeKey);
+    })(forest.itemsByPage.get(pageId) ?? []);
   };
 
   // Each chain page yields one labelled level. An item-less level (only ever
@@ -281,9 +283,9 @@ export const buildNavModel = (
     // current's deepest level lists its siblings, which are not children.
     currentChildren:
       currentIsLeaf || deepestLevel === undefined ? [] : deepestLevel.nodes,
-    rootPageNodes: forest.rootIds
-      .map((id) => pageNode(id, id === activeRootId))
-      .filter((n): n is NavNode => n !== null),
+    rootPageNodes: mapNotNullish((id: number) =>
+      pageNode(id, id === activeRootId),
+    )(forest.rootIds),
     submenuLevels: rawLevels.filter((level) => level.nodes.length > 0),
   };
 };

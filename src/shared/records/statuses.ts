@@ -64,8 +64,7 @@ export const statusRecord = defineNamedRowRecord<
     // The delete page sends the status that takes the held attendees.
     remove: removeRowOrRefuse({
       destroy: (status, input) =>
-        // single-assignment-ignore: deletes attendee status row in database
-        attendeeStatusWrites.delete(
+        attendeeStatusWrites.remove(
           status.id,
           typeof input === "number" ? input : undefined,
         ),

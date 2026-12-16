@@ -11,7 +11,7 @@ import { type Client, createClient } from "@libsql/client";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { type ExecuteMethod, wrapExecute } from "#db/libsql-call.ts";
 import { countDatabaseRoundTrip } from "#db/query-log.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { bracket } from "#fp";
 import type { Result } from "#shared/result.ts";
 
 /** Credentials needed to open a read-only connection to a site's database. */
@@ -41,21 +41,19 @@ export const withSiteDb = async <T>(
   creds: SiteDbCredentials,
   fn: (client: SiteDbReader) => Promise<T>,
 ): Promise<Result<T>> => {
-  if (!creds.dbUrl)
+  if (!creds.dbUrl) {
     return { error: "No database URL for this site", ok: false };
-  // Close on both success and failure paths instead of `finally`. The catch
-  // always returns without rethrowing, so `finally` adds an unreachable
-  // exception-in-flight branch. `client` is undefined only when opening the
-  // connection itself threw, hence the optional close.
-  const client = stateCell<Client | undefined>(undefined);
+  }
+  const withClient = bracket(
+    () => siteDbApi.createClient(creds.dbUrl, creds.dbToken),
+    (client) => client.close(),
+  );
   try {
-    const opened = siteDbApi.createClient(creds.dbUrl, creds.dbToken);
-    client.write(opened);
-    const value = await fn(childSiteReader(opened));
-    opened.close();
-    return { ok: true, value };
+    return {
+      ok: true,
+      value: await withClient((client) => fn(childSiteReader(client))),
+    };
   } catch (e) {
-    client.get()?.close();
     return { error: (e as Error).message, ok: false };
   }
 };

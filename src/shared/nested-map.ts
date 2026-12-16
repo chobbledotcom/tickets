@@ -1,5 +1,6 @@
 // effects: pure
 import { groupToMap } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 
 /** Group rows into a map of maps. The outer key picks the group of a row, and
  * the row gives its inner key and value. A repeated inner key keeps the last
@@ -10,9 +11,7 @@ export const groupToNestedMap =
     entryFrom: (row: T) => readonly [InnerKey, V],
   ) =>
   (rows: readonly T[]): Map<K, Map<InnerKey, V>> =>
-    new Map(
-      [...groupToMap(keyOf, entryFrom)(rows)].map(([key, entries]) => [
-        key,
-        new Map(entries),
-      ]),
+    mapMapValues(
+      groupToMap(keyOf, entryFrom)(rows),
+      (entries) => new Map(entries),
     );

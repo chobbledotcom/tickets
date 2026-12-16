@@ -16,15 +16,16 @@ export const initEmbed = (script: HTMLScriptElement): void => {
   const iframe = createElement("iframe", {
     loading: "lazy",
     src: iframeSrc,
+    title,
   });
   iframe.style.border = "none";
   iframe.style.width = "100%";
-  iframe.setAttribute("title", title);
 
-  const parentScript = document.createElement("script");
-  parentScript.src = `${origin}/iframe-resizer-parent.js`;
-  parentScript.async = true;
-  parentScript.fetchPriority = "high";
+  const parentScript = createElement("script", {
+    async: true,
+    fetchPriority: "high",
+    src: `${origin}/iframe-resizer-parent.js`,
+  });
 
   const loaded = recordCell({ iframe: false, script: false });
 

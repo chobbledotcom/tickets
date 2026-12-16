@@ -18,7 +18,13 @@ import {
 } from "#db/payment-reference-store.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { mapSequential, requiredMapValue } from "#fp";
+import {
+  identity,
+  keepAndTake,
+  mapBy,
+  mapSequential,
+  requiredMapValue,
+} from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import type {
   PaymentReference,
@@ -26,7 +32,7 @@ import type {
   UntaggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import { type RefundState, refundStateOf } from "#payment/refund-state.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 
 export type RefundPaymentReferenceSource = {
   id: number;
@@ -98,11 +104,10 @@ export const paymentReferencesByIndex = <
 >(
   owners: readonly ReferenceOwner<Reference>[],
 ): ReadonlyMap<string, Reference> =>
-  new Map(
-    owners
-      .flatMap(({ references }) => references)
-      .map((reference) => [reference.index, reference]),
-  );
+  mapBy(
+    "index",
+    identity<Reference>,
+  )(owners.flatMap(({ references }) => references));
 
 type PaymentReferenceAttendeeRow = {
   attendee_id: number;
@@ -163,23 +168,26 @@ const realSessionIds = (row: PaymentReferenceRow): string[] =>
 const heldRowSessionIds = (row: PaymentReferenceRow): string[] =>
   row.protected_state === CLAIM_MIRROR ? [row.payment_session_id] : [];
 
+const foldReferenceGroup = (
+  index: string,
+  first: LoadedReferenceRow,
+  group: LoadedReferenceRow[],
+): ReferenceProgress => ({
+  heldRowSessionIds: group.flatMap(({ row }) => heldRowSessionIds(row)),
+  index,
+  payment: first.payment,
+  refunded: group.some(({ row }) => row.refund_state_name === "completed"),
+  rowSessionIds: [
+    first.row.payment_session_id,
+    ...group.slice(1).map(({ row }) => row.payment_session_id),
+  ],
+  sessionIds: group.flatMap(({ row }) => realSessionIds(row)),
+});
+
 const foldReferenceRows = (
   rows: readonly LoadedReferenceRow[],
 ): ReferenceProgress[] =>
-  [...Map.groupBy(rows, (entry) => entry.index)].map(([index, group]) => {
-    const [first, ...rest] = firstOf(group, "Payment reference group missing");
-    return {
-      heldRowSessionIds: group.flatMap(({ row }) => heldRowSessionIds(row)),
-      index,
-      payment: first.payment,
-      refunded: group.some(({ row }) => row.refund_state_name === "completed"),
-      rowSessionIds: [
-        first.row.payment_session_id,
-        ...rest.map(({ row }) => row.payment_session_id),
-      ],
-      sessionIds: group.flatMap(({ row }) => realSessionIds(row)),
-    };
-  });
+  mapGroupedRows(rows, (entry) => entry.index, foldReferenceGroup);
 
 const asRefundReferences = async (
   references: readonly ReferenceProgress[],
@@ -333,9 +341,10 @@ export const stillWithTheProvider = (
 export const getAttendeeIdsWithPaymentReference = async (
   attendees: readonly RefundPaymentReferenceSource[],
 ): Promise<Set<number>> => {
-  const piiIds = attendees
-    .filter((attendee) => attendee.payment_id !== "")
-    .map((attendee) => attendee.id);
+  const piiIds = keepAndTake(
+    (attendee: RefundPaymentReferenceSource) => attendee.payment_id !== "",
+    (attendee) => attendee.id,
+  )(attendees);
   const indexedIds = await attendeeIdsWithIndexedPaymentReferences(
     attendeeIdsOf(attendees),
   );

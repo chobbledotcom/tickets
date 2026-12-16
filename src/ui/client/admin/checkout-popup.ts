@@ -3,7 +3,6 @@
 /// <reference lib="dom.iterable" />
 /** Stripe checkout popup: opens Stripe in a new window when embedded in an iframe.
  * No-JS fallback: the Pay Now link has target="_blank" and works as a plain link. */
-import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   navigateTo,
@@ -32,7 +31,6 @@ export const initCheckoutPopup = (): void => {
     openLink.parentElement,
     "Checkout link has no parent element",
   );
-  const popup = stateCell<Window | null>(null);
 
   const showPayButton = () => {
     waitingEl.hidden = true;
@@ -51,25 +49,23 @@ export const initCheckoutPopup = (): void => {
   });
 
   // Track popup and detect when it closes without completing
-  const pollPopup = () => {
-    const current = popup.get();
-    if (!current || current.closed) {
+  const pollPopup = (popup: Window) => {
+    if (popup.closed) {
       showPayButton();
       return;
     }
-    setTimeout(pollPopup, 500);
+    setTimeout(pollPopup, 500, popup);
   };
 
   openLink.addEventListener("click", (e) => {
     // Open without noopener so the popup can access window.opener for postMessage
-    const w = window.open(checkoutUrl, "_blank");
-    if (w) {
+    const popup = window.open(checkoutUrl, "_blank");
+    if (popup) {
       e.preventDefault();
-      popup.write(w);
       openLinkParent.hidden = true;
       waitingEl.hidden = false;
-      pollPopup();
+      pollPopup(popup);
     }
-    // If popup blocked (w is null), default link action fires — graceful fallback
+    // If popup blocked (popup is null), default link action fires — graceful fallback
   });
 };

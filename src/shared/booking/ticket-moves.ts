@@ -5,8 +5,8 @@
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { filter, requiredMapValue, sumOf } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
+import { byId, filter, requiredMapValue, sumOf } from "#fp";
+import { mapWithState } from "#shared/fp-cells.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 
@@ -83,20 +83,6 @@ const STEP: Record<TicketDirection, number> = { admit: 1, release: -1 };
  * fractional count writes a torn booking, so the write refuses it. */
 const isWholeTicketCount = safeIntegerAtLeast(0);
 
-const applyMoveToLines = (
-  direction: TicketDirection,
-  pairLines: readonly StoredTicketLine[],
-  count: number,
-): { left: number; lines: StoredTicketLine[] } => {
-  const left = stateCell(count);
-  const updated = pairLines.map((line) => {
-    const step = Math.min(left.get(), ROOM[direction](line));
-    left.update((remaining) => remaining - step);
-    return { ...line, checked_in: line.checked_in + STEP[direction] * step };
-  });
-  return { left: left.get(), lines: updated };
-};
-
 const applyPairMoves = (
   direction: TicketDirection,
   pairLines: readonly StoredTicketLine[],
@@ -105,13 +91,27 @@ const applyPairMoves = (
   lines: StoredTicketLine[];
   moved: { index: number; move: TicketMove }[];
 } => {
-  const current = stateCell(pairLines);
-  const moved = indexedMoves.map(({ index, move }) => {
-    const next = applyMoveToLines(direction, current.get(), move.count);
-    current.write(next.lines);
-    return { index, move: { ...move, count: move.count - next.left } };
+  const room = ROOM[direction];
+  const stepSign = STEP[direction];
+  const moved = mapWithState(
+    indexedMoves,
+    sumOf(room)(pairLines),
+    (available, { index, move }) => {
+      const taken = Math.min(move.count, available);
+      return [available - taken, { index, move: { ...move, count: taken } }];
+    },
+  );
+  const totalMoved = sumOf(
+    ({ move }: { index: number; move: TicketMove }) => move.count,
+  )(moved);
+  const lines = mapWithState(pairLines, totalMoved, (left, line) => {
+    const step = Math.min(left, room(line));
+    return [
+      left - step,
+      { ...line, checked_in: line.checked_in + stepSign * step },
+    ];
   });
-  return { lines: [...current.get()], moved };
+  return { lines, moved };
 };
 
 /** Move each count over the person's lines on that listing in the order
@@ -136,9 +136,7 @@ export const spreadTicketMoves = (
   const results = [...movesByPair].map(([key, indexedMoves]) =>
     applyPairMoves(direction, linesByPair.get(key) ?? [], indexedMoves),
   );
-  const updatedById = new Map(
-    results.flatMap((result) => result.lines).map((line) => [line.id, line]),
-  );
+  const updatedById = byId(results.flatMap((result) => result.lines));
   const movedByIndex = new Map(
     results
       .flatMap((result) => result.moved)

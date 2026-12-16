@@ -154,19 +154,22 @@ const withRotationClaim = async <Answer>(
   siteId: number,
   reserve: (current: number) => number | null,
   refusal: string,
-  run: (reserved: number, wait: (started: number) => void) => Promise<Answer>,
+  run: (reserved: number) => Promise<Answer>,
+  nextState: (answer: Answer) => number = () => 0,
 ): Promise<StepAnswer<Answer>> => {
   const reserved = await changeRotation(siteId, reserve);
   if (reserved === null) return errorResult(refusal);
-  const waiting = stateCell(0);
   try {
-    return await run(reserved, (started) => {
-      waiting.write(started);
-    });
-  } finally {
+    const answer = await run(reserved);
     await updateBuiltSite(siteId, () => ({
-      databaseKeyRotationStarted: waiting.get(),
+      databaseKeyRotationStarted: nextState(answer),
     }));
+    return answer;
+  } catch (error) {
+    await updateBuiltSite(siteId, () => ({
+      databaseKeyRotationStarted: 0,
+    }));
+    throw error;
   }
 };
 
@@ -177,13 +180,12 @@ export const startDatabaseKeyRotation = stepFor((site, provider) =>
     site.id,
     (current) => (current < 0 ? null : -Math.max(nowMs(), current + 1)),
     t("built_sites.database_key_rotation_busy"),
-    async (reserved, wait): Promise<Result<number>> => {
+    async (reserved): Promise<Result<number>> => {
       const invalidated = await provider.invalidateDatabaseTokens(site.dbUrl);
       if (!invalidated.ok) return invalidated;
-      const started = Math.max(nowMs(), -reserved);
-      wait(started);
-      return okResult(started);
+      return okResult(Math.max(nowMs(), -reserved));
     },
+    (answer) => (answer.ok ? answer.value : 0),
   ),
 );
 

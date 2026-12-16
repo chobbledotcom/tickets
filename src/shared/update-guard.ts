@@ -10,7 +10,7 @@
  * raises the error.
  */
 
-import { iterateUntilAsync } from "#fp";
+import { iterateUntilAsync, sum } from "#fp";
 import { errorMessage } from "#shared/error-message.ts";
 import { formattedError } from "#shared/named-error.ts";
 import { delay } from "#shared/now.ts";
@@ -424,16 +424,14 @@ export const waitForBeginPropagation = async (
     giveUp: async (checked, poll) => {
       // One line per check, naming the elapsed segment: a long propagation
       // window stays visible without noise.
-      const elapsed = segments
-        .slice(0, checked)
-        .reduce((sum, segment) => sum + segment, 0);
+      const elapsed = sum(segments.slice(0, checked));
       options.log?.(
         `The site still does not show its update page ${Math.round(elapsed / 1000)} seconds after the flag was set.`,
       );
       if (checked < segments.length) return null;
       return await beginAbortError(
         revert,
-        beginTimedOutBase(segments.reduce((sum, segment) => sum + segment, 0)),
+        beginTimedOutBase(sum(segments)),
         runOutNote(options.expectedBuildTag, poll) ?? "",
       );
     },

@@ -25,8 +25,9 @@ import { isReadSql, writesRows } from "#db/sql-text.ts";
 import type { StatementClient } from "#db/statement-client.ts";
 import { trackedTxBatch, trackedTxExecute } from "#db/tracked-transaction.ts";
 import { lazyRef } from "#fp";
+import { makeCounter } from "#shared/counter.ts";
 import { getEnv } from "#shared/env.ts";
-import { collectItemsAsync, stateCell } from "#shared/fp-cells.ts";
+import { collectItemsAsync } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { serialQueue } from "#shared/serial-queue.ts";
 import { withSubrequestReserve } from "#shared/subrequest-budget.ts";
@@ -289,10 +290,9 @@ const runWriteTransactionOnce = async <T>(
   invalidateCaches: boolean,
 ): Promise<T> => {
   const tx = await getDb().transaction("write");
-  const statementCount = stateCell(0);
+  const statementCount = makeCounter(1);
   const recordRoundTrip = (sqlText: string): void => {
-    const nextCount = statementCount.update((count) => count + 1);
-    enforceTransactionRoundTripGuard(nextCount, sqlText);
+    enforceTransactionRoundTripGuard(statementCount.next(), sqlText);
   };
   try {
     const { items: writtenSql, result } = await collectItemsAsync<string, T>(

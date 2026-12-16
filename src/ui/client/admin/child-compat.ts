@@ -12,10 +12,9 @@
  * Only JS-driven disabling is toggled. A SERVER-disabled child carries no
  * `data-child-qty` marker, so it is never touched. */
 import { requireValue } from "#shared/required-value.ts";
-import { setValue } from "#src/ui/client/dom.ts";
+import { setValueAndNotify } from "#src/ui/client/dom.ts";
 import {
   childQtyControls,
-  fireChange,
   initParentSelectors,
   onChangeOf,
   setControlDisabled,
@@ -145,8 +144,7 @@ const applySoleCompat = (
   // to 1 so a compatible selection books the parent again. A visible select
   // keeps the buyer's choice instead.
   if (compatible && quantity.type === "hidden") {
-    setValue(quantity, "1");
-    fireChange(quantity);
+    setValueAndNotify(quantity, "1", "change");
   }
 };
 

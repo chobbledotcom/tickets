@@ -11,6 +11,7 @@ import type {
   WrappedKey,
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
+import { mapNotNullish } from "#fp";
 import { bindFirst } from "#shared/fp-bind.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -171,17 +172,19 @@ export const DayPricesSchema: v.GenericSchema<
 export const parseDayPrices = (raw: unknown): DayPrices => {
   if (typeof raw !== "object" || raw === null) return {};
   return Object.fromEntries(
-    Object.entries(raw).flatMap(([key, value]): [number, number][] => {
-      const days = Number(key);
-      const price = Number(value);
-      return Number.isInteger(days) &&
-        days >= 1 &&
-        days <= MAX_DURATION_DAYS &&
-        Number.isSafeInteger(price) &&
-        price >= 0
-        ? [[days, price]]
-        : [];
-    }),
+    mapNotNullish(
+      ([key, value]: [string, unknown]): [number, number] | null => {
+        const days = Number(key);
+        const price = Number(value);
+        return Number.isInteger(days) &&
+          days >= 1 &&
+          days <= MAX_DURATION_DAYS &&
+          Number.isSafeInteger(price) &&
+          price >= 0
+          ? [days, price]
+          : null;
+      },
+    )(Object.entries(raw)),
   );
 };
 

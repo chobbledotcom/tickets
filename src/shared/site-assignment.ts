@@ -5,11 +5,19 @@
  * is gated behind CAN_BUILD_SITES.
  */
 
+import { partition } from "@std/collections/partition";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { getAssignableBuiltSites } from "#db/built-sites.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { compact, groupToMap, mapSequential, sumOf, unique } from "#fp";
+import {
+  compact,
+  groupToMap,
+  mapNotNullish,
+  mapSequential,
+  sumOf,
+  unique,
+} from "#fp";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import {
@@ -192,21 +200,27 @@ const assignSitesForEntries = async (
 
   // One buyer's plans combine into one site and one email. Buyers sharing an
   // address share that email.
-  const missedBuyers = outcomes.flatMap((outcome) =>
-    outcome.kind === "missed" ? [outcome.buyer] : [],
+  const [assigned, missed] = partition(
+    outcomes,
+    (
+      outcome,
+    ): outcome is Extract<BuyerAssignmentOutcome, { kind: "assigned" }> =>
+      outcome.kind === "assigned",
   );
+  const missedBuyers = missed.map((outcome) => outcome.buyer);
   const sitesByEmail = groupToMap(
-    (outcome: Extract<BuyerAssignmentOutcome, { kind: "assigned" }>) =>
-      outcome.email,
+    (outcome: (typeof assigned)[number]) => outcome.email,
     (outcome) => outcome.assignment,
-  )(outcomes.filter((outcome) => outcome.kind === "assigned"));
+  )(assigned);
 
-  const emails = [...sitesByEmail].flatMap(([email, assignments]) => {
-    const to = parseEmail(email);
-    // An unparseable address has no destination. The site stays assigned and
-    // only the email is skipped.
-    return to ? [{ assignments, to }] : [];
-  });
+  const emails = mapNotNullish(
+    ([email, assignments]: readonly [string, SiteAssignment[]]) => {
+      const to = parseEmail(email);
+      // An unparseable address has no destination. The site stays assigned and
+      // only the email is skipped.
+      return to ? { assignments, to } : null;
+    },
+  )(sitesByEmail);
   return { emails, missedBuyers };
 };
 

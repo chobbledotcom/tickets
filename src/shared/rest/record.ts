@@ -415,8 +415,7 @@ export const buildRecord = <
     if (spec.onDelete) {
       await spec.onDelete(id, input, actor);
     } else {
-      // single-assignment-ignore: deletes record row from database table
-      await recordsOf(requireTable()).delete(id);
+      await recordsOf(requireTable()).remove(id);
     }
     await logActivity(
       `${activityName} '${spec.nameOf(existing)}' deleted`,

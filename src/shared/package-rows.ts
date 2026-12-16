@@ -6,7 +6,8 @@
  * the grouping is shared.
  */
 
-import { groupToMap, requiredMapValue } from "#fp";
+import { groupToMap, mapNotNullish } from "#fp";
+import { seenBefore } from "#shared/seen-before.ts";
 
 /** One row group: a collapsed package's rows carry its group id. A row that
  * stands alone carries none. */
@@ -24,25 +25,17 @@ export const groupPackageRows = <Row>(
   groupIdOf: (row: Row) => number,
   collapses: (groupId: number) => boolean,
 ): PackageRowGroup<Row>[] => {
-  const tagged = rows.map((row, index) => {
-    const groupId = groupIdOf(row);
-    return { collapsed: collapses(groupId), groupId, index, row };
-  });
-  const collapsed = tagged.filter((entry) => entry.collapsed);
   const collapsedByGroup = groupToMap(
-    (entry: (typeof tagged)[number]) => entry.groupId,
-    (entry) => entry.row,
-  )(collapsed);
-  const firstIndexByGroup = new Map(
-    collapsed
-      .toReversed()
-      .map((entry) => [entry.groupId, entry.index] as const),
-  );
-  return tagged.flatMap(({ collapsed: isCollapsed, groupId, index, row }) => {
-    if (!isCollapsed) return [{ rows: [row] }];
-    if (firstIndexByGroup.get(groupId) !== index) return [];
-    return [{ groupId, rows: requiredMapValue(collapsedByGroup, groupId) }];
-  });
+    groupIdOf,
+    (row: Row) => row,
+  )(rows.filter((row) => collapses(groupIdOf(row))));
+  const emitted = seenBefore<number>();
+  return mapNotNullish((row: Row): PackageRowGroup<Row> | null => {
+    const groupId = groupIdOf(row);
+    const groupRows = collapsedByGroup.get(groupId);
+    if (groupRows === undefined) return { rows: [row] };
+    return emitted(groupId) ? null : { groupId, rows: groupRows };
+  })(rows);
 };
 
 /** Walk one order's rows, gathering each package that a row carries. The pay

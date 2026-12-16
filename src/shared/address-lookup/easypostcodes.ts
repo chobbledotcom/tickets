@@ -10,7 +10,12 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  tryResultAsync,
+} from "#shared/result.ts";
 import { ADDRESS_LOOKUP_PROVIDER_META } from "./meta.ts";
 import type { AddressLookupProviderDefinition, AddressMatch } from "./types.ts";
 
@@ -56,17 +61,18 @@ const requestEntries = async (
     headers: () => ({ Key: apiKey }),
     unreadableError: (label) => `${label} returned an unexpected response`,
   });
-  try {
-    return await client.request(
+  const response = await tryResultAsync(() =>
+    client.request(
       encodeURIComponent(search) + GEO_QUERY,
       {},
       EasypostcodesResponseSchema,
       "EasyPostcodes lookup",
       { notFound: [] },
-    );
-  } catch (error) {
-    return errorResult(`EasyPostcodes lookup failed: ${String(error)}`);
-  }
+    ),
+  );
+  return response.ok
+    ? response.value
+    : errorResult(`EasyPostcodes lookup failed: ${String(response.error)}`);
 };
 
 /** Look up a normalised postcode against the EasyPostcodes API. An
