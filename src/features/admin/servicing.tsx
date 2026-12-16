@@ -4,10 +4,6 @@ import {
   getServicingCosts,
   type ServicingCostRecord,
 } from "#db/attendees/service-cost-legs.ts";
-import type {
-  CostEditResult,
-  ServiceCostReceipt,
-} from "#db/attendees/service-cost-store.ts";
 import {
   createServicingEvent,
   deleteServicingEvent,
@@ -21,8 +17,8 @@ import {
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
 import {
+  type CostEditResult,
   isServiceCostRefusal,
-  ListingNotHeldError,
   StaleServicingEditError,
 } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
@@ -31,6 +27,11 @@ import { identity, mapById, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
+  costEditFeedback,
+  costRefusalMessage,
+  formatCostConfirmation,
+  SERVICING_FIELDS,
+  SERVICING_REFUSED_STATUS,
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
   servicingCostRowId,
@@ -62,8 +63,6 @@ import {
   pageGuardAt,
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { normalizeDatetime } from "#shared/dates.ts";
 import {
   applyDemoOverrides,
@@ -78,7 +77,6 @@ import {
   selectedStartDate,
 } from "#shared/order-select.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
@@ -170,40 +168,31 @@ const refusedEdit = async (
   event: ServicingEvent,
   session: AuthSession,
   error: string,
-  status = 422,
+  status: number = SERVICING_REFUSED_STATUS.invalid,
 ): Promise<Response> => {
   setFlashContext({ error });
   return htmlResponse(await renderEdit(event, session), status);
 };
 
-const costConfirmation = async (
-  receipt: ServiceCostReceipt,
+const costDestinationName = async (
   listingId: number | null,
-): Promise<string> => {
-  const destination =
-    listingId === null
-      ? t("servicing.other_business_cost")
-      : ((await listingNamesByIds([listingId])).get(listingId) ??
-        t("servicing.deleted_listing"));
-  const date = datetimeDayLabel(
-    utcToLocalInput(receipt.occurredAt, settingsRead.timezone),
-  );
-  if (receipt.amount === 0) {
-    return t("servicing.success.cost_already_reversed", { date, destination });
-  }
-  const details = { amount: formatCurrency(receipt.amount), date, destination };
-  return receipt.kind === "recorded"
-    ? t("servicing.success.cost_recorded", details)
-    : t("servicing.success.cost_replayed", details);
-};
+): Promise<string> =>
+  listingId === null
+    ? t("servicing.other_business_cost")
+    : ((await listingNamesByIds([listingId])).get(listingId) ??
+      t("servicing.deleted_listing"));
 
 const handleCostPost = async (
   event: ServicingEvent,
   session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
-  const amount = parsePositiveMinorUnits(form.getString("amount"));
-  const target = parseCostTarget(form.getString("targetListingId"));
+  const amount = parsePositiveMinorUnits(
+    form.getString(SERVICING_FIELDS.amount),
+  );
+  const target = parseCostTarget(
+    form.getString(SERVICING_FIELDS.targetListingId),
+  );
   if (amount === null || target === null) {
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
@@ -211,28 +200,26 @@ const handleCostPost = async (
   const receipt = await recordServiceCost({
     amount,
     listingId,
-    memo: form.getString("memo"),
+    memo: form.getString(SERVICING_FIELDS.memo),
     occurredAt: event.date
       ? normalizeDatetime(event.date, "service date")
       : nowIso(),
-    reference: form.getString("costIdempotencyKey") || undefined,
+    reference: form.getString(SERVICING_FIELDS.costIdempotencyKey) || undefined,
     servicingId: event.id,
   }).catch((error: unknown) => {
     if (!isServiceCostRefusal(error)) throw error;
     return error;
   });
   if (receipt instanceof Error) {
-    const message =
-      receipt instanceof ListingNotHeldError
-        ? t("servicing.error.listing_not_held")
-        : receipt.message;
-    return refusedEdit(event, session, message);
+    return refusedEdit(event, session, costRefusalMessage(receipt));
   }
+  const destination = await costDestinationName(listingId);
   return adminRedirect(
     "servicingEdit",
     { id: event.id },
-    await costConfirmation(receipt, listingId),
+    formatCostConfirmation(receipt, destination, settingsRead.timezone),
     true,
+    { formId: servicingCostRowId(receipt.id) },
   );
 };
 
@@ -254,7 +241,10 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
         );
       } catch (err) {
         setFlashContext({ error: (err as Error).message });
-        return htmlResponse(await renderCreate(request, session), 422);
+        return htmlResponse(
+          await renderCreate(request, session),
+          SERVICING_REFUSED_STATUS.invalid,
+        );
       }
     },
   );
@@ -265,7 +255,9 @@ const servicingFormHandler = createIdEntityHandler<ServicingEvent>(
 
 const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
   servicingFormHandler(async (event, session, form, _request, { id }) => {
-    if (form.has("amount")) return handleCostPost(event, session, form);
+    if (form.has(SERVICING_FIELDS.amount)) {
+      return handleCostPost(event, session, form);
+    }
     try {
       const input = await parseCreateInput(form);
       const updated = await updateServicingEvent(
@@ -285,7 +277,7 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
           err.current,
           session,
           t("servicing.error.event_changed"),
-          409,
+          SERVICING_REFUSED_STATUS.conflict,
         );
       }
       return refusedEdit(event, session, (err as Error).message);
@@ -325,33 +317,14 @@ const costMutationRedirect = (
   result: CostEditResult,
   successMessage: string,
 ): Promise<Response> | Response => {
-  const rowAnchor = { formId: servicingCostRowId(costId) };
-  if (result.kind === "not_found") return notFoundResponse();
-  if (result.kind === "reversed") {
-    return adminRedirect(
-      "servicingEdit",
-      { id },
-      t("servicing.error.cost_reversed"),
-      false,
-      rowAnchor,
-    );
-  }
-  if (result.kind === "stale") {
-    const current = formatCurrency(result.amount);
-    return adminRedirect(
-      "servicingEdit",
-      { id },
-      t("servicing.error.cost_changed", { current }),
-      false,
-      rowAnchor,
-    );
-  }
+  const feedback = costEditFeedback(result, successMessage);
+  if (feedback === null) return notFoundResponse();
   return adminRedirect(
     "servicingEdit",
     { id },
-    successMessage,
-    true,
-    rowAnchor,
+    feedback.message,
+    feedback.succeeded,
+    { formId: servicingCostRowId(costId) },
   );
 };
 
@@ -376,7 +349,9 @@ const costRowMutation = (
 ) =>
   servicingCostEntity(formGuardAt(path))(
     async (_event, _session, form, _request, { costId, id }) => {
-      const revision = parsePositiveInt(form.getString("costRevision"));
+      const revision = parsePositiveInt(
+        form.getString(SERVICING_FIELDS.costRevision),
+      );
       const result = await run(costId, revision, id, form);
       return result instanceof Response
         ? result
@@ -388,7 +363,9 @@ const handleServicingCostPost: TypedRouteHandler<"POST /admin/servicing/:id/cost
   costRowMutation(
     "/admin/servicing/:id/cost/:costId",
     (costId, revision, id, form) => {
-      const amount = parsePositiveMinorUnits(form.getString("amount"));
+      const amount = parsePositiveMinorUnits(
+        form.getString(SERVICING_FIELDS.amount),
+      );
       if (amount === null) {
         return adminRedirect(
           "servicingEdit",

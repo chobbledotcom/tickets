@@ -234,6 +234,37 @@ export const costReferenceParts = (input: RecordServiceCostInput) =>
     input.amount,
   ] as const;
 
+/** Error message thrown when a requested service event does not exist. */
+export const SERVICING_NOT_FOUND = "servicing event not found";
+
+const INVALID_COST_AMOUNT = "service cost amount must be a positive integer";
+const INVALID_COST_MEMO = "service cost note cannot contain NUL characters";
+const SERVICE_COST_REVISION_KIND = "service_cost_revision";
+
+/** Outcome of recording or replaying a service cost transfer. */
+export type ServiceCostReceipt = {
+  readonly amount: number;
+  readonly id: number;
+  readonly kind: "recorded" | "replayed";
+  readonly occurredAt: string;
+};
+
+/** Outcome of editing or reversing an existing service cost. */
+export type CostEditResult =
+  | { readonly kind: "not_found" }
+  | { readonly kind: "reversed" }
+  | { readonly amount: number; readonly kind: "stale" }
+  | { readonly kind: "saved" };
+
+/** Decision from comparing a requested cost target against the current state. */
+export type PlannedCostAdjustment =
+  | CostEditResult
+  | {
+      readonly delta: number;
+      readonly kind: "post";
+      readonly revision: number;
+    };
+
 /** Error message thrown when an idempotency key is reused with changed data. */
 export const COST_REPLAY_MISMATCH =
   "A different service cost was already recorded for this request. " +
@@ -249,6 +280,45 @@ export const STALE_SERVICING_EDIT = "servicing event changed concurrently";
 export class ServiceCostInputError extends namedError(
   "ServiceCostInputError",
 ) {}
+
+/** Validate that a service cost amount is a positive integer in minor units. */
+export const assertPositiveCostAmount = (amount: number): void => {
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new ServiceCostInputError(INVALID_COST_AMOUNT);
+  }
+};
+
+/** Validate a new service cost amount and note before writing to the ledger. */
+export const assertServiceCostInput = (
+  input: Pick<RecordServiceCostInput, "amount" | "memo">,
+): void => {
+  assertPositiveCostAmount(input.amount);
+  if (input.memo.includes("\x00")) {
+    throw new ServiceCostInputError(INVALID_COST_MEMO);
+  }
+};
+
+/** Deterministic reference parts for a service cost adjustment transfer. */
+export const serviceCostRevisionParts = (
+  costId: number,
+  revision: number,
+  targetAmount: number,
+) => [SERVICE_COST_REVISION_KIND, costId, revision, targetAmount] as const;
+
+/** Decide whether a service cost edit or reversal is a no-op, refused, or due to post. */
+export const planServiceCostAdjustment = (
+  current: { readonly amount: number; readonly revision: number },
+  targetAmount: number,
+  revision: number | null,
+): PlannedCostAdjustment => {
+  const delta = targetAmount - current.amount;
+  if (delta === 0) return { kind: "saved" };
+  if (current.amount === 0) return { kind: "reversed" };
+  if (revision !== current.revision) {
+    return { amount: current.amount, kind: "stale" };
+  }
+  return { delta, kind: "post", revision };
+};
 
 /** Thrown when an idempotency key is reused with different cost details. */
 export class CostReplayMismatchError extends namedError(
@@ -336,6 +406,7 @@ export type StoredCostReplay = {
   readonly amount: number;
   readonly listingId: number | null;
   readonly memo: string | null;
+  readonly occurredAt: string | null;
   readonly servicingId: number | null;
   readonly transferId: number;
 };
@@ -347,7 +418,8 @@ export const matchesStoredCostReplay = (
     RecordServiceCostInput,
     "amount" | "listingId" | "memo" | "servicingId"
   >,
-): boolean =>
+): stored is StoredCostReplay & { readonly occurredAt: string } =>
+  stored.occurredAt !== null &&
   stored.servicingId === input.servicingId &&
   stored.amount === input.amount &&
   stored.listingId === input.listingId &&

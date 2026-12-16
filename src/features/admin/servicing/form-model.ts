@@ -2,6 +2,7 @@
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { ServicingEventInput } from "#db/attendees/servicing.ts";
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
   LINE_LISTING_PREFIX,
@@ -13,11 +14,15 @@ import {
   parseAttendeeForm,
   toCreateInput,
 } from "#routes/admin/attendee-form-model.ts";
-import { submittedQuantities } from "#routes/admin/servicing/draft.ts";
+import {
+  SERVICING_FIELDS,
+  submittedQuantities,
+} from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { HOLD_LISTING_TYPE_DAILY } from "#shared/servicing-hold-preview.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
@@ -33,7 +38,7 @@ export const buildServicingFieldSchema = (): Field[] => [
   {
     autocomplete: "off",
     label: t("servicing.field.name"),
-    name: "name",
+    name: SERVICING_FIELDS.name,
     required: true,
     type: "text",
   },
@@ -67,7 +72,7 @@ const servicingFields = (form: FormParams): FormParams => {
     },
   );
   return new FormParams([
-    ["name", form.getString("name")],
+    [SERVICING_FIELDS.name, form.getString(SERVICING_FIELDS.name)],
     [START_DATE_BOX, form.getString(START_DATE_BOX)],
     [DAY_COUNT_FIELD, form.getString(DAY_COUNT_FIELD)],
     ...lines,
@@ -96,21 +101,28 @@ export const parseCostTarget = (raw: string): CostTargetChoice | null => {
   return listingId === null ? null : { kind: "listing", listingId };
 };
 
+const lineValidationError = ({
+  listing,
+  quantity,
+}: ParsedAttendeeForm["lines"][number]): string | null => {
+  if (quantity === null) return t("servicing.error.invalid_quantity");
+  if (quantity > 0 && listing === null) {
+    return t("servicing.error.listing_gone");
+  }
+  return null;
+};
+
 export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
 ): ServicingEventInput => {
   // An empty set releases all holds. Reject invalid lines before the
   // attendee parser can omit them from that set.
-  for (const { listing, quantity } of parsed.lines) {
-    if (quantity === null) {
-      throw new Error(t("servicing.error.invalid_quantity"));
-    }
-    if (quantity > 0 && listing === null) {
-      throw new Error(t("servicing.error.listing_gone"));
-    }
-  }
+  const lineError = mapNotNullish(lineValidationError)(parsed.lines)[0];
+  if (lineError !== undefined) throw new Error(lineError);
   const hasDailyBooking = parsed.lines.some(
-    (line) => isBookedLine(line) && line.listing.listingType === "daily",
+    (line) =>
+      isBookedLine(line) &&
+      line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
   );
   if (hasDailyBooking && !isIsoDate(parsed.startDate)) {
     throw new Error(t("servicing.error.daily_start_date"));

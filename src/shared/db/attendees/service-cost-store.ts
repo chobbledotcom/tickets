@@ -16,6 +16,7 @@ import {
 import type { RecordServiceCostInput } from "#db/attendees/servicing.ts";
 import {
   COST_REPLAY_MISMATCH,
+  type CostEditResult,
   CostReplayMismatchError,
   costAccountForTarget,
   costReferenceParts,
@@ -23,7 +24,11 @@ import {
   LISTING_NOT_HELD,
   ListingNotHeldError,
   matchesStoredCostReplay,
+  planServiceCostAdjustment,
+  SERVICING_NOT_FOUND,
+  type ServiceCostReceipt,
   type StoredCostReplay,
+  serviceCostRevisionParts,
 } from "#db/attendees/servicing-rules.ts";
 import {
   insertedRowId,
@@ -65,7 +70,7 @@ const assertCostTargetTx = async (
            LIMIT 1`,
     );
     if (found.rows.length === 0) {
-      throw new Error("servicing event not found");
+      throw new Error(SERVICING_NOT_FOUND);
     }
     return;
   }
@@ -91,13 +96,6 @@ export const serviceCostTransfer = async (
     input.reference ?? (await legReference([...costReferenceParts(input)])),
   source: costAccountForTarget(costTargetForInput(input)),
 });
-
-export type ServiceCostReceipt = {
-  kind: "recorded" | "replayed";
-  id: number;
-  amount: number;
-  occurredAt: string;
-};
 
 /** A new reference has no transfer. Any existing transfer must still belong to
  * the same live service cost, even after the original event was deleted. */
@@ -126,10 +124,11 @@ const costReplayOrNull = async (
     amount: stored.amount,
     listingId: stored.listing_id,
     memo: stored.memo === null ? null : await decrypt(stored.memo),
+    occurredAt: stored.occurred_at,
     servicingId: stored.servicing_attendee_id,
     transferId: stored.transfer_id,
   };
-  if (stored.occurred_at === null || !matchesStoredCostReplay(replay, input)) {
+  if (!matchesStoredCostReplay(replay, input)) {
     throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
   const account = costAccountForTarget(costTargetForInput(input));
@@ -138,7 +137,7 @@ const costReplayOrNull = async (
     amount: amountFor(replay.transferId).amount,
     id: replay.transferId,
     kind: "replayed",
-    occurredAt: stored.occurred_at,
+    occurredAt: replay.occurredAt,
   };
 };
 
@@ -174,12 +173,6 @@ export const postServiceCostRecord = (
     };
   });
 
-export type CostEditResult =
-  | { kind: "not_found" }
-  | { kind: "reversed" }
-  | { kind: "stale"; amount: number }
-  | { kind: "saved" };
-
 /** A correction or reversal belongs to the original cost, even after the hold ends. */
 export const postServiceCostAdjustment = (
   servicingId: number,
@@ -200,24 +193,25 @@ export const postServiceCostAdjustment = (
     });
     const cost = costAccountForTarget(target);
     const amountFor = await loadCostAmounts([cost], tx);
-    const current = amountFor(costId);
-    const delta = targetAmount - current.amount;
-    if (delta === 0) return { kind: "saved" };
-    if (current.amount === 0) return { kind: "reversed" };
-    if (revision !== current.revision) {
-      return { amount: current.amount, kind: "stale" };
-    }
-    const parts = ["service_cost_revision", costId, revision, targetAmount];
+    const plan = planServiceCostAdjustment(
+      amountFor(costId),
+      targetAmount,
+      revision,
+    );
+    if (plan.kind !== "post") return plan;
+    const parts = [
+      ...serviceCostRevisionParts(costId, plan.revision, targetAmount),
+    ];
     await postTransfersTx(tx, [
       {
-        amount: Math.abs(delta),
-        destination: delta > 0 ? WORLD : cost,
+        amount: Math.abs(plan.delta),
+        destination: plan.delta > 0 ? WORLD : cost,
         eventGroup: await eventGroup(parts),
         kind: KIND.serviceCost,
         memo: await encrypt(`${ADJ_MEMO_PREFIX}${costId}`),
         occurredAt: nowIso(),
         reference: await legReference(parts),
-        source: delta > 0 ? cost : WORLD,
+        source: plan.delta > 0 ? cost : WORLD,
       },
     ]);
     return { kind: "saved" };

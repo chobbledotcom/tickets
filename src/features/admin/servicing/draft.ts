@@ -4,13 +4,20 @@ import * as v from "valibot";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { quantityFieldName } from "#booking/tree.ts";
 import type { ServicingEvent } from "#db/attendees/servicing.ts";
+import {
+  type CostEditResult,
+  ListingNotHeldError,
+  type ServiceCostReceipt,
+} from "#db/attendees/servicing-rules.ts";
 import { filter, map } from "#fp";
 import { t } from "#i18n";
-import { bookedRangeLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency.ts";
+import { bookedRangeLabel, datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { utcToLocalInput } from "#shared/timezone.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 
@@ -20,7 +27,36 @@ export const SERVICING_COSTS_ID = "servicing-costs";
 export const SERVICING_FORM_KIND_FIELD = "servicingFormKind";
 export const SERVICING_REVISION_FIELD = "servicingRevision";
 
-const formKind = v.picklist(["event", "cost", "correction"]);
+export const SERVICING_FORM_KINDS = {
+  correction: "correction",
+  cost: "cost",
+  event: "event",
+} as const;
+
+export const SERVICING_FIELDS = {
+  amount: "amount",
+  costIdempotencyKey: "costIdempotencyKey",
+  costRevision: "costRevision",
+  memo: "memo",
+  name: "name",
+  targetListingId: "targetListingId",
+} as const;
+
+export const SERVICING_REFUSED_STATUS = {
+  conflict: 409,
+  invalid: 422,
+} as const;
+
+const COST_RECEIPT_MESSAGE_KEY = {
+  recorded: "servicing.success.cost_recorded",
+  replayed: "servicing.success.cost_replayed",
+} as const satisfies Record<ServiceCostReceipt["kind"], string>;
+
+const formKind = v.picklist([
+  SERVICING_FORM_KINDS.event,
+  SERVICING_FORM_KINDS.cost,
+  SERVICING_FORM_KINDS.correction,
+]);
 
 const QUANTITY_PREFIX = quantityFieldName();
 
@@ -61,39 +97,96 @@ const optionalField = (form: FormParams, name: string): string | null =>
 const draftFormKind = (form: FormParams) => {
   const parsed = v.safeParse(formKind, form.get(SERVICING_FORM_KIND_FIELD));
   if (parsed.success) return parsed.output;
-  if (form.has("costRevision")) return "correction";
-  if (form.has("amount")) return "cost";
-  return form.has("name") ? "event" : null;
+  if (form.has(SERVICING_FIELDS.costRevision)) {
+    return SERVICING_FORM_KINDS.correction;
+  }
+  if (form.has(SERVICING_FIELDS.amount)) return SERVICING_FORM_KINDS.cost;
+  return form.has(SERVICING_FIELDS.name) ? SERVICING_FORM_KINDS.event : null;
 };
+
+const draftForKind =
+  <T>(
+    kind: (typeof SERVICING_FORM_KINDS)[keyof typeof SERVICING_FORM_KINDS],
+    parse: (form: FormParams) => T,
+  ) =>
+  (form: FormParams | null): T | null =>
+    form !== null && draftFormKind(form) === kind ? parse(form) : null;
 
 /** Restorable event-form draft from a rejected save, or null for other forms. */
-export const savedEventDraft = (
-  form: FormParams | null,
-): ServicingEventDraft | null => {
-  if (form === null || draftFormKind(form) !== "event") return null;
-  const quantities = new Map(
-    submittedQuantities(form).flatMap(({ listingId, value }) =>
-      listingId === null ? [] : [[listingId, value] as const],
-    ),
-  );
-  return {
+export const savedEventDraft = draftForKind(
+  SERVICING_FORM_KINDS.event,
+  (form): ServicingEventDraft => ({
     dayCount: optionalField(form, DAY_COUNT_FIELD),
-    name: optionalField(form, "name"),
-    quantities,
+    name: optionalField(form, SERVICING_FIELDS.name),
+    quantities: new Map(
+      submittedQuantities(form).flatMap(({ listingId, value }) =>
+        listingId === null ? [] : [[listingId, value] as const],
+      ),
+    ),
     startDate: optionalField(form, START_DATE_BOX),
-  };
-};
+  }),
+);
 
 /** Restorable Money out draft from a rejected cost submission, or null otherwise. */
-export const savedCostDraft = (
-  form: FormParams | null,
-): ServicingCostDraft | null => {
-  if (form === null || draftFormKind(form) !== "cost") return null;
-  return {
-    amount: form.getString("amount"),
-    memo: form.getString("memo"),
-    targetListingId: form.getString("targetListingId"),
-  };
+export const savedCostDraft = draftForKind(
+  SERVICING_FORM_KINDS.cost,
+  (form): ServicingCostDraft => ({
+    amount: form.getString(SERVICING_FIELDS.amount),
+    memo: form.getString(SERVICING_FIELDS.memo),
+    targetListingId: form.getString(SERVICING_FIELDS.targetListingId),
+  }),
+);
+
+/** True when a rejected event draft carried an older revision than the saved row. */
+export const hasServicingRevisionConflict = (
+  savedForm: FormParams | null,
+  eventDraft: ServicingEventDraft | null,
+  revision: string | null,
+): boolean =>
+  eventDraft !== null &&
+  savedForm?.getString(SERVICING_REVISION_FIELD) !== revision;
+
+/** Format the confirmation banner for a recorded or replayed service cost. */
+export const formatCostConfirmation = (
+  receipt: ServiceCostReceipt,
+  destination: string,
+  timezone: string,
+): string => {
+  const date = datetimeDayLabel(utcToLocalInput(receipt.occurredAt, timezone));
+  if (receipt.amount === 0) {
+    return t("servicing.success.cost_already_reversed", { date, destination });
+  }
+  return t(COST_RECEIPT_MESSAGE_KEY[receipt.kind], {
+    amount: formatCurrency(receipt.amount),
+    date,
+    destination,
+  });
+};
+
+/** Map an operator-correctable service cost refusal error to user copy. */
+export const costRefusalMessage = (error: Error): string =>
+  error instanceof ListingNotHeldError
+    ? t("servicing.error.listing_not_held")
+    : error.message;
+
+/** Map a service cost edit or reversal outcome to flash feedback, or null for 404. */
+export const costEditFeedback = (
+  result: CostEditResult,
+  successMessage: string,
+): { readonly message: string; readonly succeeded: boolean } | null => {
+  if (result.kind === "not_found") return null;
+  if (result.kind === "reversed") {
+    return { message: t("servicing.error.cost_reversed"), succeeded: false };
+  }
+  if (result.kind === "stale") {
+    return {
+      message: t("servicing.error.cost_changed", {
+        current: formatCurrency(result.amount),
+      }),
+      succeeded: false,
+    };
+  }
+  return { message: successMessage, succeeded: true };
 };
 
 /** Anchor id for one recorded cost row in `/admin/servicing/:id`. */
@@ -215,7 +308,7 @@ export const costFields = (heldListings: ListingWithCount[]): Field[] => {
       : [
           {
             label: t("servicing.field.charge_to"),
-            name: "targetListingId",
+            name: SERVICING_FIELDS.targetListingId,
             options: requireChoiceOptions(t("servicing.field.charge_to"), [
               {
                 label: t("servicing.field.choose_destination"),
@@ -235,7 +328,7 @@ export const costFields = (heldListings: ListingWithCount[]): Field[] => {
     ...destinationFields,
     {
       label: t("servicing.field.note"),
-      name: "memo",
+      name: SERVICING_FIELDS.memo,
       type: "text",
     },
   ];

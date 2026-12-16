@@ -9,16 +9,17 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
 import {
-  type CostEditResult,
   postServiceCostAdjustment,
   postServiceCostRecord,
-  type ServiceCostReceipt,
   serviceCostTransfer,
 } from "#db/attendees/service-cost-store.ts";
 import {
+  assertPositiveCostAmount,
+  assertServiceCostInput,
   assertServicingInput,
   bookingFromRow,
   buildDuplicateServicingInput,
+  type CostEditResult,
   desiredLines,
   desiredLinesFromExisting,
   type ExistingHold,
@@ -26,7 +27,8 @@ import {
   holdsSignatureFromRows,
   normalizedCreateInput,
   resolvedServiceDate,
-  ServiceCostInputError,
+  SERVICING_NOT_FOUND,
+  type ServiceCostReceipt,
   StaleServicingEditError,
   servicingPii,
   servicingRevisionGuardSql,
@@ -130,17 +132,19 @@ const firstRowDate = <Row extends { date: string | null }>(
   rows: readonly Row[],
 ): string | null => rows.find((row) => row.date !== null)?.date ?? null;
 
+const SERVICING_SNAPSHOT_FIELDS = [
+  "start_at",
+  "end_at",
+  "service_date",
+  "package_group_id",
+  "parent_listing_id",
+] as const;
+
 /** The form revision and the write guard must use the same rows.
  * A concurrent delete can leave no event. */
 const servicingSnapshotOrNull = async (id: number) => {
   const rows = await getAttendees({
-    fields: [
-      "start_at",
-      "end_at",
-      "service_date",
-      "package_group_id",
-      "parent_listing_id",
-    ],
+    fields: [...SERVICING_SNAPSHOT_FIELDS],
     join: "left",
     order: "start_then_listing",
     where: { attendeeIds: [id], kind: "servicing" },
@@ -170,7 +174,7 @@ export const getServicingEvent = async (
   (await servicingSnapshotOrNull(id))?.event ?? null;
 
 const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
-  requireValue(await getServicingEvent(id), "servicing event not found");
+  requireValue(await getServicingEvent(id), SERVICING_NOT_FOUND);
 
 const prepareServicingCreate = (input: ServicingEventInput) => {
   const name = assertServicingInput(input);
@@ -325,10 +329,7 @@ export const updateServicingEvent = async (
     holds,
     piiBlob,
     serviceDate,
-  } = requireValue(
-    await servicingSnapshotOrNull(id),
-    "servicing event not found",
-  );
+  } = requireValue(await servicingSnapshotOrNull(id), SERVICING_NOT_FOUND);
   if (
     expectedRevision !== undefined &&
     expectedRevision !== servicingStateRevision(current)
@@ -377,7 +378,7 @@ export const updateServicingEvent = async (
 
 export const deleteServicingEvent = async (id: number): Promise<void> => {
   if (!(await getServicingEvent(id))) {
-    throw new Error("servicing event not found");
+    throw new Error(SERVICING_NOT_FOUND);
   }
   await deleteAttendee(id);
 };
@@ -386,7 +387,7 @@ export const duplicateServicingEvent = async (
   id: number,
 ): Promise<ServicingEvent> => {
   const original = await getServicingEvent(id);
-  if (!original) throw new Error("servicing event not found");
+  if (!original) throw new Error(SERVICING_NOT_FOUND);
   return createServicingEvent(buildDuplicateServicingInput(original));
 };
 
@@ -402,16 +403,7 @@ export type RecordServiceCostInput = {
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
 ): Promise<ServiceCostReceipt> => {
-  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
-    throw new ServiceCostInputError(
-      "service cost amount must be a positive integer",
-    );
-  }
-  if (input.memo.includes("\x00")) {
-    throw new ServiceCostInputError(
-      "service cost note cannot contain NUL characters",
-    );
-  }
+  assertServiceCostInput(input);
   const transfer = await serviceCostTransfer(input);
   return postServiceCostRecord(
     input,
@@ -425,11 +417,7 @@ export const editServiceCost = async (
   costUpdate: { amount: number; revision: number | null },
   servicingId: number,
 ): Promise<CostEditResult> => {
-  if (!Number.isSafeInteger(costUpdate.amount) || costUpdate.amount <= 0) {
-    throw new ServiceCostInputError(
-      "service cost amount must be a positive integer",
-    );
-  }
+  assertPositiveCostAmount(costUpdate.amount);
   return postServiceCostAdjustment(
     servicingId,
     costId,

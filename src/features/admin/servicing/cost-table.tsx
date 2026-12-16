@@ -24,7 +24,9 @@ import { isOwnerRole } from "#types";
 import {
   costAmountAriaLabel,
   SERVICING_COSTS_ID,
+  SERVICING_FIELDS,
   SERVICING_FORM_KIND_FIELD,
+  SERVICING_FORM_KINDS,
   servicingCostRowId,
 } from "./draft.ts";
 
@@ -72,7 +74,16 @@ const CostRowForm = ({
   revision: number;
 }) => (
   <AdminPostForm action={action} layout="inline">
-    <input name="costRevision" type="hidden" value={String(revision)} />
+    <input
+      name={SERVICING_FORM_KIND_FIELD}
+      type="hidden"
+      value={SERVICING_FORM_KINDS.correction}
+    />
+    <input
+      name={SERVICING_FIELDS.costRevision}
+      type="hidden"
+      value={String(revision)}
+    />
     {children}
   </AdminPostForm>
 );
@@ -92,17 +103,12 @@ const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
   return (
     <>
       <CostRowForm action={costPath} revision={cost.revision}>
-        <input
-          name={SERVICING_FORM_KIND_FIELD}
-          type="hidden"
-          value="correction"
-        />
         <PriceInput
           ariaLabel={t("servicing.cost_amount_label", {
             id,
             label: costAmountAriaLabel(name, cost.memo),
           })}
-          name="amount"
+          name={SERVICING_FIELDS.amount}
           value={toMajorUnits(cost.amount)}
         />
         <SubmitButton icon="save">

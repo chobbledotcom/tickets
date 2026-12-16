@@ -21,6 +21,11 @@ import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
+import {
+  HOLD_LISTING_ATTR,
+  HOLD_LISTING_TYPE_DAILY,
+  HOLD_TYPE_ATTR,
+} from "#shared/servicing-hold-preview.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
@@ -47,10 +52,13 @@ import {
   eventFormFieldValues,
   eventFormQuantities,
   formatCurrentHoldsSummary,
+  hasServicingRevisionConflict,
   heldListingsForCost,
   SERVICING_COST_FORM_ID,
+  SERVICING_FIELDS,
   SERVICING_FORM_ID,
   SERVICING_FORM_KIND_FIELD,
+  SERVICING_FORM_KINDS,
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
   savedCostDraft,
@@ -88,7 +96,7 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.listing", (listing) => (
     <>
       {listing.name}
-      {listing.listingType === "daily" && (
+      {listing.listingType === HOLD_LISTING_TYPE_DAILY && (
         <>
           {" "}
           <span class="muted">{t("servicing.daily_requires_date")}</span>
@@ -100,8 +108,10 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
     <input
       aria-label={t("servicing.field.quantity_for", { listing: listing.name })}
-      data-hold-listing={listing.name}
-      data-hold-type={listing.listingType}
+      {...{
+        [HOLD_LISTING_ATTR]: listing.name,
+        [HOLD_TYPE_ATTR]: listing.listingType,
+      }}
       min="0"
       name={quantityFieldName(listing.id)}
       type="number"
@@ -163,15 +173,23 @@ const ServicingEditExtras = ({
       legend={t("servicing.money_out")}
     >
       <p>{t("servicing.money_out_intro")}</p>
-      <input name={SERVICING_FORM_KIND_FIELD} type="hidden" value="cost" />
       <input
-        name="costIdempotencyKey"
+        name={SERVICING_FORM_KIND_FIELD}
+        type="hidden"
+        value={SERVICING_FORM_KINDS.cost}
+      />
+      <input
+        name={SERVICING_FIELDS.costIdempotencyKey}
         type="hidden"
         value={crypto.randomUUID()}
       />
       {heldForCost.length === 0 && (
         <>
-          <input name="targetListingId" type="hidden" value={BUSINESS_COST} />
+          <input
+            name={SERVICING_FIELDS.targetListingId}
+            type="hidden"
+            value={BUSINESS_COST}
+          />
           <p>
             <strong>{t("servicing.field.charge_to")}:</strong>{" "}
             {t("servicing.other_business_cost")}
@@ -181,7 +199,7 @@ const ServicingEditExtras = ({
       <label>
         {t("servicing.field.amount")}
         <PriceInput
-          name="amount"
+          name={SERVICING_FIELDS.amount}
           {...(costDraft?.amount ? { value: costDraft.amount } : {})}
         />
       </label>
@@ -258,10 +276,12 @@ export const renderServicingPage = ({
     : "/admin/servicing/new";
   const savedForm = getSavedFormData();
   const eventDraft = savedEventDraft(savedForm);
-  const revision = event && servicingStateRevision(event);
-  const conflict =
-    eventDraft !== null &&
-    savedForm?.getString(SERVICING_REVISION_FIELD) !== revision;
+  const revision = event ? servicingStateRevision(event) : null;
+  const conflict = hasServicingRevisionConflict(
+    savedForm,
+    eventDraft,
+    revision,
+  );
   return String(
     <AdminPage
       active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
@@ -287,7 +307,11 @@ export const renderServicingPage = ({
         </p>
       )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
-        <input name={SERVICING_FORM_KIND_FIELD} type="hidden" value="event" />
+        <input
+          name={SERVICING_FORM_KIND_FIELD}
+          type="hidden"
+          value={SERVICING_FORM_KINDS.event}
+        />
         <AdminFieldset legend={t("servicing.details_heading")}>
           <Raw
             html={renderFields(
