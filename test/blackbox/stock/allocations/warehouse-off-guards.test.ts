@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
+import { addDays } from "#shared/dates.ts";
 import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
@@ -15,6 +16,7 @@ import {
   pressStock,
   SAT,
   SUN,
+  today,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -273,7 +275,9 @@ describeWithEnv(
     });
 
     it("serializes Warehouse switch-off against concurrent assignment and enforces role-aware hidden stock guards", async () => {
-      using _clock = new FakeTime("2026-12-16T10:00:00.000Z");
+      // Real clock: concurrent SQLite write retries wait on setTimeout.
+      const raceStart = addDays(today(), 3);
+      const raceEnd = addDays(today(), 4);
       const room = await hire("Race Hire");
       const { api, app } = room;
       const pool = await addPool(api, "Race Pool");
@@ -293,7 +297,7 @@ describeWithEnv(
           })
         ).status,
       ).toBe(201);
-      const order = await room.book("Race Buyer", SAT);
+      const order = await room.book("Race Buyer", raceStart);
 
       // Run Warehouse disable and stock allocation concurrently in both orders:
       // never both Warehouse OFF and active allocation committed!
@@ -363,7 +367,7 @@ describeWithEnv(
         }),
       );
       const forecastRes = await api.get(
-        `/api/admin/warehouse/forecast?from=${SAT}&to=${SUN}`,
+        `/api/admin/warehouse/forecast?from=${raceStart}&to=${raceEnd}`,
       );
       const forecast = expectJson(
         forecastRes,
