@@ -61,14 +61,13 @@ export const assertServicingInput = (input: ServicingEventInput): string => {
 /** Keep the job date even if a listing deletion removes its last dated hold. */
 export const resolvedServiceDate = (
   input: Pick<ServicingEventInput, "bookings" | "date">,
+  previousDate: string | null = null,
 ): string | null =>
   input.bookings.reduce<string | null>(
     (first, { date }) =>
       date && (first === null || date < first) ? date : first,
     null,
-  ) ??
-  input.date ??
-  null;
+  ) ?? (input.date === undefined ? previousDate : input.date);
 
 /** Format a capacity refusal message for a service event save. */
 export const formatServicingCapacityError = attendeeFailureFormatter({

@@ -16,6 +16,7 @@ import {
   CAPACITY_GUARD,
   updateStatementFor,
 } from "#db/attendees/atomic-update.ts";
+import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { queryAllPrimary, resultRows, type TxScope } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -171,23 +172,14 @@ export const moveUndatedBookingsToDayTx = async (
   try {
     await tx.batch(statements);
   } catch (error) {
-    // The capacity predicate let no row through. The guard then fired its
-    // NULL insert, and SQLite named listing_attendees.listing_id.
-    if (
-      error instanceof Error &&
-      error.message.includes(
-        "NOT NULL constraint failed: listing_attendees.listing_id",
-      )
-    ) {
-      throw new TransactionValidationError(
-        t("listings_table.switch_daily_undated_refused", {
-          count: rows.reduce((total, row) => total + row.quantity, 0),
-          date,
-          name: listingName,
-        }),
-      );
-    }
-    throw error;
+    if (statements[bookingGuardIndex(error)] !== CAPACITY_GUARD) throw error;
+    throw new TransactionValidationError(
+      t("listings_table.switch_daily_undated_refused", {
+        count: rows.reduce((total, row) => total + row.quantity, 0),
+        date,
+        name: listingName,
+      }),
+    );
   }
   await logActivity(
     `Listing '${listingName}': moved ${rows.length} booking${rows.length === 1 ? "" : "s"} to ${date}`,

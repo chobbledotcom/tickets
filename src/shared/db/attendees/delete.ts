@@ -14,6 +14,7 @@ import { inStatement, plus } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   ATTENDEE_DATA_RULES,
   type AttendeeDataRule,
@@ -149,18 +150,24 @@ export const repointAttendeeDependents = (
 const purgeAttendee = (
   attendeeId: number,
   contributions: ListingContribution[],
-): Promise<void> =>
+): Promise<boolean> =>
   withTransaction(async (tx) => {
     await assertRowsFreeToMove(tx, [attendeeId], "delete");
-    await tx.batch([
+    const results = await tx.batch([
       ...attendeeRemovalStatements(sql`${attendeeId}`),
       ...restoreListingContributions(contributions),
       deleteFrom(tables.attendees).where({ id: attendeeId }),
     ]);
+    const deletion = requireValue(
+      results.at(-1),
+      "Missing attendee delete result",
+    );
+    return deletion.rowsAffected > 0;
   });
 
 /**
  * Delete an attendee and all its listing links, payments, and answers.
+ * Return false if another request already deleted the attendee.
  *
  * Refuses with {@link PaymentRowsBusyError} while one of the attendee's
  * payments is mid-refund or waiting on the owner.
@@ -168,9 +175,9 @@ const purgeAttendee = (
 export const deleteAttendee = async (
   attendeeId: number,
   { releaseBookings = true }: DeleteAttendeeOptions = {},
-): Promise<void> => {
+): Promise<boolean> => {
   const contributions = releaseBookings
     ? []
     : await attendeeListingContributions(attendeeId);
-  await purgeAttendee(attendeeId, contributions);
+  return purgeAttendee(attendeeId, contributions);
 };

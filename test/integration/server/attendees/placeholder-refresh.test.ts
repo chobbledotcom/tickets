@@ -128,7 +128,7 @@ describeWithEnv(
         ).toEqual({ count: 0 });
         expect((await listProviderRefundCases()).cases).toEqual([]);
         expect(await protectedStateOf(sessionId)).toBe("");
-        await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
+        expect(await deleteAttendee(attendee.id)).toBe(true);
       });
 
       it("reconciles a placeholder whose listing was since deleted", async () => {

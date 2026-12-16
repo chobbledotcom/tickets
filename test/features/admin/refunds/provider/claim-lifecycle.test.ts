@@ -153,7 +153,7 @@ describeWithEnv(
       expect(retrySends).toBe(0);
       expect(settled.refundedCount).toBe(1);
       expect(await protectedStateOf(SESSION_ID)).toBe("");
-      await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
+      expect(await deleteAttendee(attendee.id)).toBe(true);
     });
   },
 );

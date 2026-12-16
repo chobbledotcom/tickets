@@ -79,6 +79,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import { nowIso } from "#shared/now.ts";
 import {
+  START_DATE_BOX,
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order-select.ts";
@@ -159,7 +160,7 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
       : notFoundResponse();
   });
 
-const parseCreateInput = async (form: FormParams) => {
+const parseServiceInput = async (form: FormParams, event?: ServicingEvent) => {
   applyDemoOverrides(form, SERVICING_DEMO_FIELDS);
   // The rendered field schema bounds the submission (the day count's declared
   // minimum) before the attendee parser clamps a raw value into range.
@@ -167,7 +168,12 @@ const parseCreateInput = async (form: FormParams) => {
   if (!checked.valid) throw new ServicingInputError(checked.error);
   const listings = await getAllListings();
   return normalizeServicingForSave(
-    parseServicingForm(form, mapById(identity<ListingWithCount>)(listings)),
+    parseServicingForm(
+      form,
+      mapById(identity<ListingWithCount>)(listings),
+      event,
+    ),
+    form.has(START_DATE_BOX),
   );
 };
 
@@ -269,7 +275,7 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
     formPolicyAt("/admin/servicing/new"),
     async (session, form) => {
       try {
-        const input = await parseCreateInput(form);
+        const input = await parseServiceInput(form);
         const event = await createServicingEvent(input);
         return savedEvent(event, "servicing.success.created");
       } catch (err) {
@@ -291,13 +297,13 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
   servicingFormHandler(async (event, session, form, _request, { id }) => {
     const kind = draftFormKind(form);
     if (kind === SERVICING_FORM_KINDS.cost) {
-      return handleCostPost(event, session, form);
+      return handleCostPost(event, session, form).catch(missingEventToNotFound);
     }
     if (kind === SERVICING_FORM_KINDS.correction) {
       return refusedEdit(event, session, t("servicing.error.invalid_cost"));
     }
     try {
-      const input = await parseCreateInput(form);
+      const input = await parseServiceInput(form, event);
       const updated = await updateServicingEvent(
         id,
         input,

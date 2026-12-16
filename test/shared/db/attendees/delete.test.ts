@@ -259,7 +259,8 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
       "none@example.com",
     );
 
-    await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
+    expect(await deleteAttendee(attendee.id)).toBe(true);
+    expect(await deleteAttendee(attendee.id)).toBe(false);
 
     const privateKey = await getTestPrivateKey();
     const fetched = await getAttendeeOrNull(attendee.id, privateKey);

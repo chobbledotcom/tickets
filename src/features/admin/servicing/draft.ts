@@ -18,7 +18,7 @@ import { bookedRangeLabel, datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { itemAt, requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { idOptions } from "#templates/components/select-field.tsx";
@@ -59,18 +59,20 @@ const formKind = v.enum(SERVICING_FORM_KINDS);
 
 const QUANTITY_PREFIX = quantityFieldName();
 
-/** Preserve malformed ids so a save can refuse the whole edit. */
-export const submittedQuantities = (form: FormParams) =>
-  [...form.entries()].flatMap(([field, value]) =>
-    field.startsWith(QUANTITY_PREFIX)
-      ? [
-          {
-            listingId: parsePositiveInt(field.slice(QUANTITY_PREFIX.length)),
-            value,
-          },
-        ]
-      : [],
+/** Group by numeric id so two spellings of one field cannot disagree. */
+export const submittedQuantities = (form: FormParams) => {
+  const fields = [...form.entries()].filter(([name]) =>
+    name.startsWith(QUANTITY_PREFIX),
   );
+  return Map.groupBy(fields, ([name]) =>
+    parsePositiveInt(name.slice(QUANTITY_PREFIX.length)),
+  );
+};
+
+export const singleQuantity = (
+  entries: readonly [string, string][],
+): string | null =>
+  entries.length === 1 ? itemAt(entries, 0, "Missing quantity")[1] : null;
 
 export type ServicingPrefill = {
   quantities: Map<number, number>;
@@ -136,9 +138,12 @@ export const restoreServicingDraft = (
       dayCount: optionalField(form, DAY_COUNT_FIELD),
       name: optionalField(form, SERVICING_FIELDS.name),
       quantities: new Map(
-        submittedQuantities(form).flatMap(({ listingId, value }) =>
-          listingId === null ? [] : [[listingId, value] as const],
-        ),
+        [...submittedQuantities(form)].flatMap(([listingId, entries]) => {
+          const value = singleQuantity(entries);
+          return listingId === null || value === null
+            ? []
+            : [[listingId, value] as const];
+        }),
       ),
       startDate: optionalField(form, START_DATE_BOX),
     },

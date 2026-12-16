@@ -134,6 +134,29 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     expect(dashboard).not.toContain("Past mixed work");
   });
 
+  it("uses the remaining daily hold before the saved date on a standard hold", async () => {
+    const first = await createDailyTestListing({ name: "First room" });
+    const last = await createDailyTestListing({ name: "Last room" });
+    const hall = await createTestListing({ name: "Hall" });
+    const date = "2099-06-12";
+    const { id } = await createTestServicingEvent({
+      bookings: [
+        { listingId: hall.id, quantity: 1 },
+        { date: "2020-01-01", listingId: first.id, quantity: 1 },
+        { date, listingId: last.id, quantity: 1 },
+      ],
+      name: "Floor repairs",
+    });
+    await deleteTestListing(first);
+    expect((await getServicingEvent(id))?.date).toBe(date);
+    const list = await renderAdminPage("/admin/servicing");
+    expect(list).toContain("2099");
+    expect(list).not.toContain("2020");
+    await deleteTestListing(last);
+    expect((await getServicingEvent(id))?.date).toBe(date);
+    expect(await renderAdminPage("/admin/")).toContain("Floor repairs");
+  });
+
   it("orders whole events by their earliest dated hold and keeps all their quantities", async () => {
     const daily = await createDailyTestListing({
       maxAttendees: 20,

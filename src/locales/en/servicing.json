@@ -60,6 +60,7 @@
   "servicing.error.daily_start_date": "Choose a start date for daily listings.",
   "servicing.error.invalid_date": "Enter a valid start date.",
   "servicing.error.invalid_quantity": "Enter a whole number of 0 or more for each quantity.",
+  "servicing.error.quantity_fields": "Enter one quantity for each held listing. Enter 0 to release a hold.",
   "servicing.error.listing_gone": "A listing no longer exists. Reload the page and choose again.",
   "servicing.error.event_changed": "This service event changed while you were editing it. Check the saved details before you replace them.",
   "servicing.error.invalid_cost": "Enter a valid positive cost amount. Choose a listing or Other business cost.",

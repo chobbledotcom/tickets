@@ -25,6 +25,7 @@ import {
   serviceCostAccount,
   serviceCostReplayReceipt,
 } from "#db/attendees/service-cost-rules.ts";
+import { ServicingNotFoundError } from "#db/attendees/servicing-errors.ts";
 import { SERVICING_NOT_FOUND } from "#db/attendees/servicing-rules.ts";
 import {
   insertedRowId,
@@ -35,47 +36,29 @@ import {
 import { valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 
-/** SQL probe that returns one row when `servicingId` holds `listingId`. */
-const servicingHoldsListingSql = (
-  servicingId: number,
-  listingId: number,
-): SqlStatement =>
-  sql`SELECT 1 AS one
-       FROM attendees AS attendee
-       JOIN listing_attendees AS booking ON booking.attendee_id = attendee.id
-      WHERE attendee.id = ${servicingId}
-        AND attendee.kind = ${SERVICING_KIND}
-        AND booking.listing_id = ${listingId}
-      LIMIT 1`;
-
+/** A released hold and a deleted job need different replies. */
 const assertCostTargetTx = async (
   tx: TxScope,
-  input: RecordServiceCostInput,
+  { listingId, servicingId }: RecordServiceCostInput,
 ): Promise<void> => {
-  if (input.listingId === null) {
-    const found = await tx.execute(
-      sql`SELECT 1 AS one
-            FROM attendees
-           WHERE id = ${input.servicingId}
-             AND kind = ${SERVICING_KIND}
-           LIMIT 1`,
-    );
-    if (found.rows.length === 0) {
-      throw new Error(SERVICING_NOT_FOUND);
-    }
-    return;
-  }
-  const held = await tx.execute(
-    servicingHoldsListingSql(input.servicingId, input.listingId),
+  const found = await tx.execute(
+    sql`SELECT ${listingId} IS NULL OR EXISTS (
+             SELECT 1 FROM listing_attendees AS booking
+              WHERE booking.attendee_id = attendee.id
+                AND booking.listing_id = ${listingId}
+           ) AS held
+          FROM attendees AS attendee
+         WHERE attendee.id = ${servicingId}
+           AND attendee.kind = ${SERVICING_KIND}`,
   );
-  if (held.rows.length === 0) {
-    throw new ListingNotHeldError(LISTING_NOT_HELD);
-  }
+  const [event] = resultRows<{ held: number }>(found);
+  if (!event) throw new ServicingNotFoundError(SERVICING_NOT_FOUND);
+  if (!event.held) throw new ListingNotHeldError(LISTING_NOT_HELD);
 };
 
 const serviceCostTransfer = async ({

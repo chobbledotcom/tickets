@@ -14,6 +14,7 @@ import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
   createTestListing,
@@ -23,6 +24,10 @@ import {
   emptyResultSet,
   stubResultSet,
 } from "#test-utils/db-helpers/result-set.ts";
+import {
+  createServicingHold,
+  getServicingEvent,
+} from "#test-utils/servicing.ts";
 import type { ListingWithCount } from "#types";
 
 const input = (overrides: Partial<ListingInput> = {}): ListingInput =>
@@ -74,6 +79,33 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     expect(moved).toBe(0);
     const rows = await rawRows(listing.id);
     expect(rows[0]!.start_at).toBe("2026-10-01T00:00:00Z");
+  });
+
+  it("does not report a constraint failure on a service hold move as a full day", async () => {
+    const { event, listing } = await createServicingHold();
+    await expect(
+      withDbFault(
+        sql`CREATE TRIGGER bad_move BEFORE UPDATE ON listing_attendees
+             BEGIN
+               INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+               VALUES (NULL, NEW.attendee_id, 1);
+             END`,
+        "bad_move",
+        () =>
+          withTransaction((tx) =>
+            moveUndatedBookingsToDayTx(
+              tx,
+              listing.id,
+              listing.name,
+              "2099-04-04",
+              1,
+            ),
+          ),
+      ),
+    ).rejects.toThrow(
+      "NOT NULL constraint failed: listing_attendees.listing_id",
+    );
+    expect(await getServicingEvent(event.id)).toEqual(event);
   });
 
   it("a batch failure that is not the capacity guard propagates untouched", async () => {
