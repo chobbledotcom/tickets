@@ -15,7 +15,6 @@ import {
   parseUpdateSlug,
   requireDateString,
   requireStrings,
-  requireTextField,
   withApiEntity,
   writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
@@ -166,29 +165,6 @@ it("parseUpdateSlug keeps the existing slug when none is submitted", async () =>
       (slug) => Promise.resolve(`index:${slug}`),
     ),
   ).toEqual({ slug: "old-slug", slugIndex: "index:old-slug" });
-});
-
-it("requireTextField trims the submitted value and refuses missing or non-string values", () => {
-  expect(requireTextField({ name: " Updated " }, "name")).toEqual({
-    ok: true,
-    value: "Updated",
-  });
-  expect(requireTextField({ name: 123 }, "name")).toEqual({
-    error: "name must be a string",
-    ok: false,
-  });
-  expect(requireTextField({ name: null }, "name")).toEqual({
-    error: "name must be a string",
-    ok: false,
-  });
-  expect(requireTextField({}, "text")).toEqual({
-    error: "text is required",
-    ok: false,
-  });
-  expect(requireTextField({ text: "   " }, "text")).toEqual({
-    error: "text is required",
-    ok: false,
-  });
 });
 
 describeWithEnv("withApiEntity", { db: true }, () => {

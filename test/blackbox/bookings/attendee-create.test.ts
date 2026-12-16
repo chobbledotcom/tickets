@@ -123,6 +123,17 @@ describeWithEnv(
       const { attendee } = v.parse(AttendeeResponse, created.body);
       expect(attendee.email_pending).toBe(0);
       expect(webhookCallsTo(fetched.calls, HOOK_URL)).toBe(0);
+
+      const unknownSource = await api.post("/api/admin/attendees", {
+        external_id: "EXT-404",
+        external_source_id: 999_999,
+        lines: [{ listingId: listing.id, quantity: 1 }],
+        name: "Unknown Source",
+      });
+      expect(unknownSource.status).toBe(400);
+      expect(v.parse(ErrorResponse, unknownSource.body).error).toBe(
+        "Unknown external source",
+      );
     });
 
     it("refuses an empty add form, flags email on booked rows, and skips email on no-quantity rows", async () => {

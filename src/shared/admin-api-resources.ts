@@ -20,6 +20,7 @@ import {
   CreateExternalLinkBodySchema,
   ExternalSourceLinkRowSchema,
   ExternalSourceRowSchema,
+  UpdateExternalLinkBodySchema,
 } from "#shared/admin-api-external-sources.ts";
 import {
   CreateImageBodySchema,
@@ -73,6 +74,7 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { requiredTextSchema } from "#shared/validation/string.ts";
 
 /* ===========================================================================
  * Row schemas — the shapes the JSON API answers with. The client validates
@@ -206,7 +208,9 @@ export const AttendeeRowSchema = v.looseObject({
 /** One choice option's write body, on the attribute-option and answer
  *  surfaces alike. The server parses the same shape for the option's create
  *  and its update. */
-export const OptionBodySchema = v.object({ text: v.string() });
+export const OptionBodySchema = v.object({
+  text: requiredTextSchema("text is required"),
+});
 /** A question create requires the text and the display type, the same two
  *  fields the question form requires. The assign-all switch is optional and
  *  defaults to off. The answer level is optional and defaults to booking.
@@ -261,7 +265,7 @@ export type AdminApiChild = {
 /** The id param a resource's routes use: the label lowercased plus "Id"
  *  ("Attribute" answers "attributeId"). */
 export const adminApiIdParam = (label: string, idParam?: string): string =>
-  idParam ?? `${label.toLowerCase()}Id`;
+  idParam === undefined ? `${label.toLowerCase()}Id` : idParam;
 
 /** Whether a custom route's subpath names the resource's id param. A route
  *  without it ("lookup", "contact") is not about one row, so a call passes no
@@ -383,7 +387,7 @@ export const ADMIN_API_RESOURCES = {
         responseSchema: v.looseObject({
           link: ExternalSourceLinkRowSchema,
         }),
-        updateBodySchema: CreateExternalLinkBodySchema,
+        updateBodySchema: UpdateExternalLinkBodySchema,
       },
     },
     // The read of one source's links, which a filter narrows by external id
