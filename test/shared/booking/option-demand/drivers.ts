@@ -6,12 +6,14 @@
  */
 
 import { buildBookingTree } from "#booking/build-tree.ts";
+import {
+  type ChildChoices,
+  EMPTY_CHILD_CHOICES,
+} from "#booking/child-choices.ts";
 import { foldBookingTree, resolvedByNodeKey } from "#booking/fold-tree.ts";
 import type { ChildrenByParent, TicketListing } from "#booking/model.ts";
 import type { OptionDemandQuestion } from "#booking/option-demand.ts";
-import { childQuantityFieldName } from "#booking/tree.ts";
 import { requiredMapValue } from "#fp";
-import { FormParams } from "#shared/form-data.ts";
 import { resolvedChildren, ticketInfo } from "./fixtures.ts";
 
 /** The entries of a units map, in a stable order for equality. */
@@ -47,12 +49,12 @@ export const questionFor = (built: BuiltCase): OptionDemandQuestion => ({
   quantities: built.quantities,
 });
 
-/** The booking form's own fold for one option. The default form is the empty
- * one the gallery's pre-fill produces (a sole bookable child auto-fills). */
+/** The booking form's own fold for one option. Empty choices match the
+ * gallery's pre-fill (a sole bookable child auto-fills). */
 export const formFold = (
   built: BuiltCase,
   dayCount: number,
-  form = new FormParams(),
+  choices: ChildChoices = EMPTY_CHILD_CHOICES,
 ) => {
   const tree = buildBookingTree({
     childrenByParentId: built.childrenByParentId,
@@ -66,7 +68,7 @@ export const formFold = (
   return foldBookingTree(
     tree,
     resolved,
-    form,
+    choices,
     {
       customPrices: new Map(),
       date: built.date,
@@ -80,15 +82,20 @@ export const formFold = (
   );
 };
 
-/** A form that names one child of the option's parent, as the buyer's
- * selector would. */
-export const choiceForm = (built: BuiltCase): FormParams => {
+/** Choices naming one child of the option's parent, as the buyer's selector
+ * would. */
+export const choiceForm = (built: BuiltCase): ChildChoices => {
   const parent = built.parents[0]!;
   const child = built.childrenByParentId.get(parent.listing.id)![0]!;
-  return new FormParams([
+  return new Map([
     [
-      childQuantityFieldName(parent.listing.id, child.listing.id),
-      String(requiredMapValue(built.quantities, parent.listing.id)),
+      parent.listing.id,
+      new Map([
+        [
+          child.listing.id,
+          { quantity: requiredMapValue(built.quantities, parent.listing.id) },
+        ],
+      ]),
     ],
   ]);
 };

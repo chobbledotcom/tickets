@@ -2,6 +2,7 @@
 
 import { intersect } from "@std/collections/intersect";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
+import type { ChildChoices } from "#booking/child-choices.ts";
 import {
   type FoldBase,
   type FoldChildrenResult,
@@ -37,7 +38,6 @@ import {
 import { checkoutResponse } from "#routes/payment-response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { logDebug } from "#shared/logger.ts";
 import {
@@ -241,7 +241,7 @@ export const ctxToBuildTreeInput = (ctx: TicketCtx): BuildTreeInput => ({
  */
 export const foldSelectedChildren = async (
   ctx: TicketCtx,
-  form: FormParams,
+  choices: ChildChoices,
   base: FoldBase,
   prebuiltTree?: BookingTree,
 ): Promise<FoldChildrenResult> => {
@@ -260,14 +260,14 @@ export const foldSelectedChildren = async (
       (base.quantities.get(node.listingId) ?? 0) > 0,
   );
   if (!hasFoldableParent)
-    return foldBookingTree(tree, resolved, form, base, []);
+    return foldBookingTree(tree, resolved, choices, base, []);
   const holidays = await getActiveHolidays();
   // The submitted cart asks the one judge first: an option the form cannot
   // book refuses here, before the walk prices it. Capacity stays with the
   // walk and the checkout's SQL.
-  const verdict = judgeSubmittedCart({ base, ctx, form, holidays });
+  const verdict = judgeSubmittedCart({ base, choices, ctx, holidays });
   if (!verdict.ok) return { error: verdict.error, ok: false };
-  return foldBookingTree(tree, resolved, form, base, holidays);
+  return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 
 /** Group info needed to check a package's whole-package limit. */

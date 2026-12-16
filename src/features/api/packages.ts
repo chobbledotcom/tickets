@@ -1,4 +1,5 @@
 import { buildBookingTree } from "#booking/build-tree.ts";
+import type { ChildChoice, ChildChoices } from "#booking/child-choices.ts";
 import { bookingError } from "#booking/form.ts";
 import {
   packageBundleMembers,
@@ -17,20 +18,21 @@ import { getActiveHolidays } from "#db/holidays.ts";
 import { byId, requiredMapValue } from "#fp";
 import { apiError, apiResponse } from "#routes/api/cors.ts";
 import {
-  applyChildSelectionsToForm,
   finishFoldedBooking,
   foldAndBuildOrderLines,
+  resolveParentChildChoices,
 } from "#routes/api/folded-booking.ts";
 import {
   checkBookingRateLimit,
+  rawBodyField,
   readBookingBody,
   type SlugRouteHandler,
-  toFormParams,
   withApiBody,
   withSlugLoaded,
 } from "#routes/api/helpers.ts";
 import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
 import {
+  type ApiChildSelection,
   type PackageBookingBody,
   PackageBookingBodySchema,
 } from "#routes/api/request-schemas.ts";
@@ -47,13 +49,18 @@ import {
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { getAvailableDates } from "#shared/dates.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import {
   concealLineNames,
   ctxStandInNames,
   standInNameFor,
 } from "#shared/package-privacy.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import type { Group } from "#types";
 
 const PACKAGE_NOT_FOUND = "Package not found";
@@ -208,30 +215,35 @@ export const handleGetPackage = withPackageContext(
   },
 );
 
-/** Apply a package booking's child selections (each tagged with its member's
- * `parent` slug) onto the fold form, member by member. Returns a 400 response
- * for an unknown member slug or a bad selection, and null when applied
- * cleanly. */
-const applyPackageChildSelections = (
-  form: FormParams,
+/** Resolve one member's child selections for a package booking. */
+const resolveMemberChildChoices = (
+  ctx: TicketCtx,
+  parentSlug: string,
+  perParent: readonly ApiChildSelection[],
+): Result<readonly [number, ReadonlyMap<number, ChildChoice>]> => {
+  const member = ctx.listings.find((e) => e.listing.slug === parentSlug);
+  if (!member) {
+    return errorResult(`'${parentSlug}' is not a member of this package.`);
+  }
+  const choices = resolveParentChildChoices(ctx, member.listing.id, perParent);
+  return choices.ok ? okResult([member.listing.id, choices.value]) : choices;
+};
+
+/** Resolve a package booking's child selections (each tagged with its member's
+ * `parent` slug) into structured choices for the shared fold. Returns an error
+ * result for an unknown member slug or a bad selection. */
+const resolvePackageChildChoices = (
   ctx: TicketCtx,
   selections: NonNullable<PackageBookingBody["children"]>,
-): Response | null => {
+): Result<ChildChoices> => {
   const byParent = Map.groupBy(selections, (s) => s.parent);
-  for (const [parentSlug, perParent] of byParent) {
-    const member = ctx.listings.find((e) => e.listing.slug === parentSlug);
-    if (!member) {
-      return apiError(`'${parentSlug}' is not a member of this package.`);
-    }
-    const error = applyChildSelectionsToForm(
-      form,
-      ctx,
-      member.listing.id,
-      perParent,
-    );
-    if (error) return error;
-  }
-  return null;
+  const resolved = parseEach(
+    ([parentSlug, perParent]: readonly [
+      string,
+      readonly ApiChildSelection[],
+    ]) => resolveMemberChildChoices(ctx, parentSlug, perParent),
+  )([...byParent]);
+  return resolved.ok ? okResult(new Map(resolved.value)) : resolved;
 };
 
 /** Every failed client refusal on a CONCEALED package reads this one generic
@@ -249,7 +261,7 @@ const concealedPackageRefusal = (response: Response): Response =>
     ? apiError(PACKAGE_BOOKING_REFUSED)
     : response;
 
-/** Reads a package API booking body and builds the form the booking flow uses. */
+/** Reads a package API booking body and resolves its quantities, date, and span. */
 const resolvePackageOrder = async (
   body: PackageBookingBody,
   ctx: TicketCtx,
@@ -261,7 +273,6 @@ const resolvePackageOrder = async (
   | {
       date: string | null;
       dayCount: number;
-      form: FormParams;
       requestedQty: number;
       quantities: Map<number, number>;
     }
@@ -292,18 +303,16 @@ const resolvePackageOrder = async (
   if (!dateResult.ok) return apiError(dateResult.error);
   const date = dateResult.date;
 
-  // The JSON `dayCount` is also the name of the day-count box.
-  const form = toFormParams(body);
   const dayResult = await resolveDayCount(
     listingsWithQuantity(ctx.listings, quantities),
-    form,
+    rawBodyField(body.dayCount),
     date,
     standIns,
   );
   if ("error" in dayResult) {
     return apiError(dayResult.error);
   }
-  return { date, dayCount: dayResult.dayCount, form, quantities, requestedQty };
+  return { date, dayCount: dayResult.dayCount, quantities, requestedQty };
 };
 
 /** POST /api/packages/:slug/book — book whole bundles. The body carries the
@@ -343,7 +352,7 @@ export const handleBookPackage: SlugRouteHandler = async (
       standIns.byListingId,
     );
     if (order instanceof Response) return order;
-    const { date, dayCount, form, requestedQty, quantities } = order;
+    const { date, dayCount, requestedQty, quantities } = order;
 
     const selections = body.children;
     if (selections === null) {
@@ -351,12 +360,12 @@ export const handleBookPackage: SlugRouteHandler = async (
         "Provide a `children` array of { parent, slug, quantity } choosing each member's add-ons.",
       );
     }
-    const selectionError = applyPackageChildSelections(form, ctx, selections);
-    if (selectionError) return selectionError;
+    const choices = resolvePackageChildChoices(ctx, selections);
+    if (!choices.ok) return apiError(choices.error);
 
     const built = await foldAndBuildOrderLines(
       ctx,
-      form,
+      choices.value,
       {
         customPrices: new Map(),
         date,
@@ -379,7 +388,7 @@ export const handleBookPackage: SlugRouteHandler = async (
     const items = concealLineNames(built.items, standIns, new Set());
     return finishFoldedBooking(
       request,
-      form,
+      body,
       items.some((item) => Boolean(item.unitPrice)),
       { date, fold, items },
     );

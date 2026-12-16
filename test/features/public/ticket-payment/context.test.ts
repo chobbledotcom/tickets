@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { EMPTY_CHILD_CHOICES } from "#booking/child-choices.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { holidays } from "#db/holidays.ts";
@@ -15,7 +16,6 @@ import {
   getTicketContext,
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -130,19 +130,19 @@ describeWithEnv("ticket context branches", { db: true }, () => {
 
     await foldSelectedChildren(
       plainCtx,
-      new FormParams({}),
+      EMPTY_CHILD_CHOICES,
       foldBase(plain.id, 1),
     );
     expect(holidayRows.calls).toHaveLength(0);
 
     await foldSelectedChildren(
       parentCtx,
-      new FormParams({}),
+      EMPTY_CHILD_CHOICES,
       foldBase(parent.id, 0),
     );
     expect(holidayRows.calls).toHaveLength(0);
 
-    await foldSelectedChildren(parentCtx, new FormParams({}), {
+    await foldSelectedChildren(parentCtx, EMPTY_CHILD_CHOICES, {
       ...foldBase(parent.id, 0),
       quantities: new Map(),
     });
@@ -150,7 +150,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
 
     await foldSelectedChildren(
       parentCtx,
-      new FormParams({ [`childQty${parent.id}_${child.id}`]: "1" }),
+      new Map([[parent.id, new Map([[child.id, { quantity: 1 }]])]]),
       foldBase(parent.id, 1),
     );
     expect(holidayRows.calls).toHaveLength(1);

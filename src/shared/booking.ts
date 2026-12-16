@@ -16,8 +16,13 @@ import {
 import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
+import { pickContactInfo } from "#shared/contact-info.ts";
 import { createFreeReservation } from "#shared/free-reservation.ts";
-import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
+import {
+  type CheckoutIntent,
+  type CheckoutItem,
+  checkoutItem,
+} from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { WebhookAttendee } from "#shared/webhook.ts";
@@ -51,7 +56,7 @@ type ApiOrderReservationInput = {
   allocations?: ChildAllocation[] | undefined;
   contact: ContactInfo;
   date: string | null;
-  dayCount?: number;
+  dayCount?: number | undefined;
   items: CheckoutItem[];
   listings: readonly { listing: ListingWithCount }[];
 };
@@ -61,14 +66,14 @@ type ApiOrderReservationInput = {
  * An owed order posts the zeroed-total owed order so gross sale legs land in
  * the ledger at creation. A free order with payments on owes nothing.
  */
-export const reserveApiOrder = async (
+const reserveApiOrder = async (
   input: ApiOrderReservationInput,
   order: PricedOrder,
 ): Promise<ApiReservation> => {
   const paymentsEnabled = isPaymentsEnabled();
   const reservation = await createFreeReservation({
     ...input,
-    ledgerOrder: paymentsEnabled ? order : owedOrderForLedger(order),
+    ledgerOrder: owedOrderForLedger(order),
     modifierUsages: [],
     remainingBalance: paymentsEnabled ? 0 : order.tax.total,
   });
@@ -84,6 +89,37 @@ export const reserveApiOrder = async (
   };
 };
 
+/** Place a validated API booking: check spots and start checkout when paid, or
+ *  store a free or provider-less reservation. Standalone, parent, and package
+ *  API booking flows all complete through this one seam. */
+export const placeApiOrder = (params: {
+  baseUrl: string;
+  dayCount?: number | undefined;
+  hasSpots: () => Promise<boolean>;
+  intent: CheckoutIntent;
+  listings: readonly { listing: ListingWithCount }[];
+  order: PricedOrder;
+  total: number;
+}): Promise<BookingResult> =>
+  placeOrder({
+    hasSpots: params.hasSpots,
+    intent: params.intent,
+    reserve: () =>
+      reserveApiOrder(
+        {
+          allocations: params.intent.allocations,
+          contact: pickContactInfo(params.intent),
+          date: params.intent.date,
+          dayCount: params.dayCount,
+          items: params.intent.items,
+          listings: params.listings,
+        },
+        params.order,
+      ),
+    startCheckout: () => startActiveCheckout(params.intent, params.baseUrl),
+    total: params.total,
+  });
+
 /**
  * Place a single-listing booking: a checkout session when it is paid, or an
  * attendee created atomically when it is free or no provider is configured.
@@ -98,20 +134,17 @@ export const processBooking = (
 ): Promise<BookingResult> => {
   const unitPrice = customUnitPrice ?? listing.unitPrice;
   const items = [checkoutItem(listing, quantity, unitPrice)];
-  const intent = {
+  const intent: CheckoutIntent = {
     ...contact,
     date,
     items,
   };
-  return placeOrder({
+  return placeApiOrder({
+    baseUrl,
     hasSpots: () => listingHasSpots(listing, quantity, date),
     intent,
-    reserve: () =>
-      reserveApiOrder(
-        { contact, date, items, listings: [{ listing }] },
-        listPriceOrder([{ listing, quantity, unitPrice }]),
-      ),
-    startCheckout: () => startActiveCheckout(intent, baseUrl),
+    listings: [{ listing }],
+    order: listPriceOrder([{ listing, quantity, unitPrice }]),
     total: unitPrice * quantity,
   });
 };

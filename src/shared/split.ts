@@ -18,3 +18,17 @@ export const nonBlankLines: (text: string) => string[] = splitParts(
 
 /** The trimmed, non-blank entries of a comma-separated list. */
 export const commaParts: (text: string) => string[] = splitParts(",", true);
+
+/** Strip `prefix` and split the rest on the first `separator` when both sides
+ *  are non-empty, or return null. */
+export const splitPrefixedPair = (
+  text: string,
+  prefix: string,
+  separator: string,
+): readonly [string, string] | null => {
+  if (!text.startsWith(prefix)) return null;
+  const rest = text.slice(prefix.length);
+  const sep = rest.indexOf(separator);
+  if (sep <= 0 || sep === rest.length - 1) return null;
+  return [rest.slice(0, sep), rest.slice(sep + 1)];
+};

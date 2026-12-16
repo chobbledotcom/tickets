@@ -7,6 +7,7 @@
  */
 
 import { buildBookingTree } from "#booking/build-tree.ts";
+import { childChoicesFromForm } from "#booking/child-choices.ts";
 import { buildOrderLines } from "#booking/order-lines.ts";
 import { isMemberNodeOf, shownListingIds } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
@@ -139,7 +140,7 @@ export const prepareOrder = async (
   );
   const dayResult = await resolveDayCount(
     pageSelected,
-    form,
+    form.getString("dayCount"),
     date,
     dayErrorStandIns,
   );
@@ -155,7 +156,7 @@ export const prepareOrder = async (
 
   const fold = await foldSelectedChildren(
     ctx,
-    form,
+    childChoicesFromForm(form),
     {
       customPrices: customPricesResult,
       date,

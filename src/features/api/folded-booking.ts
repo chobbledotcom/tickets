@@ -1,19 +1,15 @@
 import { buildBookingTree } from "#booking/build-tree.ts";
+import type { ChildChoice, ChildChoices } from "#booking/child-choices.ts";
 import type { FoldBase, FoldChildrenResult } from "#booking/fold-tree.ts";
 import { buildOrderLines, nodeQuantitiesFor } from "#booking/order-lines.ts";
-import { placeOrder } from "#booking/place-order.ts";
-import {
-  type BookingTree,
-  childPriceFieldName,
-  childQuantityFieldName,
-} from "#booking/tree.ts";
+import { withPaidBookingMetadata } from "#booking/place-order.ts";
+import type { BookingTree } from "#booking/tree.ts";
 import { requiredMapValue, sumOf } from "#fp";
-import { startActiveCheckout } from "#payment/checkout-outcome.ts";
 import { apiError } from "#routes/api/cors.ts";
 import {
   bookingResultResponse,
   resolveCustomPrice,
-  toFormParams,
+  validateApiContact,
 } from "#routes/api/helpers.ts";
 import type {
   ApiChildSelection,
@@ -28,47 +24,35 @@ import {
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { getBaseUrl } from "#routes/url.ts";
-import { reserveApiOrder } from "#shared/booking.ts";
+import { placeApiOrder } from "#shared/booking.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutItem } from "#shared/payments.ts";
 import { firstOf } from "#shared/required-value.ts";
-import {
-  extractContact,
-  type TicketFormValues,
-  tryValidateTicketFields,
-} from "#templates/fields/ticket.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
 
-const childFormEntries = (
-  parentId: number,
-  childId: number,
-  price: number | undefined,
-  group: readonly ApiChildSelection[],
-): [string, string][] => {
-  const qty = sumOf((s: ApiChildSelection) => s.quantity)(group);
-  const qtyEntry: [string, string] = [
-    childQuantityFieldName(parentId, childId),
-    String(qty),
-  ];
-  return price === undefined
-    ? [qtyEntry]
-    : [[childPriceFieldName(parentId, childId), String(price)], qtyEntry];
+const childChoiceFor = (group: readonly ApiChildSelection[]): ChildChoice => {
+  const priced = group.find((s) => s.customPrice !== undefined);
+  return {
+    ...(priced === undefined ? {} : { priceRaw: String(priced.customPrice) }),
+    quantity: sumOf((s: ApiChildSelection) => s.quantity)(group),
+  };
 };
 
-/** Translate one parent's resolved child selections into the `childQty*` /
- * `childPrice*` fields the shared fold reads on `form`. Each submitted slug
- * resolves against the parent's actual children (repeated slugs sum). A slug
- * that is not a child of this parent earns a 400 naming it. Repeated entries
- * for one child that disagree on the pay-more `customPrice` also earn a 400.
- * Null means the fields were applied cleanly. */
-export const applyChildSelectionsToForm = (
-  form: FormParams,
+const hasPriceConflict = (group: readonly ApiChildSelection[]): boolean =>
+  new Set(group.map((selection) => selection.customPrice)).size > 1;
+
+/** Resolve one parent's submitted child selections into structured child
+ * choices for the shared fold. Each submitted slug resolves against the
+ * parent's actual children (repeated slugs sum). A slug that is not a child
+ * of this parent fails naming it. Repeated entries for one child that disagree
+ * on `customPrice` also fail instead of letting one price silently win. */
+export const resolveParentChildChoices = (
   ctx: Pick<TicketCtx, "childrenByParentId">,
   parentId: number,
-  selections: ApiChildSelection[],
-): Response | null => {
+  selections: readonly ApiChildSelection[],
+): Result<ReadonlyMap<number, ChildChoice>> => {
   // The parent's resolved children live on the ctx (ONE hydration pass).
   // Build the slug-to-child lookup here. Every caller (a single parent, each
   // member of a package) then reads the ctx the same way rather than
@@ -81,47 +65,28 @@ export const applyChildSelectionsToForm = (
   );
   const unknown = selections.find((s) => !childBySlug.has(s.slug));
   if (unknown) {
-    return apiError(`'${unknown.slug}' is not a child of this listing.`);
+    return errorResult(`'${unknown.slug}' is not a child of this listing.`);
   }
-  // The fold stores ONE `childPrice*` per child for its whole quantity. Two
-  // entries for one child cannot both be honoured when their `customPrice`
-  // values differ (or one sets a price and another leaves it default). A
-  // plain `form.set` lets the last entry's price win and books every unit at
-  // it. Track each child's submitted price and reject a conflict with a 400
-  // rather than charging the wrong amount. A single aggregated entry, or
-  // repeats agreeing on the price, is accepted.
-  const byChild = Map.groupBy(
-    selections,
-    (selection) => requiredMapValue(childBySlug, selection.slug).listing.id,
-  );
-  const grouped = [...byChild].map(([childId, group]) => {
-    const [first] = firstOf(group, "Grouped child selection is empty");
-    return { childId, first, group };
-  });
-  const conflict = grouped.find(({ first, group }) =>
-    group.some((selection) => selection.customPrice !== first.customPrice),
-  );
+  const bySlug = Map.groupBy(selections, (selection) => selection.slug);
+  const conflict = [...bySlug].find(([, group]) => hasPriceConflict(group));
   if (conflict) {
-    return apiError(
-      `Conflicting prices for '${conflict.first.slug}'. Send one entry per child with a single price.`,
+    return errorResult(
+      `Conflicting prices for '${conflict[0]}'. Send one entry per child with a single price.`,
     );
   }
-  const entries = grouped.flatMap(({ childId, first, group }) =>
-    childFormEntries(parentId, childId, first.customPrice, group),
+  return okResult(
+    new Map(
+      [...bySlug].map(([slug, group]) => [
+        requiredMapValue(childBySlug, slug).listing.id,
+        childChoiceFor(group),
+      ]),
+    ),
   );
-  for (const [key, value] of entries) {
-    // single-assignment-ignore: FormParams sets URLSearchParams fields in place
-    form.set(key, value);
-  }
-  return null;
 };
 
 /** The shared input to a folded booking: the contact, the chosen date, the
  * fold result, the priced order lines, and the parent's thank-you URL. The
- * URL rides only once the order gains a child. Both
- * {@link foldedIntent} and {@link completeFoldedBooking} read from this one
- * shape. The parent and package API booking flows therefore pass the same
- * bundle rather than re-spelling five parameters. */
+ * URL rides only once the order gains a child. */
 type FoldedBookingInput = {
   contact: ContactInfo;
   date: string | null;
@@ -129,37 +94,9 @@ type FoldedBookingInput = {
   items: CheckoutItem[];
   /** The single parent's configured redirect: a folded order gains a child
    * listing, which the success page's single-listing derivation otherwise
-   * drops. Honoured only when set AND a child was actually folded in (see
-   * {@link foldedIntent}). A package passes nothing here. */
+   * drops. Honoured only when set AND a child was actually folded in. A
+   * package passes nothing here. */
   parentThankYouUrl?: string;
-};
-
-/** The checkout intent for a folded order ({@link completeFoldedBooking}). The
- * chosen span rides only when a folded line is customisable. The webhook then
- * reprices and dates the booking by day count rather than defaulting to 1.
- * This mirrors the web path's conditional `dayCount` on its intent. */
-const foldedIntent = (input: FoldedBookingInput): CheckoutIntent => {
-  const { contact, date, fold, items, parentThankYouUrl } = input;
-  return {
-    ...contact,
-    // Carry the per-(child,parent) allocations so the paid session signs them.
-    // The webhook's edge-drift revalidation can then detect a parent-to-child
-    // edge removed or re-parented mid-payment. buildMetadata omits an empty
-    // array.
-    allocations: fold.allocations,
-    date,
-    // Each package member line already carries its group id, signed per line as
-    // the item's edge tag.
-    items,
-    ...(fold.hasCustomisable ? { dayCount: fold.dayCount } : {}),
-    // Carry the parent's thank-you URL only once a child was actually folded in
-    // (the order gained a listing). A multi-listing order cannot recover it
-    // from the booked listing ids. A degenerate single-listing fold still
-    // resolves the same URL by the success handler's default rule.
-    ...(parentThankYouUrl && fold.listings.length > 1
-      ? { thankYouUrl: parentThankYouUrl }
-      : {}),
-  };
 };
 
 /** Fold the selected children, bailing with the fold's own 400 response: a
@@ -169,7 +106,7 @@ const foldedIntent = (input: FoldedBookingInput): CheckoutIntent => {
  * this fold-then-build seam. */
 export const foldAndBuildOrderLines = async (
   ctx: TicketCtx,
-  form: FormParams,
+  choices: ChildChoices,
   base: FoldBase,
   tree: BookingTree,
   nodeQuantities: Map<string, number>,
@@ -177,7 +114,7 @@ export const foldAndBuildOrderLines = async (
   | { fold: Extract<FoldChildrenResult, { ok: true }>; items: CheckoutItem[] }
   | Response
 > => {
-  const fold = await foldSelectedChildren(ctx, form, base, tree);
+  const fold = await foldSelectedChildren(ctx, choices, base, tree);
   if (!fold.ok) return apiError(fold.error);
   // The JSON API sells ordinary purchases: the web renewal page is the only
   // surface that carries a renewal context.
@@ -192,40 +129,6 @@ export const foldAndBuildOrderLines = async (
   return { fold, items };
 };
 
-/** Validate a folded order's contact fields against the merged parent+child
- * field requirements, mapping a validation failure to a 400 response. The paid
- * flag is the caller's. The parent path reads paid-ness from the folded
- * listings (a standard listing's settings). The package path reads it from the
- * priced order lines (a package override can flip a member's paid-ness). */
-const validateFoldedFields = (
-  form: FormParams,
-  fold: Extract<FoldChildrenResult, { ok: true }>,
-  paid: boolean,
-): TicketFormValues | Response =>
-  tryValidateTicketFields(
-    form,
-    mergeListingFields(fold.listings.map((e) => e.listing.fields)),
-    (msg) => apiError(msg),
-    paid,
-  );
-
-/** Validate the folded order's contact fields, then charge or create it via
- * {@link completeFoldedBooking}. The parent and package API booking flows both
- * end here, so the validate-then-complete tail lives once. */
-export const finishFoldedBooking = async (
-  request: Request,
-  form: FormParams,
-  paid: boolean,
-  order: Omit<FoldedBookingInput, "contact">,
-): Promise<Response> => {
-  const valResult = validateFoldedFields(form, order.fold, paid);
-  if (valResult instanceof Response) return valResult;
-  return completeFoldedBooking(request, {
-    ...order,
-    contact: extractContact(valResult),
-  });
-};
-
 /** `parentThankYouUrl` exists because a folded child makes the order
  * multi-listing, so the success handler's single-listing-id derivation drops
  * the parent's configured redirect. The paid intent carries it instead.
@@ -236,31 +139,53 @@ const completeFoldedBooking = async (
   request: Request,
   input: FoldedBookingInput,
 ): Promise<Response> => {
-  const { contact, date, fold, items } = input;
-  const intent = foldedIntent(input);
+  const { contact, date, fold, items, parentThankYouUrl } = input;
+  const intent = withPaidBookingMetadata(
+    {
+      ...contact,
+      date,
+      items,
+      ...(fold.hasCustomisable ? { dayCount: fold.dayCount } : {}),
+    },
+    {
+      allocations: fold.allocations,
+      foldedListingCount: fold.listings.length,
+      pageListingCount: 1,
+      thankYouUrl: parentThankYouUrl,
+    },
+  );
   const order = priceCheckout(intent);
-  const placed = await placeOrder({
-    // A parent or child that already used up its capacity is sold out before
-    // a checkout starts. The webhook cannot create such an order.
-    hasSpots: () =>
-      checkAvailability(fold.listings, fold.quantities, date, fold.dayCount),
-    intent,
-    reserve: () =>
-      reserveApiOrder(
-        {
-          allocations: fold.allocations,
-          contact,
-          date,
-          dayCount: fold.dayCount,
-          items,
-          listings: fold.listings,
-        },
-        order,
-      ),
-    startCheckout: () => startActiveCheckout(intent, getBaseUrl(request)),
-    total: order.total,
-  });
-  return bookingResultResponse(placed);
+  return bookingResultResponse(
+    await placeApiOrder({
+      baseUrl: getBaseUrl(request),
+      dayCount: fold.dayCount,
+      hasSpots: () =>
+        checkAvailability(fold.listings, fold.quantities, date, fold.dayCount),
+      intent,
+      listings: fold.listings,
+      order,
+      total: order.total,
+    }),
+  );
+};
+
+/** Validate the folded order's contact fields against the merged parent+child
+ * field requirements, then charge or create it via
+ * {@link completeFoldedBooking}. The parent and package API booking flows both
+ * end here, so the validate-then-complete tail lives once. */
+export const finishFoldedBooking = (
+  request: Request,
+  body: Record<string, unknown>,
+  paid: boolean,
+  order: Omit<FoldedBookingInput, "contact">,
+): Promise<Response> | Response => {
+  const contact = validateApiContact(
+    body,
+    mergeListingFields(order.fold.listings.map((e) => e.listing.fields)),
+    paid,
+  );
+  if (contact instanceof Response) return contact;
+  return completeFoldedBooking(request, { ...order, contact });
 };
 
 /**
@@ -293,7 +218,7 @@ export const processParentApiBooking = async (
   }
 
   // Build the parent's ticket context (children + availability), then map the
-  // submitted child slugs onto the fold's per-child quantity form.
+  // submitted child slugs into structured choices for the shared fold.
   const [parentListing] = firstOf(
     await buildTicketListingsWithGroupCapacity([listing]),
     `Missing ticket listing for ${listing.id}`,
@@ -304,20 +229,14 @@ export const processParentApiBooking = async (
     listings: [parentListing],
     slugs: [listing.slug],
   };
-  const form = toFormParams(body);
-  const selectionError = applyChildSelectionsToForm(
-    form,
-    ctx,
-    listing.id,
-    selections,
-  );
-  if (selectionError) return selectionError;
+  const parentChoices = resolveParentChildChoices(ctx, listing.id, selections);
+  if (!parentChoices.ok) return apiError(parentChoices.error);
 
   // A pay-more PARENT carries its own custom price: without seeding it the
   // fold prices the parent at its `unit_price` and undercharges. Resolve it the
   // same way the standalone path does and seed the fold's customPrices map. A
   // fixed-price parent contributes nothing here.
-  const parentCustomPrice = resolveCustomPrice(listing, form);
+  const parentCustomPrice = resolveCustomPrice(listing, body.customPrice);
   if (parentCustomPrice instanceof Response) return parentCustomPrice;
   const customPrices = new Map<number, number>(
     parentCustomPrice !== undefined ? [[listing.id, parentCustomPrice]] : [],
@@ -326,7 +245,7 @@ export const processParentApiBooking = async (
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const built = await foldAndBuildOrderLines(
     ctx,
-    form,
+    new Map([[listing.id, parentChoices.value]]),
     {
       customPrices,
       date,
@@ -343,7 +262,7 @@ export const processParentApiBooking = async (
   // folded paid-ness (a free parent with a paid child still needs Square's email).
   return finishFoldedBooking(
     request,
-    form,
+    body,
     fold.listings.some((e) => isPaidListing(e.listing)),
     {
       date,

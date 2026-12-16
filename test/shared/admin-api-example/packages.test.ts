@@ -8,9 +8,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ApiQuantitySchema } from "#routes/api/request-schemas.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { parseNonNegativeMinorUnits } from "#shared/validation/money.ts";
-import { tryValidateTicketFields } from "#templates/fields/ticket.ts";
+import { tryValidateTicketContact } from "#templates/fields/ticket.ts";
 import {
   PackageBookRequestSchema,
   PackageResponseSchema,
@@ -175,14 +174,14 @@ describe("documented package endpoints", () => {
     // Run the example through the very checks the endpoint runs on a real
     // booking, so a phone number, address or email the endpoint would turn
     // away cannot be documented as one it takes.
-    const form = new FormParams();
-    for (const [field, value] of Object.entries(documentedBooking())) {
-      if (typeof value === "string") form.set(field, value);
-    }
+    const booking = documentedBooking();
     const refused = new Response(null, { status: 400 });
 
-    const checked = tryValidateTicketFields(
-      form,
+    const checked = tryValidateTicketContact(
+      (key) => {
+        const value = booking[key];
+        return typeof value === "string" ? value : "";
+      },
       documentedPackage().fields,
       () => refused,
       false,
