@@ -6,6 +6,7 @@
  *  and description; it keeps its name, visibility and links.
  */
 
+import { mapSequential } from "#fp";
 import { attempt } from "#scripts/importers/command.ts";
 import {
   categoryIdsForRow,
@@ -466,11 +467,9 @@ export const runImport = async ({
     source,
     transport,
   };
-  const reports: RowReport[] = [];
-  for (const decision of decisions) {
-    // single-assignment-ignore: The reports accumulate in row order.
-    reports.push(await importRow(decision, siteOptions, site, conflicts));
-  }
+  const reports = await mapSequential((decision: RowDecision) =>
+    importRow(decision, siteOptions, site, conflicts),
+  )(decisions);
   return {
     imageError: loaded.error,
     plan: options.plan,

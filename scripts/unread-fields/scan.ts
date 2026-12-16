@@ -14,7 +14,13 @@ import { barePaths } from "./bare-paths.ts";
 import { fieldNameText } from "./fields/names.ts";
 import { exportedFields } from "./fields.ts";
 import { type Finding, verdictFor } from "./findings.ts";
-import { answered, compilerOptions, pathIs, serviceHost } from "./host.ts";
+import {
+  answered,
+  compilerOptions,
+  pathIs,
+  serviceHost,
+  sourceRelativePath,
+} from "./host.ts";
 import { ownerPath } from "./identity.ts";
 import type { ExemptionRule } from "./policy.ts";
 import { readersOfFields } from "./readers.ts";
@@ -98,7 +104,7 @@ export const scanUnreadFields = async (root: string): Promise<ScanReport> => {
     .getSourceFiles()
     .filter((source) => scanned.has(source.fileName));
   const perSource = scannedSources.map((source) => ({
-    exportedFrom: source.fileName.replace(`${root}/`, ""),
+    exportedFrom: sourceRelativePath(root, source),
     ...fieldsOf(source),
   }));
   const fields = perSource.flatMap(({ exportedFrom, fields: sourceFields }) =>
@@ -135,7 +141,7 @@ export const scanUnreadFields = async (root: string): Promise<ScanReport> => {
       field: fieldNameText(names[0]),
       // Where a reader has to go to find it, which is where it was written
       // down rather than the shape that hands it on.
-      file: names[0].getSourceFile().fileName.replace(`${root}/`, ""),
+      file: sourceRelativePath(root, names[0].getSourceFile()),
       owner: ownerPath(owner),
       path: owner,
       verdict: verdictFor(

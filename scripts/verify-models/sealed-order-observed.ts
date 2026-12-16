@@ -18,7 +18,7 @@ import {
   rowHolding,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
-import { once } from "#fp";
+import { mapSequential, once } from "#fp";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
@@ -38,7 +38,6 @@ import {
 import {
   MODEL_TIME,
   moveClockTo,
-  observeInOrder,
   outcomeOf,
   seedBooking,
   withModelClock,
@@ -131,7 +130,7 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
         removed: (await openCheckoutBundle(token)).status === "missing",
       };
     };
-    return await observeInOrder(ages, factAt);
+    return await mapSequential(factAt)(ages);
   });
 
 export const replayFields = {
@@ -210,10 +209,10 @@ export const settleSubscriptionCallback = (
   probe: CheckoutProbe,
   refused: boolean,
 ): Promise<string> => {
-  // single-assignment-ignore: the fake provider reads its refusal switches
-  probe.cancelRefused = refused;
-  // single-assignment-ignore: the fake provider reads its refusal switches
-  probe.readRefused = refused;
+  const updated = probe.patch({
+    cancelRefused: refused,
+    readRefused: refused,
+  });
   return outcomeOf(
     async (): Promise<string> => (await settlePaymentCallback(session)).kind,
     [
@@ -221,7 +220,7 @@ export const settleSubscriptionCallback = (
         (error) =>
           error instanceof Error &&
           error.message ===
-            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(probe.refusal)}`,
+            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(updated.refusal)}`,
         "retry",
       ],
     ],
@@ -348,11 +347,11 @@ const replayRefund = (publicKey: string): Promise<ReplayFact[]> =>
         return await observeReplay(session, start, {
           answer,
           pass,
-          providerRefunds: probe.refunds,
+          providerRefunds: probe.get().refunds,
           scenario: "refund",
         });
       };
-      return await observeInOrder([1, 2, 3, 4], factOf);
+      return await mapSequential(factOf)([1, 2, 3, 4]);
     });
   });
 
@@ -368,10 +367,11 @@ const observeReservationClaims = (): Promise<boolean[]> =>
         (await sessionStanding(CHECKOUT_SESSION, false)).kind === "reserved"
       );
     };
-    return await observeInOrder(
-      [0, STALE_RESERVATION_MS, STALE_RESERVATION_MS + 1],
-      claimAt,
-    );
+    return await mapSequential(claimAt)([
+      0,
+      STALE_RESERVATION_MS,
+      STALE_RESERVATION_MS + 1,
+    ]);
   });
 
 type Observations = {

@@ -179,17 +179,14 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
       requiredMarginElapsed: age.milliseconds > expectedMargin,
     }),
   )(ages);
-  const ageMoves: TlaFact<typeof ageMoveFields>[] = [];
-  for (const source of ages) {
-    for (const target of ages) {
-      if (source.milliseconds <= target.milliseconds) {
-        ageMoves.push({
-          sourceAge: source.ageState,
-          targetAge: target.ageState,
-        });
-      }
-    }
-  }
+  const ageMoves: TlaFact<typeof ageMoveFields>[] = ages.flatMap((source) =>
+    ages
+      .filter((target) => source.milliseconds <= target.milliseconds)
+      .map((target) => ({
+        sourceAge: source.ageState,
+        targetAge: target.ageState,
+      })),
+  );
   const events = map(
     (event: (typeof LINK_END_EVENTS)[number]): TlaFact<typeof eventFields> => ({
       eventId: event.id,

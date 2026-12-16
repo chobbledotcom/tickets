@@ -7,7 +7,9 @@
  */
 
 import { join } from "@std/path";
+import { compact, mapSequential } from "#fp";
 import { withCopyBackLock } from "#scripts/mutation/isolation-lock.ts";
+import { runSteps } from "#scripts/mutation/phases.ts";
 import { writeWholeOrNotAtAll } from "#scripts/mutation/write-whole.ts";
 import { errorMessage } from "#shared/error-message.ts";
 
@@ -59,17 +61,19 @@ export const putBackOwnWrites = async (
   root: string,
   written: WrittenFile[],
 ): Promise<void> => {
-  const problems: string[] = [];
-  for (const { after, before, file } of written) {
-    try {
-      if ((await Deno.readTextFile(join(root, file))) === after) {
-        await writeWholeOrNotAtAll(join(root, file), before);
-        console.log(`Put back ${file}`);
+  const problems = compact(
+    await mapSequential(async ({ after, before, file }: WrittenFile) => {
+      try {
+        if ((await Deno.readTextFile(join(root, file))) === after) {
+          await writeWholeOrNotAtAll(join(root, file), before);
+          console.log(`Put back ${file}`);
+        }
+        return null;
+      } catch (error) {
+        return `${file}: ${errorMessage(error)}`;
       }
-    } catch (error) {
-      problems.push(`${file}: ${errorMessage(error)}`);
-    }
-  }
+    })(written),
+  );
   if (problems.length > 0) {
     console.error(`Could not put back every file:\n${problems.join("\n")}`);
   }
@@ -79,6 +83,15 @@ interface CheckedWriteOptions {
   onWrite?(file: string): void;
   verify?(): Promise<void>;
 }
+
+type WriteBatchOutcome =
+  | { error: unknown; ok: false; written: WrittenFile[] }
+  | { ok: true; written: WrittenFile[] };
+
+const writeFailed = (
+  error: unknown,
+  written: WrittenFile[],
+): WriteBatchOutcome => ({ error, ok: false, written });
 
 /** Check the inputs before writes and roll back this batch on failure. */
 export const writeCheckedFiles = async <Entry extends CopyBackFile>(
@@ -91,20 +104,33 @@ export const writeCheckedFiles = async <Entry extends CopyBackFile>(
     await assertUnchanged(root, entry);
   }
   await verify?.();
-  const written: WrittenFile[] = [];
-  try {
-    for (const entry of files) {
-      const after = await nextText(entry);
-      await assertUnchanged(root, entry);
-      if (after === entry.before) continue;
-      await writeWholeOrNotAtAll(join(root, entry.file), after);
-      written.push({ ...entry, after });
-      onWrite?.(entry.file);
-    }
-    await verify?.();
-  } catch (error) {
-    await putBackOwnWrites(root, written);
-    throw error;
+  const outcome = await runSteps<Entry, WrittenFile[], WriteBatchOutcome>(
+    files,
+    [],
+    async (entry, written) => {
+      try {
+        const after = await nextText(entry);
+        await assertUnchanged(root, entry);
+        if (after === entry.before) return { done: false, next: written };
+        await writeWholeOrNotAtAll(join(root, entry.file), after);
+        onWrite?.(entry.file);
+        return { done: false, next: [...written, { ...entry, after }] };
+      } catch (error) {
+        return { done: true, value: writeFailed(error, written) };
+      }
+    },
+    async (written) => {
+      try {
+        await verify?.();
+        return { ok: true, written };
+      } catch (error) {
+        return writeFailed(error, written);
+      }
+    },
+  );
+  if (!outcome.ok) {
+    await putBackOwnWrites(root, outcome.written);
+    throw outcome.error;
   }
 };
 

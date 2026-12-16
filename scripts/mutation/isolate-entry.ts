@@ -47,8 +47,6 @@ const passThrough = (paths: string[]): EntryPlan => ({
 export const entryCountFor = (shareableFiles: number): number =>
   Math.ceil(shareableFiles / MAX_FILES_PER_ENTRY);
 
-let entrySequence = 0;
-
 /** Plan and write the entry modules for one set of direct test files. */
 export const planIsolateEntries = async (
   paths: string[],
@@ -61,13 +59,12 @@ export const planIsolateEntries = async (
 
   const plan = planTestGroups(files, entryCountFor(shareable));
   // Concurrent batch workers each write their own entries, so names carry a
-  // run-wide sequence number rather than only a per-call index.
-  const base = entrySequence;
-  entrySequence += plan.grouped.length;
+  // per-call unique id rather than only a per-call index.
+  const tag = crypto.randomUUID();
   const entries = await writeGroupEntries(
     root,
     plan.grouped,
-    (index) => `mutation-${base + index}.test.ts`,
+    (index) => `mutation-${tag}-${index}.test.ts`,
   );
   return {
     cleanup: entries.cleanup,

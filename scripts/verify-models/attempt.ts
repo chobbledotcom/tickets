@@ -1,3 +1,4 @@
+import { compact } from "#fp";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import type {
   MachineEvent,
@@ -50,22 +51,25 @@ export const collectMachineFacts = <
 ): {
   representatives: RepresentativeFact<NodeId, Details>[];
   attempts: AttemptFact[];
-} => {
-  const representatives: RepresentativeFact<NodeId, Details>[] = [];
-  const attempts: AttemptFact[] = [];
-  for (const node of nodes) {
-    for (const representative of node.reps) {
-      representatives.push({
-        ...representativeDetails(representative.state),
-        declaredState: node.id,
-        sampleTag: representative.tag,
-      });
-      for (const event of events) {
-        const target = runDeclaredMove(moves, node.id, representative, event);
-        const fact = attemptFact(representative, event, target);
-        if (fact !== null) attempts.push(fact);
-      }
-    }
-  }
-  return { attempts, representatives };
-};
+} => ({
+  attempts: nodes.flatMap((node) =>
+    node.reps.flatMap((representative) =>
+      compact(
+        events.map((event) =>
+          attemptFact(
+            representative,
+            event,
+            runDeclaredMove(moves, node.id, representative, event),
+          ),
+        ),
+      ),
+    ),
+  ),
+  representatives: nodes.flatMap((node) =>
+    node.reps.map((representative) => ({
+      ...representativeDetails(representative.state),
+      declaredState: node.id,
+      sampleTag: representative.tag,
+    })),
+  ),
+});

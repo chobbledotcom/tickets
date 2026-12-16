@@ -15,8 +15,12 @@
 
 import { resolve } from "node:path";
 import * as v from "valibot";
-import { nullIfNotFound } from "#scripts/not-found.ts";
+import { removeIfPresent } from "#scripts/cleanup.ts";
+import { collectItemsAsync } from "#scripts/fp.ts";
+import { readTextFileOrNull } from "#scripts/not-found.ts";
+import { captureOutput } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import { mapConcurrent } from "#shared/concurrency.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
 import { type ScanOptions, scanOptions } from "./jscpd/options.ts";
@@ -44,7 +48,6 @@ interface BufferedScan extends CpdOutcome {
   readonly worstLines: readonly string[];
 }
 
-const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 const FAILURE_GUIDANCE = `
@@ -81,9 +84,9 @@ Do NOT reach for ${bold("/* jscpd:ignore */")} to silence this. Fix the duplicat
  * names. jscpd writes `output` from the working directory, so the report sits
  * under the project root. */
 const reportPath = async (config: string): Promise<string> => {
-  const { output } = v.parse(
+  const { output } = await readParsedJson(
+    config,
     v.object({ output: v.string() }),
-    JSON.parse(await Deno.readTextFile(config)),
   );
   return resolve(projectRoot, output, "jscpd-report.json");
 };
@@ -95,19 +98,19 @@ const runJscpdScan = async (
 ): Promise<BufferedScan> => {
   const report = await reportPath(options.config);
   // A crash before jscpd writes its report must not show the last run's report.
-  await nullIfNotFound(Deno.remove(report));
-  const output = await new Deno.Command(binary, {
-    args: options.args,
-    env,
-    stderr: "piped",
-    stdout: "piped",
-  }).output();
-  const stdout = decoder.decode(output.stdout);
-  const stderr = decoder.decode(output.stderr);
-  const reportText = await nullIfNotFound(Deno.readTextFile(report));
+  await removeIfPresent(report);
+  const { code, stderr, stdout } = await captureOutput(
+    new Deno.Command(binary, {
+      args: options.args,
+      env,
+      stderr: "piped",
+      stdout: "piped",
+    }),
+  );
+  const reportText = await readTextFileOrNull(report);
   if (reportText === null) {
     return {
-      code: output.code || 1,
+      code: code || 1,
       failed: true,
       isJscpd: true,
       stderr,
@@ -121,8 +124,8 @@ const runJscpdScan = async (
       ? rawPairs
       : pairsTouchingTree(rawPairs, projectRoot, options.focusTree);
   return {
-    code: output.code,
-    failed: output.code !== 0 || pairs.length > 0,
+    code,
+    failed: code !== 0 || pairs.length > 0,
     isJscpd: true,
     stderr,
     stdout,
@@ -135,17 +138,18 @@ const runJscpdScan = async (
 };
 
 const runTlaScan = async (binary: string): Promise<BufferedScan> => {
-  const outLines: string[] = [];
-  const errLines: string[] = [];
-  const code = await checkTla(["verification"], {
-    binaryPath: binary,
-    output: {
-      // single-assignment-ignore: buffers TLA stdout lines during concurrent run
-      log: (line) => outLines.push(line),
-      // single-assignment-ignore: buffers TLA stderr lines during concurrent run
-      logError: (line) => errLines.push(line),
-    },
-  });
+  const {
+    items: outLines,
+    result: { items: errLines, result: code },
+  } = await collectItemsAsync<string, { items: string[]; result: number }>(
+    (log) =>
+      collectItemsAsync<string, number>((logError) =>
+        checkTla(["verification"], {
+          binaryPath: binary,
+          output: { log, logError },
+        }),
+      ),
+  );
   return {
     code,
     failed: code !== 0,

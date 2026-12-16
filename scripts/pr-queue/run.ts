@@ -125,7 +125,7 @@ export const runPrQueue = async (
     const summaries: PrSummary[] = prs
       .map(summarizePr)
       .map(sanitizeSummary)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     log(
       json

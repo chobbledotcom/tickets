@@ -24,6 +24,9 @@
  * enough to unit-test from an in-memory map.
  */
 
+import { posix } from "node:path";
+import { mapNotNullish, unique } from "#fp";
+import { walkGraphAsync } from "#scripts/fp.ts";
 import { remembered } from "#shared/remembered.ts";
 import {
   type ImportMap,
@@ -37,15 +40,8 @@ export type { ImportMap };
 export type ReadText = (path: string) => Promise<string>;
 
 /** Resolve a relative specifier against the file that wrote it. */
-const resolveRelative = (fromFile: string, spec: string): string => {
-  const parts = fromFile.split("/").slice(0, -1);
-  for (const segment of spec.split("/")) {
-    if (segment === ".") continue;
-    if (segment === "..") parts.pop();
-    else parts.push(segment);
-  }
-  return parts.join("/");
-};
+const resolveRelative = (fromFile: string, spec: string): string =>
+  posix.join(posix.dirname(fromFile), spec);
 
 /**
  * Resolve one import specifier written in `fromFile` to the project file it
@@ -89,87 +85,46 @@ export type TestSubjects = {
   subjects: string[];
 };
 
-export const collectTestSubjects = async (
-  testFile: string,
-  readText: ReadText,
-  importMap: ImportMap,
-  testTreeFiles: ReadonlySet<string>,
-): Promise<TestSubjects> => {
-  const walk: Walk = {
-    importMap,
-    loadsApp: false,
-    queue: [testFile],
-    subjects: new Set<string>(),
-    testFile,
-    testTreeFiles,
-    visited: new Set<string>([testFile]),
-  };
-  while (walk.queue.length > 0) {
-    await readFileIntoWalk(walk, walk.queue.shift()!, readText);
-  }
-  return { loadsApp: walk.loadsApp, subjects: [...walk.subjects] };
-};
-
-/** Everything the walk learns about one test, in the state it gathers it. */
-type Walk = {
-  importMap: ImportMap;
-  /** Set when a helper the test reaches imports `#routes` or a module under
-   * `#routes/…` — the test drives real pages, so it is an integration suite. */
-  loadsApp: boolean;
-  /** Test-tree files still to read; starts at the test file itself. */
-  queue: string[];
-  subjects: Set<string>;
-  testFile: string;
-  testTreeFiles: ReadonlySet<string>;
-  visited: Set<string>;
-};
-
 /** Whether `file` sits under `test/test-utils/` — the shared plumbing nearly
  * every test reaches — however the walk's root spelled its path: an absolute
  * root walks absolute paths, and Windows writes `\` separators. */
 const underTestUtils = (file: string): boolean =>
   /(^|\/)test\/test-utils\//.test(file.replaceAll("\\", "/"));
 
-/** Read one file and fold each of its specifiers into `walk`. */
-const readFileIntoWalk = async (
-  walk: Walk,
-  file: string,
+export const collectTestSubjects = async (
+  testFile: string,
   readText: ReadText,
-): Promise<void> => {
-  // The test names its own imports as subjects; so does a helper beside it.
-  // The shared helpers under test/test-utils/ are plumbing nearly every test
-  // needs, so their imports name no subject (see `TestSubjects`).
-  const namesSubjects = file === walk.testFile || !underTestUtils(file);
-  for (const spec of parseImportSpecifiers(await readText(file))) {
-    foldIntoWalk(walk, file, namesSubjects, spec);
-  }
+  importMap: ImportMap,
+  testTreeFiles: ReadonlySet<string>,
+): Promise<TestSubjects> => {
+  const results = await walkGraphAsync<string, TestSubjects>(
+    [testFile],
+    async (file) => {
+      const specs = parseImportSpecifiers(await readText(file));
+      // The test names its own imports as subjects; so does a helper beside it.
+      // The shared helpers under test/test-utils/ are plumbing nearly every test
+      // needs, so their imports name no subject (see `TestSubjects`).
+      const namesSubjects = file === testFile || !underTestUtils(file);
+      // `#routes` names the app entry point; `#routes/…` are its route modules.
+      const loadsApp =
+        file !== testFile && specs.some((spec) => /^#routes(\/|$)/.test(spec));
+      const resolved = mapNotNullish((spec: string) =>
+        resolveProjectImportOrNull(spec, importMap, file),
+      )(specs);
+      const subjects = namesSubjects
+        ? resolved.filter((path) => path.startsWith("src/"))
+        : [];
+      const next = resolved.filter(
+        (path) => !path.startsWith("src/") && testTreeFiles.has(path),
+      );
+      return { item: { loadsApp, subjects }, next };
+    },
+  );
+  return {
+    loadsApp: results.some((result) => result.loadsApp),
+    subjects: unique(results.flatMap((result) => result.subjects)),
+  };
 };
-
-/** Fold one specifier into the walk: app reach from a helper, a subject a
- * naming file imports, and a still-unread helper queued for reading. */
-const foldIntoWalk = (
-  walk: Walk,
-  file: string,
-  namesSubjects: boolean,
-  spec: string,
-): void => {
-  // `#routes` names the app entry point; `#routes/…` are its route modules.
-  if (file !== walk.testFile && /^#routes(\/|$)/.test(spec)) {
-    walk.loadsApp = true;
-  }
-  const resolved = resolveProjectImportOrNull(spec, walk.importMap, file);
-  if (resolved === null) return;
-  if (resolved.startsWith("src/")) {
-    if (namesSubjects) walk.subjects.add(resolved);
-  } else if (followsFrom(walk, resolved)) {
-    walk.visited.add(resolved);
-    walk.queue.push(resolved);
-  }
-};
-
-/** A helper worth reading: a test-tree file the walk has not read yet. */
-const followsFrom = (walk: Walk, path: string): boolean =>
-  walk.testTreeFiles.has(path) && !walk.visited.has(path);
 
 /** A `readText` that reads from disk once per path and caches the text, so a
  * helper shared by fifty tests is read one time for the whole walk. */

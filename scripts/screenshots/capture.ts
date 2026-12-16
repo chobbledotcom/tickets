@@ -8,7 +8,6 @@ import {
   trimElementPng,
 } from "./image.ts";
 import {
-  SCREENSHOT_LAYER_NAMES,
   type ScreenshotLayerName,
   withScreenshotLayerStyle,
   withWholePaintGroups,
@@ -135,10 +134,12 @@ const runAndResumeClock = async <Result>(
 export const installLayerCaptureClock = async (page: Page): Promise<void> => {
   await page.clock.install();
   await page.addInitScript(() => {
+    // single-assignment-ignore: browser init script tracks frozen clock flag
     let frozen = false;
     const waiting: (() => void)[] = [];
     const runOrWait = (run: () => void, wait: boolean): void => {
       if (!frozen) run();
+      // single-assignment-ignore: queues deferred browser callback while clock stays frozen
       else if (wait) waiting.push(run);
     };
     const wrap = (callback: unknown, wait: boolean): unknown =>
@@ -153,6 +154,10 @@ export const installLayerCaptureClock = async (page: Page): Promise<void> => {
       }
       return (args) => Reflect.apply(method, globalThis, args);
     };
+    const defineGlobal = (name: string, value: unknown): void => {
+      // single-assignment-ignore: installs browser timer hook on globalThis
+      Reflect.set(globalThis, name, value);
+    };
     const nativeSetInterval = nativeMethod("setInterval");
     const nativeSetTimeout = nativeMethod("setTimeout");
     const nativeRequestAnimationFrame = nativeMethod("requestAnimationFrame");
@@ -161,8 +166,7 @@ export const installLayerCaptureClock = async (page: Page): Promise<void> => {
       nativeTimer: (args: unknown[]) => unknown,
       wait: boolean,
     ): void => {
-      Reflect.set(
-        globalThis,
+      defineGlobal(
         name,
         (callback: unknown, delay: number, ...args: unknown[]) =>
           nativeTimer([wrap(callback, wait), delay, ...args]),
@@ -170,17 +174,15 @@ export const installLayerCaptureClock = async (page: Page): Promise<void> => {
     };
     installTimer("setInterval", nativeSetInterval, false);
     installTimer("setTimeout", nativeSetTimeout, true);
-    Reflect.set(
-      globalThis,
-      "requestAnimationFrame",
-      (callback: (time: number) => void) =>
-        nativeRequestAnimationFrame([
-          (time: number) => runOrWait(() => callback(time), false),
-        ]),
+    defineGlobal("requestAnimationFrame", (callback: (time: number) => void) =>
+      nativeRequestAnimationFrame([
+        (time: number) => runOrWait(() => callback(time), false),
+      ]),
     );
-    Reflect.set(globalThis, "__setLayerCaptureFrozen", (value: boolean) => {
+    defineGlobal("__setLayerCaptureFrozen", (value: boolean) => {
       frozen = value;
       if (frozen) return;
+      // single-assignment-ignore: drains queued browser callbacks when clock resumes
       for (const run of waiting.splice(0)) queueMicrotask(run);
     });
   });
@@ -198,7 +200,6 @@ const capturePausedLayers = async ({
         background,
       )
     : undefined;
-  const entries: [ScreenshotLayerName, Uint8Array][] = [];
   const transparent = { alpha: 0, b: 0, g: 0, r: 0 } as const;
   const paddingByLayer: Record<ScreenshotLayerName, Rgb & { alpha?: number }> =
     {
@@ -206,23 +207,22 @@ const capturePausedLayers = async ({
       controls: transparent,
       text: transparent,
     };
-  await withWholePaintGroups(page, async () => {
-    for (const layer of SCREENSHOT_LAYER_NAMES) {
-      const png = await withScreenshotLayerStyle(layer)(page, () =>
-        pagePng(page, fullPage, layer !== "background", false),
-      );
-      entries.push([
-        layer,
-        bounds
-          ? await cropElementLayerPng(png, bounds, paddingByLayer[layer])
-          : png,
-      ]);
-    }
-  });
-  const layers = Object.fromEntries(entries) as Record<
-    ScreenshotLayerName,
-    Uint8Array
-  >;
+  const captureLayer = async (
+    layer: ScreenshotLayerName,
+  ): Promise<Uint8Array> => {
+    const png = await withScreenshotLayerStyle(layer)(page, () =>
+      pagePng(page, fullPage, layer !== "background", false),
+    );
+    return bounds
+      ? await cropElementLayerPng(png, bounds, paddingByLayer[layer])
+      : png;
+  };
+  const layers: Record<ScreenshotLayerName, Uint8Array> =
+    await withWholePaintGroups(page, async () => ({
+      background: await captureLayer("background"),
+      controls: await captureLayer("controls"),
+      text: await captureLayer("text"),
+    }));
   return {
     background,
     layers,

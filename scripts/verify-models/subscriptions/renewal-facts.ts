@@ -1,5 +1,6 @@
 /** Flat evidence keeps each invoice and attempt distinct in TLA sets. */
 import {
+  prefixFields,
   type TlaRecord,
   type TlaRecordSchema,
   tlaModule,
@@ -198,13 +199,7 @@ const legFieldsAt = <Value>(
     when: _when,
     ...legs
   }: Readonly<Record<string, Value>>,
-): Record<string, Value> =>
-  Object.fromEntries(
-    Object.entries(legs).map(([field, value]) => [
-      `${when}${field.charAt(0).toUpperCase()}${field.slice(1)}`,
-      value,
-    ]),
-  );
+): Readonly<Record<string, Value>> => prefixFields(when, legs);
 
 const JOINED_INVOICE_FIELDS: TlaRecordSchema = {
   ...INVOICE_FIELDS,

@@ -9,6 +9,7 @@ import {
   statNumberOrNull,
   statOrNull,
 } from "#scripts/not-found.ts";
+import { removeTree } from "#scripts/process.ts";
 import { secureUrlCheck } from "#scripts/secure-url.ts";
 import { getEnv } from "#shared/env.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
@@ -328,5 +329,5 @@ export const createDatabaseSnapshot = async (
     writeProgress(SNAPSHOT_PROGRESS.publishing);
     await publishSnapshot(temporaryPath, outputPath);
     return outputPath;
-  }, [() => Deno.remove(temporaryDirectory, { recursive: true })]);
+  }, [() => removeTree(temporaryDirectory)]);
 };

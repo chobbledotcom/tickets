@@ -74,19 +74,19 @@ export const createFieldVisitor = (context: VisitContext): FieldVisitor => {
     state: WalkState,
     shape: Shape,
     supplied: readonly ts.TypeNode[],
-  ): ReadonlyMap<ts.Symbol, ts.TypeNode> => {
-    const argumentsByParameter = new Map(state.argumentsByParameter);
-    shape.typeParameters?.forEach((parameter, index) => {
-      const argument = supplied[index] ?? parameter.default;
-      if (!argument) return;
-      const symbol = answered(
-        checker.getSymbolAtLocation(parameter.name),
-        `type parameter ${parameter.name.text}`,
-      );
-      argumentsByParameter.set(symbol, argument);
-    });
-    return argumentsByParameter;
-  };
+  ): ReadonlyMap<ts.Symbol, ts.TypeNode> =>
+    new Map([
+      ...state.argumentsByParameter,
+      ...(shape.typeParameters ?? []).flatMap((parameter, index) => {
+        const argument = supplied[index] ?? parameter.default;
+        if (!argument) return [];
+        const symbol = answered(
+          checker.getSymbolAtLocation(parameter.name),
+          `type parameter ${parameter.name.text}`,
+        );
+        return [[symbol, argument] as const];
+      }),
+    ]);
 
   const isBackEdge = (
     node: TypeReference,
@@ -135,7 +135,7 @@ export const createFieldVisitor = (context: VisitContext): FieldVisitor => {
     const next: WalkState = {
       ...state,
       activeReferences: new Set(state.activeReferences),
-      activeTargets: new Set(state.activeTargets).add(target),
+      activeTargets: new Set([...state.activeTargets, target]),
       argumentsByParameter: withArguments(state, shape, supplied),
       currentTarget: target,
       recordsFields: state.recordsFields && !isExportedTarget(target),
@@ -174,7 +174,7 @@ export const createFieldVisitor = (context: VisitContext): FieldVisitor => {
     const shapes = shapesOf(target, root);
     if (shapes.length === 0) return false;
     if (isBackEdge(node, target, state)) return true;
-    const activeReferences = new Set(state.activeReferences).add(node);
+    const activeReferences = new Set([...state.activeReferences, node]);
     const supplied = node.typeArguments ?? [];
     for (const shape of shapes) {
       visitReferencedShape(path, shape, target, supplied, {

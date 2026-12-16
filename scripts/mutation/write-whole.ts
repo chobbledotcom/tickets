@@ -43,12 +43,11 @@ export const writeWholeOrNotAtAll = async (
   deps: WriteWholeDeps = realDeps(),
 ): Promise<void> => {
   const temp = `${path}.writing`;
-  let renamed = false;
   try {
     await deps.writeTextFile(temp, text);
     await deps.rename(temp, path);
-    renamed = true;
-  } finally {
-    if (!renamed) await removeLeftoverTemp(temp, deps);
+  } catch (error) {
+    await removeLeftoverTemp(temp, deps);
+    throw error;
   }
 };

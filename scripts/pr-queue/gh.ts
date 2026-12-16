@@ -7,13 +7,69 @@
  * entry script to print, rather than ending the process from in here.
  */
 
+import * as v from "valibot";
+import { iterateUntilAsync } from "#fp";
 import { captureOutput } from "#scripts/process.ts";
 import { delay } from "#shared/now.ts";
+import { parseJson, parseOrThrow } from "#shared/validation/parse.ts";
 import { stripControlChars } from "./sanitize.ts";
 import type { GraphQlPr } from "./types.ts";
 
 /** Give a hung `gh` (network stall, auth prompt) a ceiling rather than blocking forever. */
 const GH_TIMEOUT_MS = 60_000;
+
+const GraphQlReplySchema = v.object({
+  data: v.optional(v.unknown()),
+  errors: v.optional(v.array(v.object({ message: v.string() }))),
+});
+
+const RepoViewSchema = v.object({
+  nameWithOwner: v.string(),
+});
+
+const MergeableSchema = v.picklist(["CONFLICTING", "MERGEABLE", "UNKNOWN"]);
+const MergeStateStatusSchema = v.picklist([
+  "BEHIND",
+  "BLOCKED",
+  "CLEAN",
+  "DIRTY",
+  "DRAFT",
+  "HAS_HOOKS",
+  "UNKNOWN",
+  "UNSTABLE",
+]);
+
+const RefetchPrSchema = v.object({
+  mergeable: MergeableSchema,
+  mergeStateStatus: MergeStateStatusSchema,
+});
+
+const RefetchDataSchema = v.object({
+  repository: v.record(v.string(), v.nullable(RefetchPrSchema)),
+});
+
+const PrNodeBaseSchema = v.looseObject({
+  ...RefetchPrSchema.entries,
+  number: v.number(),
+});
+
+/** Pull request nodes carry fields read by summary/render alongside those
+ * checked here; keep every field intact while validating what this shell reads. */
+const GraphQlPrSchema = v.custom<GraphQlPr>(
+  (input) => v.is(PrNodeBaseSchema, input),
+  "Invalid pull request node",
+);
+
+const QueueDataSchema = v.object({
+  repository: v.object({
+    pullRequests: v.object({
+      nodes: v.array(GraphQlPrSchema),
+      pageInfo: v.object({
+        hasNextPage: v.optional(v.boolean(), false),
+      }),
+    }),
+  }),
+});
 
 export type GhRunner = (args: string[]) => Promise<{
   code: number;
@@ -24,12 +80,13 @@ export type GhRunner = (args: string[]) => Promise<{
 
 /** A failure the entry script should print and exit with. */
 export class GhFailure extends Error {
-  readonly exitCode: number;
+  override readonly name = "GhFailure";
 
-  constructor(message: string, exitCode: number) {
+  constructor(
+    message: string,
+    readonly exitCode: number,
+  ) {
     super(message);
-    this.name = "GhFailure";
-    this.exitCode = exitCode;
   }
 }
 
@@ -84,10 +141,7 @@ const askGraphQL = async (
     ["api", "graphql", "-f", `query=${query}`, ...varArgs],
     "gh api graphql failed",
   );
-  const json = JSON.parse(out) as {
-    data?: unknown;
-    errors?: { message: string }[];
-  };
+  const json = parseJson(GraphQlReplySchema, out);
   if (json.errors?.length) {
     throw new GhFailure(
       `GraphQL errors:\n${json.errors.map((e) => e.message).join("\n")}`,
@@ -110,7 +164,7 @@ export const resolveRepo = async (
     ["repo", "view", "--json", "nameWithOwner"],
     "Could not detect repo (run inside a gh repo, or pass --repo)",
   );
-  const { nameWithOwner } = JSON.parse(out) as { nameWithOwner: string };
+  const { nameWithOwner } = parseJson(RepoViewSchema, out);
   return splitRepo(nameWithOwner, "Unexpected repo name, expected");
 };
 
@@ -141,46 +195,48 @@ const REPOLL_ATTEMPTS = 3;
 const REPOLL_WAIT_MS = 1500;
 const FIRST_REPOLL_WAIT_MS = 500;
 
-const refetchUnknownMergeability = async (
+const refetchUnknownMergeability = (
   run: GhRunner,
   owner: string,
   name: string,
-  prs: GraphQlPr[],
+  initialPrs: readonly GraphQlPr[],
   wait: (ms: number) => Promise<void> = delay,
-): Promise<void> => {
-  let pending = prs.filter((pr) => pr.mergeable === "UNKNOWN");
-  for (
-    let attempt = 0;
-    attempt < REPOLL_ATTEMPTS && pending.length > 0;
-    attempt++
-  ) {
-    await wait(attempt === 0 ? FIRST_REPOLL_WAIT_MS : REPOLL_WAIT_MS);
-    const aliases = pending
-      .map(
-        (pr) =>
-          `pr${pr.number}: pullRequest(number: ${pr.number}) { mergeable mergeStateStatus }`,
-      )
-      .join("\n");
-    // owner/name are variables; the numeric PR aliases are our own ints, safe to splice.
-    const data = (await askGraphQL(
-      run,
-      `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases} } }`,
-      { name, owner },
-    )) as {
-      repository: Record<
-        string,
-        Pick<GraphQlPr, "mergeable" | "mergeStateStatus">
-      >;
-    };
-    pending = pending.flatMap((pr) => {
-      const fresh = data.repository[`pr${pr.number}`];
-      if (!fresh || fresh.mergeable === "UNKNOWN") return [pr];
-      pr.mergeable = fresh.mergeable;
-      pr.mergeStateStatus = fresh.mergeStateStatus;
-      return [];
-    });
-  }
-};
+): Promise<GraphQlPr[]> =>
+  iterateUntilAsync<{ attempt: number; prs: GraphQlPr[] }, GraphQlPr[]>(
+    { attempt: 0, prs: [...initialPrs] },
+    async ({ attempt, prs }) => {
+      const pending = prs.filter((pr) => pr.mergeable === "UNKNOWN");
+      if (attempt >= REPOLL_ATTEMPTS || pending.length === 0) {
+        return { done: true, value: prs };
+      }
+      await wait(attempt === 0 ? FIRST_REPOLL_WAIT_MS : REPOLL_WAIT_MS);
+      const aliases = pending
+        .map(
+          (pr) =>
+            `pr${pr.number}: pullRequest(number: ${pr.number}) { mergeable mergeStateStatus }`,
+        )
+        .join("\n");
+      // owner/name are variables; the numeric PR aliases are our own ints, safe to splice.
+      const data = v.parse(
+        RefetchDataSchema,
+        await askGraphQL(
+          run,
+          `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases} } }`,
+          { name, owner },
+        ),
+      );
+      const nextPrs = prs.map((pr) => {
+        const fresh = data.repository[`pr${pr.number}`];
+        if (!fresh || fresh.mergeable === "UNKNOWN") return pr;
+        return {
+          ...pr,
+          mergeable: fresh.mergeable,
+          mergeStateStatus: fresh.mergeStateStatus,
+        };
+      });
+      return { done: false, next: { attempt: attempt + 1, prs: nextPrs } };
+    },
+  );
 
 /** Fetch every open PR plus its review threads and CI checks. */
 export const fetchQueue = async (
@@ -192,20 +248,19 @@ export const fetchQueue = async (
 ): Promise<{ prs: GraphQlPr[]; morePrs: boolean }> => {
   const data = await askGraphQL(run, query, { name, owner });
   // Any GraphQL error has already thrown, so a good response for a real repo
-  // always carries repository.pullRequests. Read it straight, with no optional
-  // chaining or empty default, so a malformed payload fails loudly instead of
-  // being shown as an empty "0 open" queue.
-  const { pullRequests } = (
-    data as {
-      repository: {
-        pullRequests: {
-          pageInfo: { hasNextPage: boolean };
-          nodes: GraphQlPr[];
-        };
-      };
-    }
+  // always carries repository.pullRequests. Validate straight with no empty
+  // default, so a malformed payload fails loudly instead of showing "0 open".
+  const { pullRequests } = parseOrThrow(
+    QueueDataSchema,
+    data,
+    (issues) => new TypeError(v.summarize(issues)),
   ).repository;
-  const prs = pullRequests.nodes;
-  await refetchUnknownMergeability(run, owner, name, prs, wait);
+  const prs = await refetchUnknownMergeability(
+    run,
+    owner,
+    name,
+    pullRequests.nodes,
+    wait,
+  );
   return { morePrs: pullRequests.pageInfo.hasNextPage, prs };
 };

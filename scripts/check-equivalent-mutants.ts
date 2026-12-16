@@ -14,26 +14,21 @@ With no arguments, checks that every equivalent-mutant entry still points at a
 real mutant. With --stamp, prints the audited:<hash> token each named source
 file earns as it stands now — the token a new or re-derived entry carries.`;
 
-const args = [...Deno.args];
-let stampTargets: string[] | null = null;
-if (args[0] === "--stamp") {
-  args.shift();
-  stampTargets = [];
-  for (const path of args) {
-    if (!path || path.startsWith("--")) {
-      console.error(usage);
-      Deno.exit(1);
-    }
-    stampTargets.push(path);
-  }
-  if (stampTargets.length === 0) {
+const parseStampTargets = (args: readonly string[]): string[] | null => {
+  const [first, ...rest] = args;
+  if (first === undefined) return null;
+  if (
+    first !== "--stamp" ||
+    rest.length === 0 ||
+    rest.some((path) => !path || path.startsWith("--"))
+  ) {
     console.error(usage);
     Deno.exit(1);
   }
-} else if (args.length > 0) {
-  console.error(usage);
-  Deno.exit(1);
-}
+  return rest;
+};
+
+const stampTargets = parseStampTargets(Deno.args);
 
 if (stampTargets !== null) {
   for (const path of stampTargets) {

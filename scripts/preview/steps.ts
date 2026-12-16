@@ -64,17 +64,6 @@ export const eachInOrder = async <Item, Report>(
   ]);
 };
 
-/** Run an async step for each item, in order, and collect the answers. */
-export const mapInOrder = async <Item, Value>(
-  items: readonly Item[],
-  step: (item: Item) => Promise<Value>,
-  index = 0,
-): Promise<Value[]> => {
-  if (index >= items.length) return [];
-  const value = await step(items[index]!);
-  return [value, ...(await mapInOrder(items, step, index + 1))];
-};
-
 /** Run `step` and prefix any thrown error with `name`. */
 export const namedStep = async <Value>(
   name: string,

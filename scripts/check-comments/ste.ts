@@ -7,10 +7,12 @@
  * surfaces.
  */
 
+import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { type ProseBlock, proseBlocks } from "#scripts/check-ste/prose.ts";
 import { issuesInBlocks } from "#scripts/check-ste/rules.ts";
-import { blankDirective, readComments } from "./rules.ts";
+import { mapWithState } from "#scripts/fp.ts";
+import { blankDirective, readComments, type SourceComment } from "./rules.ts";
 
 /** The longest sentence a comment may carry. The procedural 20-word bound
  * needs the reader to tell descriptive from procedural text, which is a
@@ -106,6 +108,54 @@ const rowTextOf = (prose: string, state: ProseState): string => {
   return TAG_WITH_ARGUMENT.test(prose) ? head.replace(/^\s+\S+\s?/, "") : head;
 };
 
+/** Group consecutive line comments with no blank line or code between them
+ * into one run; each block comment is its own run. */
+const commentRuns = (
+  content: string,
+  comments: readonly SourceComment[],
+): SourceComment[][] => {
+  const breakIndices = comments.flatMap((comment, index) => {
+    if (index === 0) return [0];
+    const prev = comments[index - 1]!;
+    const prevLastLine = prev.line + prev.text.split("\n").length - 1;
+    const isLine = comment.text.startsWith("//");
+    const prevIsLine = prev.text.startsWith("//");
+    const codeBetween = /\S/.test(content.slice(prev.end, comment.start));
+    const breaks =
+      comment.line > prevLastLine + 1 || codeBetween || !isLine || !prevIsLine;
+    return breaks ? [index] : [];
+  });
+  return breakIndices.map((start, index) =>
+    comments.slice(start, breakIndices[index + 1]),
+  );
+};
+
+/** The raw prose lines of one comment, with its gutter, closer, directive
+ * prefix, and inline tags stripped. */
+const proseLinesOf = (
+  comment: SourceComment,
+): { line: number; prose: string }[] => {
+  const gutter = comment.text.startsWith("//") ? LINE_GUTTER : BLOCK_GUTTER;
+  return comment.text.split("\n").map((raw, offset) => ({
+    line: comment.line + offset,
+    prose: blankInlineTags(
+      blankDirective(raw.replace(CLOSER, "").replace(gutter, "")),
+    ).trimEnd(),
+  }));
+};
+
+const INITIAL_PROSE_STATE: ProseState = { fenceMarker: "", inExample: false };
+
+/** Step fence and example state across the prose lines of one comment run. */
+const rowsOfRun = (lines: readonly { line: number; prose: string }[]): Row[] =>
+  mapWithState(lines, INITIAL_PROSE_STATE, (state, { line, prose }) => {
+    const next: ProseState = {
+      fenceMarker: fenceOf(prose, state),
+      inExample: exampleOf(prose, state),
+    };
+    return [next, { line, text: rowTextOf(prose, next) }];
+  });
+
 /** One file's comments as one virtual Markdown document: one row per comment
  * line, so every finding the reader makes names the file's line directly. A
  * row holds its prose with the gutter and closer stripped. An example body,
@@ -115,51 +165,18 @@ const rowTextOf = (prose: string, state: ProseState): string => {
 const markdownOf = (
   content: string,
 ): { lineOfRow: number[]; markdown: string } => {
-  const rows: Row[] = [];
-  let lastLine = 0;
-  let lastEnd = 0;
-  let inExample = false;
-  let fenceMarker = "";
-  let afterBlock = false;
-  for (const comment of readComments(content, { keepDirectives: true })) {
-    const isLine = comment.text.startsWith("//");
-    const gutter = isLine ? LINE_GUTTER : BLOCK_GUTTER;
-    const codeBetween = /\S/.test(content.slice(lastEnd, comment.start));
-    if (comment.line > lastLine + 1 || codeBetween || !isLine || afterBlock) {
-      // Code between comments ends the state the comments carried, and a
-      // block comment starts and ends its own prose block.
-      inExample = false;
-      fenceMarker = "";
-      rows.push({ line: comment.line, text: "" });
-    }
-    let rowLine = comment.line;
-    for (const raw of comment.text.split("\n")) {
-      const prose = blankInlineTags(
-        blankDirective(raw.replace(CLOSER, "").replace(gutter, "")),
-      ).trimEnd();
-      const state = { fenceMarker, inExample };
-      inExample = exampleOf(prose, state);
-      fenceMarker = fenceOf(prose, state);
-      rows.push({
-        line: rowLine,
-        text: rowTextOf(prose, { fenceMarker, inExample }),
-      });
-      lastLine = rowLine;
-      rowLine += 1;
-    }
-    lastEnd = comment.end;
-    afterBlock = !isLine;
-    if (!isLine) {
-      // A block comment's example and fence end with its closer.
-      inExample = false;
-      fenceMarker = "";
-    }
-  }
+  const comments = readComments(content, { keepDirectives: true });
+  const rows = commentRuns(content, comments).flatMap((run) => [
+    { line: run[0]!.line, text: "" },
+    ...rowsOfRun(run.flatMap(proseLinesOf)),
+  ]);
   return {
     lineOfRow: rows.map((row) => row.line),
     markdown: rows.map((row) => row.text).join("\n"),
   };
 };
+
+const SENTENCE_BREAK = /(?<=[.!?]["')\]]?)\s+(?![a-z])/g;
 
 /** The sentences one prose block carries: the block's normalised text split
  * on sentence punctuation, each sentence named by the source line it starts
@@ -167,12 +184,13 @@ const markdownOf = (
  * abbreviation such as "etc." does not end a sentence. A closing bracket or
  * quote between the period and the space still ends it. */
 const sentencesOf = (block: ProseBlock): { line: number; text: string }[] => {
-  let searchFrom = 0;
-  return block.text.split(/(?<=[.!?]["')\]]?)\s+(?![a-z])/).map((sentence) => {
-    const offset = block.text.indexOf(sentence, searchFrom);
-    searchFrom = offset + sentence.length;
-    return { line: block.lines[offset]!, text: sentence };
-  });
+  const breaks = [...block.text.matchAll(SENTENCE_BREAK)];
+  const starts = [0, ...breaks.map((match) => match.index + match[0].length)];
+  const ends = [...breaks.map((match) => match.index), block.text.length];
+  return starts.map((start, index) => ({
+    line: block.lines[start]!,
+    text: block.text.slice(start, ends[index]),
+  }));
 };
 
 const wordCount = (sentence: string): number =>
@@ -207,7 +225,7 @@ export const findCommentSteIssues = (content: string): PerFileFinding[] => {
     // The document's rows carry the source lines the findings name.
     lines: block.lines.map((row) => lineOfRow[row - 1]!),
   }));
-  return [...issuesInBlocks(blocks), ...longSentenceFindings(blocks)].sort(
-    (a, b) => a.line - b.line,
+  return [...issuesInBlocks(blocks), ...longSentenceFindings(blocks)].toSorted(
+    byLine,
   );
 };

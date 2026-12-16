@@ -12,11 +12,11 @@
  */
 
 import { relative, resolve } from "@std/path";
-import { requiredMapValue } from "#fp";
+import { mapSequential, partition, requiredMapValue } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
+import { seenBefore } from "#shared/seen-before.ts";
 import {
-  readSourceMutants,
-  type SourceMutants,
+  readSourceMutantsByPath,
   whyPathUnusable,
 } from "./equivalent-registry.ts";
 import {
@@ -42,21 +42,18 @@ const readEntries = async (
   registryDir: string | URL,
   root: string,
 ): Promise<Entry[]> => {
-  const entries: Entry[] = [];
-  for (const file of await listRegistryFiles(registryDir)) {
+  const files = await listRegistryFiles(registryDir);
+  const perFile = await mapSequential(async (file: string | URL) => {
     const registry = relative(root, registryFilePath(file));
-    for (const parsed of parseRegistryText(
-      await Deno.readTextFile(file),
-      file,
-    )) {
-      entries.push({
+    return parseRegistryText(await Deno.readTextFile(file), file).map(
+      (parsed) => ({
         key: parsed.key,
         registry,
         sourcePath: parsed.sourcePath,
-      });
-    }
-  }
-  return entries;
+      }),
+    );
+  })(files);
+  return perFile.flat();
 };
 
 /**
@@ -77,30 +74,35 @@ export const checkEquivalentMutants = async (
 ): Promise<string[]> => {
   const { root } = options;
   const entries = await readEntries(options.registryDir, root);
-  const problems: string[] = [];
-  const seen = new Set<string>();
-
-  const usable = entries.filter((entry) => {
-    const why = whyPathUnusable(entry.sourcePath, root);
-    if (why) problems.push(`${why} (${entry.registry}): ${entry.key}`);
-    return why === null;
-  });
-
-  const byPath = new Map<string, SourceMutants | null>();
-  for (const sourcePath of new Set(usable.map((e) => e.sourcePath))) {
-    byPath.set(sourcePath, await readSourceMutants(root, sourcePath));
-  }
-  for (const entry of usable) {
-    if (seen.has(entry.key)) {
-      problems.push(`duplicate (${entry.registry}): ${entry.key}`);
-    }
-    seen.add(entry.key);
+  const [usableClassified, unusableClassified] = partition(
+    ({ why }: { entry: Entry; why: string | null }) => why === null,
+  )(
+    entries.map((entry) => ({
+      entry,
+      why: whyPathUnusable(entry.sourcePath, root),
+    })),
+  );
+  const pathProblems = unusableClassified.map(
+    ({ entry, why }) => `${why} (${entry.registry}): ${entry.key}`,
+  );
+  const usable = usableClassified.map(({ entry }) => entry);
+  const byPath = await readSourceMutantsByPath(
+    root,
+    usable.map((entry) => entry.sourcePath),
+  );
+  const isDuplicate = seenBefore();
+  const entryProblems = usable.flatMap((entry) => {
     const source = requiredMapValue(byPath, entry.sourcePath);
-    if (source === null || !source.mutants.has(entry.key)) {
-      problems.push(
-        `stale (delete the entry: no exact mutant matches) (${entry.registry}): ${entry.key}`,
-      );
-    }
-  }
-  return problems;
+    return [
+      ...(isDuplicate(entry.key)
+        ? [`duplicate (${entry.registry}): ${entry.key}`]
+        : []),
+      ...(source === null || !source.mutants.has(entry.key)
+        ? [
+            `stale (delete the entry: no exact mutant matches) (${entry.registry}): ${entry.key}`,
+          ]
+        : []),
+    ];
+  });
+  return [...pathProblems, ...entryProblems];
 };

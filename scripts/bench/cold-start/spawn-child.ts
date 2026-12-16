@@ -4,16 +4,20 @@
  * change what the measured process boots; a hung child times out loudly.
  */
 
-const INHERITED_KEYS = ["HOME", "PATH", "DENO_DIR", "DENO_TLS_CA_STORE"];
+import { pick } from "@std/collections/pick";
+import { captureOutput, denoCommand } from "#scripts/process.ts";
 
-const childEnv = (extra: Record<string, string>): Record<string, string> => {
-  const inherited: Record<string, string> = {};
-  for (const key of INHERITED_KEYS) {
-    const value = Deno.env.get(key);
-    if (value !== undefined) inherited[key] = value;
-  }
-  return { ...inherited, ...extra };
-};
+const INHERITED_KEYS = [
+  "HOME",
+  "PATH",
+  "DENO_DIR",
+  "DENO_TLS_CA_STORE",
+] as const;
+
+const childEnv = (extra: Record<string, string>): Record<string, string> => ({
+  ...pick(Deno.env.toObject(), INHERITED_KEYS),
+  ...extra,
+});
 
 export const spawnChildJson = async <T>(
   args: string[],
@@ -21,17 +25,21 @@ export const spawnChildJson = async <T>(
   timeoutMs: number,
   label: string,
 ): Promise<T> => {
-  const command = new Deno.Command(Deno.execPath(), {
-    args,
+  const command = denoCommand(args, {
     clearEnv: true,
     env: childEnv(extraEnv),
     signal: AbortSignal.timeout(timeoutMs),
-    stderr: "inherit",
+    stderr: "piped",
     stdout: "piped",
   });
-  const { code, signal, stdout } = await command.output();
+  const { code, stderr, stdout } = await captureOutput(command);
   if (code !== 0) {
-    throw new Error(`${label} failed (code=${code}, signal=${signal})`);
+    const detail = stderr.trim();
+    throw new Error(
+      detail
+        ? `${label} failed (code=${code}): ${detail}`
+        : `${label} failed (code=${code})`,
+    );
   }
-  return JSON.parse(new TextDecoder().decode(stdout)) as T;
+  return JSON.parse(stdout) as T;
 };

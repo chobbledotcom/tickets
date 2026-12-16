@@ -1,4 +1,6 @@
 import { isAbsolute } from "node:path";
+import { mapParallel, sum } from "#fp";
+import { directoryEntries } from "./walk-files.ts";
 
 /** Deno test flags that take a separate value, which is never a file path. */
 /* jscpd:ignore-start -- static Deno CLI flag table, not code */
@@ -48,46 +50,42 @@ export const skipsDeclaredTests = (args: string[]): boolean =>
   hasFlag("--filter")(args) || hasFlag("--fail-fast")(args);
 
 const collectFileArgs = (args: string[]): string[] => {
-  const files: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (!arg) continue;
-    if (arg === "--") break;
-    if (arg.startsWith("-")) {
-      if (FILE_ARG_VALUE_FLAGS[arg] && args[i + 1]?.startsWith("-") === false) {
-        i++;
-      }
-      continue;
-    }
-    files.push(arg);
-  }
-  return files;
+  const stopAt = args.indexOf("--");
+  const active = stopAt === -1 ? args : args.slice(0, stopAt);
+  return active.filter(
+    (arg, i) =>
+      arg.length > 0 &&
+      !arg.startsWith("-") &&
+      !FILE_ARG_VALUE_FLAGS[active[i - 1] ?? ""],
+  );
 };
 
-const walkTestFiles = async (path: string, files: string[]): Promise<void> => {
-  let stat: Deno.FileInfo;
-  try {
-    stat = await Deno.stat(path);
-  } catch {
-    return;
-  }
+const SKIPPED_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git"]);
 
-  if (stat.isFile) {
-    if (TEST_FILE_RE.test(path)) files.push(path);
-    return;
-  }
+const countMatches = (text: string, re: RegExp): number =>
+  Array.from(text.matchAll(re)).length;
 
-  if (!stat.isDirectory) return;
-  for await (const entry of Deno.readDir(path)) {
-    if (entry.name === "node_modules" || entry.name === ".git") continue;
-    await walkTestFiles(`${path}/${entry.name}`, files);
-  }
-};
+const countDeclarations = (text: string): number =>
+  countMatches(text, TEST_DECLARATION_RE) +
+  countMatches(text, TEST_OBJECT_DECLARATION_RE) +
+  countMatches(text, TEST_STEP_RE);
 
-const countMatches = (text: string, re: RegExp): number => {
-  let count = 0;
-  for (const _match of text.matchAll(re)) count++;
-  return count;
+const countInPath = async (path: string): Promise<number> => {
+  const stat = await Deno.stat(path).catch(() => null);
+  if (stat?.isFile) {
+    if (!TEST_FILE_RE.test(path)) return 0;
+    const text = await Deno.readTextFile(path).catch(() => "");
+    return countDeclarations(text);
+  }
+  if (!stat?.isDirectory) return 0;
+  const entries = (await directoryEntries(path)).filter(
+    (entry) => !SKIPPED_DIRS.has(entry.name),
+  );
+  return sum(
+    await mapParallel((entry: Deno.DirEntry) =>
+      countInPath(`${path}/${entry.name}`),
+    )(entries),
+  );
 };
 
 export const estimateTapEventCount = async (
@@ -97,19 +95,9 @@ export const estimateTapEventCount = async (
   const fileArgs = collectFileArgs(args);
   if (fileArgs.length === 0) return;
 
-  const files: string[] = [];
-  for (const arg of fileArgs) {
-    await walkTestFiles(isAbsolute(arg) ? arg : `${cwd}/${arg}`, files);
-  }
-  if (files.length === 0) return;
+  const counts = await mapParallel((arg: string) =>
+    countInPath(isAbsolute(arg) ? arg : `${cwd}/${arg}`),
+  )(fileArgs);
 
-  let count = 0;
-  for (const file of files) {
-    const text = await Deno.readTextFile(file).catch(() => "");
-    count += countMatches(text, TEST_DECLARATION_RE);
-    count += countMatches(text, TEST_OBJECT_DECLARATION_RE);
-    count += countMatches(text, TEST_STEP_RE);
-  }
-
-  return count || undefined;
+  return sum(counts) || undefined;
 };

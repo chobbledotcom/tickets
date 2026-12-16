@@ -82,6 +82,15 @@ Deno.test("Missing or empty prepared-token analysis and unknown sources fail clo
     { duplicates: [], statistics: { total: { sources: 1, tokens: 0 } } },
     { statistics: { total: { sources: 1, tokens: 1 } } },
     {
+      duplicates: [
+        {
+          firstFile: { ...generatedRange(1, 1, 0), name: "unknown" },
+          secondFile: generatedRange(1, 1, 0),
+        },
+      ],
+      statistics: { total: { sources: 1, tokens: 1 } },
+    },
+    {
       duplicates: [{ firstFile: { name: "unknown" } }],
       statistics: { total: { sources: 1, tokens: 1 } },
     },

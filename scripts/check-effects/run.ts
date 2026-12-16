@@ -3,6 +3,7 @@
  * root. The tests drive this against a fixture tree with fixture
  * declarations; the entry script passes the real ones. */
 
+import { compact } from "#fp";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
 import {
@@ -28,15 +29,6 @@ export interface EffectsCheck {
   readonly treeRoot: string;
 }
 
-/** Note one specifier that names no walked file. */
-const reportMissing = (
-  findings: string[],
-  specifier: string,
-  detail: { fix: string; problem: string; rule: string },
-): void => {
-  findings.push(formatFinding(specifier, detail));
-};
-
 /** The walked file one specifier names, or null when it names nothing
  * under the tree. */
 const walkedFileOrNull = (
@@ -57,29 +49,36 @@ const rootFilesOrNull = (
   walkedFiles: ReadonlySet<string>,
   aliases: Alias[],
 ): ReadonlyMap<string, readonly string[]> | null => {
-  const findings: string[] = [];
-  const roots = new Map<string, readonly string[]>();
-  for (const [effect, specifiers] of Object.entries(check.effects)) {
-    const files: string[] = [];
-    for (const specifier of specifiers) {
-      const file = walkedFileOrNull(specifier, check, aliases, walkedFiles);
-      if (file === null) {
-        reportMissing(findings, specifier, {
+  const resolved = Object.entries(check.effects).map(
+    ([effect, specifiers]) => ({
+      effect,
+      entries: specifiers.map((specifier) => ({
+        file: walkedFileOrNull(specifier, check, aliases, walkedFiles),
+        specifier,
+      })),
+    }),
+  );
+  const findings = resolved.flatMap(({ effect, entries }) =>
+    entries
+      .filter(({ file }) => file === null)
+      .map(({ specifier }) =>
+        formatFinding(specifier, {
           fix: "Point the effect root at a real module.",
           problem: `carries ${effect} but names no file under ${check.treeRoot}`,
           rule: "effect-roots",
-        });
-        continue;
-      }
-      files.push(file);
-    }
-    roots.set(effect, files);
-  }
+        }),
+      ),
+  );
   if (findings.length > 0) {
     for (const finding of findings) check.output.logError(finding);
     return null;
   }
-  return roots;
+  return new Map(
+    resolved.map(({ effect, entries }) => [
+      effect,
+      compact(entries.map(({ file }) => file)),
+    ]),
+  );
 };
 
 /** Every marked module that reaches an effect root, with one chain of
@@ -88,9 +87,8 @@ const pureFindings = (
   pureFiles: readonly string[],
   graph: ModuleGraph,
   roots: ReadonlyMap<string, readonly string[]>,
-): string[] => {
-  const findings: string[] = [];
-  for (const file of pureFiles) {
+): string[] =>
+  pureFiles.flatMap((file) => {
     const evidence = [...roots.entries()]
       .map(([effect, files]) => ({
         chain: chainToEffect(graph, new Set(files), file),
@@ -101,17 +99,16 @@ const pureFindings = (
           held.chain !== null,
       )
       .map((held) => `${held.effect}: ${held.chain.join(" → ")}`);
-    if (evidence.length === 0) continue;
-    findings.push(
-      formatFinding(file, {
-        fix: `Split the IO shell out, or remove the "${PURE_MARKER}" line.`,
-        problem: `reaches an effect root — ${evidence.join("; ")}`,
-        rule: "pure-module",
-      }),
-    );
-  }
-  return findings;
-};
+    return evidence.length === 0
+      ? []
+      : [
+          formatFinding(file, {
+            fix: `Split the IO shell out, or remove the "${PURE_MARKER}" line.`,
+            problem: `reaches an effect root — ${evidence.join("; ")}`,
+            rule: "pure-module",
+          }),
+        ];
+  });
 
 /** Run the check. Returns the process exit code. */
 export const runEffectsCheck = async (check: EffectsCheck): Promise<number> => {

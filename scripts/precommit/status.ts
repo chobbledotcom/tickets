@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import * as v from "valibot";
-import { removeIfPresent } from "#scripts/cleanup.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { writeTextFileAtomic } from "#scripts/read-json.ts";
 import {
   PRECOMMIT_STATUS_DIR,
   type PrecommitStatus,
@@ -24,7 +25,7 @@ export const runWithPrecommitStatus = async (
   );
   const path = join(directory, filename);
   const createdAt = new Date().toISOString();
-  let current: PrecommitStatus = {
+  const current = stateCell<PrecommitStatus>({
     createdAt,
     exitCode: null,
     pid: Deno.pid,
@@ -32,36 +33,28 @@ export const runWithPrecommitStatus = async (
     step: null,
     stepCompletedAt: null,
     updatedAt: createdAt,
-  };
-  const save = async (next: unknown): Promise<void> => {
-    const record = v.parse(PrecommitStatusSchema, next);
-    const temporary = await Deno.makeTempFile({
-      dir: directory,
-      suffix: ".tmp",
+  });
+  const save = async (fields: Record<string, unknown>): Promise<void> => {
+    const record = v.parse(PrecommitStatusSchema, {
+      ...current.get(),
+      ...fields,
     });
-    try {
-      await Deno.writeTextFile(temporary, JSON.stringify(record));
-      await Deno.rename(temporary, path);
-      current = record;
-    } finally {
-      await removeIfPresent(temporary);
-    }
+    await writeTextFileAtomic(path, JSON.stringify(record));
+    current.write(record);
   };
   const finish = (exitCode: number): Promise<void> =>
     save({
-      ...current,
       exitCode,
       state: exitCode === 0 ? "passed" : "failed",
       updatedAt: new Date().toISOString(),
     });
 
   await Deno.mkdir(directory, { recursive: true });
-  await save(current);
+  await save({});
   try {
     const exitCode = await run({
       runStep: async (step, action): Promise<boolean> => {
         await save({
-          ...current,
           state: "running",
           step,
           stepCompletedAt: null,
@@ -70,7 +63,6 @@ export const runWithPrecommitStatus = async (
         const passed = await action();
         const completedAt = new Date().toISOString();
         await save({
-          ...current,
           stepCompletedAt: completedAt,
           updatedAt: completedAt,
         });

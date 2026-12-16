@@ -29,6 +29,7 @@ import {
   collectGateScriptFiles,
   collectTestFiles,
 } from "#scripts/walk-files.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 /** One declarative per-file check specification. */
 export interface AstRuleSpec {
@@ -147,7 +148,4 @@ export const AstRuleNameSchema = v.picklist(
 /** Parse a CLI argument into a registered rule name, or null. */
 export const parseAstRuleName = (
   candidate: string | undefined,
-): AstRuleName | null => {
-  const result = v.safeParse(AstRuleNameSchema, candidate);
-  return result.success ? result.output : null;
-};
+): AstRuleName | null => parseOrNull(AstRuleNameSchema, candidate);

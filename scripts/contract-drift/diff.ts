@@ -2,7 +2,7 @@
  * money flags, and declared moves tables changed. Pure data in, report
  * lines out, so the tests pin every change kind. */
 
-import { unique } from "#fp";
+import { mapNotNullish, unique } from "#fp";
 import {
   type Contracts,
   type DumpedDeclaredMoves,
@@ -43,22 +43,21 @@ const EMPTY_ROWS: ReadonlyMap<string, EdgeRow> = new Map();
 /** One machine's rows: state → event → its row. */
 const edgeRows = (
   machine: DumpedMachine,
-): ReadonlyMap<string, ReadonlyMap<string, EdgeRow>> => {
-  const rows = new Map<string, Map<string, EdgeRow>>();
-  for (const [from, edges] of Object.entries(machine.edges)) {
-    const byEvent = new Map<string, EdgeRow>();
-    for (const edge of edges) {
-      const row = byEvent.get(edge.event) ?? {
-        actor: edge.actor,
-        targets: new Set<string>(),
-      };
-      row.targets.add(edge.to);
-      byEvent.set(edge.event, row);
-    }
-    rows.set(from, byEvent);
-  }
-  return rows;
-};
+): ReadonlyMap<string, ReadonlyMap<string, EdgeRow>> =>
+  new Map(
+    Object.entries(machine.edges).map(([from, edges]) => [
+      from,
+      new Map(
+        [...Map.groupBy(edges, (edge) => edge.event)].map(([event, group]) => [
+          event,
+          {
+            actor: group[0]!.actor,
+            targets: new Set(group.map((edge) => edge.to)),
+          },
+        ]),
+      ),
+    ]),
+  );
 
 /** The move lines for one event's targets. The sign and verb name what
  * happened; the rest names where. */
@@ -104,22 +103,17 @@ const stateDrift = (
   where: string,
   before: ReadonlyMap<string, EdgeRow>,
   after: ReadonlyMap<string, EdgeRow>,
-): string[] => {
-  const lines: string[] = [];
-  for (const [event, row] of before) {
+): string[] => [
+  ...[...before].flatMap(([event, row]) => {
     const next = after.get(event);
-    if (next === undefined) {
-      lines.push(...refusedLines(where, event, row.targets));
-      continue;
-    }
-    lines.push(...sharedEventDrift(where, event, row, next));
-  }
-  for (const [event, row] of after) {
-    if (before.has(event)) continue;
-    lines.push(...allowedLines(where, event, row.targets));
-  }
-  return lines;
-};
+    return next === undefined
+      ? refusedLines(where, event, row.targets)
+      : sharedEventDrift(where, event, row, next);
+  }),
+  ...[...after].flatMap(([event, row]) =>
+    before.has(event) ? [] : allowedLines(where, event, row.targets),
+  ),
+];
 
 /** The removals then the additions between two lists, compared by key.
  * One helper behind the states, money flags, and seam lines, so no two of
@@ -153,22 +147,33 @@ const fieldDrift =
     drift(viewOf(before), viewOf(after), id);
 
 /** The lines for one machine's moves. */
-const edgeDrift = fieldDrift(edgeRows, (rowsBefore, rowsAfter, id) => {
-  const froms = sortedStrings([
+const edgeDrift = fieldDrift(edgeRows, (rowsBefore, rowsAfter, id) =>
+  sortedStrings([
     ...unique([...rowsBefore.keys(), ...rowsAfter.keys()]),
-  ]);
-  const lines: string[] = [];
-  for (const from of froms) {
-    lines.push(
-      ...stateDrift(
-        `${id}.${from}`,
-        rowsBefore.get(from) ?? EMPTY_ROWS,
-        rowsAfter.get(from) ?? EMPTY_ROWS,
-      ),
-    );
-  }
-  return lines;
-});
+  ]).flatMap((from) =>
+    stateDrift(
+      `${id}.${from}`,
+      rowsBefore.get(from) ?? EMPTY_ROWS,
+      rowsAfter.get(from) ?? EMPTY_ROWS,
+    ),
+  ),
+);
+
+/** The lines for one node's declared cells: base cells first, then new head cells. */
+const nodeCellDrift = (
+  where: string,
+  beforeCells: Record<string, DumpedMoveCell> | undefined,
+  afterCells: Record<string, DumpedMoveCell> | undefined,
+): string[] => [
+  ...mapNotNullish(([event, beforeCell]: [string, DumpedMoveCell]) =>
+    declaredCellDrift(where, event, beforeCell, afterCells?.[event]),
+  )(Object.entries(beforeCells ?? {})),
+  ...Object.entries(afterCells ?? {}).flatMap(([event, afterCell]) =>
+    beforeCells?.[event] !== undefined
+      ? []
+      : [allowedCellLine(where, event, afterCell)],
+  ),
+];
 
 /** The lines for the cells two present tables hold: each node in key
  * order, then within a node the base table's cells first (each refusal
@@ -178,31 +183,12 @@ const cellDrift = (
   id: string,
   beforeTable: DumpedDeclaredMoves,
   afterTable: DumpedDeclaredMoves,
-): string[] => {
-  const lines: string[] = [];
-  const nodes = sortedStrings(
+): string[] =>
+  sortedStrings(
     unique([...Object.keys(beforeTable), ...Object.keys(afterTable)]),
+  ).flatMap((node) =>
+    nodeCellDrift(`${id}.${node}`, beforeTable[node], afterTable[node]),
   );
-  for (const node of nodes) {
-    const beforeCells = beforeTable[node];
-    const afterCells = afterTable[node];
-    const where = `${id}.${node}`;
-    for (const [event, beforeCell] of Object.entries(beforeCells ?? {})) {
-      const line = declaredCellDrift(
-        where,
-        event,
-        beforeCell,
-        afterCells?.[event],
-      );
-      if (line !== undefined) lines.push(line);
-    }
-    for (const [event, afterCell] of Object.entries(afterCells ?? {})) {
-      if (beforeCells?.[event] !== undefined) continue;
-      lines.push(allowedCellLine(where, event, afterCell));
-    }
-  }
-  return lines;
-};
 
 /** The lines for one machine's declared table: the table itself appearing
  * or leaving, then each cell that changed. */
@@ -226,7 +212,7 @@ const cellWord = (cell: DumpedMoveCell): string => {
   if (typeof cell === "string") return cell;
   const shapes = Object.entries(cell.perRep)
     .map(([shape, to]) => `${shape}: ${to}`)
-    .sort()
+    .toSorted()
     .join(", ");
   return `perRep {${shapes}}`;
 };
@@ -273,36 +259,32 @@ const listDrift = (
   );
 };
 
-/** Every semantic change between two contract dumps, one line per change. */
-export const driftLines = (base: Contracts, head: Contracts): string[] => {
-  const lines: string[] = [];
-  const ids = sortedStrings([
-    ...unique([...Object.keys(base.machines), ...Object.keys(head.machines)]),
-  ]);
-  for (const id of ids) {
-    const before = base.machines[id];
-    const after = head.machines[id];
-    if (before === undefined) {
-      lines.push(`+ machine added: ${id}`);
-      continue;
-    }
-    if (after === undefined) {
-      lines.push(`- machine removed: ${id}`);
-      continue;
-    }
-    const pair: MachinePair = { after, before, id };
-    lines.push(...listDrift(pair, (machine) => machine.states, STATE_WORD));
-    if (before.start !== after.start) {
-      lines.push(`~ start moved: ${id}.${after.start} (was ${before.start})`);
-    }
-    lines.push(...edgeDrift(pair));
-    lines.push(...declaredDrift(pair));
-    lines.push(
-      ...listDrift(pair, (machine) => machine.moneyEvents, MONEY_WORD),
-    );
-  }
-  return lines;
+const machineDriftLines = (
+  id: string,
+  before: DumpedMachine | undefined,
+  after: DumpedMachine | undefined,
+): string[] => {
+  if (before === undefined) return [`+ machine added: ${id}`];
+  if (after === undefined) return [`- machine removed: ${id}`];
+  const pair: MachinePair = { after, before, id };
+  return [
+    ...listDrift(pair, (machine) => machine.states, STATE_WORD),
+    ...(before.start !== after.start
+      ? [`~ start moved: ${id}.${after.start} (was ${before.start})`]
+      : []),
+    ...edgeDrift(pair),
+    ...declaredDrift(pair),
+    ...listDrift(pair, (machine) => machine.moneyEvents, MONEY_WORD),
+  ];
 };
+
+/** Every semantic change between two contract dumps, one line per change. */
+export const driftLines = (base: Contracts, head: Contracts): string[] =>
+  sortedStrings([
+    ...unique([...Object.keys(base.machines), ...Object.keys(head.machines)]),
+  ]).flatMap((id) =>
+    machineDriftLines(id, base.machines[id], head.machines[id]),
+  );
 
 /** The whole report: the header names the base ref, then one line per
  * change, or the clean sentence when nothing moved. */

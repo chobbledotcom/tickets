@@ -5,9 +5,11 @@
 
 import { parseArgs } from "@std/cli/parse-args";
 import * as v from "valibot";
+import { collectPages, mapSequential } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { fetchText } from "#scripts/fetch-text.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
+import { errorMessage } from "#shared/error-message.ts";
 import { isLocalHttpHost } from "#shared/local-host.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
@@ -26,6 +28,14 @@ const firstSetEnv = (
 ): string | undefined =>
   keys.map(getEnv).find((value) => value !== undefined && value !== "");
 
+const parseUrlOrThrow = (raw: string, message: string): URL => {
+  try {
+    return new URL(raw);
+  } catch {
+    throw new Error(message);
+  }
+};
+
 export const bugsConfig = (
   getEnv: (key: string) => string | undefined,
 ): BugsConfig => {
@@ -41,12 +51,10 @@ export const bugsConfig = (
       "Set SENTRY_API_KEY in .env. Create the token in Bugsink under Tokens.",
     );
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(baseUrl);
-  } catch {
-    throw new Error(`SENTRY_BASE_URL is not a URL: ${baseUrl}`);
-  }
+  const parsed = parseUrlOrThrow(
+    baseUrl,
+    `SENTRY_BASE_URL is not a URL: ${baseUrl}`,
+  );
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error(`SENTRY_BASE_URL must be an http or https URL: ${baseUrl}`);
   }
@@ -86,9 +94,7 @@ export const parseIssueRef = (ref: string): string => {
 
 const parseJsonBody = (text: string, url: string): unknown =>
   parseJsonWith((error) => {
-    throw new Error(
-      `Bugsink sent non-JSON for ${url}: ${(error as Error).message}`,
-    );
+    throw new Error(`Bugsink sent non-JSON for ${url}: ${errorMessage(error)}`);
   })(text);
 
 const apiGet = async (config: BugsConfig, url: string): Promise<unknown> => {
@@ -166,12 +172,10 @@ const listPageSchema = <S extends v.GenericSchema>(item: S) =>
 /** Pin a pagination URL to the configured origin and the canonical API, so a
  * tampered response cannot point the Bearer token somewhere else. */
 const pinnedNextUrl = (config: BugsConfig, next: string): string => {
-  let parsed: URL;
-  try {
-    parsed = new URL(next);
-  } catch {
-    throw new Error(`Bugsink sent a pagination URL that is not a URL: ${next}`);
-  }
+  const parsed = parseUrlOrThrow(
+    next,
+    `Bugsink sent a pagination URL that is not a URL: ${next}`,
+  );
   if (
     parsed.origin !== config.origin ||
     !parsed.pathname.startsWith("/api/canonical/0/")
@@ -190,14 +194,23 @@ const listAll = async <S extends v.GenericSchema>(
   item: S,
   limit: number,
 ): Promise<v.InferOutput<S>[]> => {
-  const items: v.InferOutput<S>[] = [];
-  let url: string | null = firstUrl;
-  while (url !== null && items.length < limit) {
-    const page: { next: string | null; results: v.InferOutput<S>[] } =
-      await getJson(config, url, listPageSchema(item));
-    items.push(...page.results);
-    url = page.next === null ? null : pinnedNextUrl(config, page.next);
-  }
+  if (limit <= 0) return [];
+  const schema = listPageSchema(item);
+  const items = await collectPages(
+    { count: 0, url: firstUrl },
+    async ({ count, url }) => {
+      const page: { next: string | null; results: v.InferOutput<S>[] } =
+        await getJson(config, url, schema);
+      const nextCount = count + page.results.length;
+      return {
+        items: page.results,
+        next:
+          page.next === null || nextCount >= limit
+            ? null
+            : { count: nextCount, url: pinnedNextUrl(config, page.next) },
+      };
+    },
+  );
   return items.slice(0, limit);
 };
 
@@ -228,16 +241,13 @@ export const fetchIssueBundle = async (
     EventListItemSchema,
     eventCount,
   );
-  const events: Record<string, unknown>[] = [];
-  for (const listed of latest) {
-    events.push(
-      await getJson(
-        config,
-        `${config.baseUrl}/api/canonical/0/events/${listed.id}/`,
-        EventSchema,
-      ),
-    );
-  }
+  const events = await mapSequential((listed: { id: string }) =>
+    getJson(
+      config,
+      `${config.baseUrl}/api/canonical/0/events/${listed.id}/`,
+      EventSchema,
+    ),
+  )(latest);
   return {
     events,
     issue,
@@ -288,21 +298,20 @@ export const fetchIssueSummaries = async (
     ProjectSchema,
     Number.POSITIVE_INFINITY,
   );
-  const summaries: IssueSummary[] = [];
-  for (const project of projects) {
-    const issuesUrl = `${config.baseUrl}/api/canonical/0/issues/?project=${project.id}&sort=last_seen&order=desc`;
-    const issues = await listAll(
-      config,
-      issuesUrl,
-      IssueSchema,
-      Number.POSITIVE_INFINITY,
-    );
-    summaries.push(
-      ...issues
+  const summaries = (
+    await mapSequential(async (project: ProjectRecord) => {
+      const issuesUrl = `${config.baseUrl}/api/canonical/0/issues/?project=${project.id}&sort=last_seen&order=desc`;
+      const issues = await listAll(
+        config,
+        issuesUrl,
+        IssueSchema,
+        Number.POSITIVE_INFINITY,
+      );
+      return issues
         .filter((issue) => includeResolved || !issue.is_resolved)
-        .map(summarize(config.baseUrl, project)),
-    );
-  }
+        .map(summarize(config.baseUrl, project));
+    })(projects)
+  ).flat();
   return sortedByString(
     (issue: IssueSummary) => issue.last_seen,
     "desc",
@@ -357,17 +366,16 @@ export const runBugsCli = async (io: ScriptIo): Promise<number> => {
       );
       return 0;
     }
-    const bundles: IssueBundle[] = [];
-    for (const ref of refs) {
+    const bundles = await mapSequential(async (ref: string) => {
       io.stderr(`Fetching ${ref}`);
-      bundles.push(await fetchIssueBundle(config, ref, eventCount));
-    }
+      return await fetchIssueBundle(config, ref, eventCount);
+    })(refs);
     io.stdout(
       JSON.stringify(bundles.length === 1 ? bundles[0] : bundles, null, 2),
     );
     return 0;
   } catch (error) {
-    io.stderr(`error: ${(error as Error).message}`);
+    io.stderr(`error: ${errorMessage(error)}`);
     return 1;
   }
 };

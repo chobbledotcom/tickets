@@ -5,7 +5,8 @@
  */
 
 import { fromFileUrl, relative, SEPARATOR } from "@std/path";
-import { requiredMapValue } from "#fp";
+import { mapNotNullish, range, requiredMapValue } from "#fp";
+import { walkReachable } from "#scripts/fp.ts";
 import {
   type ModuleGraph,
   runtimeReachableSpecifiers,
@@ -27,7 +28,6 @@ export const loadTimeEdges = (
 ): Map<string, Set<string>> => {
   const reachable = runtimeReachableSpecifiers(graph);
   const staticImports = staticImportsBySpecifier(graph);
-  const edges = new Map<string, Set<string>>();
   const localUnderRoot = (specifier: string): string | null => {
     if (!specifier.startsWith("file://") || !reachable.has(specifier)) {
       return null;
@@ -40,41 +40,51 @@ export const loadTimeEdges = (
     const escapesRoot = path === ".." || path.startsWith(`..${SEPARATOR}`);
     return escapesRoot ? null : path;
   };
-  for (const [specifier, imports] of staticImports) {
+  const pairs = [...staticImports].flatMap(([specifier, imports]) => {
     const from = localUnderRoot(specifier);
-    if (from === null) continue;
-    for (const toSpecifier of imports) {
-      const to = localUnderRoot(toSpecifier);
-      if (to === null) continue;
-      const targets = edges.get(from) ?? new Set<string>();
-      targets.add(to);
-      edges.set(from, targets);
-    }
-  }
-  return edges;
+    if (from === null) return [];
+    return mapNotNullish(localUnderRoot)(imports).map(
+      (to) => [from, to] as const,
+    );
+  });
+  return new Map(
+    [...Map.groupBy(pairs, ([from]) => from)].map(([from, group]) => [
+      from,
+      new Set(group.map(([, to]) => to)),
+    ]),
+  );
 };
 
 /** The modules of a graph in the order their imports finish loading: a
  * depth-first walk that records each module after everything it imports.
  * Iterative, so a deep graph cannot overflow the stack. */
-const finishOrderOf = (nodes: string[], importsOf: number[][]): number[] => {
-  const seen = new Array<boolean>(nodes.length).fill(false);
+const finishOrderOf = (nodeCount: number, importsOf: number[][]): number[] => {
+  const seen = new Set<number>();
   const finished: number[] = [];
-  for (let start = 0; start < nodes.length; start++) {
-    if (seen[start]) continue;
-    seen[start] = true;
+  const markSeen = (node: number): void => {
+    // single-assignment-ignore: records visited DFS node in O(1)
+    seen.add(node);
+  };
+  for (const start of range(0, nodeCount)) {
+    if (seen.has(start)) continue;
+    markSeen(start);
     const stack: [number, number][] = [[start, 0]];
     while (stack.length > 0) {
-      const [node, next] = stack[stack.length - 1]!;
+      const top = stack[stack.length - 1]!;
+      const [node, next] = top;
       if (next < importsOf[node]!.length) {
-        stack[stack.length - 1]![1] = next + 1;
+        // single-assignment-ignore: advances active DFS frame cursor in O(1)
+        top[1] = next + 1;
         const target = importsOf[node]![next]!;
-        if (!seen[target]) {
-          seen[target] = true;
+        if (!seen.has(target)) {
+          markSeen(target);
+          // single-assignment-ignore: pushes child frame onto iterative DFS stack
           stack.push([target, 0]);
         }
       } else {
+        // single-assignment-ignore: pops completed frame from iterative DFS stack
         stack.pop();
+        // single-assignment-ignore: appends completed node to post-order finish list
         finished.push(node);
       }
     }
@@ -85,30 +95,21 @@ const finishOrderOf = (nodes: string[], importsOf: number[][]): number[] => {
 /** The groups of mutually-loading modules, walked off the finish order in
  * reverse: each unvisited module there starts one group. */
 const groupsFromFinishOrder = (
-  finished: number[],
-  importersOf: number[][],
+  finished: readonly number[],
+  importersOf: readonly (readonly number[])[],
 ): number[][] => {
-  const assigned = new Array<boolean>(finished.length).fill(false);
-  const groups: number[][] = [];
-  for (let i = finished.length - 1; i >= 0; i--) {
-    const start = finished[i]!;
-    if (assigned[start]) continue;
-    const group: number[] = [];
-    assigned[start] = true;
-    const work = [start];
-    while (work.length > 0) {
-      const node = work.pop()!;
-      group.push(node);
-      for (const source of importersOf[node]!) {
-        if (!assigned[source]) {
-          assigned[source] = true;
-          work.push(source);
-        }
-      }
+  const assigned = new Set<number>();
+  return finished.toReversed().flatMap((start) => {
+    if (assigned.has(start)) return [];
+    const group = walkReachable([start], (node) =>
+      importersOf[node]!.filter((source) => !assigned.has(source)),
+    );
+    for (const node of group) {
+      // single-assignment-ignore: records assigned component node in O(1)
+      assigned.add(node);
     }
-    groups.push(group);
-  }
-  return groups;
+    return [group];
+  });
 };
 
 /**
@@ -130,33 +131,38 @@ export const cyclicGroups = (edges: Map<string, Set<string>>): string[][] => {
       .filter((target) => index.has(target))
       .map((target) => requiredMapValue(index, target)),
   );
-  const importersOf = nodes.map(() => [] as number[]);
-  for (const [from, targets] of importsOf.entries()) {
-    for (const to of targets) importersOf[to]!.push(from);
-  }
+  const incomingByTarget = Map.groupBy(
+    importsOf.flatMap((targets, from) => targets.map((to) => ({ from, to }))),
+    ({ to }) => to,
+  );
+  const importersOf = nodes.map(
+    (_, node) => incomingByTarget.get(node)?.map(({ from }) => from) ?? [],
+  );
   const isTangle = (group: number[]): boolean =>
     group.length > 1 || importsOf[group[0]!]!.includes(group[0]!);
-  return groupsFromFinishOrder(finishOrderOf(nodes, importsOf), importersOf)
+  return groupsFromFinishOrder(
+    finishOrderOf(nodes.length, importsOf),
+    importersOf,
+  )
     .filter(isTangle)
-    .map((group) => group.map((node) => nodes[node]!).sort())
-    .sort((a, b) => b.length - a.length);
+    .map((group) => group.map((node) => nodes[node]!).toSorted())
+    .toSorted((a, b) => b.length - a.length);
 };
 
 /** The on-screen report: what was measured, and every group it found. */
 export const formatCycleReport = (
   edges: Map<string, Set<string>>,
   groups: string[][],
-): string => {
-  const lines = [
+): string =>
+  [
     `modules with load-time imports: ${edges.size}`,
     `cyclic groups: ${groups.length}`,
     "",
     "Load-time edges only: type-only imports evaluate nothing and dynamic",
     "imports are deferred, so neither creates a load-order cycle.",
-  ];
-  for (const group of groups) {
-    lines.push("", `== group of ${group.length} ==`);
-    for (const member of group) lines.push(`  ${member}`);
-  }
-  return lines.join("\n");
-};
+    ...groups.flatMap((group) => [
+      "",
+      `== group of ${group.length} ==`,
+      ...group.map((member) => `  ${member}`),
+    ]),
+  ].join("\n");

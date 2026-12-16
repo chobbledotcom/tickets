@@ -212,7 +212,7 @@ export const issuesInBlocks = (blocks: readonly ProseBlock[]): SteIssue[] =>
         rule,
       })),
     )
-      .sort((a, b) => a.index - b.index)
+      .toSorted((a, b) => a.index - b.index)
       .map(({ index: _index, ...issue }) => issue),
   );
 

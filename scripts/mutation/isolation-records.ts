@@ -3,6 +3,7 @@
  */
 
 import { dirname, join } from "@std/path";
+import { compact, mapSequential } from "#fp";
 import { namesInDirectory } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readJsonOrNull } from "#scripts/read-json.ts";
@@ -68,12 +69,12 @@ export const runDirectoryNames = (root = projectRoot): Promise<string[]> =>
 export const readRunRecords = async (
   root = projectRoot,
 ): Promise<MutationRunRecord[]> => {
-  const records: MutationRunRecord[] = [];
-  for (const name of (await runDirectoryNames(root)).filter(isRunId)) {
+  const names = (await runDirectoryNames(root)).filter(isRunId);
+  const loaded = await mapSequential(async (name: string) => {
     const record = await readRunRecord(recordPath(name, root));
-    if (record) records.push(recordInRunDirectory(record, name, root));
-  }
-  return records.sort((left, right) =>
+    return record ? recordInRunDirectory(record, name, root) : null;
+  })(names);
+  return compact(loaded).toSorted((left, right) =>
     right.createdAt.localeCompare(left.createdAt),
   );
 };

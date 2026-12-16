@@ -12,6 +12,7 @@ import {
   getSubscribedRows,
   type SubscribedRow,
 } from "#db/subscriptions.ts";
+import { mapSequential } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import {
   RecurringIntervalSchema,
@@ -52,23 +53,37 @@ const rejectsInvalidPlan = async (
 };
 
 export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
-  const universe: SubscribedRow[] = [];
-  for (const [
-    statusIndex,
-    status,
-  ] of SubscriptionStatusSchema.options.entries()) {
-    for (const [quantityIndex, quantity] of [0, 1, 3].entries()) {
-      const id = statusIndex * 3 + quantityIndex + 1;
-      const interval = RecurringIntervalSchema.options[quantityIndex]!;
-      const plan = {
-        amount: 731 + id,
-        id: id <= 2 ? "sub_shared" : `sub_${id}`,
-        interval,
-        status,
-        tax: 113,
-      };
-      const attendeeId = (id % 2) + 1;
-      const listingId = (id % 2) + 11;
+  const seededSpecs = SubscriptionStatusSchema.options.flatMap(
+    (status, statusIndex) =>
+      ([0, 1, 3] as const).map((quantity, quantityIndex) => {
+        const id = statusIndex * 3 + quantityIndex + 1;
+        const interval = requireValue(
+          RecurringIntervalSchema.options[quantityIndex],
+          "Missing recurring interval for seeded subscription",
+        );
+        return {
+          attendeeId: (id % 2) + 1,
+          id,
+          listingId: (id % 2) + 11,
+          plan: {
+            amount: 731 + id,
+            id: id <= 2 ? "sub_shared" : `sub_${id}`,
+            interval,
+            status,
+            tax: 113,
+          },
+          quantity,
+        };
+      }),
+  );
+  const universe = await mapSequential(
+    async ({
+      attendeeId,
+      id,
+      listingId,
+      plan,
+      quantity,
+    }: (typeof seededSpecs)[number]): Promise<SubscribedRow> => {
       await seedBooking({ attendeeId, id, listingId, plan, quantity });
       // Different dates give each stored row a distinct slot on the same listing.
       await executeBatch([
@@ -78,15 +93,15 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
         subscriptionPlanColumns(plan),
         "Missing plan columns for a seeded subscription",
       );
-      universe.push({
+      return {
         attendeeId,
         id,
         listingId,
         quantity,
         ...planColumns,
-      });
-    }
-  }
+      };
+    },
+  )(seededSpecs);
   for (const [id, attendeeId, listingId, quantity] of [
     [101, 1, 21, 0],
     [102, 2, 22, 3],
@@ -96,17 +111,16 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
   const expected = universe
     .toSorted((left, right) => right.id - left.id)
     .map((row, index) => projection(row, index + 1, true));
-  const observed: RecordFacts["observed"] = [];
-  for (const [index, row] of (await getSubscribedRows()).entries()) {
-    const single = await getSubscribedRowOrNull(row.id);
-    observed.push(
-      projection(
+  const observed = await mapSequential(
+    async ([index, row]: [number, SubscribedRow]) => {
+      const single = await getSubscribedRowOrNull(row.id);
+      return projection(
         row,
         index + 1,
         JSON.stringify(single) === JSON.stringify(row),
-      ),
-    );
-  }
+      );
+    },
+  )([...(await getSubscribedRows()).entries()]);
   // Ordinary and absent single reads must not invent a subscription.
   for (const id of [101, 102, 987654]) {
     assert(
@@ -114,7 +128,6 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
       `Unexpected subscribed row ${id}`,
     );
   }
-  const invalid: RecordFacts["invalid"] = [];
   await seedBooking({
     attendeeId: 2,
     id: 999,
@@ -128,22 +141,27 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
     },
     quantity: 0,
   });
-  for (const [scenario, interval, status] of [
+  const invalidCases = [
     ["missing-interval", "", "active"],
     ["invalid-interval", "fortnight", "active"],
     ["missing-status", "month", ""],
     ["invalid-status", "month", "unknown"],
-  ]) {
-    await executeBatch([
-      sql`UPDATE listing_attendees SET recurring_interval = ${interval!}, subscription_status = ${status!} WHERE id = 999`,
-    ]);
-    invalid.push({
-      attempt: 1,
-      listThrows: await rejectsInvalidPlan(getSubscribedRows),
-      pass: 1,
-      scenario: scenario!,
-      singleThrows: await rejectsInvalidPlan(() => getSubscribedRowOrNull(999)),
-    });
-  }
+  ] as const;
+  const invalid = await mapSequential(
+    async ([scenario, interval, status]: (typeof invalidCases)[number]) => {
+      await executeBatch([
+        sql`UPDATE listing_attendees SET recurring_interval = ${interval}, subscription_status = ${status} WHERE id = 999`,
+      ]);
+      return {
+        attempt: 1,
+        listThrows: await rejectsInvalidPlan(getSubscribedRows),
+        pass: 1,
+        scenario,
+        singleThrows: await rejectsInvalidPlan(() =>
+          getSubscribedRowOrNull(999),
+        ),
+      };
+    },
+  )(invalidCases);
   return { expected, invalid, observed };
 };

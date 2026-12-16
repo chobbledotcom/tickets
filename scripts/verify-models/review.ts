@@ -75,11 +75,9 @@ const eventFact = (event: ReviewMachineEvent): EventFact => {
 
 /** Compare actual case identity and reason before abstracting the slot. */
 const reviewDataFor = (corrupt: boolean): string => {
-  const nodes = new Map<string, NodeFact>();
-  const attempts: Attempt[] = [];
-  for (const node of REVIEW_NODES) {
-    for (const representative of node.reps) {
-      for (const event of REVIEW_EVENTS) {
+  const observed = REVIEW_NODES.flatMap((node) =>
+    node.reps.flatMap((representative) =>
+      REVIEW_EVENTS.map((event) => {
         const input = structuredClone(representative.state);
         const source = nodeFact(input);
         const caseId = input?.caseId;
@@ -88,20 +86,29 @@ const reviewDataFor = (corrupt: boolean): string => {
         const accepted = result !== null;
         const after = accepted ? result : input;
         const target = nodeFact(after);
-        nodes.set(source.state, source);
-        nodes.set(target.state, target);
-        attempts.push({
-          accepted,
-          eventId: event.id,
-          sameCaseId: caseId === after?.caseId,
-          sameReason: reason === after?.reason.kind,
-          sampleTag: representative.tag,
-          sourceState: source.state,
-          targetState: target.state,
-        });
-      }
-    }
-  }
+        return {
+          attempt: {
+            accepted,
+            eventId: event.id,
+            sameCaseId: caseId === after?.caseId,
+            sameReason: reason === after?.reason.kind,
+            sampleTag: representative.tag,
+            sourceState: source.state,
+            targetState: target.state,
+          } satisfies Attempt,
+          source,
+          target,
+        };
+      }),
+    ),
+  );
+  const nodes = new Map(
+    observed.flatMap(({ source, target }) => [
+      [source.state, source] as const,
+      [target.state, target] as const,
+    ]),
+  );
+  const attempts = observed.map((entry) => entry.attempt);
   const events = map(eventFact)(REVIEW_EVENTS);
   const states = [...nodes.keys()];
   return tlaModule("PaymentReviewData", [

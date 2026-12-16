@@ -12,14 +12,21 @@
  * `scripts/mutation/test-map.ts`).
  */
 
+import * as v from "valibot";
+import { mapSequential } from "#fp";
+import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import { readParsedJson } from "./read-json.ts";
 import {
   cachingReader,
   collectTestSubjects,
-  type ImportMap,
   type ReadText,
   type TestSubjects,
 } from "./test-subjects.ts";
 import { walkFiles } from "./walk-files.ts";
+
+const ImportMapSchema = v.object({
+  imports: v.optional(stringRecordSchema, {}),
+});
 
 /** The result of one scan: every test-tree file, what each selected test
  * exercises, and the reader that produced it. */
@@ -46,20 +53,20 @@ export const scanTestTree = async ({
   isTest,
   testRoot = "test",
 }: ScanOptions): Promise<TestTreeScan> => {
-  const importMap: ImportMap = JSON.parse(
-    await Deno.readTextFile(configPath),
-  ).imports;
+  const { imports: importMap } = await readParsedJson(
+    configPath,
+    ImportMapSchema,
+  );
   const readText = cachingReader((path: string) => Deno.readTextFile(path));
-  const testTreeFiles = new Set<string>();
-  for await (const path of walkFiles(testRoot)) testTreeFiles.add(path);
-  const walked = new Map<string, TestSubjects>();
-  for (const path of testTreeFiles) {
-    if (!isTest(path)) continue;
-    walked.set(
-      path,
-      await collectTestSubjects(path, readText, importMap, testTreeFiles),
-    );
-  }
+  const testTreeFiles = new Set(await Array.fromAsync(walkFiles(testRoot)));
+  const walked = new Map<string, TestSubjects>(
+    await mapSequential(
+      async (path: string): Promise<[string, TestSubjects]> => [
+        path,
+        await collectTestSubjects(path, readText, importMap, testTreeFiles),
+      ],
+    )([...testTreeFiles].filter(isTest)),
+  );
   return {
     loadsAppOf: (testFile) => walked.get(testFile)?.loadsApp ?? false,
     readText,

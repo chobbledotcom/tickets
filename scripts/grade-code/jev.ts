@@ -7,7 +7,9 @@
  */
 
 import * as v from "valibot";
+import { iterateUntilAsync } from "#fp";
 import type { FetchTextResult } from "#scripts/fetch-text.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
 import type { CheckEntry, Verdict } from "./checks.ts";
 import type { CodeFacts } from "./extract.ts";
 
@@ -75,17 +77,15 @@ export const errorText = (error: unknown): string =>
 
 /** Parse one endpoint reply, or say what is wrong with it. */
 const parseJevResponse = (text: string, request: JevRequest): JevCallResult => {
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
+  const json = parseJsonResult(text);
+  if (!json.ok) {
     // A proxy or an outage can answer 200 with an HTML error page.
     return {
       error: `the answer is not JSON: ${text.slice(0, 300)}`,
       ok: false,
     };
   }
-  const parsed = v.safeParse(ResponseSchema, body);
+  const parsed = v.safeParse(ResponseSchema, json.value);
   if (!parsed.success) {
     return {
       error: `the answer shape is wrong: ${parsed.issues[0]?.message}`,
@@ -168,7 +168,7 @@ const attemptOnce = async (
 };
 
 /** One TypeSafe call, with the retries a paid endpoint needs. */
-export const callJev = async (
+export const callJev = (
   request: JevRequest,
   fetchText: JevFetch,
   sleep: Sleep,
@@ -178,17 +178,17 @@ export const callJev = async (
     questions: request.questions,
     state: request.state,
   });
-  let lastError = "no attempt made";
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+  return iterateUntilAsync<number, JevCallResult>(1, async (attempt) => {
     const outcome = await attemptOnce(request, fetchText, body);
-    if (outcome.kind === "success") return outcome.result;
-    lastError = outcome.error;
-    if (outcome.kind === "stop") break;
-    if (attempt < ATTEMPTS) {
-      await sleep((outcome.rateLimited ? 5000 : 1000) * attempt);
+    if (outcome.kind === "success") {
+      return { done: true, value: outcome.result };
     }
-  }
-  return { error: lastError, ok: false };
+    if (outcome.kind === "stop" || attempt >= ATTEMPTS) {
+      return { done: true, value: { error: outcome.error, ok: false } };
+    }
+    await sleep((outcome.rateLimited ? 5000 : 1000) * attempt);
+    return { done: false, next: attempt + 1 };
+  });
 };
 
 /** The state one file's questions are asked against. */
@@ -254,16 +254,20 @@ const verdictForScore = (
 export const gradeJevAnswers = (
   answers: JevAnswers,
   checks: CheckEntry[],
-): Record<string, JevCheckResult> => {
-  const results: Record<string, JevCheckResult> = {};
-  for (const check of checks) {
-    if (check.engine !== "jev" || check.question === undefined) continue;
-    const answer = answers[check.id];
-    // callJev refuses a reply that leaves a question unanswered.
-    if (answer === undefined) {
-      throw new Error(`Jev returned no answer for ${check.id}`);
-    }
-    results[check.id] = verdictForScore(answer.score, answer.confidence, check);
-  }
-  return results;
-};
+): Record<string, JevCheckResult> =>
+  Object.fromEntries(
+    checks.flatMap((check) => {
+      if (check.engine !== "jev" || check.question === undefined) return [];
+      const answer = answers[check.id];
+      // callJev refuses a reply that leaves a question unanswered.
+      if (answer === undefined) {
+        throw new Error(`Jev returned no answer for ${check.id}`);
+      }
+      return [
+        [
+          check.id,
+          verdictForScore(answer.score, answer.confidence, check),
+        ] as const,
+      ];
+    }),
+  );

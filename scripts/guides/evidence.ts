@@ -5,8 +5,8 @@
  */
 
 import { dirname, join } from "@std/path";
-import * as v from "valibot";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import type { ScreenshotProfileName } from "#scripts/screenshots/profile.ts";
 import {
   type EvidenceManifest,
@@ -25,10 +25,8 @@ export const EVIDENCE_MANIFEST = join(
   "manifest.json",
 );
 
-export const readEvidenceManifest = async (
-  path: string,
-): Promise<EvidenceManifest> =>
-  v.parse(EvidenceManifestSchema, JSON.parse(await Deno.readTextFile(path)));
+export const readEvidenceManifest = (path: string): Promise<EvidenceManifest> =>
+  readParsedJson(path, EvidenceManifestSchema);
 
 const captureNamed = (
   manifest: EvidenceManifest,

@@ -1,6 +1,7 @@
 /** The pure Etsy review links: the records one review names, and the legacy
  *  reviews that the old importer saved before the review source existed. */
 
+import { firstDuplicateBy } from "#scripts/fp.ts";
 import type { LegacyLinkInput } from "#scripts/importers/reviews/dataset.ts";
 import { etsyReviewId } from "#scripts/importers/reviews/urls.ts";
 import {
@@ -80,12 +81,12 @@ export const legacyCandidates = (
       ? []
       : [{ externalId, reviewId: review.id }];
   });
-  const duplicate = [
-    ...Map.groupBy(candidates, ({ externalId }) => externalId),
-  ].find(([, group]) => group.length > 1);
+  const duplicate = firstDuplicateBy(
+    ({ externalId }: LegacyCandidate) => externalId,
+  )(candidates);
   if (duplicate !== undefined) {
     throw new Error(
-      `More than one review uses Etsy review ${duplicate[0]}. Keep one.`,
+      `More than one review uses Etsy review ${duplicate}. Keep one.`,
     );
   }
   return candidates;

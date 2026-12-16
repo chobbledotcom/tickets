@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { compact, map, sameOrder } from "#fp";
+import { compact, map, mapSequential, sameOrder } from "#fp";
 import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
   loginWhenReady,
@@ -35,7 +35,6 @@ import {
   andThen,
   catchResult,
   eachInOrder,
-  mapInOrder,
   namedStep,
   type Pace,
   poll,
@@ -179,9 +178,12 @@ const ensureImages = async (
       },
     })),
   );
-  return mapInOrder(
-    PREVIEW_IMAGES.map((image, index) => ({ found: ensured[index]!, image })),
-    ({ found, image: { body, itemTypes } }) => {
+  const imageEntries = PREVIEW_IMAGES.map((image, index) => ({
+    found: ensured[index]!,
+    image,
+  }));
+  return mapSequential(
+    ({ found, image: { body, itemTypes } }: (typeof imageEntries)[number]) => {
       const items: ItemRef[] = itemTypes.map((item_type) => ({
         item_id: itemIds[item_type],
         item_type,
@@ -203,7 +205,7 @@ const ensureImages = async (
         return `Image ${body.name} linked.`;
       });
     },
-  );
+  )(imageEntries);
 };
 
 /** Put the listing on the about page, or keep the existing link. */
@@ -361,9 +363,10 @@ const seedSignedIn = async (
   const listingIdByName = new Map(
     seededListings.map(({ ensured, spec }) => [spec.name, ensured.id]),
   );
-  const listingTexts = await mapInOrder(seededListings, ({ ensured, spec }) =>
-    ensureListingText(transport, ensured, spec),
-  );
+  const listingTexts = await mapSequential(
+    ({ ensured, spec }: (typeof seededListings)[number]) =>
+      ensureListingText(transport, ensured, spec),
+  )(seededListings);
   const categories = await ensureCategories(transport, {
     groupId: group.id,
     listingId: listing.id,

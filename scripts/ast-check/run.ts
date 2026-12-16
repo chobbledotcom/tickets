@@ -4,13 +4,14 @@
  * and AST-parse pass (`--all`).
  */
 
-import { requiredMapValue } from "#fp";
+import { groupToMap, mapSequential, requiredMapValue } from "#fp";
 import type { CheckOutput } from "#scripts/check-report.ts";
 import {
   type Collector,
   fileFindingLines,
   reportFound,
 } from "#scripts/check-runner.ts";
+import { remembered } from "#shared/remembered.ts";
 import {
   AST_RULES,
   type AstRuleName,
@@ -18,87 +19,72 @@ import {
   parseAstRuleName,
 } from "./rules.ts";
 
-type WalkCache = Map<Collector, Map<string, string[]>>;
+type RuleFinding = { readonly line: string; readonly name: AstRuleName };
 
-/** Collect files for `(collect, root)` once per run so rules sharing a tree
- * and collector reuse the same directory walk. */
-const collectCached = async (
-  cache: WalkCache,
-  collect: Collector,
-  root: string,
-): Promise<string[]> => {
-  const existing = cache.get(collect);
-  const byRoot = existing ?? new Map<string, string[]>();
-  // single-assignment-ignore: caches directory walks by collector across rules
-  if (existing === undefined) cache.set(collect, byRoot);
-  const cached = byRoot.get(root);
-  if (cached !== undefined) return cached;
-  const files = await collect(root);
-  // single-assignment-ignore: caches directory walks by root across rules
-  byRoot.set(root, files);
-  return files;
-};
-
-/** Collect every file a rule scans across its configured roots. */
-const collectRoots = async (
-  cache: WalkCache,
-  collect: Collector,
-  roots: readonly string[],
-): Promise<string[]> => {
-  const gathered: string[] = [];
-  for (const root of roots) {
-    const files = await collectCached(cache, collect, root);
-    // single-assignment-ignore: appends collected paths for one rule
-    gathered.push(...files);
-  }
-  return gathered;
+type RuleFiles = {
+  readonly allFiles: readonly string[];
+  readonly filesByRule: ReadonlyMap<AstRuleName, ReadonlySet<string>>;
 };
 
 /** Gather per-rule file membership and the sorted union of every file to read. */
 const collectRuleFiles = async (
   names: readonly AstRuleName[],
   rootsOverride?: readonly string[],
-): Promise<{
-  allFiles: string[];
-  filesByRule: ReadonlyMap<AstRuleName, ReadonlySet<string>>;
-}> => {
-  const cache: WalkCache = new Map();
-  const filesByRule = new Map<AstRuleName, ReadonlySet<string>>();
-  const allFiles = new Set<string>();
-  for (const name of names) {
-    const rule = AST_RULES[name];
-    const roots = rootsOverride ?? rule.roots;
-    const files = await collectRoots(cache, rule.collect, roots);
-    // single-assignment-ignore: records per-rule file membership for single pass
-    filesByRule.set(name, new Set(files));
-    for (const file of files) {
-      // single-assignment-ignore: builds union of scanned files in O(1)
-      allFiles.add(file);
-    }
-  }
-  return { allFiles: [...allFiles].toSorted(), filesByRule };
+): Promise<RuleFiles> => {
+  const collectByRoot = remembered((collect: Collector) =>
+    remembered((root: string) => collect(root)),
+  );
+  const entries = await mapSequential(
+    async (name: AstRuleName): Promise<readonly [AstRuleName, string[]]> => {
+      const rule = AST_RULES[name];
+      const perRoot = await mapSequential(collectByRoot(rule.collect))(
+        rootsOverride ?? rule.roots,
+      );
+      return [name, perRoot.flat()];
+    },
+  )(names);
+  const filesByRule = new Map<AstRuleName, ReadonlySet<string>>(
+    entries.map(([name, files]) => [name, new Set(files)]),
+  );
+  const allFiles = [
+    ...new Set(entries.flatMap(([, files]) => files)),
+  ].toSorted();
+  return { allFiles, filesByRule };
 };
+
+/** Read one file and collect the formatted findings of every rule scanning it. */
+const findingsInFile =
+  (
+    names: readonly AstRuleName[],
+    filesByRule: ReadonlyMap<AstRuleName, ReadonlySet<string>>,
+  ) =>
+  async (file: string): Promise<RuleFinding[]> => {
+    const content = await Deno.readTextFile(file);
+    const activeRules = names.filter((name) =>
+      requiredMapValue(filesByRule, name).has(file),
+    );
+    return activeRules.flatMap((name) => {
+      const lines = fileFindingLines(
+        file,
+        AST_RULES[name].findIssues(file, content),
+      );
+      return lines.map((line) => ({ line, name }));
+    });
+  };
 
 /** Read each file once and run every applicable rule over its text. */
 const scanFiles = async (
-  allFiles: readonly string[],
   names: readonly AstRuleName[],
-  filesByRule: ReadonlyMap<AstRuleName, ReadonlySet<string>>,
+  { allFiles, filesByRule }: RuleFiles,
 ): Promise<ReadonlyMap<AstRuleName, string[]>> => {
-  const findingsByRule = new Map<AstRuleName, string[]>(
-    names.map((name) => [name, []]),
+  const perFile = await mapSequential(findingsInFile(names, filesByRule))(
+    allFiles,
   );
-  for (const file of allFiles) {
-    const content = await Deno.readTextFile(file);
-    for (const name of names) {
-      if (!requiredMapValue(filesByRule, name).has(file)) continue;
-      // single-assignment-ignore: collects per-rule findings in single pass
-      requiredMapValue(findingsByRule, name).push(
-        ...fileFindingLines(file, AST_RULES[name].findIssues(file, content)),
-      );
-    }
-  }
-  return findingsByRule;
+  const grouped = groupToMap(
+    (finding: RuleFinding) => finding.name,
+    (finding: RuleFinding) => finding.line,
+  )(perFile.flat());
+  return new Map(names.map((name) => [name, grouped.get(name) ?? []]));
 };
 
 const resolveRuleNames = (
@@ -123,11 +109,8 @@ export const runAstCheckCli = async (
     );
     return 2;
   }
-  const { allFiles, filesByRule } = await collectRuleFiles(
-    names,
-    rootsOverride,
-  );
-  const findingsByRule = await scanFiles(allFiles, names, filesByRule);
+  const ruleFiles = await collectRuleFiles(names, rootsOverride);
+  const findingsByRule = await scanFiles(names, ruleFiles);
   const codes = names.map((name) =>
     reportFound(out, requiredMapValue(findingsByRule, name), AST_RULES[name]),
   );

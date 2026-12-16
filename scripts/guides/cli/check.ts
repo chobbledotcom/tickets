@@ -7,6 +7,7 @@ import {
   type GuideNeedingAttention,
   staleGuides,
 } from "#scripts/guides/freshness.ts";
+import { denoCommand, INHERIT_STDIO } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /** The answer typed at the prompt. Null when the runtime has no prompt or the
@@ -20,12 +21,9 @@ const askOrNull = (message: string): string | null => {
 
 const refresh = async (slug: string): Promise<void> => {
   console.log(`\nRecording ${slug}...`);
-  const status = await new Deno.Command(Deno.execPath(), {
-    args: ["task", "guide:record", slug],
+  const status = await denoCommand(["task", "guide:record", slug], {
     cwd: projectRoot,
-    stderr: "inherit",
-    stdin: "inherit",
-    stdout: "inherit",
+    ...INHERIT_STDIO,
   }).spawn().status;
   if (!status.success) throw new Error(`Recording ${slug} failed`);
 };

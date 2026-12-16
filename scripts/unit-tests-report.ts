@@ -15,6 +15,7 @@
  *   deno task unit-tests-report --json     # machine-readable report
  */
 
+import { mapSequential } from "#fp";
 import { carriesPureMarker } from "./check-effects/effects.ts";
 import { scanTestTree } from "./test-tree-scan.ts";
 import {
@@ -34,28 +35,12 @@ import {
   isTestPath,
   toJsonReport,
 } from "./unit-tests-report-lib.ts";
-import { walkFiles } from "./walk-files.ts";
+import { collectFiles, collectFromFiles } from "./walk-files.ts";
 
 /** A test file with its line count (for the ratio report), the `src/` paths it
  * exercises — its own and its non-utils helpers' — and whether it drives the
  * app through a helper (for the misplaced worklist). */
 type TestFile = FileLines & TestImports;
-
-/** Walk `root`, keep the files matching `keep`, and build a record from each
- *  file's path and text — read once. A shared walker for both trees: sources
- *  build a plain `FileLines`, tests also fold in their resolved imports. */
-const collect = async <T extends FileLines>(
-  root: string,
-  keep: (path: string) => boolean,
-  build: (path: string, text: string) => T,
-): Promise<T[]> => {
-  const files: T[] = [];
-  for await (const path of walkFiles(root)) {
-    if (!keep(path)) continue;
-    files.push(build(path, await Deno.readTextFile(path)));
-  }
-  return files;
-};
 
 /** The project's `#`-alias → target map, the input the import resolver needs. */
 const readImportMap = async (): Promise<Record<string, string>> => {
@@ -67,29 +52,29 @@ if (import.meta.main) {
   const args = new Set(Deno.args);
   const options = DEFAULT_OPTIONS;
   const importMap = await readImportMap();
-  const sources = await collect(
-    options.srcRoot,
-    isSourcePath,
-    (path, text) => ({
-      lines: countLines(text),
-      path,
-      pure: carriesPureMarker(text),
-    }),
+  const sources = await collectFromFiles(
+    [options.srcRoot],
+    (root) => collectFiles(root, isSourcePath),
+    (path, text) => [
+      {
+        lines: countLines(text),
+        path,
+        pure: carriesPureMarker(text),
+      },
+    ],
   );
   const scan = await scanTestTree({
     isTest: isTestPath,
     testRoot: options.testRoot,
   });
-  const tests: TestFile[] = [];
-  for (const path of scan.testTreeFiles) {
-    if (!isTestPath(path)) continue;
-    tests.push({
+  const tests: TestFile[] = await mapSequential(
+    async (path: string): Promise<TestFile> => ({
       imports: scan.subjectsOf(path),
       lines: countLines(await scan.readText(path)),
       loadsApp: scan.loadsAppOf(path),
       path,
-    });
-  }
+    }),
+  )([...scan.testTreeFiles].filter(isTestPath));
   const report = buildReport(sources, tests, options);
   // `#routes` is the app entry point; a test importing it is integration, not a
   // single-source unit, so it never counts as a misplaced mirror.

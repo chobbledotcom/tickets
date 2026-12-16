@@ -3,7 +3,7 @@ import {
   failAfterCleanups,
   removeIfPresent,
 } from "#scripts/cleanup.ts";
-import { fileExists } from "./session.ts";
+import { nullIfNotFound } from "#scripts/not-found.ts";
 
 export const withGeneratedOutputRollback = async <Result>(
   outputFiles: string[],
@@ -12,7 +12,7 @@ export const withGeneratedOutputRollback = async <Result>(
 ): Promise<Result> => {
   const originals = await Promise.all(
     outputFiles.map(async (file) => ({
-      contents: (await fileExists(file)) ? await Deno.readFile(file) : null,
+      contents: await nullIfNotFound(Deno.readFile(file)),
       file,
     })),
   );

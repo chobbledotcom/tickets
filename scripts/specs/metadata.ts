@@ -1,5 +1,6 @@
 import type { Tag } from "@cucumber/messages";
 import * as v from "valibot";
+import { uniqueMapBy } from "#scripts/fp.ts";
 import { invalidSpec } from "./errors.ts";
 import type { SpecRegistry } from "./types.ts";
 
@@ -24,7 +25,6 @@ export interface ParsedTag {
 }
 
 export interface ValidationState {
-  ids: Set<string>;
   registry: SpecRegistry;
   uri: string;
 }
@@ -52,13 +52,11 @@ const parseTags = (tags: readonly Tag[], uri: string): ParsedTag[] =>
   tags.map((tag) => parseTag(tag, uri));
 
 const rejectDuplicateTags = (tags: ParsedTag[], uri: string): void => {
-  const seen = new Set<string>();
-  for (const tag of tags) {
-    if (seen.has(tag.name)) {
-      invalidSpec(uri, tag.line, `Duplicate ${tag.name}`);
-    }
-    seen.add(tag.name);
-  }
+  uniqueMapBy(
+    tags,
+    (tag) => tag.name,
+    (name, group) => invalidSpec(uri, group[1]!.line, `Duplicate ${name}`),
+  );
 };
 
 export const valuesFor = (tags: ParsedTag[], key: SpecTagKey): string[] =>
@@ -99,7 +97,7 @@ export const ensureAllowed = (
   rejectUnknownTags(tags, uri, (tag) => allowed.includes(tag[field]));
 };
 
-const addId = (
+export const validateId = (
   state: ValidationState,
   kind: "case" | "rule" | "story",
   id: string,
@@ -108,9 +106,6 @@ const addId = (
   if (!ID_PATTERN.test(id)) {
     invalidSpec(state.uri, line, `Invalid ${kind} id ${id}`);
   }
-  const tagged = `@${kind}:${id}`;
-  if (state.ids.has(id)) invalidSpec(state.uri, line, `Duplicate ${tagged}`);
-  state.ids.add(id);
 };
 
 export const tagsFor = (
@@ -137,12 +132,6 @@ export const idFor = (
   line: number,
 ): string => {
   const id = requiredTagValues(tags, kind, state.uri, line, "one").join("");
-  addId(state, kind, id, line);
+  validateId(state, kind, id, line);
   return id;
 };
-
-export const addCaseId = (
-  state: ValidationState,
-  id: string,
-  line: number,
-): void => addId(state, "case", id, line);

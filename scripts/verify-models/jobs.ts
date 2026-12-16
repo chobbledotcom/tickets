@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { filter, map } from "#fp";
+import { filter, map, once } from "#fp";
 import { CHECK_PHASES } from "#scripts/verify-models/check.ts";
 import type { ModelDataSource } from "#scripts/verify-models/data.ts";
 import type {
@@ -112,11 +112,7 @@ const controlVariants = (
 /** The two proofs read one clean data module. Each control reads its own. */
 const modelVariants = (model: ModelModule, work: string): Variant[] => {
   const { module } = model;
-  let clean: Promise<string> | undefined;
-  const cleanData: ModelDataSource = () => {
-    clean ??= model.data();
-    return clean;
-  };
+  const cleanData: ModelDataSource = once(model.data);
   return [
     ...map(
       (phase: CheckPhase): Variant => ({

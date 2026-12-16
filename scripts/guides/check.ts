@@ -3,13 +3,13 @@
  * whether to refresh it now or leave it for another branch. */
 
 import { join } from "@std/path";
-import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
+import { compact } from "#fp";
+import { pathExists } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import type { EvidenceManifest } from "#scripts/specs/evidence/schema.ts";
-import {
-  type GuideFreshnessBaseline,
-  parseGuideFreshnessBaseline,
-} from "./baseline.ts";
+import { directoryEntries } from "#scripts/walk-files.ts";
+import { BaselineSchema, type GuideFreshnessBaseline } from "./baseline.ts";
 import {
   EVIDENCE_MANIFEST,
   evidenceFingerprints,
@@ -26,23 +26,20 @@ import { guideStoryboard } from "./storyboards/index.ts";
 
 const GUIDES = join(projectRoot, "guides");
 
-const readBaseline = async (slug: string): Promise<GuideFreshnessBaseline> =>
-  parseGuideFreshnessBaseline(
-    JSON.parse(await Deno.readTextFile(join(GUIDES, slug, "freshness.json"))),
-  );
+const readBaseline = (slug: string): Promise<GuideFreshnessBaseline> =>
+  readParsedJson(join(GUIDES, slug, "freshness.json"), BaselineSchema);
 
 const baselineSlugs = async (): Promise<string[]> => {
-  const slugs: string[] = [];
-  for await (const entry of Deno.readDir(GUIDES)) {
-    if (!entry.isDirectory) continue;
-    try {
-      await Deno.stat(join(GUIDES, entry.name, "freshness.json"));
-      slugs.push(entry.name);
-    } catch (error) {
-      rethrowUnlessNotFound(error);
-    }
-  }
-  return slugs.sort();
+  const entries = await directoryEntries(GUIDES);
+  const directories = entries
+    .filter((entry) => entry.isDirectory)
+    .map((entry) => entry.name);
+  const found = await Promise.all(
+    directories.map(async (slug) =>
+      (await pathExists(join(GUIDES, slug, "freshness.json"))) ? slug : null,
+    ),
+  );
+  return compact(found).toSorted();
 };
 
 /** The slugs to check: the one asked for, or every guide with a baseline. */

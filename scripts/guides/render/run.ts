@@ -2,6 +2,7 @@
  * browser does the drawing; Deno only seeks the timeline and saves the result. */
 
 import { join } from "@std/path";
+import { range } from "#fp";
 import { withCleanup } from "#scripts/cleanup.ts";
 import { withRenderBrowserPage } from "#scripts/guides/browser.ts";
 import { frameFileName } from "#scripts/guides/frame-name.ts";
@@ -36,7 +37,7 @@ const renderFrames = async (
     Math.ceil((timeline.durationMs / 1000) * viewport.fps),
   );
   await Deno.mkdir(framesDir, { recursive: true });
-  for (let index = 0; index < frameCount; index += 1) {
+  for (const index of range(0, frameCount)) {
     const atMs = Math.round((index * 1000) / viewport.fps);
     await page.evaluate((time) => {
       const renderAt: unknown = Reflect.get(globalThis, "renderAt");

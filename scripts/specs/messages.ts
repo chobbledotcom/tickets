@@ -50,7 +50,7 @@ export const messageIssues = (
     ...flatMap(executionIssues)(messages),
     ...(enforceUnused ? unusedIssues(definitions, used) : []),
   ];
-  return [...new Set(issues)].sort();
+  return [...new Set(issues)].toSorted();
 };
 
 const firstErrorLine = (message: string | undefined): string => {

@@ -6,8 +6,11 @@
  */
 
 import { join } from "@std/path";
-import { removeIfPresent } from "#scripts/cleanup.ts";
+import { removeIfPresent, removeTreeIfPresent } from "#scripts/cleanup.ts";
+import { pathExists } from "#scripts/not-found.ts";
+import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { writeJsonFile } from "#scripts/read-json.ts";
 import type { EvidenceManifest } from "#scripts/specs/evidence/schema.ts";
 import {
   type GuideFreshnessBaseline,
@@ -21,29 +24,18 @@ import {
 } from "./evidence.ts";
 import { type GuideGitState, guideGitState } from "./git.ts";
 import { recordGuideSession } from "./record/run.ts";
-import { removeTree } from "./remove-tree.ts";
 import { renderGuideFromSession } from "./render/run.ts";
+import { readGuideTimeline } from "./session-timeline.ts";
 import {
   type GuideStoryboard,
   parseGuideStoryboard,
   storyboardEvidence,
 } from "./storyboard.ts";
 import { guideStoryboard } from "./storyboards/index.ts";
-import { type GuideTimeline, parseGuideTimeline } from "./timeline.ts";
-import { writeJson } from "./write-json.ts";
+import type { GuideTimeline } from "./timeline.ts";
 
 const REPORTS = join(projectRoot, "reports", "guides");
 const GUIDES = join(projectRoot, "guides");
-
-const exists = async (path: string): Promise<boolean> => {
-  try {
-    await Deno.stat(path);
-    return true;
-  } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
-    throw error;
-  }
-};
 
 const withGuideLock = async <T>(
   slug: string,
@@ -51,7 +43,7 @@ const withGuideLock = async <T>(
 ): Promise<T> => {
   await Deno.mkdir(REPORTS, { recursive: true });
   const path = join(REPORTS, `.${slug}.lock`);
-  if (await exists(path)) {
+  if (await pathExists(path)) {
     throw new Error(
       `Another build is recording ${slug}. Remove ${path} if no build is running.`,
     );
@@ -66,7 +58,7 @@ const withGuideLock = async <T>(
 
 const publish = async (tempDir: string, finalDir: string): Promise<void> => {
   const backup = `${finalDir}.backup-${crypto.randomUUID()}`;
-  const hadFinal = await exists(finalDir);
+  const hadFinal = await pathExists(finalDir);
   if (hadFinal) await Deno.rename(finalDir, backup);
   try {
     await Deno.rename(tempDir, finalDir);
@@ -74,7 +66,7 @@ const publish = async (tempDir: string, finalDir: string): Promise<void> => {
     if (hadFinal) await Deno.rename(backup, finalDir);
     throw error;
   }
-  if (hadFinal) await removeTree(backup);
+  if (hadFinal) await removeTreeIfPresent(backup);
 };
 
 export interface RecordGuideOptions {
@@ -100,11 +92,12 @@ interface PreparedGuide {
   storyboard: GuideStoryboard;
 }
 
-interface BuiltGuide {
+interface RenderedGuide {
   frameCount: number;
   framesDir: string;
   sessionDir: string;
   timeline: GuideTimeline;
+  videoPath: string;
 }
 
 const prepareGuide = async (
@@ -126,33 +119,18 @@ const prepareGuide = async (
   return { current, git, manifest, storyboard };
 };
 
-const timelineFor = async (
-  options: RecordGuideOptions,
-  storyboard: GuideStoryboard,
-  sessionDir: string,
-): Promise<GuideTimeline> =>
-  options.fromSession
-    ? parseGuideTimeline(
-        JSON.parse(
-          await Deno.readTextFile(join(options.fromSession, "timeline.json")),
-        ),
-      )
-    : recordGuideSession(storyboard, sessionDir);
-
-interface RenderedVideo {
-  frameCount: number;
-  framesDir: string;
-  videoPath: string;
-}
-
-/** Draw every timeline frame and hand the sequence to ffmpeg. The session
- * stays on disk; the rendered PNGs and the MP4 land in the caller's temporary
- * directory. */
-const renderAndEncode = async (
+/** Record (or load) the session, draw every timeline frame, and hand the
+ * sequence to ffmpeg in the caller's temporary directory. */
+const recordAndEncode = async (
   tempDir: string,
-  sessionDir: string,
-  timeline: GuideTimeline,
-): Promise<RenderedVideo> => {
+  storyboard: GuideStoryboard,
+  fromSession: string | undefined,
+): Promise<RenderedGuide> => {
+  const sessionDir = fromSession ?? join(tempDir, "session");
+  const timeline =
+    fromSession === undefined
+      ? await recordGuideSession(storyboard, sessionDir)
+      : await readGuideTimeline(fromSession);
   const framesDir = join(tempDir, "frames");
   const rendered = await renderGuideFromSession(sessionDir, framesDir);
   const videoPath = join(tempDir, "guide.mp4");
@@ -161,24 +139,31 @@ const renderAndEncode = async (
     framesDir,
     outputPath: videoPath,
   });
-  return { frameCount: rendered.frameCount, framesDir, videoPath };
+  return {
+    frameCount: rendered.frameCount,
+    framesDir,
+    sessionDir,
+    timeline,
+    videoPath,
+  };
 };
 
 const buildVideo = async (
   options: RecordGuideOptions,
   prepared: PreparedGuide,
   tempDir: string,
-): Promise<BuiltGuide> => {
-  const sessionDir = options.fromSession ?? join(tempDir, "session");
-  const timeline = await timelineFor(options, prepared.storyboard, sessionDir);
-  const { frameCount, framesDir } = await renderAndEncode(
+): Promise<RenderedGuide> => {
+  const built = await recordAndEncode(
     tempDir,
-    sessionDir,
-    timeline,
+    prepared.storyboard,
+    options.fromSession,
   );
-  const poster = join(tempDir, "poster.png");
-  await copyPosterFrame(framesDir, poster, frameCount);
-  return { frameCount, framesDir, sessionDir, timeline };
+  await copyPosterFrame(
+    built.framesDir,
+    join(tempDir, "poster.png"),
+    built.frameCount,
+  );
+  return built;
 };
 
 const guideName = (
@@ -198,9 +183,9 @@ const baselineFor = (prepared: PreparedGuide): GuideFreshnessBaseline =>
 const writeGuideManifest = (
   tempDir: string,
   prepared: PreparedGuide,
-  built: BuiltGuide,
+  built: RenderedGuide,
 ): Promise<void> =>
-  writeJson(join(tempDir, "manifest.json"), {
+  writeJsonFile(join(tempDir, "manifest.json"), {
     commit: prepared.git.commit,
     durationMs: built.timeline.durationMs,
     evidenceCommit: prepared.manifest.app.commit,
@@ -218,18 +203,18 @@ const writeBaseline = async (
 ): Promise<void> => {
   const baselineDir = join(GUIDES, prepared.storyboard.slug);
   await Deno.mkdir(baselineDir, { recursive: true });
-  await writeJson(join(baselineDir, "freshness.json"), baseline);
+  await writeJsonFile(join(baselineDir, "freshness.json"), baseline);
 };
 
 const removeIntermediates = async (
   options: RecordGuideOptions,
-  built: BuiltGuide,
+  built: RenderedGuide,
 ): Promise<void> => {
   if (!options.keepFrames) {
-    await Deno.remove(built.framesDir, { recursive: true });
+    await removeTree(built.framesDir);
   }
   if (!options.keepSession && !options.fromSession) {
-    await Deno.remove(built.sessionDir, { recursive: true });
+    await removeTree(built.sessionDir);
   }
 };
 
@@ -260,7 +245,7 @@ const buildGuide = async (
       video: join(finalDir, "guide.mp4"),
     };
   } catch (error) {
-    await removeTree(tempDir);
+    await removeTreeIfPresent(tempDir);
     throw error;
   }
 };
@@ -280,24 +265,17 @@ export const guideVideoBytes = async (options: {
   const storyboard = parseGuideStoryboard(guideStoryboard(options.slug));
   const tempDir = await makeReportTempDir(`${options.slug}-video`);
   try {
-    const sessionDir = options.fromSession ?? join(tempDir, "session");
-    const timeline =
-      options.fromSession === undefined
-        ? await recordGuideSession(storyboard, sessionDir)
-        : parseGuideTimeline(
-            JSON.parse(
-              await Deno.readTextFile(
-                join(options.fromSession, "timeline.json"),
-              ),
-            ),
-          );
-    const { videoPath } = await renderAndEncode(tempDir, sessionDir, timeline);
+    const { videoPath } = await recordAndEncode(
+      tempDir,
+      storyboard,
+      options.fromSession,
+    );
     const bytes = await Deno.readFile(videoPath);
     if (bytes.length === 0) {
       throw new Error(`The rendered video for ${options.slug} was empty`);
     }
     return bytes;
   } finally {
-    await removeTree(tempDir);
+    await removeTreeIfPresent(tempDir);
   }
 };

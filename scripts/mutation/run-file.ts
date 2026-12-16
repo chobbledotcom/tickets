@@ -34,10 +34,12 @@ const withTrackedOriginal = async <T>(
   plan: FileMutationPlan,
   run: () => Promise<T>,
 ): Promise<T> => {
+  // single-assignment-ignore: tracks original file content for signal restore
   opts.originals.set(plan.file, plan.original);
   try {
     return await run();
   } finally {
+    // single-assignment-ignore: clears tracked original after file restores
     opts.originals.delete(plan.file);
   }
 };
@@ -119,6 +121,20 @@ const reportProgress = (
   );
 };
 
+const recordMutantResult = (
+  result: MutantResult,
+  opts: FileRunOptions,
+  counts: Record<Status, number>,
+  totalMutants: number,
+): void => {
+  // single-assignment-ignore: appends result to caller-owned results array
+  opts.results.push(result);
+  // single-assignment-ignore: increments caller-owned status counter in place
+  counts[result.status] += 1;
+  write(statusGlyph(result.status));
+  reportProgress(result, counts, opts.results.length, totalMutants);
+};
+
 export const runFileMutants = async (
   plan: FileMutationPlan,
   opts: FileRunOptions,
@@ -158,17 +174,18 @@ export const runFileMutants = async (
   for (const mutant of plan.mutants) {
     if (opts.isAborted()) break;
     if (suppressed.includes(mutant)) {
-      const result: MutantResult = {
-        detectedBy: null,
-        file: plan.file,
-        mutant,
-        status: "ignored",
-        timings: [],
-      };
-      opts.results.push(result);
-      counts.ignored += 1;
-      write(statusGlyph("ignored"));
-      reportProgress(result, counts, opts.results.length, totalMutants);
+      recordMutantResult(
+        {
+          detectedBy: null,
+          file: plan.file,
+          mutant,
+          status: "ignored",
+          timings: [],
+        },
+        opts,
+        counts,
+        totalMutants,
+      );
       continue;
     }
     const staticResult = staticByMutant.get(mutant);
@@ -182,20 +199,21 @@ export const runFileMutants = async (
       deps,
     );
     if (evaluation.frozen !== undefined) {
+      // single-assignment-ignore: records first frozen batch on caller ref
       frozen.current = { ...evaluation.frozen, file: plan.file, mutant };
     }
     if (opts.isAborted() || evaluation.status === "cancelled") break;
-    const status: Status = evaluation.status;
-    const result = {
-      detectedBy: evaluation.detectedBy,
-      file: plan.file,
-      mutant,
-      status,
-      timings: evaluation.timings,
-    };
-    opts.results.push(result);
-    counts[status] += 1;
-    write(statusGlyph(status));
-    reportProgress(result, counts, opts.results.length, totalMutants);
+    recordMutantResult(
+      {
+        detectedBy: evaluation.detectedBy,
+        file: plan.file,
+        mutant,
+        status: evaluation.status,
+        timings: evaluation.timings,
+      },
+      opts,
+      counts,
+      totalMutants,
+    );
   }
 };

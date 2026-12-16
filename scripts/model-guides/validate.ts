@@ -23,95 +23,59 @@ export const sourceKey = (anchor: CodeAnchor): string =>
 const empty = (value: string, field: string): string | undefined =>
   value.trim() === "" ? `The guide has an empty ${field}.` : undefined;
 
-const pushRuleIssue = (
-  findings: string[],
-  where: string,
-  rule: string,
-  problem: string,
-  fix: string,
-): void => {
-  findings.push(issue(where, rule, problem, fix));
-};
+const fieldIssue = (where: string, problem: string, fix: string): string =>
+  issue(where, "guide-field", problem, fix);
 
-const pushIssue = (
-  findings: string[],
-  where: string,
-  problem: string,
-  fix: string,
-): void => {
-  pushRuleIssue(findings, where, "guide-field", problem, fix);
-};
-
-const pushIf = (
-  findings: string[],
+const issueIf = (
   condition: boolean,
   where: string,
   problem: string,
   fix: string,
-): void => {
-  if (condition) pushIssue(findings, where, problem, fix);
-};
+): string[] => (condition ? [fieldIssue(where, problem, fix)] : []);
 
-const textProblem = (
-  findings: string[],
-  where: string,
-  problem: string | undefined,
-): void => {
-  if (problem === undefined) return;
-  pushIssue(findings, where, problem, "Write the text.");
-};
+const textProblem = (where: string, problem: string | undefined): string[] =>
+  problem === undefined ? [] : [fieldIssue(where, problem, "Write the text.")];
 
 const textFieldIssues = (
   where: string,
   fields: readonly (readonly [string, string])[],
 ): string[] =>
-  fields.flatMap(([field, value]) => {
-    const problem = empty(value, field);
-    return problem === undefined
-      ? []
-      : [issue(where, "guide-field", problem, "Write the text.")];
-  });
+  fields.flatMap(([field, value]) => textProblem(where, empty(value, field)));
 
 export const fieldIssues = (guide: ModelGuide): string[] => {
   const where = `guide ${guide.module}`;
-  const findings = textFieldIssues(where, [
-    ["title", guide.title],
-    ["claim", guide.claim],
-    ["bad outcome", guide.badOutcome],
-    ["safety claim", guide.safety],
-  ]);
-  if (guide.cast.length === 0) {
-    pushIssue(
-      findings,
+  return [
+    ...textFieldIssues(where, [
+      ["title", guide.title],
+      ["claim", guide.claim],
+      ["bad outcome", guide.badOutcome],
+      ["safety claim", guide.safety],
+    ]),
+    ...issueIf(
+      guide.cast.length === 0,
       where,
       "The guide has no cast.",
       "Explain the domain words before the steps.",
-    );
-  }
-  const terms = new Set<string>();
-  for (const entry of guide.cast) {
-    textProblem(
-      findings,
+    ),
+    ...guide.cast.flatMap((entry, index) => [
+      ...textProblem(
+        where,
+        empty(entry.term, "cast term") ?? empty(entry.meaning, "cast meaning"),
+      ),
+      ...issueIf(
+        guide.cast.findIndex((other) => other.term === entry.term) < index,
+        where,
+        `The cast repeats ${entry.term}.`,
+        "Keep one entry for each word.",
+      ),
+    ]),
+    ...issueIf(
+      guide.limits.length === 0,
       where,
-      empty(entry.term, "cast term") ?? empty(entry.meaning, "cast meaning"),
-    );
-    pushIf(
-      findings,
-      terms.has(entry.term),
-      where,
-      `The cast repeats ${entry.term}.`,
-      "Keep one entry for each word.",
-    );
-    terms.add(entry.term);
-  }
-  pushIf(
-    findings,
-    guide.limits.length === 0,
-    where,
-    "The guide has no limits.",
-    "State what the model does not prove.",
-  );
-  return findings;
+      "The guide has no limits.",
+      "State what the model does not prove.",
+    ),
+  ];
 };
 
 type GuideStep = ModelGuide["steps"][number];
@@ -120,34 +84,30 @@ const stepFieldIssues = (
   label: string,
   step: GuideStep,
   isModel: boolean,
-): string[] => {
-  const findings = textFieldIssues(label, [
+): string[] => [
+  ...textFieldIssues(label, [
     ["title", step.title],
     ["what", step.what],
-  ]);
-  pushIf(
-    findings,
+  ]),
+  ...issueIf(
     step.rules.length === 0,
     label,
     "The step names no model rule.",
     "Name the rule or rules that decide the step.",
-  );
-  pushIf(
-    findings,
+  ),
+  ...issueIf(
     isModel && step.code.length === 0,
     label,
     "The step names no production code.",
     "Name the declaration that supplies or writes this step's facts.",
-  );
-  for (const value of step.values ?? []) {
+  ),
+  ...(step.values ?? []).flatMap((value) =>
     textProblem(
-      findings,
       label,
       empty(value.name, "value name") ?? empty(value.value, "value"),
-    );
-  }
-  return findings;
-};
+    ),
+  ),
+];
 
 export const stepIssues = (guide: ModelGuide, isModel: boolean): string[] => {
   const where = `guide ${guide.module}`;

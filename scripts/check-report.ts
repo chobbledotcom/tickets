@@ -44,6 +44,32 @@ export const formatFinding = (
 export const escapeAnnotationValue = (value: string): string =>
   value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 
+const MAX_GITHUB_ANNOTATIONS = 100;
+
+/** One line-scoped error annotation for GitHub Actions logs. */
+export interface ErrorAnnotation {
+  readonly file: string;
+  readonly line: number;
+  readonly message: string;
+}
+
+/** Format up to 100 GitHub Actions `::error` annotations, appending an overflow
+ * summary line when more entries exist. */
+export const formatErrorAnnotations = (
+  entries: readonly ErrorAnnotation[],
+  overflowLine: (omitted: number) => string,
+): string[] => {
+  const lines = entries
+    .slice(0, MAX_GITHUB_ANNOTATIONS)
+    .map(
+      ({ file, line, message }) =>
+        `::error file=${escapeAnnotationValue(file)},line=${line}::${escapeAnnotationValue(message)}`,
+    );
+  return entries.length > MAX_GITHUB_ANNOTATIONS
+    ? [...lines, overflowLine(entries.length - MAX_GITHUB_ANNOTATIONS)]
+    : lines;
+};
+
 /** The console, which is where both entry scripts send their output. */
 export const consoleOutput: CheckOutput = {
   log: console.log,

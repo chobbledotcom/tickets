@@ -68,14 +68,14 @@ export const buildAssetPathsModule = (
       return `export const ${pathConst} = "/${filename}${cacheBuster}";`;
     });
   const cdnOrigin = published ? published.origin : null;
-  paths.push(`export const ASSET_CDN_ORIGIN = ${JSON.stringify(cdnOrigin)};`);
-  const guideEntries = Object.entries(guideVideos ?? {}).sort(([a], [b]) =>
+  const guideEntries = Object.entries(guideVideos ?? {}).toSorted(([a], [b]) =>
     a.localeCompare(b),
   );
-  paths.push(
+  return [
+    ...paths,
+    `export const ASSET_CDN_ORIGIN = ${JSON.stringify(cdnOrigin)};`,
     `export const GUIDE_VIDEOS = ${JSON.stringify(Object.fromEntries(guideEntries))};`,
-  );
-  return paths.join("\n");
+  ].join("\n");
 };
 
 /** Build the inline assets module with pre-read content and handler functions. */

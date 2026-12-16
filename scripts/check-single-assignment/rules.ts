@@ -11,7 +11,8 @@ import {
   evaluateIgnoreMarkers,
   type MarkerProblem,
 } from "#scripts/ignore-markers.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { memberPropertyName } from "#scripts/node-rule.ts";
 import { parseModule } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
@@ -116,21 +117,15 @@ const PLATFORM_MUTABLE_RECEIVERS: ReadonlySet<string> = new Set([
 const receiverName = (callee: ProgramNode): string => {
   const receiver = callee.object as ProgramNode;
   if (receiver.type === "Identifier") return receiver.name as string;
-  if (receiver.type === "MemberExpression" && receiver.computed !== true) {
-    const property = receiver.property as ProgramNode;
-    if (property.type === "Identifier") return property.name as string;
-  }
-  return "";
+  return memberPropertyName(receiver) ?? "";
 };
 
 /** The method a call names when it calls a member by a plain name, such as
  * `xs.push(1)`. A computed name has no plain name. */
 const calledMethod = (call: ProgramNode): string | undefined => {
   const callee = call.callee as ProgramNode;
-  if (callee.type !== "MemberExpression" || callee.computed === true) return;
-  const property = callee.property as ProgramNode;
-  if (property.type !== "Identifier") return;
-  const name = property.name as string;
+  const name = memberPropertyName(callee);
+  if (name === null) return;
   if (
     METHOD_KINDS.get(name) === "collection-mutator" &&
     PLATFORM_MUTABLE_RECEIVERS.has(receiverName(callee))
@@ -182,7 +177,7 @@ export const analyzeFile = (file: string, content: string): FileAnalysis => {
   const { comments, program } = parseModule(file, content);
   const sites = placedSites(program).map(({ kind, start }) => ({
     kind,
-    line: lineColumnAt(content, start).line,
+    line: lineAt(content, start),
   }));
   const { coveredLines, markerProblems } = evaluateIgnoreMarkers(
     "single-assignment-ignore",

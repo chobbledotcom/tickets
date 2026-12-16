@@ -6,6 +6,7 @@
  */
 
 import { relative } from "@std/path";
+import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import {
   INHERIT_STDIO,
   stopProcess,
@@ -185,6 +186,76 @@ const finishChild = async (
   return { exitCode, record: settled };
 };
 
+interface SnapshotRunState {
+  child: Deno.ChildProcess | null;
+  interrupted: boolean;
+  record: MutationRunRecord;
+}
+
+const runSnapshotProcess = async (
+  run: SnapshotRun,
+  root: string,
+  initialRecord: MutationRunRecord,
+  copyBack: CopyBackFile[],
+  state: RecordCell<SnapshotRunState>,
+): Promise<number> => {
+  console.log(`Creating isolated mutation run ${initialRecord.id}`);
+  console.log(`Snapshot: ${relative(root, initialRecord.workRoot)}`);
+  await copyMutationSnapshot(root, initialRecord.workRoot);
+  if (state.get().interrupted) {
+    const interruptedRecord = markInterrupted(initialRecord);
+    state.patch({ record: interruptedRecord });
+    await writeRunRecord(interruptedRecord);
+    return 130;
+  }
+  const spawned = new Deno.Command(Deno.execPath(), {
+    args: childArgs(run.entryScript)(root, initialRecord.workRoot, run.args),
+    cwd: initialRecord.workRoot,
+    env: childEnv(initialRecord.id, initialRecord.root, initialRecord.workRoot),
+    ...INHERIT_STDIO,
+  }).spawn();
+  const runningRecord = markRunning(initialRecord, {
+    pid: spawned.pid,
+    supervisorPid: Deno.pid,
+  });
+  state.patch({ child: spawned, record: runningRecord });
+  await writeRunRecord(runningRecord);
+  console.log(`Mutation child pid ${spawned.pid}`);
+
+  const status = await spawned.status;
+  const endedRecord = markChildEnded(runningRecord);
+  state.patch({ record: endedRecord });
+  await writeRunRecord(endedRecord);
+  const finished = await finishChild(
+    endedRecord,
+    () => state.get().interrupted,
+    status.code,
+    root,
+    copyBack,
+  );
+  state.patch({ record: finished.record });
+  return finished.exitCode;
+};
+
+const recoverSnapshotFailure = async (
+  error: unknown,
+  state: RecordCell<SnapshotRunState>,
+): Promise<number> => {
+  const { child } = state.get();
+  if (child !== null) await stopProcess(child, 250);
+  const { interrupted, record } = state.get();
+  const exitCode = interrupted ? 130 : 1;
+  const settled = settleRecord(record, interrupted, exitCode);
+  state.patch({ record: settled });
+  try {
+    await writeRunRecord(settled);
+  } catch {
+    // A failed write should not mask the original error.
+  }
+  console.error(errorMessage(error));
+  return exitCode;
+};
+
 export const runInSnapshot = async (
   run: SnapshotRun,
   root = projectRoot,
@@ -193,74 +264,37 @@ export const runInSnapshot = async (
   const copyBack = await readCopyBackFiles(root, run.copyBack ?? []);
   await removeInactiveRuns(root);
   const id = createRunId();
-  let record = newRunRecord(id, args, root);
+  const initialRecord = newRunRecord(id, args, root);
   // Claimed before the record's first write and held until the snapshot is
   // gone, so there is no moment when a clear-up can see this run unowned.
-  return await withRunClaim(record, async () => {
-    await writeRunRecord(record);
+  return await withRunClaim(initialRecord, async () => {
+    await writeRunRecord(initialRecord);
 
-    let child: Deno.ChildProcess | null = null;
-    let interrupted = false;
+    const state = recordCell<SnapshotRunState>({
+      child: null,
+      interrupted: false,
+      record: initialRecord,
+    });
     const stopChild = (): void => {
+      const { child, interrupted, record } = state.get();
       if (interrupted) {
         forceStopChild(child, record);
         return;
       }
-      interrupted = true;
+      state.patch({ interrupted: true });
       killChildQuietly(child);
     };
     onTerminationSignals(stopChild);
 
-    let exitCode = 1;
-    try {
-      console.log(`Creating isolated mutation run ${id}`);
-      console.log(`Snapshot: ${relative(root, record.workRoot)}`);
-      await copyMutationSnapshot(root, record.workRoot);
-      if (interrupted) {
-        record = markInterrupted(record);
-        await writeRunRecord(record);
-        exitCode = 130;
-      } else {
-        const spawned = new Deno.Command(Deno.execPath(), {
-          args: childArgs(run.entryScript)(root, record.workRoot, args),
-          cwd: record.workRoot,
-          env: childEnv(id, record.root, record.workRoot),
-          ...INHERIT_STDIO,
-        }).spawn();
-        child = spawned;
-        record = markRunning(record, {
-          pid: spawned.pid,
-          supervisorPid: Deno.pid,
-        });
-        await writeRunRecord(record);
-        console.log(`Mutation child pid ${spawned.pid}`);
-
-        const status = await spawned.status;
-        record = markChildEnded(record);
-        await writeRunRecord(record);
-        const finished = await finishChild(
-          record,
-          () => interrupted,
-          status.code,
-          root,
-          copyBack,
-        );
-        record = finished.record;
-        exitCode = finished.exitCode;
-      }
-    } catch (error) {
-      if (child !== null) await stopProcess(child, 250);
-      exitCode = interrupted ? 130 : 1;
-      record = settleRecord(record, interrupted, exitCode);
-      try {
-        await writeRunRecord(record);
-      } catch {
-        // A failed write should not mask the original error.
-      }
-      console.error(errorMessage(error));
-    }
+    const exitCode = await runSnapshotProcess(
+      run,
+      root,
+      initialRecord,
+      copyBack,
+      state,
+    ).catch((error) => recoverSnapshotFailure(error, state));
     offTerminationSignals(stopChild);
-    await removeWorkSnapshot(record);
+    await removeWorkSnapshot(state.get().record);
     return exitCode;
   });
 };

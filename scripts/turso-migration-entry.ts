@@ -2,6 +2,7 @@ import { createClient } from "@libsql/client";
 import { promptSecret } from "@std/cli/prompt-secret";
 import { load } from "@std/dotenv";
 import { createDatabaseSnapshot } from "#scripts/database-snapshot-lib.ts";
+import { removeTree } from "#scripts/process.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { onTerminationSignals } from "#scripts/termination-signals.ts";
 import {
@@ -45,7 +46,7 @@ export const tursoMigrationDeps = async (
     makeTempDir: () => Deno.makeTempDir({ prefix: tempDirPrefix }),
     prompt,
     promptSecret: (message) => promptSecret(message, { mask: "" }),
-    removeTempDir: (path) => Deno.remove(path, { recursive: true }),
+    removeTempDir: removeTree,
     signal,
     uploadDatabaseFile: uploadTursoDatabaseFile,
     verifyUploadFile: (path, verifySignal) =>

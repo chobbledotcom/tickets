@@ -2,16 +2,14 @@
  * refund plan and ledger functions over the fixture triples, never from a
  * stored move table. The negative controls keep the safety verdicts honest. */
 
-import { createClient } from "@libsql/client";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccounts } from "#accounting/queries.ts";
 import { postTransferGroups } from "#accounting/store.ts";
-import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { execute, setDb } from "#db/client.ts";
-import { rebuildWipedSchema } from "#db/migrations.ts";
+import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { once, requiredMapValue, unique } from "#fp";
+import { mapSequential, once, requiredMapValue, unique } from "#fp";
 import {
+  concatFactTables,
   type ModelDataSource,
   tlaModule,
   tlaRecords,
@@ -37,6 +35,7 @@ import {
   referenceFields,
   reversalFields,
 } from "#scripts/verify-models/refund-reversal-schemas.ts";
+import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
 import { accountKey } from "#shared/ledger/account.ts";
 import { isInverseOf } from "#shared/ledger/reverse.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
@@ -48,7 +47,6 @@ import {
 } from "#shared/refund-ledger/plan.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StoredTaxAssessment } from "#shared/tax/store.ts";
-import { TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";
 
 /* The recorded original one posted refund leg inverts. The plan posts every
  * refund leg against a leg the ledger holds, so the derivation throws when
@@ -108,16 +106,6 @@ const planFacts = (
   };
 };
 
-/* jscpd:ignore-start -- field-by-field immutable array concatenation */
-const mergeFacts = (target: Facts, source: Facts): Facts => ({
-  expected: [...target.expected, ...source.expected],
-  legs: [...target.legs, ...source.legs],
-  originals: [...target.originals, ...source.originals],
-  references: [...target.references, ...source.references],
-  reversals: [...target.reversals, ...source.reversals],
-});
-/* jscpd:ignore-end */
-
 const postFixture = async (fixture: Fixture): Promise<void> => {
   const groups = [
     ...Map.groupBy(fixture.legs, (leg) => leg.eventGroup).values(),
@@ -134,23 +122,6 @@ const postAssessment = async (record: StoredTaxAssessment): Promise<void> => {
     sql`INSERT INTO booking_tax_assessments (booking_group, revision, attendee_id, event_group, state, assessment, occurred_at) VALUES (${record.bookingGroup}, ${revision}, ${record.attendeeId}, ${record.eventGroup}, ${kind}, ${JSON.stringify(assessment)}, ${record.occurredAt})`,
   );
 };
-
-/* The whole derivation runs against one throwaway ledger, so every fact is
- * the production function's live output over the fixture triples. The test
- * encryption key is pinned so the event groups and the ledger reads agree
- * under any runner. */
-const bootLedger = once(async (): Promise<() => Promise<void>> => {
-  setEncryptionKeyForTest(TEST_ENCRYPTION_KEY);
-  const client = createClient({
-    url: `file:${await Deno.makeTempFile({ suffix: ".db" })}`,
-  });
-  setDb(client);
-  await rebuildWipedSchema();
-  return async () => {
-    setDb(null);
-    client.close();
-  };
-});
 
 /** One attendee's ledger legs, read back through the production read, so the
  * facts describe the posted rows and never the fixture's in-memory copy. */
@@ -180,51 +151,50 @@ const postThenPlan = async (
   return planFor(fixture);
 };
 
-const deriveFacts = once(async (): Promise<Facts> => {
-  const teardown = await bootLedger();
-  let facts: Facts = {
-    expected: [],
-    legs: [],
-    originals: [],
-    references: [],
-    reversals: [],
+const fixtureFacts = async (fixture: Fixture): Promise<Facts> => {
+  await postFixture(fixture);
+  const first = await planFor(fixture);
+  const firstLegs = await ledgerLegs(fixture.attendeeId);
+  const firstState = [first, firstLegs, "first"] as const;
+  const states: readonly (readonly [ComputedRefund, Transfer[], RoundName])[] =
+    fixture.replay
+      ? [
+          firstState,
+          [
+            await postThenPlan(fixture, first),
+            await ledgerLegs(fixture.attendeeId),
+            "replay",
+          ],
+        ]
+      : [firstState];
+  /* The partition universe is every reference of every round the fixture
+   * feeds the checker. The original legs are the fixture ledger's legs the
+   * first plan reads: every posted refund leg must pair its inverse
+   * verdict with one of these. */
+  const expected: readonly ExpectedReference[] = fixture.references.flatMap(
+    (reference) =>
+      states.map(([, , round]) => ({ reference: reference.index, round })),
+  );
+  const rounds = states.map(([computed, legs, round]) =>
+    planFacts(fixture, legs, computed, round),
+  );
+  return {
+    ...concatFactTables(["legs", "references", "reversals"], rounds),
+    expected,
+    originals: firstLegs.map((leg) => leg.reference),
   };
-  for (const fixture of await fixtures()) {
-    await postFixture(fixture);
-    const first = await planFor(fixture);
-    const firstLegs = await ledgerLegs(fixture.attendeeId);
-    const states: (readonly [ComputedRefund, Transfer[], RoundName])[] = [
-      [first, firstLegs, "first"],
-    ];
-    if (fixture.replay) {
-      states.push([
-        await postThenPlan(fixture, first),
-        await ledgerLegs(fixture.attendeeId),
-        "replay",
-      ]);
-    }
-    /* The partition universe is every reference of every round the fixture
-     * feeds the checker. The original legs are the fixture ledger's legs the
-     * first plan reads: every posted refund leg must pair its inverse
-     * verdict with one of these. */
-    const expected: readonly ExpectedReference[] = fixture.references.flatMap(
-      (reference) =>
-        states.map(([, , round]) => ({ reference: reference.index, round })),
-    );
-    const rounds = states.map(([computed, legs, round]) =>
-      planFacts(fixture, legs, computed, round),
-    );
-    facts = mergeFacts(facts, {
-      expected,
-      legs: rounds.flatMap((round) => round.legs),
-      originals: firstLegs.map((leg) => leg.reference),
-      references: rounds.flatMap((round) => round.references),
-      reversals: rounds.flatMap((round) => round.reversals),
-    });
-  }
-  await teardown();
-  return facts;
-});
+};
+
+const deriveFacts = once(
+  (): Promise<Facts> =>
+    withSubscriptionDb(async () => {
+      const perFixture = await mapSequential(fixtureFacts)(await fixtures());
+      return concatFactTables(
+        ["expected", "legs", "originals", "references", "reversals"],
+        perFixture,
+      );
+    }),
+);
 
 const moduleFor = (facts: Facts): string =>
   tlaModule("RefundReversalData", [

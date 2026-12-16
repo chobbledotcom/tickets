@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { recordCell } from "#scripts/fp.ts";
 import { withWholePaintGroups } from "#scripts/screenshots/layers.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 import {
@@ -11,12 +12,11 @@ type LinkEvent = "error" | "load";
 
 interface FakeLink {
   addEventListener: (event: LinkEvent, listener: () => void) => void;
-  dataset: Record<string, string>;
-  href: string;
-  rel: string;
+  getAttribute: (name: string) => string | null;
   remove: () => void;
   removed: boolean;
   send: (event: LinkEvent) => void;
+  setAttribute: (name: string, value: string) => void;
 }
 
 interface FakeRoot {
@@ -129,16 +129,18 @@ const evaluationPage = {
 
 const makeLink = (): FakeLink => {
   const listeners = new Map<LinkEvent, () => void>();
+  const attributes = recordCell<Record<string, string>>({});
   const link: FakeLink = {
     addEventListener: (event, listener) => listeners.set(event, listener),
-    dataset: {},
-    href: "",
-    rel: "",
+    getAttribute: (name) => attributes.get()[name] ?? null,
     remove: () => {
       link.removed = true;
     },
     removed: false,
     send: (event) => listeners.get(event)?.(),
+    setAttribute: (name, value) => {
+      attributes.patch({ [name]: value });
+    },
   };
   return link;
 };
@@ -222,9 +224,15 @@ describe("screenshot layer styles", () => {
     );
     expect(shadow.links).toHaveLength(1);
     expect(nested.links).toHaveLength(1);
-    expect(shadow.links[0]).toEqual(
-      expect.objectContaining({ rel: "stylesheet", removed: false }),
+    const link = shadow.links[0];
+    const marker = link?.getAttribute("data-screenshot-style");
+    expect(marker).toMatch(/^[0-9a-f-]{36}$/);
+    expect(link?.getAttribute("rel")).toBe("stylesheet");
+    expect(link?.getAttribute("href")).toBe(
+      `https://tickets.test/custom.css?screenshot-style=${marker}`,
     );
+    expect(nested.links[0]?.getAttribute("data-screenshot-style")).toBe(marker);
+    expect(link?.removed).toBe(false);
 
     await remove();
 

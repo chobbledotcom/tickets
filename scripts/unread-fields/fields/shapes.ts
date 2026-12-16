@@ -3,7 +3,7 @@
  */
 
 import ts from "typescript";
-import { unique } from "#fp";
+import { uniqueBy } from "#fp";
 
 /** A named declaration whose fields the scan can look up. Every lookup
  * starts from the name. */
@@ -15,7 +15,7 @@ export type NamedShape = (
 
 /** A shape the scan walks: a named one, or an unnamed class reached through
  * the module's default export, whose symbol the export list hands over. */
-export type Shape = NamedShape | (ts.ClassDeclaration & { symbol: ts.Symbol });
+export type Shape = NamedShape | ts.ClassDeclaration;
 
 /** How a reader reaches an unnamed class. The module's default export is the
  * one slot that holds it, and an import may call it anything. */
@@ -52,6 +52,7 @@ const declaredIn = (symbol: ts.Symbol, file: string): ts.Declaration[] =>
 export interface ExportedShape {
   namespaces: readonly string[];
   shape: Shape;
+  symbol: ts.Symbol;
 }
 
 /** Every shape a file lets other files reach. The checker answers this, not
@@ -64,42 +65,40 @@ export const exportedShapes = (
   container: ts.Symbol,
   file: string,
   namespaces: readonly string[] = [],
-  seen: Set<ts.Symbol> = new Set(),
+  seen: ReadonlySet<ts.Symbol> = new Set(),
 ): ExportedShape[] => {
   // `namespace Wrapped { export import Self = Wrapped }` exports itself, and
   // the walk would follow that round for ever.
   if (seen.has(container)) return [];
-  seen.add(container);
-  const shapes: Shape[] = [];
-  const nested: ExportedShape[] = [];
-  for (const exported of checker.getExportsOfModule(container)) {
+  const visited = new Set([...seen, container]);
+  const entries = checker.getExportsOfModule(container).flatMap((exported) => {
     const symbol = standsFor(checker, exported);
-    for (const declaration of declaredIn(symbol, file)) {
-      if (isShape(declaration)) shapes.push(declaration);
-      else if (ts.isClassDeclaration(declaration)) {
-        // The export list is where an unnamed class's symbol comes from; the
-        // declaration has no name to look it up by.
-        const unnamed = declaration as ts.ClassDeclaration & {
-          symbol: ts.Symbol;
-        };
-        unnamed.symbol = symbol;
-        shapes.push(unnamed);
-      } else if (ts.isModuleDeclaration(declaration)) {
-        nested.push(
-          ...exportedShapes(
-            checker,
-            symbol,
-            file,
-            [...namespaces, declaration.name.text],
-            seen,
-          ),
-        );
-      }
-    }
-  }
+    return declaredIn(symbol, file).map((declaration) => ({
+      declaration,
+      symbol,
+    }));
+  });
+  const direct = uniqueBy((entry: ExportedShape) => entry.shape)(
+    entries.flatMap(({ declaration, symbol }) =>
+      isShape(declaration) || ts.isClassDeclaration(declaration)
+        ? [{ namespaces, shape: declaration, symbol }]
+        : [],
+    ),
+  );
+  const nested = entries.flatMap(({ declaration, symbol }) =>
+    ts.isModuleDeclaration(declaration)
+      ? exportedShapes(
+          checker,
+          symbol,
+          file,
+          [...namespaces, declaration.name.text],
+          visited,
+        )
+      : [],
+  );
   // `export { Row, Row as PublicRow }` names one declaration twice, and a
   // second walk of it would count every field again.
-  return [...unique(shapes).map((shape) => ({ namespaces, shape })), ...nested];
+  return [...direct, ...nested];
 };
 
 /** What a shape is made of. Its type parameters stay out. A constraint such

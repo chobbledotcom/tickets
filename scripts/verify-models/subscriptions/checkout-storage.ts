@@ -3,7 +3,7 @@
 import { assert } from "@std/assert";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
-import { executeBatch, queryAll } from "#db/client.ts";
+import { executeBatch } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -13,19 +13,11 @@ import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { type CheckoutFacts, expectedVat } from "./checkout-facts.ts";
 import type { CheckoutBoundary, CheckoutCase } from "./checkout-provider.ts";
-import { seedBooking } from "./environment.ts";
-
-type Stored = {
-  id: number;
-  attendee_id: number;
-  listing_id: number;
-  quantity: number;
-  recurring_price: number;
-  recurring_tax: number;
-  recurring_interval: string;
-  subscription_id: string;
-  subscription_status: string;
-};
+import {
+  readStoredBookings,
+  type StoredBooking,
+  seedBooking,
+} from "./environment.ts";
 
 type ExpectedBooking = {
   attendee: number;
@@ -134,21 +126,21 @@ type SeededBooking = ListingBooking & { quantity: number };
 
 /** A stored row keeps its own person, listing and quantity before plan checks. */
 const storedPlanFact = (
-  row: Stored,
+  row: StoredBooking,
   reference: ExpectedBooking,
   scenario: string,
   stage: string,
 ): CheckoutFacts["plans"][number] => {
   assert(
-    row.attendee_id === reference.attendee &&
-      row.listing_id === reference.listing &&
+    row.attendeeId === reference.attendee &&
+      row.listingId === reference.listing &&
       row.quantity === reference.quantity,
     "Stored checkout row changed its identity",
   );
   return {
-    amount: row.recurring_price,
+    amount: row.recurringPrice,
     attempt: 1,
-    attendee: row.attendee_id,
+    attendee: row.attendeeId,
     booking: row.id,
     expectedAmount: reference.plan?.amount ?? 0,
     expectedInterval: reference.plan?.interval ?? "",
@@ -156,15 +148,15 @@ const storedPlanFact = (
     expectedSubscription: reference.plan?.id ?? "",
     expectedTax: reference.plan?.tax ?? 0,
     identity: `${scenario}-${stage}-${row.id}`,
-    interval: row.recurring_interval,
-    listing: row.listing_id,
+    interval: row.recurringInterval,
+    listing: row.listingId,
     owned: reference.owned,
     quantity: row.quantity,
     scenario,
     stage,
-    status: row.subscription_status,
-    subscription: row.subscription_id,
-    tax: row.recurring_tax,
+    status: row.subscriptionStatus,
+    subscription: row.subscriptionId,
+    tax: row.recurringTax,
   };
 };
 
@@ -176,8 +168,8 @@ const readPlanBookings = async (
   scenario: string,
   stage: string,
 ): Promise<CheckoutFacts["plans"]> => {
-  const rows = await queryAll<Stored>(
-    sql`SELECT id, attendee_id, listing_id, quantity, recurring_price, recurring_tax, recurring_interval, subscription_id, subscription_status FROM listing_attendees WHERE attendee_id IN (${attendee}, ${other}) ORDER BY id`,
+  const rows = await readStoredBookings(
+    sql`attendee_id IN (${attendee}, ${other})`,
   );
   if (rows.length !== expected.length)
     throw new Error("Stored checkout row coverage is incomplete");
@@ -199,34 +191,36 @@ export const observePlans = async (
     example,
     observed,
   );
-  const facts: CheckoutFacts["plans"] = [];
-  const universe: string[] = [];
-  for (const stage of ["stored", "edited"] as const) {
-    if (stage === "edited") {
-      await executeBatch([
-        update(tables.listings, {
-          recurringInterval: "week",
-          recurringPrice: 9999,
-        }).where({ id: example.start.listingId }),
-      ]);
-      await settings.update.tax({
-        mode: "add_to_total",
-        rateBasisPoints: 5000,
-      });
-      await boundary.stored?.();
-    }
-    universe.push(
-      ...expected.map((row) => `${example.scenario}-${stage}-${row.booking}`),
-    );
-    facts.push(
-      ...(await readPlanBookings(
-        expected,
-        attendee,
-        other,
-        example.scenario,
-        stage,
-      )),
-    );
-  }
-  return { facts, universe };
+  const stages = ["stored", "edited"] as const;
+  const stored = await readPlanBookings(
+    expected,
+    attendee,
+    other,
+    example.scenario,
+    "stored",
+  );
+  await executeBatch([
+    update(tables.listings, {
+      recurringInterval: "week",
+      recurringPrice: 9999,
+    }).where({ id: example.start.listingId }),
+  ]);
+  await settings.update.tax({
+    mode: "add_to_total",
+    rateBasisPoints: 5000,
+  });
+  await boundary.stored?.();
+  const edited = await readPlanBookings(
+    expected,
+    attendee,
+    other,
+    example.scenario,
+    "edited",
+  );
+  return {
+    facts: [...stored, ...edited],
+    universe: stages.flatMap((stage) =>
+      expected.map((row) => `${example.scenario}-${stage}-${row.booking}`),
+    ),
+  };
 };

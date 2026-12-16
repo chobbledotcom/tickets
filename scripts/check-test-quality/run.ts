@@ -9,10 +9,10 @@ import { unique } from "#fp";
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
 import {
+  gitStdoutOrThrow,
   type MergeBaseListReader,
   mergeBaseOrThrow,
   type RunCommand,
-  runGit,
 } from "#scripts/precommit/git.ts";
 import {
   auditTestContent,
@@ -33,31 +33,18 @@ const TEST_FILE_PATTERN = /\.(?:test|spec)\.tsx?$/;
  * `git ls-files` adds the files the change creates that git does not track
  * yet. */
 const changedTestFiles: MergeBaseListReader = async (run, mergeBase) => {
-  const diff = await runGit(run, [
-    "diff",
-    "--name-only",
-    "--diff-filter=ACMR",
-    mergeBase,
-    "--",
-    "test",
-  ]);
-  if (diff.code !== 0) {
-    throw new Error(
-      `git diff --name-only ${mergeBase} failed: ${diff.stderr.trim()}`,
-    );
-  }
-  const untracked = await runGit(run, [
-    "ls-files",
-    "--others",
-    "--exclude-standard",
-    "--",
-    "test",
-  ]);
-  if (untracked.code !== 0) {
-    throw new Error(`git ls-files --others failed: ${untracked.stderr.trim()}`);
-  }
+  const diff = await gitStdoutOrThrow(
+    run,
+    ["diff", "--name-only", "--diff-filter=ACMR", mergeBase, "--", "test"],
+    `git diff --name-only ${mergeBase}`,
+  );
+  const untracked = await gitStdoutOrThrow(
+    run,
+    ["ls-files", "--others", "--exclude-standard", "--", "test"],
+    "git ls-files --others",
+  );
   return unique(
-    [...diff.stdout.split("\n"), ...untracked.stdout.split("\n")].filter(
+    [...diff.split("\n"), ...untracked.split("\n")].filter(
       (path) => path !== "" && TEST_FILE_PATTERN.test(path),
     ),
   );

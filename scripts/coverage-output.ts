@@ -1,15 +1,9 @@
 import { join } from "node:path";
-import { rethrowUnlessNotFound } from "./not-found.ts";
+import { removeTreeIfPresent } from "./cleanup.ts";
 import { projectRoot } from "./project-root.ts";
 
 export const COVERAGE_OUTPUT_DIR = join(projectRoot, "coverage");
 
-export const removeOldCoverageOutput = async (
+export const removeOldCoverageOutput = (
   coverageDir = COVERAGE_OUTPUT_DIR,
-): Promise<void> => {
-  try {
-    await Deno.remove(coverageDir, { recursive: true });
-  } catch (error) {
-    rethrowUnlessNotFound(error);
-  }
-};
+): Promise<void> => removeTreeIfPresent(coverageDir);

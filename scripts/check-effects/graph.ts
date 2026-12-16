@@ -3,14 +3,15 @@
  * an effect root as evidence. */
 
 import { join, normalize } from "@std/path";
+import { iterateUntil, mapNotNullish, uniqueBy } from "#fp";
 import {
   type Alias,
   resolveSpecifier,
   topLevelImports,
 } from "#scripts/check-imports/rules.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
-import { walkNodes } from "#scripts/walk-nodes.ts";
+import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
 /** One source file and its text, as the graph builder reads it. */
 export interface SourceFile {
@@ -39,45 +40,63 @@ export const resolveSpecifierToFile = (
   return null;
 };
 
-/** Parse one module and walk every node, depth-first, parents first. */
-const walkFileNodes = (
-  file: string,
-  content: string,
-  visit: (node: Record<string, unknown>) => void,
-): void => {
-  walkNodes(parseProgram(file, content), visit);
-};
-
 /** One literal dynamic import and the line it sits on. */
 export interface DynamicImport {
   readonly line: number;
   readonly specifier: string;
 }
 
+const dynamicImportOf = (
+  content: string,
+  node: ProgramNode,
+): DynamicImport | null => {
+  const source = node.source;
+  return node.type === "ImportExpression" &&
+    typeof source === "object" &&
+    source !== null &&
+    "value" in source &&
+    typeof source.value === "string" &&
+    typeof node.start === "number"
+    ? {
+        line: lineAt(content, node.start),
+        specifier: source.value,
+      }
+    : null;
+};
+
 /** Every literal dynamic import in one parsed module. A dynamic import with a
  * computed specifier loads nothing this graph can name. */
 export const dynamicImports = (
   file: string,
   content: string,
-): readonly DynamicImport[] => {
-  const found: DynamicImport[] = [];
-  walkFileNodes(file, content, (node) => {
-    const source = node.source;
-    if (
-      node.type === "ImportExpression" &&
-      typeof source === "object" &&
-      source !== null &&
-      "value" in source &&
-      typeof source.value === "string" &&
-      typeof node.start === "number"
-    ) {
-      found.push({
-        line: lineColumnAt(content, node.start).line,
-        specifier: source.value,
-      });
-    }
-  });
-  return found;
+): readonly DynamicImport[] =>
+  mapNotNullish((node: ProgramNode) => dynamicImportOf(content, node))(
+    nodesOf(parseProgram(file, content)),
+  );
+
+/** One local file loaded at run time, with the 1-based line of its import. */
+export interface LocalImport {
+  line: number;
+  target: string;
+}
+
+/** Every local file a module's runtime static imports, re-exports, and
+ * literal dynamic imports load, with each import's 1-based line. */
+export const runtimeLocalImports = (
+  file: string,
+  content: string,
+  aliases: Alias[],
+): LocalImport[] => {
+  const loads = [
+    ...topLevelImports(file, content).filter((line) => !line.typeOnly),
+    ...dynamicImports(file, content),
+  ];
+  return mapNotNullish(
+    ({ line, specifier }: { line: number; specifier: string }) => {
+      const target = resolveSpecifierToFile(specifier, file, aliases);
+      return target === null ? null : { line, target };
+    },
+  )(loads);
 };
 
 /** The local files one module's runtime imports load. A type-only
@@ -89,33 +108,33 @@ const importsOf = (
   content: string,
   aliases: Alias[],
   walkedFiles: ReadonlySet<string>,
-): readonly string[] => {
-  const staticSpecifiers = topLevelImports(file, content)
-    .filter((line) => !line.typeOnly)
-    .map((line) => line.specifier);
-  const specifiers = [
-    ...staticSpecifiers,
-    ...dynamicImports(file, content).map((entry) => entry.specifier),
-  ];
-  return specifiers
-    .map((specifier) => resolveSpecifierToFile(specifier, file, aliases))
-    .filter(
-      (target): target is string => target !== null && walkedFiles.has(target),
-    );
-};
+): readonly string[] =>
+  runtimeLocalImports(file, content, aliases)
+    .map(({ target }) => target)
+    .filter((target) => walkedFiles.has(target));
 
 /** Build the graph over the walked files. */
 export const moduleGraph = (
   files: readonly SourceFile[],
   aliases: Alias[],
   walkedFiles: ReadonlySet<string>,
-): ModuleGraph => {
-  const graph = new Map<string, readonly string[]>();
-  for (const { content, file } of files) {
-    graph.set(file, importsOf(file, content, aliases, walkedFiles));
-  }
-  return graph;
-};
+): ModuleGraph =>
+  new Map(
+    files.map(({ content, file }) => [
+      file,
+      importsOf(file, content, aliases, walkedFiles),
+    ]),
+  );
+
+interface BfsEntry {
+  readonly current: string;
+  readonly path: readonly string[];
+}
+
+interface BfsState {
+  readonly frontier: readonly BfsEntry[];
+  readonly visited: ReadonlySet<string>;
+}
 
 /** One chain of imports from `file` to a root that carries the effect,
  * or null when the file carries no such root. The chain names the file
@@ -124,25 +143,34 @@ export const chainToEffect = (
   graph: ModuleGraph,
   rootFiles: ReadonlySet<string>,
   file: string,
-): readonly string[] | null => {
-  const parent = new Map<string, string>();
-  const queue = [file];
-  for (const current of queue) {
-    if (rootFiles.has(current)) {
-      const chain = [current];
-      let step = parent.get(current);
-      while (step !== undefined) {
-        chain.push(step);
-        step = parent.get(step);
-      }
-      return chain.reverse();
-    }
-    for (const next of graph.get(current) ?? []) {
-      if (next !== file && !parent.has(next)) {
-        parent.set(next, current);
-        queue.push(next);
-      }
-    }
-  }
-  return null;
-};
+): readonly string[] | null =>
+  iterateUntil<BfsState, readonly string[] | null>(
+    {
+      frontier: [{ current: file, path: [file] }],
+      visited: new Set([file]),
+    },
+    ({ frontier, visited }) => {
+      const hit = frontier.find(({ current }) => rootFiles.has(current));
+      if (hit !== undefined) return { done: true, value: hit.path };
+      const nextFrontier = uniqueBy((entry: BfsEntry) => entry.current)(
+        frontier.flatMap(({ current, path }) =>
+          (graph.get(current) ?? [])
+            .filter((next) => !visited.has(next))
+            .map(
+              (next): BfsEntry => ({ current: next, path: [...path, next] }),
+            ),
+        ),
+      );
+      if (nextFrontier.length === 0) return { done: true, value: null };
+      return {
+        done: false,
+        next: {
+          frontier: nextFrontier,
+          visited: new Set([
+            ...visited,
+            ...nextFrontier.map(({ current }) => current),
+          ]),
+        },
+      };
+    },
+  );

@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
+import { pathExists } from "#scripts/not-found.ts";
 import { withGeneratedOutputRollback } from "#scripts/static-assets/output-rollback.ts";
 import {
   type BuiltStaticBundle,
   buildOrReuseStaticAssets,
   createStaticAssetBuild,
   deferStaticAssetBuild,
-  fileExists,
   type StaticAssetBuild,
   type StaticAssetFiles,
   type StaticBundle,
@@ -244,7 +244,7 @@ describe("static asset output rollback", () => {
         ),
       ).rejects.toThrow("Deliberate build failure");
       expect(await Deno.readTextFile(existing)).toBe("keep");
-      expect(await fileExists(generated)).toBe(false);
+      expect(await pathExists(generated)).toBe(false);
     } finally {
       await Deno.remove(dir, { recursive: true });
     }

@@ -163,27 +163,25 @@ const changeLayerMarks = (page: Page, add: boolean): Promise<void> =>
         const root = element.getRootNode();
         return root instanceof ShadowRoot ? root.host : null;
       };
-      const hasMarkedParent = (element: Element): boolean => {
-        let parent = parentOf(element);
-        while (parent) {
-          if (
-            parent.hasAttribute(wholePaint) ||
-            parent.hasAttribute(textPaint)
-          ) {
-            return true;
-          }
-          parent = parentOf(parent);
-        }
-        return false;
+      const ancestorMatching = (
+        element: Element | null,
+        match: (candidate: Element) => boolean,
+      ): Element | null => {
+        if (!element) return null;
+        return match(element)
+          ? element
+          : ancestorMatching(parentOf(element), match);
       };
-      const containingControl = (element: Element): Element | null => {
-        let current: Element | null = element;
-        while (current) {
-          if (current.matches(controlSelector)) return current;
-          current = parentOf(current);
-        }
-        return null;
-      };
+      const hasMarkedParent = (element: Element): boolean =>
+        ancestorMatching(
+          parentOf(element),
+          (parent) =>
+            parent.hasAttribute(wholePaint) || parent.hasAttribute(textPaint),
+        ) !== null;
+      const containingControl = (element: Element): Element | null =>
+        ancestorMatching(element, (candidate) =>
+          candidate.matches(controlSelector),
+        );
       const generatedStyle = (
         element: Element,
         pseudo: string,

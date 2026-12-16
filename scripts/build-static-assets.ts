@@ -6,6 +6,8 @@ import { fromFileUrl, resolve } from "@std/path";
 import * as esbuild from "esbuild";
 // @ts-types="./sass-surface.d.ts"
 import * as sass from "sass";
+import { iterateUntilAsync } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "./project-root.ts";
 import { withStaticAssetBuildLock } from "./static-assets/build-lock.ts";
 import { writeStaticAssetManifest } from "./static-assets/cache.ts";
@@ -155,30 +157,33 @@ const inputsOf = (
   return fileInputs(Object.keys(result.metafile.inputs));
 };
 
-const createBundleContexts = async (): Promise<
-  Array<{ bundle: StaticBundle; context: esbuild.BuildContext }>
-> => {
-  const created: Array<{
-    bundle: StaticBundle;
-    context: esbuild.BuildContext;
-  }> = [];
-  try {
-    for (const bundle of STATIC_JS_BUNDLES) {
-      created.push({
-        bundle,
-        context: await esbuild.context({
-          ...bundle.options,
-          logLevel: "silent",
-          metafile: true,
-        }),
+interface CreatedBundleContext {
+  bundle: StaticBundle;
+  context: esbuild.BuildContext;
+}
+
+const createBundleContexts = (): Promise<CreatedBundleContext[]> =>
+  iterateUntilAsync<
+    { created: CreatedBundleContext[]; index: number },
+    CreatedBundleContext[]
+  >({ created: [], index: 0 }, async ({ created, index }) => {
+    const bundle = STATIC_JS_BUNDLES[index];
+    if (bundle === undefined) return { done: true, value: created };
+    try {
+      const context = await esbuild.context({
+        ...bundle.options,
+        logLevel: "silent",
+        metafile: true,
       });
+      return {
+        done: false,
+        next: { created: [...created, { bundle, context }], index: index + 1 },
+      };
+    } catch (error) {
+      await disposeStaticBundleContexts(created);
+      throw error;
     }
-    return created;
-  } catch (error) {
-    await disposeStaticBundleContexts(created);
-    throw error;
-  }
-};
+  });
 
 /** Bundle and compile every browser asset from scratch, waiting for its turn
  *  at the shared build lock. `quiet` has no default on purpose: the callers
@@ -195,14 +200,15 @@ export const runStaticAssetBuild = (
 export const buildEveryStaticAsset = async (
   quiet: boolean,
 ): Promise<StaticAssetBuild> => {
-  let contexts: Awaited<ReturnType<typeof createBundleContexts>> = [];
+  const builtContexts = stateCell<CreatedBundleContext[]>([]);
   // Noted before anything is read, so a source saved mid-build is recognised
   // as one we cannot vouch for — see writeStaticAssetManifest.
   const startedAt = Date.now();
   return withGeneratedOutputRollback(
     staticAssetOutputFiles(),
     async () => {
-      contexts = await createBundleContexts();
+      const contexts = await createBundleContexts();
+      builtContexts.write(contexts);
       const cssBuild = buildCss(quiet);
       const bundleBuild = rebuildStaticBundleContexts(contexts);
       await settleAll([cssBuild, bundleBuild]);
@@ -240,7 +246,10 @@ export const buildEveryStaticAsset = async (
           Deno.writeFile(resolve(Deno.cwd(), file), contents),
       });
     },
-    () => [() => disposeStaticBundleContexts(contexts), () => esbuild.stop()],
+    () => [
+      () => disposeStaticBundleContexts(builtContexts.get()),
+      () => esbuild.stop(),
+    ],
   );
 };
 
