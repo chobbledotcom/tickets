@@ -30,9 +30,8 @@ export const HOLD_PREVIEW_KEYS = [
   "standard",
 ] as const;
 
-export type HoldPreviewKey = (typeof HOLD_PREVIEW_KEYS)[number];
+type HoldPreviewKey = (typeof HOLD_PREVIEW_KEYS)[number];
 export type HoldPreviewCopy = Readonly<Record<HoldPreviewKey, string>>;
-export type HoldPreviewText = (key: HoldPreviewKey) => string;
 
 export type HoldPreviewField = {
   readonly daily: boolean;
@@ -112,38 +111,38 @@ const places = (
 const dateProblem = (
   start: string,
   hasDaily: boolean,
-  text: HoldPreviewText,
+  copy: HoldPreviewCopy,
 ): string | null => {
-  if (start === "") return hasDaily ? text("missing-date") : null;
-  return isRealCalendarDay(start) ? null : text("invalid-date");
+  if (start === "") return hasDaily ? copy["missing-date"] : null;
+  return isRealCalendarDay(start) ? null : copy["invalid-date"];
 };
 
 /** Format the live hold summary for one draft service event state. */
 export const formatHoldPreview = (
   draft: HoldPreviewDraft,
-  text: HoldPreviewText,
+  copy: HoldPreviewCopy,
 ): string => {
   const holds = selectedHolds(draft.fields);
   if (holds.some((hold) => hold.quantity === null)) {
-    return text("invalid-quantity");
+    return copy["invalid-quantity"];
   }
   const [daily, standard] = byDay(holds);
   const count = parsePositiveInt(draft.daysValue || "1");
-  const dateIssue = dateProblem(draft.startDate, daily.length > 0, text);
+  const dateIssue = dateProblem(draft.startDate, daily.length > 0, copy);
   const invalidDays =
     count === null || count > MAX_DURATION_DAYS || !draft.daysValid;
   const valid = !dateIssue && !invalidDays;
   const range =
     valid && daily.length > 0
-      ? `${text("days")}: ${count} (${holdPreviewDateSpan(draft.startDate, count)}).`
+      ? `${copy.days}: ${count} (${holdPreviewDateSpan(draft.startDate, count)}).`
       : null;
-  const effect: HoldPreviewKey = holds.length === 0 ? "empty" : "effect";
+  const effect = holds.length === 0 ? copy.empty : copy.effect;
   return compact([
-    places(text("daily"), daily),
+    places(copy.daily, daily),
     dateIssue,
-    invalidDays ? text("invalid-days") : null,
+    invalidDays ? copy["invalid-days"] : null,
     range,
-    places(text("standard"), standard),
-    valid ? text(effect) : null,
+    places(copy.standard, standard),
+    valid ? effect : null,
   ]).join(" ");
 };

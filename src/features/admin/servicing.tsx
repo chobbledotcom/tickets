@@ -5,6 +5,10 @@ import {
   type ServicingCostRecord,
 } from "#db/attendees/service-cost-legs.ts";
 import {
+  type CostEditResult,
+  isServiceCostRefusal,
+} from "#db/attendees/service-cost-rules.ts";
+import {
   createServicingEvent,
   deleteServicingEvent,
   duplicateServicingEvent,
@@ -16,11 +20,7 @@ import {
   type ServicingEvent,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
-import {
-  type CostEditResult,
-  isServiceCostRefusal,
-  StaleServicingEditError,
-} from "#db/attendees/servicing-rules.ts";
+import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { identity, mapById, mapNotNullish, unique } from "#fp";
@@ -217,7 +217,7 @@ const handleCostPost = async (
   return adminRedirect(
     "servicingEdit",
     { id: event.id },
-    formatCostConfirmation(receipt, destination, settingsRead.timezone),
+    formatCostConfirmation(receipt, destination, settingsRead),
     true,
     { formId: servicingCostRowId(receipt.id) },
   );
@@ -317,7 +317,11 @@ const costMutationRedirect = (
   result: CostEditResult,
   successMessage: string,
 ): Promise<Response> | Response => {
-  const feedback = costEditFeedback(result, successMessage);
+  const feedback = costEditFeedback(
+    result,
+    successMessage,
+    settingsRead.currency,
+  );
   if (feedback === null) return notFoundResponse();
   return adminRedirect(
     "servicingEdit",

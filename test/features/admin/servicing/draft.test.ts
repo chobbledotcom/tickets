@@ -6,17 +6,17 @@ import {
   isServiceCostAccountType,
   REVENUE,
   SERVICE_COST_ACCOUNT_TYPES,
+  WORLD,
 } from "#accounting/accounts.ts";
 import {
   assertPositiveCostAmount,
-  assertServiceCostInput,
   ListingNotHeldError,
   matchesStoredCostReplay,
+  planServiceCost,
   planServiceCostAdjustment,
   ServiceCostInputError,
-  serviceCostRevisionParts,
-  servicingStateRevision,
-} from "#db/attendees/servicing-rules.ts";
+} from "#db/attendees/service-cost-rules.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import {
   costAmountAriaLabel,
   costEditFeedback,
@@ -25,9 +25,7 @@ import {
   eventFormQuantities,
   formatCostConfirmation,
   formatCurrentHoldsSummary,
-  hasServicingRevisionConflict,
-  savedCostDraft,
-  savedEventDraft,
+  restoreServicingDraft,
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -49,12 +47,10 @@ describe("servicing draft restoration and account schema", () => {
   });
 
   it("isolates event drafts from cost drafts and ignores unrelated forms", () => {
-    expect(savedEventDraft(null)).toBeNull();
-    expect(savedCostDraft(null)).toBeNull();
-
+    const empty = { conflict: false, cost: null, event: null };
+    expect(restoreServicingDraft(null, null)).toEqual(empty);
     const unrelated = new FormParams({ other: "1" });
-    expect(savedEventDraft(unrelated)).toBeNull();
-    expect(savedCostDraft(unrelated)).toBeNull();
+    expect(restoreServicingDraft(unrelated, "old")).toEqual(empty);
 
     const costForm = new FormParams({
       amount: "50.00",
@@ -62,11 +58,13 @@ describe("servicing draft restoration and account schema", () => {
       servicingFormKind: "cost",
       targetListingId: "business_cost",
     });
-    expect(savedEventDraft(costForm)).toBeNull();
-    expect(savedCostDraft(costForm)).toEqual({
-      amount: "50.00",
-      memo: "Insurance",
-      targetListingId: "business_cost",
+    expect(restoreServicingDraft(costForm, "old")).toEqual({
+      ...empty,
+      cost: {
+        amount: "50.00",
+        memo: "Insurance",
+        targetListingId: "business_cost",
+      },
     });
 
     for (const fields of [
@@ -74,16 +72,13 @@ describe("servicing draft restoration and account schema", () => {
       { amount: "25", servicingFormKind: "correction" },
     ]) {
       const correction = new FormParams(fields);
-      expect(savedCostDraft(correction)).toBeNull();
-      expect(savedEventDraft(correction)).toBeNull();
+      expect(restoreServicingDraft(correction, "old")).toEqual(empty);
     }
 
     const implicitCost = new FormParams({ amount: "12.00", memo: "Raw" });
-    expect(savedEventDraft(implicitCost)).toBeNull();
-    expect(savedCostDraft(implicitCost)).toEqual({
-      amount: "12.00",
-      memo: "Raw",
-      targetListingId: "",
+    expect(restoreServicingDraft(implicitCost, "old")).toEqual({
+      ...empty,
+      cost: { amount: "12.00", memo: "Raw", targetListingId: "" },
     });
 
     const implicitEvent = new FormParams({
@@ -93,19 +88,21 @@ describe("servicing draft restoration and account schema", () => {
       quantity7: "2",
       startDate: "",
     });
-    expect(savedCostDraft(implicitEvent)).toBeNull();
-    expect(savedEventDraft(implicitEvent)).toEqual({
-      dayCount: "3",
-      name: "Boiler",
-      quantities: new Map([[7, "2"]]),
-      startDate: "",
+    expect(restoreServicingDraft(implicitEvent, null)).toEqual({
+      ...empty,
+      event: {
+        dayCount: "3",
+        name: "Boiler",
+        quantities: new Map([[7, "2"]]),
+        startDate: "",
+      },
     });
 
     const partialEvent = new FormParams({
       quantity4: "0",
       servicingFormKind: "event",
     });
-    expect(savedEventDraft(partialEvent)).toEqual({
+    expect(restoreServicingDraft(partialEvent, null).event).toEqual({
       dayCount: null,
       name: null,
       quantities: new Map([[4, "0"]]),
@@ -128,7 +125,7 @@ describe("servicing draft restoration and account schema", () => {
       name: "Maintenance",
       ticketToken: "tok",
     };
-    const draft = savedEventDraft(
+    const draft = restoreServicingDraft(
       new FormParams({
         dayCount: "91",
         name: "Renamed",
@@ -136,7 +133,8 @@ describe("servicing draft restoration and account schema", () => {
         servicingFormKind: "event",
         startDate: "",
       }),
-    );
+      null,
+    ).event;
 
     expect(
       eventFormFieldValues(
@@ -153,9 +151,10 @@ describe("servicing draft restoration and account schema", () => {
       eventFormFieldValues(
         event,
         { quantities: new Map(), startDate: "" },
-        savedEventDraft(
+        restoreServicingDraft(
           new FormParams({ dayCount: "", servicingFormKind: "event" }),
-        ),
+          null,
+        ).event,
       ),
     ).toEqual({
       dayCount: "",
@@ -226,29 +225,43 @@ describe("servicing draft restoration and account schema", () => {
     ).toBe('["Check","",["1::1:1"]]');
   });
 
-  it("plans service cost adjustments, receipts, refusals, and revision conflicts purely", () => {
+  it("keeps increases and reversals on the original cost account", () => {
+    const account = { id: "8", type: BUSINESS_COST };
+    const current = { account, amount: 5000, costId: 7, revision: 2 };
+    expect(planServiceCostAdjustment(current, 5000, 99)).toEqual({
+      kind: "saved",
+    });
     expect(
-      planServiceCostAdjustment({ amount: 5000, revision: 1 }, 5000, 99),
-    ).toEqual({ kind: "saved" });
-    expect(
-      planServiceCostAdjustment({ amount: 0, revision: 2 }, 3000, 2),
+      planServiceCostAdjustment({ ...current, amount: 0 }, 3000, 2),
     ).toEqual({ kind: "reversed" });
-    expect(
-      planServiceCostAdjustment({ amount: 5000, revision: 2 }, 3000, 1),
-    ).toEqual({ amount: 5000, kind: "stale" });
-    expect(
-      planServiceCostAdjustment({ amount: 5000, revision: 2 }, 3000, 2),
-    ).toEqual({ delta: -2000, kind: "post", revision: 2 });
-    expect(serviceCostRevisionParts(7, 2, 3000)).toEqual([
-      "service_cost_revision",
-      7,
-      2,
-      3000,
-    ]);
+    expect(planServiceCostAdjustment(current, 3000, 1)).toEqual({
+      amount: 5000,
+      kind: "stale",
+    });
+    for (const [target, amount, source, destination] of [
+      [3000, 2000, WORLD, account],
+      [5600, 600, account, WORLD],
+      [0, 5000, WORLD, account],
+    ] as const) {
+      expect(planServiceCostAdjustment(current, target, 2)).toEqual({
+        kind: "post",
+        leg: { amount, destination, source },
+        memo: "\x00svc_adj:7",
+        parts: ["service_cost_revision", 7, 2, target],
+      });
+    }
+  });
 
+  it("rejects invalid amounts, internal note markers and orphaned replays", () => {
     expect(() => assertPositiveCostAmount(0)).toThrow(ServiceCostInputError);
     expect(() =>
-      assertServiceCostInput({ amount: 100, memo: "bad\x00note" }),
+      planServiceCost({
+        amount: 100,
+        listingId: null,
+        memo: "bad\x00note",
+        occurredAt: "2099-07-01T00:00:00Z",
+        servicingId: 1,
+      }),
     ).toThrow(ServiceCostInputError);
     expect(
       matchesStoredCostReplay(
@@ -263,7 +276,10 @@ describe("servicing draft restoration and account schema", () => {
         { amount: 100, listingId: null, memo: "ok", servicingId: 1 },
       ),
     ).toBe(false);
+  });
 
+  it("formats replay and correction feedback in the supplied currency and time zone", () => {
+    const site = { currency: "GBP", timezone: "UTC" };
     expect(
       formatCostConfirmation(
         {
@@ -273,9 +289,9 @@ describe("servicing draft restoration and account schema", () => {
           occurredAt: "2099-07-01T00:00:00Z",
         },
         "Studio",
-        "UTC",
+        { currency: "JPY", timezone: "America/New_York" },
       ),
-    ).toBe("Recorded £25 against Studio for Wednesday 1 July 2099.");
+    ).toBe("Recorded ¥2,500 against Studio for Tuesday 30 June 2099.");
     expect(
       formatCostConfirmation(
         {
@@ -285,7 +301,7 @@ describe("servicing draft restoration and account schema", () => {
           occurredAt: "2099-07-01T00:00:00Z",
         },
         "Studio",
-        "UTC",
+        site,
       ),
     ).toBe(
       "Already recorded against Studio for Wednesday 1 July 2099. Current amount: £18.50.",
@@ -299,7 +315,7 @@ describe("servicing draft restoration and account schema", () => {
           occurredAt: "2099-07-01T00:00:00Z",
         },
         "Studio",
-        "UTC",
+        site,
       ),
     ).toBe(
       "Already recorded against Studio for Wednesday 1 July 2099. This cost was reversed.",
@@ -311,29 +327,32 @@ describe("servicing draft restoration and account schema", () => {
     expect(costRefusalMessage(new ServiceCostInputError("bad input"))).toBe(
       "bad input",
     );
-    expect(costEditFeedback({ kind: "not_found" }, "ok")).toBeNull();
-    expect(costEditFeedback({ kind: "reversed" }, "ok")).toEqual({
+    expect(costEditFeedback({ kind: "not_found" }, "ok", "USD")).toBeNull();
+    expect(costEditFeedback({ kind: "reversed" }, "ok", "USD")).toEqual({
       message: "This cost was reversed. Record a new cost instead.",
       succeeded: false,
     });
-    expect(costEditFeedback({ amount: 4000, kind: "stale" }, "ok")).toEqual({
-      message: "The cost is now £40. Review it before you save again.",
+    expect(
+      costEditFeedback({ amount: 4000, kind: "stale" }, "ok", "USD"),
+    ).toEqual({
+      message: "The cost is now $40. Review it before you save again.",
       succeeded: false,
     });
-    expect(costEditFeedback({ kind: "saved" }, "Saved.")).toEqual({
+    expect(costEditFeedback({ kind: "saved" }, "Saved.", "USD")).toEqual({
       message: "Saved.",
       succeeded: true,
     });
+  });
 
+  it("only reports a conflict on an edit of a different revision", () => {
     const staleForm = new FormParams({
       name: "Job",
       servicingFormKind: "event",
       servicingRevision: "old",
     });
-    const draft = savedEventDraft(staleForm);
-    expect(hasServicingRevisionConflict(staleForm, draft, "new")).toBe(true);
-    expect(hasServicingRevisionConflict(staleForm, draft, "old")).toBe(false);
-    expect(hasServicingRevisionConflict(null, null, "old")).toBe(false);
+    expect(restoreServicingDraft(staleForm, "new").conflict).toBe(true);
+    expect(restoreServicingDraft(staleForm, "old").conflict).toBe(false);
+    expect(restoreServicingDraft(staleForm, null).conflict).toBe(false);
   });
 
   it("builds hold-preview datasets and enforces the pure 90-day bound without DOM validity", () => {
@@ -372,7 +391,7 @@ describe("servicing draft restoration and account schema", () => {
           fields: [{ daily: true, name: "Studio", rawQuantity: "2" }],
           startDate: "2028-01-01",
         },
-        (key) => copy[key],
+        copy,
       ),
     ).toBe("Places per day: Studio (2). Bad days.");
   });

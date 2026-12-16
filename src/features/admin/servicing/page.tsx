@@ -19,6 +19,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
@@ -52,17 +53,16 @@ import {
   eventFormFieldValues,
   eventFormQuantities,
   formatCurrentHoldsSummary,
-  hasServicingRevisionConflict,
   heldListingsForCost,
+  restoreServicingDraft,
   SERVICING_COST_FORM_ID,
   SERVICING_FIELDS,
   SERVICING_FORM_ID,
   SERVICING_FORM_KIND_FIELD,
   SERVICING_FORM_KINDS,
   SERVICING_REVISION_FIELD,
+  type ServicingCostDraft,
   type ServicingPrefill,
-  savedCostDraft,
-  savedEventDraft,
 } from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
 import { HoldPreview } from "./hold-preview.tsx";
@@ -153,7 +153,7 @@ const ServicingEditExtras = ({
   heldForCost,
   session,
 }: {
-  costDraft: ReturnType<typeof savedCostDraft>;
+  costDraft: ServicingCostDraft | null;
   costListingNames: Map<number, string>;
   costs: ServicingCostRecord[];
   event: ServicingEvent;
@@ -173,23 +173,13 @@ const ServicingEditExtras = ({
       legend={t("servicing.money_out")}
     >
       <p>{t("servicing.money_out_intro")}</p>
-      <input
-        name={SERVICING_FORM_KIND_FIELD}
-        type="hidden"
-        value={SERVICING_FORM_KINDS.cost}
-      />
-      <input
-        name={SERVICING_FIELDS.costIdempotencyKey}
-        type="hidden"
-        value={crypto.randomUUID()}
-      />
+      {hiddenInputs([
+        [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.cost],
+        [SERVICING_FIELDS.costIdempotencyKey, crypto.randomUUID()],
+      ])}
       {heldForCost.length === 0 && (
         <>
-          <input
-            name={SERVICING_FIELDS.targetListingId}
-            type="hidden"
-            value={BUSINESS_COST}
-          />
+          {hiddenInputs([[SERVICING_FIELDS.targetListingId, BUSINESS_COST]])}
           <p>
             <strong>{t("servicing.field.charge_to")}:</strong>{" "}
             {t("servicing.other_business_cost")}
@@ -274,14 +264,12 @@ export const renderServicingPage = ({
   const action = event
     ? `/admin/servicing/${event.id}`
     : "/admin/servicing/new";
-  const savedForm = getSavedFormData();
-  const eventDraft = savedEventDraft(savedForm);
   const revision = event ? servicingStateRevision(event) : null;
-  const conflict = hasServicingRevisionConflict(
-    savedForm,
-    eventDraft,
-    revision,
-  );
+  const {
+    conflict,
+    cost,
+    event: eventDraft,
+  } = restoreServicingDraft(getSavedFormData(), revision);
   return String(
     <AdminPage
       active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
@@ -307,11 +295,9 @@ export const renderServicingPage = ({
         </p>
       )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
-        <input
-          name={SERVICING_FORM_KIND_FIELD}
-          type="hidden"
-          value={SERVICING_FORM_KINDS.event}
-        />
+        {hiddenInputs([
+          [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.event],
+        ])}
         <AdminFieldset legend={t("servicing.details_heading")}>
           <Raw
             html={renderFields(
@@ -344,7 +330,7 @@ export const renderServicingPage = ({
       </AdminPostForm>
       {event && (
         <ServicingEditExtras
-          costDraft={savedCostDraft(savedForm)}
+          costDraft={cost}
           costListingNames={costListingNames}
           costs={costs}
           event={event}

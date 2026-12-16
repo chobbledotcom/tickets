@@ -1,15 +1,8 @@
 // effects: pure
 /**
- * Pure validation, booking-line mapping, and cost reference rules for service
- * events.
+ * Validation, holds and revision checks for service events.
  */
 
-import {
-  BUSINESS_COST,
-  businessCostAccount,
-  costAccount,
-} from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
 import type {
   AttendeeInput,
   AttendeePii,
@@ -22,14 +15,12 @@ import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import type {
-  RecordServiceCostInput,
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
-import type { AccountRef } from "#shared/ledger/types.ts";
 import { namedError } from "#shared/named-error.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
@@ -75,26 +66,6 @@ export const resolvedServiceDate = (
   input.bookings.some((booking) => Boolean(booking.date))
     ? null
     : (input.date ?? null);
-
-/** The ledger target of a service cost: either a held listing's `cost:L`
- *  account or the service event's own `business_cost:S` account. */
-export type ServiceCostTarget =
-  | { kind: "business"; servicingId: number }
-  | { kind: "listing"; listingId: number };
-
-/** Map a service-cost write input onto its ledger target. */
-export const costTargetForInput = (
-  input: Pick<RecordServiceCostInput, "listingId" | "servicingId">,
-): ServiceCostTarget =>
-  input.listingId === null
-    ? { kind: "business", servicingId: input.servicingId }
-    : { kind: "listing", listingId: input.listingId };
-
-/** Ledger account backing a service-cost target. */
-export const costAccountForTarget = (target: ServiceCostTarget): AccountRef =>
-  target.kind === "business"
-    ? businessCostAccount(target.servicingId)
-    : costAccount(target.listingId);
 
 /** Format a capacity refusal message for a service event save. */
 export const formatServicingCapacityError = attendeeFailureFormatter({
@@ -223,110 +194,8 @@ export const buildDuplicateServicingInput = (
   name: event.name,
 });
 
-/** Deterministic reference parts for a recorded service cost transfer. */
-export const costReferenceParts = (input: RecordServiceCostInput) =>
-  [
-    KIND.serviceCost,
-    input.servicingId,
-    input.reference ?? "",
-    input.listingId ?? BUSINESS_COST,
-    input.occurredAt,
-    input.amount,
-  ] as const;
-
-/** Error message thrown when a requested service event does not exist. */
 export const SERVICING_NOT_FOUND = "servicing event not found";
-
-const INVALID_COST_AMOUNT = "service cost amount must be a positive integer";
-const INVALID_COST_MEMO = "service cost note cannot contain NUL characters";
-const SERVICE_COST_REVISION_KIND = "service_cost_revision";
-
-/** Outcome of recording or replaying a service cost transfer. */
-export type ServiceCostReceipt = {
-  readonly amount: number;
-  readonly id: number;
-  readonly kind: "recorded" | "replayed";
-  readonly occurredAt: string;
-};
-
-/** Outcome of editing or reversing an existing service cost. */
-export type CostEditResult =
-  | { readonly kind: "not_found" }
-  | { readonly kind: "reversed" }
-  | { readonly amount: number; readonly kind: "stale" }
-  | { readonly kind: "saved" };
-
-/** Decision from comparing a requested cost target against the current state. */
-export type PlannedCostAdjustment =
-  | CostEditResult
-  | {
-      readonly delta: number;
-      readonly kind: "post";
-      readonly revision: number;
-    };
-
-/** Error message thrown when an idempotency key is reused with changed data. */
-export const COST_REPLAY_MISMATCH =
-  "A different service cost was already recorded for this request. " +
-  "Reload the page and re-enter the cost.";
-
-/** Error message for a service cost that targets a listing not held by the event. */
-export const LISTING_NOT_HELD = "service cost must target a held listing";
-
-/** Error message thrown when an edit arrives with an outdated event revision. */
 export const STALE_SERVICING_EDIT = "servicing event changed concurrently";
-
-/** Thrown when a service cost input fails domain validation. */
-export class ServiceCostInputError extends namedError(
-  "ServiceCostInputError",
-) {}
-
-/** Validate that a service cost amount is a positive integer in minor units. */
-export const assertPositiveCostAmount = (amount: number): void => {
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new ServiceCostInputError(INVALID_COST_AMOUNT);
-  }
-};
-
-/** Validate a new service cost amount and note before writing to the ledger. */
-export const assertServiceCostInput = (
-  input: Pick<RecordServiceCostInput, "amount" | "memo">,
-): void => {
-  assertPositiveCostAmount(input.amount);
-  if (input.memo.includes("\x00")) {
-    throw new ServiceCostInputError(INVALID_COST_MEMO);
-  }
-};
-
-/** Deterministic reference parts for a service cost adjustment transfer. */
-export const serviceCostRevisionParts = (
-  costId: number,
-  revision: number,
-  targetAmount: number,
-) => [SERVICE_COST_REVISION_KIND, costId, revision, targetAmount] as const;
-
-/** Decide whether a service cost edit or reversal is a no-op, refused, or due to post. */
-export const planServiceCostAdjustment = (
-  current: { readonly amount: number; readonly revision: number },
-  targetAmount: number,
-  revision: number | null,
-): PlannedCostAdjustment => {
-  const delta = targetAmount - current.amount;
-  if (delta === 0) return { kind: "saved" };
-  if (current.amount === 0) return { kind: "reversed" };
-  if (revision !== current.revision) {
-    return { amount: current.amount, kind: "stale" };
-  }
-  return { delta, kind: "post", revision };
-};
-
-/** Thrown when an idempotency key is reused with different cost details. */
-export class CostReplayMismatchError extends namedError(
-  "CostReplayMismatchError",
-) {}
-
-/** Thrown when a service cost targets a listing the event does not hold. */
-export class ListingNotHeldError extends namedError("ListingNotHeldError") {}
 
 /** Thrown when a service event edit conflicts with a newer saved state. */
 export class StaleServicingEditError extends namedError(
@@ -336,13 +205,6 @@ export class StaleServicingEditError extends namedError(
     super(STALE_SERVICING_EDIT);
   }
 }
-
-/** True when a cost write threw an operator-correctable refusal rather than an
- * operational fault. */
-export const isServiceCostRefusal = (error: unknown): error is Error =>
-  error instanceof ListingNotHeldError ||
-  error instanceof CostReplayMismatchError ||
-  error instanceof ServiceCostInputError;
 
 const canonicalBookingKey = (booking: ListingBooking): string =>
   [
@@ -400,27 +262,3 @@ export const servicingRevisionGuardSql = (
          AND ${holdsSql} = ${snapshot.holdsSignature}
     )`;
 };
-
-/** Stored transfer and cost columns checked when replaying a cost reference. */
-export type StoredCostReplay = {
-  readonly amount: number;
-  readonly listingId: number | null;
-  readonly memo: string | null;
-  readonly occurredAt: string | null;
-  readonly servicingId: number | null;
-  readonly transferId: number;
-};
-
-/** True when an existing transfer still belongs to the exact same live service cost. */
-export const matchesStoredCostReplay = (
-  stored: StoredCostReplay,
-  input: Pick<
-    RecordServiceCostInput,
-    "amount" | "listingId" | "memo" | "servicingId"
-  >,
-): stored is StoredCostReplay & { readonly occurredAt: string } =>
-  stored.occurredAt !== null &&
-  stored.servicingId === input.servicingId &&
-  stored.amount === input.amount &&
-  stored.listingId === input.listingId &&
-  stored.memo === input.memo;

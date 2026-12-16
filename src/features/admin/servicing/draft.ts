@@ -3,22 +3,24 @@
 import * as v from "valibot";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { quantityFieldName } from "#booking/tree.ts";
-import type { ServicingEvent } from "#db/attendees/servicing.ts";
+import type { ListingBooking } from "#db/attendee-types.ts";
 import {
   type CostEditResult,
   ListingNotHeldError,
   type ServiceCostReceipt,
-} from "#db/attendees/servicing-rules.ts";
-import { filter, map } from "#fp";
+} from "#db/attendees/service-cost-rules.ts";
+import type { ServicingEvent } from "#db/attendees/servicing.ts";
+import { filter, mapBy, mapById } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatMinorUnits } from "#shared/currency-format.ts";
 import { bookedRangeLabel, datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
+import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import { idOptions } from "#templates/components/select-field.tsx";
 import type { ListingWithCount } from "#types";
 
 export const SERVICING_FORM_ID = "servicing-form";
@@ -52,11 +54,7 @@ const COST_RECEIPT_MESSAGE_KEY = {
   replayed: "servicing.success.cost_replayed",
 } as const satisfies Record<ServiceCostReceipt["kind"], string>;
 
-const formKind = v.picklist([
-  SERVICING_FORM_KINDS.event,
-  SERVICING_FORM_KINDS.cost,
-  SERVICING_FORM_KINDS.correction,
-]);
+const formKind = v.enum(SERVICING_FORM_KINDS);
 
 const QUANTITY_PREFIX = quantityFieldName();
 
@@ -104,60 +102,60 @@ const draftFormKind = (form: FormParams) => {
   return form.has(SERVICING_FIELDS.name) ? SERVICING_FORM_KINDS.event : null;
 };
 
-const draftForKind =
-  <T>(
-    kind: (typeof SERVICING_FORM_KINDS)[keyof typeof SERVICING_FORM_KINDS],
-    parse: (form: FormParams) => T,
-  ) =>
-  (form: FormParams | null): T | null =>
-    form !== null && draftFormKind(form) === kind ? parse(form) : null;
+const emptyDraft = { conflict: false, cost: null, event: null } as const;
 
-/** Restorable event-form draft from a rejected save, or null for other forms. */
-export const savedEventDraft = draftForKind(
-  SERVICING_FORM_KINDS.event,
-  (form): ServicingEventDraft => ({
-    dayCount: optionalField(form, DAY_COUNT_FIELD),
-    name: optionalField(form, SERVICING_FIELDS.name),
-    quantities: new Map(
-      submittedQuantities(form).flatMap(({ listingId, value }) =>
-        listingId === null ? [] : [[listingId, value] as const],
-      ),
-    ),
-    startDate: optionalField(form, START_DATE_BOX),
-  }),
-);
-
-/** Restorable Money out draft from a rejected cost submission, or null otherwise. */
-export const savedCostDraft = draftForKind(
-  SERVICING_FORM_KINDS.cost,
-  (form): ServicingCostDraft => ({
-    amount: form.getString(SERVICING_FIELDS.amount),
-    memo: form.getString(SERVICING_FIELDS.memo),
-    targetListingId: form.getString(SERVICING_FIELDS.targetListingId),
-  }),
-);
-
-/** True when a rejected event draft carried an older revision than the saved row. */
-export const hasServicingRevisionConflict = (
-  savedForm: FormParams | null,
-  eventDraft: ServicingEventDraft | null,
+/** Only a rejected event edit can conflict with the current saved revision. */
+export const restoreServicingDraft = (
+  form: FormParams | null,
   revision: string | null,
-): boolean =>
-  eventDraft !== null &&
-  savedForm?.getString(SERVICING_REVISION_FIELD) !== revision;
+): {
+  conflict: boolean;
+  cost: ServicingCostDraft | null;
+  event: ServicingEventDraft | null;
+} => {
+  if (form === null) return emptyDraft;
+  const kind = draftFormKind(form);
+  if (kind === SERVICING_FORM_KINDS.cost) {
+    return {
+      ...emptyDraft,
+      cost: {
+        amount: form.getString(SERVICING_FIELDS.amount),
+        memo: form.getString(SERVICING_FIELDS.memo),
+        targetListingId: form.getString(SERVICING_FIELDS.targetListingId),
+      },
+    };
+  }
+  if (kind !== SERVICING_FORM_KINDS.event) return emptyDraft;
+  return {
+    conflict:
+      revision !== null &&
+      form.getString(SERVICING_REVISION_FIELD) !== revision,
+    cost: null,
+    event: {
+      dayCount: optionalField(form, DAY_COUNT_FIELD),
+      name: optionalField(form, SERVICING_FIELDS.name),
+      quantities: new Map(
+        submittedQuantities(form).flatMap(({ listingId, value }) =>
+          listingId === null ? [] : [[listingId, value] as const],
+        ),
+      ),
+      startDate: optionalField(form, START_DATE_BOX),
+    },
+  };
+};
 
 /** Format the confirmation banner for a recorded or replayed service cost. */
 export const formatCostConfirmation = (
   receipt: ServiceCostReceipt,
   destination: string,
-  timezone: string,
+  { currency, timezone }: { currency: string; timezone: string },
 ): string => {
   const date = datetimeDayLabel(utcToLocalInput(receipt.occurredAt, timezone));
   if (receipt.amount === 0) {
     return t("servicing.success.cost_already_reversed", { date, destination });
   }
   return t(COST_RECEIPT_MESSAGE_KEY[receipt.kind], {
-    amount: formatCurrency(receipt.amount),
+    amount: formatMinorUnits(currency)(receipt.amount),
     date,
     destination,
   });
@@ -173,20 +171,23 @@ export const costRefusalMessage = (error: Error): string =>
 export const costEditFeedback = (
   result: CostEditResult,
   successMessage: string,
+  currency: string,
 ): { readonly message: string; readonly succeeded: boolean } | null => {
-  if (result.kind === "not_found") return null;
-  if (result.kind === "reversed") {
-    return { message: t("servicing.error.cost_reversed"), succeeded: false };
+  switch (result.kind) {
+    case "not_found":
+      return null;
+    case "reversed":
+      return { message: t("servicing.error.cost_reversed"), succeeded: false };
+    case "stale":
+      return {
+        message: t("servicing.error.cost_changed", {
+          current: formatMinorUnits(currency)(result.amount),
+        }),
+        succeeded: false,
+      };
+    case "saved":
+      return { message: successMessage, succeeded: true };
   }
-  if (result.kind === "stale") {
-    return {
-      message: t("servicing.error.cost_changed", {
-        current: formatCurrency(result.amount),
-      }),
-      succeeded: false,
-    };
-  }
-  return { message: successMessage, succeeded: true };
 };
 
 /** Anchor id for one recorded cost row in `/admin/servicing/:id`. */
@@ -215,6 +216,9 @@ export const eventFormFieldValues = (
   };
 };
 
+export const holdQuantity = (booking: ListingBooking): number =>
+  requireValue(booking.quantity, "Servicing booking has a quantity");
+
 /** Resolve each listing row's displayed quantity. An explicit drafted zero
  * stays separate from an absent field. */
 export const eventFormQuantities = (
@@ -223,22 +227,12 @@ export const eventFormQuantities = (
   prefill: ReadonlyMap<number, number>,
   draft: ServicingEventDraft | null,
 ): Map<number, string> => {
-  const stored = new Map<number, string>([
-    ...listings.map((listing) => [listing.id, "0"] as const),
-    ...[...prefill.entries()].map(
-      ([listingId, quantity]) => [listingId, String(quantity)] as const,
-    ),
-    ...(event?.bookings ?? []).map(
-      (booking) =>
-        [
-          booking.listingId,
-          String(
-            requireValue(booking.quantity, "Servicing booking has a quantity"),
-          ),
-        ] as const,
-    ),
-  ]);
-  return draft === null ? stored : new Map([...stored, ...draft.quantities]);
+  const stored = event && mapBy("listingId", holdQuantity)(event.bookings);
+  return mapById(
+    ({ id }: ListingWithCount) =>
+      draft?.quantities.get(id) ??
+      String(stored?.get(id) ?? prefill.get(id) ?? 0),
+  )(listings);
 };
 
 /** Short human summary of a service event's currently saved holds. */
@@ -251,11 +245,7 @@ export const formatCurrentHoldsSummary = (
     .map((booking) => {
       const name =
         listingNames.get(booking.listingId) ?? t("servicing.deleted_listing");
-      const qty = requireValue(
-        booking.quantity,
-        "Servicing booking has a quantity",
-      );
-      const hold = `${name} (${qty})`;
+      const hold = `${name} (${holdQuantity(booking)})`;
       if (!booking.date) return hold;
       const days = booking.durationDays ?? 1;
       return t("servicing.saved_range", {
@@ -288,48 +278,33 @@ export const heldListingsForCost = (
   event: ServicingEvent,
 ): ListingWithCount[] => {
   const heldIds = new Set(event.bookings.map((booking) => booking.listingId));
-  return filter((listing: ListingWithCount) => heldIds.has(listing.id))(
-    listings,
-  );
+  return filter(({ id }: ListingWithCount) => heldIds.has(id))(listings);
 };
 
 /** Money-out fields for a service event: a required destination picker when one
  * or more listings are held, plus the optional note input. */
 export const costFields = (heldListings: ListingWithCount[]): Field[] => {
-  const heldOptions = map((listing: ListingWithCount) => ({
-    label: listing.active
-      ? listing.name
-      : `${listing.name} ${t("servicing.inactive")}`,
-    value: String(listing.id),
-  }))(heldListings);
-  const destinationFields: Field[] =
-    heldOptions.length === 0
-      ? []
-      : [
-          {
-            label: t("servicing.field.charge_to"),
-            name: SERVICING_FIELDS.targetListingId,
-            options: requireChoiceOptions(t("servicing.field.charge_to"), [
-              {
-                label: t("servicing.field.choose_destination"),
-                value: "",
-              },
-              ...heldOptions,
-              {
-                label: t("servicing.other_business_cost"),
-                value: BUSINESS_COST,
-              },
-            ]),
-            required: true,
-            type: "select",
-          },
-        ];
+  const note: Field = {
+    label: t("servicing.field.note"),
+    name: SERVICING_FIELDS.memo,
+    type: "text",
+  };
+  if (heldListings.length === 0) return [note];
+  const listings = idOptions(heldListings, ({ active, name }) =>
+    active ? name : `${name} ${t("servicing.inactive")}`,
+  );
   return [
-    ...destinationFields,
     {
-      label: t("servicing.field.note"),
-      name: SERVICING_FIELDS.memo,
-      type: "text",
+      label: t("servicing.field.charge_to"),
+      name: SERVICING_FIELDS.targetListingId,
+      options: [
+        { label: t("servicing.field.choose_destination"), value: "" },
+        ...listings,
+        { label: t("servicing.other_business_cost"), value: BUSINESS_COST },
+      ],
+      required: true,
+      type: "select",
     },
+    note,
   ];
 };

@@ -9,17 +9,20 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
 import {
+  assertPositiveCostAmount,
+  type CostEditResult,
+  planServiceCost,
+  type RecordServiceCostInput,
+  type ServiceCostReceipt,
+} from "#db/attendees/service-cost-rules.ts";
+import {
   postServiceCostAdjustment,
   postServiceCostRecord,
-  serviceCostTransfer,
 } from "#db/attendees/service-cost-store.ts";
 import {
-  assertPositiveCostAmount,
-  assertServiceCostInput,
   assertServicingInput,
   bookingFromRow,
   buildDuplicateServicingInput,
-  type CostEditResult,
   desiredLines,
   desiredLinesFromExisting,
   type ExistingHold,
@@ -28,7 +31,6 @@ import {
   normalizedCreateInput,
   resolvedServiceDate,
   SERVICING_NOT_FOUND,
-  type ServiceCostReceipt,
   StaleServicingEditError,
   servicingPii,
   servicingRevisionGuardSql,
@@ -144,7 +146,7 @@ const SERVICING_SNAPSHOT_FIELDS = [
  * A concurrent delete can leave no event. */
 const servicingSnapshotOrNull = async (id: number) => {
   const rows = await getAttendees({
-    fields: [...SERVICING_SNAPSHOT_FIELDS],
+    fields: SERVICING_SNAPSHOT_FIELDS,
     join: "left",
     order: "start_then_listing",
     where: { attendeeIds: [id], kind: "servicing" },
@@ -391,26 +393,10 @@ export const duplicateServicingEvent = async (
   return createServicingEvent(buildDuplicateServicingInput(original));
 };
 
-export type RecordServiceCostInput = {
-  servicingId: number;
-  listingId: number | null;
-  amount: number;
-  occurredAt: string;
-  memo: string;
-  reference?: string | undefined;
-};
-
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
-): Promise<ServiceCostReceipt> => {
-  assertServiceCostInput(input);
-  const transfer = await serviceCostTransfer(input);
-  return postServiceCostRecord(
-    input,
-    transfer,
-    requireValue(transfer.memo, "Service cost transfer missing encrypted memo"),
-  );
-};
+): Promise<ServiceCostReceipt> =>
+  postServiceCostRecord(input, planServiceCost(input));
 
 export const editServiceCost = async (
   costId: number,

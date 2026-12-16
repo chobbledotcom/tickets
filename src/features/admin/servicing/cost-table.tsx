@@ -3,9 +3,9 @@ import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
   businessCostLedgerHref,
   listingLedgerHref,
@@ -64,35 +64,15 @@ const costListingDisplay = (
   };
 };
 
-const CostRowForm = ({
-  action,
-  children,
-  revision,
-}: {
-  action: string;
-  children?: Child;
-  revision: number;
-}) => (
-  <AdminPostForm action={action} layout="inline">
-    <input
-      name={SERVICING_FORM_KIND_FIELD}
-      type="hidden"
-      value={SERVICING_FORM_KINDS.correction}
-    />
-    <input
-      name={SERVICING_FIELDS.costRevision}
-      type="hidden"
-      value={String(revision)}
-    />
-    {children}
-  </AdminPostForm>
-);
-
 const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
   if (cost.amount === 0) {
     return <span class="muted">{t("servicing.cost_reversed_badge")}</span>;
   }
   const costPath = `/admin/servicing/${eventId}/cost/${cost.id}`;
+  const fields = hiddenInputs([
+    [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.correction],
+    [SERVICING_FIELDS.costRevision, String(cost.revision)],
+  ]);
   const id = String(cost.id);
   const target = (
     <span class="visually-hidden">
@@ -102,7 +82,8 @@ const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
   );
   return (
     <>
-      <CostRowForm action={costPath} revision={cost.revision}>
+      <AdminPostForm action={costPath} layout="inline">
+        {fields}
         <PriceInput
           ariaLabel={t("servicing.cost_amount_label", {
             id,
@@ -115,7 +96,7 @@ const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
           {t("servicing.action.save_amount")}
           {target}
         </SubmitButton>
-      </CostRowForm>
+      </AdminPostForm>
       <details>
         <summary>
           {t("servicing.action.reverse_cost")}
@@ -124,12 +105,13 @@ const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
         <p class="warning">
           {t("servicing.reverse_warning", { amount, destination: name })}
         </p>
-        <CostRowForm action={`${costPath}/reverse`} revision={cost.revision}>
+        <AdminPostForm action={`${costPath}/reverse`} layout="inline">
+          {fields}
           <SubmitButton class="danger" icon="rotate-ccw">
             {t("servicing.action.confirm_reversal")}
             {target}
           </SubmitButton>
-        </CostRowForm>
+        </AdminPostForm>
       </details>
     </>
   );

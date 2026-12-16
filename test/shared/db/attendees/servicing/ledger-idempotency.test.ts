@@ -6,8 +6,8 @@ import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
   CostReplayMismatchError,
-  costReferenceParts,
-} from "#db/attendees/servicing-rules.ts";
+  planServiceCost,
+} from "#db/attendees/service-cost-rules.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashSuccess,
@@ -243,7 +243,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(await listingCostOf(second.listing.id)).toBe(0);
   });
 
-  it("includes servicingId in costReferenceParts even when a reference is supplied", () => {
+  it("keeps service events distinct even when they supply the same reference", () => {
     const shared = {
       amount: 1000,
       listingId: null,
@@ -251,8 +251,8 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
       occurredAt: SERVICE_DATE,
       reference: "shared-key",
     };
-    expect(costReferenceParts({ ...shared, servicingId: 1 })).not.toEqual(
-      costReferenceParts({ ...shared, servicingId: 2 }),
+    expect(planServiceCost({ ...shared, servicingId: 1 }).parts).not.toEqual(
+      planServiceCost({ ...shared, servicingId: 2 }).parts,
     );
   });
 

@@ -8,9 +8,10 @@ import {
   HOLD_LISTING_ATTR,
   HOLD_LISTING_TYPE_DAILY,
   HOLD_PREVIEW_ATTR,
+  HOLD_PREVIEW_KEYS,
   HOLD_TYPE_ATTR,
+  type HoldPreviewCopy,
   type HoldPreviewField,
-  type HoldPreviewKey,
   holdPreviewDataAttr,
 } from "#shared/servicing-hold-preview.ts";
 import {
@@ -20,11 +21,20 @@ import {
   requiredChild,
 } from "#src/ui/client/dom.ts";
 
-const readField = (field: HTMLInputElement): HoldPreviewField => ({
-  daily: field.getAttribute(HOLD_TYPE_ATTR) === HOLD_LISTING_TYPE_DAILY,
-  name: requiredAttribute(field, HOLD_LISTING_ATTR),
-  rawQuantity: field.value,
-});
+const quantityReader = (field: HTMLInputElement) => {
+  const daily = field.getAttribute(HOLD_TYPE_ATTR) === HOLD_LISTING_TYPE_DAILY;
+  const name = requiredAttribute(field, HOLD_LISTING_ATTR);
+  return (): HoldPreviewField => ({ daily, name, rawQuantity: field.value });
+};
+
+const previewCopy = (output: HTMLOutputElement): HoldPreviewCopy =>
+  // Every declared key has a required attribute. Object.fromEntries loses the keys.
+  Object.fromEntries(
+    HOLD_PREVIEW_KEYS.map((key) => [
+      key,
+      requiredAttribute(output, holdPreviewDataAttr(key)),
+    ]),
+  ) as HoldPreviewCopy;
 
 const setupPreview = (output: HTMLOutputElement): void => {
   const form = requireValue(output.closest("form"), "Service event form");
@@ -36,21 +46,21 @@ const setupPreview = (output: HTMLOutputElement): void => {
     form,
     `[name="${DAY_COUNT_FIELD}"]`,
   );
-  const fields = [
-    ...form.querySelectorAll<HTMLInputElement>(`[${HOLD_TYPE_ATTR}]`),
-  ];
-  const text = (key: HoldPreviewKey) =>
-    requiredAttribute(output, holdPreviewDataAttr(key));
+  const quantities = Array.from(
+    form.querySelectorAll<HTMLInputElement>(`[${HOLD_TYPE_ATTR}]`),
+    quantityReader,
+  );
+  const copy = previewCopy(output);
 
   const update = () => {
     const next = formatHoldPreview(
       {
         daysValid: days.validity.valid,
         daysValue: days.value,
-        fields: fields.map(readField),
+        fields: quantities.map((read) => read()),
         startDate: start.value,
       },
-      text,
+      copy,
     );
     if (output.textContent === next) return;
     // single-assignment-ignore: Announce the current draft once.

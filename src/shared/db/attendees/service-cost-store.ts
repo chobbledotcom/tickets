@@ -2,34 +2,28 @@
  * Ledger and database persistence for service cost writes and adjustments.
  */
 
-import { WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { postTransfersTx } from "#accounting/store.ts";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import {
-  ADJ_MEMO_PREFIX,
-  loadCostAmounts,
-} from "#db/attendees/service-cost-legs.ts";
-import type { RecordServiceCostInput } from "#db/attendees/servicing.ts";
+import { loadCostAmounts } from "#db/attendees/service-cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
   type CostEditResult,
   CostReplayMismatchError,
-  costAccountForTarget,
-  costReferenceParts,
-  costTargetForInput,
   LISTING_NOT_HELD,
   ListingNotHeldError,
   matchesStoredCostReplay,
   planServiceCostAdjustment,
-  SERVICING_NOT_FOUND,
+  type RecordServiceCostInput,
+  type ServiceCostPlan,
   type ServiceCostReceipt,
   type StoredCostReplay,
-  serviceCostRevisionParts,
-} from "#db/attendees/servicing-rules.ts";
+  serviceCostAccount,
+} from "#db/attendees/service-cost-rules.ts";
+import { SERVICING_NOT_FOUND } from "#db/attendees/servicing-rules.ts";
 import {
   insertedRowId,
   resultRows,
@@ -82,19 +76,17 @@ const assertCostTargetTx = async (
   }
 };
 
-/** Build the encrypted transfer input for a service cost record. */
-export const serviceCostTransfer = async (
-  input: RecordServiceCostInput,
-): Promise<TransferInput> => ({
-  amount: input.amount,
-  destination: WORLD,
-  eventGroup: await eventGroup([...costReferenceParts(input)]),
+const serviceCostTransfer = async (
+  { leg, memo, parts }: ServiceCostPlan,
+  occurredAt: string,
+  reference?: string,
+): Promise<TransferInput & { memo: EnvKeyEncrypted }> => ({
+  ...leg,
+  eventGroup: await eventGroup(parts),
   kind: KIND.serviceCost,
-  memo: await encrypt(input.memo),
-  occurredAt: input.occurredAt,
-  reference:
-    input.reference ?? (await legReference([...costReferenceParts(input)])),
-  source: costAccountForTarget(costTargetForInput(input)),
+  memo: await encrypt(memo),
+  occurredAt,
+  reference: reference ?? (await legReference(parts)),
 });
 
 /** A new reference has no transfer. Any existing transfer must still belong to
@@ -102,7 +94,7 @@ export const serviceCostTransfer = async (
 const costReplayOrNull = async (
   tx: TxScope,
   input: RecordServiceCostInput,
-  reference: string,
+  { reference, source }: TransferInput,
 ): Promise<ServiceCostReceipt | null> => {
   const result = await tx.execute(
     sql`SELECT transfer.id AS transfer_id, transfer.amount,
@@ -131,8 +123,7 @@ const costReplayOrNull = async (
   if (!matchesStoredCostReplay(replay, input)) {
     throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
-  const account = costAccountForTarget(costTargetForInput(input));
-  const amountFor = await loadCostAmounts([account], tx);
+  const amountFor = await loadCostAmounts([source], tx);
   return {
     amount: amountFor(replay.transferId).amount,
     id: replay.transferId,
@@ -142,13 +133,17 @@ const costReplayOrNull = async (
 };
 
 /** Post a service cost transfer and its `service_costs` row atomically. */
-export const postServiceCostRecord = (
+export const postServiceCostRecord = async (
   input: RecordServiceCostInput,
-  transfer: TransferInput,
-  encryptedMemo: string,
-): Promise<ServiceCostReceipt> =>
-  withTransaction<ServiceCostReceipt>(async (tx) => {
-    const prior = await costReplayOrNull(tx, input, transfer.reference);
+  plan: ServiceCostPlan,
+): Promise<ServiceCostReceipt> => {
+  const transfer = await serviceCostTransfer(
+    plan,
+    input.occurredAt,
+    input.reference,
+  );
+  return withTransaction<ServiceCostReceipt>(async (tx) => {
+    const prior = await costReplayOrNull(tx, input, transfer);
     if (prior !== null) return prior;
     await assertCostTargetTx(tx, input);
     await postTransfersTx(tx, [transfer]);
@@ -159,7 +154,7 @@ export const postServiceCostRecord = (
       insertInto(tables.service_costs, {
         created: nowIso(),
         listingId: input.listingId,
-        memo: encryptedMemo,
+        memo: transfer.memo,
         occurredAt: input.occurredAt,
         servicingAttendeeId: input.servicingId,
         transferId: valued<number>(posted.scalar((leg) => leg.id)),
@@ -172,6 +167,7 @@ export const postServiceCostRecord = (
       occurredAt: input.occurredAt,
     };
   });
+};
 
 /** A correction or reversal belongs to the original cost, even after the hold ends. */
 export const postServiceCostAdjustment = (
@@ -187,32 +183,17 @@ export const postServiceCostAdjustment = (
     );
     const [record] = resultRows<{ listing_id: number | null }>(result);
     if (!record) return { kind: "not_found" };
-    const target = costTargetForInput({
+    const account = serviceCostAccount({
       listingId: record.listing_id,
       servicingId,
     });
-    const cost = costAccountForTarget(target);
-    const amountFor = await loadCostAmounts([cost], tx);
+    const amountFor = await loadCostAmounts([account], tx);
     const plan = planServiceCostAdjustment(
-      amountFor(costId),
+      { account, costId, ...amountFor(costId) },
       targetAmount,
       revision,
     );
     if (plan.kind !== "post") return plan;
-    const parts = [
-      ...serviceCostRevisionParts(costId, plan.revision, targetAmount),
-    ];
-    await postTransfersTx(tx, [
-      {
-        amount: Math.abs(plan.delta),
-        destination: plan.delta > 0 ? WORLD : cost,
-        eventGroup: await eventGroup(parts),
-        kind: KIND.serviceCost,
-        memo: await encrypt(`${ADJ_MEMO_PREFIX}${costId}`),
-        occurredAt: nowIso(),
-        reference: await legReference(parts),
-        source: plan.delta > 0 ? cost : WORLD,
-      },
-    ]);
+    await postTransfersTx(tx, [await serviceCostTransfer(plan, nowIso())]);
     return { kind: "saved" };
   });

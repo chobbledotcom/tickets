@@ -2,7 +2,6 @@
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { ServicingEventInput } from "#db/attendees/servicing.ts";
-import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
   LINE_LISTING_PREFIX,
@@ -15,13 +14,13 @@ import {
   toCreateInput,
 } from "#routes/admin/attendee-form-model.ts";
 import {
+  holdQuantity,
   SERVICING_FIELDS,
   submittedQuantities,
 } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { HOLD_LISTING_TYPE_DAILY } from "#shared/servicing-hold-preview.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -117,23 +116,22 @@ export const normalizeServicingForSave = (
 ): ServicingEventInput => {
   // An empty set releases all holds. Reject invalid lines before the
   // attendee parser can omit them from that set.
-  const lineError = mapNotNullish(lineValidationError)(parsed.lines)[0];
-  if (lineError !== undefined) throw new Error(lineError);
-  const hasDailyBooking = parsed.lines.some(
-    (line) =>
-      isBookedLine(line) &&
-      line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
-  );
-  if (hasDailyBooking && !isIsoDate(parsed.startDate)) {
-    throw new Error(t("servicing.error.daily_start_date"));
+  for (const line of parsed.lines) {
+    const error = lineValidationError(line);
+    if (error !== null) throw new Error(error);
   }
-  if (parsed.startDate !== "" && !isIsoDate(parsed.startDate)) {
-    throw new Error(t("servicing.error.invalid_date"));
+  if (parsed.startDate === "" || !isIsoDate(parsed.startDate)) {
+    const hasDailyBooking = parsed.lines.some(
+      (line) =>
+        isBookedLine(line) &&
+        line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
+    );
+    if (hasDailyBooking) throw new Error(t("servicing.error.daily_start_date"));
+    if (parsed.startDate !== "")
+      throw new Error(t("servicing.error.invalid_date"));
   }
   return {
-    bookings: toCreateInput(parsed).bookings.filter(
-      (b) => requireValue(b.quantity, "Servicing booking has a quantity") > 0,
-    ),
+    bookings: toCreateInput(parsed).bookings.filter((b) => holdQuantity(b) > 0),
     date: parsed.startDate || null,
     name: parsed.name.trim(),
   };

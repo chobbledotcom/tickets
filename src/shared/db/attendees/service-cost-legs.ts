@@ -8,9 +8,9 @@ import { KIND } from "#accounting/kinds.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
-  costAccountForTarget,
-  costTargetForInput,
-} from "#db/attendees/servicing-rules.ts";
+  ADJ_MEMO_PREFIX,
+  serviceCostAccount,
+} from "#db/attendees/service-cost-rules.ts";
 import { queryAll, resultRows, type TxScope } from "#db/client.ts";
 import {
   type SqlStatement,
@@ -37,9 +37,6 @@ export type ServicingCostRecord = {
   revision: number;
 };
 
-/** The start of an adjustment leg memo, which names its original cost.
- *  Operator notes cannot hold NUL bytes, so a user note cannot match it. */
-export const ADJ_MEMO_PREFIX = "\x00svc_adj:";
 const EDIT_COST_MEMO = new RegExp(`^${ADJ_MEMO_PREFIX}(\\d+)$`);
 
 type CostLeg = {
@@ -110,10 +107,9 @@ export const getServicingCosts = async (
     sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs WHERE servicing_attendee_id = ${servicingId} ORDER BY occurred_at, transfer_id`,
   );
   if (records.length === 0) return [];
-  const accounts = records.map(({ listing_id }) => {
-    const target = costTargetForInput({ listingId: listing_id, servicingId });
-    return costAccountForTarget(target);
-  });
+  const accounts = records.map(({ listing_id }) =>
+    serviceCostAccount({ listingId: listing_id, servicingId }),
+  );
   const amountFor = await loadCostAmounts(uniqueBy(accountKey)(accounts));
   // The records come in date order. Promise.all keeps that order, so the
   // list does not move while the memos open.
