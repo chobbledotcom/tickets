@@ -350,7 +350,7 @@ export type AttendeeWhere = {
   listingIds?: number[];
   /** Drop no-quantity sentinel lines (`quantity > 0`). */
   realLinesOnly?: boolean;
-  /** Keep lines starting on/after this `YYYY-MM-DD`, or with no start date. */
+  /** Keep all lines for undated events and events that start on or after this day. */
   upcomingFrom?: string;
   /** Daily-listing lines overlapping `[after, before)`, `before` exclusive. */
   dailyRange?: { after: string; before: string };
@@ -371,7 +371,7 @@ const ORDER_SQL: Record<AttendeeOrder, SqlStatement> = {
   id_desc: sql`attendee.id DESC, listingAttendee.listing_id ASC`,
   listing_asc: sql`listingAttendee.listing_id ASC`,
   start_then_listing: sql`listingAttendee.start_at, listingAttendee.listing_id`,
-  upcoming: sql`COALESCE(listingAttendee.start_at, attendee.service_date, attendee.created), attendee.id`,
+  upcoming: sql`COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at`,
 };
 
 /** The listing row of a daily range read. */
@@ -385,6 +385,9 @@ const realLinesCondition = (join: AttendeeJoin): Condition =>
       )
     : greaterThan(BOOKING_ROW.quantity, literal(0));
 
+// The filter must not discard individual lines from a service event.
+const eventDate = sql`COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
+
 const whereConditions = (
   where: AttendeeWhere,
   join: AttendeeJoin,
@@ -397,9 +400,7 @@ const whereConditions = (
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
-    wholeCondition(
-      sql`(COALESCE(DATE(${BOOKING_ROW.startAt}), ${ATTENDEE_ROW.serviceDate}) IS NULL OR COALESCE(DATE(${BOOKING_ROW.startAt}), ${ATTENDEE_ROW.serviceDate}) >= ${day})`,
-    ),
+    wholeCondition(sql`COALESCE(${eventDate} >= ${day}, 1)`),
   ),
   given(where.dailyRange, ({ after, before }) =>
     and(

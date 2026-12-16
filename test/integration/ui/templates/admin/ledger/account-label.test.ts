@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import {
   type RowAccountType,
   RowAccountTypeSchema,
@@ -134,6 +135,29 @@ describe("money account labels", () => {
       `<a href="${adminRecordPath("servicingEdit", 4)}">Boiler Service</a>`,
     );
     assert(!html.includes("/admin/attendees/4"));
+  });
+
+  it("checks business costs by id without a scan of unrelated names per row", () => {
+    const attendees = attendeeLinkRefs([
+      [6, "Van MOT", SERVICING_KIND],
+      [7, "Private customer"],
+      [8, "Other service", SERVICING_KIND],
+    ]);
+    const costs = [6, 7, 11].map((id) =>
+      transfer({
+        destination: account("external", "world"),
+        source: account("business_cost", id),
+      }),
+    );
+    using reads = spy(attendees.kinds, "get");
+    const html = renderLedger(costs, names({ attendees }), "dual");
+    expectIncludesAll(html, [
+      '<a href="/admin/servicing/6">Van MOT</a>',
+      "Service event #7",
+      "Service event #11",
+    ]);
+    expectExcludesAll(html, ["Private customer", "/admin/servicing/7"]);
+    expect(reads.calls.length).toBeLessThanOrEqual(costs.length);
   });
 
   it("throws when an account type has no presentation", () => {

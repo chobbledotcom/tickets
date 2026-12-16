@@ -1,14 +1,17 @@
+import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import { COST_REPLAY_MISMATCH } from "#db/attendees/servicing-rules.ts";
+import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashError,
   expectFlashSuccess,
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import {
   createServicingHold,
   expectRejects,
@@ -18,28 +21,81 @@ import {
 import { SERVICE_DATE, transfersOfKind } from "#test-utils/servicing-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
+const costForHold = async () => {
+  const { id, listing } = await createServicingHold();
+  return {
+    amount: 9000,
+    listingId: listing.id,
+    memo: "Boiler part",
+    occurredAt: SERVICE_DATE,
+    reference: `cost-${id}-${listing.id}`,
+    servicingId: id,
+  };
+};
+
+const withConcurrentCostReads = async <T>(submit: () => Promise<T>) => {
+  // Let both requests finish any read outside the write lock before either posts.
+  const reads = makeCounter(1);
+  const bothRead = Promise.withResolvers<void>();
+  using _overlap = aroundDbRead(
+    (sql) => sql.includes("service_costs"),
+    async (read) => {
+      const result = await read();
+      if (reads.next() === 2) bothRead.resolve();
+      await bothRead.promise;
+      return result;
+    },
+  );
+  return await submit();
+};
+
+const submitTogether = async (
+  retry: { memo: string } | { occurredAt: string },
+) => {
+  const cost = await costForHold();
+  const results = await withConcurrentCostReads(() =>
+    Promise.allSettled([
+      recordServiceCost(cost),
+      recordServiceCost({ ...cost, ...retry }),
+    ]),
+  );
+  const costs = await getServicingCosts(cost.servicingId);
+  expect(costs).toHaveLength(1);
+  const [saved] = costs;
+  assertExists(saved);
+  expect(await listingCostOf(cost.listingId)).toBe(cost.amount);
+  return { cost, results, saved };
+};
+
 describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
   it("posting a cost is idempotent (same deterministic reference adds no second leg)", async () => {
-    const { id, listing } = await createServicingHold();
-    const ref = `cost-${id}-${listing.id}`;
-    await recordServiceCost({
-      amount: 9000,
-      listingId: listing.id,
-      memo: "Boiler part",
-      occurredAt: SERVICE_DATE,
-      reference: ref,
-      servicingId: id,
-    });
-    await recordServiceCost({
-      amount: 9000,
-      listingId: listing.id,
-      memo: "Boiler part",
-      occurredAt: SERVICE_DATE,
-      reference: ref,
-      servicingId: id,
-    });
+    const cost = await costForHold();
+    const id = await recordServiceCost(cost);
+    expect(await recordServiceCost(cost)).toBe(id);
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
-    expect(await listingCostOf(listing.id)).toBe(9000);
+    expect(await listingCostOf(cost.listingId)).toBe(9000);
+  });
+
+  it("rejects the other note when two costs share a key, date and amount", async () => {
+    const retry = { memo: "Boiler labour" };
+    const { cost, results, saved } = await submitTogether(retry);
+    const notes = [cost.memo, retry.memo];
+    expect(notes).toContain(saved.memo);
+    expect(results).toEqual(
+      notes.map((memo) =>
+        memo === saved.memo
+          ? { status: "fulfilled", value: saved.id }
+          : { reason: new Error(COST_REPLAY_MISMATCH), status: "rejected" },
+      ),
+    );
+  });
+
+  it("returns the same cost id for concurrent retries of an undated event at different times", async () => {
+    const occurredAt = "2026-07-01T00:00:01.000Z";
+    const { cost, results, saved } = await submitTogether({ occurredAt });
+    const success = { status: "fulfilled", value: saved.id };
+    expect(results).toEqual([success, success]);
+    expect([cost.occurredAt, occurredAt]).toContain(saved.date);
   });
 
   it("a double-submit of the cost form records once and reports a clean success (idempotency key)", async () => {
@@ -111,20 +167,20 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
   });
 
   it("recordServiceCost throws COST_REPLAY_MISMATCH when a stored reference's payload changed", async () => {
-    const { id, listing } = await createServicingHold();
-    const base = {
-      listingId: listing.id,
-      memo: "Boiler part",
-      occurredAt: SERVICE_DATE,
-      reference: "reused-key",
-      servicingId: id,
-    };
-    await recordServiceCost({ ...base, amount: 9000 });
-    await expectRejects(
-      recordServiceCost({ ...base, amount: 5000 }),
-      COST_REPLAY_MISMATCH,
-    );
+    const cost = await costForHold();
+    await recordServiceCost(cost);
+    const other = await createServicingHold();
+    for (const change of [
+      { amount: 5000 },
+      { listingId: null },
+      { servicingId: other.id },
+    ]) {
+      await expectRejects(
+        recordServiceCost({ ...cost, ...change }),
+        COST_REPLAY_MISMATCH,
+      );
+    }
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
-    expect(await listingCostOf(listing.id)).toBe(9000);
+    expect(await listingCostOf(cost.listingId)).toBe(9000);
   });
 });

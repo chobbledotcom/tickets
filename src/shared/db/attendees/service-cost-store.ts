@@ -21,8 +21,7 @@ import {
   costTargetForInput,
 } from "#db/attendees/servicing-rules.ts";
 import {
-  queryOne,
-  requireOne,
+  insertedRowId,
   resultRows,
   type TxScope,
   withTransaction,
@@ -88,28 +87,26 @@ export const serviceCostTransfer = async (
   source: costAccountForTarget(costTargetForInput(input)),
 });
 
-/**
- * Look up an already-recorded service cost by transfer reference.
- * Throws {@link COST_REPLAY_MISMATCH} when the stored payload differs.
- * `occurredAt` is excluded so retries of dateless costs stay idempotent.
- */
-export const matchingServiceCostReplayId = async (
+/** A new reference has no cost. An undated event gets a new time on each retry. */
+const costReplayIdOrNull = async (
+  tx: TxScope,
   input: RecordServiceCostInput,
   reference: string,
 ): Promise<number | null> => {
-  const stored = await queryOne<{
-    transfer_id: number;
-    amount: number;
-    servicing_attendee_id: number;
-    listing_id: number | null;
-    memo: EnvKeyEncrypted;
-  }>(
+  const result = await tx.execute(
     sql`SELECT transfer.id AS transfer_id, transfer.amount,
             cost.servicing_attendee_id, cost.listing_id, cost.memo
        FROM transfers AS transfer
        JOIN service_costs AS cost ON cost.transfer_id = transfer.id
       WHERE transfer.reference = ${reference}`,
   );
+  const [stored] = resultRows<{
+    transfer_id: number;
+    amount: number;
+    servicing_attendee_id: number;
+    listing_id: number | null;
+    memo: EnvKeyEncrypted;
+  }>(result);
   if (!stored) return null;
   const matches =
     stored.amount === input.amount &&
@@ -121,39 +118,31 @@ export const matchingServiceCostReplayId = async (
 };
 
 /** Post a service cost transfer and its `service_costs` row atomically. */
-export const postServiceCostRecord = async (
+export const postServiceCostRecord = (
   input: RecordServiceCostInput,
   transfer: TransferInput,
   encryptedMemo: string,
-): Promise<number> => {
-  // Verify target ownership inside the transaction and derive transfer_id by
-  // reference lookup so concurrent deletes and retries stay safe.
-  await withTransaction(async (tx) => {
+): Promise<number> =>
+  withTransaction(async (tx) => {
+    const priorId = await costReplayIdOrNull(tx, input, transfer.reference);
+    if (priorId !== null) return priorId;
     await assertCostTargetTx(tx, input);
     await postTransfersTx(tx, [transfer]);
     const posted = from(tables.transfers).where({
       reference: transfer.reference,
     });
-    await tx.execute(
-      insertInto(
-        tables.service_costs,
-        {
-          created: nowIso(),
-          listingId: input.listingId,
-          memo: encryptedMemo,
-          occurredAt: input.occurredAt,
-          servicingAttendeeId: input.servicingId,
-          transferId: valued<number>(posted.scalar((leg) => leg.id)),
-        },
-        { or: "IGNORE", when: posted.exists() },
-      ),
+    const inserted = await tx.execute(
+      insertInto(tables.service_costs, {
+        created: nowIso(),
+        listingId: input.listingId,
+        memo: encryptedMemo,
+        occurredAt: input.occurredAt,
+        servicingAttendeeId: input.servicingId,
+        transferId: valued<number>(posted.scalar((leg) => leg.id)),
+      }).returning("transferId"),
     );
+    return insertedRowId(inserted, "transferId");
   });
-  const row = await requireOne<{ id: number }>(
-    sql`SELECT id FROM transfers WHERE reference = ${transfer.reference}`,
-  );
-  return row.id;
-};
 
 export type CostEditResult =
   | { kind: "not_found" }

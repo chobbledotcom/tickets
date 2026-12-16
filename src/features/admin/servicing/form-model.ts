@@ -29,7 +29,7 @@ export type ServicingListingForForm = Pick<
 > &
   Partial<ListingWithCount>;
 
-const QUANTITY_ALIAS = /^quantity(\d+)$/;
+const QUANTITY_PREFIX = "quantity";
 
 export const buildServicingFieldSchema = (): Field[] => [
   {
@@ -52,23 +52,28 @@ export const buildServicingFieldSchema = (): Field[] => [
   },
 ];
 
-/**
- * The browser quantity guard reads `quantity<id>`, while the shared attendee
- * parser reads indexed booking lines. Convert the first shape into the second
- * so servicing and attendee forms keep one booking parser.
- */
-const withQuantityAliases = (form: FormParams): FormParams => {
-  const aliases = [...form.entries()].flatMap(([field, value]) => {
-    const id = QUANTITY_ALIAS.exec(field)?.[1];
-    return id === undefined ? [] : [{ id, value }];
-  });
-  const aliasEntries: [string, string][] = aliases.flatMap(
-    ({ id, value }, index) => [
-      [`${LINE_LISTING_PREFIX}${index}`, id],
-      [`${QTY_PREFIX}${index}`, value],
-    ],
+/** Only the service form can supply lines. Attendee controls such as
+ * noqty must not override a requested hold. */
+const servicingFields = (form: FormParams): FormParams => {
+  const lines = [...form.entries()].flatMap<[string, string]>(
+    ([field, value], index) => {
+      if (!field.startsWith(QUANTITY_PREFIX)) return [];
+      const id = field.slice(QUANTITY_PREFIX.length);
+      if (parsePositiveInt(id) === null) {
+        throw new Error(t("servicing.error.listing_gone"));
+      }
+      return [
+        [`${LINE_LISTING_PREFIX}${index}`, id],
+        [`${QTY_PREFIX}${index}`, value],
+      ];
+    },
   );
-  return new FormParams([...form.entries(), ...aliasEntries]);
+  return new FormParams([
+    ["name", form.getString("name")],
+    [START_DATE_BOX, form.getString(START_DATE_BOX)],
+    [DAY_COUNT_FIELD, form.getString(DAY_COUNT_FIELD)],
+    ...lines,
+  ]);
 };
 
 export const parseServicingForm = (
@@ -76,7 +81,7 @@ export const parseServicingForm = (
   listingsById: Map<number, ServicingListingForForm>,
 ): ParsedAttendeeForm =>
   parseAttendeeForm(
-    withQuantityAliases(form),
+    servicingFields(form),
     listingsById as Map<number, ListingWithCount>,
   );
 
@@ -96,6 +101,16 @@ export const parseCostTarget = (raw: string): CostTargetChoice | null => {
 export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
 ): ServicingEventInput => {
+  // An empty set releases all holds. Reject invalid lines before the
+  // attendee parser can omit them from that set.
+  for (const { listing, quantity } of parsed.lines) {
+    if (quantity === null) {
+      throw new Error(t("servicing.error.invalid_quantity"));
+    }
+    if (quantity > 0 && listing === null) {
+      throw new Error(t("servicing.error.listing_gone"));
+    }
+  }
   const hasDailyBooking = parsed.lines.some(
     (line) => isBookedLine(line) && line.listing.listingType === "daily",
   );

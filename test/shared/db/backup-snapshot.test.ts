@@ -157,8 +157,9 @@ describeWithEnv("backup snapshot", { db: true }, () => {
         // rest, so rows are told apart by id: Before is the rowid before the
         // intruder's.
         using _pageSize = withEnv({ BACKUP_PAGE_SIZE: "1" });
-        const backups = await createBackup();
+        const { sequences, tables: backups } = await createBackup();
 
+        expect(sequences.listings).toBe(before.id);
         const listings = backups.find((b) => b.table === "listings");
         expect(listings?.rowCount).toBe(1);
         assertStringIncludes(listings?.sql ?? "", `(${before.id},`);
@@ -221,7 +222,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
 
   describe("createBackup", () => {
     it("returns tables in SCHEMA order", async () => {
-      const backups = await createBackup();
+      const { tables: backups } = await createBackup();
       expect(backups.map((b) => b.table)).toEqual(SCHEMA_TABLE_NAMES);
     });
 
@@ -229,7 +230,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
       // The batched first pages start their keyset cursor below every real
       // rowid; a cursor of 1 would silently drop each table's first row.
       const listing = await createTestListing({ name: "First Row" });
-      const backups = await createBackup();
+      const { tables: backups } = await createBackup();
       const listings = backups.find((backup) => backup.table === "listings");
       expect(listings?.rowCount).toBe(1);
       assertStringIncludes(listings?.sql ?? "", `(${listing.id},`);
@@ -238,7 +239,7 @@ describeWithEnv("backup snapshot", { db: true }, () => {
     it("skips tables that do not exist", async () => {
       await getDb().execute(sql`DROP TABLE IF EXISTS holidays`);
       try {
-        const backups = await createBackup();
+        const { tables: backups } = await createBackup();
         const names = backups.map((b) => b.table);
         assert(!names.includes("holidays"));
         expect(names.length).toBe(SCHEMA_TABLE_NAMES.length - 1);

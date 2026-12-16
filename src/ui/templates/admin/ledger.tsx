@@ -72,7 +72,7 @@ export interface LedgerNames {
 type AccountLabel = { text: string; href?: string };
 
 type RowAccountKind = {
-  names: (refs: LedgerNames) => Map<number, string>;
+  name: (id: number, refs: LedgerNames) => string | undefined;
   href: (id: number, refs: LedgerNames) => string;
   fallbackKey: string;
 };
@@ -82,15 +82,8 @@ type RowAccountKind = {
 const listingBackedKind: RowAccountKind = {
   fallbackKey: "admin.ledger.fallback.revenue",
   href: (id) => adminRecordPath("listing", id),
-  names: (refs) => refs.listings,
+  name: (id, refs) => refs.listings.get(id),
 };
-
-const servicingNames = (refs: LedgerNames): Map<number, string> =>
-  new Map(
-    [...refs.attendees.names].filter(([id]) =>
-      isServicing(refs.attendees.kinds.get(id)),
-    ),
-  );
 
 /** Row-backed account resolvers keyed by ledger account type. Exhaustive over
  * {@link RowAccountType}, so a new type must define its label source and link
@@ -104,28 +97,31 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
     // between the attendee page and the service event page.
     href: (id, refs) =>
       attendeeAdminPath({ id, kind: refs.attendees.kinds.get(id) }),
-    names: (refs) => refs.attendees.names,
+    name: (id, refs) => refs.attendees.names.get(id),
   },
   business_cost: {
     fallbackKey: "admin.ledger.fallback.business_cost",
     href: (id) => adminRecordPath("servicingEdit", id),
-    names: servicingNames,
+    name: (id, refs) =>
+      isServicing(refs.attendees.kinds.get(id))
+        ? refs.attendees.names.get(id)
+        : undefined,
   },
   cost: listingBackedKind,
   modifier: {
     fallbackKey: "admin.ledger.fallback.modifier",
     href: (id) => adminRecordPath("modifier", id),
-    names: (refs) => refs.modifiers,
+    name: (id, refs) => refs.modifiers.get(id),
   },
   revenue: listingBackedKind,
 };
 
-/** The bounded id→name lookup for one row-backed account type — the accessor
- * the route layer's existence checks read. */
-export const ledgerNamesForAccountType = (
+/** A deleted record can still have a ledger account. */
+export const ledgerNameOrNull = (
   type: RowAccountType,
+  id: number,
   names: LedgerNames,
-): Map<number, string> => ROW_ACCOUNT_KINDS[type].names(names);
+): string | null => ROW_ACCOUNT_KINDS[type].name(id, names) ?? null;
 
 /** Singleton accounts get a friendly, link-free name from i18n, matched on the
  * account type alone (`writeoff:*` is one logical account regardless of id).
@@ -156,8 +152,8 @@ const resolveAccountLabel = (
   }
   const kind = ROW_ACCOUNT_KINDS[account.type];
   const id = Number(account.id);
-  const name = kind.names(names).get(id);
-  return name === undefined
+  const name = ledgerNameOrNull(account.type, id, names);
+  return name === null
     ? { text: t(kind.fallbackKey, { id }) }
     : { href: kind.href(id, names), text: name };
 };

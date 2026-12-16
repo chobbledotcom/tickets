@@ -12,7 +12,6 @@ import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
 import {
   type CostEditResult,
-  matchingServiceCostReplayId,
   postServiceCostAdjustment,
   postServiceCostRecord,
   serviceCostTransfer,
@@ -369,8 +368,6 @@ export const recordServiceCost = async (
     throw new Error("service cost note cannot contain NUL characters");
   }
   const transfer = await serviceCostTransfer(input);
-  const priorId = await matchingServiceCostReplayId(input, transfer.reference);
-  if (priorId !== null) return priorId;
   return postServiceCostRecord(
     input,
     transfer,

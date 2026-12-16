@@ -1,16 +1,4 @@
-/**
- * Servicing §14 — validation & negative paths.
- *
- * Reuses `validateAttendeeBlock` (§0) for the name-required rule and the
- * atomic-create's existing guards for the booking-shape rules: zero bookings,
- * negative quantities, and duplicate (listing, date) slots are all rejected
- * before any row is written.
- *
- * Implementation contract (test-first):
- *   - `createServicingEvent` runs the same pre-insert validation as
- *     `createAttendeeAtomic` (`NO_LINES_ERROR`, negative-quantity guard,
- *     duplicate-slot guard) plus the shared name-required check.
- */
+/** Service events can have no holds. Each hold needs a positive quantity. */
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
@@ -163,8 +151,6 @@ describeWithEnv(
     });
 
     it("zero-quantity bookings are filtered so only positive-quantity bookings are saved", async () => {
-      // normalizeServicingForSave must strip zero-quantity bookings so they
-      // don't cause a NO_LINES_ERROR or attempt to insert a 0-qty row.
       const listingA = await createTestListing({ maxAttendees: 10, name: "A" });
       const listingB = await createTestListing({ maxAttendees: 10, name: "B" });
       const event = await createEventByPost({

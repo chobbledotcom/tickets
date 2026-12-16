@@ -130,6 +130,29 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     expect(input).not.toHaveProperty("special_instructions");
   });
 
+  it("does not drop a quantity with an invalid listing number", () => {
+    const form = new FormParams({ name: "Repair", quantity0: "1" });
+    expect(() => parseServicingForm(form, listingsById)).toThrow(
+      "A listing no longer exists. Reload the page and choose again.",
+    );
+  });
+
+  it("ignores an obsolete zero but not the requested hold", () => {
+    const form = new FormParams({
+      name: "Inspection",
+      noqty0: "1",
+      quantity1: "2",
+      quantity2: "0",
+      [START_DATE_BOX]: "2099-06-24",
+    });
+    const input = normalizeServicingForSave(
+      parseServicingForm(form, listingsById),
+    );
+    expect(input.bookings).toEqual([
+      expect.objectContaining({ listingId: 1, quantity: 2 }),
+    ]);
+  });
+
   it("a crafted servicing POST smuggling contact/payment fields is normalised away (kind owns state, not the template)", () => {
     // The smuggler the §3/§19 contract guards against: extra email/phone/etc
     // in the POST body must not survive into the create input.

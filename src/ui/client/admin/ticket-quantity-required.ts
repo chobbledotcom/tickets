@@ -25,7 +25,9 @@ const selectedTicketQuantity = (inputs: QuantityInput[]): number => {
 };
 
 export const initTicketQuantityRequired = (): void => {
-  const forms = document.querySelectorAll<HTMLFormElement>("form");
+  const forms = document.querySelectorAll<HTMLFormElement>(
+    "form[data-ticket-order]",
+  );
   for (const form of forms) {
     const qtyInputs = [
       ...form.querySelectorAll<QuantityInput>(

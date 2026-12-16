@@ -11,12 +11,13 @@
  */
 
 import * as v from "valibot";
+import { restoreSequences, SEQUENCE_TABLES } from "#db/backup-sequences.ts";
 import {
   BACKUP_TABLE_NAMES,
   backupDumpDatabaseCalls,
   countSchemaTableRows,
   createBackup,
-  type TableBackup,
+  type DatabaseBackup,
 } from "#db/backup-snapshot.ts";
 import {
   backupKey,
@@ -73,6 +74,9 @@ const BackupManifestSchema = v.object({
   /** @unread-fields persisted-format: Backup manifest.json stores this field. */
   latestUpdate: v.string(),
   schemaHash: v.string(),
+  sequences: v.optional(
+    v.record(v.picklist(SEQUENCE_TABLES), integerAtLeast(0)),
+  ),
   tables: v.record(v.string(), integerAtLeast(0)),
   timestamp: v.string(),
 });
@@ -174,11 +178,12 @@ export const splitStatements = (sql: string): string[] => {
 
 /** Build the manifest object for a backup */
 const buildManifest = (
-  tables: TableBackup[],
+  { sequences, tables }: DatabaseBackup,
   timestamp: string,
 ): BackupManifest => ({
   latestUpdate: LATEST_UPDATE,
   schemaHash: SCHEMA_HASH,
+  sequences,
   tables: Object.fromEntries(
     tables.map(({ table, rowCount }) => [table, rowCount]),
   ),
@@ -189,13 +194,13 @@ const buildManifest = (
 export const createBackupZip = async (): Promise<Uint8Array> => {
   const encoder = new TextEncoder();
   const timestamp = nowIso();
-  const tables = await createBackup();
-  const manifest = buildManifest(tables, timestamp);
+  const backup = await createBackup();
+  const manifest = buildManifest(backup, timestamp);
 
   const files: Record<string, Uint8Array> = {
     "manifest.json": encoder.encode(JSON.stringify(manifest, null, 2)),
   };
-  for (const { table, sql } of tables) {
+  for (const { table, sql } of backup.tables) {
     files[`${table}.sql`] = encoder.encode(sql);
   }
   return zipSync(files, { level: 1 });
@@ -362,6 +367,7 @@ export const inspectBackupZip = (zipData: Uint8Array): BackupInspection =>
 export const restoreFromSql = async (
   dump: string,
   onProgress: RestoreProgressHandler = ignoreRestoreProgress,
+  sequences?: BackupManifest["sequences"],
 ): Promise<void> => {
   const statements = splitStatements(dump);
   const report = (stage: RestoreStage): void =>
@@ -406,6 +412,7 @@ export const restoreFromSql = async (
       ),
       ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
       ...replay,
+      restoreSequences(sequences),
     ];
     for (const batch of restoreBatches(restoreStatements)) {
       await executeBatch(batch);
@@ -439,7 +446,7 @@ export const restoreFromZip = async (
   onProgress: RestoreProgressHandler = ignoreRestoreProgress,
 ): Promise<void> => {
   const backup = openBackup(zipData);
-  inspectOpenBackup(backup);
+  const { manifest } = inspectOpenBackup(backup);
   const { decoder, files } = backup;
   // Iterate in SCHEMA order for FK safety.
   const allSql = compact(
@@ -448,5 +455,5 @@ export const restoreFromZip = async (
 
   // Every generated table file ends its statements with semicolons, so no
   // extra separator is needed between files.
-  await restoreFromSql(allSql.join(""), onProgress);
+  await restoreFromSql(allSql.join(""), onProgress, manifest?.sequences);
 };

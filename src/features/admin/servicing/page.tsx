@@ -1,4 +1,5 @@
 import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { quantityFieldName } from "#booking/tree.ts";
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import type {
   ServicingBookingSummary,
@@ -133,7 +134,7 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
     <input
       min="0"
-      name={`quantity${listing.id}`}
+      name={quantityFieldName(listing.id)}
       type="number"
       value={String(requiredMapValue(quantities, listing.id))}
     />

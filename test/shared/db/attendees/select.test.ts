@@ -246,7 +246,7 @@ describe("attendee filter and order SQL", () => {
     });
     assertStringIncludes(
       from,
-      "(COALESCE(DATE(listingAttendee.start_at), attendee.service_date) IS NULL OR COALESCE(DATE(listingAttendee.start_at), attendee.service_date) >= ?1)",
+      "COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
     );
     expect(args).toEqual(["2026-07-12"]);
   });
@@ -302,7 +302,7 @@ describe("attendee filter and order SQL", () => {
       ],
       [
         "upcoming",
-        "ORDER BY COALESCE(listingAttendee.start_at, attendee.service_date, attendee.created), attendee.id",
+        "ORDER BY COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at",
       ],
     ];
     for (const [order, sql] of cases) {
@@ -350,7 +350,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "created_desc",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND (COALESCE(DATE(listingAttendee.start_at), attendee.service_date) IS NULL OR COALESCE(DATE(listingAttendee.start_at), attendee.service_date) >= ?3) ORDER BY attendee.created DESC",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
     );
   });
 
@@ -372,7 +372,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "upcoming",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id JOIN listings AS listing ON listingAttendee.listing_id = listing.id WHERE attendee.kind IN ('attendee', 'servicing') AND listingAttendee.quantity > 0 AND listing.listing_type = 'daily' AND listingAttendee.start_at < ?1 AND listingAttendee.end_at > ?2 ORDER BY COALESCE(listingAttendee.start_at, attendee.service_date, attendee.created), attendee.id",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id JOIN listings AS listing ON listingAttendee.listing_id = listing.id WHERE attendee.kind IN ('attendee', 'servicing') AND listingAttendee.quantity > 0 AND listing.listing_type = 'daily' AND listingAttendee.start_at < ?1 AND listingAttendee.end_at > ?2 ORDER BY COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at",
     );
   });
 });

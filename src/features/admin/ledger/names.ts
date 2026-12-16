@@ -12,14 +12,14 @@ import { loadAttendeeAndListingRefs } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
   type LedgerNames,
-  ledgerNamesForAccountType,
+  ledgerNameOrNull,
 } from "#templates/admin/ledger.tsx";
 
 export const hasLedgerName = (
   type: RowAccountType,
   id: string,
   names: LedgerNames,
-): boolean => ledgerNamesForAccountType(type, names).has(Number(id));
+): boolean => ledgerNameOrNull(type, Number(id), names) !== null;
 
 const referencedAccountIds = (
   accounts: AccountRef[],

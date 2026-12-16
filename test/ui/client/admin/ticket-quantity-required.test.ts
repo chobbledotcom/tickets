@@ -23,16 +23,25 @@ describe("ticket quantity required", () => {
   };
 
   it("leaves forms without ticket quantities unchanged", () => {
-    const { form, submit } = setupForm('<form id="other"></form>');
+    const { form, submit } = setupForm("<form data-ticket-order></form>");
     const event = submit();
 
     expect(event.defaultPrevented).toBe(false);
     expect(form.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("allows zero quantities outside a public order form", () => {
+    const { form, submit } = setupForm(`
+      <form id="servicing-form"><input name="quantity1" value="0"></form>
+    `);
+
+    expect(submit().defaultPrevented).toBe(false);
+    expect(form.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("allows submission when any ticket quantity is positive", () => {
     const { form, submit, window } = setupForm(`
-      <form>
+      <form data-ticket-order>
         <input name="quantity1" value="invalid">
         <select name="quantity2"><option selected value="2">2</option></select>
       </form>
@@ -48,7 +57,7 @@ describe("ticket quantity required", () => {
 
   it("allows submission when a package quantity is positive", () => {
     const { form, submit } = setupForm(`
-      <form>
+      <form data-ticket-order>
         <select name="quantity1"><option selected value="0">0</option></select>
         <select name="packageQuantity2"><option selected value="1">1</option></select>
       </form>
@@ -62,7 +71,7 @@ describe("ticket quantity required", () => {
 
   it("allows leading-zero quantities accepted by the server", () => {
     const { form, submit } = setupForm(`
-      <form><input name="quantity1" value="01"></form>
+      <form data-ticket-order><input name="quantity1" value="01"></form>
     `);
 
     const event = submit();
@@ -73,7 +82,7 @@ describe("ticket quantity required", () => {
 
   it("blocks malformed ticket quantities", () => {
     const { form, submit, window } = setupForm(`
-      <form>
+      <form data-ticket-order>
         <input name="quantity1" value="1invalid">
         <input name="quantity2" value="9007199254740992">
       </form>
@@ -90,7 +99,7 @@ describe("ticket quantity required", () => {
 
   it("blocks submission and shows one error when no tickets are selected", () => {
     const { form, submit, window } = setupForm(`
-      <form>
+      <form data-ticket-order>
         <p>Tickets</p>
         <input name="quantity1" value="invalid">
         <input name="quantity2" value="-1">
@@ -117,7 +126,9 @@ describe("ticket quantity required", () => {
 
   it("recreates a removed error after another invalid submission", () => {
     const { form, submit, window } = setupForm(`
-      <form><select name="quantity1"><option selected value="0">0</option></select></form>
+      <form data-ticket-order action="/custom-order">
+        <select name="quantity1"><option selected value="0">0</option></select>
+      </form>
     `);
     const quantity = form.querySelector("select")!;
     window.HTMLElement.prototype.scrollIntoView = () => {};
