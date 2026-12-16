@@ -10,7 +10,10 @@ import { type RouteTable, recordRoutes } from "#routes/admin/route-tables.ts";
 import { SITE_FORM, SITE_MULTIPART } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";
+import { normalizeSlug } from "#shared/slug.ts";
 import { type ImagePanelRecord, imagePanelRoutes } from "./item-images.ts";
 
 type SavedContent = {
@@ -42,6 +45,19 @@ export const saveContent = async <T>(
 export const contentPagePaths = (record: RecordSurface) => {
   const path = adminDestination(record.list).pattern;
   return { savePath: (id: number) => `${path}/${id}/edit` };
+};
+
+/** Read one checked content form plus its normalised slug. */
+export const contentSlugInput = <const Fields extends FieldSpecs>(
+  fields: Fields,
+) => {
+  const read = formInput(fields);
+  return (
+    values: Record<Fields[number]["key"], unknown> & { slug: string },
+  ) => ({
+    ...read(values),
+    slug: normalizeSlug(values.slug),
+  });
 };
 
 /** The route entries a Site content record binds: its page routes, its

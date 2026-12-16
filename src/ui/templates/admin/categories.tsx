@@ -30,10 +30,7 @@ import {
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import {
-  getCategoryCreateForm,
-  getCategoryForm,
-} from "#templates/fields/category.ts";
+import { categoryForms } from "#templates/fields/category.ts";
 import type { AdminSession, Category, LinkableItem, NamedRecord } from "#types";
 
 /** One parent option the page offers, already filtered to legal parents. */
@@ -75,7 +72,7 @@ export const CategoryCreateFields = ({
 }): JSX.Element => (
   <fieldset>
     <legend>{t("categories.form.details")}</legend>
-    <Raw html={getCategoryCreateForm().render()} />
+    <Raw html={categoryForms.create().render()} />
     <CategoryParentField parentOptions={parentOptions} selectedParentValue="" />
   </fieldset>
 );
@@ -100,7 +97,7 @@ export const CategoryEditPanel = ({
   selectedGroupIds: readonly number[];
   selectedListingIds: readonly number[];
   selectedParentValue: string;
-  values?: FormRenderValuesFor<ReturnType<typeof getCategoryForm>["fields"]>;
+  values?: FormRenderValuesFor<ReturnType<typeof categoryForms.edit>["fields"]>;
 }): JSX.Element => (
   <>
     {errorFlash(error)}
@@ -111,7 +108,7 @@ export const CategoryEditPanel = ({
       <fieldset>
         <legend>{t("categories.form.details")}</legend>
         <Raw
-          html={getCategoryForm().render(
+          html={categoryForms.edit().render(
             values ?? {
               description: category.description,
               name: category.name,

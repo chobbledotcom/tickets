@@ -8,7 +8,7 @@ import {
   getLogisticsAgentForm,
 } from "#templates/fields/admin.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
-import { getGroupCreateForm } from "#templates/fields/group.ts";
+import { groupForms } from "#templates/fields/group.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import { getModifierForm } from "#templates/fields/modifier.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
@@ -180,13 +180,13 @@ describe("fields behaviour", () => {
       expect(getSlugField().required).toBe(true);
     });
     it("group name is required and its terms render markdown", () => {
-      const fields = getGroupCreateForm().fields;
+      const fields = groupForms.create().fields;
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "termsAndConditions").markdown).toBe(true);
     });
     it("group max attendees refuses a fraction like the group API does", () => {
-      expect(byName(getGroupCreateForm().fields, "maxAttendees").min).toBe(0);
-      expectRejects(byName(getGroupCreateForm().fields, "maxAttendees"), "1.5");
+      expect(byName(groupForms.create().fields, "maxAttendees").min).toBe(0);
+      expectRejects(byName(groupForms.create().fields, "maxAttendees"), "1.5");
     });
     it("ticket name and email fields are required", () => {
       const fields = getTicketFields(storedListingFields("email"), false);

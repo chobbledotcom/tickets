@@ -5,8 +5,8 @@
 
 import { t } from "#i18n";
 import {
-  sitePageEditForm,
-  sitePageForm,
+  getSitePageEditForm,
+  getSitePageForm,
 } from "#routes/admin/site-pages-form.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -153,7 +153,7 @@ const sitePagePages = (nested: NestedPageRow[]) =>
       ),
       render: (roots) => pageTables(roots, nested),
     },
-    renderFields: formFields(() => sitePageForm),
+    renderFields: formFields(getSitePageForm),
   });
 
 export const adminSitePagesListPage = (
@@ -204,7 +204,7 @@ const ItemPicker = ({
  * link, SEO meta, the Hidden box, markdown body) posting to the update route. */
 export const sitePageEditPanel = contentEntityEditPanel<SitePage>(
   LIST,
-  sitePageEditForm,
+  getSitePageEditForm,
 );
 
 /** The Items tab's panel: the page's current contents (reorderable, each

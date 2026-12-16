@@ -16,7 +16,7 @@ describe("contentEntityEditPanel", () => {
   it("renders one entity's edit form posting to its update route", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
-      nameForm((values) => `<input name="name" value="${values.name}">`),
+      () => nameForm((values) => `<input name="name" value="${values.name}">`),
     );
 
     const html = String(panel({ id: 17, name: "Launch &amp; Learn" }));
@@ -30,7 +30,7 @@ describe("contentEntityEditPanel", () => {
   it("pre-fills only the boxes the form draws", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
-      nameForm((values) => `<pre>${JSON.stringify(values)}</pre>`),
+      () => nameForm((values) => `<pre>${JSON.stringify(values)}</pre>`),
     );
 
     expect(String(panel({ id: 17, name: "Stored" }))).toContain(
@@ -41,7 +41,7 @@ describe("contentEntityEditPanel", () => {
   it("a rejected edit shows the message over the submitted values", () => {
     const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
-      nameForm((values) => `<i>${values.name}</i>`),
+      () => nameForm((values) => `<i>${values.name}</i>`),
     );
 
     const html = String(

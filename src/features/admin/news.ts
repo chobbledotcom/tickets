@@ -8,42 +8,34 @@
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
 import { newsRecord } from "#shared/records/news.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { normalizeSlug } from "#shared/slug.ts";
 import {
   adminNewsDeletePage,
   getNewsListPage,
   newsNewPage,
 } from "#templates/admin/news.tsx";
-import { seoContentInput } from "./content-form-fields.ts";
-import { contentPagePaths, contentRecordRoutes } from "./content-save.ts";
-import { newsPostEditForm, newsPostForm } from "./news-form.ts";
+import {
+  contentPagePaths,
+  contentRecordRoutes,
+  contentSlugInput,
+} from "./content-save.ts";
+import { getNewsPostEditForm, getNewsPostForm } from "./news-form.ts";
 import { newsPage } from "./news-page.ts";
-
-type NewsContentValues = Parameters<typeof seoContentInput>[0] & {
-  snippet: string;
-};
-
-const newsContentInput = (values: NewsContentValues) => ({
-  ...seoContentInput(values),
-  snippet: values.snippet,
-});
 
 const pages = recordPages(newsRecord, {
   ...contentPagePaths(newsRecord),
-  editForm: newsPostEditForm,
-  form: newsPostForm,
+  editForm: getNewsPostEditForm(),
+  form: getNewsPostForm(),
   renderDelete: adminNewsDeletePage,
   renderEditError: newsPage.renderEditError,
   renderList: (rows, session, success) =>
     getNewsListPage(settingsRead.newsIntroText)(rows, session, success),
   renderNew: newsNewPage,
-  toEditInput: (values: NewsContentValues & { slug: string }) => ({
-    ...newsContentInput(values),
-    slug: normalizeSlug(values.slug),
-  }),
-  toInput: newsContentInput,
+  toEditInput: contentSlugInput(NEWS_FIELDS),
+  toInput: formInput(NEWS_FIELDS),
 });
 
 export const adminHandlers = defineAdminRoutes(

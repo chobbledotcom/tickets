@@ -83,7 +83,7 @@ const toUpdateInput: WriteMapper<
   Image
 > = (body, existing) =>
   okResult({
-    altText: body.alt_text ?? existing.altText,
+    altText: (body.alt_text ?? existing.altText).trim(),
     filename: existing.filename,
     filenameThumb: existing.filenameThumb,
     items:
@@ -92,7 +92,7 @@ const toUpdateInput: WriteMapper<
         : body.items.map(({ item_id: itemId, item_type: itemType }) =>
             itemLinkTargets.of(itemType)(itemId),
           ),
-    name: body.name ?? existing.name,
+    name: (body.name ?? existing.name).trim(),
   });
 
 export const imageApiRoutes = recordApi(imageRecord, {
