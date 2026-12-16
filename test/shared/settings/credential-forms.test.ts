@@ -157,7 +157,7 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
       {
         autocomplete: "off",
         configuredStateField: "smsGatewayPassphraseConfigured",
-        helpHtml: en["sms.settings.passphrase_help"],
+        hintHtml: en["sms.settings.passphrase_help"],
         label: en["sms.settings.passphrase"],
         maxlength: MAX_INPUT_LENGTH,
         minlength: SMS_PASSPHRASE_MIN_LENGTH,

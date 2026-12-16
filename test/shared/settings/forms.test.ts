@@ -14,6 +14,7 @@ import {
   settingsFormFields,
 } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([
@@ -323,7 +324,6 @@ describe("settings form schema", () => {
       {
         allowUnknown: true,
         label: en["settings.calendar_feeds_group_by"],
-        labelFor: true,
         name: "calendarFeedsGroupBy",
         options: [
           {
@@ -401,6 +401,7 @@ describe("settings form schema", () => {
       type: "email",
     });
     expect(SETTINGS_FORMS.terms.field()).toEqual({
+      hintHtml: formattingHint(),
       label: en["settings.terms"],
       markdown: true,
       name: "termsAndConditions",
@@ -408,6 +409,7 @@ describe("settings form schema", () => {
       type: "textarea",
     });
     expect(SETTINGS_FORMS.siteFooter.field()).toEqual({
+      hintHtml: formattingHint(),
       label: en["settings.site_footer"],
       markdown: true,
       name: "siteFooter",

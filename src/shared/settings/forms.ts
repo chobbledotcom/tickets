@@ -26,6 +26,7 @@ import type {
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { choiceValues, type SettingChoice } from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { formattingHint } from "#templates/components/formatting-hint.ts";
 
 /** The "Available tags: …" note under a column-order field, listing every
  *  Liquid tag the table understands. */
@@ -219,7 +220,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
         {
           allowUnknown: true,
           label: t("settings.calendar_feeds_group_by"),
-          labelFor: true,
           name: "calendarFeedsGroupBy",
           options: settingChoices(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY)({
             attendees: "settings.calendar_feeds_group_by_attendees",
@@ -235,11 +235,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
   definition({
     copy: {
       descriptionKey: "settings.terms_hint",
-      labelHint: "formatting",
       submitLabelKey: "settings.save_terms",
       titleKey: "settings.terms",
     },
     field: () => ({
+      hintHtml: formattingHint(),
       label: t("settings.terms"),
       markdown: true,
       name: "termsAndConditions",
@@ -254,11 +254,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
   singleFieldForm("siteFooter", {
     copy: {
       descriptionKey: "settings.site_footer_hint",
-      labelHint: "formatting",
       submitLabelKey: "settings.save_site_footer",
       titleKey: "settings.site_footer",
     },
     field: () => ({
+      hintHtml: formattingHint(),
       label: t("settings.site_footer"),
       markdown: true,
       name: "siteFooter",

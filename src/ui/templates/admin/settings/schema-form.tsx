@@ -2,20 +2,17 @@
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { ChoiceField, Field } from "#shared/forms/field.ts";
+import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import type {
   FieldsSettingsFormConfig,
   FormCopyBase,
   HostOverride,
   SettingsField,
-  SettingsFieldExtras,
   SettingsFormConfig,
   SingleFormCopy,
   SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
-import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
-import { SelectField } from "#templates/components/select-field.tsx";
 import { settingsSectionWith } from "#templates/components/settings-section.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 
@@ -128,75 +125,11 @@ const singleForm = (
   definition: SingleSettingsFormConfig,
   state: object,
 ): JSX.Element => {
-  const rawField = definition.field();
-  const field =
-    definition.copy.labelHint === "formatting"
-      ? {
-          ...rawField,
-          labelSuffixHtml: String(
-            <p>
-              <SmallFormattingHint />
-            </p>,
-          ),
-        }
-      : rawField;
+  const field = definition.field();
   return formSection(definition, [
-    rendered(field, fieldStateValue(rawField, state, definition.stateField)),
+    rendered(field, fieldStateValue(field, state, definition.stateField)),
     footer(definition.copy),
   ]);
-};
-
-const selectField = (
-  field: ChoiceField<"select"> & SettingsFieldExtras,
-  state: object,
-): Child => {
-  const select = (
-    <SelectField
-      id={field.labelFor ? field.name : undefined}
-      name={field.name}
-      options={field.options}
-      value={stringState(state, field.name)}
-    />
-  );
-  return field.labelFor ? (
-    [<label for={field.name}>{field.label}</label>, select]
-  ) : (
-    <label>
-      {field.label}
-      {select}
-    </label>
-  );
-};
-
-const passphraseField = (
-  field: SettingsField,
-  helpHtml: string,
-  value: string | undefined,
-): JSX.Element => {
-  const limits = { maxlength: field.maxlength, name: field.name };
-  return (
-    <label>
-      {field.label}
-      <input
-        autocomplete={field.autocomplete}
-        minlength={field.minlength}
-        {...limits}
-        placeholder={field.placeholder}
-        type="password"
-        value={value}
-      />
-      <Raw html={helpHtml} />
-    </label>
-  );
-};
-
-const renderSettingsField = (field: SettingsField, state: object): Child => {
-  if (field.type === "select") return selectField(field, state);
-  const value = fieldStateValue(field, state);
-  if (field.helpHtml !== undefined) {
-    return passphraseField(field, field.helpHtml, value);
-  }
-  return rendered(field, value);
 };
 
 /** The sentence on the host's credentials: the site falls back to them until
@@ -220,7 +153,7 @@ const fieldList = (
 ): Child => {
   const controls = definition
     .fields()
-    .map((field) => renderSettingsField(field, state));
+    .map((field) => rendered(field, fieldStateValue(field, state)));
   return definition.fieldsClass === undefined ? (
     controls
   ) : (
