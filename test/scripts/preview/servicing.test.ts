@@ -96,15 +96,15 @@ describe("preview servicing plan", () => {
       name: unlinked.name,
       startDate: unlinked.startDate,
     });
-    expect(servicingCostFields(linked.costs[0], listingIds)).toEqual({
+    expect(servicingCostFields(4, linked.costs[0], listingIds)).toEqual({
       amount: linked.costs[0].amount,
-      costIdempotencyKey: linked.costs[0].key,
+      costIdempotencyKey: `${linked.costs[0].key}:4`,
       memo: linked.costs[0].memo,
       targetListingId: "2",
     });
-    expect(servicingCostFields(unlinked.costs[0], listingIds)).toEqual({
+    expect(servicingCostFields(9, unlinked.costs[0], listingIds)).toEqual({
       amount: unlinked.costs[0].amount,
-      costIdempotencyKey: unlinked.costs[0].key,
+      costIdempotencyKey: `${unlinked.costs[0].key}:9`,
       memo: unlinked.costs[0].memo,
       targetListingId: BUSINESS_COST,
     });
@@ -165,6 +165,9 @@ describe("ensureServicing", () => {
       runEnsure({ refuseServicingCost: true }).run(),
     ).rejects.toThrow(
       `Recording service cost ${PREVIEW_SERVICING_EVENTS[0].costs[0].memo} answered 400.`,
+    );
+    await expect(runEnsure({ dropServicingCost: true }).run()).rejects.toThrow(
+      `Recording service cost ${PREVIEW_SERVICING_EVENTS[0].costs[0].memo} was refused.`,
     );
   });
 

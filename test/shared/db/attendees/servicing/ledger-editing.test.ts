@@ -193,4 +193,25 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     ]);
     expect(await transfersOfKind(KIND.serviceCost)).toHaveLength(2);
   });
+
+  it("reverse route 404s for a missing cost and refuses a stale revision", async () => {
+    const { id, listing } = await createServicingHold();
+    const costId = await recordBoilerCost(id, listing.id);
+    const missing = await adminFormPost(
+      `/admin/servicing/${id}/cost/999999/reverse`,
+      { costRevision: "1" },
+    );
+    expect(missing.response.status).toBe(404);
+    missing.response.body?.cancel();
+
+    await editServiceCost(costId, { amount: 6000, revision: costId }, id);
+    const stale = await adminFormPost(
+      `/admin/servicing/${id}/cost/${costId}/reverse`,
+      { costRevision: String(costId) },
+    );
+    expect(stale.response.status).toBe(302);
+    expect(stale.response.headers.get("location")).toContain(`#cost-${costId}`);
+    stale.response.body?.cancel();
+    expect(await listingCostOf(listing.id)).toBe(6000);
+  });
 });

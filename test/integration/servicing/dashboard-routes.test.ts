@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -57,7 +58,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
   });
 
   it("the servicing update route updates name and booking quantity", async () => {
-    const { id, listing } = await createServicingHold({
+    const { event, id, listing } = await createServicingHold({
       name: "Before Route Update",
       quantity: 3,
     });
@@ -68,6 +69,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
       name: "After Route Update",
       [`quantity${listing.id}`]: "1",
+      servicingRevision: servicingStateRevision(event),
     });
 
     assertStringIncludes(

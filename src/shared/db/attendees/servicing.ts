@@ -23,10 +23,16 @@ import {
   desiredLines,
   desiredLinesFromExisting,
   formatServicingCapacityError,
+  holdsSignatureFromRows,
   normalizedCreateInput,
   resolvedServiceDate,
+  ServiceCostInputError,
+  StaleServicingEditError,
   servicingPii,
+  servicingRevisionGuardSql,
+  servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
+import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
@@ -38,7 +44,7 @@ import {
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
 import { tables } from "#db/select/tables.ts";
-import type { SqlStatement } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -139,7 +145,9 @@ const rowsToServicingEvent = async (
         end_at: row.end_date ? `${row.end_date}T00:00:00.000Z` : null,
         listing_id: row.listing_id,
         quantity: row.quantity,
-        start_at: row.date ? `${row.date}T00:00:00Z` : null,
+        // Standard rows carry no booking range. row.date falls back to
+        // attendees.service_date and must not impose a date on standard holds.
+        start_at: row.end_date && row.date ? `${row.date}T00:00:00Z` : null,
       }),
     ),
     date: firstRowDate(rows),
@@ -256,14 +264,39 @@ const servicingEditOptions = (
   id: number,
   source: Pick<ServicingEventInput, "bookings" | "date">,
   allowOverbook: boolean,
+  before: SqlStatement[] = [],
 ) => ({
   allowEmptyLines: true,
   allowOverbook,
   work: {
     after: [serviceDateUpdate(id, resolvedServiceDate(source))],
-    before: [],
+    before,
   },
 });
+
+const readServicingGuardRow = async (id: number) =>
+  requireValue(
+    await queryOne<{ pii_blob: string; service_date: string | null }>(
+      sql`SELECT pii_blob, service_date FROM attendees WHERE id = ${id}`,
+    ),
+    "servicing event not found",
+  );
+
+const applyGuardedServicingEdit = async (
+  id: number,
+  expectedRevision: string,
+  run: () => Promise<UpdateAttendeeAtomicResult>,
+): Promise<UpdateAttendeeAtomicResult> => {
+  try {
+    return await run();
+  } catch (error) {
+    const latest = await getServicingEvent(id);
+    if (latest && servicingStateRevision(latest) !== expectedRevision) {
+      throw new StaleServicingEditError(latest);
+    }
+    throw error;
+  }
+};
 
 const restoreServicingState = async (
   id: number,
@@ -291,23 +324,50 @@ const snapshotAnswerSet = (
 export const updateServicingEvent = async (
   id: number,
   input: ServicingEventInput,
+  expectedRevision?: string,
 ): Promise<ServicingEvent> => {
   const name = assertServicingInput(input);
   const current = await requireServicingEvent(id);
-  const [existingBefore, answersBeforeBatch] = await Promise.all([
+  if (
+    expectedRevision !== undefined &&
+    expectedRevision !== servicingStateRevision(current)
+  ) {
+    throw new StaleServicingEditError(current);
+  }
+  const [existingBefore, answersBeforeBatch, rawRow] = await Promise.all([
     loadExistingLines(id),
     getAttendeeAnswersBatch([id], {
       privateKey: await requestKey(),
       texts: true,
     }),
+    expectedRevision === undefined
+      ? Promise.resolve(null)
+      : readServicingGuardRow(id),
   ]);
   const answersBefore = snapshotAnswerSet(id, answersBeforeBatch);
-  const editResult = await attendeesApi.applyAttendeeAtomicEdit(
-    id,
-    servicingPii(name, current.ticketToken),
-    desiredLines(input, existingBefore),
-    servicingEditOptions(id, input, input.allowOverbook ?? false),
-  );
+  const guard =
+    rawRow === null
+      ? []
+      : [
+          servicingRevisionGuardSql(id, {
+            holdsSignature: holdsSignatureFromRows(
+              existingBefore.map((entry) => entry.booking),
+            ),
+            piiBlob: rawRow.pii_blob,
+            serviceDate: rawRow.service_date,
+          }),
+        ];
+  const runEdit = () =>
+    attendeesApi.applyAttendeeAtomicEdit(
+      id,
+      servicingPii(name, current.ticketToken),
+      desiredLines(input, existingBefore),
+      servicingEditOptions(id, input, input.allowOverbook ?? false, guard),
+    );
+  const editResult =
+    expectedRevision === undefined
+      ? await runEdit()
+      : await applyGuardedServicingEdit(id, expectedRevision, runEdit);
   if (!editResult.success) {
     throw await servicingRefusalError(editResult);
   }
@@ -349,10 +409,14 @@ export const recordServiceCost = async (
   input: RecordServiceCostInput,
 ): Promise<number> => {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
-    throw new Error("service cost amount must be a positive integer");
+    throw new ServiceCostInputError(
+      "service cost amount must be a positive integer",
+    );
   }
   if (input.memo.includes("\x00")) {
-    throw new Error("service cost note cannot contain NUL characters");
+    throw new ServiceCostInputError(
+      "service cost note cannot contain NUL characters",
+    );
   }
   const transfer = await serviceCostTransfer(input);
   return postServiceCostRecord(
@@ -368,7 +432,9 @@ export const editServiceCost = async (
   servicingId: number,
 ): Promise<CostEditResult> => {
   if (!Number.isSafeInteger(costUpdate.amount) || costUpdate.amount <= 0) {
-    throw new Error("service cost amount must be a positive integer");
+    throw new ServiceCostInputError(
+      "service cost amount must be a positive integer",
+    );
   }
   return postServiceCostAdjustment(
     servicingId,
@@ -377,3 +443,11 @@ export const editServiceCost = async (
     costUpdate.revision,
   );
 };
+
+/** Reverse an active service cost to zero while keeping its original ledger leg. */
+export const reverseServiceCost = (
+  costId: number,
+  revision: number | null,
+  servicingId: number,
+): Promise<CostEditResult> =>
+  postServiceCostAdjustment(servicingId, costId, 0, revision);

@@ -31,7 +31,7 @@ import {
 } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { billedUnitPrice } from "#shared/manual-add-bill.ts";
-import { START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import {
@@ -44,8 +44,6 @@ import {
 // Field-name constants — single source of truth for template + parser
 // ---------------------------------------------------------------------------
 
-/** Shared day count (range length) for every daily listing. */
-export const DAY_COUNT_FIELD = "dayCount";
 export const STATUS_FIELD = "statusId";
 
 /** DOM id of the add/edit form, also the post-save scroll anchor. */

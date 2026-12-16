@@ -10,8 +10,10 @@ export type FakeFormOptions = {
   refuseServicingCreate?: boolean;
   /** Refuse reading a service event edit page. */
   refuseServicingRead?: boolean;
-  /** Refuse recording a service cost. */
+  /** Refuse recording a service cost with HTTP 400. */
   refuseServicingCost?: boolean;
+  /** Redirect back on cost submit (HTTP 302) without storing the cost. */
+  dropServicingCost?: boolean;
 };
 
 export type FakeServicingEvent = {
@@ -121,6 +123,9 @@ export const fakeAdminFormRoutes = (
   ): Promise<Response> => {
     if (options.refuseServicingCost === true) {
       return htmlPage("servicing cost refused", 400);
+    }
+    if (options.dropServicingCost === true) {
+      return redirect(`/admin/servicing/${id}`);
     }
     const body = new URLSearchParams(await request.text());
     // single-assignment-ignore: test fake records created service cost

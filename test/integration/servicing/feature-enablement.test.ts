@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -53,12 +54,15 @@ describeWithEnv("servicing feature enablement", { db: true }, () => {
   });
 
   it("a feature write failure does not update a servicing event", async () => {
-    const { id, listing } = await createServicingHold({ name: "Before" });
+    const { event, id, listing } = await createServicingHold({
+      name: "Before",
+    });
     await enableFeature("servicing");
     await withFeatureWriteFailure(async () => {
       const { response } = await adminFormPost(`/admin/servicing/${id}`, {
         [`quantity${listing.id}`]: "2",
         name: "After",
+        servicingRevision: servicingStateRevision(event),
       });
       expectRedirectWithFlash(
         `/admin/servicing/${id}`,

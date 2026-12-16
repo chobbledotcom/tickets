@@ -16,6 +16,7 @@ import {
 import type { RecordServiceCostInput } from "#db/attendees/servicing.ts";
 import {
   COST_REPLAY_MISMATCH,
+  CostReplayMismatchError,
   costAccountForTarget,
   costReferenceParts,
   costTargetForInput,
@@ -121,7 +122,7 @@ const costReplayIdOrNull = async (
     transferId: stored.transfer_id,
   };
   if (!matchesStoredCostReplay(replay, input)) {
-    throw new Error(COST_REPLAY_MISMATCH);
+    throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
   return replay.transferId;
 };
@@ -155,10 +156,11 @@ export const postServiceCostRecord = (
 
 export type CostEditResult =
   | { kind: "not_found" }
+  | { kind: "reversed" }
   | { kind: "stale"; amount: number }
   | { kind: "saved" };
 
-/** A correction belongs to the original cost, even after the hold ends. */
+/** A correction or reversal belongs to the original cost, even after the hold ends. */
 export const postServiceCostAdjustment = (
   servicingId: number,
   costId: number,
@@ -181,6 +183,7 @@ export const postServiceCostAdjustment = (
     const current = amountFor(costId);
     const delta = targetAmount - current.amount;
     if (delta === 0) return { kind: "saved" };
+    if (current.amount === 0) return { kind: "reversed" };
     if (revision !== current.revision) {
       return { amount: current.amount, kind: "stale" };
     }

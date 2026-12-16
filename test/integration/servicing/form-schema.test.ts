@@ -27,10 +27,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { QTY_PREFIX } from "#routes/admin/attendee-form-lines.ts";
-import {
-  DAY_COUNT_FIELD,
-  parseAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+import { parseAttendeeForm } from "#routes/admin/attendee-form-model.ts";
 import { validateAttendeeBlock } from "#routes/admin/attendee-form-validation.ts";
 import {
   buildServicingFieldSchema,
@@ -39,7 +36,7 @@ import {
 } from "#routes/admin/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 
 const EXCLUDED_FIELD_NAMES = [
   "email",

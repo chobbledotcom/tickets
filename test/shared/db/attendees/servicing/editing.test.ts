@@ -1,18 +1,25 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
+import {
+  StaleServicingEditError,
+  servicingStateRevision,
+} from "#db/attendees/servicing-rules.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { makeCounter } from "#shared/counter.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import {
   createDailyListingPair,
   createServicingHold,
   decryptFirstServicingAttendee,
+  deleteServicingEvent,
   expectRejects,
   getServicingEvent,
   kindOf,
@@ -145,10 +152,12 @@ describeWithEnv(
 
       // Saving the form (preserving the held quantity) must keep the hold — it
       // is not silently dropped because the listing is inactive.
+      const before = await getServicingEvent(holdId);
       const { response } = await adminFormPost(`/admin/servicing/${holdId}`, {
         [`quantity${listing.id}`]: "2",
         dayCount: "1",
         name: "Boiler Service",
+        servicingRevision: servicingStateRevision(before!),
         startDate: "2099-07-01",
       });
       expect(response.status).toBe(302);
@@ -156,6 +165,60 @@ describeWithEnv(
       expect(
         after?.bookings.find((b) => b.listingId === listing.id)?.quantity,
       ).toBe(2);
+    });
+
+    it("serialises concurrent edits from the same revision inside the transaction guard", async () => {
+      const { event, listing } = await createServicingHold({
+        name: "Shared job",
+        quantity: 1,
+      });
+      const initialRevision = servicingStateRevision(event);
+      const reads = makeCounter(1);
+      const bothRead = Promise.withResolvers<void>();
+      using _overlap = aroundDbRead(
+        (text) => text.includes("SELECT pii_blob, service_date FROM attendees"),
+        async (read) => {
+          const result = await read();
+          if (reads.next() === 2) bothRead.resolve();
+          await bothRead.promise;
+          return result;
+        },
+      );
+      const results = await Promise.allSettled([
+        updateServicingEvent(
+          event.id,
+          { bookings: [{ listingId: listing.id, quantity: 2 }], name: "Tab B" },
+          initialRevision,
+        ),
+        updateServicingEvent(
+          event.id,
+          { bookings: [], name: "Tab A" },
+          initialRevision,
+        ),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.find((r) => r.status === "rejected");
+      expect(rejected?.reason).toBeInstanceOf(StaleServicingEditError);
+    });
+
+    it("rethrows when the event is deleted concurrently before the guarded batch commits", async () => {
+      const { event } = await createServicingHold({ name: "Vanishing job" });
+      const initialRevision = servicingStateRevision(event);
+      using _raceDelete = aroundDbRead(
+        (text) => text.includes("SELECT pii_blob, service_date FROM attendees"),
+        async (read) => {
+          const result = await read();
+          await deleteServicingEvent(event.id);
+          return result;
+        },
+      );
+      await expect(
+        updateServicingEvent(
+          event.id,
+          { bookings: [], name: "After delete" },
+          initialRevision,
+        ),
+      ).rejects.toThrow();
     });
 
     it("a held listing that has been deleted shows a removal indicator", async () => {

@@ -61,23 +61,26 @@ const ensureServicingCosts = async (
   costs: readonly PreviewServicingCost[],
 ): Promise<string[]> => {
   const path = servicingEditPath(eventId);
-  const page = requirePageOk(
-    await client.get(path),
-    `Reading service event ${eventId}`,
-  );
+  const readEventPage = async (): Promise<Page> =>
+    requirePageOk(await client.get(path), `Reading service event ${eventId}`);
+  const page = await readEventPage();
   return mapInOrder(costs, async (cost) => {
     if (hasRecordedCost(page.html, cost.memo)) {
       return servicingLine("cost", cost.memo, false);
     }
     const sent = await client.submitHtml(
       page.html,
-      servicingCostFields(cost, listingIdByName),
+      servicingCostFields(eventId, cost, listingIdByName),
       path,
     );
     if (sent.status !== FORM_ACCEPTED) {
       throw new Error(
         `Recording service cost ${cost.memo} answered ${sent.status}.`,
       );
+    }
+    const verified = await readEventPage();
+    if (!hasRecordedCost(verified.html, cost.memo)) {
+      throw new Error(`Recording service cost ${cost.memo} was refused.`);
     }
     return servicingLine("cost", cost.memo, true);
   });

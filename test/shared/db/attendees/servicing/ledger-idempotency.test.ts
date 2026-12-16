@@ -5,6 +5,7 @@ import { KIND } from "#accounting/kinds.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
+  CostReplayMismatchError,
   costReferenceParts,
 } from "#db/attendees/servicing-rules.ts";
 import { makeCounter } from "#shared/counter.ts";
@@ -14,7 +15,10 @@ import {
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import {
+  aroundDbRead,
+  failDbTransactions,
+} from "#test-utils/db-helpers/row-check.ts";
 import {
   createServicingHold,
   deleteServicingEvent,
@@ -89,7 +93,10 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
       notes.map((memo) =>
         memo === saved.memo
           ? { status: "fulfilled", value: saved.id }
-          : { reason: new Error(COST_REPLAY_MISMATCH), status: "rejected" },
+          : {
+              reason: new CostReplayMismatchError(COST_REPLAY_MISMATCH),
+              status: "rejected",
+            },
       ),
     );
   });
@@ -228,5 +235,17 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     expect(costReferenceParts({ ...shared, servicingId: 1 })).not.toEqual(
       costReferenceParts({ ...shared, servicingId: 2 }),
     );
+  });
+
+  it("lets unexpected operational faults propagate instead of flashing a false cost refusal", async () => {
+    const { id } = await createServicingHold();
+    using _failTx = failDbTransactions("database unavailable");
+    await expect(
+      adminFormPost(`/admin/servicing/${id}`, {
+        amount: "25.00",
+        memo: "Fault test",
+        targetListingId: "business_cost",
+      }),
+    ).rejects.toThrow("database unavailable");
   });
 });

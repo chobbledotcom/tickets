@@ -193,7 +193,7 @@ describeWithEnv("service cost corrections", { db: true }, () => {
     expect(retried.html).not.toContain(
       "This service event does not hold that listing.",
     );
-    expect(retried.html).toContain("Service event cost of 40.00 recorded.");
+    expect(retried.html).toContain("Recorded £40 against Stage for ");
 
     const freshAttempt = await followed(
       app,

@@ -23,7 +23,7 @@ import {
 } from "#accounting/manual-entries.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
@@ -51,6 +51,7 @@ import {
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
 import type { AdminSession } from "#types";
 
@@ -348,6 +349,13 @@ export const adminLedgerPage = (
         <PageBlock>
           <LedgerDateRange data={data} />
           <ScopeFilter data={data} />
+          {!isReadOnly() && (
+            <TableActionRow>
+              <a href={adminPath("servicingNew", {})}>
+                {t("admin.ledger.record_business_cost")}
+              </a>
+            </TableActionRow>
+          )}
           <LedgerViewToggle data={data} />
           {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
             names: data.names,

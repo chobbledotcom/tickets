@@ -151,11 +151,12 @@ export const servicingCreateFields = (
 
 /** Form fields for recording one preview service cost on `/admin/servicing/:id`. */
 export const servicingCostFields = (
+  eventId: number,
   cost: PreviewServicingCost,
   listingIdByName: ReadonlyMap<string, number>,
 ): Fields => ({
   amount: cost.amount,
-  costIdempotencyKey: cost.key,
+  costIdempotencyKey: `${cost.key}:${eventId}`,
   memo: cost.memo,
   targetListingId:
     cost.target.kind === "business"

@@ -8,7 +8,6 @@ import {
   QTY_PREFIX,
 } from "#routes/admin/attendee-form-lines.ts";
 import {
-  DAY_COUNT_FIELD,
   isBookedLine,
   type ParsedAttendeeForm,
   parseAttendeeForm,
@@ -16,12 +15,12 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
-import type { ListingWithCount } from "#types";
+import { type ListingWithCount, MAX_DURATION_DAYS } from "#types";
 
 export type ServicingListingForForm = Pick<
   ListingWithCount,
@@ -45,7 +44,9 @@ export const buildServicingFieldSchema = (): Field[] => [
     type: "date",
   },
   {
+    hint: t("servicing.field.days_hint"),
     label: t("servicing.field.days"),
+    max: MAX_DURATION_DAYS,
     min: 1,
     name: DAY_COUNT_FIELD,
     ...wholeNumberFieldShape(t("servicing.field.days")),

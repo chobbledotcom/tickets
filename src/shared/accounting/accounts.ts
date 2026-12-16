@@ -112,9 +112,16 @@ export const businessCostAccount = rowAccount(BUSINESS_COST);
 export const modifierAccount = rowAccount(MODIFIER);
 /* jscpd:ignore-end */
 
+/** The two account types that record service event costs. */
+export const SERVICE_COST_ACCOUNT_TYPES = [COST, BUSINESS_COST] as const;
+export const ServiceCostAccountTypeSchema = v.picklist(
+  SERVICE_COST_ACCOUNT_TYPES,
+);
+export type ServiceCostAccountType = v.InferOutput<
+  typeof ServiceCostAccountTypeSchema
+>;
 /** True when `type` is one of the two service-cost account types. */
-export const isServiceCostAccountType = (type: string): boolean =>
-  type === COST || type === BUSINESS_COST;
+export const isServiceCostAccountType = guardFor(ServiceCostAccountTypeSchema);
 
 /**
  * Every singleton account, keyed by its type — the one dispatch table for

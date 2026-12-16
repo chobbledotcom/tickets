@@ -161,9 +161,9 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "Create service event",
       '<input autocomplete="off" maxlength="250" name="name" required type="text">',
       '<input name="startDate" type="date">',
-      '<input min="1" name="dayCount" type="number" value="1">',
+      '<input max="90" min="1" name="dayCount" type="number" value="1">',
       '<use href="/icons.svg#plus">',
-      '<input min="0" name="quantity3" type="number" value="0">',
+      '<input aria-label="Places held for Main hall" min="0" name="quantity3" type="number" value="0">',
     ]);
     // No stored event yet, so none of the event-only sections render.
     assert(!body.includes('class="warning"'));
@@ -200,7 +200,12 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       },
       listings: [
         testListingWithCount({ id: 3, name: "Main hall" }),
-        testListingWithCount({ active: false, id: 4, name: "Storage room" }),
+        testListingWithCount({
+          active: false,
+          id: 4,
+          listingType: "daily",
+          name: "Storage room",
+        }),
       ],
       session: testSession(),
     });
@@ -213,9 +218,13 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       'name="startDate" type="date" value="2026-07-01"',
       '<use href="/icons.svg#save">',
       "<td>Main hall</td>",
-      "<td>Storage room<em> (inactive)</em></td>",
-      '<input min="0" name="quantity3" type="number" value="2">',
+      '<td>Storage room <span class="muted">(Daily — needs a start date)</span><em> (inactive)</em></td>',
+      '<input aria-label="Places held for Main hall" min="0" name="quantity3" type="number" value="2">',
       "Save service event",
+      "Save amount",
+      "Reverse cost",
+      'action="/admin/servicing/7/cost/44/reverse"',
+      "Choose where this cost belongs",
     ]);
     assert(!body.includes("Create service event"));
     expectIncludesAll(body, [

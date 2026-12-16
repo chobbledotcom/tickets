@@ -18,6 +18,7 @@ import {
   FEE_INCOME,
   MODIFIER,
   REVENUE,
+  SERVICE_COST_ACCOUNT_TYPES,
 } from "#accounting/accounts.ts";
 import {
   figureOf,
@@ -279,7 +280,7 @@ export const ledgerTotals = (range: LedgerRange): Promise<LedgerTotals> =>
       refunded: amountOf(ofKind(KIND.refundCash)),
       servicingCosts: figureOf(
         "servicingCosts",
-        everyAccountAmong([COST, BUSINESS_COST]),
+        everyAccountAmong(SERVICE_COST_ACCOUNT_TYPES),
       ),
     },
     range,

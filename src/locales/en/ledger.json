@@ -11,6 +11,7 @@
   "admin.ledger.filter.other_business_costs": "Other business costs",
   "admin.ledger.filter.listings": "Listings",
   "admin.ledger.filter.groups": "Groups",
+  "admin.ledger.record_business_cost": "Record a service or business cost",
   "admin.ledger.stats.income": "Total income earned",
   "admin.ledger.stats.due": "Customer balances due",
   "admin.ledger.stats.refunded": "Total refunded",

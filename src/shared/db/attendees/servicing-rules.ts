@@ -25,6 +25,7 @@ import type {
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
@@ -64,12 +65,15 @@ export const assertServicingInput = (input: ServicingEventInput): string => {
   return name;
 };
 
-/** Optional YYYY-MM-DD stored on `attendees.service_date`. Linked events keep
- *  their date on `listing_attendees.start_at`, so only unlinked events store a
- *  row-level service date. */
+/** Optional YYYY-MM-DD stored on `attendees.service_date`. Daily holds keep
+ *  their date on `listing_attendees.start_at`, while standard holds and
+ *  unlinked events store their job date on `attendees.service_date`. */
 export const resolvedServiceDate = (
   input: Pick<ServicingEventInput, "bookings" | "date">,
-): string | null => (input.bookings.length === 0 ? (input.date ?? null) : null);
+): string | null =>
+  input.bookings.some((booking) => Boolean(booking.date))
+    ? null
+    : (input.date ?? null);
 
 /** The ledger target of a service cost: either a held listing's `cost:L`
  *  account or the service event's own `business_cost:S` account. */
@@ -235,8 +239,94 @@ export const COST_REPLAY_MISMATCH =
 /** Error message for a service cost that targets a listing not held by the event. */
 export const LISTING_NOT_HELD = "service cost must target a held listing";
 
+/** Error message thrown when an edit arrives with an outdated event revision. */
+export const STALE_SERVICING_EDIT = "servicing event changed concurrently";
+
+/** Thrown when a service cost input fails domain validation. */
+export class ServiceCostInputError extends namedError(
+  "ServiceCostInputError",
+) {}
+
+/** Thrown when an idempotency key is reused with different cost details. */
+export class CostReplayMismatchError extends namedError(
+  "CostReplayMismatchError",
+) {}
+
 /** Thrown when a service cost targets a listing the event does not hold. */
 export class ListingNotHeldError extends namedError("ListingNotHeldError") {}
+
+/** Thrown when a service event edit conflicts with a newer saved state. */
+export class StaleServicingEditError extends namedError(
+  "StaleServicingEditError",
+) {
+  constructor(readonly current: ServicingEvent) {
+    super(STALE_SERVICING_EDIT);
+  }
+}
+
+/** True when a cost write threw an operator-correctable refusal rather than an
+ * operational fault. */
+export const isServiceCostRefusal = (error: unknown): error is Error =>
+  error instanceof ListingNotHeldError ||
+  error instanceof CostReplayMismatchError ||
+  error instanceof ServiceCostInputError;
+
+const canonicalBookingKey = (booking: ListingBooking): string =>
+  [
+    booking.listingId,
+    booking.date ?? "",
+    booking.durationDays ?? 1,
+    booking.quantity ?? 1,
+  ].join(":");
+
+/** Deterministic fingerprint of a service event's editable details and holds. */
+export const servicingStateRevision = (
+  event: Pick<ServicingEvent, "bookings" | "date" | "name">,
+): string =>
+  JSON.stringify([
+    event.name,
+    event.date ?? "",
+    event.bookings.map(canonicalBookingKey).toSorted(),
+  ]);
+
+/** Canonical signature of stored `listing_attendees` rows for one service event. */
+export const holdsSignatureFromRows = (
+  rows: readonly BookingSpanRow[],
+): string =>
+  rows
+    .map(
+      (row) =>
+        `${row.listing_id}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}`,
+    )
+    .toSorted()
+    .join(",");
+
+/** SQLite guard that aborts an edit batch if the service event or its holds
+ * changed after the revision check. */
+export const servicingRevisionGuardSql = (
+  attendeeId: number,
+  snapshot: {
+    readonly holdsSignature: string;
+    readonly piiBlob: string;
+    readonly serviceDate: string | null;
+  },
+): SqlStatement => {
+  const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ','), '') FROM (
+    SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' || quantity AS entry
+      FROM listing_attendees
+     WHERE attendee_id = ${attendeeId}
+     ORDER BY entry
+  ))`;
+  return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+    SELECT NULL, NULL, 1
+    WHERE NOT EXISTS (
+      SELECT 1 FROM attendees
+       WHERE id = ${attendeeId}
+         AND pii_blob = ${snapshot.piiBlob}
+         AND service_date IS ${snapshot.serviceDate}
+         AND ${holdsSql} = ${snapshot.holdsSignature}
+    )`;
+};
 
 /** Stored transfer and cost columns checked when replaying a cost reference. */
 export type StoredCostReplay = {

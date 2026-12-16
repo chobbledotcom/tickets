@@ -101,7 +101,7 @@ describeWithEnv(
         });
         const statementHref = `${LEDGER_PATH}/business_cost/${id}`;
         expectIncludesAll(afterRecord.html, [
-          "Service event cost of 25.00 recorded.",
+          "Recorded £25 against Other business cost for Wednesday 1 July 2099.",
           "Other business cost",
           `href="${statementHref}"`,
           "Brake pads",
@@ -259,7 +259,7 @@ describeWithEnv(
         expect(relinked.html).toContain("Updated Site prep.");
         expect(await listRows(app, SERVICING_PATH)).toContainEqual([
           "Site prep",
-          "",
+          formatDateLabel("2099-08-01"),
           "Big Tent",
           "1",
         ]);
@@ -350,8 +350,12 @@ describeWithEnv(
             "/admin/privacy/orphans",
           ),
         );
-        expect(afterPurge.html).toContain("0");
-        expect((await app.get(`${SERVICING_PATH}/${id}`)).status).toBe(200);
+        expect(afterPurge.html).toContain(
+          "No orphaned records were old enough to delete.",
+        );
+        const survived = await app.get(`${SERVICING_PATH}/${id}`);
+        expect(survived.status).toBe(200);
+        expectIncludesAll(survived.html, ["Public liability", "Policy", "£50"]);
       });
     });
   },
