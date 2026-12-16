@@ -2,7 +2,7 @@
 /** Time limits for an anonymous page. Database changes have their own revision. */
 import {
   currentRequestStore,
-  withRequestStore,
+  writeRequestField,
 } from "#shared/request-context.ts";
 
 export interface PublicPageClock {
@@ -14,10 +14,7 @@ export interface PublicPageClock {
 /** Start only for a response that can carry a public validator. */
 export const beginPublicPageDeadline = (): PublicPageClock => {
   const clock = { at: Date.now(), until: Number.POSITIVE_INFINITY };
-  withRequestStore((store) => {
-    // single-assignment-ignore: The request owns this clock.
-    store.publicPageClock = clock;
-  });
+  writeRequestField("publicPageClock", clock);
   return clock;
 };
 

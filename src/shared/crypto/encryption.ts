@@ -13,7 +13,7 @@ import {
   aesGcmEncryptText,
 } from "./aes-gcm.ts";
 import type { EnvKeyEncrypted, KeyEncrypted } from "./sealed.ts";
-import { fromBase64, toBase64 } from "./utils.ts";
+import { concatBytes, fromBase64, toBase64 } from "./utils.ts";
 
 /**
  * Encryption format version prefix.
@@ -53,6 +53,7 @@ const [getEncryptionKeyOverride, setEncryptionKeyOverride] = lazyRef<
  */
 const keyChangeCallbacks: (() => void)[] = [];
 export function onEncryptionKeyChange(cb: () => void): void {
+  // single-assignment-ignore: registers encryption key invalidation callback
   keyChangeCallbacks.push(cb);
 }
 
@@ -263,12 +264,12 @@ export const encryptBytes = async (data: Uint8Array): Promise<Uint8Array> => {
     getEncryptionKeyBytes(),
     importEncryptionKey,
   );
-  const result = new Uint8Array(BINARY_HEADER_SIZE + ciphertext.length);
-  result.set(BINARY_MAGIC, 0);
-  result[BINARY_MAGIC.length] = BINARY_VERSION;
-  result.set(iv, BINARY_MAGIC.length + 1);
-  result.set(ciphertext, BINARY_HEADER_SIZE);
-  return result;
+  return concatBytes([
+    BINARY_MAGIC,
+    new Uint8Array([BINARY_VERSION]),
+    iv,
+    ciphertext,
+  ]);
 };
 
 /** Check if encrypted bytes use the binary ENCB format */

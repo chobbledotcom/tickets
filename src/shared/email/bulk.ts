@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
-import { chunk } from "#fp";
+import { chunk, mapSequential, partition, range, sumOf } from "#fp";
 import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
   bearerAuth,
@@ -12,6 +12,7 @@ import {
 } from "#shared/email.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { emailHost, type ValidEmail } from "#shared/validation/email.ts";
 
 export const BULK_UNSUBSCRIBE_PLACEHOLDER = "%%bulk_unsubscribe_url%%";
@@ -59,15 +60,12 @@ interface AcceptedBatch {
   refused: number[];
 }
 
-const everyPlace = (size: number): number[] =>
-  Array.from({ length: size }, (_, index) => index);
-
 /** A request the provider refused loses every message in the batch. Its
  * status is the whole reason, so it names none per message. */
 const wholeBatchRefused = (size: number): AcceptedBatch => ({
   confirmed: [],
   reasons: [],
-  refused: everyPlace(size),
+  refused: range(0, size),
 });
 
 /** Reads an accepted reply for what it says about each message. */
@@ -81,7 +79,7 @@ interface BulkProviderSpec {
 
 /** Most providers take or refuse a whole batch, so the status says it all. */
 const acceptedMeansSent: AcceptedReplyReader = (_body, batchSize) => ({
-  confirmed: everyPlace(batchSize),
+  confirmed: range(0, batchSize),
   reasons: [],
   refused: [],
 });
@@ -102,20 +100,22 @@ const readPostmarkReply: AcceptedReplyReader = (body, batchSize) => {
   if (!results.success || results.output.length !== batchSize) {
     return { confirmed: [], reasons: [], refused: [] };
   }
-  const confirmed: number[] = [];
-  const refused: number[] = [];
-  const reasons: string[] = [];
-  for (const [index, result] of results.output.entries()) {
-    if (result.ErrorCode === 0) {
-      confirmed.push(index);
-      continue;
-    }
-    refused.push(index);
-    reasons.push(
+  const indexed = results.output.map((result, index) => ({ index, result }));
+  const [okItems, refusedItems] = partition(
+    ({
+      result,
+    }: {
+      index: number;
+      result: { ErrorCode: number; Message: string };
+    }) => result.ErrorCode === 0,
+  )(indexed);
+  return {
+    confirmed: okItems.map(({ index }) => index),
+    reasons: refusedItems.map(({ result }) =>
       failureReason(`Postmark error ${result.ErrorCode}: ${result.Message}`),
-    );
-  }
-  return { confirmed, reasons, refused };
+    ),
+    refused: refusedItems.map(({ index }) => index),
+  };
 };
 
 const mailgunBulk =
@@ -240,6 +240,43 @@ export interface BulkSendResult {
   taken: ValidEmail[];
 }
 
+const sendBulkBatch = async (
+  config: EmailConfig,
+  spec: BulkProviderSpec,
+  message: BulkTemplate,
+  batch: BulkRecipient[],
+  signal: AbortSignal | null,
+): Promise<{ response: BulkBatchResponse; taken: ValidEmail[] }> => {
+  const { ok, status, text } = await sendEmailRequest(
+    spec.build(config, message, batch),
+    signal,
+  );
+  // A refused request loses the whole batch. An accepted one can still
+  // refuse, or fail to account for, messages inside it.
+  const accepted = ok
+    ? spec.readAcceptedReply(text, batch.length)
+    : wholeBatchRefused(batch.length);
+  // Only a message the reply confirmed counts as taken. An unaccounted
+  // message is not claimed as sent. Claiming it as sent creates a delivery
+  // record and operator message we cannot stand behind.
+  const taken = accepted.confirmed.map(
+    (place) => itemAt(batch, place, "confirmed recipient missing").to,
+  );
+  const outcome: BatchMessageOutcome = {
+    reasons: accepted.reasons,
+    refused: accepted.refused.length,
+    unconfirmed:
+      batch.length - accepted.confirmed.length - accepted.refused.length,
+  };
+  if (outcome.refused > 0) {
+    logError({
+      code: ErrorCode.EMAIL_SEND,
+      detail: `bulk status=${status} provider=${config.provider} count=${outcome.refused}`,
+    });
+  }
+  return { response: { body: text, outcome, status }, taken };
+};
+
 export const sendBulkEmails = async (
   config: EmailConfig,
   payload: BulkEmailPayload,
@@ -252,45 +289,16 @@ export const sendBulkEmails = async (
     settingsRead.chobbleCreditInEmails,
   );
   const batches = chunk(spec.maxBatchSize)(recipients);
-  const responses: BulkBatchResponse[] = [];
-  const taken: ValidEmail[] = [];
-  let failed = 0;
-  for (const batch of batches) {
-    const { ok, status, text } = await sendEmailRequest(
-      spec.build(config, message, batch),
-      signal,
-    );
-    // A refused request loses the whole batch. An accepted one can still
-    // refuse, or fail to account for, messages inside it.
-    const accepted = ok
-      ? spec.readAcceptedReply(text, batch.length)
-      : wholeBatchRefused(batch.length);
-    // Only a message the reply confirmed counts as taken. An unaccounted
-    // message is not claimed as sent. Claiming it as sent creates a delivery
-    // record and operator message we cannot stand behind.
-    for (const place of accepted.confirmed) {
-      const recipient = batch[place];
-      if (recipient) taken.push(recipient.to);
-    }
-    const outcome: BatchMessageOutcome = {
-      reasons: accepted.reasons,
-      refused: accepted.refused.length,
-      unconfirmed:
-        batch.length - accepted.confirmed.length - accepted.refused.length,
-    };
-    responses.push({ body: text, outcome, status });
-    failed += outcome.refused;
-    if (outcome.refused > 0) {
-      logError({
-        code: ErrorCode.EMAIL_SEND,
-        detail: `bulk status=${status} provider=${config.provider} count=${outcome.refused}`,
-      });
-    }
-  }
+  const results = await mapSequential((batch: BulkRecipient[]) =>
+    sendBulkBatch(config, spec, message, batch, signal),
+  )(batches);
+  const responses = results.map((result) => result.response);
   return {
     attempted: recipients.length,
-    failed,
+    failed: sumOf((response: BulkBatchResponse) => response.outcome.refused)(
+      responses,
+    ),
     responses,
-    taken,
+    taken: results.flatMap((result) => result.taken),
   };
 };

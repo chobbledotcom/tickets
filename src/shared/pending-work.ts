@@ -44,6 +44,7 @@ export const hasPendingWorkScope = (): boolean =>
 
 /** Queue a promise that must complete before the response is sent */
 export const addPendingWork = (p: PromiseLike<unknown>): void => {
+  // single-assignment-ignore: Enqueues pending work promise on request store.
   requestSlot(PENDING_SLOT)?.push(p);
 };
 
@@ -59,6 +60,7 @@ export const flushPendingWork = async (): Promise<void> => {
   if (!pending) return;
   for (const _round of range(0, MAX_FLUSH_ROUNDS)) {
     if (pending.length === 0) return;
+    // single-assignment-ignore: Drains current pending work batch in place.
     await Promise.allSettled(pending.splice(0));
   }
   throw new Error("Pending work kept queueing more work instead of finishing");

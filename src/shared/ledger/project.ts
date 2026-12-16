@@ -7,6 +7,7 @@
  */
 
 import { addToTotal, filter } from "#fp";
+import { mapWithState } from "#shared/fp-cells.ts";
 import { instantToEpochMs } from "#shared/validation/timestamp.ts";
 import { accountKey, sameAccount } from "./account.ts";
 import type { AccountRef, Transfer } from "./types.ts";
@@ -62,12 +63,11 @@ export const statementFor =
       (t: Transfer) =>
         sameAccount(t.source, acct) || sameAccount(t.destination, acct),
     )(transfers).toSorted(byOccurredThenId);
-    let running = openingBalance;
-    return ordered.map((transfer) => {
+    return mapWithState(ordered, openingBalance, (running, transfer) => {
       const signed = sameAccount(transfer.destination, acct)
         ? transfer.amount
         : -transfer.amount;
-      running += signed;
-      return { running, signed, transfer };
+      const next = running + signed;
+      return [next, { running: next, signed, transfer }];
     });
   };

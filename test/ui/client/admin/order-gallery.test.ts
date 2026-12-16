@@ -10,6 +10,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { formSearchParams } from "#src/ui/client/admin/form-params.ts";
 import { initOrderGallery } from "#src/ui/client/admin/order-gallery.ts";
 import {
   createDomInstaller,
@@ -207,6 +208,13 @@ describe("initOrderGallery", () => {
     expect(page.requests).toEqual([
       "/order/availability?start_date=&order=&pick=x",
     ]);
+    const form = requireElement<HTMLFormElement>(
+      document,
+      "form[data-order-gallery]",
+    );
+    expect(formSearchParams(form, (key) => key === "pick").toString()).toBe(
+      "pick=x",
+    );
   });
 
   it("waits for the debounce delay before checking availability", async () => {

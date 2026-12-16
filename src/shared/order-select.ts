@@ -12,6 +12,7 @@
  */
 
 import { listingNodeKey } from "#booking/tree.ts";
+import { mapNotNullish, sortedNumbers, unique } from "#fp";
 import { packageOptionKey } from "#shared/order/options.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -32,16 +33,14 @@ const parseSelectedIds = (
   params: URLSearchParams,
   prefix: string,
   exclude?: string,
-): number[] => {
-  const ids = new Set<number>();
-  for (const [key, value] of params) {
-    if (!key.startsWith(prefix) || value !== "1") continue;
-    if (exclude !== undefined && key.startsWith(exclude)) continue;
-    const id = parsePositiveInt(key.slice(prefix.length));
-    if (id !== null) ids.add(id);
-  }
-  return [...ids].sort((a, b) => a - b);
-};
+): number[] =>
+  sortedNumbers(
+    mapNotNullish(([key, value]: readonly [string, string]): number | null => {
+      if (!key.startsWith(prefix) || value !== "1") return null;
+      if (exclude !== undefined && key.startsWith(exclude)) return null;
+      return parsePositiveInt(key.slice(prefix.length));
+    })(params),
+  );
 
 /** Selected listing ids from `select_<id>=1` params (package selections use
  * their own prefix and never parse as listing ids). */
@@ -70,16 +69,13 @@ export const selectedStartDate = (params: URLSearchParams): string => {
  * `order` value cannot add or keep an unselected key.
  */
 export const orderedSelectionKeys = (params: URLSearchParams): string[] => {
-  const selected = new Set([
+  const selectedKeys = [
     ...parseSelectedListingIds(params).map(listingNodeKey),
     ...parseSelectedPackageIds(params).map(packageOptionKey),
-  ]);
-  const ordered: string[] = [];
-  for (const key of (params.get(ORDER_FIELD) ?? "").split(",")) {
-    if (selected.has(key)) {
-      ordered.push(key);
-      selected.delete(key);
-    }
-  }
-  return [...ordered, ...selected];
+  ];
+  const selected = new Set(selectedKeys);
+  const ordered = (params.get(ORDER_FIELD) ?? "")
+    .split(",")
+    .filter((key) => selected.has(key));
+  return unique([...ordered, ...selectedKeys]);
 };

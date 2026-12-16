@@ -1,6 +1,8 @@
 import { settings } from "#db/settings.ts";
-import { unique } from "#fp";
+import { partition, unique } from "#fp";
+import { collectItemsAsync, recordCell } from "#shared/fp-cells.ts";
 import { withDeferredErrorReports } from "#shared/logger.ts";
+import { tryResultAsync } from "#shared/result.ts";
 import {
   getSubrequestRemaining,
   getSubrequestUsage,
@@ -58,11 +60,13 @@ const enabledTasks = async (
       task,
     })),
   );
+  const [enabledStates, disabledStates] = partition(
+    (state: { enabled: boolean; task: MaintenanceTaskDeclaration }) =>
+      state.enabled,
+  )(states);
   return {
-    disabledNames: states
-      .filter((state) => !state.enabled)
-      .map(({ task }) => task.name),
-    enabled: states.filter((state) => state.enabled).map(({ task }) => task),
+    disabledNames: disabledStates.map(({ task }) => task.name),
+    enabled: enabledStates.map(({ task }) => task),
   };
 };
 
@@ -70,10 +74,17 @@ const runClaimedTask = async (
   task: MaintenanceTaskDeclaration,
   claim: MaintenanceClaim,
 ): Promise<unknown | null> => {
-  let failure: unknown | null = null;
-  let completed = false;
-  let needsFollowUp = false;
-  let checkpoint = claim.checkpoint;
+  const outcome = recordCell<{
+    checkpoint: string | null;
+    completed: boolean;
+    failure: unknown | null;
+    needsFollowUp: boolean;
+  }>({
+    checkpoint: claim.checkpoint,
+    completed: false,
+    failure: null,
+    needsFollowUp: false,
+  });
   try {
     // The allowance covers the calls that the task declares. An error report
     // is not one of them, so each report waits until the allowance ends.
@@ -88,23 +99,25 @@ const runClaimedTask = async (
           task.run({
             checkpoint: claim.checkpoint,
             completeTask: () => {
-              completed = true;
+              outcome.patch({ completed: true });
             },
             requestFollowUp: () => {
-              needsFollowUp = true;
+              outcome.patch({ needsFollowUp: true });
             },
-            setCheckpoint: (nextCheckpoint) => {
-              checkpoint = nextCheckpoint;
+            setCheckpoint: (checkpoint) => {
+              outcome.patch({ checkpoint });
             },
           }),
       ),
     );
+    const { completed, needsFollowUp } = outcome.get();
     if (completed && needsFollowUp) {
       throw new Error(`${task.name} cannot complete and request a follow-up`);
     }
   } catch (error) {
-    failure = error;
+    outcome.patch({ failure: error });
   }
+  const { checkpoint, completed, failure, needsFollowUp } = outcome.get();
   await finishMaintenanceTask(claim, {
     checkpoint: failure === null ? checkpoint : claim.checkpoint,
     completed: failure === null && completed,
@@ -116,6 +129,19 @@ const runClaimedTask = async (
         : task.failureRetryIntervalMs,
   });
   return failure;
+};
+
+type TaskFailure = { error: unknown; name: string };
+
+const runTaskOrFailure = async (
+  task: MaintenanceTaskDeclaration,
+  claim: MaintenanceClaim,
+): Promise<TaskFailure | null> => {
+  const attempt = await tryResultAsync(() => runClaimedTask(task, claim));
+  if (!attempt.ok) return { error: attempt.error, name: task.name };
+  return attempt.value === null
+    ? null
+    : { error: attempt.value, name: task.name };
 };
 
 const runWithinAllowance = async (
@@ -134,25 +160,25 @@ const runWithinAllowance = async (
   } catch (error) {
     throw new Error("Maintenance task list update failed", { cause: error });
   }
-  const failures: { error: unknown; name: string }[] = [];
-
-  while (Date.now() < requestDeadline - MAINTENANCE_RELEASE_HEADROOM_MS) {
-    const remaining = getSubrequestRemaining();
-    const allowed = enabled.filter((task) => taskFits(task, remaining));
-    if (allowed.length === 0) break;
-    const claim = await claimNextMaintenanceTask(
-      allowed.map((task) => task.name),
-      requestDeadline - Date.now() + MAINTENANCE_RELEASE_HEADROOM_MS,
-    );
-    if (!claim) break;
-    const task = maintenanceTaskByName(enabled, claim.name);
-    try {
-      const failure = await runClaimedTask(task, claim);
-      if (failure !== null) failures.push({ error: failure, name: task.name });
-    } catch (error) {
-      failures.push({ error, name: task.name });
-    }
-  }
+  const { items: failures } = await collectItemsAsync<TaskFailure, void>(
+    async (emit) => {
+      while (Date.now() < requestDeadline - MAINTENANCE_RELEASE_HEADROOM_MS) {
+        const remaining = getSubrequestRemaining();
+        const allowed = enabled.filter((task) => taskFits(task, remaining));
+        if (allowed.length === 0) break;
+        const claim = await claimNextMaintenanceTask(
+          allowed.map((task) => task.name),
+          requestDeadline - Date.now() + MAINTENANCE_RELEASE_HEADROOM_MS,
+        );
+        if (!claim) break;
+        const failure = await runTaskOrFailure(
+          maintenanceTaskByName(enabled, claim.name),
+          claim,
+        );
+        if (failure !== null) emit(failure);
+      }
+    },
+  );
 
   if (failures.length > 0) {
     throw new AggregateError(

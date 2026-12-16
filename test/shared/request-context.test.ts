@@ -5,12 +5,15 @@ import {
   detectIframeMode,
   getIframeMode,
   getLocale,
+  getPageImageUrls,
   getRequestClientIp,
   getRequestId,
   getRequestTrace,
   type RequestSlot,
   requestSlot,
+  updateRequestSlot,
   withRequestSlot,
+  writeRequestField,
 } from "#shared/request-context.ts";
 import { withCountedRandomWords } from "#test-utils/random.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
@@ -220,6 +223,28 @@ describe("request-context", () => {
         ran = true;
       });
       expect(ran).toBe(false);
+    });
+
+    it("updateRequestSlot updates inside a request and returns false outside", async () => {
+      let stored: number | undefined;
+      const slot: RequestSlot<number> = {
+        fresh: () => 1,
+        read: () => stored,
+        write: (_store, value) => {
+          stored = value;
+        },
+      };
+      expect(updateRequestSlot(slot, (n) => n + 1)).toBe(false);
+      await withRequestContext(() => {
+        expect(updateRequestSlot(slot, (n) => n + 2)).toBe(true);
+        expect(stored).toBe(3);
+        expect(updateRequestSlot(slot, (n) => n + 4)).toBe(true);
+        expect(stored).toBe(7);
+        const images = new Map([[1, "/img/1"]]);
+        writeRequestField("pageImageUrls", images);
+        expect(getPageImageUrls()).toBe(images);
+      });
+      expect(getPageImageUrls().size).toBe(0);
     });
   });
 });

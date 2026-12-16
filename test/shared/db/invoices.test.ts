@@ -134,7 +134,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 3);
 
-    await records.invoices.delete(3);
+    await records.invoices.remove(3);
     expect(await records.invoices.find(3)).toBe(null);
     expect(await getInvoices()).toEqual([]);
   });

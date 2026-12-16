@@ -12,14 +12,14 @@
 import { legIdentityDiff } from "#shared/ledger/leg-identity.ts";
 import { isInverseOf } from "#shared/ledger/reverse.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
+import { namedError } from "#shared/named-error.ts";
 
 /** Raised when a replayed event differs from what is already stored — a leg
  *  with different money facts, an extra leg, or a missing leg. Also raised when
  *  a reversal link does not match its original. Surfaced loudly. */
-export class LedgerConflictError extends Error {
+export class LedgerConflictError extends namedError("LedgerConflictError") {
   constructor(reference: string, detail: string) {
     super(`ledger conflict on reference "${reference}": ${detail}`);
-    this.name = "LedgerConflictError";
   }
 }
 

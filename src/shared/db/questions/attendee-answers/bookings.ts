@@ -15,8 +15,8 @@ import { readOwnerAnswers } from "#db/questions/attendee-answers/owner-text.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import { sortedNumbers } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { ascending } from "#types";
 
 /** The fields a stored answer row and its API answer share: the booking, the
  *  chosen answer row, and the answer's stored text. */
@@ -121,7 +121,7 @@ export const getQuestionBookings = async (
       const listingIds =
         row.listing_ids === null
           ? []
-          : row.listing_ids.split(",").map(Number).sort(ascending);
+          : sortedNumbers(row.listing_ids.split(",").map(Number));
       return {
         answer_id: row.answer_id,
         answer_text: row.answer_text,

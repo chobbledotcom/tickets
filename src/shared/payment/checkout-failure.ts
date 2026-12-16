@@ -1,6 +1,7 @@
 // effects: pure
 import type { ProviderFailureFacts } from "#payment/provider-failures.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";
+import { namedError } from "#shared/named-error.ts";
 import type { PaymentProviderType } from "#types";
 
 type ProviderCheckoutFailure =
@@ -12,7 +13,7 @@ type ProviderCheckoutFailure =
   | { readonly reason: "network_error" | "timeout" };
 
 /** Closed provider facts safe to pass through the global diagnostic boundary. */
-export class ProviderCheckoutError extends Error {
+export class ProviderCheckoutError extends namedError("ProviderCheckoutError") {
   constructor(provider: PaymentProviderType, failure: ProviderCheckoutFailure) {
     const statusCode = "statusCode" in failure ? failure.statusCode : undefined;
     super(
@@ -20,7 +21,6 @@ export class ProviderCheckoutError extends Error {
         statusCode === undefined ? "" : `:${statusCode}`
       })`,
     );
-    this.name = "ProviderCheckoutError";
   }
 }
 

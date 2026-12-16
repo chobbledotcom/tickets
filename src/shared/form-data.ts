@@ -3,7 +3,12 @@
  * Utilities for reading values from form data (URLSearchParams).
  */
 
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import {
   parseNonNegativeInt,
   parsePositiveInt,
@@ -52,14 +57,10 @@ export class FormParams extends URLSearchParams {
    *  not dropped. A crafted or stale form cannot quietly shrink the set a
    *  write stores. */
   getPositiveIdArray(key: string): Result<number[], string> {
-    const ids: number[] = [];
-    for (const value of this.getAll(key)) {
-      if (value.trim() === "") continue;
+    return parseEach((value: string): Result<number, string> => {
       const id = parsePositiveInt(value);
-      if (id === null) return errorResult(value);
-      ids.push(id);
-    }
-    return okResult(ids);
+      return id === null ? errorResult(value) : okResult(id);
+    })(this.getAll(key).filter((value) => value.trim() !== ""));
   }
 
   /** Validate a repeated field and return selected values in declared order. */

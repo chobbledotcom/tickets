@@ -9,7 +9,8 @@
 
 import type { PairBooking, PairBookings } from "#booking/ticket-moves.ts";
 import type { BookingLine } from "#db/attendee-types.ts";
-import { requiredMapValue, sumOf } from "#fp";
+import { compact, requiredMapValue, sumOf } from "#fp";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { DisplayAttendee, NamedRecord } from "#types";
@@ -67,17 +68,19 @@ export const withPairBookings =
 export const groupAttendeeRows = (
   attendees: DisplayAttendee[],
   orderedListings: readonly NamedRecord[],
-): AttendeeTableRow[] => {
-  const rows: AttendeeTableRow[] = [];
-  for (const lines of Map.groupBy(attendees, (a) => a.id).values()) {
-    const bookedIds = new Set(lines.map((line) => line.listing_id));
-    const listings = orderedListings
-      .filter((listing) => bookedIds.has(listing.id))
-      .map((listing) => ({ id: listing.id, name: listing.name }));
-    if (listings.length === 0) continue;
-    const quantity = sumOf((line: DisplayAttendee) => line.quantity)(lines);
-    const firstLine = requireValue(lines[0], "Grouped attendee has no lines");
-    rows.push({ attendee: { ...firstLine, quantity }, listings });
-  }
-  return rows;
-};
+): AttendeeTableRow[] =>
+  compact(
+    mapGroupedRows(
+      attendees,
+      (a) => a.id,
+      (_id, firstLine, lines): AttendeeTableRow | null => {
+        const bookedIds = new Set(lines.map((line) => line.listing_id));
+        const listings = orderedListings
+          .filter((listing) => bookedIds.has(listing.id))
+          .map((listing) => ({ id: listing.id, name: listing.name }));
+        if (listings.length === 0) return null;
+        const quantity = sumOf((line: DisplayAttendee) => line.quantity)(lines);
+        return { attendee: { ...firstLine, quantity }, listings };
+      },
+    ),
+  );

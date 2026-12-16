@@ -20,6 +20,17 @@ import { tables } from "#db/select/tables.ts";
 import { deleteAllSessions } from "#db/sessions.ts";
 import { update } from "#db/write.ts";
 
+const unwrapKeyOrNull = async (
+  wrapped: WrappedKey,
+  kek: CryptoKey,
+): Promise<CryptoKey | null> => {
+  try {
+    return await unwrapKey(wrapped, kek);
+  } catch {
+    return null;
+  }
+};
+
 export const updateUserPassword = async (
   userId: number,
   opts: {
@@ -36,12 +47,8 @@ export const updateUserPassword = async (
     opts.oldKekVersion >= 2
       ? await deriveKEKFromPassword(opts.oldPassword, opts.oldPasswordHash)
       : await deriveKEK(opts.oldPasswordHash);
-  let dk: CryptoKey;
-  try {
-    dk = await unwrapKey(opts.oldWrappedDataKey, oldKek);
-  } catch {
-    return false;
-  }
+  const dk = await unwrapKeyOrNull(opts.oldWrappedDataKey, oldKek);
+  if (dk === null) return false;
   const newHash = await hashPassword(opts.newPassword);
   const encryptedNewHash = await encrypt(newHash);
   const newWrappedDataKey = await wrapDataKeyForPassword(

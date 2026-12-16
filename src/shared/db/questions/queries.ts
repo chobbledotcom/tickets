@@ -26,8 +26,9 @@ import { from, via } from "#db/select/query.ts";
 import type { NodeOf, Out } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { filter, map, reduce } from "#fp";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+import { filter, map } from "#fp";
+import { mapGroupedRows } from "#shared/fp-records.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Direct question-to-listing assignments, viewed from either side. */
 export const questionListings = linkTableSide(
@@ -88,9 +89,10 @@ const joinedRowsOf = (read: QuestionRead) =>
  * The first row of each question group carries the question's fields. Every
  * row with an answer id adds an answer, in row order. */
 const groupJoinedRows = (rows: JoinedRow[]): QuestionWithAnswers[] =>
-  [...Map.groupBy(rows, (row) => row.q_id)].map(([id, groupRows]) => {
-    const [first] = firstOf(groupRows, "Question group had no rows");
-    return {
+  mapGroupedRows(
+    rows,
+    (row) => row.q_id,
+    (id, first, groupRows) => ({
       answerLevel: first.q_answer_level,
       answers: groupRows.flatMap((row) =>
         row.a_id === null
@@ -115,8 +117,8 @@ const groupJoinedRows = (rows: JoinedRow[]): QuestionWithAnswers[] =>
       displayType: first.q_display_type,
       id,
       text: first.q_text,
-    };
-  });
+    }),
+  );
 
 /** Keep only questions that have at least one answer */
 const withAnswers = filter(
@@ -179,9 +181,6 @@ const emptyQuestionsWithListingIds = (): {
   questionListingMap: QuestionListingMap;
 } => ({ questionListingMap: new Map(), questions: [] });
 
-/** Joined row including the comma-separated listing IDs from GROUP_CONCAT */
-type JoinedRowWithListings = JoinedRow & { listing_ids: string | null };
-
 /** Get questions for multiple listings with listing-ID mapping (for conditional display).
  * Uses a single query with a subquery filter to avoid row multiplication. */
 export const getQuestionsWithListingIds = async (
@@ -225,15 +224,17 @@ export const getQuestionsWithListingIds = async (
 
   if (rows.length === 0) return emptyQuestionsWithListingIds();
 
-  const questionListingMap = reduce(
-    (acc: QuestionListingMap, row: JoinedRowWithListings) => {
-      if (!acc.has(row.q_id) && row.listing_ids !== null) {
-        acc.set(row.q_id, map(Number)(row.listing_ids.split(",")));
-      }
-      return acc;
-    },
-    new Map() as QuestionListingMap,
-  )(rows);
+  const listingEntries = mapGroupedRows(
+    rows,
+    (row) => row.q_id,
+    (id, first): [number, number[]] | null =>
+      first.listing_ids === null
+        ? null
+        : [id, map(Number)(first.listing_ids.split(","))],
+  );
+  const questionListingMap: QuestionListingMap = new Map(
+    listingEntries.filter((entry) => entry !== null),
+  );
 
   const questions = withAnswers(groupJoinedRows(rows));
   return { questionListingMap, questions };

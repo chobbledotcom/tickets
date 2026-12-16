@@ -1,3 +1,4 @@
+import { maxBy } from "@std/collections/max-by";
 import {
   ATTENDEE,
   attendeeAccount,
@@ -21,11 +22,12 @@ import { queryBatchPrimary, queryOnePrimary } from "#db/client.ts";
 import { and, coalesce, equal } from "#db/select/expression.ts";
 import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { mapSequential, sumOf } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
-import { firstOf } from "#shared/required-value.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
@@ -36,7 +38,11 @@ import {
   taxStateInsert,
 } from "#shared/tax/store.ts";
 import { reassessTax } from "#shared/tax/transitions.ts";
-import { NO_TAX, type TaxBasisInput } from "#shared/tax/types.ts";
+import {
+  NO_TAX,
+  type TaxBasisInput,
+  type TaxPolicy,
+} from "#shared/tax/types.ts";
 
 export type TaxSavePreview = {
   token: string;
@@ -69,36 +75,96 @@ const originalBasis = (legs: readonly Transfer[]): TaxBasisInput => ({
     })),
 });
 
-const addLegacyAssessments = (
+const legacyAssessments = (
   attendeeId: number,
   legs: readonly Transfer[],
-  latest: Map<string, StoredTaxAssessment>,
-): void => {
-  const originals = Map.groupBy(
-    legs.filter((leg) => leg.kind === KIND.sale || leg.kind === KIND.modifier),
+  persisted: ReadonlySet<string>,
+): [string, StoredTaxAssessment][] =>
+  mapGroupedRows(
+    legs.filter(
+      (leg) =>
+        (leg.kind === KIND.sale || leg.kind === KIND.modifier) &&
+        !persisted.has(leg.eventGroup),
+    ),
     (leg) => leg.eventGroup,
-  );
-  for (const [bookingGroup, original] of originals) {
-    if (latest.has(bookingGroup)) continue;
-    const [firstLeg] = firstOf(
-      original,
-      `Legacy booking group ${bookingGroup} has no legs`,
-    );
-    const assessment = assessTax(originalBasis(original), NO_TAX);
-    latest.set(bookingGroup, {
-      attendeeId,
+    (bookingGroup, firstLeg, original): [string, StoredTaxAssessment] => [
       bookingGroup,
-      eventGroup: bookingGroup,
-      occurredAt: firstLeg.occurredAt,
-      state: {
-        assessment,
-        kind: legs.some((leg) => leg.reversesGroup === bookingGroup)
-          ? "refunded"
-          : "active",
-        revision: 0,
+      {
+        attendeeId,
+        bookingGroup,
+        eventGroup: bookingGroup,
+        occurredAt: firstLeg.occurredAt,
+        state: {
+          assessment: assessTax(originalBasis(original), NO_TAX),
+          kind: legs.some((leg) => leg.reversesGroup === bookingGroup)
+            ? "refunded"
+            : "active",
+          revision: 0,
+        },
       },
-    });
+    ],
+  );
+
+type PlannedRecord = {
+  after: SqlStatement[];
+  afterTax: number;
+  before: SqlStatement;
+  beforeTax: number;
+  changed: boolean;
+  delta: number;
+};
+
+const planAssessmentRecord = async (
+  record: StoredTaxAssessment,
+  persisted: ReadonlySet<string>,
+  policy: TaxPolicy,
+  occurredAt: string,
+): Promise<PlannedRecord> => {
+  const isPersisted = persisted.has(record.bookingGroup);
+  const before = taxAssessmentGuard(
+    taxRevisionFence(
+      record.bookingGroup,
+      isPersisted ? record.state.revision : -1,
+      record.attendeeId,
+    ),
+  );
+  const seedAfter = isPersisted ? [] : [await taxStateInsert(record)];
+  if (record.state.kind === "refunded") {
+    return {
+      after: seedAfter,
+      afterTax: 0,
+      before,
+      beforeTax: 0,
+      changed: false,
+      delta: 0,
+    };
   }
+  const transition = reassessTax(record.state, policy, record.state.revision);
+  const beforeTax = record.state.assessment.taxAmount;
+  const afterTax = transition.after.assessment.taxAmount;
+  const delta =
+    transition.after.assessment.total - record.state.assessment.total;
+  if (transition.kind === "unchanged") {
+    return {
+      after: seedAfter,
+      afterTax,
+      before,
+      beforeTax,
+      changed: false,
+      delta,
+    };
+  }
+  return {
+    after: [
+      ...seedAfter,
+      ...(await reassessmentStatements(record, transition, occurredAt)),
+    ],
+    afterTax,
+    before,
+    beforeTax,
+    changed: true,
+    delta,
+  };
 };
 
 /** The attendee's ledger still holds what the save read: the same newest row,
@@ -148,11 +214,16 @@ export const buildTaxSavePlan = async (
   const rawPolicy = setting?.value ?? "";
   const policy = parseTaxPolicy(rawPolicy);
   const account = attendeeAccount(attendeeId);
-  const latest = new Map(stored.map((record) => [record.bookingGroup, record]));
-  const persisted = new Set(latest.keys());
-  addLegacyAssessments(attendeeId, legs, latest);
+  const persisted = new Set(stored.map((record) => record.bookingGroup));
+  const latest = new Map([
+    ...stored.map((record): [string, StoredTaxAssessment] => [
+      record.bookingGroup,
+      record,
+    ]),
+    ...legacyAssessments(attendeeId, legs, persisted),
+  ]);
   const beforeBalance = -balanceOf(account)(legs);
-  const highWater = legs.reduce((last, leg) => Math.max(last, leg.id), 0);
+  const highWater = maxBy(legs, (leg) => leg.id)?.id ?? 0;
   const token = await eventGroup([
     "tax-save",
     attendeeId,
@@ -164,6 +235,10 @@ export const buildTaxSavePlan = async (
       stored.map((record) => [record.bookingGroup, record.state.revision]),
     ),
   ]);
+  const occurredAt = nowIso();
+  const planned = await mapSequential((record: StoredTaxAssessment) =>
+    planAssessmentRecord(record, persisted, policy, occurredAt),
+  )([...latest.values()]);
   const before: SqlStatement[] = [
     taxAssessmentGuard(
       sql`COALESCE((SELECT value FROM settings WHERE key = 'tax'), '') = ${rawPolicy}`,
@@ -177,37 +252,15 @@ export const buildTaxSavePlan = async (
     taxAssessmentGuard(
       sql`NOT EXISTS (SELECT 1 FROM processed_payments AS payment WHERE payment.attendee_id = ${attendeeId} AND payment.protected_state = ${CLAIM_MIRROR})`,
     ),
+    ...planned.map((item) => item.before),
   ];
-  const after: SqlStatement[] = [];
-  const occurredAt = nowIso();
-  let beforeTax = 0;
-  let afterTax = 0;
-  let totalDelta = 0;
-  let changed = false;
-  for (const record of latest.values()) {
-    before.push(
-      taxAssessmentGuard(
-        taxRevisionFence(
-          record.bookingGroup,
-          persisted.has(record.bookingGroup) ? record.state.revision : -1,
-          record.attendeeId,
-        ),
-      ),
-    );
-    if (!persisted.has(record.bookingGroup))
-      after.push(await taxStateInsert(record));
-    if (record.state.kind === "refunded") continue;
-    const transition = reassessTax(record.state, policy, record.state.revision);
-    beforeTax += record.state.assessment.taxAmount;
-    afterTax += transition.after.assessment.taxAmount;
-    totalDelta +=
-      transition.after.assessment.total - record.state.assessment.total;
-    if (transition.kind === "unchanged") continue;
-    changed = true;
-    after.push(
-      ...(await reassessmentStatements(record, transition, occurredAt)),
-    );
-  }
+  const after = planned.flatMap((item) => item.after);
+  const sumPlanned = (field: "afterTax" | "beforeTax" | "delta"): number =>
+    sumOf((item: PlannedRecord) => item[field])(planned);
+  const beforeTax = sumPlanned("beforeTax");
+  const afterTax = sumPlanned("afterTax");
+  const totalDelta = sumPlanned("delta");
+  const changed = planned.some((item) => item.changed);
   return {
     after,
     before,

@@ -9,6 +9,7 @@
 import { eventGroup } from "#accounting/refs.ts";
 import { byColumnIn, selectTransfers } from "#accounting/rows.ts";
 import { queryBatchPrimary } from "#db/client.ts";
+import { compact } from "#fp";
 import {
   type CreateReceipts,
   receiptContext,
@@ -16,7 +17,12 @@ import {
 } from "#shared/checkout-complete.ts";
 import { legIdentityDiff } from "#shared/ledger/leg-identity.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 
 /** The name of the receipt at one place of the combined leg list: payments
  *  first, then adjustments. */
@@ -68,19 +74,17 @@ export const newReceiptLegs = async (
       )
     ).map((transfer) => [transfer.reference, transfer]),
   );
-  const fresh: TransferInput[] = [];
-  for (const [position, leg] of legs.entries()) {
-    const prior = stored.get(leg.reference);
-    if (prior === undefined) {
-      fresh.push(leg);
-      continue;
-    }
-    const conflict = storedReceiptConflict(
-      receiptName(receipts, position),
-      prior,
-      leg,
-    );
-    if (conflict !== null) return errorResult(conflict);
-  }
-  return okResult(fresh);
+  const checked = parseEach(
+    (leg: TransferInput, position: number): Result<TransferInput | null> => {
+      const prior = stored.get(leg.reference);
+      if (prior === undefined) return okResult(leg);
+      const conflict = storedReceiptConflict(
+        receiptName(receipts, position),
+        prior,
+        leg,
+      );
+      return conflict === null ? okResult(null) : errorResult(conflict);
+    },
+  )(legs);
+  return checked.ok ? okResult(compact(checked.value)) : checked;
 };

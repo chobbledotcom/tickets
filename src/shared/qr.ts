@@ -5,6 +5,7 @@
 
 import { encode, renderSVG } from "uqr";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
+import { range } from "#fp";
 import type { RawImage } from "#shared/images/types.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
 import type { ListingWithCount } from "#types";
@@ -18,6 +19,7 @@ export const generateQrSvg = (text: string): string =>
 
 /** Pixels per QR module in the PNG a message body carries. */
 const QR_MODULE_SCALE = 8;
+const MODULE_OFFSETS = range(0, QR_MODULE_SCALE);
 const DARK = 0;
 const LIGHT = 255;
 
@@ -28,12 +30,15 @@ const paintModule = (
   x: number,
   y: number,
 ): void => {
-  for (let dy = 0; dy < QR_MODULE_SCALE; dy++) {
-    for (let dx = 0; dx < QR_MODULE_SCALE; dx++) {
+  for (const dy of MODULE_OFFSETS) {
+    for (const dx of MODULE_OFFSETS) {
       const pixel =
         ((y * QR_MODULE_SCALE + dy) * side + x * QR_MODULE_SCALE + dx) * 4;
+      // single-assignment-ignore: Writes red channel into QR pixel buffer.
       data[pixel] = DARK;
+      // single-assignment-ignore: Writes green channel into QR pixel buffer.
       data[pixel + 1] = DARK;
+      // single-assignment-ignore: Writes blue channel into QR pixel buffer.
       data[pixel + 2] = DARK;
     }
   }
@@ -42,6 +47,7 @@ const paintModule = (
 /** Draw each QR module as a square of pixels. */
 const qrPixels = (modules: ReadonlyArray<readonly boolean[]>): RawImage => {
   const side = modules.length * QR_MODULE_SCALE;
+  // single-assignment-ignore: Initializes QR pixel buffer to white pixels.
   const data = new Uint8ClampedArray(side * side * 4).fill(LIGHT);
   for (const [y, row] of modules.entries()) {
     for (const [x, dark] of row.entries()) {

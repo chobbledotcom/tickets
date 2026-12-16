@@ -73,7 +73,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
 
   it("rolls back when a child endpoint was deleted before the tx", async () => {
     const { parent, child } = await parentAndChild();
-    await records.listings.delete(child.id);
+    await records.listings.remove(child.id);
 
     await expect(
       writeCheckedEdge(parent.id, [child.id]),
@@ -84,7 +84,7 @@ describeWithEnv("db > listing-parents > package check", { db: true }, () => {
   it("rejects when the parent endpoint was deleted before the tx", async () => {
     const child = await createTestListing({ name: "Orphaned child" });
     const parent = await createTestListing({ name: "Vanished parent" });
-    await records.listings.delete(parent.id);
+    await records.listings.remove(parent.id);
 
     await expect(writeCheckedEdge(parent.id, [child.id])).rejects.toThrow(
       t("error.listing_deleted"),

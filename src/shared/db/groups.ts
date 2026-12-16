@@ -26,6 +26,7 @@ import {
 } from "#db/listing-prices.ts";
 import { decryptListingWithCount } from "#db/listings/records.ts";
 import { type ListingRecordRow, listingReader } from "#db/listings/select.ts";
+import { executeOn } from "#db/on-tx.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { allRowsById, type NewRecord, newRecordOf } from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
@@ -36,13 +37,14 @@ import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
+  byId,
+  fieldById,
   flatMap,
-  identity,
-  mapById,
   mapNotNullish,
   mapParallel,
   requiredMapValue,
 } from "#fp";
+import { groupToMapForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
 import { packageMemberError } from "#shared/package-membership.ts";
 import {
   GROUP_FIELDS,
@@ -67,7 +69,7 @@ export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
 
 /** Every group keyed by id from the request-cached set. */
 export const getGroupsById = async (): Promise<Map<number, Group>> =>
-  mapById(identity<Group>)(await groups.getAll());
+  byId(await groups.getAll());
 
 /** The id and name that an admin form needs for each group. */
 export const getGroupChoices = () =>
@@ -75,23 +77,19 @@ export const getGroupChoices = () =>
 
 /** Narrow id to name map for every group without loading the full cache. */
 export const getAllGroupNames = async (): Promise<Map<number, string>> =>
-  mapById((group: Pick<Group, "id" | "name">) => group.name)(
-    await getGroupChoices(),
-  );
+  fieldById("name")(await getGroupChoices());
 
 /** Read groups by id straight from the table. */
-export const getGroupsByIds = async (
+export const getGroupsByIds = (
   ids: readonly number[],
 ): Promise<Map<number, Group>> =>
-  ids.length === 0
-    ? new Map()
-    : mapById(identity<Group>)(
-        await readRows(
-          from(tables.groups)
-            .where({ id: [...new Set(ids)] })
-            .everyColumn(),
-        ),
-      );
+  loadByUniqueIds(ids, async (uniqueIds) =>
+    byId(
+      await readRows(
+        from(tables.groups).where({ id: uniqueIds }).everyColumn(),
+      ),
+    ),
+  );
 
 /** Read groups by id, preserving the caller's id order. */
 export const getGroupsInOrder = async (
@@ -143,13 +141,11 @@ export const getListingsByGroupIds = async (
     ({ groupIds, member }: ListingGroups) =>
       groupIds.map((groupId) => [groupId, member] as const),
   )(listingsWithGroups);
-  const entriesByGroup = Map.groupBy(entries, ([groupId]) => groupId);
-  return new Map(
-    groupIds.map((groupId) => [
-      groupId,
-      (entriesByGroup.get(groupId) ?? []).map(([, member]) => member),
-    ]),
-  );
+  return groupToMapForKeys(
+    groupIds,
+    ([groupId]: readonly [number, ListingWithCount]) => groupId,
+    ([, member]) => member,
+  )(entries);
 };
 
 /** Read several groups' members alongside one extra group-keyed read. */
@@ -260,7 +256,7 @@ export const setListingGroupsTx = async (
 
 /** Remove every listing from a group and clear its package price overrides. */
 export const resetGroupListings = async (groupId: number): Promise<void> => {
-  await groupListings.clear(groupId);
+  await groupListings.removeAll(groupId);
   for (const stmt of [
     ...groupFlatPriceStatements(groupId, []),
     ...groupDayPriceStatements(groupId, []),
@@ -352,10 +348,8 @@ export const setGroupPackageMembers = (
   applyPackageMembers(
     groupId,
     members,
-    tx
-      ? async () => new Set(await groupListings.getIds(groupId, tx))
-      : async () => new Set(await groupListings.getIds(groupId)),
-    tx ? (stmt) => tx.execute(stmt) : (stmt) => execute(stmt),
+    async () => new Set(await groupListings.getIds(groupId, tx)),
+    (stmt) => executeOn(stmt, tx),
   );
 
 /** Set the `active` flag on every listing in `groupId`, returning affected rows. */
@@ -363,9 +357,6 @@ export const setGroupListingsActive = async (
   groupId: number,
   active: boolean,
   tx?: TxScope,
-): Promise<number> => {
-  const statement = setGroupListingsActiveStatement(groupId, active);
-  const result =
-    tx === undefined ? await execute(statement) : await tx.execute(statement);
-  return result.rowsAffected;
-};
+): Promise<number> =>
+  (await executeOn(setGroupListingsActiveStatement(groupId, active), tx))
+    .rowsAffected;

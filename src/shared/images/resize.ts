@@ -36,44 +36,68 @@ const axisFootprints = (dstSize: number, srcSize: number): Footprint[] => {
   });
 };
 
+interface PixelSums {
+  a: number;
+  b: number;
+  g: number;
+  r: number;
+  w: number;
+}
+
+const ZERO_SUMS: PixelSums = { a: 0, b: 0, g: 0, r: 0, w: 0 };
+
+const addPixelSample = (
+  sums: PixelSums,
+  view: DataView,
+  offset: number,
+  weight: number,
+): PixelSums => {
+  const alpha = view.getUint8(offset + 3);
+  const alphaWeight = (alpha / 255) * weight;
+  return {
+    a: sums.a + alpha * weight,
+    b: sums.b + view.getUint8(offset + 2) * alphaWeight,
+    g: sums.g + view.getUint8(offset + 1) * alphaWeight,
+    r: sums.r + view.getUint8(offset) * alphaWeight,
+    w: sums.w + weight,
+  };
+};
+
+const overlapOf = (footprint: Footprint, pixel: number): number =>
+  Math.min(footprint.end, pixel + 1) - Math.max(footprint.start, pixel);
+
 /** Calculate one destination pixel from its exact source footprint. */
 const areaAveragePixel = (
-  src: RawImage,
+  view: DataView,
+  width: number,
   column: Footprint,
   row: Footprint,
 ): RgbaPixel => {
-  const { data, width } = src;
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  let accR = 0;
-  let accG = 0;
-  let accB = 0;
-  let accA = 0;
-  let accW = 0;
-  for (const sy of row.pixels) {
-    const wy = Math.min(row.end, sy + 1) - Math.max(row.start, sy);
-    for (const sx of column.pixels) {
-      const wx = Math.min(column.end, sx + 1) - Math.max(column.start, sx);
-      const weight = wx * wy;
-      const offset = (sy * width + sx) * 4;
-      const alpha = view.getUint8(offset + 3);
-      const alphaWeight = (alpha / 255) * weight;
-      accR += view.getUint8(offset) * alphaWeight;
-      accG += view.getUint8(offset + 1) * alphaWeight;
-      accB += view.getUint8(offset + 2) * alphaWeight;
-      accA += alpha * weight;
-      accW += weight;
-    }
-  }
+  const sums = row.pixels.reduce((rowSums, sy) => {
+    const wy = overlapOf(row, sy);
+    return column.pixels.reduce(
+      (colSums, sx) =>
+        addPixelSample(
+          colSums,
+          view,
+          (sy * width + sx) * 4,
+          overlapOf(column, sx) * wy,
+        ),
+      rowSums,
+    );
+  }, ZERO_SUMS);
 
-  const averageAlpha = accA / accW;
+  const averageAlpha = sums.a / sums.w;
   const alphaFraction = averageAlpha / 255;
-  const pixel: RgbaPixel = [0, 0, 0, Math.round(averageAlpha)];
-  if (alphaFraction > 0) {
-    pixel[0] = Math.round(accR / accW / alphaFraction);
-    pixel[1] = Math.round(accG / accW / alphaFraction);
-    pixel[2] = Math.round(accB / accW / alphaFraction);
-  }
-  return pixel;
+  const alphaByte = Math.round(averageAlpha);
+  return alphaFraction > 0
+    ? [
+        Math.round(sums.r / sums.w / alphaFraction),
+        Math.round(sums.g / sums.w / alphaFraction),
+        Math.round(sums.b / sums.w / alphaFraction),
+        alphaByte,
+      ]
+    : [0, 0, 0, alphaByte];
 };
 
 /**
@@ -90,12 +114,21 @@ export const resizeAreaAverage = (
   dstH: number,
 ): RawImage => {
   const out = new Uint8ClampedArray(dstW * dstH * 4);
+  const view = new DataView(
+    src.data.buffer,
+    src.data.byteOffset,
+    src.data.byteLength,
+  );
   const columns = axisFootprints(dstW, src.width);
   const rows = axisFootprints(dstH, src.height);
 
   for (const [dy, row] of rows.entries()) {
     for (const [dx, column] of columns.entries()) {
-      out.set(areaAveragePixel(src, column, row), (dy * dstW + dx) * 4);
+      // single-assignment-ignore: writes averaged RGBA pixel into output buffer
+      out.set(
+        areaAveragePixel(view, src.width, column, row),
+        (dy * dstW + dx) * 4,
+      );
     }
   }
 

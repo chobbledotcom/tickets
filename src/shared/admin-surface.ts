@@ -102,16 +102,17 @@ export const adminPageAudience = (
   route: AdminDestinationDef,
 ): readonly AdminLevel[] => {
   const { pattern } = route;
-  const reached = new Set<AdminLevel>();
-  for (const destination of Object.values(folded.destinations)) {
-    if (
-      destination.pattern === pattern ||
-      destination.pattern.startsWith(`${pattern}/`)
-    ) {
-      for (const level of destination.audience) reached.add(level);
-    }
-  }
-  return [...reached];
+  return [
+    ...new Set(
+      Object.values(folded.destinations)
+        .filter(
+          (destination) =>
+            destination.pattern === pattern ||
+            destination.pattern.startsWith(`${pattern}/`),
+        )
+        .flatMap((destination) => destination.audience),
+    ),
+  ];
 };
 
 const recordPath = (

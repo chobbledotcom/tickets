@@ -10,7 +10,9 @@
  * raises the error.
  */
 
+import { iterateUntilAsync, sum } from "#fp";
 import { errorMessage } from "#shared/error-message.ts";
+import { formattedError } from "#shared/named-error.ts";
 import { delay } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -57,15 +59,16 @@ const RETRYABLE_PAGE_STATUS = 503;
 /** The error a page check raises for a non-OK answer. The wait keeps polling
  * when the site answered a retryable status, because the update page follows
  * the migration that status reports. */
-export class UpdatePageCheckError extends Error {
-  readonly retryable: boolean;
-  readonly status: number;
+export class UpdatePageCheckError extends formattedError(
+  "UpdatePageCheckError",
+  (status: number) => `The update page check failed (HTTP ${status}).`,
+) {
+  constructor(readonly status: number) {
+    super(status);
+  }
 
-  constructor(status: number) {
-    super(`The update page check failed (HTTP ${status}).`);
-    this.name = "UpdatePageCheckError";
-    this.retryable = status === RETRYABLE_PAGE_STATUS;
-    this.status = status;
+  get retryable(): boolean {
+    return this.status === RETRYABLE_PAGE_STATUS;
   }
 }
 
@@ -293,28 +296,26 @@ const loopChecks = async (
   plan: UpdateWaitPlan,
 ): Promise<void> => {
   const { sleep } = waitClockFrom(options);
-  let checked = 1;
-  let runOut: Error | null = null;
-  while (runOut === null) {
+  await iterateUntilAsync(1, async (checked) => {
     // Zero is a real no-sleep path: the ordinary wait's first check must
     // fetch immediately, not on a timer.
     const gap = plan.gap(checked);
     if (gap > 0) await sleep(gap);
     const poll = await pollOnce(options);
     const decision = checkDecision(options, poll);
-    if (decision.kind === "ready") return;
+    if (decision.kind === "ready") return { done: true, value: undefined };
     if (decision.kind === "skip") {
       options.log?.(decision.message);
       await plan.onSkip?.(decision.reason);
-      return;
+      return { done: true, value: undefined };
     }
     if (decision.kind === "abort") {
       throw await plan.failedCheck(decision.lastError);
     }
-    runOut = await plan.giveUp(checked, decision.poll);
-    checked += 1;
-  }
-  throw runOut;
+    const runOut = await plan.giveUp(checked, decision.poll);
+    if (runOut !== null) throw runOut;
+    return { done: false, next: checked + 1 };
+  });
 };
 
 /** Poll the site's read-only page until the update page shows. A failed
@@ -423,16 +424,14 @@ export const waitForBeginPropagation = async (
     giveUp: async (checked, poll) => {
       // One line per check, naming the elapsed segment: a long propagation
       // window stays visible without noise.
-      const elapsed = segments
-        .slice(0, checked)
-        .reduce((sum, segment) => sum + segment, 0);
+      const elapsed = sum(segments.slice(0, checked));
       options.log?.(
         `The site still does not show its update page ${Math.round(elapsed / 1000)} seconds after the flag was set.`,
       );
       if (checked < segments.length) return null;
       return await beginAbortError(
         revert,
-        beginTimedOutBase(segments.reduce((sum, segment) => sum + segment, 0)),
+        beginTimedOutBase(sum(segments)),
         runOutNote(options.expectedBuildTag, poll) ?? "",
       );
     },

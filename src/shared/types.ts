@@ -11,6 +11,7 @@ import type {
   WrappedKey,
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
+import { mapNotNullish } from "#fp";
 import { bindFirst } from "#shared/fp-bind.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -170,21 +171,21 @@ export const DayPricesSchema: v.GenericSchema<
 /** Coerce a stored or parsed value into valid DayPrices (invalid entries drop). */
 export const parseDayPrices = (raw: unknown): DayPrices => {
   if (typeof raw !== "object" || raw === null) return {};
-  const result: DayPrices = {};
-  for (const [key, value] of Object.entries(raw)) {
-    const days = Number(key);
-    const price = Number(value);
-    if (
-      Number.isInteger(days) &&
-      days >= 1 &&
-      days <= MAX_DURATION_DAYS &&
-      Number.isSafeInteger(price) &&
-      price >= 0
-    ) {
-      result[days] = price;
-    }
-  }
-  return result;
+  return Object.fromEntries(
+    mapNotNullish(
+      ([key, value]: [string, unknown]): [number, number] | null => {
+        const days = Number(key);
+        const price = Number(value);
+        return Number.isInteger(days) &&
+          days >= 1 &&
+          days <= MAX_DURATION_DAYS &&
+          Number.isSafeInteger(price) &&
+          price >= 0
+          ? [days, price]
+          : null;
+      },
+    )(Object.entries(raw)),
+  );
 };
 
 /** The subset of listing fields needed to reason about day-count pricing. */
@@ -199,10 +200,10 @@ export const ascending = (a: number, b: number): number => a - b;
 export const availableDayCounts = (listing: DayPricedListing): number[] => {
   if (!listing.customisableDays) return [];
   const max = clampDurationDays(listing.durationDays);
-  return Object.keys(listing.dayPrices)
+  const valid = Object.keys(listing.dayPrices)
     .map(Number)
-    .filter((n) => n >= 1 && n <= max)
-    .sort(ascending);
+    .filter((n) => n >= 1 && n <= max);
+  return valid.toSorted(ascending);
 };
 
 /** Minor-unit price for `days` on a customisable listing, or null when unoffered. */

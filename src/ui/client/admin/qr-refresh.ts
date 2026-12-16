@@ -5,24 +5,28 @@
  *  obvious to anyone watching the screen. Fades the old QR out (500ms), swaps
  *  in the new SVG + URL, then fades the new one in (500ms). */
 
-import type { Failure } from "#shared/result.ts";
+import * as v from "valibot";
+import { parseOrNull } from "#shared/validation/parse.ts";
+import { setValue } from "#src/ui/client/dom.ts";
+import { formSearchParams } from "./form-params.ts";
 
 const REFRESH_INTERVAL_MS = 60_000;
 const FADE_MS = 500;
+const QR_FIELDS = ["customerName", "value", "quantity", "date"];
 
-type RefreshResponseOk = { ok: true; url: string; svg: string };
-type RefreshResponse = RefreshResponseOk | Failure;
+const RefreshResponseOkSchema = v.object({
+  ok: v.literal(true),
+  svg: v.string(),
+  url: v.string(),
+});
+type RefreshResponseOk = v.InferOutput<typeof RefreshResponseOkSchema>;
 
 /** Build the refresh URL from the admin form's current values */
-const buildRefreshUrl = (endpoint: string, form: HTMLFormElement): string => {
-  const data = new FormData(form);
-  const params = new URLSearchParams();
-  for (const key of ["customerName", "value", "quantity", "date"]) {
-    const v = data.get(key);
-    if (typeof v === "string" && v) params.set(key, v);
-  }
-  return `${endpoint}?${params.toString()}`;
-};
+const buildRefreshUrl = (endpoint: string, form: HTMLFormElement): string =>
+  `${endpoint}?${formSearchParams(
+    form,
+    (key, value) => QR_FIELDS.includes(key) && value !== "",
+  ).toString()}`;
 
 /** Fade out → swap → fade in. Animates via inline opacity so the page
  *  only needs a single `transition: opacity` CSS rule. */
@@ -36,7 +40,7 @@ const swap = (
   return new Promise((resolve) => {
     setTimeout(() => {
       svgContainer.innerHTML = data.svg;
-      linkInput.value = data.url;
+      setValue(linkInput, data.url);
       panel.style.opacity = "1";
       resolve();
     }, FADE_MS);
@@ -55,8 +59,8 @@ const refresh = async (
     credentials: "same-origin",
   });
   if (!response.ok) return;
-  const data = (await response.json()) as RefreshResponse;
-  if (data.ok) await swap(panel, svgContainer, linkInput, data);
+  const data = parseOrNull(RefreshResponseOkSchema, await response.json());
+  if (data !== null) await swap(panel, svgContainer, linkInput, data);
 };
 
 /** Boot the refresher when the result panel is present on the page */

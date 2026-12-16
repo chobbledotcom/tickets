@@ -16,10 +16,29 @@ import type { RecoveryEventId } from "#payment/sumup-recovery-machine-spec.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { SUMUP_RECOVERY_BATCH } from "#shared/limits.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger.ts";
 import { dueBatchRunner } from "#shared/maintenance/definition.ts";
 import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
 import { sumupRecoveryOutcome } from "#shared/sumup/recovery.ts";
+
+const checkRecoveryEvent = (
+  checkout: DueSumupCheckout,
+): Promise<RecoveryEventId | null> =>
+  tryOrLogError(
+    ErrorCode.PAYMENT_SESSION,
+    (error) =>
+      `SumUp recovery check failed for ${checkout.sumupId}: ${errorMessage(error)}`,
+    async () => {
+      const { reading, resolved } = await resolveSumupCheckoutById(
+        checkout.sumupId,
+        "SumUp",
+      );
+      return sumupRecoveryOutcome(
+        reading,
+        (await settlePaymentCallback(resolved)).kind,
+      );
+    },
+  );
 
 /** Ask about one checkout and record what the answer amounted to.
  *
@@ -28,21 +47,8 @@ import { sumupRecoveryOutcome } from "#shared/sumup/recovery.ts";
  * database's problem, not this row's, and throws to the task's own retry.
  */
 const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
-  let event: RecoveryEventId;
-  try {
-    const { reading, resolved } = await resolveSumupCheckoutById(
-      checkout.sumupId,
-      "SumUp",
-    );
-    event = sumupRecoveryOutcome(
-      reading,
-      (await settlePaymentCallback(resolved)).kind,
-    );
-  } catch (error) {
-    logError({
-      code: ErrorCode.PAYMENT_SESSION,
-      detail: `SumUp recovery check failed for ${checkout.sumupId}: ${errorMessage(error)}`,
-    });
+  const event = await checkRecoveryEvent(checkout);
+  if (event === null) {
     await delaySumupRecoveryCheck(checkout);
     return;
   }

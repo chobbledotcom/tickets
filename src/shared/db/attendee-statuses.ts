@@ -415,7 +415,7 @@ const deleteStatus = (
   });
 
 export interface AttendeeStatusWrites {
-  delete: (
+  remove: (
     id: number,
     reassignTo?: number,
   ) => Promise<Result<void, AttendeeStatusDeleteError>>;
@@ -427,7 +427,7 @@ export interface AttendeeStatusWrites {
 
 /** The single owner-write boundary for status rows and their invariants. */
 export const attendeeStatusWrites: AttendeeStatusWrites = {
-  delete: deleteStatus,
+  remove: deleteStatus,
   save: saveStatus,
 };
 

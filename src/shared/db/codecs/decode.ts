@@ -13,6 +13,7 @@ import type {
   TableHandle,
   TableName,
 } from "#db/select/tables.ts";
+import { compact } from "#fp";
 import { columnName } from "#shared/column-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -39,16 +40,15 @@ const decodeRow = async (
   row: Row,
   decoders: readonly (readonly [string, Converter])[],
 ): Promise<Row> => {
-  const decoded: Record<string, unknown> = { ...row };
-  await Promise.all(
-    decoders.map(async ([name, codec]) => {
+  const entries = await Promise.all(
+    decoders.map(async ([name, codec]): Promise<[string, unknown] | null> => {
       const stored = row[name];
-      if (stored !== null) {
-        decoded[name] = await codec.decode(stored as never, row.id);
-      }
+      return stored === null
+        ? null
+        : [name, await codec.decode(stored as never, row.id)];
     }),
   );
-  return decoded as Row;
+  return { ...row, ...Object.fromEntries(compact(entries)) } as Row;
 };
 
 /** The result of a statement, with its rows decoded. */

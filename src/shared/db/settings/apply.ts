@@ -17,11 +17,7 @@ import {
   ENCRYPTED_KEY_SET,
   PLAINTEXT_KEY_SET,
 } from "#db/settings/accessors.ts";
-import {
-  type SettingsData,
-  setSnapshotField,
-  snapshot,
-} from "#db/settings/snapshot.ts";
+import { type SettingsData, setSnapshotField } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
@@ -75,15 +71,13 @@ const applyValue = (
   definition: ValueSettingDefinition,
   raw: string | undefined,
 ): void => {
-  const fields = snapshot() as Record<ValueSettingDefinition["key"], unknown>;
   if (definition.kind === "bool") {
-    fields[definition.key] = storedSwitch(definition.default, raw);
+    setSnapshotField(definition.key, storedSwitch(definition.default, raw));
     return;
   }
-  fields[definition.key] = storedChoice(
-    definition.options,
-    definition.default,
-    raw,
+  setSnapshotField(
+    definition.key,
+    storedChoice(definition.options, definition.default, raw) as never,
   );
 };
 

@@ -46,7 +46,7 @@ const countedWords = (
   answer: AnswerOf<"already_checked_in" | "checked_in">,
   wording: Wording,
 ): string =>
-  wording.fill(name, {
+  wording.format(name, {
     listingName: answer.listingName,
     name: answer.name,
     tickets: wording.ticketCount(answer.quantity),
@@ -74,7 +74,7 @@ const ANSWER_WORDS: {
   ],
   checked_in: (answer, wording) => [
     answer.total > answer.quantity
-      ? wording.fill("checkedInPartial", {
+      ? wording.format("checkedInPartial", {
           listingName: answer.listingName,
           name: answer.name,
           tickets: answer.quantity,
@@ -86,7 +86,7 @@ const ANSWER_WORDS: {
   not_found: errorWord("notFound"),
   other: (answer, wording) => [answer.error ?? wording.word("error"), "error"],
   refunded: (answer, wording) => [
-    wording.fill("refunded", { name: answer.name }),
+    wording.format("refunded", { name: answer.name }),
     "error",
   ],
   select_quantity: errorWord("error"),

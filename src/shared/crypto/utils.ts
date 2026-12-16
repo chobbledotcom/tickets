@@ -3,6 +3,8 @@
  * Shared crypto primitives: encoding, token generation, constant-time comparison
  */
 
+import { runningReduce } from "@std/collections/running-reduce";
+import { zip } from "@std/collections/zip";
 import { replacing } from "#shared/replacements.ts";
 
 export const constantTimeEqual = (a: string, b: string): boolean => {
@@ -53,13 +55,11 @@ export const getRandomBytes = (length: number): Uint8Array => {
 export const concatBytes = (
   parts: readonly Uint8Array[],
 ): Uint8Array<ArrayBuffer> => {
-  let total = 0;
-  for (const part of parts) total += part.length;
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    bytes.set(part, offset);
-    offset += part.length;
+  const ends = runningReduce(parts, (end, part) => end + part.length, 0);
+  const bytes = new Uint8Array(ends.at(-1) ?? 0);
+  for (const [part, end] of zip(parts, ends)) {
+    // single-assignment-ignore: writes bytes into preallocated output buffer
+    bytes.set(part, end - part.length);
   }
   return bytes;
 };

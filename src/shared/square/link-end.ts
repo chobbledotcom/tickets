@@ -11,10 +11,12 @@
  * proves nothing, and the row waits out the failure retry.
  */
 
+import * as v from "valibot";
 import type { SquareLinkEndEventId } from "#payment/square-link-end-machine-spec.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { SquareClient } from "#shared/square/client.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /** The one Square client method ending a payment link asks for, named through
  * the real client type so the field stays a read. */
@@ -39,51 +41,35 @@ export const endSquareLink = async (
   return client.checkout.paymentLinks.cancel({ linkId });
 };
 
-/** Read a delete answer body as JSON, or null when it carries none. A body
- * we cannot read proves nothing either way, so the row retries rather than
- * guessing. */
-const jsonOrNull = (text: string): Record<string, unknown> | null => {
-  const parsed = parseJsonOrNull(text);
-  return typeof parsed === "object" && parsed !== null
-    ? (parsed as Record<string, unknown>)
-    : null;
-};
+const CancelledLinkBodySchema = v.object({
+  cancelled_order_id: NonEmptyTextSchema,
+});
 
-/** The order Square proved it canceled, or null when the answer names none. */
-const cancelledOrderIdOf = (body: Record<string, unknown>): string | null => {
-  const id: unknown = body.cancelled_order_id;
-  return typeof id === "string" && id.length > 0 ? id : null;
-};
+/** Square words a paid or completed refusal in the error `code` or `detail`.
+ * The match is whole words only: "UNPAID" contains "PAID", but an unpaid
+ * order can still end. */
+const PaidWordSchema = v.pipe(v.string(), v.regex(/\b(PAID|COMPLETED)\b/));
 
-/** Whether a refusal names a paid or completed order. Square words its
- * refusal in the error `code` and `detail`. The sandbox e2e leg pins the
- * exact shape, so this reads the state words themselves. The match is whole
- * words only: "UNPAID" contains "PAID", but an unpaid order can still end. */
-const refusalNamesPaidOrder = (
-  errors: readonly Record<string, unknown>[],
-): boolean =>
-  errors.some((entry) =>
-    [entry.code, entry.detail].some(
-      (word) => typeof word === "string" && /\b(PAID|COMPLETED)\b/.test(word),
-    ),
-  );
+const PaidOrderErrorSchema = v.union([
+  v.object({ code: PaidWordSchema }),
+  v.object({ detail: PaidWordSchema }),
+]);
+
+const RefusalBodySchema = v.object({ errors: v.array(v.unknown()) });
 
 /** The one event Square's delete answer proves. */
 export const squareLinkEndEventOf = (
   answer: FetchResult,
 ): SquareLinkEndEventId => {
   if (answer.status === 404) return "delete_answered_missing";
-  const body = jsonOrNull(answer.text);
+  const body = parseJsonOrNull(answer.text);
   if (answer.ok) {
-    return body !== null && cancelledOrderIdOf(body) !== null
+    return v.is(CancelledLinkBodySchema, body)
       ? "delete_answered_cancelled"
       : "delete_inconclusive";
   }
-  const errors =
-    body !== null && Array.isArray(body.errors)
-      ? (body.errors as readonly Record<string, unknown>[])
-      : [];
-  return refusalNamesPaidOrder(errors)
+  return v.is(RefusalBodySchema, body) &&
+    body.errors.some((entry) => v.is(PaidOrderErrorSchema, entry))
     ? "delete_refused_paid"
     : "delete_inconclusive";
 };

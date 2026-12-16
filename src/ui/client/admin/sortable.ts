@@ -18,6 +18,7 @@ import {
   createHiddenInput,
   forEachMatch,
   requiredChild,
+  setDomProps,
 } from "#src/ui/client/dom.ts";
 
 /** The event a `local` list sends after a drop changes its order. */
@@ -88,7 +89,7 @@ const postMove = (item: HTMLElement): void => {
   const move = moveFor(item);
   const path = requireValue(handleOf(item).dataset.sortablePath, "path");
   const form = cloneContent(requiredChild<HTMLFormElement>(item, "form"));
-  form.action = `${path}/move-${move.place}`;
+  setDomProps(form, { action: `${path}/move-${move.place}` });
   form.querySelector('input[name="anchor"]')?.remove();
   form.append(
     createHiddenInput("anchor", move.anchor),

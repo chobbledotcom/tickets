@@ -22,16 +22,17 @@ const hasColumnRequirements = (requires: SchemaRequirement): boolean =>
  * declared trigger's table and the tables its body reads are declared too:
  * the apply must leave them ready for syncTriggers to create the trigger. */
 const declaredTables = (requires: SchemaRequirement): readonly string[] => {
-  const tables = new Set([
-    ...(requires.newTables ?? []),
-    ...Object.keys(requires.columns ?? {}),
-  ]);
-  for (const trigger of TRIGGERS) {
-    if (!(requires.triggers ?? []).includes(trigger.name)) continue;
-    tables.add(trigger.table);
-    for (const dependency of Object.keys(trigger.uses)) tables.add(dependency);
-  }
-  return [...tables];
+  const requiredTriggers = requires.triggers ?? [];
+  const triggerTables = TRIGGERS.filter((trigger) =>
+    requiredTriggers.includes(trigger.name),
+  ).flatMap((trigger) => [trigger.table, ...Object.keys(trigger.uses)]);
+  return [
+    ...new Set([
+      ...(requires.newTables ?? []),
+      ...Object.keys(requires.columns ?? {}),
+      ...triggerTables,
+    ]),
+  ];
 };
 
 const runSchemaSync = async (

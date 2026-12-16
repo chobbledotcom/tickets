@@ -73,10 +73,10 @@ const askDoor = async (
     say(text, ask.status === "verify_id" ? "error" : "warning");
     return null;
   };
-  const skipped = wording.fill("skipped", { name: ask.name });
+  const skipped = wording.format("skipped", { name: ask.name });
   if (ask.status === "wrong_listing") {
     const confirmed = await dialogs.confirm(
-      wording.fill("wrongListingConfirm", {
+      wording.format("wrongListingConfirm", {
         listingName: ask.listingName,
         name: ask.name,
       }),
@@ -85,15 +85,15 @@ const askDoor = async (
   }
   if (ask.status === "verify_id") {
     const confirmed = await dialogs.confirm(
-      wording.fill("verifyIdConfirm", { name: ask.name }),
+      wording.format("verifyIdConfirm", { name: ask.name }),
     );
     return confirmed
       ? { id_verified: true }
-      : decline(wording.fill("idMismatch", { name: ask.name }));
+      : decline(wording.format("idMismatch", { name: ask.name }));
   }
   const count = await dialogs.quantity(
     ask.max,
-    wording.fill("selectQuantity", { name: ask.name }),
+    wording.format("selectQuantity", { name: ask.name }),
     wording.ticketCount,
   );
   return count === null ? decline(skipped) : { quantity: count };

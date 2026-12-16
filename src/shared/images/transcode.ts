@@ -8,6 +8,7 @@
  * buffers — one image in, one-or-many WebP variants out.
  */
 
+import { mapSequential } from "#fp";
 import { decodeImage, encodeWebp } from "./codecs.ts";
 import type { DecodableMime } from "./formats.ts";
 import { resizeToMaxWidth } from "./resize.ts";
@@ -35,14 +36,7 @@ export const transcodeToWebp: ImageTargetTranscoder<Uint8Array[]> = async (
   targets,
 ) => {
   const decoded = await decodeImage(data, mime);
-  const variants: Uint8Array[] = [];
-  for (const target of targets) {
-    variants.push(
-      await encodeWebp(
-        resizeToMaxWidth(decoded, target.maxWidth),
-        target.quality,
-      ),
-    );
-  }
-  return variants;
+  return await mapSequential((target: ImageTarget) =>
+    encodeWebp(resizeToMaxWidth(decoded, target.maxWidth), target.quality),
+  )(targets);
 };

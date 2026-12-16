@@ -10,6 +10,7 @@ import { toBase64 } from "#crypto/utils.ts";
 import type { DbProvider, HostingProvider } from "#db/built-sites/types.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import { mapNotNullish } from "#fp";
 import { t, withMessageGroups } from "#i18n";
 import {
   dryRunOrFetchText,
@@ -159,15 +160,12 @@ export const testDbConnection = async (
  */
 export const collectHostSecrets = (
   hostingProvider: HostingProvider = "bunny",
-): [string, string][] => {
-  const secrets: [string, string][] = [];
-  for (const { name, bunnyOnly } of HOST_SECRETS) {
-    if (bunnyOnly && hostingProvider !== "bunny") continue;
+): [string, string][] =>
+  mapNotNullish(({ name, bunnyOnly }: HostSecret): [string, string] | null => {
+    if (bunnyOnly && hostingProvider !== "bunny") return null;
     const value = getEnv(name);
-    if (value) secrets.push([name, value]);
-  }
-  return secrets;
-};
+    return value ? [name, value] : null;
+  })(HOST_SECRETS);
 
 /** Build the base per-site secrets: DB credentials and encryption key. */
 const buildBaseSecrets = (
@@ -267,15 +265,12 @@ const buildSiteOnProvider = async (
     ok: true,
     scheduledTaskKey,
   };
-  let retainedId: number;
-  try {
-    retainedId = await retain(prepared);
-  } catch (error) {
-    return {
-      error: `Failed to retain site: ${errorMessage(error)}`,
-      ok: false,
-    };
-  }
+  const retained = await tryStep("Failed to retain site", async () => ({
+    id: await retain(prepared),
+    ok: true as const,
+  }));
+  if (!retained.ok) return retained;
+  const retainedId = retained.id;
   // The recorded site must not survive a failed build. A record that cannot
   // be deleted appends its own failure, so the provider error stays the
   // first cause in the answer.
@@ -284,7 +279,7 @@ const buildSiteOnProvider = async (
     ok: false;
   }): Promise<BuildSiteResult> => {
     try {
-      await records.built_sites.delete(retainedId);
+      await records.built_sites.remove(retainedId);
     } catch (deleteError) {
       return {
         error: `${failed.error}; the retained record could not be deleted: ${errorMessage(deleteError)}`,

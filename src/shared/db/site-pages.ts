@@ -42,7 +42,7 @@ export const sitePages = requestCachedRows(
 
 /** The nav rows as a read the nav can batch with its other small ones. */
 export const sitePagesNavRead: FillableRead = {
-  fill: (result) => sitePages.prime(resultRows(result)),
+  prime: (result) => sitePages.prime(resultRows(result)),
   statement: navRowsRead,
 };
 

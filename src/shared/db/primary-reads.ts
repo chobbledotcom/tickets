@@ -1,4 +1,5 @@
 import { publicPageCache } from "#db/public-page-reads.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { nowMs } from "#shared/now.ts";
 import { createBooleanScope } from "#shared/request-scoped.ts";
 
@@ -25,14 +26,14 @@ export const createPrimaryCacheRefill = (
   now: () => number = nowMs,
   catchUpMs: number = PRIMARY_READ_AFTER_WRITE_MS,
 ): PrimaryCacheRefill => {
-  let primaryUntil = 0;
+  const primaryUntil = stateCell(0);
   return {
     afterInvalidation: (readFromPrimary) => {
       if (readFromPrimary) {
-        primaryUntil = Math.max(primaryUntil, now() + catchUpMs);
+        primaryUntil.update((until) => Math.max(until, now() + catchUpMs));
       }
     },
     fetch: (load) =>
-      now() < primaryUntil ? runWithPrimaryReads(load) : load(),
+      now() < primaryUntil.get() ? runWithPrimaryReads(load) : load(),
   };
 };

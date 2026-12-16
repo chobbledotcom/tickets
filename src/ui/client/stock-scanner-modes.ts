@@ -23,6 +23,7 @@ import {
   runMove,
   runTransition,
   type ScannerContext,
+  type ScannerState,
   sendTracked,
 } from "#src/ui/client/stock-scanner-api.ts";
 import {
@@ -57,17 +58,18 @@ export const toAuditItem = (
   location_path: location.path,
 });
 
-const showLockedTarget = (
+const lockLocation = (
   ctx: ScannerContext,
+  patch: Partial<ScannerState>,
   targetEl: HTMLElement,
   clearBtn: HTMLButtonElement,
   label: string,
   banner: string,
 ): void => {
-  // single-assignment-ignore: display locked target location label
+  ctx.state.patch(patch);
   targetEl.textContent = label;
   clearBtn.classList.remove("hidden");
-  ctx.state.cameraLoop?.resetLastCode();
+  ctx.state.get().cameraLoop?.resetLastCode();
   ctx.say(banner, "success");
 };
 
@@ -120,7 +122,7 @@ const locationFirstMode = <Target>(spec: {
 };
 
 const handlePutawayScan = locationFirstMode({
-  getTarget: (ctx) => ctx.state.putawayTarget,
+  getTarget: (ctx) => ctx.state.get().putawayTarget,
   needLocationWord: "putawayNeedLocation",
   onItem: async (ctx, target, data) => {
     await runMove(
@@ -133,22 +135,19 @@ const handlePutawayScan = locationFirstMode({
         locationPath: target.path,
       },
       (moved) => {
-        // single-assignment-ignore: refresh locked bin capacity meter
         ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
       },
     );
   },
-  onLocation: (ctx, loc) => {
-    // single-assignment-ignore: lock active putaway destination
-    ctx.state.putawayTarget = { id: loc.location.id, path: loc.location.path };
-    showLockedTarget(
+  onLocation: (ctx, loc) =>
+    lockLocation(
       ctx,
+      { putawayTarget: { id: loc.location.id, path: loc.location.path } },
       ctx.putawayTargetEl,
       ctx.putawayClearBtn,
       `${loc.location.path} (${formatCapacityLine(loc.capacity, ctx.wording)})`,
       ctx.wording.format("putawayLocked", { path: loc.location.path }),
-    );
-  },
+    ),
 });
 
 const handleStatusScan = async (
@@ -168,15 +167,14 @@ const handleStatusScan = async (
 };
 
 const handleAuditScan = locationFirstMode({
-  getTarget: (ctx) => ctx.state.auditLocation,
+  getTarget: (ctx) => ctx.state.get().auditLocation,
   needLocationWord: "auditNeedLocation",
   onItem: (ctx, _loc, data) => {
     const summary = toAuditItem(data.item, data.location);
-    // single-assignment-ignore: append scanned item to active audit session
-    ctx.state.auditScanned = upsertById(ctx.state.auditScanned, summary);
-    const isExpected = ctx.state.auditExpected.some(
-      (item) => item.id === summary.id,
-    );
+    const { auditExpected } = ctx.state.patch((current) => ({
+      auditScanned: upsertById(current.auditScanned, summary),
+    }));
+    const isExpected = auditExpected.some((item) => item.id === summary.id);
     ctx.say(
       isExpected
         ? ctx.wording.format("auditMatched", { sku: summary.sku })
@@ -190,14 +188,13 @@ const handleAuditScan = locationFirstMode({
     return Promise.resolve();
   },
   onLocation: (ctx, loc) => {
-    // single-assignment-ignore: start new bin audit session
-    ctx.state.auditLocation = loc.location;
-    // single-assignment-ignore: store expected bin items
-    ctx.state.auditExpected = [...loc.expected_items];
-    // single-assignment-ignore: reset scanned audit items
-    ctx.state.auditScanned = [];
-    showLockedTarget(
+    lockLocation(
       ctx,
+      {
+        auditExpected: [...loc.expected_items],
+        auditLocation: loc.location,
+        auditScanned: [],
+      },
       ctx.auditTargetEl,
       ctx.auditClearBtn,
       loc.location.path,
@@ -243,15 +240,18 @@ export const scanRawInput = async (
     return;
   }
   const resolved = parseOkOrSayError(ctx, res, WarehouseScanResultSchema);
-  if (resolved !== null) await MODE_HANDLERS[ctx.state.mode](ctx, resolved);
+  if (resolved !== null) {
+    await MODE_HANDLERS[ctx.state.get().mode](ctx, resolved);
+  }
 };
 
 export const renderActiveAudit = (ctx: ScannerContext): void => {
-  if (ctx.state.auditLocation === null) return;
+  const { auditExpected, auditLocation, auditScanned } = ctx.state.get();
+  if (auditLocation === null) return;
   renderAuditPanel(
     ctx.panelEl,
-    ctx.state.auditLocation.path,
-    computeAuditDiff(ctx.state.auditExpected, ctx.state.auditScanned),
+    auditLocation.path,
+    computeAuditDiff(auditExpected, auditScanned),
     ctx.wording,
   );
 };

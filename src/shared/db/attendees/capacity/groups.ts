@@ -18,6 +18,7 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { fieldById, mapById, requiredMapValue, unique } from "#fp";
 import { capacityRuleTypeSql, countsPerDate } from "#shared/capacity-rules.ts";
+import { mapDefinedBy } from "#shared/fp-records.ts";
 import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import type { BatchLookup } from "#shared/request-cache.ts";
 import type { ListingType } from "#types";
@@ -137,17 +138,12 @@ export const remainingByListingOverGroups = (
   listingIds: readonly number[],
   membership: ReadonlyMap<number, number[]>,
   byGroup: ReadonlyMap<number, number>,
-): RemainingMap => {
-  const result: RemainingMap = new Map();
-  for (const id of listingIds) {
-    const limit = tightestGroupLimit(
-      listingGroups.idsFor(membership, id),
-      byGroup,
-    );
-    if (limit !== undefined) result.set(id, limit);
-  }
-  return result;
-};
+): RemainingMap =>
+  mapDefinedBy(
+    listingIds,
+    (id) => id,
+    (id) => tightestGroupLimit(listingGroups.idsFor(membership, id), byGroup),
+  );
 
 /** Load listing membership and the flat list of group ids. */
 const loadMembershipWithGroupIds = async (

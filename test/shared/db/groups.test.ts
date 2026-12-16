@@ -52,7 +52,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(updated?.name).toBe("DB Group Updated");
       expect(updated?.termsAndConditions).toBe("Terms");
 
-      await records.groups.delete(created.id);
+      await records.groups.remove(created.id);
       expect(await records.groups.find(created.id)).toBeNull();
     });
 

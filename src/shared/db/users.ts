@@ -74,6 +74,7 @@ const usersInvalidationListeners: Array<() => void> = [];
 
 /** Register a callback to run whenever the users cache is invalidated. */
 export const onUsersInvalidated = (listener: () => void): void => {
+  // single-assignment-ignore: registers module invalidation listener at load time
   usersInvalidationListeners.push(listener);
 };
 

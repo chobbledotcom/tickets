@@ -9,6 +9,7 @@
  * Uses requestAnimationFrame so the browser sends the form before controls
  * disable. Listeners that call preventDefault skip busy feedback.
  */
+import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
 import {
   isNavigatingClick,
   isNavigatingGetForm,
@@ -28,25 +29,21 @@ const isPostForm = (target: EventTarget | null): target is HTMLFormElement =>
   target instanceof window.HTMLFormElement &&
   target.matches('form[method="POST" i]');
 
+const isFormSubmitButton = (element: Element): element is HTMLButtonElement =>
+  element instanceof window.HTMLButtonElement &&
+  isSubmitButton({
+    disabled: element.disabled,
+    tagName: element.tagName,
+    type: element.getAttribute("type") ?? "",
+  });
+
 const submitButtonFor = (
   form: HTMLFormElement,
   event: Event,
 ): HTMLButtonElement | null => {
   const submitter = (event as SubmitEvent).submitter;
   if (submitter instanceof window.HTMLButtonElement) return submitter;
-  for (const element of Array.from(form.elements)) {
-    if (
-      element instanceof window.HTMLButtonElement &&
-      isSubmitButton({
-        disabled: element.disabled,
-        tagName: element.tagName,
-        type: element.getAttribute("type") ?? "",
-      })
-    ) {
-      return element;
-    }
-  }
-  return null;
+  return Array.from(form.elements).find(isFormSubmitButton) ?? null;
 };
 
 /** Lock POST form controls on native submit and mark the submitter busy. */
@@ -118,21 +115,16 @@ const watchNavigation = <K extends "click" | "submit">(
 
 /** Show a top progress bar when a page navigation takes longer than 250ms. */
 export const initNavigationLoading = (): void => {
-  // single-assignment-ignore: tracks the single active navigation delay timer
-  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  const pendingTimer = createTimerSlot();
 
   const clear = (): void => {
-    if (pendingTimer !== null) {
-      clearTimeout(pendingTimer);
-      pendingTimer = null;
-    }
+    pendingTimer.cancel();
     document.documentElement.removeAttribute(NAV_LOADING_ATTR);
   };
 
   const arm = (): void => {
     clear();
-    pendingTimer = setTimeout(() => {
-      pendingTimer = null;
+    pendingTimer.schedule(() => {
       document.documentElement.setAttribute(NAV_LOADING_ATTR, "true");
     }, NAV_LOADING_DELAY_MS);
   };

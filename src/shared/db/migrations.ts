@@ -24,6 +24,7 @@ import { resetAllCaches } from "#shared/cache-registry.ts";
 import { logDebug } from "#shared/logger.ts";
 import { nowIso } from "#shared/now.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
+import { withErrorHandler } from "#shared/result.ts";
 import { recordScriptVersion } from "#shared/update.ts";
 import {
   ensureDefaultAttendeeStatus,
@@ -37,6 +38,7 @@ import {
 } from "./migrations/errors.ts";
 import {
   acquireMigrationLock,
+  type MigrationLease,
   migrationLockHeldError,
   releaseAfterMigrationFailure,
   releaseMigrationLock,
@@ -327,6 +329,15 @@ const runAcquiredMigrations = async (
   return finished ? "released" : "continue";
 };
 
+/** Run `work` while holding `held`, releasing the lock if `work` fails. */
+const withMigrationLease = <T>(
+  held: MigrationLease,
+  work: () => Promise<T>,
+): Promise<T> =>
+  withErrorHandler(work, async (error) => {
+    if (held.stored) await releaseAfterMigrationFailure(held.token, error);
+  });
+
 const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
   const probe = await probeDbState();
   if (await finishIfUpToDate(probe)) return;
@@ -337,22 +348,22 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
 
   // Only a stored lease is ever given back. A database with no settings table
   // has no row to delete. Trying to delete it swaps this request's retry
-  // message for the pointless write's failure.
-  let held = lease;
-  let result: LockedMigrationResult;
-  try {
-    // Re-check after acquiring the lock because another process can finish
-    // before we take the lock. That check also decides whether the lease is
-    // real yet.
+  // message for the pointless write's failure. Re-check after acquiring the
+  // lock because another process can finish before we take it. That check also
+  // decides whether the lease is real yet.
+  const { active, recheck } = await withMigrationLease(lease, async () => {
     const recheck = await probeDbState();
-    held = await storedLease(lease, recheck.state === "missing_settings");
-    result = await runAcquiredMigrations(recheck, held.token);
-  } catch (error) {
-    if (!held.stored) throw error;
-    return await releaseAfterMigrationFailure(held.token, error);
-  }
-  if (result === "release" && held.stored) {
-    await releaseMigrationLock(held.token);
+    const active = await storedLease(
+      lease,
+      recheck.state === "missing_settings",
+    );
+    return { active, recheck };
+  });
+  const result = await withMigrationLease(active, () =>
+    runAcquiredMigrations(recheck, active.token),
+  );
+  if (result === "release" && active.stored) {
+    await releaseMigrationLock(active.token);
   }
   if (result === "continue") {
     throw new MigrationInProgressError(
@@ -385,9 +396,9 @@ export const clearAllCaches = (): void => {
 export const resetDatabase = async (): Promise<void> => {
   try {
     await executeBatch(
-      [...SCHEMA]
-        .reverse()
-        .map(([name]) => sql`DROP TABLE IF EXISTS ${sqlName(name)}`),
+      SCHEMA.toReversed().map(
+        ([name]) => sql`DROP TABLE IF EXISTS ${sqlName(name)}`,
+      ),
     );
   } finally {
     clearAllCaches();

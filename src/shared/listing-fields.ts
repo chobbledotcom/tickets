@@ -39,12 +39,9 @@ export const mergeListingFields = (
   fieldSettings: ListingFields[],
 ): ListingFields => {
   if (fieldSettings.length === 0) return storedListingFields("");
-  const allFields = new Set<string>();
-  for (const setting of fieldSettings) {
-    for (const f of parseListingFields(setting)) {
-      allFields.add(f);
-    }
-  }
+  const allFields = new Set(
+    fieldSettings.flatMap((setting) => parseListingFields(setting)),
+  );
   return storedListingFields(
     CONTACT_FIELDS.filter((f) => allFields.has(f)).join(","),
   );

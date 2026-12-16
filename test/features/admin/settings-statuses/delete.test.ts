@@ -262,7 +262,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
          WHEN NEW.status_id = ${sqlLiteral(otherId)}
        BEGIN SELECT RAISE(ABORT, 'reassign unavailable'); END`,
       faultName,
-      () => attendeeStatusWrites.delete(busyId, otherId),
+      () => attendeeStatusWrites.remove(busyId, otherId),
     );
     await expect(fault).rejects.toThrow("reassign unavailable");
 

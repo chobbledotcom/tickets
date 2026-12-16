@@ -10,7 +10,6 @@ import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import type { TxScope } from "#db/client.ts";
 import type {
   AnswerRowIdentity,
-  BookingAnswers,
   LineTextAnswer,
   TextAnswer,
 } from "#db/question-types.ts";
@@ -27,7 +26,8 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
+import { mapBy, requiredMapValue } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 
 /** Edits target booked rows only. Merge also carries answers on held rows
  * whose quantity is now zero. */
@@ -62,24 +62,14 @@ const normalizeAnswerSet = (
 const arrayOrEmpty = <T>(value: T[] | undefined): T[] =>
   value === undefined ? [] : value;
 
-const dedupeByQuestion = <T extends { questionId: number }>(
-  answers: T[],
-): T[] => {
-  const answerByQuestion = new Map<number, T>();
-  for (const answer of answers) {
-    answerByQuestion.set(answer.questionId, answer);
-  }
-  return [...answerByQuestion.values()];
-};
+/** One item per key: a repeat keeps the last. */
+const lastBy =
+  <T, K>(keyOf: (item: T) => K) =>
+  (items: readonly T[]): T[] => [
+    ...new Map(items.map((item) => [keyOf(item), item])).values(),
+  ];
 
-/** One answer for each write key: a repeat keeps the last. */
-const dedupeByWriteKey = (
-  answers: AttendeeLineAnswerWrite[],
-): AttendeeLineAnswerWrite[] => [
-  ...new Map(
-    answers.map((answer) => [lineAnswerWriteKey(answer), answer]),
-  ).values(),
-];
+const lastTextByQuestion = lastBy((answer: TextAnswer) => answer.questionId);
 
 type NormalizedAnswerSet = AttendeeAnswerSet & {
   lineAnswers: AttendeeLineAnswerWrite[];
@@ -101,11 +91,14 @@ type AttendeeRef = {
   /** The attendee_id value of one row. */
   idOf: (attendeeId: number) => SqlSlot;
   /** The delete that clears all or selected previous booking answers. */
-  delete: (attendeeIds: number[], questionIds?: number[]) => SqlStatement;
+  deleteStatement: (
+    attendeeIds: number[],
+    questionIds?: number[],
+  ) => SqlStatement;
 };
 
 const idsRef: AttendeeRef = {
-  delete: (attendeeIds, questionIds) =>
+  deleteStatement: (attendeeIds, questionIds) =>
     deleteFrom(tables.attendee_answers).where({
       attendeeId: attendeeIds,
       bookingRowId: null,
@@ -119,7 +112,7 @@ const idsRef: AttendeeRef = {
 const bookedRef = (tokenIndex: string): AttendeeRef => {
   const attendee = attendeeByToken(tokenIndex);
   return {
-    delete: () =>
+    deleteStatement: () =>
       deleteFrom(tables.attendee_answers).where({
         attendeeId: attendee,
         bookingRowId: null,
@@ -144,9 +137,8 @@ const answerRowsInsert = <Row extends { attendeeId: number }>(
         )}
       ) ${afterValues}`;
 
-/** Adds the insert for these rows, or nothing when there are none. */
-const pushAnswerRows = <Row extends { attendeeId: number }>(
-  statements: SqlStatement[],
+/** The statement for these rows, or empty when there are none. */
+const answerRowsStatements = <Row extends { attendeeId: number }>(
   ref: AttendeeRef,
   insert: {
     columns: SqlStatement;
@@ -154,18 +146,18 @@ const pushAnswerRows = <Row extends { attendeeId: number }>(
     rowValues: (row: Row) => SqlSlot[];
     afterValues: SqlStatement;
   },
-): void => {
-  if (insert.rows.length === 0) return;
-  statements.push(
-    answerRowsInsert(
-      ref,
-      insert.columns,
-      insert.rows,
-      insert.rowValues,
-      insert.afterValues,
-    ),
-  );
-};
+): SqlStatement[] =>
+  insert.rows.length === 0
+    ? []
+    : [
+        answerRowsInsert(
+          ref,
+          insert.columns,
+          insert.rows,
+          insert.rowValues,
+          insert.afterValues,
+        ),
+      ];
 
 const attendeeRows = <Row extends object>(
   normalized: Map<number, NormalizedAnswerSet>,
@@ -227,19 +219,19 @@ const lineAnswerStatements = (
     row.exactPackage,
     row.bookedOnly,
   ];
-  const statements: SqlStatement[] = [];
-  pushAnswerRows(statements, ref, {
-    afterValues: sql`DELETE FROM attendee_answers
+  return [
+    ...answerRowsStatements(ref, {
+      afterValues: sql`DELETE FROM attendee_answers
       WHERE (attendee_id, question_id, booking_row_id, unit_index) IN (
         SELECT selected.attendee_id, selected.question_id, line.id, selected.unit_index
         ${fromLine}
       )`,
-    columns,
-    rows: rows.filter((row) => row.textIndex === null),
-    rowValues,
-  });
-  pushAnswerRows(statements, ref, {
-    afterValues: sql`INSERT INTO attendee_answers
+      columns,
+      rows: rows.filter((row) => row.textIndex === null),
+      rowValues,
+    }),
+    ...answerRowsStatements(ref, {
+      afterValues: sql`INSERT INTO attendee_answers
           (attendee_id, question_id, string_id, booking_row_id, unit_index)
         SELECT selected.attendee_id, selected.question_id, selected.string_id,
           line.id, selected.unit_index
@@ -248,11 +240,11 @@ const lineAnswerStatements = (
         ON CONFLICT (attendee_id, question_id, booking_row_id, unit_index)
           WHERE booking_row_id IS NOT NULL
         DO UPDATE SET string_id = excluded.string_id`,
-    columns,
-    rows: rows.filter((row) => row.textIndex !== null),
-    rowValues,
-  });
-  return statements;
+      columns,
+      rows: rows.filter((row) => row.textIndex !== null),
+      rowValues,
+    }),
+  ];
 };
 
 /** The deletes of the previous booking answers. A set that names its
@@ -270,9 +262,11 @@ const bookingAnswerDeletes = (
     const questionIds = set.replaceBookingAnswers;
     return questionIds === undefined || questionIds.length === 0
       ? []
-      : [ref.delete([attendeeId], questionIds)];
+      : [ref.deleteStatement([attendeeId], questionIds)];
   });
-  return replaceAll.length > 0 ? [...named, ref.delete(replaceAll)] : named;
+  return replaceAll.length > 0
+    ? [...named, ref.deleteStatement(replaceAll)]
+    : named;
 };
 
 /** The whole save as plain statements: delete the attendees' previous answers,
@@ -286,17 +280,23 @@ const answerSaveStatements = (
   ref: AttendeeRef,
   alongside: readonly SqlStatement[] = [],
 ): SqlStatement[] => {
-  const statements = bookingAnswerDeletes(normalized, ref);
-  if (preparedStringRows.length > 0) {
-    statements.push(...internWriteStatements(preparedStringRows));
-  }
   const choiceRows = attendeeRows(normalized, (set) =>
     set.answerIds.map((answerId, position) => ({ answerId, position })),
   );
-  pushAnswerRows(statements, ref, {
-    // Last answer per question wins: the row numbers rank each question's
-    // answers by position, descending, and only the first survives.
-    afterValues: sql`, ranked AS (
+  const textIndexByText = mapBy(
+    "text",
+    (row: PreparedStringRow) => row.textIndex,
+  )(preparedStringRows);
+  const textRows = attendeeRows(normalized, (set) => set.textAnswers);
+  return [
+    ...bookingAnswerDeletes(normalized, ref),
+    ...(preparedStringRows.length > 0
+      ? internWriteStatements(preparedStringRows)
+      : []),
+    ...answerRowsStatements(ref, {
+      // Last answer per question wins: the row numbers rank each question's
+      // answers by position, descending, and only the first survives.
+      afterValues: sql`, ranked AS (
         SELECT selected.attendee_id, selected.answer_id, answer.question_id,
           ROW_NUMBER() OVER (
             PARTITION BY selected.attendee_id, answer.question_id
@@ -309,30 +309,24 @@ const answerSaveStatements = (
       SELECT attendee_id, answer_id, question_id
       FROM ranked
       WHERE choice_order = 1`,
-    columns: sql`attendee_id, answer_id, position`,
-    rows: choiceRows,
-    rowValues: (row) => [row.answerId, row.position],
-  });
-  const textIndexByText = new Map(
-    preparedStringRows.map((row) => [row.text, row.textIndex]),
-  );
-  const textRows = attendeeRows(normalized, (set) => set.textAnswers);
-  pushAnswerRows(statements, ref, {
-    // The questions join drops a question deleted between checkout and
-    // finalize instead of inserting an orphan row.
-    afterValues: sql`INSERT INTO attendee_answers (attendee_id, question_id, string_id)
+      columns: sql`attendee_id, answer_id, position`,
+      rows: choiceRows,
+      rowValues: (row) => [row.answerId, row.position],
+    }),
+    ...answerRowsStatements(ref, {
+      // The questions join drops a question deleted between checkout and
+      // finalize instead of inserting an orphan row.
+      afterValues: sql`INSERT INTO attendee_answers (attendee_id, question_id, string_id)
         SELECT selected.attendee_id, selected.question_id, selected.string_id
         FROM selected
         INNER JOIN questions AS question ON question.id = selected.question_id`,
-    columns: sql`attendee_id, question_id, string_id`,
-    rows: textRows,
-    rowValues: (row) => [
-      row.questionId,
-      stringIdOf(requiredMapValue(textIndexByText, row.text)),
-    ],
-  });
-  return [
-    ...statements,
+      columns: sql`attendee_id, question_id, string_id`,
+      rows: textRows,
+      rowValues: (row) => [
+        row.questionId,
+        stringIdOf(requiredMapValue(textIndexByText, row.text)),
+      ],
+    }),
     ...lineAnswerStatements(normalized, ref, textIndexByText),
     ...alongside,
   ];
@@ -349,18 +343,18 @@ const answerSaveStatements = (
 export const prepareAttendeeAnswerSave = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
 ): Promise<PreparedAnswerSave> => {
-  const normalized = new Map<number, NormalizedAnswerSet>(
-    [...answersByAttendee].map(([id, set]) => {
+  const normalized = mapMapValues(
+    answersByAttendee,
+    (set): NormalizedAnswerSet => {
       const answerSet = normalizeAnswerSet(set);
-      return [
-        id,
-        {
-          ...answerSet,
-          lineAnswers: dedupeByWriteKey(arrayOrEmpty(answerSet.lineAnswers)),
-          textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
-        },
-      ];
-    }),
+      return {
+        ...answerSet,
+        lineAnswers: lastBy(lineAnswerWriteKey)(
+          arrayOrEmpty(answerSet.lineAnswers),
+        ),
+        textAnswers: lastTextByQuestion(arrayOrEmpty(answerSet.textAnswers)),
+      };
+    },
   );
   const preparedStringRows = await prepareStringRows(
     [...normalized.values()].flatMap((set) => [
@@ -418,21 +412,6 @@ export type AttendeeListingEntry = {
   listing: { id: number };
 };
 
-/** Adds one listing's answers to its attendee's set. A booking answer keeps
- * its last text. */
-const addListingAnswers = (
-  existing: AttendeeAnswerSet,
-  added: BookingAnswers,
-): void => {
-  existing.answerIds.push(...added.answerIds);
-  if (added.textAnswers.length > 0) {
-    existing.textAnswers = dedupeByQuestion([
-      ...arrayOrEmpty(existing.textAnswers),
-      ...added.textAnswers,
-    ]);
-  }
-};
-
 /**
  * Reduce per-listing answer selections to one answer set per attendee. An
  * attendee booking several listings in the same submission accumulates every
@@ -447,20 +426,32 @@ export const groupListingAnswerSets = (
   listingAnswerIds: Record<string, number[]>,
   listingTextAnswers: Record<string, TextAnswer[]> = {},
 ): Map<number, AttendeeAnswerSet> => {
-  const answersByAttendee = new Map<number, AttendeeAnswerSet>();
-  for (const { attendee, listing } of entries) {
-    const key = String(listing.id);
-    const added: BookingAnswers = {
-      answerIds: arrayOrEmpty(listingAnswerIds[key]),
-      textAnswers: arrayOrEmpty(listingTextAnswers[key]),
-    };
-    if (Object.values(added).every((answers) => answers.length === 0)) continue;
-    const saved = answersByAttendee.get(attendee.id);
-    const existing = saved === undefined ? { answerIds: [] } : saved;
-    addListingAnswers(existing, added);
-    answersByAttendee.set(attendee.id, existing);
-  }
-  return answersByAttendee;
+  const nonEmpty = entries
+    .map(({ attendee, listing }) => {
+      const key = String(listing.id);
+      return {
+        added: {
+          answerIds: arrayOrEmpty(listingAnswerIds[key]),
+          textAnswers: arrayOrEmpty(listingTextAnswers[key]),
+        },
+        attendeeId: attendee.id,
+      };
+    })
+    .filter(
+      ({ added }) => added.answerIds.length > 0 || added.textAnswers.length > 0,
+    );
+  return mapMapValues(
+    Map.groupBy(nonEmpty, (entry) => entry.attendeeId),
+    (group): AttendeeAnswerSet => {
+      const answerIds = group.flatMap(({ added }) => added.answerIds);
+      const textAnswers = lastTextByQuestion(
+        group.flatMap(({ added }) => added.textAnswers),
+      );
+      return textAnswers.length > 0
+        ? { answerIds, textAnswers }
+        : { answerIds };
+    },
+  );
 };
 
 /** Adds an order's line answers to the set of its one attendee. */

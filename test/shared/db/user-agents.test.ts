@@ -40,7 +40,7 @@ describeWithEnv("db user-agents", { db: true }, () => {
   it("clearUserAgentLinksForAgent removes that agent from every user", async () => {
     await userAgents.setIds(1, [1, 2]);
     await userAgents.setIds(2, [2, 3]);
-    await agentUsers.clear(2);
+    await agentUsers.removeAll(2);
     expect(await userAgents.getIds(1)).toEqual([1]);
     expect(await userAgents.getIds(2)).toEqual([3]);
   });

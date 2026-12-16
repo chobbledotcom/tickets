@@ -9,13 +9,13 @@
 
 import { iterateUntilAsync } from "#fp";
 import type { PlainWord, Wording } from "#shared/scanner-words.ts";
-import { NetworkError, UnreadableAnswerError } from "./dom.ts";
+import { NetworkError, textElement, UnreadableAnswerError } from "./dom.ts";
+import { createCoalescedRunner } from "./lifecycle.ts";
 import type { ScanAnswer } from "./scan-answer.ts";
 import type { Say } from "./scanner-messages.ts";
 import {
   deliveryExpired,
   dropFromQueue,
-  isSyncing,
   type QueuedCheckIn,
   queueHolds,
   readQueue,
@@ -54,7 +54,7 @@ const rowOutcome = (
   word: PlainWord,
 ): string =>
   "overAdmission" in answer && answer.overAdmission
-    ? wording.fill("queueItemOverAdmitted", {
+    ? wording.format("queueItemOverAdmitted", {
         admitted: answer.overAdmission.admitted,
         bought: answer.overAdmission.bought,
         name: answer.name,
@@ -68,13 +68,13 @@ const rowOutcome = (
  * elsewhere. */
 const renderQueueCount = (panel: QueuePanel, wording: Wording): void => {
   const count = readQueue().length;
-  panel.summary.textContent = wording.fill(
+  panel.summary.textContent = wording.format(
     count === 1 ? "queueCountOne" : "queueCountOther",
     { count },
   );
   panel.container.classList.toggle(
     "hidden",
-    count === 0 && panel.rows.length === 0,
+    count === 0 && panel.rows.get().length === 0,
   );
 };
 
@@ -84,8 +84,7 @@ const queuedRow = (
   wording: Wording,
   item: QueuedCheckIn,
 ): QueueRow => {
-  const row = document.createElement("li");
-  row.textContent = wording.word("queueItemQueued");
+  const row = textElement("li", wording.word("queueItemQueued"));
   panel.list.appendChild(row);
   return { item, row };
 };
@@ -102,7 +101,7 @@ export const renderQueuePanel = (panel: QueuePanel, wording: Wording): void => {
 
 /** Show `rows` as the panel's rows, under the queued count. */
 const setRows = (panel: QueuePanel, wording: Wording, rows: QueueRow[]) => {
-  panel.rows = rows;
+  panel.rows.write(rows);
   renderQueueCount(panel, wording);
 };
 
@@ -114,29 +113,22 @@ export const appendQueuedRow = (
   wording: Wording,
   item: QueuedCheckIn,
 ): void =>
-  setRows(panel, wording, [...panel.rows, queuedRow(panel, wording, item)]);
+  setRows(panel, wording, [
+    ...panel.rows.get(),
+    queuedRow(panel, wording, item),
+  ]);
 
-/** A sync asked for while another runs re-runs once the running one ends.
- * The ask that arrives mid-run — a returning connection, a disarm — must
- * not die with the run it interrupted. */
-const ask = { again: false };
-
-/** Send every queued check-in and report each one's outcome on its own row.
- * An item leaves the queue only after the door answered it with a scan
- * decision. Nothing is lost when the connection drops mid-sync or the door
- * refuses the page's session. The door answers a replayed check-in with
- * already_checked_in rather than checking anyone in twice. */
-export const syncQueue = async (
+/** Build a coalesced sync runner that sends every queued check-in and reports
+ * each outcome on its own row. An item leaves the queue only after the door
+ * answers with a scan decision. Nothing is lost when the connection drops
+ * mid-sync or the door refuses the session. A sync asked for while another
+ * runs re-runs once after the running one ends. */
+export const createQueueSync = (
   say: Say,
   wording: Wording,
   panel: QueuePanel,
   settleDelivery: SettleDelivery,
-): Promise<void> => {
-  if (isSyncing()) {
-    ask.again = true;
-    return;
-  }
-
+): (() => Promise<void>) => {
   /** Retire one check-in past the door's replay window: it leaves the
    * store without a send. Its row tells the door to scan the ticket
    * again. */
@@ -191,7 +183,7 @@ export const syncQueue = async (
    * is gone, and a resend admits twice. */
   const settleRows = (): Promise<void> =>
     iterateUntilAsync(0, async (index) => {
-      const pair = panel.rows[index];
+      const pair = panel.rows.get()[index];
       if (pair === undefined) return { done: true, value: undefined };
       if (queueHolds(pair.item)) {
         if (deliveryExpired(pair.item, panel.replayWindowMs)) expireRow(pair);
@@ -201,10 +193,8 @@ export const syncQueue = async (
       return { done: false, next: index + 1 };
     });
 
-  await iterateUntilAsync(undefined, async () => {
-    if (!navigator.onLine || readQueue().length === 0) {
-      return { done: true, value: undefined };
-    }
+  return createCoalescedRunner(async () => {
+    if (!navigator.onLine || readQueue().length === 0) return;
     setSyncing(true);
     try {
       say(wording.word("syncRunning"), "success");
@@ -217,8 +207,5 @@ export const syncQueue = async (
     } finally {
       setSyncing(false);
     }
-    if (!ask.again) return { done: true, value: undefined };
-    ask.again = false;
-    return { done: false, next: undefined };
   });
 };

@@ -10,6 +10,10 @@
  * element skip the notice.
  */
 
+import { runningReduce } from "@std/collections/running-reduce";
+import { mapGroupedRows } from "#shared/fp-records.ts";
+import { textElement } from "#src/ui/client/dom.ts";
+
 /** A run of consecutive words that are all changed or all unchanged. */
 export type DiffRun = { text: string; changed: boolean };
 
@@ -25,26 +29,35 @@ export const diffAddressWords = (typed: string, chosen: string): DiffRun[] => {
   const typedWords = new Set(
     typed.split(/\s+/).map(comparableWord).filter(Boolean),
   );
-  const runs: DiffRun[] = [];
-  for (const word of chosen.split(/\s+/).filter(Boolean)) {
-    const changed = !typedWords.has(comparableWord(word));
-    const last = runs[runs.length - 1];
-    if (last && last.changed === changed) {
-      last.text = `${last.text} ${word}`;
-    } else {
-      runs.push({ changed, text: `${word}` });
-    }
-  }
-  return runs;
+  const tagged = chosen
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => ({ changed: !typedWords.has(comparableWord(word)), word }));
+  const grouped = runningReduce(
+    tagged,
+    (prev, current, index) => ({
+      ...current,
+      run:
+        index === 0 || prev.changed === current.changed
+          ? prev.run
+          : prev.run + 1,
+    }),
+    { changed: false, run: 0, word: "" },
+  );
+  return mapGroupedRows(
+    grouped,
+    (entry) => entry.run,
+    (_run, first, entries) => ({
+      changed: first.changed,
+      text: entries.map(({ word }) => word).join(" "),
+    }),
+  );
 };
 
 /** One rendered run: a <mark> for changed words, a plain <span> otherwise.
  * The trailing space keeps the words apart between elements. */
-const runElement = (run: DiffRun): HTMLElement => {
-  const element = document.createElement(run.changed ? "mark" : "span");
-  element.textContent = `${run.text} `;
-  return element;
-};
+const runElement = (run: DiffRun): HTMLElement =>
+  textElement(run.changed ? "mark" : "span", `${run.text} `);
 
 /**
  * Show (or hide) the differences notice after a search result was chosen.
@@ -60,8 +73,7 @@ export const renderAddressDiff = (typed: string, chosen: string): void => {
     output.hidden = true;
     return;
   }
-  const heading = document.createElement("strong");
-  heading.textContent = `${output.dataset.diffHeading ?? ""} `;
+  const heading = textElement("strong", `${output.dataset.diffHeading ?? ""} `);
   output.replaceChildren(heading, ...runs.map(runElement));
   output.hidden = false;
 };

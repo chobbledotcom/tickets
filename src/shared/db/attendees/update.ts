@@ -2,6 +2,8 @@
  * Update operations for attendees and their per-listing bookings.
  */
 
+import { runningReduce } from "@std/collections/running-reduce";
+import { zip } from "@std/collections/zip";
 import {
   type StoredTicketLine,
   spreadTicketMoves,
@@ -14,29 +16,29 @@ import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { ticketLinesQuery } from "#db/attendees/ticket-lines.ts";
 import {
   execute,
-  executeBatch,
   queryAll,
   requireOne,
   resultRows,
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
+import { executeBatchOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { equal, notEqual, plus, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import {
-  addToTotal,
   filter,
   map,
   pipe,
   requiredMapValue,
+  sumByKey,
   sumOf,
   unique,
 } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
-import { itemAt } from "#shared/required-value.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { clampDurationDays, type ListingType } from "#types";
 
 /**
@@ -86,9 +88,7 @@ export const updateAttendeePII = async (
   const statements = await attendeePiiWriteStatements(attendeeId, input);
   // Without a caller transaction the batch is its own atomic write. Opening
   // an interactive transaction around it only adds round trips.
-  await (transaction === undefined
-    ? executeBatch(statements)
-    : transaction.batch(statements));
+  await executeBatchOn(statements, transaction);
 };
 
 /**
@@ -142,20 +142,27 @@ const toDayInterval = (row: GroupBookingRangeRow): DayInterval => ({
   start: row.start_at.slice(0, 10),
 });
 
+const maxString = (left: string, right: string): string =>
+  left > right ? left : right;
+
 /** Daily occupancy after each start/end boundary. */
 const loadsAtBoundaries = (intervals: DayInterval[]): Map<string, number> => {
-  const deltas = new Map<string, number>();
-  for (const { start, end, quantity } of intervals) {
-    addToTotal(deltas, start, quantity);
-    addToTotal(deltas, end, -quantity);
-  }
-  const loads = new Map<string, number>();
-  let running = 0;
-  for (const day of [...deltas.keys()].sort()) {
-    running += requiredMapValue(deltas, day);
-    loads.set(day, running);
-  }
-  return loads;
+  const deltas = sumByKey(
+    (change: { day: string; delta: number }) => change.day,
+    (change) => change.delta,
+  )(
+    intervals.flatMap(({ start, end, quantity }) => [
+      { day: start, delta: quantity },
+      { day: end, delta: -quantity },
+    ]),
+  );
+  const days = [...deltas.keys()].toSorted();
+  const running = runningReduce(
+    days,
+    (total, day) => total + requiredMapValue(deltas, day),
+    0,
+  );
+  return new Map(zip(days, running));
 };
 
 /** Earliest over-capacity boundary covered by one of the changed listing's
@@ -167,36 +174,23 @@ const firstOverCapacityDay = (
   groupLimit: number,
 ): string | null => {
   const loads = loadsAtBoundaries(intervals);
-  // The comparator is a single-line, branchless `localeCompare` on purpose.
-  // Deno coverage mis-attributes a multi-line arrow or `? :` here across
-  // `--parallel` workers.
-  const sortedRanges = [...listingRanges].sort((a, b) =>
-    a.start.localeCompare(b.start),
+  const maxEndByStart = mapMapValues(
+    Map.groupBy(listingRanges, (range) => range.start),
+    (ranges) => ranges.reduce((best, range) => maxString(best, range.end), ""),
   );
   const startDays = unique(
     map((interval: DayInterval) => interval.start)(intervals),
-  ).sort();
-  let rangeIdx = 0;
-  let maxEnd = "";
-  for (const day of startDays) {
-    while (
-      rangeIdx < sortedRanges.length &&
-      itemAt(sortedRanges, rangeIdx, "Range index out of bounds").start <= day
-    ) {
-      const end = itemAt(
-        sortedRanges,
-        rangeIdx,
-        "Range index out of bounds",
-      ).end;
-      if (end > maxEnd) maxEnd = end;
-      rangeIdx++;
-    }
-    if (day >= maxEnd) continue;
-    if (base + requiredMapValue(loads, day) > groupLimit) {
-      return day;
-    }
-  }
-  return null;
+  ).toSorted();
+  const maxEnds = runningReduce(
+    startDays,
+    (maxEnd, day) => maxString(maxEnd, maxEndByStart.get(day) ?? ""),
+    "",
+  );
+  const overflow = zip(startDays, maxEnds).find(
+    ([day, maxEnd]) =>
+      day < maxEnd && base + requiredMapValue(loads, day) > groupLimit,
+  );
+  return overflow ? overflow[0] : null;
 };
 
 /** Pure group-cap sweep over already-loaded booking rows. */
@@ -211,10 +205,10 @@ const groupCapOverflowDay = (
     filter((row: GroupBookingRow) => !countsPerDate(row.listing_type)),
     sumOf((row) => row.quantity),
   )(rows);
-  const intervals = rows.filter(isDailyWithRange).map(toDayInterval);
-  const listingRanges = rows
+  const dailyRows = rows.filter(isDailyWithRange);
+  const intervals = dailyRows.map(toDayInterval);
+  const listingRanges = dailyRows
     .filter((row) => row.listing_id === listingId)
-    .filter(isDailyWithRange)
     .map(toDayInterval);
   return firstOverCapacityDay(intervals, listingRanges, base, groupLimit);
 };

@@ -13,6 +13,7 @@
  */
 
 import type { InValue } from "@libsql/client";
+import { runningReduce } from "@std/collections/running-reduce";
 import {
   and,
   type Condition,
@@ -86,9 +87,6 @@ type Listing<Root> = Readonly<{
   limit?: number;
 }>;
 
-/** The FROM and JOIN text so far, and the words it gave to its tables. */
-type Plan = { readonly parts: SqlStatement[]; readonly aliases: string[] };
-
 const column = (alias: string, name: string): SqlStatement =>
   sqlName(`${alias}.${name}`);
 
@@ -100,68 +98,104 @@ const tableAs = (table: TableHandle<string>, alias: string): SqlStatement =>
     : sql`${sqlName(table.name)} AS ${sqlName(alias)}`;
 
 /** The node of `table` under `alias`: one expression for each column. */
-const nodeOf = (
-  table: TableHandle<string>,
-  alias: string,
-  plan: Plan,
-): Handle => {
-  if (plan.aliases.includes(alias)) {
-    throw new Error(`A read names two tables ${alias}. Give one another word.`);
-  }
-  plan.aliases.push(alias);
-  return Object.fromEntries(
+const columnsNode = (table: TableHandle<string>, alias: string): Handle =>
+  Object.fromEntries(
     table.columns.map(([name]) => [
       fieldName(name),
       fromColumn(column(alias, name), { column: name, table: table.name }),
     ]),
   );
-};
 
 /** Join keys that SQL reads as its own words. */
 const SQL_WORDS: ReadonlySet<string> = new Set(["case", "group"]);
 
-/** The word a joined table goes by: its key, or the key with `Row` after it
- *  where SQL reads the key as its own word. */
-const wordFor = (key: string): string =>
-  SQL_WORDS.has(key) ? `${key}Row` : key;
-
 const joinWord = (left: boolean): SqlStatement =>
   left ? sql`LEFT JOIN` : sql`JOIN`;
 
-/** Put a joined node on its parent. A key that hides a column is refused. */
-const attach = (parent: Handle, key: string, child: Handle): void => {
+/** Copy `parent` with a joined node at `key`. A key that hides a column is
+ *  refused. */
+const withChild = (parent: Handle, key: string, child: Handle): Handle => {
   if (key in parent) {
     throw new Error(`The join ${key} hides a column or a join of that name.`);
   }
-  parent[key] = child;
+  return { ...parent, [key]: child };
+};
+
+type JoinState = {
+  aliases: readonly string[];
+  node: Handle;
+  parts: readonly SqlStatement[];
+};
+
+const foldJoins = <Item>(
+  items: readonly Item[],
+  initial: JoinState,
+  step: (state: JoinState, item: Item) => JoinState,
+): JoinState => runningReduce(items, step, initial).at(-1) ?? initial;
+
+const claimJoinAlias = (aliases: readonly string[], key: string): string => {
+  const word = SQL_WORDS.has(key) ? `${key}Row` : key;
+  if (aliases.includes(word)) {
+    throw new Error(`A read names two tables ${word}. Give one another word.`);
+  }
+  return word;
 };
 
 /** Join each key of `spec` to the node of `table`, and the joins below it. */
 const joinAlong = (
   table: TableHandle<string>,
   alias: string,
-  node: Handle,
   spec: Spec,
   underLeft: boolean,
-  plan: Plan,
-): void => {
-  for (const [key, below] of Object.entries(spec)) {
+  initial: JoinState,
+): JoinState =>
+  foldJoins(Object.entries(spec), initial, (current, [key, below]) => {
     const isVia = below instanceof Via;
     const reference = isVia
       ? referenceOf(below.table, below.edge)
       : referenceOf(table, key);
     const target = isVia ? below.table : reference.target;
     const left = underLeft || (isVia ? below.left : reference.optional);
-    const word = wordFor(key);
-    const child = nodeOf(target, word, plan);
+    const word = claimJoinAlias(current.aliases, key);
+    const childBase = columnsNode(target, word);
     const on = isVia
       ? sql`${column(word, reference.column)} = ${column(alias, "id")}`
       : sql`${column(word, "id")} = ${column(alias, reference.column)}`;
-    plan.parts.push(sql`${joinWord(left)} ${tableAs(target, word)} ON ${on}`);
-    attach(node, key, child);
+    const joinSql = sql`${joinWord(left)} ${tableAs(target, word)} ON ${on}`;
+    const attached = withChild(current.node, key, childBase);
     // recursion-ignore: bounded by static join spec depth
-    joinAlong(target, word, child, isVia ? below.spec : below, left, plan);
-  }
+    const nested = joinAlong(target, word, isVia ? below.spec : below, left, {
+      aliases: [...current.aliases, word],
+      node: childBase,
+      parts: [...current.parts, joinSql],
+    });
+    return {
+      aliases: nested.aliases,
+      node: { ...attached, [key]: nested.node },
+      parts: nested.parts,
+    };
+  });
+
+const applyConditionJoin = (
+  current: JoinState,
+  join: ConditionJoin,
+): JoinState => {
+  const word = claimJoinAlias(current.aliases, join.key);
+  const nextNode = withChild(
+    current.node,
+    join.key,
+    columnsNode(join.table, word),
+  );
+  return {
+    aliases: [...current.aliases, word],
+    node: nextNode,
+    parts: [
+      ...current.parts,
+      sql`${joinWord(join.left)} ${tableAs(join.table, word)} ON ${and(
+        join.on(nextNode),
+      )}`,
+    ],
+  };
 };
 
 const TABLE_WORD = /\b(?:FROM|JOIN)\s+\w+\s+AS\s+(\w+)/gi;
@@ -173,15 +207,16 @@ const refuseHiddenTable = (
   statement: SqlStatement,
   aliases: readonly string[],
 ): void => {
-  const seen = new Set<string>();
-  for (const [, matchWord] of statement.sql.matchAll(TABLE_WORD)) {
-    const word = requireValue(matchWord, "table alias match is missing");
-    if (seen.has(word) && aliases.includes(word)) {
-      throw new Error(
-        `A read inside another names a table ${word}, which hides the outer ${word}. Use .as() to give one another word.`,
-      );
-    }
-    seen.add(word);
+  const words = [...statement.sql.matchAll(TABLE_WORD)].map(([, matchWord]) =>
+    requireValue(matchWord, "table alias match is missing"),
+  );
+  const hidden = words.find(
+    (word, index) => aliases.includes(word) && words.indexOf(word) !== index,
+  );
+  if (hidden !== undefined) {
+    throw new Error(
+      `A read inside another names a table ${hidden}, which hides the outer ${hidden}. Use .as() to give one another word.`,
+    );
   }
 };
 
@@ -207,15 +242,12 @@ const columnOf = (node: unknown, name: string): Expr<InValue> => {
   return valued(held);
 };
 
-const held = (node: unknown, match: object): Expr<boolean>[] =>
-  matching(bindFirst(columnOf)(node), { ...match });
-
 const asNodeTest = <Root, First>(
   conditions: Where<Root, First>,
 ): NodeFn<Root, Condition | readonly Condition[]> =>
   typeof conditions === "function"
     ? conditions
-    : (node) => held(node, conditions);
+    : (node) => matching(bindFirst(columnOf)(node), { ...conditions });
 
 const query = <Root, First>(
   table: TableHandle<string>,
@@ -235,28 +267,31 @@ const query = <Root, First>(
   /** The node, and everything after the selected columns. */
   const planned = () => {
     const { alias } = listing;
-    const plan: Plan = { aliases: [], parts: [] };
-    const handle = nodeOf(table, alias, plan);
-    plan.parts.push(tableAs(table, alias));
-    joinAlong(table, alias, handle, spec, false, plan);
-    for (const join of listing.joins) {
-      const word = wordFor(join.key);
-      attach(handle, join.key, nodeOf(join.table, word, plan));
-      plan.parts.push(
-        sql`${joinWord(join.left)} ${tableAs(join.table, word)} ON ${and(
-          join.on(handle),
-        )}`,
-      );
-    }
+    const withSpec = joinAlong(table, alias, spec, false, {
+      aliases: [alias],
+      node: columnsNode(table, alias),
+      parts: [tableAs(table, alias)],
+    });
+    const {
+      aliases,
+      node: handle,
+      parts,
+    } = foldJoins(listing.joins, withSpec, applyConditionJoin);
     const node = handle as Root;
-    const conditions = listing.wheres.flatMap((where) => where(node));
-    return { aliases: plan.aliases, conditions, node, parts: plan.parts };
+    return {
+      aliases,
+      conditions: listing.wheres.flatMap((where) => where(node)),
+      node,
+      parts,
+    };
   };
 
-  /** `SELECT columns FROM …` with every clause the read says. */
-  const statement = (columns: (node: Root) => SqlStatement): SqlStatement => {
-    const { aliases, conditions, node, parts } = planned();
-    const built = sql`SELECT ${columns(node)} FROM ${sqlJoin(
+  /** `SELECT columnsSql FROM …` with every clause the read says. */
+  const buildStatement = (
+    { aliases, conditions, node, parts }: ReturnType<typeof planned>,
+    columnsSql: SqlStatement,
+  ): SqlStatement => {
+    const built = sql`SELECT ${columnsSql} FROM ${sqlJoin(
       parts,
       sql` `,
     )}${whereTail(conditions)}${tail(
@@ -270,15 +305,21 @@ const query = <Root, First>(
     return conditions.some(matchesNothing) ? matchingNothing(built) : built;
   };
 
-  /** The statement that reads each picked value under its name. */
-  const named = (pick: (node: Root) => Selection): SqlStatement => {
-    let picked: [string, SqlStatement][] = [];
-    const read = statement((node) => {
-      picked = Object.entries(pick(node));
-      return sqlAliased(picked);
-    });
-    return withSources(read, picked);
+  const statement = (columns: (node: Root) => SqlStatement): SqlStatement => {
+    const plan = planned();
+    return buildStatement(plan, columns(plan.node));
   };
+
+  const named = (pick: (node: Root) => Selection): SqlStatement => {
+    const plan = planned();
+    const picked = Object.entries(pick(plan.node));
+    return withSources(buildStatement(plan, sqlAliased(picked)), picked);
+  };
+
+  const pickColumns = (fields: readonly string[]): SqlStatement =>
+    named((node) =>
+      Object.fromEntries(fields.map((field) => [field, columnOf(node, field)])),
+    );
 
   return {
     aggregate: (pick) => {
@@ -294,13 +335,8 @@ const query = <Root, First>(
     count: () =>
       statement(() => sql`COUNT(*) AS count`) as RowsStatement<CountRow>,
     everyColumn: () =>
-      named((node) =>
-        Object.fromEntries(
-          table.columns.map(([column]) => {
-            const field = fieldName(column);
-            return [field, columnOf(node, field)];
-          }),
-        ),
+      pickColumns(
+        table.columns.map(([name]) => fieldName(name)),
       ) as RowsStatement<Picked<First, ColumnOf<First>>>,
     exists: () => wholeCondition(sql`EXISTS (${statement(() => sql`1`)})`),
     groupBy: (group) => next({ group }),
@@ -311,12 +347,10 @@ const query = <Root, First>(
     limit: (limit) => next({ limit }),
     matchesNothing: () => planned().conditions.some(matchesNothing),
     orderBy: (order) => next({ order }),
-    pick: ((...columns: readonly string[]) =>
-      named((node) =>
-        Object.fromEntries(
-          columns.map((column) => [column, columnOf(node, column)]),
-        ),
-      )) as Query<Root, First>["pick"],
+    pick: ((...columns: readonly string[]) => pickColumns(columns)) as Query<
+      Root,
+      First
+    >["pick"],
     probe: () => next({ limit: 1 }).columns(() => sql`1`),
     scalar: (pick) => valued(sql`(${statement(pick)})`),
     select: <Picked extends Selection>(pick: (node: Root) => Picked) =>
@@ -336,24 +370,18 @@ const query = <Root, First>(
 export const tableNode = <Name extends TableName>(
   table: TableHandle<Name>,
   word: string,
-): Node<Name> => nodeOf(table, word, { aliases: [], parts: [] }) as Node<Name>;
+): Node<Name> => columnsNode(table, word) as Node<Name>;
 
 /** The spec of a read that joins nothing. It names no join, so it fits every
  *  table. */
 const NO_JOINS = {} as never;
 
-/** A read of the table under its own word, with no condition yet. */
-const bareRead = <Root>(table: TableHandle<string>): Listing<Root> => ({
-  alias: table.singular,
-  joins: [],
-  wheres: [],
-});
-
 /** Rows of `table`, joined as `spec` says. */
 export const from = <Name extends TableName, const Joined extends Spec = None>(
   table: TableHandle<Name>,
   spec: Joins<Name, Joined> = NO_JOINS,
-): Query<Node<Name, Joined>, Node<Name>> => query(table, spec, bareRead(table));
+): Query<Node<Name, Joined>, Node<Name>> =>
+  query(table, spec, { alias: table.singular, joins: [], wheres: [] });
 
 /** A join of the rows of `table` whose reference `edge` points at the parent. */
 export const via = <

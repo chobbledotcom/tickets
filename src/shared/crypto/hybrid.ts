@@ -219,7 +219,7 @@ export const hybridDecrypt = async (
   );
 
   const result = textDecoder.decode(plaintext);
-  if (cache) hybridDecryptCache.set(encrypted, result);
+  if (cache) hybridDecryptCache.put(encrypted, result);
   return result;
 };
 
@@ -267,7 +267,7 @@ export const getPrivateKeyFromSession = async (
   // Import and return the private key
   const key = await importPrivateKey(privateKeyJwk);
 
-  privateKeyCache.set(sessionToken, key);
+  privateKeyCache.put(sessionToken, key);
   return key;
 };
 
@@ -287,6 +287,6 @@ export const decryptWithOwnerKey = (
  * clears all derived caches without a separate clearEncryptionKeyCache export.
  */
 onEncryptionKeyChange(() => {
-  privateKeyCache.clear();
-  hybridDecryptCache.clear();
+  privateKeyCache.invalidate();
+  hybridDecryptCache.invalidate();
 });

@@ -25,6 +25,7 @@ import type { AuthorizedRefundRequest } from "#payment/refund-provider-authoriza
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { formattedError } from "#shared/named-error.ts";
 import { nowSeconds } from "#shared/now.ts";
 import type { CheckoutIntent, SetupWebhookEndpoint } from "#shared/payments.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
@@ -329,12 +330,10 @@ const refundCharge = (
     unconfigured: REFUND_NOT_SENT,
   });
 
-class StripeCheckoutReadError extends Error {
-  constructor(reason: string) {
-    super(`Stripe checkout could not be read (${reason})`);
-    this.name = "StripeCheckoutReadError";
-  }
-}
+class StripeCheckoutReadError extends formattedError(
+  "StripeCheckoutReadError",
+  (reason: string) => `Stripe checkout could not be read (${reason})`,
+) {}
 
 /** A checkout Stripe says is gone is a genuine absence. Anything else stops
  *  the read loudly, after one logged line naming what Stripe answered. */

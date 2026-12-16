@@ -173,9 +173,8 @@ const stockKindFor =
         if (events.length === 0) return Promise.resolve(ensured.line);
         return namedStep(key, async () => {
           const finalRow = await foldInOrder(
-            events,
             ensured.row,
-            async (current, event) =>
+            async (current, event: string) =>
               unwrap(
                 v.parse(
                   entry.singleSchema,
@@ -189,7 +188,7 @@ const stockKindFor =
                   ),
                 ),
               ),
-          );
+          )(events);
           return warehouseRecordLine(noun, key, true, finalRow.status);
         });
       })(records),
@@ -317,9 +316,8 @@ const ensureStockAttribute = async (
     },
   });
   const finalAttribute = await foldInOrder(
-    PREVIEW_STOCK_ATTRIBUTE.options,
     ensured.row,
-    async (current, text) =>
+    async (current, text: string) =>
       current.options.some((option) => option.text === text)
         ? current
         : (
@@ -331,7 +329,7 @@ const ensureStockAttribute = async (
               { text },
             )
           ).attribute,
-  );
+  )(PREVIEW_STOCK_ATTRIBUTE.options);
   return {
     line: ensured.line,
     optionIdByText: new Map(

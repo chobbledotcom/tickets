@@ -10,6 +10,7 @@
 
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { groupToMap, mapNotNullish } from "#fp";
 import { matchKey } from "#shared/keys.ts";
 import type { Group, ListingWithCount, SitePageItemType } from "#types";
 
@@ -32,15 +33,14 @@ export type NameIndex = Map<string, number[]>;
 const buildIndex = (
   entities: ReadonlyArray<{ id: number; name: string }>,
 ): NameIndex => {
-  const index: NameIndex = new Map();
-  for (const entity of entities) {
+  const keyed = mapNotNullish((entity: { id: number; name: string }) => {
     const key = matchKey(entity.name);
-    if (key === "") continue;
-    const ids = index.get(key);
-    if (ids) ids.push(entity.id);
-    else index.set(key, [entity.id]);
-  }
-  return index;
+    return key === "" ? null : ({ id: entity.id, key } as const);
+  })(entities);
+  return groupToMap(
+    (entry: { id: number; key: string }) => entry.key,
+    (entry) => entry.id,
+  )(keyed);
 };
 
 /** Both entity kinds' name indexes, loaded once so an import can resolve every

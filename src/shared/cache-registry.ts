@@ -28,8 +28,10 @@ export type Unregister = () => void;
 const registrar =
   <T>(members: Set<T>): ((member: T) => Unregister) =>
   (member: T): Unregister => {
+    // single-assignment-ignore: Adds registration entry to process registry.
     members.add(member);
     return () => {
+      // single-assignment-ignore: Removes registration entry from process registry.
       members.delete(member);
     };
   };
@@ -105,10 +107,7 @@ export const resetAllCaches = (cause: CacheInvalidation = "write"): void => {
 const setsIntersect = (
   a: ReadonlySet<string>,
   b: ReadonlySet<string>,
-): boolean => {
-  for (const v of a) if (b.has(v)) return true;
-  return false;
-};
+): boolean => [...a].some((v) => b.has(v));
 
 /**
  * Register `invalidate` to run whenever any of `tables` is written.
@@ -126,11 +125,14 @@ export const registerTableInvalidation = (
   const registration: Registration = { invalidate, whenColumns };
   for (const table of tables) {
     const set = invalidatorsByTable.get(table) ?? new Set<Registration>();
+    // single-assignment-ignore: Adds table invalidator to registry set.
     set.add(registration);
+    // single-assignment-ignore: Stores table invalidator set in registry.
     invalidatorsByTable.set(table, set);
   }
   return () => {
     for (const table of tables) {
+      // single-assignment-ignore: Removes table invalidator from registry set.
       invalidatorsByTable.get(table)?.delete(registration);
     }
   };

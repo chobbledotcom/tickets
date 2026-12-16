@@ -102,15 +102,63 @@ const METHOD_KINDS: ReadonlyMap<string, MutationKind> = new Map([
   ),
 ]);
 
+/* jscpd:ignore-start -- static data, not code */
 /** Platform Web/DOM API receivers whose mutation methods (`headers.set`,
- * `searchParams.set`, `classList.add`, `formData.set`) have no immutable
- * counterpart. */
+ * `searchParams.set`, `classList.add`, `formData.set`, `caches.delete`) have
+ * no immutable counterpart. */
 const PLATFORM_MUTABLE_RECEIVERS: ReadonlySet<string> = new Set([
+  "caches",
   "classList",
   "formData",
   "headers",
   "searchParams",
 ]);
+
+/** Platform DOM property-map receivers whose fields are written or deleted
+ * directly (`el.dataset.state = "ready"`, `delete el.dataset.uploading`,
+ * `el.style.opacity = "0"`). */
+const DOM_PROPERTY_RECEIVERS: ReadonlySet<string> = new Set([
+  "dataset",
+  "style",
+]);
+
+/** Unambiguous DOM/Web element properties with no immutable counterpart.
+ * Ambiguous names (`value`, `type`, `title`, `open`, `id`, `name`, `action`,
+ * `loading`, `href`) stay enforced so plain JS state mutations are never
+ * masked. */
+const DOM_PROPERTIES: ReadonlySet<string> = new Set([
+  "adoptedStyleSheets",
+  "alt",
+  "async",
+  "autoplay",
+  "className",
+  "controls",
+  "defer",
+  "disabled",
+  "fetchPriority",
+  "hidden",
+  "innerHTML",
+  "muted",
+  "onload",
+  "placeholder",
+  "playsInline",
+  "preload",
+  "rel",
+  "required",
+  "returnValue",
+  "src",
+  "srcObject",
+  "tabIndex",
+  "textContent",
+]);
+/* jscpd:ignore-end */
+
+/** Whether a member expression targets an unambiguous DOM property write. */
+const isDomPropertyWrite = (target: ProgramNode): boolean => {
+  if (DOM_PROPERTY_RECEIVERS.has(receiverName(target))) return true;
+  const name = memberPropertyName(target);
+  return name !== null && DOM_PROPERTIES.has(name);
+};
 
 /** The trailing identifier name of a call's receiver (`a.b.headers.set` → `"headers"`),
  * or `""` when the receiver is neither a plain identifier nor a plain member. */
@@ -143,9 +191,9 @@ const DETECTORS: ReadonlyMap<string, Detector> = new Map<string, Detector>([
     "AssignmentExpression",
     (node) => {
       if (node.operator !== "=") return "compound-assignment";
-      return (node.left as ProgramNode).type === "MemberExpression"
-        ? "property-assignment"
-        : null;
+      const left = node.left as ProgramNode;
+      if (left.type !== "MemberExpression") return null;
+      return isDomPropertyWrite(left) ? null : "property-assignment";
     },
   ],
   [
@@ -154,7 +202,14 @@ const DETECTORS: ReadonlyMap<string, Detector> = new Map<string, Detector>([
   ],
   [
     "UnaryExpression",
-    (node) => (node.operator === "delete" ? "delete-operator" : null),
+    (node) => {
+      if (node.operator !== "delete") return null;
+      const arg = node.argument as ProgramNode;
+      return arg.type === "MemberExpression" &&
+        DOM_PROPERTY_RECEIVERS.has(receiverName(arg))
+        ? null
+        : "delete-operator";
+    },
   ],
   ["UpdateExpression", () => "update-expression"],
   [

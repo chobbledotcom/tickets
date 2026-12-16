@@ -4,7 +4,6 @@ import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { getAllPageItems } from "#db/site-page-items.ts";
 import { sitePages } from "#db/site-pages.ts";
-import { emptyListsFor } from "#fp";
 import {
   BENCHMARK_BOOKING_SLUG,
   BENCHMARK_NAV_PAGES,
@@ -117,17 +116,20 @@ describe("cold-start benchmark support", () => {
     expect(() => requiredEnv(key)).toThrow(`${key} is required`);
   });
 
-  test("emptyListsFor stores samples for each requested key", () => {
-    const samples = emptyListsFor<string, number>(["cold", "warm"]);
+  test("samplesFor reads and updates samples for each requested key", () => {
+    const samples = new Map<string, number[]>([
+      ["cold", []],
+      ["warm", []],
+    ]);
     samplesFor(samples, "cold").push(42);
     expect(samplesFor(samples, "cold")).toEqual([42]);
     expect(samplesFor(samples, "warm")).toEqual([]);
   });
 
   test("samplesFor rejects an unknown key", () => {
-    expect(() => samplesFor(emptyListsFor(["cold"]), "warm")).toThrow(
-      "Samples missing for warm",
-    );
+    expect(() =>
+      samplesFor(new Map<string, number[]>([["cold", []]]), "warm"),
+    ).toThrow("Samples missing for warm");
   });
 });
 

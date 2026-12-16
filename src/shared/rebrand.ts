@@ -15,9 +15,12 @@ import {
   type MessageFormatElement,
   parse,
 } from "@formatjs/icu-messageformat-parser";
-import { range, requiredMapValue } from "#fp";
+import { iterateUntil, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
 import { includesAny } from "#fp-strings";
+import { mapAccum, unfoldWithState } from "#shared/fp-cells.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { quoteStateAfter } from "#shared/top-level-commas.ts";
 
 /**
  * A message with neither `{` (ICU placeholder) nor `'` (ICU quote escaping)
@@ -56,7 +59,7 @@ type ScanState = {
   /** The unfinished tag is a `<code …>` opener, so closing it starts a code span. */
   tagIsCode: boolean;
   /** Inside a quoted attribute value, where a `>` is text, not the tag's end. */
-  quote: '"' | "'" | null;
+  quote: string | null;
 };
 
 const freshScan = (): ScanState => ({
@@ -66,22 +69,31 @@ const freshScan = (): ScanState => ({
   tagIsCode: false,
 });
 
+const TAG_QUOTES = `"'`;
+
 /**
  * The index of the `>` that really ends the tag, skipping any `>` inside a
  * quoted attribute value — or -1 when the tag runs past this node. The quote
  * state lives on the scan so a value an ICU argument split stays quoted into
  * the next node.
  */
-const scanTagEnd = (copy: string, from: number, state: ScanState): number => {
-  for (const i of range(from, copy.length)) {
+const scanTagEnd = (
+  copy: string,
+  from: number,
+  initialQuote: string | null,
+): { end: number; quote: string | null } =>
+  iterateUntil<
+    { i: number; quote: string | null },
+    { end: number; quote: string | null }
+  >({ i: from, quote: initialQuote }, ({ i, quote }) => {
+    if (i >= copy.length) return { done: true, value: { end: -1, quote } };
     const char = copy.charAt(i);
-    if (state.quote) {
-      if (char === state.quote) state.quote = null;
-    } else if (char === '"' || char === "'") state.quote = char;
-    else if (char === ">") return i;
-  }
-  return -1;
-};
+    if (!quote && char === ">") return { done: true, value: { end: i, quote } };
+    return {
+      done: false,
+      next: { i: i + 1, quote: quoteStateAfter(quote, char, TAG_QUOTES) },
+    };
+  });
 
 const CODE_CLOSE = "</code>";
 
@@ -91,52 +103,55 @@ const opensCode = (rest: string): boolean => /^<code\b/i.test(rest);
 /** Rewrites a run of plain prose (no tags or code in it). */
 type ProseRewriter = (prose: string) => string;
 
-/** Rewrites one literal node's copy, tracking spans across nodes via the state. */
-type CopyRewriter = (copy: string, state: ScanState) => string;
+/** Rewrites one literal node's copy, returning the new text and exit state. */
+type CopyRewriter = (
+  copy: string,
+  state: ScanState,
+) => { state: ScanState; text: string };
 
 const takeCodeSpan = (copy: string, from: number): number =>
   copy.toLowerCase().indexOf(CODE_CLOSE, from);
 
-/** One scanner move: the text to emit, and where to continue (-1 = at the end). */
-type ScanStep = { text: string; next: number };
-
-/**
- * A step that copies a protected span verbatim through its closing marker.
- * Runs `onClose` when the span ends in this node, or emits the whole rest when
- * the close sits in a later node.
- */
-const spanStep =
-  (
-    findClose: (copy: string, i: number) => number,
-    markerLength: number,
-    onClose: (state: ScanState) => void,
-  ) =>
-  (copy: string, i: number, state: ScanState): ScanStep => {
-    const end = findClose(copy, i);
-    if (end === -1) return { next: -1, text: copy.slice(i) };
-    onClose(state);
-    return {
-      next: end + markerLength,
-      text: copy.slice(i, end + markerLength),
-    };
-  };
+/** One scanner move: emitted text, next state, and next index (-1 = end). */
+type ScanStep = { next: number; state: ScanState; text: string };
 
 /** Inside a code example: emit it verbatim until (and including) `</code>`. */
-const stepCode = spanStep(takeCodeSpan, CODE_CLOSE.length, (state) => {
-  state.inCode = false;
-});
+const stepCode = (copy: string, i: number, state: ScanState): ScanStep => {
+  const end = takeCodeSpan(copy, i);
+  if (end === -1) return { next: -1, state, text: copy.slice(i) };
+  return {
+    next: end + CODE_CLOSE.length,
+    state: { ...state, inCode: false },
+    text: copy.slice(i, end + CODE_CLOSE.length),
+  };
+};
+
+const finishTag = (
+  prefix: string,
+  copy: string,
+  tagStart: number,
+  scanFrom: number,
+  state: ScanState,
+  tagIsCode: boolean,
+): ScanStep => {
+  const { end, quote } = scanTagEnd(copy, scanFrom, state.quote);
+  if (end === -1) {
+    return {
+      next: -1,
+      state: { ...state, inTag: true, quote, tagIsCode },
+      text: prefix + copy.slice(tagStart),
+    };
+  }
+  return {
+    next: end + 1,
+    state: { inCode: tagIsCode, inTag: false, quote, tagIsCode: false },
+    text: prefix + copy.slice(tagStart, end + 1),
+  };
+};
 
 /** Inside an unfinished tag: emit it verbatim until (and including) its real `>`. */
 const stepTag = (copy: string, i: number, state: ScanState): ScanStep =>
-  spanStep(
-    (tagCopy, from) => scanTagEnd(tagCopy, from, state),
-    1,
-    (closed) => {
-      closed.inTag = false;
-      closed.inCode = closed.tagIsCode;
-      closed.tagIsCode = false;
-    },
-  )(copy, i, state);
+  finishTag("", copy, i, i, state, state.tagIsCode);
 
 /** Rebrand prose up to the next tag, then emit it (or mark it unfinished). */
 const stepProse = (
@@ -146,38 +161,39 @@ const stepProse = (
   rebrandProse: ProseRewriter,
 ): ScanStep => {
   const open = copy.indexOf("<", i);
-  if (open === -1) return { next: -1, text: rebrandProse(copy.slice(i)) };
-  const prose = rebrandProse(copy.slice(i, open));
-  const end = scanTagEnd(copy, open + 1, state);
-  if (end === -1) {
-    state.inTag = true;
-    state.tagIsCode = opensCode(copy.slice(open));
-    return { next: -1, text: prose + copy.slice(open) };
+  if (open === -1) {
+    return { next: -1, state, text: rebrandProse(copy.slice(i)) };
   }
-  state.inCode = opensCode(copy.slice(open));
-  return { next: end + 1, text: prose + copy.slice(open, end + 1) };
+  return finishTag(
+    rebrandProse(copy.slice(i, open)),
+    copy,
+    open,
+    open + 1,
+    state,
+    opensCode(copy.slice(open)),
+  );
 };
 
 const rebrandLiteral = (
   copy: string,
   rebrandProse: ProseRewriter,
-  state: ScanState,
-): string => {
-  let out = "";
-  let i = 0;
-  // Every step emits at least one character, so a scan never needs more steps
-  // than the copy has characters. A -1 means the span runs into a later node.
-  for (const _move of range(0, copy.length)) {
-    if (i === -1 || i >= copy.length) break;
+  initialState: ScanState,
+): { state: ScanState; text: string } => {
+  // Every step emits at least one character, so a scan terminates cleanly.
+  // A -1 means the span runs into a later node.
+  const { items: parts, state: final } = unfoldWithState<
+    { i: number; state: ScanState },
+    string
+  >(({ i, state }) => {
+    if (i === -1 || i >= copy.length) return null;
     const step = state.inCode
       ? stepCode(copy, i, state)
       : state.inTag
         ? stepTag(copy, i, state)
         : stepProse(copy, i, state, rebrandProse);
-    out += step.text;
-    i = step.next;
-  }
-  return out;
+    return { next: { i: step.next, state: step.state }, value: step.text };
+  })({ i: 0, state: initialState });
+  return { state: final.state, text: parts.join("") };
 };
 
 /**
@@ -188,16 +204,36 @@ const rebrandLiteral = (
 const rebrandBranches = (
   options: Record<string, { value: MessageFormatElement[] }>,
   rebrandCopy: CopyRewriter,
-  state: ScanState,
-): void => {
-  const entry = { ...state };
-  let adopted = false;
-  for (const branch of Object.values(options)) {
-    const branchState = { ...entry };
-    rebrandIcuNodes(branch.value, rebrandCopy, branchState);
-    if (!adopted) Object.assign(state, branchState);
-    adopted = true;
+  entryState: ScanState,
+): {
+  options: Record<string, { value: MessageFormatElement[] }>;
+  state: ScanState;
+} => {
+  const results = Object.entries(options).map(([key, branch]) => {
+    const next = rebrandIcuNodes(branch.value, rebrandCopy, entryState);
+    return [key, { ...branch, value: next.nodes }, next.state] as const;
+  });
+  const first = requireValue(results[0], "ICU plural/select has no branches");
+  return {
+    options: Object.fromEntries(results.map(([key, branch]) => [key, branch])),
+    state: first[2],
+  };
+};
+
+const advanceIcuNode = (
+  node: MessageFormatElement,
+  rebrandCopy: CopyRewriter,
+  current: ScanState,
+): readonly [ScanState, MessageFormatElement] => {
+  if (isLiteralElement(node)) {
+    const next = rebrandCopy(node.value, current);
+    return [next.state, { ...node, value: next.text }];
   }
+  if (isPluralElement(node) || isSelectElement(node)) {
+    const next = rebrandBranches(node.options, rebrandCopy, current);
+    return [next.state, { ...node, options: next.options }];
+  }
+  return [current, node];
 };
 
 /**
@@ -206,15 +242,19 @@ const rebrandBranches = (
  * so they can never be rewritten.
  */
 const rebrandIcuNodes = (
-  nodes: MessageFormatElement[],
+  nodes: readonly MessageFormatElement[],
   rebrandCopy: CopyRewriter,
-  state: ScanState,
-): void => {
-  for (const node of nodes) {
-    if (isLiteralElement(node)) node.value = rebrandCopy(node.value, state);
-    else if (isPluralElement(node) || isSelectElement(node))
-      rebrandBranches(node.options, rebrandCopy, state);
-  }
+  initialState: ScanState,
+): { nodes: MessageFormatElement[]; state: ScanState } => {
+  const { items: rewritten, state } = mapAccum<
+    ScanState,
+    MessageFormatElement,
+    MessageFormatElement
+  >((current, node) => advanceIcuNode(node, rebrandCopy, current))(
+    nodes,
+    initialState,
+  );
+  return { nodes: rewritten, state };
 };
 
 /**
@@ -232,23 +272,30 @@ const rebrandIcuNodes = (
 export const buildReplacer = (raw: string | undefined): Replacer => {
   if (!raw) return identity;
 
-  const map = new Map<string, { lower: string; title: string }>();
-  for (const pair of raw.split(",")) {
-    const [from = "", to = ""] = pair.split("|");
-    const search = from.trim().toLowerCase();
-    const replace = to.trim().toLowerCase();
-    // First definition of a term wins.
-    if (!search || !replace || map.has(search)) continue;
-    map.set(search, { lower: replace, title: titleCase(replace) });
-  }
+  const pairs = mapNotNullish(
+    (
+      pair: string,
+    ): readonly [string, { lower: string; title: string }] | null => {
+      const [from = "", to = ""] = pair.split("|");
+      const search = from.trim().toLowerCase();
+      const replace = to.trim().toLowerCase();
+      return search && replace
+        ? [search, { lower: replace, title: titleCase(replace) }]
+        : null;
+    },
+  )(raw.split(","));
+  // First definition of a term wins.
+  const map = new Map(
+    uniqueBy(
+      ([search]: readonly [string, { lower: string; title: string }]) => search,
+    )(pairs),
+  );
   if (map.size === 0) return identity;
 
   // Longest terms first so overlapping prefixes match maximally (for example,
   // a configured "foobar" wins over "foo" on the input "foobar").
-  const pattern = [...map.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join("|");
+  const sortedKeys = [...map.keys()].toSorted((a, b) => b.length - a.length);
+  const pattern = sortedKeys.map(escapeRegExp).join("|");
   const regex = new RegExp(pattern, "gi");
 
   const rebrandProse: ProseRewriter = (prose) =>
@@ -258,13 +305,12 @@ export const buildReplacer = (raw: string | undefined): Replacer => {
       return first === first.toLowerCase() ? entry.lower : entry.title;
     });
 
-  const rebrandCopy = (copy: string, state: ScanState): string =>
+  const rebrandCopy: CopyRewriter = (copy, state) =>
     rebrandLiteral(copy, rebrandProse, state);
 
   return (template) => {
-    if (!needsIcu(template)) return rebrandCopy(template, freshScan());
+    if (!needsIcu(template)) return rebrandCopy(template, freshScan()).text;
     const nodes = parse(template, { ignoreTag: true });
-    rebrandIcuNodes(nodes, rebrandCopy, freshScan());
-    return nodes;
+    return rebrandIcuNodes(nodes, rebrandCopy, freshScan()).nodes;
   };
 };

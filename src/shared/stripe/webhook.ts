@@ -1,5 +1,12 @@
 import { settingsRead } from "#db/settings/read.ts";
+import { mapNotNullish } from "#fp";
 import { ErrorCode } from "#shared/logger.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";
 import {
   type ProviderDelivery,
@@ -7,24 +14,18 @@ import {
   providerWebhookVerifier,
 } from "#shared/webhook-verification.ts";
 
-type HeaderPartResult =
-  | { ok: true; key: string; value: string | null }
-  | { ok: false; reason: string };
+type HeaderPart = { key: string; value: string | null };
 
-const readHeaderPart = (part: string): HeaderPartResult => {
+const readHeaderPart = (part: string): Result<HeaderPart> => {
   const separator = part.indexOf("=");
   const key = separator === -1 ? part : part.slice(0, separator);
   if (separator !== part.lastIndexOf("=")) {
-    return {
-      ok: false,
-      reason: key === "t" ? "invalid timestamp" : "invalid signature",
-    };
+    return errorResult(key === "t" ? "invalid timestamp" : "invalid signature");
   }
-  return {
+  return okResult({
     key,
-    ok: true,
     value: separator === -1 ? null : part.slice(separator + 1),
-  };
+  });
 };
 
 /** Read the `t` and `v1` entries of a Stripe-Signature header. The last `t`
@@ -32,18 +33,13 @@ const readHeaderPart = (part: string): HeaderPartResult => {
 const stripeSignatureParts = ({
   signature,
 }: ProviderDelivery): SignatureParts => {
-  let timestamp: string | null = null;
-  const signatures: string[] = [];
-  for (const part of signature.split(",")) {
-    const parsed = readHeaderPart(part);
-    if (!parsed.ok) return parsed;
-    const { key, value } = parsed;
-    if (key === "t") {
-      timestamp = value;
-    } else if (key === "v1" && value) {
-      signatures.push(value);
-    }
-  }
+  const parsed = parseEach(readHeaderPart)(signature.split(","));
+  if (!parsed.ok) return { ok: false, reason: parsed.error };
+  const timestamp =
+    parsed.value.findLast(({ key }) => key === "t")?.value ?? null;
+  const signatures = mapNotNullish(({ key, value }: HeaderPart) =>
+    key === "v1" && value ? value : null,
+  )(parsed.value);
   return { ok: true, signatures, timestamp };
 };
 

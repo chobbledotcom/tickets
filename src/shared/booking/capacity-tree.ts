@@ -44,15 +44,15 @@ export const packageQuantityLimit = (
     (row) => row.groupId,
     (row) => row.tickets,
   )(groupTickets);
-  let limit = perMember;
-  for (const [groupId, ticketsNeeded] of ticketsNeededByGroup) {
-    limit = Math.min(
-      limit,
-      ticketsThatFitInPool(
-        requiredMapValue(groupRemainingByGroupId, groupId),
-        ticketsNeeded,
+  return [...ticketsNeededByGroup].reduce(
+    (limit, [groupId, ticketsNeeded]) =>
+      Math.min(
+        limit,
+        ticketsThatFitInPool(
+          requiredMapValue(groupRemainingByGroupId, groupId),
+          ticketsNeeded,
+        ),
       ),
-    );
-  }
-  return limit;
+    perMember,
+  );
 };

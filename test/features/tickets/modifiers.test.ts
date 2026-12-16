@@ -115,7 +115,7 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
       eventId: "evt_ticket_deleted",
       name: "Gone offer",
     });
-    await records.modifiers.delete(modifierId);
+    await records.modifiers.remove(modifierId);
     const html = await ticketPageHtml(attendee);
     expectIncludesAll(html, [
       "Price change",

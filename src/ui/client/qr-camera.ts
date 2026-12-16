@@ -7,6 +7,9 @@
 
 import jsQRModule from "jsqr";
 import * as v from "valibot";
+import { recordCell } from "#shared/fp-cells.ts";
+import { setDomProps } from "#src/ui/client/dom.ts";
+import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
 import { FADE_DELAY_MS, type Say } from "#src/ui/client/scanner-messages.ts";
 
 /** What the bundle reads from one decoded QR code. */
@@ -28,13 +31,11 @@ export const QR_CAMERA_INTERVAL_MS = 150;
 export const stopCameraStream = (video: HTMLVideoElement): void => {
   const tracks = (video.srcObject as MediaStream | null)?.getTracks() ?? [];
   for (const track of tracks) track.stop();
-  // single-assignment-ignore: detach DOM media stream
   video.srcObject = null;
 };
 
 const openCameraStream = async (video: HTMLVideoElement): Promise<boolean> => {
   try {
-    // single-assignment-ignore: attach camera stream to video element
     video.srcObject = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment" },
     });
@@ -108,28 +109,24 @@ export const startQrCamera = (
   const cooldownMs = options.cooldownMs ?? QR_CAMERA_COOLDOWN_MS;
   const intervalMs = options.intervalMs ?? QR_CAMERA_INTERVAL_MS;
   const forgetDelayMs = options.forgetDelayMs ?? FADE_DELAY_MS;
-  const state = {
-    forgetTimer: 0,
+  const nextTimer = createTimerSlot();
+  const forgetTimer = createTimerSlot();
+  const state = recordCell({
     lastCode: "",
     lastScanTime: 0,
-    nextTimer: 0,
     processing: false,
     stopped: false,
-  };
+  });
 
   const again = (): void => {
-    if (state.stopped) return;
-    // single-assignment-ignore: browser timer handle state
-    state.nextTimer = setTimeout(scan, intervalMs);
+    if (state.get().stopped) return;
+    nextTimer.schedule(scan, intervalMs);
   };
 
   const decode = options.decode ?? decodeQrOrNull;
 
   const frameCodeOrNull = (): string | null => {
-    // single-assignment-ignore: sync canvas to video dimensions
-    canvas.width = video.videoWidth;
-    // single-assignment-ignore: sync canvas to video dimensions
-    canvas.height = video.videoHeight;
+    setDomProps(canvas, { height: video.videoHeight, width: video.videoWidth });
     ctx.drawImage(video, 0, 0);
     return decode(ctx.getImageData(0, 0, canvas.width, canvas.height));
   };
@@ -140,30 +137,26 @@ export const startQrCamera = (
     } catch (error: unknown) {
       options.onError?.(error);
     } finally {
-      // single-assignment-ignore: clear camera processing gate
-      state.processing = false;
+      state.patch({ processing: false });
       again();
     }
   };
 
   const nextRawCode = (): string | null => {
-    const cooling = Date.now() - state.lastScanTime < cooldownMs;
+    const { lastScanTime, processing } = state.get();
+    const cooling = Date.now() - lastScanTime < cooldownMs;
     const waiting = video.readyState < video.HAVE_ENOUGH_DATA;
-    return waiting || state.processing || cooling ? null : frameCodeOrNull();
+    return waiting || processing || cooling ? null : frameCodeOrNull();
   };
 
   const acceptCode = (code: string): void => {
-    // single-assignment-ignore: record cooldown timestamp
-    state.lastScanTime = Date.now();
-    // single-assignment-ignore: serialize in-flight frame callback
-    state.processing = true;
-    // single-assignment-ignore: suppress duplicate frame rescans
-    state.lastCode = code;
-    clearTimeout(state.forgetTimer);
-    // single-assignment-ignore: browser timer handle state
-    state.forgetTimer = setTimeout(() => {
-      // single-assignment-ignore: expire duplicate frame guard
-      state.lastCode = "";
+    state.patch({
+      lastCode: code,
+      lastScanTime: Date.now(),
+      processing: true,
+    });
+    forgetTimer.schedule(() => {
+      state.patch({ lastCode: "" });
     }, forgetDelayMs);
     void settle(code);
   };
@@ -173,29 +166,24 @@ export const startQrCamera = (
     if (raw === null) return void again();
     const code = options.extract ? options.extract(raw) : raw;
     if (code === null) {
-      // single-assignment-ignore: record cooldown timestamp
-      state.lastScanTime = Date.now();
+      state.patch({ lastScanTime: Date.now() });
       options.onInvalid?.();
       return void again();
     }
-    if (code === state.lastCode) return void again();
+    if (code === state.get().lastCode) return void again();
     acceptCode(code);
   };
 
   scan();
   return {
     resetLastCode: () => {
-      clearTimeout(state.forgetTimer);
-      // single-assignment-ignore: reset duplicate frame guard
-      state.lastCode = "";
-      // single-assignment-ignore: reset cooldown timestamp
-      state.lastScanTime = 0;
+      forgetTimer.cancel();
+      state.patch({ lastCode: "", lastScanTime: 0 });
     },
     stop: () => {
-      // single-assignment-ignore: stop camera polling loop
-      state.stopped = true;
-      clearTimeout(state.nextTimer);
-      clearTimeout(state.forgetTimer);
+      state.patch({ stopped: true });
+      nextTimer.cancel();
+      forgetTimer.cancel();
     },
   };
 };

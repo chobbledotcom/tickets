@@ -4,7 +4,11 @@
 /** Stripe checkout popup: opens Stripe in a new window when embedded in an iframe.
  * No-JS fallback: the Pay Now link has target="_blank" and works as a plain link. */
 import { requireValue } from "#shared/required-value.ts";
-import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  navigateTo,
+  requiredAttribute,
+  requiredChild,
+} from "#src/ui/client/dom.ts";
 
 export const initCheckoutPopup = (): void => {
   const checkoutPopup = document.querySelector<HTMLElement>(
@@ -27,7 +31,6 @@ export const initCheckoutPopup = (): void => {
     openLink.parentElement,
     "Checkout link has no parent element",
   );
-  let popup: Window | null = null;
 
   const showPayButton = () => {
     waitingEl.hidden = true;
@@ -39,31 +42,30 @@ export const initCheckoutPopup = (): void => {
     if (e.origin !== location.origin) return;
     if (e.data?.type === "payment-success") {
       // Navigate the iframe to the real success page — single code path
-      location.href = successHref;
+      navigateTo(successHref);
     } else if (e.data?.type === "payment-cancel") {
       showPayButton();
     }
   });
 
   // Track popup and detect when it closes without completing
-  const pollPopup = () => {
-    if (!popup || popup.closed) {
+  const pollPopup = (popup: Window) => {
+    if (popup.closed) {
       showPayButton();
       return;
     }
-    setTimeout(pollPopup, 500);
+    setTimeout(pollPopup, 500, popup);
   };
 
   openLink.addEventListener("click", (e) => {
     // Open without noopener so the popup can access window.opener for postMessage
-    const w = window.open(checkoutUrl, "_blank");
-    if (w) {
+    const popup = window.open(checkoutUrl, "_blank");
+    if (popup) {
       e.preventDefault();
-      popup = w;
       openLinkParent.hidden = true;
       waitingEl.hidden = false;
-      pollPopup();
+      pollPopup(popup);
     }
-    // If popup blocked (w is null), default link action fires — graceful fallback
+    // If popup blocked (popup is null), default link action fires — graceful fallback
   });
 };

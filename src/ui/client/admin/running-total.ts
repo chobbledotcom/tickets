@@ -10,20 +10,20 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
+import { setDomProps } from "#src/ui/client/dom.ts";
+import {
+  createCoalescedRunner,
+  createTimerSlot,
+} from "#src/ui/client/lifecycle.ts";
+import { formSearchParams } from "./form-params.ts";
+
 const PII_FIELDS = ["name", "email", "phone", "address", "specialInstructions"];
 
 const RECALC_DELAY_MS = 250;
 
 /** Build the request body from the form, dropping PII and file entries. */
-const pricingBody = (form: HTMLFormElement): URLSearchParams => {
-  const params = new URLSearchParams();
-  for (const [key, value] of new FormData(form).entries()) {
-    if (typeof value === "string" && !PII_FIELDS.includes(key)) {
-      params.append(key, value);
-    }
-  }
-  return params;
-};
+const pricingBody = (form: HTMLFormElement): URLSearchParams =>
+  formSearchParams(form, (key) => !PII_FIELDS.includes(key));
 
 export const initRunningTotal = (): void => {
   const button = document.querySelector<HTMLButtonElement>(
@@ -41,41 +41,27 @@ export const initRunningTotal = (): void => {
   // With JS the total updates live, so the button is redundant. Hide it via
   // the shared .hidden class and show the inline summary instead. One or the
   // other, rather than both.
-  button.type = "button";
+  setDomProps(button, { type: "button" });
   button.classList.add("hidden");
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let inFlight = false;
-  let queued = false;
-
-  const render = async (): Promise<void> => {
-    if (inFlight) {
-      queued = true;
-      return;
-    }
-    inFlight = true;
+  const timer = createTimerSlot();
+  const render = createCoalescedRunner(async () => {
     try {
-      do {
-        queued = false;
-        try {
-          const response = await fetch(action, {
-            body: pricingBody(form),
-            method: "POST",
-          });
-          output.innerHTML = await response.text();
-        } catch {
-          // A network hiccup leaves the previous total in place rather than
-          // flashing an error mid-typing.
-        }
-      } while (queued);
-    } finally {
-      inFlight = false;
+      const response = await fetch(action, {
+        body: pricingBody(form),
+        method: "POST",
+      });
+      output.innerHTML = await response.text();
+    } catch {
+      // A network hiccup leaves the previous total in place rather than
+      // flashing an error mid-typing.
     }
-  };
+  });
 
   const schedule = (): void => {
-    clearTimeout(timer);
-    timer = setTimeout(render, RECALC_DELAY_MS);
+    timer.schedule(() => {
+      void render();
+    }, RECALC_DELAY_MS);
   };
 
   form.addEventListener("input", schedule);

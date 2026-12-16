@@ -9,9 +9,10 @@
 
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
-import { lazyRef, mapNotNullish, ttlCache, unique } from "#fp";
+import { lazyRef, ttlCache, unique } from "#fp";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { makeCounter } from "#shared/counter.ts";
+import { partitionCached } from "#shared/fp-records.ts";
 import { nowMs } from "#shared/now.ts";
 import { requestCache } from "#shared/request-cache.ts";
 
@@ -76,8 +77,8 @@ const keyedRows = <T>(
   // this returns the row to the caller without caching it.
   const remember = (gen: number, row: T): T => {
     if (gen === generation.current()) {
-      byId.set(idOf(row), row);
-      byKey.set(keyOf(row), row);
+      byId.put(idOf(row), row);
+      byKey.put(keyOf(row), row);
     }
     return row;
   };
@@ -107,25 +108,20 @@ const keyedRows = <T>(
     fetchRows: ((keys: Key[]) => Promise<T[]>) | undefined,
     keyOfRow: (row: T) => Key,
   ): Promise<(T | null)[]> => {
-    const uniqueKeys = unique(keys);
-    const loaded = new Map(
-      mapNotNullish((key: Key): [Key, T] | null => {
-        const row = cache.get(key);
-        return row === undefined ? null : [key, row];
-      })(uniqueKeys),
+    const { hits: cached, missing } = partitionCached(unique(keys), (key) =>
+      cache.get(key),
     );
-    if (fetchRows) {
-      const missing = uniqueKeys.filter((key) => !loaded.has(key));
-      if (missing.length > 0) {
-        const gen = generation.current();
-        const rows = await primaryRefill.fetch(() => fetchRows(missing));
-        for (const row of rows) {
-          loaded.set(keyOfRow(row), remember(gen, row));
-        }
+    const fetchedEntries = async (): Promise<readonly [Key, T][]> => {
+      if (!fetchRows) {
+        await getAll();
+        return [];
       }
-    } else {
-      await getAll();
-    }
+      if (missing.length === 0) return [];
+      const gen = generation.current();
+      const rows = await primaryRefill.fetch(() => fetchRows(missing));
+      return rows.map((row) => [keyOfRow(row), remember(gen, row)] as const);
+    };
+    const loaded = new Map([...cached, ...(await fetchedEntries())]);
     return keys.map((key) => loaded.get(key) ?? cache.get(key) ?? null);
   };
 
@@ -145,8 +141,8 @@ const keyedRows = <T>(
     invalidate: (cause = "manual") => {
       generation.next();
       pageRows?.invalidate(cause);
-      byId.clear();
-      byKey.clear();
+      byId.invalidate();
+      byKey.invalidate();
       setFull(null);
     },
     size: () => byId.size(),
