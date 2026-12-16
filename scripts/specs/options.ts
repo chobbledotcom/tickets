@@ -1,4 +1,4 @@
-import { splitFlagValues } from "#scripts/flag-values.ts";
+import { requireFlagValues } from "#scripts/flag-values.ts";
 import { unfold } from "#scripts/fp.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
@@ -28,9 +28,11 @@ interface SpecSelection {
 export const shouldCheckUnusedSteps = (selection: SpecSelection): boolean =>
   selection.paths === undefined && selection.tags === undefined;
 
+const TAGS_ERROR = "--tags needs a tag expression";
+
 const tagExpression = (value: string | undefined): string => {
   if (!value || value.startsWith("--")) {
-    throw new Error("--tags needs a tag expression");
+    throw new Error(TAGS_ERROR);
   }
   return value;
 };
@@ -62,11 +64,11 @@ const directArgumentCount = (args: string[], index: number): number => {
 };
 
 export const parseSpecArgs = (args: string[]): SpecCliOptions => {
-  const { rest, values } = splitFlagValues(args, "--tags");
+  const { rest, values } = requireFlagValues(args, "--tags", TAGS_ERROR);
   const unknown = rest.find((value) => value.startsWith("--"));
   if (unknown) throw new Error(`Unknown specs option ${unknown}`);
   // Every occurrence is checked, and like repeated flags anywhere, the last wins.
-  const tags = values.map(tagExpression).at(-1);
+  const tags = values.at(-1);
   return { paths: rest, ...(tags === undefined ? {} : { tags }) };
 };
 

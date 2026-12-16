@@ -2,7 +2,9 @@ import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "#fp";
 import { stateCell } from "#scripts/fp.ts";
-import { nullIfNotFound, rethrowUnlessNotFound } from "./not-found.ts";
+import { removeIfPresent } from "./cleanup.ts";
+import { readTextFileOrNull } from "./not-found.ts";
+import { denoCommand } from "./process.ts";
 import { toDisplayPath } from "./project-root.ts";
 import { readStream } from "./stream-lines.ts";
 import {
@@ -407,7 +409,7 @@ export const runCompactDenoTest = async (
   // the child rewrites the report only when it completes.
   const reportFile = reportFileFor(options);
   if (reportFile !== undefined) {
-    await Deno.remove(reportFile).catch(rethrowUnlessNotFound);
+    await removeIfPresent(reportFile);
   }
   // A filtered run's child records the suites it registered beside its marks,
   // so the zero-execution decision can tell BDD suite containers from plain
@@ -415,8 +417,7 @@ export const runCompactDenoTest = async (
   const announcePath =
     options.nameFilter === undefined ? undefined : await Deno.makeTempFile();
   try {
-    const command = new Deno.Command(Deno.execPath(), {
-      args,
+    const command = denoCommand(args, {
       cwd: options.cwd,
       env:
         announcePath === undefined
@@ -445,7 +446,7 @@ export const runCompactDenoTest = async (
     const junit =
       reportFile === undefined
         ? ""
-        : ((await nullIfNotFound(Deno.readTextFile(reportFile))) ?? "");
+        : ((await readTextFileOrNull(reportFile)) ?? "");
     printCompactSummary(
       summary,
       { code: status.code, signal: status.signal },
@@ -475,7 +476,7 @@ export const runCompactDenoTest = async (
     return status.code;
   } finally {
     if (announcePath !== undefined) {
-      await Deno.remove(announcePath).catch(rethrowUnlessNotFound);
+      await removeIfPresent(announcePath);
     }
   }
 };

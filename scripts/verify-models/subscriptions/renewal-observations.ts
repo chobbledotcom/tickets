@@ -9,6 +9,7 @@ import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { getSubscribedRowOrNull, type LiveRow } from "#db/subscriptions.ts";
 import { mapSequential } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import { concatFactTables } from "#scripts/verify-models/data.ts";
 import { makeCounter } from "#shared/counter.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -221,18 +222,11 @@ export type PassFacts = Pick<
   "expectedInvoices" | "invoices" | "operations" | "reads" | "snapshots"
 >;
 
-export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts => {
-  const collect = <Key extends keyof PassFacts>(
-    key: Key,
-  ): PassFacts[Key][number][] => parts.flatMap((part) => part[key]);
-  return {
-    expectedInvoices: collect("expectedInvoices"),
-    invoices: collect("invoices"),
-    operations: collect("operations"),
-    reads: collect("reads"),
-    snapshots: collect("snapshots"),
-  };
-};
+export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts =>
+  concatFactTables(
+    ["expectedInvoices", "invoices", "operations", "reads", "snapshots"],
+    parts,
+  );
 
 /** The snapshots surround the actual recordObserved call and its one atomic batch. */
 export const observePass = async <T = undefined>(

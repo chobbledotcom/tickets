@@ -30,7 +30,7 @@
  */
 
 import { mapSequential } from "#fp";
-import { captureOutput } from "#scripts/process.ts";
+import { captureOutput, denoCommand } from "#scripts/process.ts";
 import { runBundleSmoke } from "#scripts/production-suite/bundle-smoke.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { runTests, withTestHarness } from "#scripts/test-harness.ts";
@@ -75,8 +75,7 @@ const TEST_LEGS: { name: string; files: string[] }[] = [
  * critical reaches this log the same hour it appears. */
 const auditLeg = async (): Promise<void> => {
   const { code, stderr, stdout } = await captureOutput(
-    new Deno.Command(Deno.execPath(), {
-      args: ["audit", "--level=critical"],
+    denoCommand(["audit", "--level=critical"], {
       cwd: projectRoot,
       stderr: "piped",
       stdout: "piped",

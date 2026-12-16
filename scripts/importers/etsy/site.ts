@@ -1,6 +1,7 @@
 /** The site side of the Etsy import: the source, link, image, and listing lookups. */
 
 import * as v from "valibot";
+import { uniqueMapBy } from "#scripts/fp.ts";
 import {
   createSource,
   type SiteSource,
@@ -75,19 +76,10 @@ const indexUnique = <T, K>(
   items: readonly T[],
   keyOf: (item: T) => K,
   conflict: (previous: T, next: T) => string,
-): Map<K, T> => {
-  const duplicate = [...Map.groupBy(items, keyOf).values()].find(
-    (group) => group.length > 1,
-  );
-  if (duplicate !== undefined) {
-    const previous = duplicate[0];
-    const next = duplicate[1];
-    if (previous !== undefined && next !== undefined) {
-      throw new Error(conflict(previous, next));
-    }
-  }
-  return new Map(items.map((item) => [keyOf(item), item]));
-};
+): Map<K, T> =>
+  uniqueMapBy(items, keyOf, (_key, group) => {
+    throw new Error(conflict(group[0]!, group[1]!));
+  });
 
 /** The Etsy listing links, with one Etsy id per listing and one listing per
  *  Etsy id. A repeated key either way is an operator conflict. */

@@ -1,4 +1,4 @@
-import { dirname, fromFileUrl, join, resolve } from "@std/path";
+import { join, resolve } from "@std/path";
 import * as v from "valibot";
 import { withCleanup } from "#scripts/cleanup.ts";
 import { setDenoEnv } from "#scripts/environment-values.ts";
@@ -7,6 +7,7 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_LISTING,
 } from "#scripts/preview/fixtures.ts";
+import { projectRoot } from "#scripts/project-root.ts";
 import { defineScreenshotBrowserLauncher } from "./browser-options.ts";
 import {
   type ScreenshotAppServer,
@@ -47,7 +48,6 @@ import {
 } from "./screenshots/social.ts";
 import { addScreenshotStyle } from "./screenshots/style.ts";
 
-const ROOT = dirname(dirname(fromFileUrl(import.meta.url)));
 const TIMEOUT_MS = 60_000;
 const launchScreenshotBrowser = defineScreenshotBrowserLauncher(
   chromium,
@@ -203,7 +203,7 @@ const cssFor = async (theme: ThemeName): Promise<string> =>
   theme === "default"
     ? ""
     : await Deno.readTextFile(
-        join(ROOT, "scripts", "screenshots", "themes", `${theme}.css`),
+        join(projectRoot, "scripts", "screenshots", "themes", `${theme}.css`),
       );
 
 const applyTheme = async (
@@ -385,10 +385,10 @@ const captureScenes = async (
 const main = async (): Promise<void> => {
   setDenoEnv("PW_TEST_SCREENSHOT_NO_FONTS_READY", "1");
   const options = parseScreenshotOptions(Deno.args);
-  const outputDir = resolve(ROOT, options.outputDir);
+  const outputDir = resolve(projectRoot, options.outputDir);
   await Deno.mkdir(outputDir, { recursive: true });
   const scenario = options.scenarioPath
-    ? await loadScreenshotScenario(resolve(ROOT, options.scenarioPath))
+    ? await loadScreenshotScenario(resolve(projectRoot, options.scenarioPath))
     : undefined;
   const server = await startScreenshotAppServer();
   await withCleanup(async () => {

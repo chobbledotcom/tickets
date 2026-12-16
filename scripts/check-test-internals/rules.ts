@@ -14,12 +14,9 @@
  * - a module on the seam list in `./seam.ts`.
  */
 
-import { mapNotNullish, uniqueBy } from "#fp";
-import {
-  dynamicImports,
-  resolveSpecifierToFile,
-} from "#scripts/check-effects/graph.ts";
-import { type Alias, topLevelImports } from "#scripts/check-imports/rules.ts";
+import { uniqueBy } from "#fp";
+import { runtimeLocalImports } from "#scripts/check-effects/graph.ts";
+import type { Alias } from "#scripts/check-imports/rules.ts";
 import { byLine } from "#scripts/check-report.ts";
 import {
   type Counts,
@@ -66,25 +63,10 @@ export const internalImports = (
   content: string,
   context: InternalsContext,
 ): InternalImport[] => {
-  const loads = [
-    ...topLevelImports(file, content).filter((line) => !line.typeOnly),
-    ...dynamicImports(file, content),
-  ];
-  const counted = mapNotNullish(
-    ({
-      line,
-      specifier,
-    }: {
-      line: number;
-      specifier: string;
-    }): InternalImport | null => {
-      const target = resolveSpecifierToFile(specifier, file, context.aliases);
-      if (target === null || !target.startsWith(context.sourceRoot)) {
-        return null;
-      }
-      return isFree(target, context) ? null : { line, target };
-    },
-  )(loads);
+  const counted = runtimeLocalImports(file, content, context.aliases).filter(
+    ({ target }) =>
+      target.startsWith(context.sourceRoot) && !isFree(target, context),
+  );
   return uniqueBy((entry: InternalImport) => entry.target)(counted).toSorted(
     byLine,
   );

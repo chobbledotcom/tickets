@@ -8,6 +8,7 @@ import {
   WORD_PART,
   WORD_START,
 } from "#scripts/typescript-lex/slash.ts";
+import { topLevelCommas } from "#shared/top-level-commas.ts";
 
 const scanForward = (
   content: string,
@@ -393,11 +394,10 @@ export const stringSpanTexts = (content: string): string[] =>
     .filter((span) => span.kind === "string")
     .map((span) => content.slice(span.start, span.end));
 
-/** Replace lexical spans with spaces while every line offset stays fixed. */
-export const blankSpans = (content: string, blankStrings: boolean): string => {
-  const spans = [...lexicalSpans(content)].filter(
-    (span) => blankStrings || span.kind !== "string",
-  );
+const blankSelectedSpans = (
+  content: string,
+  spans: readonly LexicalSpan[],
+): string => {
   const starts = [0, ...spans.map((span) => span.end)];
   const ends = [...spans.map((span) => span.start), content.length];
   return starts
@@ -416,6 +416,78 @@ export const blankSpans = (content: string, blankStrings: boolean): string => {
     .join("");
 };
 
+/** Replace lexical spans with spaces while every line offset stays fixed. */
+export const blankSpans = (content: string, blankStrings: boolean): string =>
+  blankSelectedSpans(
+    content,
+    [...lexicalSpans(content)].filter(
+      (span) => blankStrings || span.kind !== "string",
+    ),
+  );
+
+/** One lexical scan producing code (comments and regex blanked), blank (strings
+ * blanked too), and the raw spans for call-argument scanners. */
+export const blankedViews = (
+  source: string,
+): { blank: string; code: string; spans: LexicalSpan[] } => {
+  const spans = [...lexicalSpans(source)];
+  return {
+    blank: blankSelectedSpans(source, spans),
+    code: blankSelectedSpans(
+      source,
+      spans.filter((span) => span.kind !== "string"),
+    ),
+    spans,
+  };
+};
+
 /** One body with every chosen word and literal reduced to its shape token. */
 export const shapeOf = (content: string): string[] =>
   scanCode(content, 0, false).tokens;
+
+/** One call argument: its trimmed source text and its start offset. */
+export interface CallArgument {
+  start: number;
+  text: string;
+}
+
+const sliceArgument = (
+  code: string,
+  from: number,
+  to: number,
+): CallArgument => {
+  const raw = code.slice(from, to);
+  const trimmedStart = raw.trimStart();
+  return {
+    start: from + (raw.length - trimmedStart.length),
+    text: trimmedStart.trimEnd(),
+  };
+};
+
+/**
+ * The top-level arguments of the call whose `(` sits at `open`, plus whether a
+ * matching closer appeared before the end of `blank`. Structure is read from
+ * `blank` (comments and strings blanked) while each argument is sliced from
+ * `code` (strings intact).
+ */
+export const callArguments = (
+  code: string,
+  blank: string,
+  open: number,
+): { args: CallArgument[]; closed: boolean } => {
+  const { commas, end } = topLevelCommas(blank, {
+    closers: ")]}",
+    openers: "([{",
+    start: open + 1,
+    stopWhenClosed: true,
+  });
+  const starts = [open + 1, ...commas.map((comma) => comma + 1)];
+  const args = commas.map((comma, index) =>
+    sliceArgument(code, starts[index]!, comma),
+  );
+  const last = sliceArgument(code, starts[commas.length]!, end);
+  return {
+    args: last.text === "" ? args : [...args, last],
+    closed: end < blank.length,
+  };
+};

@@ -8,9 +8,10 @@ import { join } from "@std/path";
 import sharp from "sharp";
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
-import { removeIfPresent } from "#scripts/cleanup.ts";
+import { removeTreeIfPresent } from "#scripts/cleanup.ts";
+import { uniqueMapBy } from "#scripts/fp.ts";
+import { writeJsonFile } from "#scripts/read-json.ts";
 import { SCREENSHOT_PROFILES } from "#scripts/screenshots/profile.ts";
-import { firstDuplicateBy } from "#scripts/specs/metadata.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { sha256Hex } from "#shared/sha256.ts";
@@ -150,17 +151,18 @@ const collectAttachments = (
   const parsed = mapNotNullish((message: Envelope) =>
     parseAttachment(message, input.catalog, index, expected),
   )(input.messages);
-  const duplicate = firstDuplicateBy(
-    (entry: (typeof parsed)[number]) => entry.key,
-  )(parsed);
-  if (duplicate) {
-    throw new Error(`Duplicate evidence attachment ${duplicate.filename}`);
-  }
+  const byKey = uniqueMapBy(
+    parsed,
+    (entry) => entry.key,
+    (_key, group) => {
+      throw new Error(`Duplicate evidence attachment ${group[1]!.filename}`);
+    },
+  );
   const collected = new Map(
-    parsed.map(
-      (entry) =>
+    [...byKey].map(
+      ([key, entry]) =>
         [
-          entry.key,
+          key,
           {
             bytes: attachmentBytes(entry.attachment),
             scenario: entry.scenario,
@@ -258,13 +260,8 @@ export const buildEvidenceBundle = async (
   return { assets, manifest };
 };
 
-const evidenceManifestJson = (manifest: EvidenceManifest): string =>
-  `${JSON.stringify(manifest, null, 2)}\n`;
-
 export const clearEvidenceOutput = async (outputDir: string): Promise<void> => {
-  await removeIfPresent(outputDir, (path) =>
-    Deno.remove(path, { recursive: true }),
-  );
+  await removeTreeIfPresent(outputDir);
 };
 
 export const writeEvidenceBundle = async (
@@ -279,8 +276,5 @@ export const writeEvidenceBundle = async (
       Deno.writeFile(join(outputDir, path), bytes),
     ),
   );
-  await Deno.writeTextFile(
-    join(outputDir, "manifest.json"),
-    evidenceManifestJson(bundle.manifest),
-  );
+  await writeJsonFile(join(outputDir, "manifest.json"), bundle.manifest);
 };

@@ -1,6 +1,7 @@
 import { compact, mapSequential } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
 import { remembered } from "#shared/remembered.ts";
+import { sha256Hex } from "#shared/sha256.ts";
 import {
   type RegistryScope,
   type ResolvedEntry,
@@ -20,12 +21,6 @@ export interface ProofReview {
   token: string;
 }
 
-const sha256 = async (text: string): Promise<string> => {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return new Uint8Array(digest).toHex();
-};
-
 const excerptFor = ({ original, mutant }: ResolvedEntry): string => {
   const start = original.lastIndexOf("\n", mutant.start - 1) + 1;
   const end = original.indexOf("\n", mutant.end);
@@ -36,7 +31,7 @@ export const proofReviews = () => {
   const stampFor = remembered(
     (original: string) => `audited:${shortHash(original)}`,
   );
-  const revisionFor = remembered(sha256);
+  const revisionFor = remembered((original: string) => sha256Hex(original));
   return async (entry: ResolvedEntry): Promise<ProofReview | null> => {
     const stamp = stampFor(entry.original);
     if (entry.stamp === stamp) return null;
@@ -47,7 +42,7 @@ export const proofReviews = () => {
       location: `${entry.sourcePath}:${line}:${column}`,
       reason: entry.reason,
       stamp,
-      token: await sha256(
+      token: await sha256Hex(
         JSON.stringify([await revisionFor(entry.original), entry.chunk]),
       ),
     };

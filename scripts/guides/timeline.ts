@@ -64,7 +64,7 @@ const isOrdered = (times: readonly number[]): boolean =>
   times.every((time, index) => index === 0 || time >= times[index - 1]!);
 
 /* jscpd:ignore-start -- the timeline document is static data */
-const TimelineSchema = v.strictObject({
+export const TimelineSchema = v.strictObject({
   durationMs: WholeNumberSchema,
   events: v.pipe(
     v.array(EventSchema),

@@ -5,6 +5,7 @@
 
 import * as v from "valibot";
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
+import { nullIfNotFound } from "#scripts/not-found.ts";
 import { readJsonOrNull } from "#scripts/read-json.ts";
 import {
   collectFiles,
@@ -25,16 +26,8 @@ const CatalogFileSchema = v.record(
   v.string(),
 );
 
-const catalogFilesOrNull = async (dir: string): Promise<string[] | null> => {
-  try {
-    return await collectFiles(dir, (path) => path.endsWith(".json"));
-  } catch (err) {
-    // A catalog directory that is not there has nothing to check against;
-    // anything else (permissions, a broken symlink) is a real fault.
-    if (!(err instanceof Deno.errors.NotFound)) throw err;
-    return null;
-  }
-};
+const catalogFilesOrNull = (dir: string): Promise<string[] | null> =>
+  nullIfNotFound(collectFiles(dir, (path) => path.endsWith(".json")));
 
 const allLoaded = <T>(items: readonly (T | null)[]): items is T[] =>
   items.every((item) => item !== null);

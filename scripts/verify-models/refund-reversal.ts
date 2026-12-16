@@ -2,13 +2,10 @@
  * refund plan and ledger functions over the fixture triples, never from a
  * stored move table. The negative controls keep the safety verdicts honest. */
 
-import { createClient } from "@libsql/client";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccounts } from "#accounting/queries.ts";
 import { postTransferGroups } from "#accounting/store.ts";
-import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { execute, setDb } from "#db/client.ts";
-import { rebuildWipedSchema } from "#db/migrations.ts";
+import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { mapSequential, once, requiredMapValue, unique } from "#fp";
 import {
@@ -38,6 +35,7 @@ import {
   referenceFields,
   reversalFields,
 } from "#scripts/verify-models/refund-reversal-schemas.ts";
+import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
 import { accountKey } from "#shared/ledger/account.ts";
 import { isInverseOf } from "#shared/ledger/reverse.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
@@ -49,7 +47,6 @@ import {
 } from "#shared/refund-ledger/plan.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StoredTaxAssessment } from "#shared/tax/store.ts";
-import { TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";
 
 /* The recorded original one posted refund leg inverts. The plan posts every
  * refund leg against a leg the ledger holds, so the derivation throws when
@@ -126,23 +123,6 @@ const postAssessment = async (record: StoredTaxAssessment): Promise<void> => {
   );
 };
 
-/* The whole derivation runs against one throwaway ledger, so every fact is
- * the production function's live output over the fixture triples. The test
- * encryption key is pinned so the event groups and the ledger reads agree
- * under any runner. */
-const bootLedger = once(async (): Promise<() => Promise<void>> => {
-  setEncryptionKeyForTest(TEST_ENCRYPTION_KEY);
-  const client = createClient({
-    url: `file:${await Deno.makeTempFile({ suffix: ".db" })}`,
-  });
-  setDb(client);
-  await rebuildWipedSchema();
-  return async () => {
-    setDb(null);
-    client.close();
-  };
-});
-
 /** One attendee's ledger legs, read back through the production read, so the
  * facts describe the posted rows and never the fixture's in-memory copy. */
 const ledgerLegs = async (attendeeId: number): Promise<Transfer[]> => {
@@ -205,15 +185,16 @@ const fixtureFacts = async (fixture: Fixture): Promise<Facts> => {
   };
 };
 
-const deriveFacts = once(async (): Promise<Facts> => {
-  const teardown = await bootLedger();
-  const perFixture = await mapSequential(fixtureFacts)(await fixtures());
-  await teardown();
-  return concatFactTables(
-    ["expected", "legs", "originals", "references", "reversals"],
-    perFixture,
-  );
-});
+const deriveFacts = once(
+  (): Promise<Facts> =>
+    withSubscriptionDb(async () => {
+      const perFixture = await mapSequential(fixtureFacts)(await fixtures());
+      return concatFactTables(
+        ["expected", "legs", "originals", "references", "reversals"],
+        perFixture,
+      );
+    }),
+);
 
 const moduleFor = (facts: Facts): string =>
   tlaModule("RefundReversalData", [

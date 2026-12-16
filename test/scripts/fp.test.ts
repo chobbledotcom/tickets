@@ -3,11 +3,14 @@ import { describe, it } from "@std/testing/bdd";
 import {
   collectItems,
   collectItemsAsync,
+  discoverGraph,
+  firstDuplicateBy,
   follow,
   mapWithState,
   recordCell,
   stateCell,
   unfold,
+  uniqueMapBy,
   walkGraphAsync,
   walkReachable,
 } from "#scripts/fp.ts";
@@ -82,5 +85,60 @@ describe("scripts/fp", () => {
       }),
     );
     expect(visited).toEqual(["A", "B", "D"]);
+  });
+
+  it("discovers keyed state graphs with sequential ids", () => {
+    const graph = discoverGraph(
+      "start",
+      (state) => state,
+      (state, source, resolve) =>
+        state === "start"
+          ? [
+              { source, target: resolve("next") },
+              { source, target: resolve("start") },
+            ]
+          : [{ source, target: resolve("next") }],
+    );
+    expect(graph).toEqual({
+      edges: [
+        { source: 0, target: 1 },
+        { source: 0, target: 0 },
+        { source: 1, target: 1 },
+      ],
+      states: ["start", "next"],
+    });
+  });
+
+  it("finds first duplicate keys and builds unique maps", () => {
+    const firstDup = firstDuplicateBy((item: { id: string }) => item.id);
+    expect(firstDup([{ id: "a" }, { id: "b" }])).toBe(undefined);
+    expect(firstDup([{ id: "a" }, { id: "b" }, { id: "a" }])).toBe("a");
+
+    const indexed = uniqueMapBy(
+      [
+        { id: "a", value: 1 },
+        { id: "b", value: 2 },
+      ],
+      (item) => item.id,
+      (key) => {
+        throw new Error(`dup ${key}`);
+      },
+    );
+    expect([...indexed.entries()]).toEqual([
+      ["a", { id: "a", value: 1 }],
+      ["b", { id: "b", value: 2 }],
+    ]);
+    expect(() =>
+      uniqueMapBy(
+        [
+          { id: "a", value: 1 },
+          { id: "a", value: 2 },
+        ],
+        (item) => item.id,
+        (key) => {
+          throw new Error(`dup ${key}`);
+        },
+      ),
+    ).toThrow("dup a");
   });
 });

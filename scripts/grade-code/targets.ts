@@ -1,6 +1,7 @@
 /** Select authored source without expanding the default src-only sweep. */
 import { relative, resolve } from "@std/path";
 import { mapSequential } from "#fp";
+import { errorMessage } from "#shared/error-message.ts";
 
 export interface TargetDeps {
   listFiles: (root: string) => Promise<string[]>;
@@ -84,7 +85,7 @@ export const resolveTargets = async (
     return { error: null, targets: [...new Set(resolved.flat())] };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       targets: [],
     };
   }

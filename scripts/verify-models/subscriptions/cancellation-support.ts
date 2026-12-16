@@ -1,11 +1,11 @@
 /** Shared provider observations and stored-ledger projections for cancellation. */
 import { pick } from "@std/collections/pick";
 import { eventGroup } from "#accounting/refs.ts";
-import { sumOf } from "#fp";
+import { mapSequential, once, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RecordCell } from "#scripts/fp.ts";
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export type CancellationProbe = {
   cancels: number;
@@ -105,23 +105,43 @@ export const withWrongReadTarget =
   (id) =>
     read(wrongTarget ? "sub_wrong" : id);
 
-/** Capture before installing faults; restore every touched provider boundary. */
-export const restoreCancellationProvider = (): (() => void) => {
-  const previous = { ...stripeApi };
-  return () => Object.assign(stripeApi, previous);
-};
-
-/** Runs one observation with its probe, then restores the provider boundaries. */
-export const withRestoredProvider = async <Probe, Result>(
-  restore: () => void,
-  probe: Probe,
-  run: (probe: Probe) => Promise<Result>,
-): Promise<Result> => {
-  try {
-    return await run(probe);
-  } finally {
-    restore();
-  }
+/** Build a memoized fact producer that reruns only the scenario targeted by `fault`. */
+export const faultedScenarioFacts = <
+  Sample extends { readonly scenario: string },
+  Fact extends { readonly scenario: string },
+>(
+  label: string,
+  cases: readonly Sample[],
+  faultScenarios: Partial<Record<CancellationFault, string>>,
+  run: (sample: Sample, fault: CancellationFault) => Promise<Fact[]>,
+): ((fault: CancellationFault) => Promise<Fact[]>) => {
+  const cleanFacts = once(
+    async (): Promise<Fact[]> =>
+      (
+        await mapSequential((sample: Sample) => run(sample, "none"))(cases)
+      ).flat(),
+  );
+  return async (fault) => {
+    const clean = structuredClone(await cleanFacts());
+    const targetScenario = faultScenarios[fault];
+    if (targetScenario === undefined) return clean;
+    const sample = requireValue(
+      cases.find((entry) => entry.scenario === targetScenario),
+      `Missing ${label} case for fault: ${fault}`,
+    );
+    const replacement = await run(sample, fault);
+    const firstIndex = clean.findIndex(
+      (fact) => fact.scenario === targetScenario,
+    );
+    const withoutTarget = clean.filter(
+      (fact) => fact.scenario !== targetScenario,
+    );
+    return [
+      ...withoutTarget.slice(0, firstIndex),
+      ...replacement,
+      ...withoutTarget.slice(firstIndex),
+    ];
+  };
 };
 
 const refusedReads = [

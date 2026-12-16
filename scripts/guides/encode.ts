@@ -2,9 +2,8 @@
  * ffmpeg is a loud failure, not a silent empty video. */
 
 import { join } from "@std/path";
+import { captureOutput } from "#scripts/process.ts";
 import { frameFileName } from "./frame-name.ts";
-
-const decoder = new TextDecoder();
 
 export interface EncodeInput {
   fps: number;
@@ -43,12 +42,12 @@ export const encodeFrames = async ({
     ],
     stderr: "piped",
     stdin: "null",
-    stdout: "null",
+    stdout: "piped",
   });
-  const result = await command.output();
+  const result = await captureOutput(command);
   if (result.code === 0) return;
   throw new Error(
-    `ffmpeg failed with code ${result.code}: ${decoder.decode(result.stderr).trim()}`,
+    `ffmpeg failed with code ${result.code}: ${result.stderr.trim()}`,
   );
 };
 

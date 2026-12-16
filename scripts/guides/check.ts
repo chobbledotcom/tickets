@@ -4,14 +4,12 @@
 
 import { join } from "@std/path";
 import { compact } from "#fp";
+import { pathExists } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import type { EvidenceManifest } from "#scripts/specs/evidence/schema.ts";
-import { fileExists } from "#scripts/static-assets/session.ts";
 import { directoryEntries } from "#scripts/walk-files.ts";
-import {
-  type GuideFreshnessBaseline,
-  parseGuideFreshnessBaseline,
-} from "./baseline.ts";
+import { BaselineSchema, type GuideFreshnessBaseline } from "./baseline.ts";
 import {
   EVIDENCE_MANIFEST,
   evidenceFingerprints,
@@ -28,10 +26,8 @@ import { guideStoryboard } from "./storyboards/index.ts";
 
 const GUIDES = join(projectRoot, "guides");
 
-const readBaseline = async (slug: string): Promise<GuideFreshnessBaseline> =>
-  parseGuideFreshnessBaseline(
-    JSON.parse(await Deno.readTextFile(join(GUIDES, slug, "freshness.json"))),
-  );
+const readBaseline = (slug: string): Promise<GuideFreshnessBaseline> =>
+  readParsedJson(join(GUIDES, slug, "freshness.json"), BaselineSchema);
 
 const baselineSlugs = async (): Promise<string[]> => {
   const entries = await directoryEntries(GUIDES);
@@ -40,7 +36,7 @@ const baselineSlugs = async (): Promise<string[]> => {
     .map((entry) => entry.name);
   const found = await Promise.all(
     directories.map(async (slug) =>
-      (await fileExists(join(GUIDES, slug, "freshness.json"))) ? slug : null,
+      (await pathExists(join(GUIDES, slug, "freshness.json"))) ? slug : null,
     ),
   );
   return compact(found).toSorted();

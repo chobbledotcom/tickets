@@ -1,5 +1,5 @@
 import { partition } from "#fp";
-import { escapeAnnotationValue } from "#scripts/check-report.ts";
+import { formatErrorAnnotations } from "#scripts/check-report.ts";
 import type { TestQualityFinding } from "#scripts/test-quality-audit-model.ts";
 
 /**
@@ -12,12 +12,10 @@ import type { TestQualityFinding } from "#scripts/test-quality-audit-model.ts";
 /** Where a reader finds the rule and the way out. */
 export const RATCHET_GUIDE = '"Test Quality Standards" in AGENTS.md';
 
-const MAX_GITHUB_ANNOTATIONS = 100;
-
 /** A finding's identity for ratchet comparison: path and message, without the
  * line, so a weak assertion that moves within a touched file stays known. */
 export const findingKey = (finding: TestQualityFinding): string =>
-  `${finding.path}\u0000${finding.message}`;
+  JSON.stringify([finding.path, finding.message]);
 
 /** The identities a finding list holds, for set-membership checks. */
 export const findingKeySet = (
@@ -49,19 +47,15 @@ export const annotationLines = (
   added: readonly TestQualityFinding[],
   existing: readonly TestQualityFinding[],
   inCi: boolean,
-): string[] => {
-  if (!inCi) return [];
-  const entries = [...added, ...existing];
-  const lines = entries
-    .slice(0, MAX_GITHUB_ANNOTATIONS)
-    .map(
-      (finding) =>
-        `::error file=${escapeAnnotationValue(finding.path)},line=${finding.line}::${escapeAnnotationValue(finding.message)}`,
-    );
-  return entries.length > MAX_GITHUB_ANNOTATIONS
-    ? [
-        ...lines,
-        `::warning::${entries.length - MAX_GITHUB_ANNOTATIONS} additional weak-assertion annotations omitted; see the test quality gate report below`,
-      ]
-    : lines;
-};
+): string[] =>
+  inCi
+    ? formatErrorAnnotations(
+        [...added, ...existing].map(({ line, message, path }) => ({
+          file: path,
+          line,
+          message,
+        })),
+        (omitted) =>
+          `::warning::${omitted} additional weak-assertion annotations omitted; see the test quality gate report below`,
+      )
+    : [];

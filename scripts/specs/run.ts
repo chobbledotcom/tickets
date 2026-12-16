@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Envelope } from "@cucumber/messages";
+import { removeTreeIfPresent } from "#scripts/cleanup.ts";
 import {
   environmentTasks,
   processEnvironment,
@@ -97,11 +98,7 @@ const cucumberConfiguration = async (
 };
 
 const prepareReports = async (reportDir: string): Promise<void> => {
-  try {
-    await Deno.remove(reportDir, { recursive: true });
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
-  }
+  await removeTreeIfPresent(reportDir);
   await Deno.mkdir(reportDir, { recursive: true });
 };
 

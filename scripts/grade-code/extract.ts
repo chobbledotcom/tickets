@@ -10,7 +10,8 @@ import { isNotNullish, mapNotNullish } from "#fp";
 import { readComments } from "#scripts/check-comments/rules.ts";
 import { countLines } from "#scripts/check-file-lengths/rules.ts";
 import { topLevelImports } from "#scripts/check-imports/rules.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { isFunctionExpression } from "#scripts/node-rule.ts";
 import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 import { blankSpans, stringSpanTexts } from "#scripts/typescript-lex.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
@@ -85,10 +86,10 @@ const lineTextAt = (content: string, index: number): string => {
 };
 
 /** The hit one match makes: its line, with that line's source. */
-const hitAtIndex = (content: string, index: number): LineHit => {
-  const { line } = lineColumnAt(content, index);
-  return { line, text: lineTextAt(content, index) };
-};
+const hitAtIndex = (content: string, index: number): LineHit => ({
+  line: lineAt(content, index),
+  text: lineTextAt(content, index),
+});
 
 /** Every regex match on `text`, as a line-addressed hit. */
 const hitsFrom = (content: string, text: string, pattern: RegExp): LineHit[] =>
@@ -144,8 +145,7 @@ const functionsDeclaredBy = (node: ParsedStatement): DeclaredFunction[] => {
     if (
       one.id.type !== "Identifier" ||
       init === null ||
-      (init.type !== "ArrowFunctionExpression" &&
-        init.type !== "FunctionExpression")
+      !isFunctionExpression(init)
     ) {
       return [];
     }
@@ -186,11 +186,7 @@ const untypedObjectStarts = (
     if (value.type === "Identifier") {
       return untypedLocalStart(local, value.name as string);
     }
-    if (
-      (value.type === "ArrowFunctionExpression" ||
-        value.type === "FunctionExpression") &&
-      !isNotNullish(value.returnType)
-    ) {
+    if (isFunctionExpression(value) && !isNotNullish(value.returnType)) {
       return [value.start as number];
     }
     return [];
@@ -246,10 +242,8 @@ const untypedExportStarts = (
   if (declaration.type === "ObjectExpression") {
     return untypedObjectStarts(declaration, local);
   }
-  const isFunction =
-    declaration.type === "ArrowFunctionExpression" ||
-    declaration.type === "FunctionExpression";
-  return isFunction && !isNotNullish(declaration.returnType)
+  return isFunctionExpression(declaration) &&
+    !isNotNullish(declaration.returnType)
     ? [statement.start]
     : [];
 };
@@ -325,7 +319,7 @@ const JARGON_RE =
 /** Computer-science words the file leans on, for the language question. */
 const jargonHits = (content: string): { line: number; word: string }[] =>
   [...content.matchAll(JARGON_RE)].map((match) => ({
-    line: lineColumnAt(content, match.index).line,
+    line: lineAt(content, match.index),
     word: match[0].toLowerCase(),
   }));
 

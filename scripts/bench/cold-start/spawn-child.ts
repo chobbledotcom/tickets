@@ -5,6 +5,7 @@
  */
 
 import { pick } from "@std/collections/pick";
+import { captureOutput, denoCommand } from "#scripts/process.ts";
 
 const INHERITED_KEYS = [
   "HOME",
@@ -24,17 +25,21 @@ export const spawnChildJson = async <T>(
   timeoutMs: number,
   label: string,
 ): Promise<T> => {
-  const command = new Deno.Command(Deno.execPath(), {
-    args,
+  const command = denoCommand(args, {
     clearEnv: true,
     env: childEnv(extraEnv),
     signal: AbortSignal.timeout(timeoutMs),
-    stderr: "inherit",
+    stderr: "piped",
     stdout: "piped",
   });
-  const { code, signal, stdout } = await command.output();
+  const { code, stderr, stdout } = await captureOutput(command);
   if (code !== 0) {
-    throw new Error(`${label} failed (code=${code}, signal=${signal})`);
+    const detail = stderr.trim();
+    throw new Error(
+      detail
+        ? `${label} failed (code=${code}): ${detail}`
+        : `${label} failed (code=${code})`,
+    );
   }
-  return JSON.parse(new TextDecoder().decode(stdout)) as T;
+  return JSON.parse(stdout) as T;
 };

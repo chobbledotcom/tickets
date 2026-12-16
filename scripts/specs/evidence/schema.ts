@@ -1,6 +1,6 @@
 import * as v from "valibot";
+import { firstDuplicateBy } from "#scripts/fp.ts";
 import { SCREENSHOT_PROFILE_NAMES } from "#scripts/screenshots/profile.ts";
-import { firstDuplicateBy } from "#scripts/specs/metadata.ts";
 import {
   type SpecCatalog,
   specCasesWithContext,
@@ -204,7 +204,7 @@ export const parseEvidenceDeclarations = (
     (declaration: EvidenceCaptureDeclaration) => declaration.id,
   )(declarations);
   if (duplicate) {
-    throw new Error(`Duplicate evidence capture id ${duplicate.id}`);
+    throw new Error(`Duplicate evidence capture id ${duplicate}`);
   }
   const caseIds = catalogCaseIds(catalog);
   const unknown = declarations.find(

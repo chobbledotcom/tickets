@@ -19,7 +19,8 @@ import type {
 } from "npm:oxc-parser@0.132.0";
 import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { isFunctionExpression } from "#scripts/node-rule.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
@@ -51,7 +52,7 @@ const issueAt = (
 ): EmptyCatchIssue => ({
   caught,
   fix: "recover, re-raise, or comment the fallback you chose",
-  line: lineColumnAt(source, start).line,
+  line: lineAt(source, start),
   problem: `"${caught} {}" holds no statement and no comment`,
   rule: "empty-catch",
 });
@@ -80,11 +81,7 @@ const promiseCatches = (
       : member === "then"
         ? call.arguments[1]
         : undefined;
-  if (callback === undefined) return [];
-  const isCallbackBody =
-    callback.type === "ArrowFunctionExpression" ||
-    callback.type === "FunctionExpression";
-  if (!isCallbackBody) return [];
+  if (callback === undefined || !isFunctionExpression(callback)) return [];
   const body = callback.body;
   if (body === null || body.type !== "BlockStatement") return [];
   if (body.body.length > 0) return [];

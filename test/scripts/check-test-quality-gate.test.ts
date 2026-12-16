@@ -23,7 +23,7 @@ const PRESENCE =
 describe("findingKey", () => {
   it("identifies a finding by path and message", () => {
     expect(findingKey(finding("test/a.test.ts", PRESENCE))).toBe(
-      `test/a.test.ts\u0000${PRESENCE}`,
+      JSON.stringify(["test/a.test.ts", PRESENCE]),
     );
   });
 

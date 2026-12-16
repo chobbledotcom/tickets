@@ -5,8 +5,8 @@
  * directions; this module holds the per-file rule both callers share.
  */
 
-import { mapNotNullish } from "#fp";
-import { unfold } from "#scripts/fp.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { blankedViews, callArguments } from "#scripts/typescript-lex.ts";
 
 /** t("key") / t('key') / t(`key`) not preceded by an identifier char. */
 export const T_CALL = /(?<![A-Za-z0-9_$])t\(\s*(["'`])([^"'`]+)\1/g;
@@ -61,20 +61,20 @@ type MatchLabel = (
 ) => string;
 
 /** Wordy matches of `re`, each reported through `label` with its line number.
- * `lineAt` derives the number from the match start, so one scan serves a
+ * `lineOf` derives the number from the match start, so one scan serves a
  * single line (a fixed number) and a whole file (counted from the newlines
- * before the match). `valueOf` returns the user-facing value, or "" to drop
+ * before the match). `valueFrom` returns the user-facing value, or "" to drop
  * the match. */
 const wordyMatches = (
   src: string,
   re: RegExp,
   valueFrom: (m: RegExpMatchArray) => string,
-  lineAt: (start: number) => number,
+  lineOf: (start: number) => number,
   label: MatchLabel,
 ): string[] =>
   [...src.matchAll(re)].flatMap((m) => {
     const value = valueFrom(m);
-    return wordy(value) ? [label(m, value, lineAt(m.index))] : [];
+    return wordy(value) ? [label(m, value, lineOf(m.index))] : [];
   });
 
 const matchesOnLine = (
@@ -129,7 +129,7 @@ const templatePropLeftovers = (src: string): string[] =>
       // The template regex captures the value in every match.
       return m[2]!.replaceAll(/\s+/g, " ").trim();
     },
-    (start) => src.slice(0, start).split("\n").length,
+    (start) => lineAt(src, start),
     propHit,
   );
 
@@ -142,89 +142,6 @@ const FLASH_CALL =
 const BARE_LITERAL =
   /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`)$/;
 
-/** One call argument: its text and where the text starts in the source. */
-type CallArg = { start: number; text: string };
-
-/** Quote, bracket, and closer characters, as flat membership sets so the
- * argument walk stays a short chain of checks. */
-const QUOTES = "\"'`";
-const OPENERS = "([{";
-const CLOSERS = ")]}";
-
-/** One complete quoted string or template literal anchored at its opening quote. */
-const QUOTED_PREFIX =
-  /^"(?:[^"\\]|\\[\s\S])*"|^'(?:[^'\\]|\\[\s\S])*'|^`(?:[^`\\]|\\[\s\S])*`/;
-
-/** The index of the quote that closes the region opening at `open`, or the
- * source length when the source ends first, so the walk stops on its own. */
-const closeQuoteAt = (src: string, open: number): number => {
-  const match = QUOTED_PREFIX.exec(src.slice(open));
-  return match === null ? src.length : open + match[0].length - 1;
-};
-
-/** One bracket character's effect on nesting depth: +1, -1, or 0. */
-const depthStep = (ch: string): number =>
-  OPENERS.includes(ch) ? 1 : CLOSERS.includes(ch) ? -1 : 0;
-
-/** Quoted regions and comment spans, matched left-to-right so comment-like
- * characters inside a string (such as a URL) stay untouched. */
-const COMMENT_OR_QUOTE =
-  /"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|`(?:[^`\\]|\\[\s\S])*(?:`|\\?$)|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
-
-/** The source with line and block comments blanked to spaces. Lengths and
- * line breaks stay identical, so match positions keep pointing at the same
- * characters. A quoted region keeps its comment-like characters: a message
- * may hold a URL. */
-const blankComments = (src: string): string =>
-  src.replace(COMMENT_OR_QUOTE, (match) =>
-    match.startsWith("/") ? match.replace(/[^\n]/g, " ") : match,
-  );
-
-type ArgScan = { depth: number; index: number; start: number } | null;
-type ArgEvent = { arg?: CallArg; closed?: true };
-
-/** Reads a call's top-level arguments, honouring strings and nesting. Returns
- * null when the call never closes, so a broken match never reports. */
-const topLevelArgs = (src: string, open: number): CallArg[] | null => {
-  const events = unfold<ArgScan, ArgEvent>(
-    { depth: 0, index: open, start: open + 1 },
-    (state) => {
-      if (state === null || state.index >= src.length) return null;
-      const { depth, index, start } = state;
-      const ch = src[index]!;
-      if (QUOTES.includes(ch)) {
-        return {
-          next: { depth, index: closeQuoteAt(src, index) + 1, start },
-          value: {},
-        };
-      }
-      const nextDepth = depth + depthStep(ch);
-      if (nextDepth === 0) {
-        return {
-          next: null,
-          value: {
-            arg: { start, text: src.slice(start, index) },
-            closed: true,
-          },
-        };
-      }
-      const splitsArgs = ch === "," && nextDepth === 1;
-      return {
-        next: {
-          depth: nextDepth,
-          index: index + 1,
-          start: splitsArgs ? index + 1 : start,
-        },
-        value: splitsArgs
-          ? { arg: { start, text: src.slice(start, index) } }
-          : {},
-      };
-    },
-  );
-  if (!events[events.length - 1]!.closed) return null;
-  return mapNotNullish((event: ArgEvent) => event.arg)(events);
-};
-
 /** The hard-coded flash messages one route source still passes to redirect,
  * errorRedirect, or infoRedirect. The message is the second argument, so the
  * scan reads that argument alone: a quoted path in the first argument and a
@@ -234,19 +151,21 @@ const topLevelArgs = (src: string, open: number): CallArg[] | null => {
  * inside a comment never matches and a comment inside a call never hides its
  * message argument. */
 export const flashLiterals = (source: string): string[] => {
-  const src = blankComments(source);
-  return [...src.matchAll(FLASH_CALL)].flatMap((call) => {
-    const message = topLevelArgs(src, call.index + call[0].length - 1)?.[1];
+  const { blank, code } = blankedViews(source);
+  return [...code.matchAll(FLASH_CALL)].flatMap((call) => {
+    const { args, closed } = callArguments(
+      code,
+      blank,
+      call.index + call[0].length - 1,
+    );
+    const message = closed ? args[1] : undefined;
     if (message === undefined) return [];
-    const lead = message.text.length - message.text.trimStart().length;
-    const literal = message.text.trim().match(BARE_LITERAL);
+    const literal = message.text.match(BARE_LITERAL);
     if (literal === null) return [];
     // The match exists, so exactly one quote-style group holds the text.
     const value = (literal[1] ?? literal[2] ?? literal[3])!.trim();
     if (!wordy(value)) return [];
-    const at = message.start + lead + literal.index!;
-    const line = src.slice(0, at).split("\n").length;
-    return [`L${line} flash "${value}"`];
+    return [`L${lineAt(code, message.start)} flash "${value}"`];
   });
 };
 

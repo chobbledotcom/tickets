@@ -4,17 +4,14 @@
  * walks cannot drift apart.
  */
 
-import { lazyRef } from "#fp";
-import { collectItems } from "#scripts/fp.ts";
+import { collectItems, stateCell } from "#scripts/fp.ts";
 
 /** One node of a parsed program, read as a record. */
 export type ProgramNode = Record<string, unknown>;
 
 type CachedWalk = { nodes: readonly ProgramNode[]; root: unknown };
 
-const [getCachedWalk, setCachedWalk] = lazyRef<CachedWalk | undefined>(
-  () => undefined,
-);
+const cachedWalk = stateCell<CachedWalk | undefined>(undefined);
 
 const isObject = (value: unknown): value is object =>
   value !== null && typeof value === "object";
@@ -56,11 +53,11 @@ export const nodesOf = (
   skip?: (record: ProgramNode) => boolean,
 ): readonly ProgramNode[] => {
   if (skip === undefined) {
-    const cached = getCachedWalk();
+    const cached = cachedWalk.get();
     if (cached !== undefined && cached.root === node) return cached.nodes;
   }
   const nodes = isObject(node) ? collectRoot(node, skip) : [];
-  if (skip === undefined) setCachedWalk({ nodes, root: node });
+  if (skip === undefined) cachedWalk.write({ nodes, root: node });
   return nodes;
 };
 

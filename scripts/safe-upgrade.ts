@@ -11,15 +11,17 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
+import { join } from "@std/path";
 import * as v from "valibot";
 import { errorMessage } from "#shared/error-message.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NonNegativeIntSchema } from "#shared/validation/number.ts";
-import { parseJson } from "#shared/validation/parse.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import { projectRoot } from "./project-root.ts";
+import { readParsedJson } from "./read-json.ts";
 
 const DEFAULT_MIN_AGE_DAYS = 14;
-const DENO_JSON_PATH = new URL("../deno.json", import.meta.url).pathname;
+const DENO_JSON_PATH = join(projectRoot, "deno.json");
 
 const CliArgsSchema = v.object({
   "dry-run": v.boolean(),
@@ -285,10 +287,7 @@ async function main() {
   if (dryRun) console.log("DRY RUN — no changes will be written\n");
   else console.log("");
 
-  const { imports } = parseJson(
-    DenoJsonSchema,
-    await Deno.readTextFile(DENO_JSON_PATH),
-  );
+  const { imports } = await readParsedJson(DENO_JSON_PATH, DenoJsonSchema);
 
   // Collect external dependencies (npm: and jsr:)
   const deps = Object.entries(imports).filter(

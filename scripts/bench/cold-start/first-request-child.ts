@@ -15,7 +15,7 @@ import {
 } from "@libsql/client";
 import { setDb } from "#db/client.ts";
 import { beginTransaction, wrapExecute } from "#db/libsql-call.ts";
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { timedRunner } from "#scripts/timed-run.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { setSuppressRequestLogs } from "#shared/logger.ts";
@@ -63,10 +63,10 @@ const createRecorder = (): RequestRecorder => ({
 const latencyMs = Number(Deno.args[0] ?? 0);
 const path = Deno.args[1] ?? "/listings";
 // Query offsets are measured from the start of the request being timed.
-const [getRecorder, setRecorder] = lazyRef(createRecorder);
+const currentRecorder = stateCell(createRecorder());
 
 const pushEvent = (sql: string, start: number): void => {
-  const recorder = getRecorder();
+  const recorder = currentRecorder.get();
   // single-assignment-ignore: records query event across database callbacks
   recorder.events.push({
     ms: performance.now() - start,
@@ -126,8 +126,7 @@ const timedRequest = async (): Promise<{
   status: number;
   timeline: QueryEvent[];
 }> => {
-  const recorder = createRecorder();
-  setRecorder(recorder);
+  const recorder = currentRecorder.write(createRecorder());
   const response = await serveAndDrain(bunnyServeHandler, path);
   const ms = performance.now() - recorder.startMs;
   // A booking page carries the nav for its own target instead of the whole

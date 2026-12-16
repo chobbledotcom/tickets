@@ -2,14 +2,14 @@
 import type {
   Expression,
   Node,
-  ParamPattern,
   Program,
   ReturnStatement,
 } from "npm:oxc-parser@0.132.0";
 import { spelling } from "#scripts/check-aliases/bindings.ts";
 import { isNestedFunction } from "#scripts/node-rule.ts";
+import { unwrapExportDeclaration } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
-import type { Finding } from "./finding.ts";
+import { type Finding, withoutShadowed } from "./finding.ts";
 
 /** These wrappers expose the schema in their result. Parsers do not. */
 /* jscpd:ignore-start -- static data, not code */
@@ -42,18 +42,6 @@ const methodName = (callee: Expression, names: ReadonlyMap<string, string>) => {
 const isReturn = (node: ProgramNode): node is ProgramNode & ReturnStatement =>
   node.type === "ReturnStatement";
 
-const visibleNames = (
-  names: ReadonlyMap<string, string>,
-  parameters: readonly ParamPattern[],
-) => {
-  const shadowed = parameters.flatMap((p) =>
-    p.type === "Identifier" && names.has(p.name) ? [p.name] : [],
-  );
-  return shadowed.length === 0
-    ? names
-    : new Map(names.entries().filter(([name]) => !shadowed.includes(name)));
-};
-
 const exposesPipeline = (
   value: Node,
   names: ReadonlyMap<string, string>,
@@ -77,7 +65,10 @@ const exposesPipeline = (
     case "FunctionExpression":
     case "FunctionDeclaration": {
       if (value.returnType || !value.body) return false;
-      const visible = visibleNames(names, value.params);
+      const visible = withoutShadowed(
+        names,
+        value.params.flatMap((p) => (p.type === "Identifier" ? [p.name] : [])),
+      );
       if (value.body.type !== "BlockStatement")
         return exposesPipeline(value.body, visible);
       return nodesOf(value.body, isNestedFunction)
@@ -153,7 +144,7 @@ export const pipelineFindings = (
     };
     if (item.type === "ExportDefaultDeclaration")
       return check("default", item.declaration.start, item.declaration);
-    const declaration = direct ? item.declaration : item;
+    const declaration = unwrapExportDeclaration(item);
     if (declaration?.type === "FunctionDeclaration" && declaration.id) {
       return check(declaration.id.name, declaration.id.start, declaration);
     }

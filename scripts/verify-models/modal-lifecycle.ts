@@ -1,4 +1,4 @@
-import { iterateUntil } from "#fp";
+import { discoverGraph } from "#scripts/fp.ts";
 import {
   corruptOneFact,
   integerFields,
@@ -136,47 +136,9 @@ const eventInputs = (event: ModalEvent): Omit<ModalInput, "event" | "kind"> => {
 
 export type ModalTransition = typeof transitionModals;
 
-interface Discovery {
-  readonly edges: readonly ModalEdge[];
-  readonly pending: readonly (readonly ModalState[])[];
-  readonly snapshots: ReadonlyMap<string, ModalNode>;
-}
-
-interface ClosureState extends Discovery {
-  readonly source: number;
-}
-
-interface EventState extends Discovery {
-  readonly event: number;
-}
-
-const stepEvent = (
-  state: Discovery,
-  transition: ModalTransition,
-  source: number,
-  before: readonly ModalState[],
-  event: number,
-  input: ModalEvent,
-): Discovery => {
-  const after = transition(before, input);
-  const observed = modalSnapshot(after);
-  const identity = JSON.stringify(observed);
-  const existing = state.snapshots.get(identity);
-  if (existing !== undefined) {
-    return {
-      ...state,
-      edges: [...state.edges, { event, source, target: existing.id }],
-    };
-  }
-  if (state.pending.length >= 200) {
-    throw new Error("Modal domain is not finite as declared");
-  }
-  const created: ModalNode = { ...observed, id: state.pending.length };
-  return {
-    edges: [...state.edges, { event, source, target: created.id }],
-    pending: [...state.pending, after],
-    snapshots: new Map([...state.snapshots, [identity, created]]),
-  };
+type DiscoveredModal = {
+  readonly observed: ModalSnapshot;
+  readonly states: readonly ModalState[];
 };
 
 /** Breadth-first closure, not hand-picked safe edges. Every event runs at every
@@ -185,56 +147,21 @@ const stepEvent = (
 export const modalLifecycleFacts = (
   transition: ModalTransition = transitionModals,
 ) => {
-  const empty = modalSnapshot([]);
-  const initialSnapshots: ReadonlyMap<string, ModalNode> = new Map([
-    [JSON.stringify(empty), { ...empty, id: 0 }],
-  ]);
-  const closed = iterateUntil<
-    ClosureState,
-    Pick<Discovery, "edges" | "snapshots">
-  >(
-    {
-      edges: [],
-      pending: [[]],
-      snapshots: initialSnapshots,
-      source: 0,
-    },
-    ({ edges, pending, snapshots, source }) => {
-      const before = pending[source];
-      if (before === undefined) {
-        return { done: true, value: { edges, snapshots } };
-      }
-      const expanded = iterateUntil<EventState, Discovery>(
-        {
-          edges: [],
-          event: 0,
-          pending,
-          snapshots,
-        },
-        ({ event, ...discovery }) => {
-          const input = modalEvents[event];
-          if (input === undefined) {
-            return { done: true, value: discovery };
-          }
-          return {
-            done: false,
-            next: {
-              ...stepEvent(discovery, transition, source, before, event, input),
-              event: event + 1,
-            },
-          };
-        },
-      );
-      return {
-        done: false,
-        next: {
-          edges: [...edges, ...expanded.edges],
-          pending: expanded.pending,
-          snapshots: expanded.snapshots,
-          source: source + 1,
-        },
-      };
-    },
+  const closed = discoverGraph<DiscoveredModal, string, ModalEdge>(
+    { observed: modalSnapshot([]), states: [] },
+    ({ observed }) => JSON.stringify(observed),
+    (before, source, resolve) =>
+      modalEvents.map((input, event) => {
+        const after = transition(before.states, input);
+        const target = resolve({
+          observed: modalSnapshot(after),
+          states: after,
+        });
+        if (target >= 200) {
+          throw new Error("Modal domain is not finite as declared");
+        }
+        return { event, source, target };
+      }),
   );
   const events = modalEvents.map(
     (input, event): ModalInput => ({
@@ -244,9 +171,11 @@ export const modalLifecycleFacts = (
     }),
   );
   return {
-    edges: [...closed.edges],
+    edges: closed.edges,
     events,
-    snapshots: [...closed.snapshots.values()],
+    snapshots: closed.states.map(
+      ({ observed }, id): ModalNode => ({ ...observed, id }),
+    ),
   };
 };
 

@@ -4,13 +4,19 @@
  * updates the description, parent, and listing links. It preserves sibling order.
  */
 
-import { identity, mapBy, requiredMapValue, sameOrder } from "#fp";
+import {
+  identity,
+  mapBy,
+  mapSequential,
+  requiredMapValue,
+  sameOrder,
+} from "#fp";
 import {
   PREVIEW_CHILD_CATEGORIES,
   PREVIEW_ROOT_CATEGORIES,
   type PreviewCategory,
 } from "#scripts/preview/fixtures.ts";
-import { mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+import { namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
   adminApiList,
@@ -108,18 +114,19 @@ export const ensureCategories = async (
     ADMIN_API_RESOURCES.categories,
   );
   const byName = mapBy("name", identity<AdminApiCategory>)(categories);
-  const roots = await mapInOrder(PREVIEW_ROOT_CATEGORIES, (spec) =>
+  const roots = await mapSequential((spec: PreviewCategory) =>
     ensureOneCategory(transport, byName, spec, null, links),
-  );
+  )(PREVIEW_ROOT_CATEGORIES);
   const rootIds = new Map(roots.map((root) => [root.name, root.id]));
-  const children = await mapInOrder(PREVIEW_CHILD_CATEGORIES, (spec) =>
-    ensureOneCategory(
-      transport,
-      byName,
-      spec,
-      requiredMapValue(rootIds, spec.parent),
-      links,
-    ),
-  );
+  const children = await mapSequential(
+    (spec: (typeof PREVIEW_CHILD_CATEGORIES)[number]) =>
+      ensureOneCategory(
+        transport,
+        byName,
+        spec,
+        requiredMapValue(rootIds, spec.parent),
+        links,
+      ),
+  )(PREVIEW_CHILD_CATEGORIES);
   return [...roots, ...children].map((entry) => entry.line);
 };

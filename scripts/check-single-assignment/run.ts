@@ -6,9 +6,9 @@
 
 import { reportFound } from "#scripts/check-runner.ts";
 import {
+  gitStdoutOrThrow,
   mergeBaseOrThrow,
   type RunCommand,
-  runGit,
 } from "#scripts/precommit/git.ts";
 import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 import type { Ratchet } from "#scripts/registry-ratchet/run.ts";
@@ -41,23 +41,14 @@ const scanTrees = (roots: readonly string[]): Promise<TreeScan[]> =>
     })),
   );
 
-/** The stdout of one git command. A failed command throws. */
-const gitOutput = async (run: RunCommand, args: string[]): Promise<string> => {
-  const result = await runGit(run, args);
-  if (!result.success) {
-    throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  }
-  return result.stdout;
-};
-
 /** The files that the working tree changed and added since the merge base. */
 const filesSince = async (
   run: RunCommand,
   mergeBase: string,
 ): Promise<BranchFiles> =>
   branchFiles(
-    await gitOutput(run, ["diff", "--name-status", "-M", mergeBase]),
-    await gitOutput(run, ["ls-files", "--others", "--exclude-standard"]),
+    await gitStdoutOrThrow(run, ["diff", "--name-status", "-M", mergeBase]),
+    await gitStdoutOrThrow(run, ["ls-files", "--others", "--exclude-standard"]),
   );
 
 /** The single-assignment ratchet over `roots`. The record holds one count for

@@ -30,6 +30,7 @@ import {
   installPublicKey,
   MODEL_TIME,
   providerSubscription,
+  readStoredBookings,
   seedBooking,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { signPrice } from "#shared/payment-signature.ts";
@@ -288,19 +289,7 @@ type Readback = Pick<
 export const checkoutReadback = async (
   start: SubscriptionStart,
 ): Promise<Readback> => {
-  const plans = await queryAll<{
-    id: number;
-    attendee_id: number;
-    listing_id: number;
-    subscription_id: string;
-    subscription_status: string;
-    quantity: number;
-    recurring_price: number;
-    recurring_tax: number;
-    recurring_interval: string;
-  }>(
-    sql`SELECT id, attendee_id, listing_id, subscription_id, subscription_status, quantity, recurring_price, recurring_tax, recurring_interval FROM listing_attendees WHERE subscription_id != ''`,
-  );
+  const plans = await readStoredBookings(sql`subscription_id != ''`);
   const plan = plans[0];
   const anchors = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
   const authority = await loadRefundAuthorityByReference(
@@ -318,8 +307,8 @@ export const checkoutReadback = async (
     callback === null ? null : await parseSessionFailure(callback.failureData);
   const refund = cancellationLedgerSummary(legs, "refund_cash");
   return {
-    after: plan?.subscription_status ?? "absent",
-    attendeeId: plan?.attendee_id ?? -1,
+    after: plan?.subscriptionStatus ?? "absent",
+    attendeeId: plan?.attendeeId ?? -1,
     authorityLocal:
       authority?.state.kind === "completed"
         ? authority.state.local.kind
@@ -330,14 +319,14 @@ export const checkoutReadback = async (
     durableRefunded: failure?.refunded === true,
     failureStored: failure !== null,
     held: anchors.held === null ? 0 : 1,
-    listingId: plan?.listing_id ?? -1,
+    listingId: plan?.listingId ?? -1,
     paymentLegs: legs.filter((leg) => leg.kind === "payment").length,
     planKept:
       plan !== undefined &&
-      plan.subscription_id === start.id &&
-      plan.recurring_price === start.amount &&
-      plan.recurring_tax === 0 &&
-      plan.recurring_interval === start.interval,
+      plan.subscriptionId === start.id &&
+      plan.recurringPrice === start.amount &&
+      plan.recurringTax === 0 &&
+      plan.recurringInterval === start.interval,
     planRows: plans.length,
     quantity: plan?.quantity ?? -1,
     refundCash: refund.cash,

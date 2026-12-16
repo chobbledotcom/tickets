@@ -89,7 +89,7 @@ const firstNotes = <Finding>(
 };
 
 /** A verdict that fails on whatever a repo rule flags, or passes clean. */
-const findingsVerdict = <Finding extends { line: number }>(
+export const findingsVerdict = <Finding extends { line: number }>(
   found: Finding[],
   describe: (finding: Finding) => string,
   passNote: string,
@@ -99,7 +99,7 @@ const findingsVerdict = <Finding extends { line: number }>(
     : { goodness: 0, note: firstNotes(found, describe), status: "FAIL" };
 
 /** One rule finding as a note reads it: its line, then its words. */
-const atLine = (finding: { line: number }, words: string): string =>
+export const atLine = (finding: { line: number }, words: string): string =>
   `line ${finding.line}: ${words}`;
 
 /** A check body that fails on whatever one repo rule flags. */

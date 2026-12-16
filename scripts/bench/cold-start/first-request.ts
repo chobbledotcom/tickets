@@ -18,6 +18,7 @@
 
 import { encodeBase64 } from "jsr:@std/encoding@^1.0.0/base64";
 import { groupToMap, identity, mapSequential, range } from "#fp";
+import { removeTree } from "#scripts/process.ts";
 import { withEnvironment } from "#scripts/test-environment.ts";
 import { prepareBootDatabase } from "./prepare-db.ts";
 import { serveAndDrain } from "./serve-request.ts";
@@ -323,7 +324,7 @@ const main = async (): Promise<void> => {
       );
     });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await removeTree(dir);
   }
 };
 

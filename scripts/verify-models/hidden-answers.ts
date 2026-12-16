@@ -20,6 +20,7 @@ import {
   prepareStringRows,
 } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
+import { mapSequential } from "#fp";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -30,7 +31,6 @@ import {
 } from "#scripts/verify-models/data.ts";
 import {
   installPublicKey,
-  observeInOrder,
   seedBooking,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -217,10 +217,10 @@ const observeEachState = <T extends StateKey, R>(
   cases: readonly T[],
   observe: (entry: T) => Promise<R>,
 ): Promise<R[]> =>
-  observeInOrder(cases, async (entry) => {
+  mapSequential(async (entry: T) => {
     await setState(ctx, entry.qty, entry.current, entry.original);
     return await observe(entry);
-  });
+  })(cases);
 
 /** Execute every production warning and confirmed-delete observation once in an
  * isolated production-schema SQLite database. */

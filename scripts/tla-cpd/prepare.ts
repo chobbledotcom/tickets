@@ -1,4 +1,6 @@
+import * as v from "valibot";
 import { range } from "#fp";
+import { integerAtLeast } from "#shared/validation/number.ts";
 import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
 export type PreparedSource = {
@@ -14,6 +16,47 @@ export type CloneFile = {
   startLoc: SourceLocation;
   endLoc: SourceLocation;
 };
+export type TranslatedClone = Record<string, unknown> & {
+  firstFile: CloneFile;
+  format: "tla";
+  fragment: string;
+  lines: number;
+  secondFile: CloneFile;
+};
+export type TranslatedReport = Record<string, unknown> & {
+  duplicates: TranslatedClone[];
+};
+
+const LocSchema = v.object({
+  column: integerAtLeast(0),
+  line: integerAtLeast(1),
+});
+
+const CloneRangeSchema = v.object({
+  endLoc: LocSchema,
+  startLoc: LocSchema,
+});
+
+const CloneFileInputSchema = v.object({
+  endLoc: LocSchema,
+  name: v.string(),
+  startLoc: LocSchema,
+});
+
+const DuplicateInputSchema = v.looseObject({
+  firstFile: CloneFileInputSchema,
+  secondFile: CloneFileInputSchema,
+});
+
+const RawReportSchema = v.looseObject({
+  duplicates: v.array(DuplicateInputSchema),
+  statistics: v.looseObject({
+    total: v.looseObject({
+      sources: integerAtLeast(1),
+      tokens: integerAtLeast(1),
+    }),
+  }),
+});
 
 const encodeToken = (token: TlaToken): string =>
   `t${token.kind}x${range(0, token.text.length)
@@ -25,34 +68,15 @@ export const prepareSource = (name: string, source: string): PreparedSource => {
   return { encoded: tokens.map(encodeToken).join("\n"), name, source, tokens };
 };
 
-const object = (value: unknown): Record<string, unknown> => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Invalid jscpd report object");
-  }
-  return value as Record<string, unknown>;
-};
-const integer = (value: unknown, minimum: number): number => {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < minimum
-  ) {
-    throw new Error("Invalid jscpd report coordinate or count");
-  }
-  return value;
-};
-
 export const sourceRange = (
   prepared: PreparedSource,
   value: unknown,
 ): CloneFile => {
-  const range = object(value);
-  const start = object(range.startLoc);
-  const end = object(range.endLoc);
-  const firstLine = integer(start.line, 1);
-  const lastLine = integer(end.line, 1);
-  const firstColumn = integer(start.column, 0);
-  const lastColumn = integer(end.column, 0);
+  const { endLoc, startLoc } = v.parse(CloneRangeSchema, value);
+  const firstLine = startLoc.line;
+  const lastLine = endLoc.line;
+  const firstColumn = startLoc.column;
+  const lastColumn = endLoc.column;
   const encodedLines = prepared.encoded.split("\n");
   const exclusiveNextLine = lastColumn === 0 && lastLine > firstLine;
   const finalLine = exclusiveNextLine ? lastLine - 1 : lastLine;
@@ -81,29 +105,23 @@ export const sourceRange = (
 export const translateReport = (
   value: unknown,
   sources: ReadonlyMap<string, PreparedSource>,
-): Record<string, unknown> => {
-  const report = object(value);
-  const total = object(object(report.statistics).total);
-  if (integer(total.sources, 1) !== sources.size) {
+): TranslatedReport => {
+  const report = v.parse(RawReportSchema, value);
+  if (report.statistics.total.sources !== sources.size) {
     throw new Error("jscpd did not analyse every selected source.");
   }
-  integer(total.tokens, 1);
-  if (!Array.isArray(report.duplicates))
-    throw new Error("Missing jscpd duplicates");
-  const sourceFor = (file: Record<string, unknown>): PreparedSource => {
-    const prepared =
-      typeof file.name === "string" ? sources.get(file.name) : undefined;
-    if (!prepared)
-      throw new Error(`Unknown prepared source: ${String(file.name)}`);
+  const sourceFor = (name: string): PreparedSource => {
+    const prepared = sources.get(name);
+    if (!prepared) throw new Error(`Unknown prepared source: ${name}`);
     return prepared;
   };
-  const duplicates = report.duplicates.map((value: unknown) => {
-    const clone = object(value);
-    const originalFirst = object(clone.firstFile);
-    const prepared = sourceFor(originalFirst);
-    const firstFile = sourceRange(prepared, originalFirst);
-    const originalSecond = object(clone.secondFile);
-    const secondFile = sourceRange(sourceFor(originalSecond), originalSecond);
+  const duplicates: TranslatedClone[] = report.duplicates.map((clone) => {
+    const prepared = sourceFor(clone.firstFile.name);
+    const firstFile = sourceRange(prepared, clone.firstFile);
+    const secondFile = sourceRange(
+      sourceFor(clone.secondFile.name),
+      clone.secondFile,
+    );
     return {
       ...clone,
       firstFile,

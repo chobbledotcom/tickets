@@ -53,6 +53,10 @@ const infoOrNull =
 export const statOrNull: (path: string) => Promise<Deno.FileInfo | null> =
   infoOrNull("stat");
 
+/** True when a file or directory exists at `path`. */
+export const pathExists = async (path: string): Promise<boolean> =>
+  (await statOrNull(path)) !== null;
+
 /** As `statOrNull`, but tells you about a link rather than what it points at. */
 export const lstatOrNull: (path: string) => Promise<Deno.FileInfo | null> =
   infoOrNull("lstat");

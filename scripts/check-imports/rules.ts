@@ -1,7 +1,7 @@
 import { mapNotNullish } from "#fp";
 import { byLine } from "#scripts/check-report.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
-import { parseProgram } from "#scripts/parse-program.ts";
+import { lineAt } from "#scripts/line-column.ts";
+import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
 
 export interface Alias {
@@ -86,11 +86,9 @@ export const bestSpelling = (aliases: Alias[], path: string): string | null =>
       (spelling.length === best.length && spelling < best),
   );
 
-type ProgramStatement = ReturnType<typeof parseProgram>["body"][number];
-
 const moduleLineFrom = (
   content: string,
-  statement: ProgramStatement,
+  statement: ParsedStatement,
 ): ImportLine | null => {
   if (statement.type === "ImportDeclaration") {
     const beforeSource = blankSpans(
@@ -98,7 +96,7 @@ const moduleLineFrom = (
       true,
     );
     return {
-      line: lineColumnAt(content, statement.start).line,
+      line: lineAt(content, statement.start),
       namesOnly:
         /\bfrom\s*$/.test(beforeSource) &&
         statement.specifiers.every(({ type }) => type === "ImportSpecifier"),
@@ -122,7 +120,7 @@ const moduleLineFrom = (
   }
   if (statement.source === null) return null;
   return {
-    line: lineColumnAt(content, statement.start).line,
+    line: lineAt(content, statement.start),
     namesOnly: false,
     reExport: true,
     specifier: statement.source.value,
@@ -135,7 +133,7 @@ const moduleLineFrom = (
 };
 
 export const topLevelImports = (file: string, content: string): ImportLine[] =>
-  mapNotNullish((statement: ProgramStatement) =>
+  mapNotNullish((statement: ParsedStatement) =>
     moduleLineFrom(content, statement),
   )(parseProgram(file, content).body);
 

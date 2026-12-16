@@ -1,6 +1,6 @@
 // @ts-types="./three-surface.d.ts"
 import * as THREE from "three";
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import {
   cameraStateAt,
   cursorStateAt,
@@ -168,9 +168,9 @@ const matchBackground = (texture: THREE.Texture): void => {
   );
 };
 
-const [getShowing, setShowing] = lazyRef(() => "");
+const showing = stateCell("");
 const setFrame = async (file: string): Promise<void> => {
-  if (file === getShowing()) return;
+  if (file === showing.get()) return;
   const texture = await loadTexture(
     new URL(`frames/${file}`, location.href).href,
   );
@@ -181,7 +181,7 @@ const setFrame = async (file: string): Promise<void> => {
   });
   material.map?.dispose();
   updateObject(material, { map: texture, needsUpdate: true });
-  setShowing(file);
+  showing.write(file);
   matchBackground(texture);
 };
 

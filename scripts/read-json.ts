@@ -3,8 +3,10 @@
  */
 
 import * as v from "valibot";
+import { removeIfPresent } from "#scripts/cleanup.ts";
 import { nullIfNotFound } from "#scripts/not-found.ts";
-import { parseJsonWith } from "#shared/read-json.ts";
+import { parseJsonOrNull, parseJsonWith } from "#shared/read-json.ts";
+import { parseJson, parseOrNull } from "#shared/validation/parse.ts";
 
 /**
  * Reads the JSON at the file named by `path`, validated against `schema`.
@@ -76,4 +78,29 @@ export const writeJsonFile = async (
     throw new Error(`Cannot write JSON to ${path}: the value has no JSON.`);
   }
   await Deno.writeTextFile(path, `${text}\n`);
+};
+
+/** Read and parse a required JSON file against `schema`, propagating missing-file
+ * and schema errors directly. */
+export const readParsedJson: SchemaRead = async (path, schema) =>
+  parseJson(schema, await Deno.readTextFile(path));
+
+/** Parse JSON text against `schema`, returning null on torn JSON or wrong shape. */
+export const parseJsonSchemaOrNull = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  text: string,
+): v.InferOutput<Schema> | null => parseOrNull(schema, parseJsonOrNull(text));
+
+/** Write `content` to `path` via a sibling temp file and atomic rename. */
+export const writeTextFileAtomic = async (
+  path: string,
+  content: string,
+): Promise<void> => {
+  const temp = `${path}.${crypto.randomUUID()}.tmp`;
+  try {
+    await Deno.writeTextFile(temp, content);
+    await Deno.rename(temp, path);
+  } finally {
+    await removeIfPresent(temp);
+  }
 };

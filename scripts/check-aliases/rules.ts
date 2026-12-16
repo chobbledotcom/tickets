@@ -2,7 +2,7 @@ import { resolveExports } from "#scripts/check-aliases/bindings.ts";
 import { findSyntaxAliases } from "#scripts/check-aliases/syntax.ts";
 import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 
 export interface AliasIssue extends PerFileFinding {
@@ -26,7 +26,7 @@ export const findIssues = (file: string, content: string): AliasIssue[] => {
     fix: entry.foreign
       ? `let callers import ${entry.target} from its own module, and drop the second name`
       : `export ${entry.target} itself, and let callers use it`,
-    line: lineColumnAt(content, entry.start).line,
+    line: lineAt(content, entry.start),
     problem: `"${entry.exported}" renames the imported ${entry.target}`,
     rule: "alias-export",
     target: entry.target,
@@ -36,7 +36,7 @@ export const findIssues = (file: string, content: string): AliasIssue[] => {
     .map((entry) => ({
       alias: entry.alias,
       fix: entry.fix,
-      line: lineColumnAt(content, entry.start).line,
+      line: lineAt(content, entry.start),
       problem: entry.problem,
       rule: entry.rule,
       target: entry.target,

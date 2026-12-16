@@ -1,8 +1,10 @@
 import { join, relative, resolve } from "node:path";
 import { sumOf } from "#fp";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
+import { captureOutput, removeTree } from "#scripts/process.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import { collectTlaSources } from "#scripts/tla/files.ts";
+import { errorMessage } from "#shared/error-message.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
 import { jscpdEnv } from "./jscpd/scans.ts";
 import {
@@ -61,12 +63,14 @@ export const checkTla = async (
       }),
     );
     const binary = options.binaryPath ?? (await ensureJscpd());
-    const result = await new Deno.Command(binary, {
-      args: ["--config", config, preparedDirectory],
-      env: jscpdEnv(Deno.env.toObject()),
-      stderr: "piped",
-      stdout: "piped",
-    }).output();
+    const result = await captureOutput(
+      new Deno.Command(binary, {
+        args: ["--config", config, preparedDirectory],
+        env: jscpdEnv(Deno.env.toObject()),
+        stderr: "piped",
+        stdout: "piped",
+      }),
+    );
     const reportPath = join(outputDirectory, "jscpd-report.json");
     const report = translateReport(
       JSON.parse(await Deno.readTextFile(reportPath)),
@@ -78,11 +82,7 @@ export const checkTla = async (
     );
     await Deno.writeTextFile(publishedPath, JSON.stringify(report, null, 2));
     out.log(`TLA CPD report: ${publishedPath}`);
-    const duplicates = report.duplicates;
-    if (!Array.isArray(duplicates))
-      throw new Error("Missing translated clones");
-    for (const clone of duplicates) {
-      const { firstFile, secondFile } = clone;
+    for (const { firstFile, secondFile } of report.duplicates) {
       out.logError(
         `TLA clone: ${firstFile.name}:${firstFile.startLoc.line}:${firstFile.startLoc.column}-${firstFile.endLoc.line}:${firstFile.endLoc.column}`,
       );
@@ -90,7 +90,7 @@ export const checkTla = async (
         `       and ${secondFile.name}:${secondFile.startLoc.line}:${secondFile.startLoc.column}-${secondFile.endLoc.line}:${secondFile.endLoc.column}`,
       );
     }
-    if (duplicates.length > 0) {
+    if (report.duplicates.length > 0) {
       out.logError(
         "TLA duplication exceeds the non-negotiable 0% threshold. Extract a shared rule; do not rename, reorder, exclude sources or add ignore tags to hide duplication.",
       );
@@ -98,7 +98,7 @@ export const checkTla = async (
     }
     if (!result.success) {
       throw new Error(
-        `jscpd failed (${result.code}): ${new TextDecoder().decode(result.stderr)}${new TextDecoder().decode(result.stdout)}`,
+        `jscpd failed (${result.code}): ${result.stderr}${result.stdout}`,
       );
     }
     out.log(
@@ -106,7 +106,7 @@ export const checkTla = async (
     );
     return 0;
   } finally {
-    await Deno.remove(work, { recursive: true });
+    await removeTree(work);
   }
 };
 
@@ -116,7 +116,7 @@ if (import.meta.main) {
       await checkTla(Deno.args.length === 0 ? ["verification"] : Deno.args),
     );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     Deno.exit(1);
   }
 }

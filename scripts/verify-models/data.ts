@@ -1,4 +1,5 @@
 import { associateWith } from "@std/collections/associate-with";
+import { mapKeys } from "@std/collections/map-keys";
 import { mapValues } from "@std/collections/map-values";
 import type * as v from "valibot";
 import { chunk, unique } from "#fp";
@@ -32,6 +33,27 @@ export const integerFields = <const Names extends readonly string[]>(
   names: Names,
 ): Record<Names[number], "Int"> =>
   associateWith(names, () => "Int") as Record<Names[number], "Int">;
+
+export type PrefixedFields<
+  Prefix extends string,
+  Fields extends Readonly<Record<string, unknown>>,
+> = {
+  readonly [Key in keyof Fields &
+    string as `${Prefix}${Capitalize<Key>}`]: Fields[Key];
+};
+
+/** Prefix each key of `fields` with `prefix`, capitalizing the first letter. */
+export const prefixFields = <
+  Prefix extends string,
+  const Fields extends Readonly<Record<string, unknown>>,
+>(
+  prefix: Prefix,
+  fields: Fields,
+): PrefixedFields<Prefix, Fields> =>
+  mapKeys(
+    fields,
+    (key) => `${prefix}${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+  ) as PrefixedFields<Prefix, Fields>;
 
 /** Concatenate each named fact list across groups into one record of lists. */
 export const concatFactTables = <

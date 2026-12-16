@@ -6,7 +6,8 @@ import { fromFileUrl, resolve } from "@std/path";
 import * as esbuild from "esbuild";
 // @ts-types="./sass-surface.d.ts"
 import * as sass from "sass";
-import { iterateUntilAsync, lazyRef } from "#fp";
+import { iterateUntilAsync } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "./project-root.ts";
 import { withStaticAssetBuildLock } from "./static-assets/build-lock.ts";
 import { writeStaticAssetManifest } from "./static-assets/cache.ts";
@@ -199,7 +200,7 @@ export const runStaticAssetBuild = (
 export const buildEveryStaticAsset = async (
   quiet: boolean,
 ): Promise<StaticAssetBuild> => {
-  const [getContexts, setContexts] = lazyRef<CreatedBundleContext[]>(() => []);
+  const builtContexts = stateCell<CreatedBundleContext[]>([]);
   // Noted before anything is read, so a source saved mid-build is recognised
   // as one we cannot vouch for — see writeStaticAssetManifest.
   const startedAt = Date.now();
@@ -207,7 +208,7 @@ export const buildEveryStaticAsset = async (
     staticAssetOutputFiles(),
     async () => {
       const contexts = await createBundleContexts();
-      setContexts(contexts);
+      builtContexts.write(contexts);
       const cssBuild = buildCss(quiet);
       const bundleBuild = rebuildStaticBundleContexts(contexts);
       await settleAll([cssBuild, bundleBuild]);
@@ -246,7 +247,7 @@ export const buildEveryStaticAsset = async (
       });
     },
     () => [
-      () => disposeStaticBundleContexts(getContexts()),
+      () => disposeStaticBundleContexts(builtContexts.get()),
       () => esbuild.stop(),
     ],
   );

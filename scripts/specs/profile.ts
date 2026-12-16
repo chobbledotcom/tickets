@@ -6,12 +6,12 @@ import {
   type Rule,
   type Scenario,
 } from "@cucumber/messages";
+import { uniqueMapBy } from "#scripts/fp.ts";
 import { allUnique } from "#shared/all-unique.ts";
 import { invalidSpec } from "./errors.ts";
 import { parseGherkinSource } from "./gherkin.ts";
 import {
   ensureAllowed,
-  firstDuplicateBy,
   idFor,
   type ParsedTag,
   requiredTagValues,
@@ -340,15 +340,17 @@ export const validateSpecSources = (
       })),
     ]),
   ]);
-  const duplicate = firstDuplicateBy(
-    (entry: (typeof declaredIds)[number]) => entry.id,
-  )(declaredIds);
-  if (duplicate) {
-    invalidSpec(
-      duplicate.uri,
-      duplicate.line,
-      `Duplicate @${duplicate.kind}:${duplicate.id}`,
-    );
-  }
+  uniqueMapBy(
+    declaredIds,
+    (entry) => entry.id,
+    (_id, group) => {
+      const duplicate = group[1]!;
+      return invalidSpec(
+        duplicate.uri,
+        duplicate.line,
+        `Duplicate @${duplicate.kind}:${duplicate.id}`,
+      );
+    },
+  );
   return { stories };
 };

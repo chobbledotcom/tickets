@@ -7,6 +7,7 @@
  * surfaces.
  */
 
+import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { type ProseBlock, proseBlocks } from "#scripts/check-ste/prose.ts";
 import { issuesInBlocks } from "#scripts/check-ste/rules.ts";
@@ -225,6 +226,6 @@ export const findCommentSteIssues = (content: string): PerFileFinding[] => {
     lines: block.lines.map((row) => lineOfRow[row - 1]!),
   }));
   return [...issuesInBlocks(blocks), ...longSentenceFindings(blocks)].toSorted(
-    (a, b) => a.line - b.line,
+    byLine,
   );
 };

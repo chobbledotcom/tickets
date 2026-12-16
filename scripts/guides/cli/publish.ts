@@ -57,7 +57,7 @@ const anchorsFromEvidence = async (
 
 const config = loadStaticCdnConfig(Deno.env.toObject());
 if (config === null) {
-  await hideGuideVideos("No Bunny CDN storage secrets");
+  hideGuideVideos("No Bunny CDN storage secrets");
 } else {
   const slugs = options.slug === undefined ? GUIDE_SLUGS : [options.slug];
   const anchors = await anchorsFromEvidence(slugs);
@@ -72,5 +72,5 @@ if (config === null) {
   console.log(
     `Published guide video(s) ${published.slugs.join(", ")}:\n${JSON.stringify(published.videos, null, 2)}`,
   );
-  await writeGuideVideosOutput(published.videos);
+  writeGuideVideosOutput(published.videos);
 }

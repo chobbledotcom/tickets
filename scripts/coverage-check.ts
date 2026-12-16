@@ -5,7 +5,7 @@
 
 import { pathToFileURL } from "node:url";
 import { range, sortedNumbers } from "#fp";
-import { escapeAnnotationValue } from "#scripts/check-report.ts";
+import { formatErrorAnnotations } from "#scripts/check-report.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { projectRoot } from "./project-root.ts";
@@ -66,7 +66,6 @@ export type CoverageCheckOptions = {
 
 const SNIPPET_CONTEXT_LINES = 1;
 const MAX_SNIPPET_LINES_PER_FILE = 18;
-const MAX_GITHUB_ANNOTATIONS = 100;
 
 /** Line numbers captured by group 1 of every match of `pattern` in `record`.
  * Every caller's pattern has a `(\d+)` group 1, so each match always carries
@@ -255,18 +254,12 @@ const githubAnnotationEntries = (
 const emitGithubAnnotations = (failures: CoverageFailure[]): void => {
   if (!Deno.env.get("GITHUB_ACTIONS")) return;
 
-  const entries = githubAnnotationEntries(failures);
-  for (const entry of entries.slice(0, MAX_GITHUB_ANNOTATIONS)) {
-    console.error(
-      `::error file=${escapeAnnotationValue(entry.file)},line=${entry.line}::${escapeAnnotationValue(entry.message)}`,
-    );
-  }
-
-  if (entries.length > MAX_GITHUB_ANNOTATIONS) {
-    console.error(
-      `::error::${entries.length - MAX_GITHUB_ANNOTATIONS} additional coverage annotations omitted; see grouped coverage report below`,
-    );
-  }
+  const lines = formatErrorAnnotations(
+    githubAnnotationEntries(failures),
+    (omitted) =>
+      `::error::${omitted} additional coverage annotations omitted; see grouped coverage report below`,
+  );
+  for (const line of lines) console.error(line);
 };
 
 export const printFailureSummary = async (

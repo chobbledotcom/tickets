@@ -4,7 +4,13 @@ import { countLines } from "#scripts/check-file-lengths/rules.ts";
 import { findModuleIssues } from "#scripts/check-tla/rules.ts";
 import { readTlaSource, type TlaSource } from "#scripts/tla/source.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
-import type { CheckEntry, MechanicalCheckResult } from "./checks.ts";
+import { errorMessage } from "#shared/error-message.ts";
+import {
+  atLine,
+  type CheckEntry,
+  findingsVerdict,
+  type MechanicalCheckResult,
+} from "./checks.ts";
 import { approvedContextPath } from "./tla-context.ts";
 import { TLA_QUESTIONS, type TlaCheck } from "./tla-questions.ts";
 
@@ -47,9 +53,8 @@ export const extractTla = async (
       approvedContextPath(path);
       return sourceEvidence(path, await deps.readContext(path));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `${file}: cannot read declared context ${path}: ${reason}`,
+        `${file}: cannot read declared context ${path}: ${errorMessage(error)}`,
         { cause: error },
       );
     }
@@ -88,17 +93,14 @@ export const runTlaMechanical = (
   const issues = findModuleIssues(facts.file, facts.content, facts.declaration);
   return {
     [STRUCTURE.id]: {
+      ...findingsVerdict(
+        issues,
+        (issue) => atLine(issue, issue.problem),
+        "Lexical/module policy only; no full syntax, model-check or production-fidelity claim",
+      ),
       critical: true,
       engine: "code",
-      goodness: issues.length === 0 ? 1 : 0,
       label: STRUCTURE.label,
-      note:
-        issues.length === 0
-          ? "Lexical/module policy only; no full syntax, model-check or production-fidelity claim"
-          : issues
-              .map((issue) => `line ${issue.line}: ${issue.problem}`)
-              .join("; "),
-      status: issues.length === 0 ? "PASS" : "FAIL",
       weight: STRUCTURE.weight,
     },
   };

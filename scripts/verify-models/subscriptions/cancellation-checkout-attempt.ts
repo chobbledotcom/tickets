@@ -23,6 +23,7 @@ import {
 import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
   MODEL_TIME,
+  outcomeOf,
   providerSubscription,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -31,7 +32,7 @@ import type {
   SubscriptionStart,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
-import { outcomeOf } from "./environment.ts";
+import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 export type CheckoutCase = {
   scenario: string;
@@ -179,21 +180,16 @@ const invokeCheckout = async (
   ]);
 
 /** A returned refund with failed ledger insertion leaves held recoverable work. */
-export const executeCheckoutAttempt = async (
+export const executeCheckoutAttempt = (
   sample: CheckoutCase,
   attempt: number,
   rejection: MalformedRejection,
   entrypoint: string,
 ): Promise<CheckoutAttemptResult> => {
-  const interrupted = sample.interruption && attempt === 1;
-  if (interrupted)
-    await execute(sql`CREATE TRIGGER model_checkout_fault BEFORE INSERT ON transfers
-    WHEN NEW.kind = 'refund_cash' BEGIN SELECT RAISE(ABORT, 'model_checkout_ledger_fault'); END`);
-  try {
-    return await invokeCheckout(sample, rejection, entrypoint);
-  } finally {
-    if (interrupted) await execute(sql`DROP TRIGGER model_checkout_fault`);
-  }
+  const run = () => invokeCheckout(sample, rejection, entrypoint);
+  return sample.interruption && attempt === 1
+    ? withRefundLedgerFault(run)
+    : run();
 };
 
 /** Simulate faulty persisted output before extraction, not edited TLA text. */

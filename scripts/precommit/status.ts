@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import * as v from "valibot";
-import { removeIfPresent } from "#scripts/cleanup.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { writeTextFileAtomic } from "#scripts/read-json.ts";
 import {
   PRECOMMIT_STATUS_DIR,
   type PrecommitStatus,
@@ -39,17 +39,8 @@ export const runWithPrecommitStatus = async (
       ...current.get(),
       ...fields,
     });
-    const temporary = await Deno.makeTempFile({
-      dir: directory,
-      suffix: ".tmp",
-    });
-    try {
-      await Deno.writeTextFile(temporary, JSON.stringify(record));
-      await Deno.rename(temporary, path);
-      current.write(record);
-    } finally {
-      await removeIfPresent(temporary);
-    }
+    await writeTextFileAtomic(path, JSON.stringify(record));
+    current.write(record);
   };
   const finish = (exitCode: number): Promise<void> =>
     save({

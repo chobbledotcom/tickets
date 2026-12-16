@@ -18,6 +18,7 @@ import {
 } from "#scripts/model-guides/validate.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { errorMessage } from "#shared/error-message.ts";
 
 /** The file reads that the guide check needs. */
 export type GuideAccess = {
@@ -85,7 +86,7 @@ const loadOneSource = async (
       kind: "ok",
     };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     return {
       kind: "issue",
       message: issue(

@@ -21,7 +21,8 @@
 import { isAbsolute, join, relative } from "node:path";
 import { isOneOf, iterateUntil, range } from "#fp";
 import { follow } from "#scripts/fp.ts";
-import { rethrowUnlessNotFound } from "./not-found.ts";
+import { removeIfPresent } from "./cleanup.ts";
+import { skipCommentOrString } from "./typescript-lex.ts";
 import { isSourcePath, isTestPath } from "./unit-tests-report-lib.ts";
 import { collectFiles } from "./walk-files.ts";
 import { parseWorkerCount } from "./workers.ts";
@@ -50,15 +51,6 @@ const GLOBAL_HOOK_SOURCES = [/^(?:beforeAll|beforeEach|afterAll|afterEach)\(/m];
 /** The test-utils helper whose module-level call registers root hooks. */
 const WRAPPER_HOOK = "useSetting";
 
-/** The index past the quoted string or template literal that opens at
- *  `start`, honouring escapes. The scan reads a template interpolation's
- *  body as literal text, so its braces never move the depth count. */
-const skipPastQuote = (source: string, start: number, quote: string): number =>
-  follow(start + 1, (index) => {
-    if (index >= source.length || source[index] === quote) return;
-    return source[index] === "\\" ? index + 2 : index + 1;
-  }) + 1;
-
 /** Whether the name at `index` is `callee`, stands alone, and is called: no
  *  letter, digit, `_`, `$`, or dot before it, and a `(` after any spaces. */
 const callsCallee = (
@@ -73,25 +65,6 @@ const callsCallee = (
     source[pos] === " " || source[pos] === "\t" ? pos + 1 : undefined,
   );
   return source[after] === "(";
-};
-
-/** The index past the comment or string literal at `index`, or null when
- *  the position holds ordinary code. */
-const skipCommentOrString = (source: string, index: number): number | null => {
-  const char = source[index]!;
-  const next = source[index + 1] ?? "";
-  if (char === "/" && next === "/") {
-    const end = source.indexOf("\n", index);
-    return end === -1 ? source.length : end;
-  }
-  if (char === "/" && next === "*") {
-    const end = source.indexOf("*/", index + 2);
-    return end === -1 ? source.length : end + 2;
-  }
-  if (char === '"' || char === "'" || char === "`") {
-    return skipPastQuote(source, index, char);
-  }
-  return null;
 };
 
 const isOpener = isOneOf(["(", "[", "{"]);
@@ -177,7 +150,7 @@ const hasModuleScopeCall = (source: string, callee: string): boolean =>
     ({ index, state }) => {
       if (index >= source.length) return { done: true, value: false };
       const past = skipCommentOrString(source, index);
-      if (past !== null) return { done: false, next: { index: past, state } };
+      if (past > index) return { done: false, next: { index: past, state } };
       const nextState = scanStateAfter(source, index, state);
       if (
         nextState.functionDepth === 0 &&
@@ -340,7 +313,7 @@ export const writeGroupEntries = async (
     // rather than leave generated files behind silently.
     cleanup: async () => {
       for (const entry of paths) {
-        await Deno.remove(entry).catch(rethrowUnlessNotFound);
+        await removeIfPresent(entry);
       }
     },
     paths,

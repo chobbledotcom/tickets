@@ -5,7 +5,7 @@ import {
   reportCheck,
 } from "#scripts/check-report.ts";
 import { fileFindingLines } from "#scripts/check-runner.ts";
-import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
+import { assertRegularFile, collectTlaSources } from "#scripts/tla/files.ts";
 import {
   VERIFICATION_MODULES,
   verificationModuleFor,
@@ -62,9 +62,11 @@ export const checkVerification = async (
     VERIFICATION_MODULES.flatMap((entry) => entry.context),
   );
   for (const path of context) {
-    await assertNoSymlink(path);
-    if (!(await access.stat(path)).isFile)
-      throw new Error(`The review context is not a source file: ${path}`);
+    await assertRegularFile(
+      path,
+      "The review context is not a source file",
+      access.stat,
+    );
   }
   return report(output, found);
 };

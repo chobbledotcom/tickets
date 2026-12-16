@@ -1,7 +1,7 @@
 import type { BuildOptions } from "esbuild";
-import { groupToMap, lazyRef, once } from "#fp";
+import { groupToMap, once } from "#fp";
 import { runCleanups } from "#scripts/cleanup.ts";
-import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
+import { stateCell } from "#scripts/fp.ts";
 
 export interface StaticBundle {
   label: string;
@@ -43,15 +43,15 @@ export interface StaticAssetFiles {
 export const deferStaticAssetBuild = (
   build: () => Promise<StaticAssetBuild>,
 ): StaticAssetBuild => {
-  const [isAsked, setAsked] = lazyRef(() => false);
+  const asked = stateCell(false);
   const started = once(async (): Promise<StaticAssetBuild> => {
-    setAsked(true);
+    asked.write(true);
     return await build();
   });
   return {
     affected: async (file) => (await started()).affected(file),
     dispose: async () => {
-      if (isAsked()) await (await started()).dispose();
+      if (asked.get()) await (await started()).dispose();
     },
     rebuild: async (bundles) => (await started()).rebuild(bundles),
     restore: async (bundles) => (await started()).restore(bundles),
@@ -73,16 +73,6 @@ export const buildOrReuseStaticAssets = async (
   buildLater: () => Promise<StaticAssetBuild> = build,
 ): Promise<StaticAssetBuild> =>
   upToDate ? deferStaticAssetBuild(buildLater) : await build();
-
-export const fileExists = async (file: string): Promise<boolean> => {
-  try {
-    await Deno.stat(file);
-    return true;
-  } catch (error) {
-    rethrowUnlessNotFound(error);
-    return false;
-  }
-};
 
 export const disposeStaticBundleContexts = (
   bundles: StaticBundleContext[],

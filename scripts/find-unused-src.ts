@@ -14,13 +14,12 @@
 
 import { dirname, relative, resolve } from "@std/path";
 import { flatMap, groupToMap, sumOf } from "#fp";
+import { projectRoot } from "./project-root.ts";
 import { collectSourceFiles } from "./walk-files.ts";
-
-const ROOT = resolve(import.meta.dirname!, "..");
 
 // Read and parse deno.json import map
 const denoConfig = JSON.parse(
-  await Deno.readTextFile(resolve(ROOT, "deno.json")),
+  await Deno.readTextFile(resolve(projectRoot, "deno.json")),
 );
 const importMapRaw: Record<string, string> = denoConfig.imports ?? {};
 
@@ -52,8 +51,8 @@ function resolveImport(specifier: string, fromFile: string): string | null {
 
   if (specifier.startsWith("./") || specifier.startsWith("../")) {
     const fromDir = dirname(fromFile);
-    const resolved = resolve(ROOT, fromDir, specifier);
-    return relative(ROOT, resolved);
+    const resolved = resolve(projectRoot, fromDir, specifier);
+    return relative(projectRoot, resolved);
   }
 
   return null;
@@ -61,7 +60,7 @@ function resolveImport(specifier: string, fromFile: string): string | null {
 
 /** Read a project-relative source file as UTF-8 text. */
 const readSource = async (filePath: string): Promise<string> =>
-  Deno.readTextFile(resolve(ROOT, filePath));
+  Deno.readTextFile(resolve(projectRoot, filePath));
 
 /** Split a comma-separated `a, b as c` list into bare names, dropping aliases. */
 const splitAliasedNames = (raw: string): string[] =>
@@ -77,8 +76,8 @@ const splitAliasedNames = (raw: string): string[] =>
 
 /** Collect every project-relative .ts/.tsx file beneath `dir`, sorted. */
 const collectTreeFiles = async (dir: string): Promise<string[]> =>
-  (await collectSourceFiles(resolve(ROOT, dir))).map((file) =>
-    relative(ROOT, file),
+  (await collectSourceFiles(resolve(projectRoot, dir))).map((file) =>
+    relative(projectRoot, file),
   );
 
 /** Collect one `{ names, specifier }` entry per match of an import regex;

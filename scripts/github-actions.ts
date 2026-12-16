@@ -25,9 +25,13 @@ export const appendStepSummary = (markdown: string): boolean => {
   }
 };
 
+/** Append one `name=value` line to `GITHUB_OUTPUT`. True when written. */
+export const appendGithubOutput = (name: string, value: string): boolean =>
+  appendToActionsFile("GITHUB_OUTPUT", `${name}=${value}\n`);
+
 /** Publish the `result=executed` output the workflows' verify steps read. */
 export const publishExecutedResult = (): boolean =>
-  appendToActionsFile("GITHUB_OUTPUT", "result=executed\n");
+  appendGithubOutput("result", "executed");
 
 /** The current GitHub Actions workflow run URL, or undefined outside CI. */
 export const actionsRunUrl = (): string | undefined => {

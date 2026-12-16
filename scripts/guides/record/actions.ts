@@ -14,6 +14,7 @@ import type {
 import type { Locator, Page } from "#scripts/playwright.ts";
 import { waitForScreenshotPage } from "#scripts/screenshots/readiness.ts";
 import { fillLocator } from "#scripts/screenshots/setup.ts";
+import { errorMessage } from "#shared/error-message.ts";
 
 const CURSOR_MOVE_MS = 300;
 const DEFAULT_PER_CHARACTER_MS = 70;
@@ -351,7 +352,7 @@ export const executeGuideActions = async (
       await executeGuideAction(page, action, recorder);
     } catch (error) {
       throw new Error(
-        `Guide action ${index + 1} (${action.kind}) failed: ${error instanceof Error ? error.message : String(error)}`,
+        `Guide action ${index + 1} (${action.kind}) failed: ${errorMessage(error)}`,
         { cause: error },
       );
     }

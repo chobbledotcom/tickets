@@ -16,8 +16,6 @@ import { stockLocationVerification } from "#scripts/verify-models/stock-location
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
-const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
   () => import("#scripts/verify-models/largest-remainder-split.ts"),
 );
@@ -30,21 +28,6 @@ const compositionControls = dataFrom(
 const payment = dataFrom(() => import("#scripts/verify-models/model.ts"));
 const paymentControl = dataFrom(
   () => import("#scripts/verify-models/counterexample.ts"),
-);
-const booking = dataFrom(() => import("#scripts/verify-models/booking.ts"));
-const workers = dataFrom(() => import("#scripts/verify-models/two-workers.ts"));
-const notification = dataFrom(
-  () => import("#scripts/verify-models/notification-flag-lease.ts"),
-);
-const door = dataFrom(() => import("#scripts/verify-models/door-scan.ts"));
-const group = dataFrom(
-  () => import("#scripts/verify-models/shared-group-capacity.ts"),
-);
-const capacity = dataFrom(
-  () => import("#scripts/verify-models/attendee-capacity.ts"),
-);
-const reversal = dataFrom(
-  () => import("#scripts/verify-models/refund-reversal.ts"),
 );
 
 const splitControl = (
@@ -136,40 +119,26 @@ export const VERIFICATION_MODULES = [
     data: "squareModelData",
     module: "SquareLinkEnd",
   }),
-  {
+  modelFrom(() => import("#scripts/verify-models/sumup.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/sumup.ts",
       "src/shared/payment/sumup-recovery-machine-spec.ts",
     ],
-    controls: [
-      {
-        data: sumup((m) => m.corruptSumupData),
-        name: "lost checkout identity",
-        phase: "step",
-      },
-    ],
-    data: sumup((m) => m.sumupModelData),
-    kind: "model",
+    controls: [["lost checkout identity", "step", "corruptSumupData"]],
+    data: "sumupModelData",
     module: "SumupRecovery",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/review.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/review.ts",
       "src/shared/payment/review-machine-spec.ts",
     ],
-    controls: [
-      {
-        data: review((m) => m.corruptReviewData),
-        name: "changed review case identity",
-        phase: "step",
-      },
-    ],
-    data: review((m) => m.reviewModelData),
-    kind: "model",
+    controls: [["changed review case identity", "step", "corruptReviewData"]],
+    data: "reviewModelData",
     module: "PaymentReview",
-  },
+  }),
   {
     context: [
       "scripts/verify-models/largest-remainder-split.ts",
@@ -237,28 +206,19 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "JointState",
   },
-  {
+  modelFrom(() => import("#scripts/verify-models/booking.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/booking.ts",
       "src/shared/session-ledger.ts",
     ],
     controls: [
-      {
-        data: booking((m) => m.duplicateBookingData),
-        name: "a duplicate booking",
-        phase: "step",
-      },
-      {
-        data: booking((m) => m.deletedRowRefundData),
-        name: "a refund after temporary-row deletion",
-        phase: "step",
-      },
+      ["a duplicate booking", "step", "duplicateBookingData"],
+      ["a refund after temporary-row deletion", "step", "deletedRowRefundData"],
     ],
-    data: booking((m) => m.bookingReplayModelData),
-    kind: "model",
+    data: "bookingReplayModelData",
     module: "BookingReplay",
-  },
+  }),
   modelFrom(() => import("#scripts/verify-models/sealed-order.ts"), {
     context: [
       "verification/ModelRules.tla",
@@ -314,24 +274,23 @@ export const VERIFICATION_MODULES = [
     data: "sealedOrderModelData",
     module: "SealedOrder",
   }),
-  {
+  modelFrom(() => import("#scripts/verify-models/two-workers.ts"), {
     context: [
       "scripts/verify-models/two-workers.ts",
       "src/shared/payment/claim.ts",
       "src/shared/payment/row-transitions.ts",
     ],
     controls: [
-      {
-        data: workers((m) => m.corruptSettleData),
-        name: "a stale worker releasing a replacement claim",
-        phase: "initial",
-      },
+      [
+        "a stale worker releasing a replacement claim",
+        "initial",
+        "corruptSettleData",
+      ],
     ],
-    data: workers((m) => m.twoWorkersModelData),
-    kind: "model",
+    data: "twoWorkersModelData",
     module: "TwoWorkers",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/notification-flag-lease.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/notification-flag-lease.ts",
@@ -339,71 +298,40 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/attendees/notification-flags.ts",
     ],
     controls: [
-      {
-        data: notification((m) => m.corruptClaimWithoutCaptureData),
-        name: "a claim without capture",
-        phase: "step",
-      },
-      {
-        data: notification((m) => m.corruptRestoreColourData),
-        name: "an invented restore colour",
-        phase: "step",
-      },
+      ["a claim without capture", "step", "corruptClaimWithoutCaptureData"],
+      ["an invented restore colour", "step", "corruptRestoreColourData"],
     ],
-    data: notification((m) => m.notificationFlagLeaseModelData),
-    kind: "model",
+    data: "notificationFlagLeaseModelData",
     module: "NotificationFlagLease",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/door-scan.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/door-scan.ts",
       "src/features/admin/scan-decision.ts",
     ],
     controls: [
-      {
-        data: door((m) => m.corruptDoorScanData),
-        name: "over-admission",
-        phase: "step",
-      },
-      {
-        data: door((m) => m.takeBackDoorScanData),
-        name: "a place taken back",
-        phase: "step",
-      },
-      {
-        data: door((m) => m.refundedAdmissionDoorScanData),
-        name: "admission of a refunded row",
-        phase: "step",
-      },
+      ["over-admission", "step", "corruptDoorScanData"],
+      ["a place taken back", "step", "takeBackDoorScanData"],
+      ["admission of a refunded row", "step", "refundedAdmissionDoorScanData"],
     ],
-    data: door((m) => m.doorScanModelData),
-    kind: "model",
+    data: "doorScanModelData",
     module: "DoorScan",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/shared-group-capacity.ts"), {
     context: [
       "scripts/verify-models/shared-group-capacity.ts",
       "src/shared/group-capacity.ts",
       "src/shared/booking/model.ts",
     ],
     controls: [
-      {
-        data: group((m) => m.overfillCapacityData),
-        name: "group overfill",
-        phase: "initial",
-      },
-      {
-        data: group((m) => m.dateLessSoldOutPairData),
-        name: "a sold-out date-less pair",
-        phase: "initial",
-      },
+      ["group overfill", "initial", "overfillCapacityData"],
+      ["a sold-out date-less pair", "initial", "dateLessSoldOutPairData"],
     ],
-    data: group((m) => m.sharedGroupCapacityModelData),
-    kind: "model",
+    data: "sharedGroupCapacityModelData",
     module: "SharedGroupCapacity",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/attendee-capacity.ts"), {
     context: [
       "scripts/verify-models/attendee-capacity.ts",
       "scripts/verify-models/attendee-capacity-seed.ts",
@@ -412,22 +340,13 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/capacity.ts",
     ],
     controls: [
-      {
-        data: capacity((m) => m.overfillInsertData),
-        name: "an insert past capacity",
-        phase: "initial",
-      },
-      {
-        data: capacity((m) => m.partialCommitData),
-        name: "a partial batch commit",
-        phase: "initial",
-      },
+      ["an insert past capacity", "initial", "overfillInsertData"],
+      ["a partial batch commit", "initial", "partialCommitData"],
     ],
-    data: capacity((m) => m.attendeeCapacityModelData),
-    kind: "model",
+    data: "attendeeCapacityModelData",
     module: "AttendeeCapacity",
-  },
-  {
+  }),
+  modelFrom(() => import("#scripts/verify-models/refund-reversal.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/refund-reversal.ts",
@@ -435,31 +354,14 @@ export const VERIFICATION_MODULES = [
       "src/shared/ledger/reverse.ts",
     ],
     controls: [
-      {
-        data: reversal((m) => m.operatorMoneyReversalData),
-        name: "an operator-money reversal",
-        phase: "step",
-      },
-      {
-        data: reversal((m) => m.nonInverseLegData),
-        name: "a non-inverse refund leg",
-        phase: "step",
-      },
-      {
-        data: reversal((m) => m.unpairedLegData),
-        name: "an unpaired refund leg",
-        phase: "step",
-      },
-      {
-        data: reversal((m) => m.doubleRecordData),
-        name: "a double refund record",
-        phase: "step",
-      },
+      ["an operator-money reversal", "step", "operatorMoneyReversalData"],
+      ["a non-inverse refund leg", "step", "nonInverseLegData"],
+      ["an unpaired refund leg", "step", "unpairedLegData"],
+      ["a double refund record", "step", "doubleRecordData"],
     ],
-    data: reversal((m) => m.refundReversalModelData),
-    kind: "model",
+    data: "refundReversalModelData",
     module: "RefundReversal",
-  },
+  }),
   modelFrom(() => import("#scripts/verify-models/invoice-flow.ts"), {
     context: [
       "verification/ModelRules.tla",

@@ -63,6 +63,60 @@ export const gitStdout = async <Failure>(
   return result.success ? result.stdout : onFailure(result);
 };
 
+/** Stdout of a git command, throwing `<label> failed: <stderr>` on failure. */
+export const gitStdoutOrThrow = async (
+  run: RunCommand,
+  args: string[],
+  label = `git ${args.join(" ")}`,
+): Promise<string> =>
+  await gitStdout(run, args, ({ stderr }) => {
+    throw new Error(`${label} failed: ${stderr.trim()}`);
+  });
+
+/** NUL-delimited path list from a `-z` git command, throwing on failure. */
+export const gitNullPaths = async (
+  run: RunCommand,
+  args: string[],
+): Promise<string[]> =>
+  (await gitStdoutOrThrow(run, args, `git ${args[0]}`))
+    .split("\0")
+    .filter(Boolean);
+
+const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
+
+/** The current git HEAD commit and working tree cleanliness. */
+export interface GitHeadState {
+  readonly commit: string;
+  readonly dirty: boolean;
+  readonly status: string;
+}
+
+const gitTrimmedIn = async (
+  run: RunCommand,
+  cwd: string,
+  args: string[],
+): Promise<string> => {
+  const result = await run(["git", ...args], { cwd });
+  if (!result.success) throw new Error(result.stderr.trim());
+  return result.stdout.trim();
+};
+
+/** Read HEAD commit and porcelain status in `cwd`, validating the 40-char SHA. */
+export const defineGitHeadState =
+  (run: RunCommand): ((cwd: string) => Promise<GitHeadState>) =>
+  async (cwd: string) => {
+    const status = await gitTrimmedIn(run, cwd, [
+      "status",
+      "--porcelain=v1",
+      "--untracked-files=all",
+    ]);
+    const commit = await gitTrimmedIn(run, cwd, ["rev-parse", "HEAD"]);
+    if (!COMMIT_PATTERN.test(commit)) {
+      throw new Error(`Git returned an invalid commit: ${commit}`);
+    }
+    return { commit, dirty: status !== "", status };
+  };
+
 /** Trimmed stdout of a git command, or undefined when it fails or is empty. */
 export const commandValue = async (
   run: RunCommand,

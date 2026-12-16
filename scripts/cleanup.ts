@@ -1,5 +1,6 @@
 import { mapSequential } from "#fp";
 import { rethrowUnlessNotFound } from "./not-found.ts";
+import { removeTree } from "./process.ts";
 
 export type CleanupTask = () => void | Promise<void>;
 
@@ -39,6 +40,10 @@ export const removeIfPresent = async (
 ): Promise<void> => {
   await remove(path).catch(rethrowUnlessNotFound);
 };
+
+/** Remove a directory tree while accepting that it is already absent. */
+export const removeTreeIfPresent = (path: string): Promise<void> =>
+  removeIfPresent(path, removeTree);
 
 type Settled<T> = { value: T } | { error: unknown };
 

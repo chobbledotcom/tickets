@@ -1,6 +1,7 @@
 /** Check every declared model with the pinned Apalache package from devenv. */
 import { join } from "node:path";
 import { checkVerification } from "#scripts/check-tla/run.ts";
+import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import {
@@ -82,7 +83,7 @@ const checkAll = async (only: string | undefined): Promise<void> => {
     await passStore(passDirectory, `${CHECKER} ${version.output.trim()}`),
   );
   await forgetOldPasses(passDirectory, Date.now());
-  await Deno.remove(work, { recursive: true });
+  await removeTree(work);
   console.log(
     "All model initial states and unrestricted steps passed. Every negative control produced a counterexample.",
   );

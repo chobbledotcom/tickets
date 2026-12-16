@@ -63,7 +63,6 @@ scripts/specs/run.ts::cucumberConfiguration.provided.strict~1w2j4s2  true → fa
 src/shared/crypto/encryption.ts::importKey~1usmfin  false → true audited:1q60ma7 # importKey is module-private and the CryptoKey it returns never leaves this file, which only encrypts and decrypts with it — nothing can call exportKey on it, so extractable is unobservable
 
 # Comment checks: a scan starting on a character no comment can begin with.
-scripts/check-comments/rules.ts::newlinesBefore~02dublk  0 → 1 audited:1hg2xgz # the count runs from the comment's own start, and a comment always begins with "/", so skipping character 0 can never miss a newline
 scripts/check-comments/rules.ts::namesMentioned~1ugmzzy  %20 → "" audited:1hg2xgz # the link pattern captures identifier characters greedily, so the character after every match is always a non-identifier that already separates the tokens — replacing a link with a space and with nothing give the same names for every input
 
 # Unread-fields scan: the tree walk's fallback, where the only falsy result is

@@ -12,6 +12,7 @@ import type {
   GuideTimelineEvent,
 } from "#scripts/guides/timeline.ts";
 import type { Page } from "#scripts/playwright.ts";
+import { writeJsonFile } from "#scripts/read-json.ts";
 import { type ActionRecorder, executeGuideActions } from "./actions.ts";
 import { type Screencast, withScreencast } from "./screencast.ts";
 
@@ -103,9 +104,6 @@ export const recordSession = async (
       return timelineFor(frames, recorder.events, options);
     },
   );
-  await Deno.writeTextFile(
-    join(options.outputDir, "timeline.json"),
-    `${JSON.stringify(timeline, null, 2)}\n`,
-  );
+  await writeJsonFile(join(options.outputDir, "timeline.json"), timeline);
   return timeline;
 };

@@ -7,12 +7,12 @@
 
 import { filterKeys } from "@std/collections/filter-keys";
 import { join } from "@std/path";
-import * as v from "valibot";
 import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
 import { denoEnvWithout } from "#scripts/environment-values.ts";
 import { runCommand } from "#scripts/precommit/git.ts";
-import type { CapturedOutput } from "#scripts/process.ts";
+import { type CapturedOutput, removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { formatDrift } from "./diff.ts";
 import { type Contracts, ContractsSchema, currentContracts } from "./dump.ts";
 
@@ -86,7 +86,7 @@ export const defaultDriftDeps = (
     mergeBase: () => mergeBaseWithMain(deps),
     output: consoleOutput,
     parentEnv: overrides.parentEnv ?? (() => Deno.env.toObject()),
-    removeTree: (path) => Deno.remove(path, { recursive: true }),
+    removeTree,
     runBaseDump: (worktreeDir) =>
       runCommand(
         ["deno", "run", "--no-check", join(DUMP_DIR, "dump-entry.ts")],
@@ -160,17 +160,6 @@ const failed = (deps: DriftDeps, message: string): null => {
   return null;
 };
 
-/** Parse the base dump's JSON, or null when it is not the dump's shape.
- * The dump prints it, so anything else means the dump did not run. */
-const parseContracts = (text: string): Contracts | null => {
-  try {
-    const result = v.safeParse(ContractsSchema, JSON.parse(text));
-    return result.success ? result.output : null;
-  } catch {
-    return null;
-  }
-};
-
 /** Copy the dump module in and run it inside the worktree. Returns null,
  * with the failure already logged, when a step fails. */
 const dumpBase = async (
@@ -186,7 +175,7 @@ const dumpBase = async (
       `the base dump at ${baseRef} did not run\n${dump.stderr.trim()}`,
     );
   }
-  const contracts = parseContracts(dump.stdout);
+  const contracts = parseJsonSchemaOrNull(ContractsSchema, dump.stdout);
   if (contracts === null) {
     return failed(deps, `the base dump at ${baseRef} printed no contracts`);
   }

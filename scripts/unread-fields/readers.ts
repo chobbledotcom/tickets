@@ -19,7 +19,7 @@ import {
   isNegativeNumericName,
 } from "./fields/names.ts";
 import type { OwnedField } from "./fields.ts";
-import { answered } from "./host.ts";
+import { answered, sourceRelativePath } from "./host.ts";
 import { inCheckExpression, namesAMember, readsTheValue } from "./writes.ts";
 
 /** The symbols a field's name stands for beyond its own. */
@@ -332,18 +332,13 @@ const fieldsOfReadMention = (
     .flatMap((symbol) => [symbol, ...ledger.heritageOf(symbol)])
     .flatMap((rootSymbol) => fieldsOfSymbol(rootSymbol, ledger));
 
-/** One reader's file, as the report names it: the repository path cut down
- * by the root the scan ran on. */
-const fileOf = (root: string, source: ts.SourceFile): string =>
-  source.fileName.replace(`${root}/`, "");
-
 const collectReadersIn =
   (ledger: ReaderLedger) =>
   (
     source: ts.SourceFile,
     readersOfField: Map<OwnedField, Set<string>>,
   ): void => {
-    const file = fileOf(ledger.root, source);
+    const file = sourceRelativePath(ledger.root, source);
     const read = (node: ts.Node): void => {
       if (namesAMember(node) && readsTheValue(node)) {
         for (const field of fieldsOfReadMention(ledger, node)) {

@@ -1,5 +1,5 @@
-import { lazyRef } from "#fp";
 import { setDenoEnv } from "#scripts/environment-values.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { readStream } from "#scripts/stream-lines.ts";
 import { precommitDenoJobs } from "#scripts/workers.ts";
 import { bold, dim, green, red, yellow } from "./colors.ts";
@@ -63,12 +63,12 @@ const runStep = async (step: Step): Promise<boolean> => {
   });
 
   const child = cmd.spawn();
-  const [getProgress, setProgress] = lazyRef(() => "");
+  const progress = stateCell("");
   const updateProgress = (line: string): void => {
     if (!step.progress || !canShowProgressNow()) return;
     const next = step.progress(line);
-    if (!next || next === getProgress()) return;
-    setProgress(next);
+    if (!next || next === progress.get()) return;
+    progress.write(next);
     write(`\r\x1b[2K${prefix}${next} `);
   };
 
@@ -80,7 +80,7 @@ const runStep = async (step: Step): Promise<boolean> => {
     stderrTask,
   ]);
   const elapsed = ((performance.now() - start) / 1000).toFixed(1);
-  if (getProgress()) write(`\r\x1b[2K${prefix}`);
+  if (progress.get()) write(`\r\x1b[2K${prefix}`);
   const success = status.success;
   write(`${success ? green("✓") : red("✗")} ${dim(`${elapsed}s`)}\n`);
 

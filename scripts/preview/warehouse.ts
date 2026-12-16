@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import { requiredMapValue } from "#fp";
+import { mapSequential, requiredMapValue } from "#fp";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
@@ -20,7 +20,7 @@ import type {
   RootItem,
   RootSeeder,
 } from "#scripts/preview/records.ts";
-import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
+import { foldInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -160,7 +160,7 @@ const stockKindFor =
         readonly key: string;
       }[],
     ): Promise<string[]> =>
-      mapInOrder(records, ({ ensured, events, key }) => {
+      mapSequential(({ ensured, events, key }: (typeof records)[number]) => {
         if (!ensured.created) {
           const actual = ensured.row.status;
           const expected = planStatusTrail(machine, events).status;
@@ -192,7 +192,7 @@ const stockKindFor =
           );
           return warehouseRecordLine(noun, key, true, finalRow.status);
         });
-      }),
+      })(records),
   });
 
 /** The report line for one seeded stock-item link (kit accessory or listing). */
@@ -251,14 +251,13 @@ const ensureItemLinks = async <
   isRetired: (itemId: number, targetId: number) => boolean,
 ): Promise<string[]> => {
   const { noun, readIds } = ITEM_LINK_KINDS[route];
-  const groups = await mapInOrder(
-    [...grouped.entries()],
-    async ([sku, links]) => {
+  const groups = await mapSequential(
+    async ([sku, links]: readonly [string, readonly Link[]]) => {
       const itemId = requiredMapValue(itemIdBySku, sku);
       const existingIds = new Set(
         readIds(await adminApiCustomRoute(transport, ITEMS, route, itemId)),
       );
-      return mapInOrder(links, async (link) => {
+      return mapSequential(async (link: Link) => {
         const targetKey = targetKeyOf(link);
         const targetId = requiredMapValue(targetIdByKey, targetKey);
         if (existingIds.has(targetId)) {
@@ -277,9 +276,9 @@ const ensureItemLinks = async <
           ),
         );
         return stockLinkLine(noun, sku, targetKey, true);
-      });
+      })(links);
     },
-  );
+  )([...grouped.entries()]);
   return groups.flat();
 };
 

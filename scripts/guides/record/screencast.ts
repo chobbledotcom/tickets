@@ -11,6 +11,7 @@ import { frameFileName } from "#scripts/guides/frame-name.ts";
 import { frameTimeMs } from "#scripts/guides/record/frame-time.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
 import type { CDPSession, Page } from "#scripts/playwright.ts";
+import { raceWithDelay } from "#scripts/process.ts";
 
 const FIRST_FRAME_TIMEOUT_MS = 10_000;
 
@@ -83,16 +84,11 @@ export const startScreencast = async (
     quality: 90,
   });
 
-  const timeout = Promise.withResolvers<"timeout">();
-  const timeoutId = setTimeout(
-    () => timeout.resolve("timeout"),
+  const first = await raceWithDelay<"frame" | "timeout">(
+    firstFrame.promise.then(() => "frame"),
     FIRST_FRAME_TIMEOUT_MS,
+    () => "timeout",
   );
-  const first = await Promise.race([
-    firstFrame.promise.then(() => "frame" as const),
-    timeout.promise,
-  ]);
-  clearTimeout(timeoutId);
   if (first === "timeout") {
     await cdp.send("Page.stopScreencast").catch(() => {
       // The stream may already be gone after the first-frame timeout.

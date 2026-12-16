@@ -20,6 +20,18 @@ export const assertNoSymlink = async (path: string): Promise<void> => {
   }
 };
 
+/** Reject symlinks in `path` and require the target to be a regular file. */
+export const assertRegularFile = async (
+  path: string,
+  notFileMessage: string,
+  stat: (path: string) => Promise<Pick<Deno.FileInfo, "isFile">> = Deno.lstat,
+): Promise<void> => {
+  await assertNoSymlink(path);
+  if (!(await stat(path)).isFile) {
+    throw new Error(`${notFileMessage}: ${path}`);
+  }
+};
+
 const visitTlaSources = async (path: string): Promise<string[]> => {
   const info = await Deno.lstat(path);
   if (info.isSymlink) throw new Error(`Symlink is not a TLA source: ${path}`);

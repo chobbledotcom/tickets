@@ -2,10 +2,14 @@
 
 import ts from "typescript";
 import { answered } from "#scripts/unread-fields/host.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
 import { remembered } from "#shared/remembered.ts";
 import { type BorrowedField, borrowedFields } from "./fields/borrowed.ts";
-import { fieldPath, onTheClass, shapeAround } from "./fields/declarations.ts";
+import {
+  belongsToAnotherExport,
+  fieldPath,
+  onTheClass,
+  shapeAround,
+} from "./fields/declarations.ts";
 import {
   type FieldName,
   fieldNameText,
@@ -16,10 +20,8 @@ import {
   type ExportedShape,
   exportedShapes,
   inheritedTypesOf,
-  type NamedShape,
   type Shape,
   shapeBody,
-  standsFor,
 } from "./fields/shapes.ts";
 import type { Step } from "./fields/steps.ts";
 import { createFieldVisitor, type FieldVisitor } from "./fields/visitor.ts";
@@ -51,14 +53,11 @@ interface FieldStore {
   values: () => OwnedField[];
 }
 
-type ShapeTarget = (shape: NamedShape) => ts.Symbol;
-
 interface ExportWalk {
   checker: ts.TypeChecker;
   isExportedTarget: (target: ts.Symbol) => boolean;
   root: string;
   store: FieldStore;
-  targetOfShape: ShapeTarget;
   visitor: FieldVisitor;
 }
 
@@ -132,25 +131,6 @@ const createExportedTargetLookup = (
     answered(target.declarations, "the declarations of a walked target").some(
       (declaration) => targetsOf(declaration.getSourceFile()).has(target),
     );
-};
-
-// Deno's coverage merge mis-attributes a curried ternary body here, so the
-// logic stays a flat block and `bindFirst` supplies the currying.
-const shapeTarget = (checker: ts.TypeChecker, shape: NamedShape): ts.Symbol => {
-  const located = checker.getSymbolAtLocation(shape.name);
-  const named = answered(located, `shape ${shape.name.text}`);
-  return standsFor(checker, named);
-};
-
-const belongsToAnotherExport = (
-  walk: ExportWalk,
-  rootTarget: ts.Symbol,
-  node: ts.Node,
-): boolean => {
-  const holder = shapeAround(node);
-  if (!holder) return false;
-  const holderTarget = walk.targetOfShape(holder);
-  return holderTarget !== rootTarget && walk.isExportedTarget(holderTarget);
 };
 
 const usesShapeParameter = (walk: ExportWalk, name: FieldName): boolean => {
@@ -277,7 +257,6 @@ export const exportedFields = (
   checker: ts.TypeChecker,
   root: string,
 ): ((source: ts.SourceFile) => FileExportedFields) => {
-  const targetOfShape = bindFirst(shapeTarget)(checker);
   const isExportedTarget = createExportedTargetLookup(checker);
   return (source) => {
     const container = checker.getSymbolAtLocation(source);
@@ -295,7 +274,6 @@ export const exportedFields = (
       isExportedTarget,
       root,
       store,
-      targetOfShape,
       visitor,
     };
     const shapes = exportedShapes(checker, container, source.fileName).map(

@@ -1,4 +1,4 @@
-import { dirname, fromFileUrl, join } from "@std/path";
+import { join } from "@std/path";
 import { applyDenoEnv } from "#scripts/environment-values.ts";
 import {
   denoCommand,
@@ -6,6 +6,7 @@ import {
   runDeno,
   stopProcess,
 } from "#scripts/process.ts";
+import { projectRoot } from "#scripts/project-root.ts";
 import {
   type StartupCleanup,
   startOnFirstUse,
@@ -17,8 +18,8 @@ import {
   startStripeMock,
   stripeMockEnv,
 } from "#scripts/stripe-mock.ts";
+import { delay } from "#shared/now.ts";
 
-const ROOT = dirname(dirname(dirname(fromFileUrl(import.meta.url))));
 const DB_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
 const STRIPE_KEY = "sk_test_mock";
 const TIMEOUT_MS = 60_000;
@@ -57,7 +58,7 @@ const startAppServer = async (
     await Deno.mkdir(storagePath, { recursive: true });
   }
   const command = denoCommand(["run", "-A", "src/index.ts"], {
-    cwd: ROOT,
+    cwd: projectRoot,
     env: {
       ...Deno.env.toObject(),
       ...stripeMockEnv(stripePort.port),
@@ -76,7 +77,7 @@ const startAppServer = async (
   const deadline = Date.now() + TIMEOUT_MS;
   const healthy = await waitForHealthy(
     () => fetch(`${baseUrl}/health`),
-    () => new Promise((resolvePromise) => setTimeout(resolvePromise, RETRY_MS)),
+    () => delay(RETRY_MS),
     () => Date.now() < deadline,
   );
   if (!healthy) {
@@ -102,7 +103,7 @@ const startAppServer = async (
 export const startScreenshotAppServer = async (
   options: ScreenshotAppServerOptions = {},
 ): Promise<ScreenshotAppServer> => {
-  const build = await runDeno(["task", "build:static"], ROOT);
+  const build = await runDeno(["task", "build:static"], projectRoot);
   if (!build.success) throw new Error("Could not build static assets.");
   return await startWithFailureCleanup((cleanup) =>
     startAppServer(cleanup, options),

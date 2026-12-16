@@ -25,6 +25,22 @@ export const childrenOf = (node: ts.Node): ts.Node[] =>
     ts.forEachChild(node, emit);
   });
 
+/** Every node in the TypeScript subtree rooted at `root`, in pre-order. */
+export const descendantsOf = (root: ts.Node): ts.Node[] =>
+  collectItems((emit) => {
+    const visit = (node: ts.Node): void => {
+      emit(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(root);
+  });
+
+/** Path of `source` relative to the scanned repository `root`. */
+export const sourceRelativePath = (
+  root: string,
+  source: ts.SourceFile,
+): string => source.fileName.replace(`${root}/`, "");
+
 /** The two ways a probe can find nothing: no such path, or a path whose parent
  * is a file. Every other failure means a broken checkout, or a permission the
  * scan does not hold. A file dropped for one of those shrinks the report in

@@ -1,7 +1,7 @@
 import { execute } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql } from "#db/sql.ts";
-import { once, unique } from "#fp";
+import { mapSequential, once, unique } from "#fp";
 import type { MalformedRejection } from "#payment/validated-session.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { settleRejectedCharge } from "#routes/api/payment-processing/rejected-target.ts";
@@ -26,10 +26,7 @@ import {
   recordCheckoutBooking,
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
-import {
-  observeInOrder,
-  outcomeOf,
-} from "#scripts/verify-models/subscriptions/environment.ts";
+import { outcomeOf } from "#scripts/verify-models/subscriptions/environment.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 /** What one production run left in the payment row and sealed bundle. */
@@ -242,16 +239,14 @@ const observeInterruptedRejectedReceipt = (
 export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
   const publicKey = await checkoutPublicKey();
   const settledCases = [
-    ...(await observeInOrder(
+    ...(await mapSequential(observeSettledScenario(publicKey))(
       SETTLED_SCENARIOS,
-      observeSettledScenario(publicKey),
     )),
     await observePendingSettledReceipt(publicKey),
   ];
   const rejectedCases = [
-    ...(await observeInOrder(
+    ...(await mapSequential(observeRejectedScenario(publicKey))(
       REJECTED_SCENARIOS,
-      observeRejectedScenario(publicKey),
     )),
     ...(await observeInterruptedRejectedReceipt(publicKey)),
   ];

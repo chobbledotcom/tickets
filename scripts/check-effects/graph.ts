@@ -9,7 +9,7 @@ import {
   resolveSpecifier,
   topLevelImports,
 } from "#scripts/check-imports/rules.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
@@ -58,7 +58,7 @@ const dynamicImportOf = (
     typeof source.value === "string" &&
     typeof node.start === "number"
     ? {
-        line: lineColumnAt(content, node.start).line,
+        line: lineAt(content, node.start),
         specifier: source.value,
       }
     : null;
@@ -74,6 +74,31 @@ export const dynamicImports = (
     nodesOf(parseProgram(file, content)),
   );
 
+/** One local file loaded at run time, with the 1-based line of its import. */
+export interface LocalImport {
+  line: number;
+  target: string;
+}
+
+/** Every local file a module's runtime static imports, re-exports, and
+ * literal dynamic imports load, with each import's 1-based line. */
+export const runtimeLocalImports = (
+  file: string,
+  content: string,
+  aliases: Alias[],
+): LocalImport[] => {
+  const loads = [
+    ...topLevelImports(file, content).filter((line) => !line.typeOnly),
+    ...dynamicImports(file, content),
+  ];
+  return mapNotNullish(
+    ({ line, specifier }: { line: number; specifier: string }) => {
+      const target = resolveSpecifierToFile(specifier, file, aliases);
+      return target === null ? null : { line, target };
+    },
+  )(loads);
+};
+
 /** The local files one module's runtime imports load. A type-only
  * import or re-export loads nothing; a runtime re-export loads its
  * source like an import. A resolved path outside the walked set holds
@@ -83,20 +108,10 @@ const importsOf = (
   content: string,
   aliases: Alias[],
   walkedFiles: ReadonlySet<string>,
-): readonly string[] => {
-  const staticSpecifiers = topLevelImports(file, content)
-    .filter((line) => !line.typeOnly)
-    .map((line) => line.specifier);
-  const specifiers = [
-    ...staticSpecifiers,
-    ...dynamicImports(file, content).map((entry) => entry.specifier),
-  ];
-  return specifiers
-    .map((specifier) => resolveSpecifierToFile(specifier, file, aliases))
-    .filter(
-      (target): target is string => target !== null && walkedFiles.has(target),
-    );
-};
+): readonly string[] =>
+  runtimeLocalImports(file, content, aliases)
+    .map(({ target }) => target)
+    .filter((target) => walkedFiles.has(target));
 
 /** Build the graph over the walked files. */
 export const moduleGraph = (

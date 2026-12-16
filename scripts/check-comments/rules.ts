@@ -10,7 +10,8 @@
  */
 
 import { maxBy } from "@std/collections/max-by";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import type { PerFileFinding } from "#scripts/check-runner.ts";
+import { lineAt, lineColumnAt } from "#scripts/line-column.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -20,24 +21,24 @@ export interface CommentLimits {
   maxLines: number;
 }
 
-/** One comment that breaks a limit. */
-export interface CommentIssue {
-  fix: string;
-  line: number;
-  problem: string;
-  rule: string;
-}
-
 /**
  * Comments a tool reads rather than a person. Deleting one changes what the
  * build does, so no limit may apply to them.
  */
-const DIRECTIVE =
-  /jscpd:ignore|<reference|biome-ignore|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-self-types|deno-fmt-ignore|test-groups:|sourceMappingURL/;
+const DIRECTIVE_TOKENS = [
+  "jscpd:ignore",
+  "<reference",
+  "biome-ignore",
+  "@ts-expect-error",
+  "@ts-ignore",
+  "@ts-nocheck",
+  "@ts-self-types",
+  "deno-fmt-ignore",
+  "test-groups:",
+  "sourceMappingURL",
+].join("|");
 
-/** How many newlines `text` holds before `offset`. */
-const newlinesBefore = (text: string, offset: number): number =>
-  text.slice(0, offset).split("\n").length - 1;
+const DIRECTIVE = new RegExp(DIRECTIVE_TOKENS);
 
 /** One comment as written, with where on the page it opens and closes. */
 export interface SourceComment {
@@ -55,8 +56,9 @@ export interface SourceComment {
  * The same directive tokens, anchored where the text a language check reads
  * starts: a comment that only mentions a directive is prose.
  */
-const DIRECTIVE_AT_START =
-  /^(?:\s|\*|\/\*)*(jscpd:ignore|<reference|biome-ignore|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-self-types|deno-fmt-ignore|test-groups:|sourceMappingURL)/;
+const DIRECTIVE_AT_START = new RegExp(
+  `^(?:\\s|\\*|\\/\\*)*(${DIRECTIVE_TOKENS})`,
+);
 
 /** How a caller wants directive comments: dropped (the length checks) or
  * kept (a check that reads the human explanation after the directive). */
@@ -105,7 +107,7 @@ export const blankDirective = (text: string): string => {
 const tooLong = (
   comment: SourceComment,
   limits: CommentLimits,
-): CommentIssue | null => {
+): PerFileFinding | null => {
   const lines = comment.text.split("\n").length;
   if (lines <= limits.maxLines) return null;
   return {
@@ -132,7 +134,7 @@ const widestLine = (text: string): { offset: number; width: number } =>
 const tooWide = (
   comment: SourceComment,
   limits: CommentLimits,
-): CommentIssue | null => {
+): PerFileFinding | null => {
   const { offset, width } = widestLine(comment.text);
   // Only the opening line sits at a column; later lines carry their own indent.
   const columns = offset === 0 ? width + comment.column : width;
@@ -165,13 +167,13 @@ export const namesMentioned = (content: string): Set<string> =>
 export type CommentCheck<Config> = (
   content: string,
   config: Config,
-) => CommentIssue[];
+) => PerFileFinding[];
 
 /** Turn a rule about one comment into a rule about a whole file, so every check
  *  walks the comments the same way and reports them in source order. */
 const eachComment =
   <Config>(
-    check: (comment: SourceComment, config: Config) => CommentIssue[],
+    check: (comment: SourceComment, config: Config) => PerFileFinding[],
   ): CommentCheck<Config> =>
   (content, config) =>
     readComments(content).flatMap((comment) => check(comment, config));
@@ -189,7 +191,7 @@ export const findDeadLinks: CommentCheck<ReadonlySet<string>> = eachComment(
       .map((match) => ({
         fix: "Point it at the name the code uses now, or drop the link.",
         // A link deep in a block reports its own line, as a wide line does.
-        line: comment.line + newlinesBefore(comment.text, match.index),
+        line: comment.line + lineAt(comment.text, match.index) - 1,
         problem: `{@link ${match[1]}} names nothing in the tree`,
         rule: "comment-dead-link",
       })),
@@ -199,7 +201,7 @@ export const findDeadLinks: CommentCheck<ReadonlySet<string>> = eachComment(
 export const findCommentIssues: CommentCheck<CommentLimits> = eachComment(
   (comment, limits) =>
     [tooLong(comment, limits), tooWide(comment, limits)].filter(
-      (issue): issue is CommentIssue => issue !== null,
+      (issue): issue is PerFileFinding => issue !== null,
     ),
 );
 
@@ -239,7 +241,7 @@ const creditsTheTool = (
 export const findGateCitations = (
   file: string,
   content: string,
-): CommentIssue[] => {
+): PerFileFinding[] => {
   // The path shape varies by caller: `src/...` from the gate, absolute from a
   // test or another root, so the scope check looks for the src segment.
   if (!/(?:^|\/)src\//.test(file)) return [];
@@ -263,5 +265,5 @@ export const findGateCitations = (
 };
 
 /** One issue as a reader-friendly line. */
-export const formatIssue = (file: string, issue: CommentIssue): string =>
+export const formatIssue = (file: string, issue: PerFileFinding): string =>
   `${file}:${issue.line}  ${issue.problem}\n    ${issue.fix}`;

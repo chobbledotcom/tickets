@@ -7,8 +7,8 @@
  */
 
 import { compact, mapSequential, uniqueBy } from "#fp";
+import { mapConcurrent } from "#shared/concurrency.ts";
 import type { TestRunConfig, TestRunResult } from "./execution.ts";
-import { inParallel } from "./parallel.ts";
 import {
   type PlannedRun,
   planFor,
@@ -80,27 +80,23 @@ export const timeTestFiles = async (
     Math.max(1, options.batchJobs),
     Math.max(1, files.length),
   );
-  const outcomes = await inParallel(
-    files,
-    Array.from({ length: jobs }, (_, index) => index),
-    async (file) => {
-      const fileStartedAt = performance.now();
-      const result = await deps.runTest(
-        {
-          batchJobs: 1,
-          env: options.env,
-          limitMs: BASELINE_FILE_LIMIT_MS,
-          testFiles: [file],
-        },
-        options.signal,
-      );
-      return {
-        failure: failureOf(result, `Unmutated ${file}`),
-        file,
-        ms: performance.now() - fileStartedAt,
-      };
-    },
-  );
+  const outcomes = await mapConcurrent(jobs, async (file: string) => {
+    const fileStartedAt = performance.now();
+    const result = await deps.runTest(
+      {
+        batchJobs: 1,
+        env: options.env,
+        limitMs: BASELINE_FILE_LIMIT_MS,
+        testFiles: [file],
+      },
+      options.signal,
+    );
+    return {
+      failure: failureOf(result, `Unmutated ${file}`),
+      file,
+      ms: performance.now() - fileStartedAt,
+    };
+  })(files);
   const failed = outcomes.find((outcome) => outcome.failure !== null);
   if (failed?.failure) return { failure: failed.failure, status: "failed" };
   return {

@@ -7,6 +7,7 @@
  * harness once the run completes.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import {
   coverageIncludePattern,
   findCoverageFailures,
@@ -15,7 +16,7 @@ import {
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
 import { splitFlagValues } from "./flag-values.ts";
 import { extractNameFilter } from "./name-filter.ts";
-import { denoCommand } from "./process.ts";
+import { captureOutput, denoCommand, INHERIT_STDIO } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
 import { readSlowTestsReport } from "./test-durations.ts";
 import { parseShard } from "./test-groups.ts";
@@ -45,16 +46,16 @@ const checkCoverage = async (): Promise<void> => {
   console.log("\nChecking coverage...");
 
   if (!Deno.env.get("CI")) {
-    const tableCmd = coverageCommand([], {
-      stdin: "inherit",
-      stdout: "inherit",
-    });
+    const tableCmd = coverageCommand([], INHERIT_STDIO);
     await tableCmd.output();
   }
 
-  const lcovCmd = coverageCommand(["--lcov"], { stdout: "piped" });
-  const lcovResult = await lcovCmd.output();
-  const lcov = new TextDecoder().decode(lcovResult.stdout);
+  const lcovCmd = coverageCommand(["--lcov"], {
+    stderr: "piped",
+    stdout: "piped",
+  });
+  const { stderr: lcovStderr, stdout: lcov } = await captureOutput(lcovCmd);
+  if (lcovStderr) console.error(lcovStderr);
 
   if ((await printCoverageReport(findCoverageFailures(lcov))) !== 0) {
     Deno.exit(1);
@@ -68,14 +69,13 @@ const main = async (): Promise<void> => {
     afterFilter,
     "--shard",
   );
-  if (shardValues.includes(undefined)) {
-    throw new Error("--shard needs a value such as 1/4");
-  }
+  const shardSpec = shardValues
+    .map((value) => requireValue(value, "--shard needs a value such as 1/4"))
+    .at(-1);
   if (args.includes("--check-coverage-only")) {
     await checkCoverage();
     Deno.exit(0);
   }
-  const shardSpec = (shardValues as string[]).at(-1);
   const shard = shardSpec === undefined ? undefined : parseShard(shardSpec);
   const useCoverage = args.includes("--coverage");
   const skipSpecs = args.includes("--skip-specs");

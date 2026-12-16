@@ -1,5 +1,6 @@
 import type { Node } from "npm:oxc-parser@0.132.0";
 import { mapNotNullish } from "#fp";
+import { firstDuplicateBy } from "#scripts/fp.ts";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { type ParsedStatement, parseProgram } from "#scripts/parse-program.ts";
 
@@ -98,10 +99,11 @@ const signatureOf = (content: string, declaration: Declaration): string => {
 const buildDeclarationMap = (
   entries: readonly (readonly [string, Declaration])[],
 ): ReadonlyMap<string, Declaration> => {
-  const grouped = Map.groupBy(entries, ([name]) => name);
-  const duplicate = [...grouped].find(([, items]) => items.length > 1);
+  const duplicate = firstDuplicateBy(
+    ([name]: readonly [string, Declaration]) => name,
+  )(entries);
   if (duplicate !== undefined) {
-    throw new Error(`The source declares ${duplicate[0]} more than once.`);
+    throw new Error(`The source declares ${duplicate} more than once.`);
   }
   return new Map(entries);
 };

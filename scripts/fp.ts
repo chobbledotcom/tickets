@@ -158,3 +158,57 @@ export const walkGraphAsync = async <Node, Out>(
   });
   return items;
 };
+
+/** Breadth-first discovery of states keyed by `keyOf`, assigning sequential ids
+ * and collecting every emitted transition in O(V+E). */
+export const discoverGraph = <State, Key, Edge>(
+  initial: State,
+  keyOf: (state: State) => Key,
+  expand: (
+    state: State,
+    sourceId: number,
+    resolve: (next: State) => number,
+  ) => readonly Edge[],
+): { edges: Edge[]; states: State[] } => {
+  const ids = new Map<Key, number>([[keyOf(initial), 0]]);
+  const states: State[] = [initial];
+  const resolve = (next: State): number => {
+    const key = keyOf(next);
+    const existing = ids.get(key);
+    if (existing !== undefined) return existing;
+    const id = states.length;
+    // single-assignment-ignore: records discovered state id in O(1)
+    ids.set(key, id);
+    // single-assignment-ignore: appends discovered state to BFS queue in O(1)
+    states.push(next);
+    return id;
+  };
+  const edges = collectItems<Edge>((emit) => {
+    for (const [sourceId, state] of states.entries()) {
+      for (const edge of expand(state, sourceId, resolve)) emit(edge);
+    }
+  });
+  return { edges, states };
+};
+
+/** First key repeated by `keyOf`, or undefined when every item has a unique key. */
+export const firstDuplicateBy =
+  <Item, Key>(keyOf: (item: Item) => Key) =>
+  (items: readonly Item[]): Key | undefined => {
+    for (const [key, group] of Map.groupBy(items, (item) => keyOf(item))) {
+      if (group.length > 1) return key;
+    }
+    return;
+  };
+
+/** Index items by `keyOf`, calling `onDuplicate` when any key appears more than once. */
+export const uniqueMapBy = <Item, Key>(
+  items: readonly Item[],
+  keyOf: (item: Item) => Key,
+  onDuplicate: (key: Key, group: readonly Item[]) => never,
+): Map<Key, Item> => {
+  for (const [key, group] of Map.groupBy(items, (item) => keyOf(item))) {
+    if (group.length > 1) onDuplicate(key, group);
+  }
+  return new Map(items.map((item) => [keyOf(item), item]));
+};

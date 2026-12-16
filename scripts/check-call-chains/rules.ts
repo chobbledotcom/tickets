@@ -10,13 +10,13 @@
 import { filterValues } from "@std/collections/filter-values";
 import { slidingWindows } from "@std/collections/sliding-windows";
 import ts from "typescript";
-import { compact, joinStrings, map } from "#fp";
+import { compact, joinStrings, map, uniqueBy } from "#fp";
 import type { Counts } from "#scripts/check-runner.ts";
 import { countBy } from "#scripts/count-by.ts";
 import { unfold } from "#scripts/fp.ts";
-import { lineColumnAt } from "#scripts/line-column.ts";
+import { lineAt } from "#scripts/line-column.ts";
 import { blankSpans } from "#scripts/typescript-lex.ts";
-import { childrenOf } from "#scripts/unread-fields/host.ts";
+import { descendantsOf } from "#scripts/unread-fields/host.ts";
 
 /** The fewest methods one chain must name to count. */
 const CHAIN_LENGTH = 3;
@@ -86,9 +86,7 @@ const rowChains = (
     .filter((call) => closesInRow(call, row))
     .map((call) => chainRound(call, row))
     .filter((names) => names.length >= CHAIN_LENGTH);
-  const unique = [
-    ...new Map(held.map((names) => [names.join("("), names])).values(),
-  ];
+  const unique = uniqueBy((names: string[]) => names.join("("))(held);
   return unique.filter(
     (names) =>
       !unique.some(
@@ -98,12 +96,6 @@ const rowChains = (
       ),
   );
 };
-
-/** Every call expression inside one TypeScript AST subtree. */
-const callsIn = (node: ts.Node): ts.CallExpression[] => [
-  ...(ts.isCallExpression(node) ? [node] : []),
-  ...childrenOf(node).flatMap(callsIn),
-];
 
 /** Every chain of three or more named calls in one file, one site per chain
  * per row. */
@@ -116,11 +108,11 @@ export const chainSitesOf = (file: string, content: string): ChainSite[] => {
     ts.ScriptTarget.Latest,
     true,
   );
-  const calls = callsIn(source);
+  const calls = descendantsOf(source).filter(ts.isCallExpression);
   return rows.flatMap((row) =>
     rowChains(calls, row).map((names) => ({
       file,
-      line: lineColumnAt(content, row.start).line,
+      line: lineAt(content, row.start),
       names,
     })),
   );

@@ -2,6 +2,7 @@ import { isAbsolute, join } from "node:path";
 import * as v from "valibot";
 import { relativeToProject } from "#scripts/path.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { readParsedJson } from "#scripts/read-json.ts";
 import { directoryEntries } from "#scripts/walk-files.ts";
 import { isFeaturePath } from "./paths.ts";
 import { validateSpecSources } from "./profile.ts";
@@ -64,7 +65,7 @@ export const parseSpecOwners = (input: unknown): string[] =>
 const loadRegistry = async (): Promise<SpecRegistry> =>
   v.parse(SpecRegistrySchema, {
     ...BASE_REGISTRY,
-    owners: parseSpecOwners(JSON.parse(await Deno.readTextFile(OWNER_PATH))),
+    owners: (await readParsedJson(OWNER_PATH, OwnerFileSchema)).owners,
   });
 
 const sourceFromPath = async (path: string): Promise<SpecSource> => ({

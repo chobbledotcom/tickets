@@ -8,7 +8,8 @@
  */
 
 import { join } from "node:path";
-import { iterateUntilAsync, lazyRef, once } from "#fp";
+import { iterateUntilAsync, once } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { delay } from "#shared/now.ts";
 import { stripeMock } from "#shared/stripe/mock.ts";
@@ -125,21 +126,21 @@ const waitForOwnedStripeMock = async (
   delayMs: number,
   confirmDelayMs: number,
 ): Promise<boolean> => {
-  const [hasExited, setExited] = lazyRef(() => false);
+  const exited = stateCell(false);
   const processExited = process.status.then(() => {
-    setExited(true);
+    exited.write(true);
   });
 
   // Counted on the clock that only goes forwards, so a system clock correction
   // mid-start cannot cut the wait short or stretch it.
   const giveUpAt = performance.now() + budgetMs;
   while (performance.now() < giveUpAt) {
-    if (hasExited()) return false;
+    if (exited.get()) return false;
     if (await isStripeMockRunning(port)) {
       return await confirmProcessStillRunning(
         processExited,
         confirmDelayMs,
-        hasExited,
+        exited.get,
       );
     }
     await delay(delayMs);

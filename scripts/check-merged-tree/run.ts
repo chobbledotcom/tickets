@@ -1,5 +1,6 @@
 import { lazyRef } from "#fp";
 import { removeIfPresent } from "#scripts/cleanup.ts";
+import { statOrNull } from "#scripts/not-found.ts";
 import {
   captureOutput,
   denoCommand,
@@ -76,8 +77,8 @@ export const defaultDeps = (
     };
   },
   copyStripeMock: async (worktree) => {
-    const stat = await Deno.stat(stripeMockSource).catch(() => undefined);
-    if (stat === undefined || !stat.isFile) return;
+    const stat = await statOrNull(stripeMockSource);
+    if (stat === null || !stat.isFile) return;
     await Deno.mkdir(`${worktree}/.bin`, { recursive: true });
     await Deno.copyFile(stripeMockSource, `${worktree}/.bin/stripe-mock`);
   },

@@ -13,7 +13,12 @@
 
 import { TEST_NAME_FILTER_ENV } from "#test-utils/test-name-filter.ts";
 import { TEST_STATE_DIR_ENV } from "#test-utils/test-state-env.ts";
-import { releaseWhenStarted, withCleanup } from "./cleanup.ts";
+import {
+  releaseWhenStarted,
+  removeIfPresent,
+  removeTreeIfPresent,
+  withCleanup,
+} from "./cleanup.ts";
 import { runCompactDenoTest } from "./compact-test-reporter.ts";
 import {
   COVERAGE_OUTPUT_DIR,
@@ -21,7 +26,7 @@ import {
 } from "./coverage-output.ts";
 import { junitPathInArgs, junitReportForRun } from "./junit-report-path.ts";
 import { extractNameFilter, rejectReporterWithFilter } from "./name-filter.ts";
-import { rethrowUnlessNotFound } from "./not-found.ts";
+import { denoCommand, INHERIT_STDIO } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
 import { prepareStaticAssets } from "./static-assets/prepare.ts";
 import type { StaticAssetBuild } from "./static-assets/session.ts";
@@ -137,9 +142,7 @@ const runFocusedTest = async (
     );
   } finally {
     if (report.dir !== undefined) {
-      await Deno.remove(report.dir, { recursive: true }).catch(
-        rethrowUnlessNotFound,
-      );
+      await removeTreeIfPresent(report.dir);
     }
   }
 };
@@ -155,14 +158,14 @@ const runPlainTest = async ({
   junitPath,
 }: TestRunRequest): Promise<number> => {
   console.log("Running tests...");
-  const testCmd = new Deno.Command(Deno.execPath(), {
-    args: buildDenoTestArgs(extraArgs, useCoverage, undefined, junitPath),
-    cwd: projectRoot,
-    env: testChildEnv(nameFilter),
-    stderr: "inherit",
-    stdin: "inherit",
-    stdout: "inherit",
-  });
+  const testCmd = denoCommand(
+    buildDenoTestArgs(extraArgs, useCoverage, undefined, junitPath),
+    {
+      cwd: projectRoot,
+      env: testChildEnv(nameFilter),
+      ...INHERIT_STDIO,
+    },
+  );
   const result = await testCmd.output();
   return result.code;
 };
@@ -220,7 +223,7 @@ const withTestState = async <T>(body: () => Promise<T>): Promise<T> => {
   }, [
     // Only an already-gone dir is expected; anything else (e.g. permissions)
     // must surface rather than silently leave run state on disk.
-    () => Deno.remove(dir, { recursive: true }).catch(rethrowUnlessNotFound),
+    () => removeTreeIfPresent(dir),
   ]);
 };
 
@@ -323,7 +326,7 @@ export const runSuiteWithHarness = async (
 ): Promise<number> => {
   // Only a missing file is expected here; a real removal failure (e.g.
   // permissions) must surface rather than leave a stale JUnit file behind.
-  await Deno.remove(JUNIT_PATH).catch(rethrowUnlessNotFound);
+  await removeIfPresent(JUNIT_PATH);
   // The coverage gate's workers run concurrently, and each one's memory grows
   // with the files its group holds. Without an explicit count, cap the
   // workers so the gate's total memory stays inside the runner's budget; the

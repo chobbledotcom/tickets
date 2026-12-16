@@ -9,6 +9,7 @@ import { collectPages, mapSequential } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { fetchText } from "#scripts/fetch-text.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
+import { errorMessage } from "#shared/error-message.ts";
 import { isLocalHttpHost } from "#shared/local-host.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
@@ -93,9 +94,7 @@ export const parseIssueRef = (ref: string): string => {
 
 const parseJsonBody = (text: string, url: string): unknown =>
   parseJsonWith((error) => {
-    throw new Error(
-      `Bugsink sent non-JSON for ${url}: ${(error as Error).message}`,
-    );
+    throw new Error(`Bugsink sent non-JSON for ${url}: ${errorMessage(error)}`);
   })(text);
 
 const apiGet = async (config: BugsConfig, url: string): Promise<unknown> => {
@@ -376,7 +375,7 @@ export const runBugsCli = async (io: ScriptIo): Promise<number> => {
     );
     return 0;
   } catch (error) {
-    io.stderr(`error: ${(error as Error).message}`);
+    io.stderr(`error: ${errorMessage(error)}`);
     return 1;
   }
 };

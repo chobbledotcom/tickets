@@ -2,7 +2,7 @@
 
 import { relative, resolve } from "@std/path";
 import { once } from "#fp";
-import { splitFlagValues } from "#scripts/flag-values.ts";
+import { requireFlagValues } from "#scripts/flag-values.ts";
 import {
   auditEquivalentMutants,
   type ReproveContext,
@@ -58,18 +58,8 @@ interface AuditOptions {
   write: boolean;
 }
 
-const takeValues = (args: string[], flag: string) => {
-  const { rest, values } = splitFlagValues(args, flag);
-  return {
-    rest,
-    values: values.map((value) => {
-      if (!value || value.startsWith("--")) {
-        throw new Error(`${flag} needs a value.\n\n${usage}`);
-      }
-      return value;
-    }),
-  };
-};
+const takeValues = (args: string[], flag: string) =>
+  requireFlagValues(args, flag, `${flag} needs a value.\n\n${usage}`);
 
 const parseOptions = (args: string[]): AuditOptions => {
   const [first] = args;

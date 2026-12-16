@@ -29,3 +29,19 @@ export const splitFlagValues = (
     values: flagged.map((entry) => entry.value),
   };
 };
+
+/** Split argv on `flag`, requiring every occurrence to carry a non-flag value. */
+export const requireFlagValues = (
+  args: string[],
+  flag: string,
+  message: string,
+): { rest: string[]; values: string[] } => {
+  const { rest, values } = splitFlagValues(args, flag);
+  return {
+    rest,
+    values: values.map((value) => {
+      if (!value || value.startsWith("--")) throw new Error(message);
+      return value;
+    }),
+  };
+};

@@ -1,4 +1,3 @@
-import { mapKeys } from "@std/collections/map-keys";
 import { mapValues } from "@std/collections/map-values";
 import { zip } from "@std/collections/zip";
 import { executeReturningRow } from "#db/client.ts";
@@ -14,6 +13,7 @@ import {
 import { update } from "#db/write.ts";
 import { lazyRef, mapSequential, once } from "#fp";
 import {
+  prefixFields,
   type TlaFact,
   type TlaRecordSchema,
   tlaRecordModuleFor,
@@ -36,15 +36,10 @@ export const beforeAfterFields = <
   const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
 >(
   state: State,
-) =>
-  ({
-    ...mapKeys(state, (key) => `before${key}`),
-    ...mapKeys(state, (key) => `after${key}`),
-  }) as {
-    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
-  } & {
-    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
-  };
+) => ({
+  ...prefixFields("before", state),
+  ...prefixFields("after", state),
+});
 
 /** Create one site location and its starting stock items (`A`, `B`, ...) for
  *  a stock relationship model fixture. */

@@ -2,7 +2,7 @@ import type { ParseResult } from "npm:oxc-parser@0.132.0";
 import { mapNotNullish, uniqueBy } from "#fp";
 import { type Alias, resolveSpecifier } from "#scripts/check-imports/rules.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
-import type { Finding } from "./finding.ts";
+import { type Finding, findingKey } from "./finding.ts";
 
 const sdk = /^(?:npm:)?(?:@types\/)?(stripe|sass|three)(?=@|\/|$)/;
 const directive =
@@ -77,9 +77,7 @@ export const dependencyFindings = (
   const imports = mapNotNullish((node: ProgramNode) =>
     dependency(aliases, node),
   );
-  const byEntry = uniqueBy((item: Finding) =>
-    JSON.stringify([item.rule, item.key]),
-  );
+  const byEntry = uniqueBy(findingKey);
   const overrides = comments.flatMap(({ start, value }) => {
     const specifier = directive.exec(value)?.[2];
     if (!specifier) return [];

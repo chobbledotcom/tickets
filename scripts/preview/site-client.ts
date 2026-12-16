@@ -5,7 +5,7 @@
  * redirect: the caller reads the address that the site names.
  */
 
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 
 export type Send = (request: Request) => Promise<Response>;
@@ -146,26 +146,24 @@ const updatedCookies = (
 };
 
 export const createSiteClient = (origin: string, send: Send): SiteClient => {
-  const [getJar, setJar] = lazyRef<ReadonlyMap<string, string>>(
-    () => new Map(),
-  );
+  const jar = stateCell<ReadonlyMap<string, string>>(new Map());
 
   const perform = async (
     path: string,
     init: RequestInit,
   ): Promise<Response> => {
-    const jar = getJar();
+    const currentJar = jar.get();
     const headers = new Headers(init.headers);
-    if (jar.size > 0) {
+    if (currentJar.size > 0) {
       headers.set(
         "cookie",
-        [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+        [...currentJar].map(([name, value]) => `${name}=${value}`).join("; "),
       );
     }
     const response = await send(
       new Request(`${origin}${path}`, { ...init, headers }),
     );
-    setJar(updatedCookies(jar, response));
+    jar.write(updatedCookies(currentJar, response));
     return response;
   };
 

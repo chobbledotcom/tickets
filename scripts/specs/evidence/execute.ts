@@ -1,4 +1,4 @@
-import { lazyRef } from "#fp";
+import { stateCell } from "#scripts/fp.ts";
 import type { runSpecs, SpecRunSummary } from "#scripts/specs/run.ts";
 import { SPEC_EVIDENCE_ENV } from "./hook.ts";
 import type { EvidenceBundleInput } from "./manifest.ts";
@@ -26,9 +26,9 @@ export const defineEvidenceRun =
   async () => {
     const commit = await dependencies.commit();
     await dependencies.clearOutput(dependencies.outputDir);
-    const [getDeclarations, setDeclarations] = lazyRef<
+    const validatedDeclarations = stateCell<
       EvidenceCaptureDeclaration[] | undefined
-    >(() => undefined);
+    >(undefined);
     return dependencies.run(
       {
         reports: false,
@@ -37,7 +37,7 @@ export const defineEvidenceRun =
       undefined,
       {
         beforeRun: (catalog) => {
-          setDeclarations(
+          validatedDeclarations.write(
             parseEvidenceDeclarations(dependencies.declarations, catalog),
           );
         },
@@ -48,7 +48,7 @@ export const defineEvidenceRun =
           ...dependencies.themes(),
         },
         onSuccess: async (messages, catalog) => {
-          const declarations = getDeclarations();
+          const declarations = validatedDeclarations.get();
           if (!declarations) {
             throw new Error("Evidence declarations were not validated");
           }

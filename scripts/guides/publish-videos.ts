@@ -83,6 +83,12 @@ const existingVideoPath = async (
   return head.ok ? pointer.video : null;
 };
 
+const jsonCdnObject = (path: string, value: unknown): CdnObject => ({
+  bytes: new TextEncoder().encode(`${JSON.stringify(value, null, 2)}\n`),
+  contentType: JSON_CONTENT_TYPE,
+  path,
+});
+
 /** The object that lets a deploy name this video without the evidence run. A
  * publish run writes it beside the video, so the storyboard it matches and
  * the object that serves it travel together. */
@@ -90,17 +96,12 @@ const currentPointerObject = (
   slug: string,
   storyboard: string,
   video: string,
-): CdnObject => ({
-  bytes: new TextEncoder().encode(
-    `${JSON.stringify(
-      { schemaVersion: CURRENT_POINTER_SCHEMA_VERSION, storyboard, video },
-      null,
-      2,
-    )}\n`,
-  ),
-  contentType: JSON_CONTENT_TYPE,
-  path: guideCurrentPointerPath(slug),
-});
+): CdnObject =>
+  jsonCdnObject(guideCurrentPointerPath(slug), {
+    schemaVersion: CURRENT_POINTER_SCHEMA_VERSION,
+    storyboard,
+    video,
+  });
 
 const publishOneVideo = async (
   config: StaticCdnConfig,
@@ -147,21 +148,11 @@ const publishOneVideo = async (
   const pointerPath = guideVideoPointerPath(slug, inputsHash);
   const objects: CdnObject[] = [
     { bytes, contentType: MP4, path: objectPath },
-    {
-      bytes: new TextEncoder().encode(
-        `${JSON.stringify(
-          {
-            inputs: inputsHash,
-            schemaVersion: POINTER_SCHEMA_VERSION,
-            video: objectPath,
-          },
-          null,
-          2,
-        )}\n`,
-      ),
-      contentType: JSON_CONTENT_TYPE,
-      path: pointerPath,
-    },
+    jsonCdnObject(pointerPath, {
+      inputs: inputsHash,
+      schemaVersion: POINTER_SCHEMA_VERSION,
+      video: objectPath,
+    }),
     currentPointerObject(slug, storyboardHash, objectPath),
   ];
   await publishCdnObjects(config, objects, fetcher);

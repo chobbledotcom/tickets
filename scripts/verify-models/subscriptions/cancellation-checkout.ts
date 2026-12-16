@@ -1,5 +1,5 @@
 /** Run exported production rejected-session and placeholder completion tails. */
-import { mapSequential, once, range } from "#fp";
+import { mapSequential, range } from "#fp";
 import {
   isSessionRejection,
   type MalformedRejection,
@@ -32,6 +32,7 @@ import type {
 import {
   cancellationProbeFacts,
   cancellationRefusalCases,
+  faultedScenarioFacts,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   MODEL_TIME,
@@ -230,41 +231,10 @@ const CHECKOUT_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 };
 /* jscpd:ignore-end */
 
-const cleanCheckoutFacts = once(
-  async (): Promise<CancellationFacts["checkouts"]> => {
-    const key = await checkoutPublicKey();
-    return (
-      await mapSequential((sample: CheckoutCase) =>
-        checkoutCase(sample, key, "none"),
-      )(CHECKOUT_CASES)
-    ).flat();
-  },
+export const checkoutFacts = faultedScenarioFacts(
+  "checkout",
+  CHECKOUT_CASES,
+  CHECKOUT_FAULT_SCENARIO,
+  async (sample, fault) =>
+    checkoutCase(sample, await checkoutPublicKey(), fault),
 );
-
-export const checkoutFacts = async (
-  fault: CancellationFault,
-): Promise<CancellationFacts["checkouts"]> => {
-  const clean = structuredClone(await cleanCheckoutFacts());
-  const targetScenario = CHECKOUT_FAULT_SCENARIO[fault];
-  if (targetScenario === undefined) return clean;
-  const sample = requireValue(
-    CHECKOUT_CASES.find((entry) => entry.scenario === targetScenario),
-    `Missing checkout case for fault: ${fault}`,
-  );
-  const replacement = await checkoutCase(
-    sample,
-    await checkoutPublicKey(),
-    fault,
-  );
-  const firstIndex = clean.findIndex(
-    (fact) => fact.scenario === targetScenario,
-  );
-  const withoutTarget = clean.filter(
-    (fact) => fact.scenario !== targetScenario,
-  );
-  return [
-    ...withoutTarget.slice(0, firstIndex),
-    ...replacement,
-    ...withoutTarget.slice(firstIndex),
-  ];
-};

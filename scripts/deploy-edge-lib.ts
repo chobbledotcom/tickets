@@ -1,9 +1,6 @@
-import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import type { ScriptIo } from "#scripts/script-runner.ts";
-import { parseJsonOrNull } from "#shared/read-json.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
-import { RequiredTextSchema } from "#shared/validation/string.ts";
+import { parseBunnyErrorMessage } from "./bunny-api.ts";
 import type { FetchText, FetchTextResult } from "./fetch-text.ts";
 
 export const BUNNY_API_BASE = "https://api.bunny.net";
@@ -99,20 +96,15 @@ export const getAccessKey = (
     return value ? value : undefined;
   })([...ACCESS_KEY_ENV_KEYS]).at(0);
 
-const BunnyErrorSchema = v.object({
-  Message: RequiredTextSchema,
-});
-
-const parseBunnyMessage = (text: string): string => {
-  const parsed = parseOrNull(BunnyErrorSchema, parseJsonOrNull(text));
-  return parsed?.Message ?? (text.trim() || "empty response");
-};
-
 export const formatBunnyError = (
   label: string,
   response: FetchTextResult,
-): string =>
-  `${label} failed (${response.status}): ${parseBunnyMessage(response.text)}`;
+): string => {
+  const detail =
+    parseBunnyErrorMessage(response.text) ??
+    (response.text.trim() || "empty response");
+  return `${label} failed (${response.status}): ${detail}`;
+};
 
 /** One Bunny API request with the account key. A body is JSON text. */
 export const bunnyRequest = (
@@ -138,16 +130,11 @@ const postScriptAction = async (
   label: string,
   fetchText: FetchText,
 ): Promise<BunnyDeployResult> => {
-  const response = await fetchText(
-    `${BUNNY_API_BASE}/compute/script/${encodeURIComponent(scriptId)}/${action}`,
-    {
-      body: JSON.stringify(body),
-      headers: {
-        AccessKey: accessKey,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    },
+  const response = await bunnyRequest(
+    { accessKey, fetchText },
+    `/compute/script/${encodeURIComponent(scriptId)}/${action}`,
+    "POST",
+    JSON.stringify(body),
   );
 
   return response.ok

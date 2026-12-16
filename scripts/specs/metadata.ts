@@ -1,5 +1,6 @@
 import type { Tag } from "@cucumber/messages";
 import * as v from "valibot";
+import { uniqueMapBy } from "#scripts/fp.ts";
 import { invalidSpec } from "./errors.ts";
 import type { SpecRegistry } from "./types.ts";
 
@@ -28,16 +29,6 @@ export interface ValidationState {
   uri: string;
 }
 
-/** First later item sharing a key with an earlier item, or undefined. */
-export const firstDuplicateBy =
-  <T, K>(keyOf: (item: T) => K) =>
-  (items: readonly T[]): T | undefined => {
-    const firstIndex = new Map(
-      items.map((item, index) => [keyOf(item), index] as const).toReversed(),
-    );
-    return items.find((item, index) => firstIndex.get(keyOf(item)) !== index);
-  };
-
 const unknownTag = (
   tag: Pick<ParsedTag, "line" | "name">,
   uri: string,
@@ -61,10 +52,11 @@ const parseTags = (tags: readonly Tag[], uri: string): ParsedTag[] =>
   tags.map((tag) => parseTag(tag, uri));
 
 const rejectDuplicateTags = (tags: ParsedTag[], uri: string): void => {
-  const duplicate = firstDuplicateBy((tag: ParsedTag) => tag.name)(tags);
-  if (duplicate) {
-    invalidSpec(uri, duplicate.line, `Duplicate ${duplicate.name}`);
-  }
+  uniqueMapBy(
+    tags,
+    (tag) => tag.name,
+    (name, group) => invalidSpec(uri, group[1]!.line, `Duplicate ${name}`),
+  );
 };
 
 export const valuesFor = (tags: ParsedTag[], key: SpecTagKey): string[] =>

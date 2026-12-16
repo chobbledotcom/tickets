@@ -21,6 +21,7 @@ import {
   cancellationLedgerSummary,
   cancellationProbeFacts,
   cancellationRefusalCases,
+  faultedScenarioFacts,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   seedBooking,
@@ -155,30 +156,12 @@ const OWNER_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 };
 /* jscpd:ignore-end */
 
-const cleanOwnerFacts = once(
-  (): Promise<CancellationFacts["owners"]> =>
-    mapSequential((sample: OwnerCase) => ownerCase(sample, "none"))(
-      OWNER_CASES,
-    ),
+export const ownerFacts = faultedScenarioFacts(
+  "owner",
+  OWNER_CASES,
+  OWNER_FAULT_SCENARIO,
+  async (sample, fault) => [await ownerCase(sample, fault)],
 );
-
-/* jscpd:ignore-start -- per-owner fault-injection lookup matching cancellation-checkout */
-export const ownerFacts = async (
-  fault: CancellationFault,
-): Promise<CancellationFacts["owners"]> => {
-  const clean = structuredClone(await cleanOwnerFacts());
-  const targetScenario = OWNER_FAULT_SCENARIO[fault];
-  if (targetScenario === undefined) return clean;
-  const sample = requireValue(
-    OWNER_CASES.find((entry) => entry.scenario === targetScenario),
-    `Missing owner case for fault: ${fault}`,
-  );
-  const replacement = await ownerCase(sample, fault);
-  /* jscpd:ignore-end */
-  return clean.map((fact) =>
-    fact.scenario === targetScenario ? replacement : fact,
-  );
-};
 
 type GuardInput = {
   id: number;

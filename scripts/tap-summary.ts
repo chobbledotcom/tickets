@@ -79,7 +79,7 @@ const decodedCodePoint = (code: number, text: string): string =>
     ? String.fromCodePoint(code)
     : text;
 
-const decodeXmlEntities = (value: string): string =>
+export const decodeXmlEntities = (value: string): string =>
   value.replace(
     /&(?:#(?<decimal>\d+)|#x(?<hexadecimal>[0-9a-fA-F]+)|(?<word>[A-Za-z][A-Za-z0-9]*));/g,
     (text, decimal, hexadecimal, word) => {

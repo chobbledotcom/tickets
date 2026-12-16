@@ -3,9 +3,8 @@
 import { takeWhile } from "@std/collections/take-while";
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
-import { parseJsonOrNull } from "#shared/read-json.ts";
+import { parseJsonSchemaOrNull } from "#scripts/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
 
 const TapDiagnosticSchema = v.object({
@@ -42,9 +41,7 @@ const parseYamlScalar = (value: string): string => {
     (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
     (trimmed.startsWith("'") && trimmed.endsWith("'"))
   ) {
-    return (
-      parseOrNull(v.string(), parseJsonOrNull(trimmed)) ?? trimmed.slice(1, -1)
-    );
+    return parseJsonSchemaOrNull(v.string(), trimmed) ?? trimmed.slice(1, -1);
   }
   return trimmed;
 };
@@ -141,7 +138,7 @@ export const parseTapDiagnosticBlock = (
   }
 
   return (
-    parseOrNull(TapDiagnosticSchema, parseJsonOrNull(trimmed)) ??
+    parseJsonSchemaOrNull(TapDiagnosticSchema, trimmed) ??
     parseYamlTapDiagnostic(text) ?? { message: text }
   );
 };

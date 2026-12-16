@@ -14,8 +14,8 @@
 
 import * as v from "valibot";
 import { mapSequential } from "#fp";
-import { parseJson } from "#shared/validation/parse.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import { readParsedJson } from "./read-json.ts";
 import {
   cachingReader,
   collectTestSubjects,
@@ -53,9 +53,9 @@ export const scanTestTree = async ({
   isTest,
   testRoot = "test",
 }: ScanOptions): Promise<TestTreeScan> => {
-  const { imports: importMap } = parseJson(
+  const { imports: importMap } = await readParsedJson(
+    configPath,
     ImportMapSchema,
-    await Deno.readTextFile(configPath),
   );
   const readText = cachingReader((path: string) => Deno.readTextFile(path));
   const testTreeFiles = new Set(await Array.fromAsync(walkFiles(testRoot)));
