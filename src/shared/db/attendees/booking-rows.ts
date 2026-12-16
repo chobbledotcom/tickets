@@ -13,7 +13,7 @@ import { type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom, type Write } from "#db/write.ts";
 
 /** A test of one booking row. */
-type BookingTest = (row: Node<"listing_attendees">) => Condition[];
+export type BookingTest = (row: Node<"listing_attendees">) => Condition[];
 
 /** The test that keeps the rows of the attendee on the listing. */
 export const attendeeListingRows =
@@ -31,6 +31,22 @@ export const inBookingSlot =
     equal(row.startAt, booking.start_at),
   ];
 
+/** The test that keeps a booking row only while its slot, end date, and
+ *  quantity still match the snapshot the edit reviewed. */
+export const inBookingSnapshot =
+  (
+    attendeeId: number,
+    booking: BookingSlotColumns & {
+      readonly end_at: string | null;
+      readonly quantity: number;
+    },
+  ): BookingTest =>
+  (row) => [
+    ...inBookingSlot(attendeeId, booking)(row),
+    equal(row.endAt, booking.end_at),
+    equal(row.quantity, booking.quantity),
+  ];
+
 export const matchingBookingListingIds = (
   attendeeId: number,
   bookings: readonly BookingSlotColumns[],
@@ -44,15 +60,11 @@ export const matchingBookingListingIds = (
   return read.columns((row) => sql`DISTINCT ${row.listingId}`);
 };
 
-/** The delete of the attendee's row in the slot of `booking`, and of no other
- *  row. */
+/** The delete of the booking row matching `where`, and of no other row. */
 export const bookingRowDelete = (
-  attendeeId: number,
-  booking: BookingSlotColumns,
+  where: BookingTest,
 ): Write<"listing_attendees"> =>
-  deleteFrom(tables.listing_attendees).where(
-    inBookingSlot(attendeeId, booking),
-  );
+  deleteFrom(tables.listing_attendees).where(where);
 
 /** Batch guard statement that breaks NOT NULL on `listing_attendees` when the
  *  targeted booking slot satisfies `condition`. */

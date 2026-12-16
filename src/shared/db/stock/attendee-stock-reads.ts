@@ -104,6 +104,7 @@ export type AttendeeStockLineView = StockBookingDates & {
   readonly startAgentName: string | null;
   readonly startDone: boolean;
   readonly startTime: string;
+  readonly window: BookingWindow;
 };
 
 const bookingWindowKey = (window: BookingWindow): string =>
@@ -316,6 +317,7 @@ export const loadAttendeeStockTabData = async (
       requirements,
       startAgentName: agentNameOf(line.startAgentId),
       startDone: line.startDone === 1,
+      window,
     } as const;
   });
   return { found: page.length > 0, lines: results, next };

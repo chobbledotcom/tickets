@@ -282,3 +282,36 @@ Feature: The owner keeps stock in the warehouse
       And the owner records a daily booking on "Any Speaker" for "Alice" on "2026-12-19"
       And the owner records a daily booking on "Speaker A Only" for "Bob" on "2026-12-19"
       Then the stock forecast on "2026-12-19" shows "CBL-01 — Power Cables" as "Short by 1"
+
+  @rule:warehouse.reviewed-commands
+  @surface:admin
+  Rule: Commands check the dates and quantities that staff reviewed
+    A stock assignment form refuses to reserve a booking whose dates shifted
+    after the tab opened, deduplicates accidental retries of the same form, and
+    concurrent booking quantity edits show the current value while keeping the
+    proposed change even with Warehouse disabled.
+
+    @case:warehouse.stale-allocation-and-duplicate-submit
+    Scenario: A moved booking blocks an old Stock form, and submitting two cables twice assigns two
+      Given the site date is "2026-12-17"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-01" and quantity "6" to "B1"
+      And the owner adds a daily hire listing named "Cable Hire"
+      And the owner records a daily booking on "Cable Hire" for "Alice" on "2026-12-19"
+      When the owner opens customer "Alice" Stock tab and keeps the assignment form
+      And another staff member moves customer "Alice" to "2026-12-20"
+      And the owner submits the held assignment form for "2" of "CBL-01"
+      Then the stale assignment is refused showing "Saturday 19 December 2026" and "Sunday 20 December 2026" with quantity "2" kept and no stock assigned
+      When the owner submits the reviewed assignment form for "2" of "CBL-01" twice
+      Then customer "Alice" has exactly "2" of "CBL-01" assigned
+
+    @case:warehouse.concurrent-edit-with-warehouse-off
+    Scenario: With Warehouse off, a second staff quantity edit sees the current value and keeps its proposal
+      Given the owner removes empty warehouse bin "B1" and disables "Warehouse"
+      And the owner adds a daily hire listing named "Marquee Hire"
+      And the owner records a daily booking on "Marquee Hire" for "Alice" on "2026-12-19"
+      When the owner opens customer "Alice" Edit tab and keeps the edit form
+      And another staff member changes customer "Alice" quantity to "2"
+      And the owner submits the held edit form changing quantity to "3"
+      Then the stale edit is refused showing current quantity "2" and retaining proposed quantity "3"
+      When the owner saves the reviewed edit form
+      Then customer "Alice" has quantity "3" on the Edit tab

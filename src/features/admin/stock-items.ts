@@ -7,7 +7,7 @@ import {
   getStockAllocationForConfirm,
   getStockAllocationItemId,
 } from "#db/stock/allocation-reads.ts";
-import { transferManualHoldToBooking } from "#db/stock/allocations.ts";
+import { commitReviewedStockAssignment } from "#db/stock/allocations.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
 import {
@@ -424,7 +424,7 @@ const handleItemTransferHoldPost = createIdEntityHandler(
         : "stock.allocation.error.invalid_request";
     return errorRedirect(reviewPath, t(key));
   }
-  const result = await transferManualHoldToBooking(parsed.value);
+  const result = await commitReviewedStockAssignment(parsed.value);
   if (!result.ok) {
     const target =
       result.error.code === "not_manual_hold" ||

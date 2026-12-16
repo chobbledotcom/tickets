@@ -74,6 +74,14 @@ export type BookingWindow = {
   readonly startDay: DateString;
 } | null;
 
+/** Reviewed order identity, quantity, and window shared across forms and views. */
+export type ReviewedOrderFacts = {
+  readonly attendeeId: number;
+  readonly listingAttendeeId: number;
+  readonly orderQuantity: number;
+  readonly window: BookingWindow;
+};
+
 export type StockBookingDates = {
   readonly endAt: string | null;
   readonly listingDate: string | null;

@@ -77,7 +77,8 @@ describeWithEnv(
         listingAttendeeId: String(bob.listingAttendeeId),
         stockItemId,
       });
-      expect((await followed(app, tampered)).html).toContain(
+      expect(tampered.status).toBe(400);
+      expect(tampered.html).toContain(
         t("stock.allocation.error.booking_missing"),
       );
       expect(await room.list()).toEqual([]);

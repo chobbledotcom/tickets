@@ -6,8 +6,9 @@ import { FormParams } from "#shared/form-data.ts";
 import {
   CreateStockAllocationBodySchema,
   MAX_TRANSITION_TARGETS,
-  readAllocateStockForm,
+  ReviewedAssignmentSchema,
   readAllocationTransitionForm,
+  readReviewedAssignForm,
   readTransferHoldForm,
   StockAllocationConflictSchema,
   StockAllocationWarningSchema,
@@ -93,26 +94,107 @@ describe("stock allocation wire schemas and HTML forms", () => {
     expect(v.is(available, 1.5)).toBe(false);
   });
 
-  it("reads kit flags, quantities and statuses from the allocation form", () => {
-    const fields = "listingAttendeeId=12&stockItemId=7";
-    for (const [extra, value] of [
-      ["", reserved],
-      ["&includeKit=1", { ...reserved, includeKit: true }],
-      ["&includeKit=1&quantity=3&status=checked_out", checkedOut],
+  it("reads reviewed assign forms, checks customer identity, and refuses near misses", () => {
+    const startDay = parseDateStringOrThrow("2026-06-13", "start");
+    const endDay = parseDateStringOrThrow("2026-06-14", "end");
+    const base =
+      "kind=assign&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&stockItemId=7&quantity=1&status=reserved&idempotencyKey=assign-key-1";
+    expect(
+      readReviewedAssignForm(
+        new FormParams(
+          `${base}&expectedDated=1&expectedStartDay=2026-06-13&expectedEndDay=2026-06-14`,
+        ),
+        9,
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        attendeeId: 9,
+        expectedDates: { endDay, startDay },
+        expectedOrderQuantity: 1,
+        idempotencyKey: "assign-key-1",
+        includeKit: false,
+        kind: "assign",
+        listingAttendeeId: 12,
+        quantity: 1,
+        status: "reserved",
+        stockItemId: 7,
+      },
+    });
+    expect(
+      readReviewedAssignForm(
+        new FormParams(
+          `${base.replace("quantity=1&status=reserved", "quantity=3&status=checked_out")}&expectedDated=0&includeKit=1`,
+        ),
+        9,
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        expectedDates: null,
+        includeKit: true,
+        kind: "assign",
+        quantity: 3,
+        status: "checked_out",
+      },
+    });
+    for (const [query, routeAttendeeId, error] of [
+      [`${base}&expectedDated=0`, 99, "booking_missing"],
+      [
+        `${base.replace("attendeeId=9", "attendeeId=")}&expectedDated=0`,
+        9,
+        "booking_missing",
+      ],
+      [
+        `${base.replace("listingAttendeeId=12", "listingAttendeeId=")}&expectedDated=0`,
+        9,
+        "booking_missing",
+      ],
+      [
+        `${base.replace("stockItemId=7", "stockItemId=")}&expectedDated=0`,
+        9,
+        "item_missing",
+      ],
+      [
+        `${base.replace("quantity=1", "quantity=0")}&expectedDated=0`,
+        9,
+        "quantity_invalid",
+      ],
+      [
+        `${base.replace("quantity=1", "quantity=10001")}&expectedDated=0`,
+        9,
+        "quantity_invalid",
+      ],
+      [base, 9, "invalid_request"],
+      [
+        `${base.replace("status=reserved", "status=bogus")}&expectedDated=0`,
+        9,
+        "invalid_request",
+      ],
+      [
+        "kind=transfer_hold&revision=1&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&expectedDated=0&stockItemId=7&quantity=1&idempotencyKey=transfer-k1",
+        9,
+        "invalid_request",
+      ],
     ] as const) {
-      const form = new FormParams(fields + extra);
-      expect(readAllocateStockForm(form)).toEqual({ ok: true, value });
+      expect(
+        readReviewedAssignForm(new FormParams(query), routeAttendeeId),
+      ).toEqual({ error, ok: false });
     }
-    for (const [query, error] of [
-      ["stockItemId=7", "booking_missing"],
-      ["listingAttendeeId=12", "item_missing"],
-      [`${fields}&quantity=0`, "quantity_invalid"],
-      [`${fields}&quantity=10001`, "quantity_invalid"],
-      [`${fields}&status=bogus`, "status_invalid"],
-    ] as const) {
-      const form = new FormParams(query);
-      expect(readAllocateStockForm(form)).toEqual({ error, ok: false });
-    }
+    expect(
+      v.safeParse(ReviewedAssignmentSchema, {
+        attendee_id: 9,
+        expected_dates: null,
+        expected_order_quantity: 1,
+        idempotency_key: "assign-key-2",
+        include_kit: false,
+        kind: "assign",
+        listing_attendee_id: 12,
+        quantity: 1,
+        status: "reserved",
+        stock_item_id: 7,
+      }).success,
+    ).toBe(true);
   });
 
   it("reads single and repeated targets in order and rejects invalid forms", () => {
@@ -261,6 +343,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       expectedOrderQuantity: 1,
       idempotencyKey: "transfer-key-1",
       includeKit: true,
+      kind: "transfer_hold",
       listingAttendeeId: 12,
       quantity: 1,
       revision: 2,
@@ -303,6 +386,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
         expectedOrderQuantity: 1,
         idempotencyKey: "transfer-key-1",
         includeKit: true,
+        kind: "transfer_hold",
         listingAttendeeId: 12,
         quantity: 1,
         revision: 2,
@@ -312,6 +396,14 @@ describe("stock allocation wire schemas and HTML forms", () => {
     expect(
       readTransferHoldForm(new FormParams(`${baseForm}&expectedDated=0`), 7),
     ).toMatchObject({ ok: true, value: { expectedDates: null } });
+    expect(
+      readTransferHoldForm(
+        new FormParams(
+          "kind=assign&status=reserved&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&expectedDated=0&quantity=1&idempotencyKey=assign-key-3",
+        ),
+        7,
+      ),
+    ).toEqual({ error: "invalid_request", ok: false });
     expect(readTransferHoldForm(new FormParams(baseForm), 7)).toEqual({
       error: "invalid_request",
       ok: false,

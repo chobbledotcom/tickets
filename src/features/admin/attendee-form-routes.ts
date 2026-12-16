@@ -9,7 +9,10 @@
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { removedLineAnswersFor } from "#db/attendees/atomic-update.ts";
+import {
+  loadExistingLines,
+  removedLineAnswersFor,
+} from "#db/attendees/atomic-update.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
@@ -26,8 +29,11 @@ import {
   type ParsedAttendeeForm,
   parseAttendeeForm,
   resolveStatusId,
-  toDesiredLines,
 } from "#routes/admin/attendee-form-model.ts";
+import {
+  buildConflictEditForm,
+  reconcileEditLines,
+} from "#routes/admin/attendee-form-review.ts";
 import {
   applyCreate,
   applyEdit,
@@ -39,6 +45,7 @@ import { parseLogisticsPlan } from "#routes/admin/attendee-logistics.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import {
   buildCreateForm,
+  buildEditFormFromAttendee,
   buildTemplateData,
   getRenderListings,
   loadAttendeeForEdit,
@@ -142,6 +149,7 @@ const loadEditContext = async (
 const renderSubmittedForm = (
   session: AuthSession,
   data: AttendeeFormTemplateData,
+  status?: number,
 ): Promise<Response> =>
   // A null attendee is exactly create mode — the standalone page.
   data.attendee === null
@@ -150,11 +158,43 @@ const renderSubmittedForm = (
       )
     : attendeePage.renderPage(session, data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
+        ...(status === undefined ? {} : { status }),
       });
 
 type ShowSubmitErrors = (
   errors: Parameters<typeof buildTemplateData>[3],
+  override?: {
+    readonly hasMixedTimings?: boolean;
+    readonly parsed?: ParsedAttendeeForm;
+    readonly status?: number;
+  },
 ) => Promise<Response>;
+
+const renderBookingConflict = async (
+  attendee: Attendee,
+  parsed: ParsedAttendeeForm,
+  showErrors: ShowSubmitErrors,
+): Promise<Response> => {
+  const freshExisting = await loadExistingLines(attendee.id);
+  const [renderListings, packagePaths] = await Promise.all([
+    getRenderListings(freshExisting),
+    loadPackagePaths(),
+  ]);
+  const fresh = buildEditFormFromAttendee(
+    attendee,
+    freshExisting,
+    renderListings,
+    packagePaths,
+  );
+  return showErrors(
+    { saveError: t("error.booking_changed") },
+    {
+      hasMixedTimings: fresh.hasMixedTimings,
+      parsed: buildConflictEditForm(parsed, fresh.parsed),
+      status: 409,
+    },
+  );
+};
 
 const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
   outcome.ok ? outcome.response : showErrors({ saveError: outcome.saveError });
@@ -182,7 +222,15 @@ const submitEdit = async (
     sharedDates.hasMixedTimings &&
     sharedDates.startDate === parsed.startDate &&
     sharedDates.dayCount === parsed.dayCount;
-  const desired = toDesiredLines(parsed, preserveStoredDates);
+  const reconciled = reconcileEditLines(
+    parsed,
+    existingByKey,
+    preserveStoredDates,
+  );
+  if (!reconciled.ok) {
+    return renderBookingConflict(attendee, parsed, showErrors);
+  }
+  const { desired, existingLines } = reconciled;
   const lineAnswers = await parseEditLineAnswers(
     form,
     attendee.id,
@@ -216,7 +264,11 @@ const submitEdit = async (
     existingByKey,
     taxPlan,
     removedLineAnswersFor(form.getFlag("delete_removed_answers")),
+    existingLines,
   );
+  if (!outcome.ok && outcome.reason === "booking_changed") {
+    return renderBookingConflict(attendee, parsed, showErrors);
+  }
   return replyToSave(outcome, showErrors);
 };
 
@@ -280,13 +332,22 @@ const handleSubmitInner = async (
   const result = validateParsedForm(parsed);
   // Re-render the submitted form in place with the given errors merged onto
   // the render options — the validation and save failure paths share this.
-  const showErrors: ShowSubmitErrors = async (errors) =>
+  const showErrors: ShowSubmitErrors = async (errors, override) =>
     renderSubmittedForm(
       session,
-      await buildTemplateData(mode, result.values, attendee, {
-        ...renderOpts,
-        ...errors,
-      }),
+      await buildTemplateData(
+        mode,
+        override?.parsed ?? result.values,
+        attendee,
+        {
+          ...renderOpts,
+          ...(override?.hasMixedTimings === undefined
+            ? {}
+            : { hasMixedTimings: override.hasMixedTimings }),
+          ...errors,
+        },
+      ),
+      override?.status,
     );
   if (!result.valid) {
     return showErrors({

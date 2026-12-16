@@ -14,10 +14,21 @@ const model = {
     "src/shared/db/attendees/delete.ts",
     "src/shared/db/payment-admit-move.ts",
     "src/shared/db/stock/allocation-guards.ts",
+    "src/shared/db/stock/allocations.ts",
     "src/shared/merge/attendee-merge.ts",
     "src/shared/records/listings.ts",
   ],
   controls: [
+    [
+      "stale quantity edit accepted after concurrent quantity change on same start",
+      "step",
+      "dropQuantityComparison",
+    ],
+    [
+      "stale reviewed allocation form accepted after booking changed",
+      "step",
+      "acceptStaleForm",
+    ],
     [
       "listing duration shift accepted while active allocations exist",
       "step",

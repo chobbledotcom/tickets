@@ -86,6 +86,14 @@ export type AttendeeFormLine = {
   existingBooking: ListingAttendeeRow | null;
   /** Stable key of the existing row (`${listingId}|${startAt}`). Empty when new. */
   key: string;
+  /** Reviewed snapshot of an existing row read from hidden form fields on edit submit. */
+  reviewed?:
+    | {
+        readonly endAt: string | null;
+        readonly quantity: number;
+      }
+    | null
+    | undefined;
   /** Line-level validation error (set by validateParsedForm). */
   error: string | null;
 };
@@ -260,6 +268,27 @@ export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
     settingsRead.tax,
   );
 
+/** Build the desired booking line for one retained editor line. */
+export const desiredLineFor = (
+  line: ResolvedFormLine,
+  parsed: ParsedAttendeeForm,
+  preserveStoredDates = false,
+): DesiredListingLine => {
+  const stored = preserveStoredDates ? line.existingBooking : null;
+  return {
+    ...lineBookingFields(line, parsed),
+    ...(stored?.start_at
+      ? {
+          date: stored.start_at.slice(0, 10),
+          durationDays: bookingDurationDays(stored),
+        }
+      : {}),
+    exists: Boolean(line.existingBooking),
+    key: line.key,
+    parentListingId: line.parentListingId,
+  };
+};
+
 /**
  * Desired final-state lines for the atomic edit — one per retained editor
  * line. The editor renders one line per booking PATH (every stored row plus
@@ -276,18 +305,6 @@ export const toDesiredLines = (
   // Retained lines, not just booked lines: a checked quantity-0 line must
   // persist (become/stay a quantity-0 row) rather than fall out and be
   // deleted.
-  parsed.lines.filter(isRetainedLine).map((line): DesiredListingLine => {
-    const stored = preserveStoredDates ? line.existingBooking : null;
-    return {
-      ...lineBookingFields(line, parsed),
-      ...(stored?.start_at
-        ? {
-            date: stored.start_at.slice(0, 10),
-            durationDays: bookingDurationDays(stored),
-          }
-        : {}),
-      exists: Boolean(line.existingBooking),
-      key: line.key,
-      parentListingId: line.parentListingId,
-    };
-  });
+  parsed.lines
+    .filter(isRetainedLine)
+    .map((line) => desiredLineFor(line, parsed, preserveStoredDates));

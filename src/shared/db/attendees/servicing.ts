@@ -2,10 +2,10 @@ import { logActivity } from "#db/activity-log.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
-  type ExistingLine,
   loadExistingLines,
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
+import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
@@ -24,7 +24,6 @@ import {
   bookingFromRow,
   buildDuplicateServicingInput,
   desiredLines,
-  desiredLinesFromExisting,
   formatServicingCapacityError,
   normalizedCreateInput,
   servicingPii,
@@ -32,13 +31,11 @@ import {
 import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
-  type AttendeeAnswersBatch,
-  getAttendeeAnswersBatch,
-  textAnswersOf,
-} from "#db/questions/attendee-answers/reads.ts";
-import {
-  type AttendeeAnswerSet,
-  saveAttendeeAnswers,
+  attendeeAnswerSaveStatements,
+  bindPreparedSaveToAttendee,
+  type PreparedAnswerSave,
+  prepareAttendeeAnswerSave,
+  saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import { sumOf } from "#fp";
@@ -104,13 +101,13 @@ const servicingRefusalError = async (
     ),
   );
 
-const saveServicingAnswers = (
+const prepareServicingAnswers = (
   attendeeId: number,
   answers: ServicingEventInput["questionAnswers"],
-): Promise<void> =>
+): Promise<PreparedAnswerSave | null> =>
   answers === undefined
-    ? Promise.resolve()
-    : saveAttendeeAnswers(
+    ? Promise.resolve(null)
+    : prepareAttendeeAnswerSave(
         new Map([[attendeeId, { answerIds: answers.map((a) => a.answerId) }]]),
       );
 
@@ -133,6 +130,8 @@ const rowsToServicingEvent = async (
         bookingFromRow({
           end_at: row.end_date ? `${row.end_date}T00:00:00.000Z` : null,
           listing_id: row.listing_id,
+          package_group_id: row.package_group_id,
+          parent_listing_id: row.parent_listing_id,
           quantity: row.quantity,
           start_at: row.date ? `${row.date}T00:00:00Z` : null,
         }),
@@ -161,8 +160,31 @@ export const createServicingEvent = async (
   input: ServicingEventInput,
 ): Promise<ServicingEvent> => {
   const name = assertServicingInput(input);
+  const [primaryBooking] = firstOf(
+    input.bookings,
+    "Service event requires at least one booking",
+  );
+  const preparedAnswers = await prepareServicingAnswers(
+    0,
+    input.questionAnswers,
+  );
+  const creationWork: AttendeeCreationWork = async (tx, attendeeId) => {
+    if (preparedAnswers !== null) {
+      await saveAttendeeAnswersTx(
+        tx,
+        bindPreparedSaveToAttendee(preparedAnswers, attendeeId),
+      );
+    }
+    await logActivity(
+      `Service event '${name}' created`,
+      primaryBooking.listingId,
+      attendeeId,
+      tx,
+    );
+  };
   const createResult = await attendeesApi.createAttendeeAtomic(
     normalizedCreateInput(input, name),
+    creationWork,
   );
   if (!createResult.success) {
     throw await servicingRefusalError(createResult);
@@ -171,22 +193,6 @@ export const createServicingEvent = async (
     createResult.attendees,
     "Servicing create returned no attendee",
   );
-  const [primaryBooking] = firstOf(
-    input.bookings,
-    "Service event requires at least one booking",
-  );
-  // Compensate if post-create side effects fail so no partial event remains.
-  try {
-    await saveServicingAnswers(id, input.questionAnswers);
-    await logActivity(
-      `Service event '${name}' created`,
-      primaryBooking.listingId,
-      id,
-    );
-  } catch (error) {
-    await deleteAttendee(id);
-    throw error;
-  }
   return requireServicingEvent(id);
 };
 
@@ -242,41 +248,29 @@ export const getUpcomingServicingEvents = async (
   return servicingEventRowsToSummaries(rows, privateKey);
 };
 
-const restoreServicingState = async (
-  id: number,
-  before: ServicingEvent,
-  existingBefore: ExistingLine[],
-  answersBefore: AttendeeAnswerSet,
-): Promise<void> => {
-  await attendeesApi.applyAttendeeAtomicEdit(
-    id,
-    servicingPii(before.name, before.ticketToken),
-    desiredLinesFromExisting(existingBefore),
-    { allowOverbook: true },
-  );
-  await saveAttendeeAnswers(new Map([[id, answersBefore]]));
-};
-
-const snapshotAnswerSet = (
-  id: number,
-  batch: AttendeeAnswersBatch,
-): AttendeeAnswerSet => ({
-  answerIds: batch.answerIds.get(id) ?? [],
-  textAnswers: textAnswersOf(batch.textAnswers.get(id) ?? new Map()),
-});
-
 export class ServiceBookingChanged extends namedError(
   "ServiceBookingChanged",
 ) {}
 
 export const serviceBookingKey = (event: Pick<ServicingEvent, "bookings">) =>
   JSON.stringify(
-    event.bookings.map(({ listingId, date, durationDays, quantity }) => [
-      listingId,
-      date,
-      durationDays,
-      quantity,
-    ]),
+    event.bookings.map(
+      ({
+        listingId,
+        date,
+        durationDays,
+        quantity,
+        parentListingId,
+        packageGroupId,
+      }) => [
+        listingId,
+        date,
+        durationDays,
+        quantity,
+        parentListingId ?? 0,
+        packageGroupId ?? 0,
+      ],
+    ),
   );
 
 export const updateServicingEvent = async (
@@ -288,17 +282,17 @@ export const updateServicingEvent = async (
   const current = await getServicingEvent(id);
   if (!current) throw new Error("servicing event not found");
   const expected = expectedBookings ?? serviceBookingKey(current);
-  const [existingBefore, answersBeforeBatch] = await Promise.all([
+  const [existingBefore, preparedAnswers] = await Promise.all([
     loadExistingLines(id),
-    getAttendeeAnswersBatch([id], {
-      privateKey: await requestKey(),
-      texts: true,
-    }),
+    prepareServicingAnswers(id, input.questionAnswers),
   ]);
   const bookings = existingBefore.map(({ booking }) => bookingFromRow(booking));
   if (expected !== serviceBookingKey({ bookings }))
     throw new ServiceBookingChanged();
-  const answersBefore = snapshotAnswerSet(id, answersBeforeBatch);
+  const answerWork =
+    preparedAnswers === null
+      ? []
+      : attendeeAnswerSaveStatements(preparedAnswers);
   const editResult = await attendeesApi.applyAttendeeAtomicEdit(
     id,
     servicingPii(name, current.ticketToken),
@@ -306,19 +300,13 @@ export const updateServicingEvent = async (
     {
       allowOverbook: input.allowOverbook ?? false,
       existingLines: existingBefore,
+      work: { after: answerWork, before: [] },
     },
   );
   if (!editResult.success) {
     if (editResult.reason === "booking_changed")
       throw new ServiceBookingChanged();
     throw await servicingRefusalError(editResult);
-  }
-  // Compensate if answer persistence fails so edits do not land half-applied.
-  try {
-    await saveServicingAnswers(id, input.questionAnswers);
-  } catch (error) {
-    await restoreServicingState(id, current, existingBefore, answersBefore);
-    throw error;
   }
   return requireServicingEvent(id);
 };

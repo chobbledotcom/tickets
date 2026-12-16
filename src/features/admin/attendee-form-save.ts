@@ -4,7 +4,10 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import type {
+  ExistingLine,
+  RemovedLineAnswers,
+} from "#db/attendees/atomic-update.ts";
 import { creationWorkInOrder } from "#db/attendees/create-batch.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
@@ -15,7 +18,10 @@ import {
 import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { t } from "#i18n";
-import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
+import {
+  type AttendeeEditFailure,
+  saveAttendeeEdit,
+} from "#routes/admin/attendee-edit-save.ts";
 import {
   ATTENDEE_FORM_ID,
   type ParsedAttendeeForm,
@@ -43,7 +49,7 @@ import type { Attendee, ListingWithCount } from "#types";
 /** Outcome of an atomic create/edit attempt. */
 export type SaveOutcome =
   | { ok: true; response: Response }
-  | { ok: false; saveError: string };
+  | { ok: false; reason?: AttendeeEditFailure; saveError: string };
 
 /** The Edit tab for an attendee, carrying the return_url through. */
 const attendeeEditPath = (id: number, returnUrl: string): string => {
@@ -159,6 +165,7 @@ export const applyEdit = async (
   existingByKey: Map<string, ListingAttendeeRow>,
   taxPlan: TaxSavePlan,
   removedLineAnswers: RemovedLineAnswers,
+  existingLines?: readonly ExistingLine[],
 ): Promise<SaveOutcome> => {
   // Block marking an assigned built-site line no-quantity (no release path here).
   if (
@@ -186,13 +193,18 @@ export const applyEdit = async (
     contact: parsed,
     desired,
     existingByKey,
+    existingLines,
     extraWork: [],
     removedLineAnswers,
     statusId: parsed.statusId,
     taxPlan,
   });
   if (!outcome.ok) {
-    return { ok: false, saveError: t(EDIT_SAVE_ERRORS[outcome.reason]) };
+    return {
+      ok: false,
+      reason: outcome.reason,
+      saveError: t(EDIT_SAVE_ERRORS[outcome.reason]),
+    };
   }
   await applyLogisticsPlan(attendeeId, logisticsPlan);
   return {

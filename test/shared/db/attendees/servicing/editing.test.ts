@@ -194,5 +194,73 @@ describeWithEnv(
         await getDb().execute(sql`DROP TRIGGER test_shift_servicing_end`);
       }
     });
+
+    it("preserves full slot identity including parent and package in desiredLines", async () => {
+      const { bookingFromRow, desiredLines } = await import(
+        "#db/attendees/servicing-rules.ts"
+      );
+      const { bookingRow } = await import("#test-utils/factories.ts");
+      const standalone = bookingRow({
+        end_at: "2099-07-02T00:00:00Z",
+        listing_id: 10,
+        package_group_id: 0,
+        parent_listing_id: 0,
+        quantity: 1,
+        start_at: "2099-07-01T00:00:00Z",
+      });
+      const packaged = bookingRow({
+        end_at: "2099-07-02T00:00:00Z",
+        listing_id: 10,
+        package_group_id: 7,
+        parent_listing_id: 3,
+        quantity: 2,
+        start_at: "2099-07-01T00:00:00Z",
+      });
+      expect(bookingFromRow(standalone)).toEqual({
+        date: "2099-07-01",
+        durationDays: 1,
+        listingId: 10,
+        quantity: 1,
+      });
+      expect(bookingFromRow(packaged)).toEqual({
+        date: "2099-07-01",
+        durationDays: 1,
+        listingId: 10,
+        packageGroupId: 7,
+        parentListingId: 3,
+        quantity: 2,
+      });
+      const lines = desiredLines(
+        {
+          bookings: [
+            {
+              date: "2099-07-01",
+              durationDays: 1,
+              listingId: 10,
+              packageGroupId: 7,
+              parentListingId: 3,
+              quantity: 4,
+            },
+          ],
+          name: "Packaged Hold",
+        },
+        [
+          { booking: standalone, key: "10|2099-07-01T00:00:00Z|0|0" },
+          { booking: packaged, key: "10|2099-07-01T00:00:00Z|3|7" },
+        ],
+      );
+      expect(lines).toEqual([
+        {
+          date: "2099-07-01",
+          durationDays: 1,
+          exists: true,
+          key: "10|2099-07-01T00:00:00Z|3|7",
+          listingId: 10,
+          packageGroupId: 7,
+          parentListingId: 3,
+          quantity: 4,
+        },
+      ]);
+    });
   },
 );

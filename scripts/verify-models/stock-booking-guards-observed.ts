@@ -1,6 +1,6 @@
 /**
  * Isolated production-DB observer for `verification/StockBookingGuards.tla`.
- * Exercises real `allocateStockToBooking`, `transitionStockAllocations`,
+ * Exercises real `commitReviewedStockAssignment`, `transitionStockAllocations`,
  * `listingRecord.update`, `applyAttendeeAtomicEdit`, stale `buildAttendeeEditBatch`,
  * `deleteAttendee`, and `applyAttendeeMerge` in sequence and records exact
  * before/after state snapshots.
@@ -23,7 +23,10 @@ import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { allocateStockToBooking } from "#db/stock/allocations.ts";
+import {
+  allocateStockToBooking,
+  commitReviewedStockAssignment,
+} from "#db/stock/allocations.ts";
 import { byId, lazyRef, requiredMapValue } from "#fp";
 import {
   bookDailySlot,
@@ -31,8 +34,10 @@ import {
   seedDailyStockRoom,
   transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
+import { keyedWriteOutcome } from "#scripts/verify-models/stock-fixtures.ts";
 import { observeLinkTrail } from "#scripts/verify-models/stock-link-model.ts";
 import { modelOwnerPrivateKey } from "#scripts/verify-models/subscriptions/environment.ts";
+import { addDays } from "#shared/dates.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -45,23 +50,30 @@ import {
   type Result,
   requireSuccess,
 } from "#shared/result.ts";
+import type { ReviewedAssignCommand } from "#shared/stock/allocation-wire.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 type GuardAction =
-  | "reserveA1"
+  | "captureStaleA1"
+  | "editA1QtyUp"
+  | "staleQtyEdit"
+  | "staleReviewedAssign"
+  | "reviewedAssign"
+  | "retryReviewedAssign"
   | "checkoutA1"
   | "returnA1"
   | "cancelA2"
   | "editDuration2"
   | "editA1Date"
-  | "editA1QtyUp"
-  | "captureStaleA1"
-  | "staleQtyEdit"
   | "staleDateEdit"
+  | "staleRemoveLine"
+  | "replaceA1Line"
   | "deleteA1"
   | "mergeA1IntoA2";
 
 export type GuardCommand = readonly [GuardAction, number];
 
+const FRI = "2026-06-12";
 const SAT = "2026-06-13";
 const SUN = "2026-06-14";
 
@@ -74,11 +86,31 @@ const daySpanOf = (row: {
   return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
 };
 
+const windowFromRow = (row: {
+  readonly end_at: string | null;
+  readonly start_at: string | null;
+}) => {
+  const startDay = parseDateStringOrThrow(
+    requireValue(row.start_at, "Expected start_at").slice(0, 10),
+    "guard start",
+  );
+  const days = daySpanOf({ endAt: row.end_at, startAt: row.start_at });
+  return { endDay: addDays(startDay, days), startDay };
+};
+
 const GUARD_LISTING = {
   customisableDays: false,
   name: "Guard Tent",
   slug: "guard-tent",
 } as const;
+
+type StaleSnapshot = {
+  readonly days: number;
+  readonly qty: number;
+  readonly rows: Map<string, LiveBookingRow>;
+};
+
+const noValue = (): null => null;
 
 const prepare = async () => {
   const privateKey = await modelOwnerPrivateKey();
@@ -105,20 +137,22 @@ const prepare = async () => {
     }),
   );
   const [getA1AllocId, setA1AllocId] = lazyRef(() => 0);
-  const [getStaleRows, setStaleRows] = lazyRef<Map<
-    string,
-    ListingAttendeeRow
-  > | null>(() => null);
+  const [getStale, setStale] = lazyRef<StaleSnapshot | null>(noValue);
+  const [getLastAssign, setLastAssign] = lazyRef<ReviewedAssignCommand | null>(
+    noValue,
+  );
   return {
     a1,
     a2,
     a2AllocId: initRes.allocation.id,
     getA1AllocId,
-    getStaleRows,
+    getLastAssign,
+    getStale,
     listingId,
     privateKey: await importPrivateKey(privateKey),
     setA1AllocId,
-    setStaleRows,
+    setLastAssign,
+    setStale,
     unitId,
   };
 };
@@ -171,6 +205,7 @@ const stored = async (fixture: GuardFixture) => {
     (row) => !bookingById.has(row.listingAttendeeId),
   ).length;
   const listing = requireValue(listings[0], "Missing fixture listing");
+  const stale = fixture.getStale();
   return {
     revision: (id: number) => requiredMapValue(allocById, id).revision,
     state: {
@@ -182,7 +217,8 @@ const stored = async (fixture: GuardFixture) => {
       AllocOwner: allocOwner,
       Duration: listing.durationDays,
       OrphanAllocs: orphanCount,
-      StalePinned: fixture.getStaleRows() !== null,
+      StaleDays: stale?.days ?? 0,
+      StaleQty: stale?.qty ?? 0,
     },
   };
 };
@@ -219,17 +255,22 @@ const a1Transition =
   (fixture: GuardFixture, revision: RevisionLookup): GuardResult =>
     transitionOne(fixture.getA1AllocId(), event, revision);
 
+type LiveBookingRow = ListingAttendeeRow & { readonly id: number };
+
 const liveBookingRows = (attendeeId: number) =>
-  queryAllPrimary<ListingAttendeeRow>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS} FROM listing_attendees WHERE attendee_id = ${attendeeId}`,
+  queryAllPrimary<LiveBookingRow>(
+    sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS} FROM listing_attendees WHERE attendee_id = ${attendeeId}`,
   );
+
+const rowDays = (row: ListingAttendeeRow): number =>
+  daySpanOf({ endAt: row.end_at, startAt: row.start_at });
 
 const desiredFromRow = (
   row: ListingAttendeeRow,
   overrides: Partial<DesiredListingLine>,
 ): DesiredListingLine => ({
   date: requireValue(row.start_at, "Expected booking start_at").slice(0, 10),
-  durationDays: 1,
+  durationDays: rowDays(row),
   exists: true,
   key: lineKeyFromBooking(row),
   listingId: row.listing_id,
@@ -239,47 +280,103 @@ const desiredFromRow = (
   ...overrides,
 });
 
-const runStaleEdit: EditRunner = async (fixture, overrides) => {
-  const staleMap = requireValue(fixture.getStaleRows(), "No stale snapshot");
-  const staleRow = requireValue(
-    [...staleMap.values()][0],
-    "Empty stale snapshot",
-  );
-  const stmts = buildAttendeeEditBatch(
-    fixture.a1.attendeeId,
-    [desiredFromRow(staleRow, overrides)],
-    staleMap,
-    { allowOverbook: true, removedLineAnswers: "refuse" },
-  );
-  try {
-    await withTransaction((tx) => tx.batch(stmts));
-    return okResult(undefined);
-  } catch {
-    return errorResult("stale");
-  }
+const staleSnapshotOf = (fixture: GuardFixture) => {
+  const stale = requireValue(fixture.getStale(), "No stale snapshot");
+  return {
+    row: requireValue([...stale.rows.values()][0], "Empty stale snapshot"),
+    rows: stale.rows,
+  };
 };
 
-const runGuardedMove = async (run: () => Promise<unknown>): GuardResult => {
-  try {
-    await run();
-    return okResult(undefined);
-  } catch (error) {
-    const label = requireValue(String(error).split(":")[0], "Error label");
-    return errorResult(label);
-  }
-};
-
-const runEditA1: EditRunner = async (fixture, overrides) => {
+const liveA1Snapshot = async (fixture: GuardFixture) => {
   const rows = await liveBookingRows(fixture.a1.attendeeId);
-  const live = requireValue(rows[0], "Missing A1 booking row");
+  return {
+    live: requireValue(rows[0], "Missing A1 booking row"),
+    rows,
+  };
+};
+
+const editLiveA1 = async (
+  fixture: GuardFixture,
+  desiredFor: (live: LiveBookingRow) => DesiredListingLine[],
+): GuardResult => {
+  const { live } = await liveA1Snapshot(fixture);
   const res = await applyAttendeeAtomicEdit(
     fixture.a1.attendeeId,
     a1Pii,
-    [desiredFromRow(live, overrides)],
+    desiredFor(live),
     { allowOverbook: true },
   );
   return res.success ? okResult(res) : errorResult(res.reason);
 };
+
+const replacementLine = (
+  fixture: GuardFixture,
+  row: ListingAttendeeRow,
+): DesiredListingLine => ({
+  date: FRI,
+  durationDays: rowDays(row),
+  exists: false,
+  key: "",
+  listingId: fixture.listingId,
+  packageGroupId: 0,
+  parentListingId: 0,
+  quantity: row.quantity,
+});
+
+const runGuardedMove = async (
+  run: () => Promise<unknown>,
+  fixedError?: string,
+): GuardResult => {
+  try {
+    await run();
+    return okResult(undefined);
+  } catch (error) {
+    return errorResult(
+      fixedError ?? requireValue(String(error).split(":")[0], "Error label"),
+    );
+  }
+};
+
+const runStaleBatch = (
+  fixture: GuardFixture,
+  desiredFor: (staleRow: ListingAttendeeRow) => DesiredListingLine[],
+): GuardResult => {
+  const { row, rows } = staleSnapshotOf(fixture);
+  const stmts = buildAttendeeEditBatch(
+    fixture.a1.attendeeId,
+    desiredFor(row),
+    rows,
+    { allowOverbook: true, removedLineAnswers: "refuse" },
+  );
+  return runGuardedMove(
+    () => withTransaction((tx) => tx.batch(stmts)),
+    "stale",
+  );
+};
+
+const runStaleEdit: EditRunner = (fixture, overrides) =>
+  runStaleBatch(fixture, (staleRow) => [desiredFromRow(staleRow, overrides)]);
+
+const runEditA1: EditRunner = (fixture, overrides) =>
+  editLiveA1(fixture, (live) => [desiredFromRow(live, overrides)]);
+
+const reviewedCommandFor = (
+  fixture: GuardFixture,
+  row: LiveBookingRow,
+  key: string,
+): ReviewedAssignCommand => ({
+  attendeeId: fixture.a1.attendeeId,
+  expectedDates: windowFromRow(row),
+  expectedOrderQuantity: row.quantity,
+  idempotencyKey: key,
+  includeKit: false,
+  kind: "assign",
+  listingAttendeeId: row.id,
+  quantity: 1,
+  status: "reserved",
+  stockItemId: fixture.unitId,
+});
 
 const runMergeA1IntoA2 = async (fixture: GuardFixture): GuardResult => {
   const [sourceBookings, targetBookings] = await Promise.all([
@@ -324,16 +421,22 @@ const runMergeA1IntoA2 = async (fixture: GuardFixture): GuardResult => {
 const GUARD_HANDLERS: Readonly<
   Record<
     GuardAction,
-    (fixture: GuardFixture, revision: RevisionLookup) => GuardResult
+    (
+      fixture: GuardFixture,
+      revision: RevisionLookup,
+      seq: number,
+    ) => GuardResult
   >
 > = {
   cancelA2: (fixture, revision) =>
     transitionOne(fixture.a2AllocId, "cancel", revision),
   captureStaleA1: async (fixture) => {
-    const rows = await liveBookingRows(fixture.a1.attendeeId);
-    fixture.setStaleRows(
-      new Map(rows.map((row) => [lineKeyFromBooking(row), row])),
-    );
+    const { live, rows } = await liveA1Snapshot(fixture);
+    fixture.setStale({
+      days: rowDays(live),
+      qty: live.quantity,
+      rows: new Map(rows.map((row) => [lineKeyFromBooking(row), row])),
+    });
     return okResult(undefined);
   },
   checkoutA1: a1Transition("check_out"),
@@ -351,28 +454,45 @@ const GUARD_HANDLERS: Readonly<
       : errorResult("refused");
   },
   mergeA1IntoA2: runMergeA1IntoA2,
-  reserveA1: async (fixture) => {
-    const res = requireSuccess(
-      await allocateStockToBooking({
-        listingAttendeeId: fixture.a1.bookingId,
-        quantity: 1,
-        status: "reserved",
-        stockItemId: fixture.unitId,
-      }),
-    );
+  replaceA1Line: (fixture) =>
+    editLiveA1(fixture, (live) => [replacementLine(fixture, live)]),
+  retryReviewedAssign: async (fixture) =>
+    keyedWriteOutcome(
+      await commitReviewedStockAssignment(
+        requireValue(fixture.getLastAssign(), "No prior assign"),
+      ),
+    ),
+  returnA1: a1Transition("return"),
+  reviewedAssign: async (fixture, _revision, seq) => {
+    const { live } = await liveA1Snapshot(fixture);
+    const cmd = reviewedCommandFor(fixture, live, `guard-assign-${seq}`);
+    fixture.setLastAssign(cmd);
+    const res = requireSuccess(await commitReviewedStockAssignment(cmd));
     fixture.setA1AllocId(res.allocation.id);
     return okResult(res);
   },
-  returnA1: a1Transition("return"),
   staleDateEdit: (fixture) => runStaleEdit(fixture, { date: SUN }),
-  staleQtyEdit: (fixture) => runStaleEdit(fixture, { quantity: 1 }),
+  staleQtyEdit: (fixture) =>
+    runStaleBatch(fixture, (staleRow) => [
+      desiredFromRow(staleRow, { quantity: staleRow.quantity === 1 ? 2 : 1 }),
+    ]),
+  staleRemoveLine: (fixture) =>
+    runStaleBatch(fixture, (staleRow) => [replacementLine(fixture, staleRow)]),
+  staleReviewedAssign: async (fixture, _revision, seq) => {
+    const { row } = staleSnapshotOf(fixture);
+    return keyedWriteOutcome(
+      await commitReviewedStockAssignment(
+        reviewedCommandFor(fixture, row, `guard-stale-assign-${seq}`),
+      ),
+    );
+  },
 };
 
 const send = (
   fixture: GuardFixture,
-  [action]: GuardCommand,
+  [action, seq]: GuardCommand,
   { revision }: { readonly revision: RevisionLookup },
-): GuardResult => GUARD_HANDLERS[action](fixture, revision);
+): GuardResult => GUARD_HANDLERS[action](fixture, revision, seq);
 
 export const observeBookingGuards = observeLinkTrail({
   fieldsOf: ([action]: GuardCommand) => ({ action }),

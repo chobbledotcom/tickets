@@ -13,7 +13,7 @@ import { tables } from "#db/select/tables.ts";
 import { attachStockItemAccessory } from "#db/stock/accessories.ts";
 import {
   allocateStockToBooking,
-  transferManualHoldToBooking,
+  commitReviewedStockAssignment,
 } from "#db/stock/allocations.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
 import {
@@ -21,7 +21,10 @@ import {
   seedDailyStockRoom,
   transitionOneAllocation,
 } from "#scripts/verify-models/stock-booking-setup.ts";
-import { addItem } from "#scripts/verify-models/stock-fixtures.ts";
+import {
+  addItem,
+  keyedWriteOutcome,
+} from "#scripts/verify-models/stock-fixtures.ts";
 import {
   findLinkPair,
   observeLinkTrail,
@@ -229,15 +232,6 @@ const ITEM_EVENTS: Readonly<Partial<Record<AllocCommand[0], StockItemEvent>>> =
 const itemIdFor = (fixture: Fixture, item: AllocItemId): number =>
   item === 1 ? fixture.unitId : fixture.bulkId;
 
-const keyedWriteOutcome = (
-  res: Result<{ readonly replayed: boolean }, { readonly code: string }>,
-): Result<unknown, string> =>
-  !res.ok
-    ? errorResult(res.error.code)
-    : res.value.replayed
-      ? errorResult("replayed")
-      : okResult(res.value);
-
 const sendKeyedAlloc = async (
   itemId: number,
   listingAttendeeId: number,
@@ -261,12 +255,13 @@ const sendTransfer = async (
   options: { readonly idempotencyKey: string; readonly includeKit: boolean },
 ): Promise<Result<unknown, string>> =>
   keyedWriteOutcome(
-    await transferManualHoldToBooking({
+    await commitReviewedStockAssignment({
       attendeeId: fixture.attendees[slot],
       expectedDates: slotExpectedDates(slot),
       expectedOrderQuantity: 1,
       idempotencyKey: options.idempotencyKey,
       includeKit: options.includeKit,
+      kind: "transfer_hold",
       listingAttendeeId: fixture.slots[slot],
       quantity: 1,
       revision,

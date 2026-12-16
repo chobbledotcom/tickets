@@ -3,7 +3,10 @@ import {
   type AllocCommand,
   observeAllocations,
 } from "#scripts/verify-models/stock-allocations-observed.ts";
-import { patchedTrailModel } from "#scripts/verify-models/stock-link-model.ts";
+import {
+  patchedTrailModel,
+  writtenPatch,
+} from "#scripts/verify-models/stock-link-model.ts";
 
 /* jscpd:ignore-start -- static model data declaration */
 const fields = {
@@ -108,6 +111,25 @@ const trail: readonly AllocCommand[] = [
   ["manualReserve", 2, 0],
   ["cancelAlloc", 2, 3],
 ];
+const patches = {
+  bulkMaintBypass: writtenPatch(bulkMaintReserveCommand, {
+    afterB1: "reserved",
+  }),
+  doubleCheckout: writtenPatch(doubleCheckoutCommand, {
+    afterU3: "checked_out",
+  }),
+  earlyCheckoutAllowed: writtenPatch(earlyCheckoutCommand, {
+    afterU3: "checked_out",
+    afterUnitStatus: "checked_out",
+  }),
+  lostNoDecrement: [bulkLostCommand, { afterBulkQty: 2 }] as const,
+  overlapAllowed: writtenPatch(overlapCommand, { afterU2: "reserved" }),
+  releaseBeforeFailedTransfer: [
+    failedKitTransferCommand,
+    { afterUnitStatus: "available" },
+  ] as const,
+  replayStatusSpoof: [replaySpoofCommand, { outcome: "replayed" }] as const,
+};
 /* jscpd:ignore-end */
 
 export const stockAllocationsModel = patchedTrailModel(
@@ -117,34 +139,7 @@ export const stockAllocationsModel = patchedTrailModel(
     fields,
     initialFault: { beforeBulkQty: 3 },
     observe: observeAllocations,
-    patches: {
-      bulkMaintBypass: [
-        bulkMaintReserveCommand,
-        { afterB1: "reserved", outcome: "written" },
-      ],
-      doubleCheckout: [
-        doubleCheckoutCommand,
-        { afterU3: "checked_out", outcome: "written" },
-      ],
-      earlyCheckoutAllowed: [
-        earlyCheckoutCommand,
-        {
-          afterU3: "checked_out",
-          afterUnitStatus: "checked_out",
-          outcome: "written",
-        },
-      ],
-      lostNoDecrement: [bulkLostCommand, { afterBulkQty: 2 }],
-      overlapAllowed: [
-        overlapCommand,
-        { afterU2: "reserved", outcome: "written" },
-      ],
-      releaseBeforeFailedTransfer: [
-        failedKitTransferCommand,
-        { afterUnitStatus: "available" },
-      ],
-      replayStatusSpoof: [replaySpoofCommand, { outcome: "replayed" }],
-    },
+    patches,
     trail,
   },
 );

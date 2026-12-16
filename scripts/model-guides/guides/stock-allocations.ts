@@ -86,7 +86,7 @@ export const stockAllocations: ModelGuide = {
     {
       code: [
         { path: allocationsDb, symbol: "allocateStockToBooking" },
-        { path: allocationsDb, symbol: "transferManualHoldToBooking" },
+        { path: allocationsDb, symbol: "commitReviewedStockAssignment" },
         {
           path: "src/shared/stock/allocation-checks.ts",
           symbol: "checkNewAllocationForItem",

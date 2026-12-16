@@ -1,10 +1,9 @@
 /** Stock checks for edits to items, bookings and listings. */
 
 import { pick } from "@std/collections/pick";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
+  type BookingTest,
   bookingRowDelete,
-  inBookingSlot,
   repointMergedBookingRows,
 } from "#db/attendees/booking-rows.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
@@ -233,13 +232,12 @@ const clearTerminalAllocations = (
   ]);
 };
 
-/** Clear terminal allocations on one booking slot, then delete the slot row. */
+/** Clear terminal allocations on one matched booking row, then delete the row. */
 export const deleteBookingRowWithTerminalAllocations = (
-  attendeeId: number,
-  booking: ListingAttendeeRow,
+  where: BookingTest,
 ): readonly SqlStatement[] => [
-  clearTerminalAllocations(inBookingSlot(attendeeId, booking)),
-  bookingRowDelete(attendeeId, booking),
+  clearTerminalAllocations(where),
+  bookingRowDelete(where),
 ];
 
 export const deleteAllocationsForListingStatement = (

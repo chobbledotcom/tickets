@@ -78,6 +78,7 @@ const updateFromParsed = async (
     contact: parsed.contact,
     desired: parsed.desired,
     existingByKey: new Map(existing.map((line) => [line.key, line.booking])),
+    existingLines: existing,
     extraWork: insertIfNewStatements(receipts.value, nowIso()),
     removedLineAnswers: parsed.removedLineAnswers,
     statusId: parsed.statusId,

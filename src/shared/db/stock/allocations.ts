@@ -37,7 +37,11 @@ import {
   type PlannedAllocationItem,
   planAllocationItems,
 } from "#shared/stock/allocation-checks.ts";
-import type { TransferHoldCommand } from "#shared/stock/allocation-wire.ts";
+import type {
+  ReviewedAssignCommand,
+  ReviewedBookingFacts,
+  TransferHoldCommand,
+} from "#shared/stock/allocation-wire.ts";
 import {
   type AllocateStockError,
   type AllocationCoreFields,
@@ -64,25 +68,15 @@ export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
 type AllocateStockInput = AllocationCoreFields<AllocationCreateStatus> & {
   readonly includeKit?: boolean | undefined;
-} & (
-    | { readonly attendeeId: number; readonly idempotencyKey?: undefined }
-    | {
-        readonly attendeeId?: undefined;
-        readonly idempotencyKey?: string | undefined;
-      }
-  );
-
-type TransferReview = {
-  readonly expectedDates: BookingWindow;
-  readonly expectedOrderQuantity: number;
-  readonly revision: number;
+  readonly idempotencyKey?: string | undefined;
 };
 
 type CommitAllocationInput = AllocationCoreFields<AllocationCreateStatus> & {
   readonly attendeeId?: number | undefined;
   readonly idempotencyKey?: string | undefined;
   readonly includeKit?: boolean | undefined;
-  readonly transfer?: TransferReview | undefined;
+  readonly review?: ReviewedBookingFacts | undefined;
+  readonly transferRevision?: number | undefined;
 };
 
 type AllocateStockSuccess = {
@@ -96,7 +90,7 @@ type AllocateStockSuccess = {
 const allocationKeys = ({
   idempotencyKey: key,
   includeKit,
-  transfer,
+  transferRevision,
 }: CommitAllocationInput) => {
   if (key === undefined) return null;
   const plain = key;
@@ -104,7 +98,7 @@ const allocationKeys = ({
   const transferPlain = `transfer:${key}`;
   const transferKit = `transfer:kit:${key}`;
   const root =
-    transfer !== undefined
+    transferRevision !== undefined
       ? includeKit
         ? transferKit
         : transferPlain
@@ -222,9 +216,9 @@ const validatePlannedAllocationsOn = async (
       today,
     });
   const rootCheck =
-    input.transfer !== undefined
+    input.transferRevision !== undefined
       ? checkTransferHoldForItem({
-          expectedRevision: input.transfer.revision,
+          expectedRevision: input.transferRevision,
           item: rootItem,
           manualHold: hasManualHold(rootItem, activeItemIds.has(rootItem.id)),
           requestedQuantity: input.quantity,
@@ -345,7 +339,7 @@ const itemWritesForCommit = (
   mapNotNullish(
     (entry: PlannedAllocationItem): PlaintextStockItemWrite | null => {
       const item = requiredMapValue(itemsById, entry.itemId);
-      if (!entry.isAccessory && input.transfer !== undefined) {
+      if (!entry.isAccessory && input.transferRevision !== undefined) {
         return transferRootWrite(item);
       }
       const nextStatus = nextStatusAfterCreate(item, input.status);
@@ -358,30 +352,27 @@ const commitActivityMessage = (
   sku: string,
   listingName: string,
 ): string =>
-  input.transfer !== undefined
+  input.transferRevision !== undefined
     ? `Transferred manual hold on '${sku}' (qty ${input.quantity}) to '${listingName}'`
     : `${STOCK_ALLOCATION_ACTIVITY_NAME} '${sku}' (${input.status}, qty ${input.quantity}) on '${listingName}'`;
 
 const validateBookingTarget = (
-  booking:
-    | {
-        readonly endAt: string | null;
-        readonly listingDate: string | null;
-        readonly quantity: number;
-        readonly startAt: string | null;
-      }
-    | undefined,
-  transfer: TransferReview | undefined,
+  booking: {
+    readonly endAt: string | null;
+    readonly listingDate: string | null;
+    readonly quantity: number;
+    readonly startAt: string | null;
+  },
+  review: ReviewedBookingFacts | undefined,
   timezone: string,
 ): Result<BookingWindow, AllocateStockError> => {
-  if (booking === undefined) return errorResult({ code: "booking_missing" });
   if (booking.quantity <= 0) {
     return errorResult({ code: "booking_no_quantity" });
   }
   const targetWindow = bookingWindowOf(booking, timezone);
   const drift =
-    transfer !== undefined
-      ? orderChangeConflictOrNull(transfer, targetWindow, booking.quantity)
+    review !== undefined
+      ? orderChangeConflictOrNull(review, targetWindow, booking.quantity)
       : null;
   return drift !== null ? errorResult(drift) : okResult(targetWindow);
 };
@@ -396,17 +387,14 @@ const commitStockAllocation = (
       input,
       keys,
     );
+    const [booking] = bookings;
+    if (booking === undefined) return errorResult({ code: "booking_missing" });
     if (keys !== null && priors[0] !== undefined) {
       return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
     }
     const timezone = settingsRead.timezone;
-    const bookingCheck = validateBookingTarget(
-      bookings[0],
-      input.transfer,
-      timezone,
-    );
+    const bookingCheck = validateBookingTarget(booking, input.review, timezone);
     if (!bookingCheck.ok) return bookingCheck;
-    const [booking] = firstOf(bookings, "Validated booking missing");
     const targetWindow = bookingCheck.value;
     const planned = readKitQuantity(() =>
       planAllocationItems({
@@ -454,26 +442,33 @@ const commitStockAllocation = (
     });
   });
 
+const reviewedCommitBase = (
+  input: ReviewedAssignCommand | TransferHoldCommand,
+) => ({
+  attendeeId: input.attendeeId,
+  idempotencyKey: input.idempotencyKey,
+  includeKit: input.includeKit,
+  listingAttendeeId: input.listingAttendeeId,
+  quantity: input.quantity,
+  review: {
+    expectedDates: input.expectedDates,
+    expectedOrderQuantity: input.expectedOrderQuantity,
+  },
+  stockItemId: input.stockItemId,
+});
+
 export const allocateStockToBooking = (
   input: AllocateStockInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
   commitStockAllocation(input);
 
-/** Atomically replace a stock item's manual hold with a named order reservation. */
-export const transferManualHoldToBooking = (
-  input: TransferHoldCommand,
+/** Reserve, check out, or transfer a manual hold after verifying reviewed order facts. */
+export const commitReviewedStockAssignment = (
+  input: ReviewedAssignCommand | TransferHoldCommand,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
   commitStockAllocation({
-    attendeeId: input.attendeeId,
-    idempotencyKey: input.idempotencyKey,
-    includeKit: input.includeKit,
-    listingAttendeeId: input.listingAttendeeId,
-    quantity: input.quantity,
-    status: "reserved",
-    stockItemId: input.stockItemId,
-    transfer: {
-      expectedDates: input.expectedDates,
-      expectedOrderQuantity: input.expectedOrderQuantity,
-      revision: input.revision,
-    },
+    ...reviewedCommitBase(input),
+    ...(input.kind === "transfer_hold"
+      ? { status: "reserved" as const, transferRevision: input.revision }
+      : { status: input.status }),
   });

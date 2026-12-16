@@ -8,13 +8,15 @@ import type {
 } from "#db/stock/transfer-hold-reads.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { TableOrEmpty } from "#templates/admin/stock/link-section.tsx";
-import { allocationDateText } from "#templates/admin/stock/shared.tsx";
+import {
+  allocationDateText,
+  reviewedOrderHiddenInputs,
+} from "#templates/admin/stock/shared.tsx";
 import { ParagraphLink } from "#templates/admin/writable-only.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -55,20 +57,8 @@ const TransferConfirmPanel = ({
   readonly returnTo: string;
 }) => {
   const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
-  const hidden: readonly (readonly [string, string])[] = [
-    ["kind", "transfer_hold"],
+  const extraHidden: readonly (readonly [string, string])[] = [
     [REVISION_FIELD, String(item.revision)],
-    ["attendeeId", String(booking.attendeeId)],
-    ["listingAttendeeId", String(booking.listingAttendeeId)],
-    ["expectedOrderQuantity", String(booking.orderQuantity)],
-    ["expectedDated", booking.window === null ? "0" : "1"],
-    ...(booking.window === null
-      ? []
-      : ([
-          ["expectedStartDay", booking.window.startDay],
-          ["expectedEndDay", booking.window.endDay],
-        ] as const)),
-    ["idempotencyKey", idempotencyKey],
     ["returnUrl", returnTo],
     ...(isUnit ? ([["quantity", "1"]] as const) : []),
   ];
@@ -90,7 +80,12 @@ const TransferConfirmPanel = ({
         action={adminPath("stockItemTransferHold", { id: item.id })}
         layout="sections"
       >
-        {hiddenInputs(hidden)}
+        {reviewedOrderHiddenInputs(
+          "transfer_hold",
+          idempotencyKey,
+          booking,
+          extraHidden,
+        )}
         {isUnit ? (
           <p>
             <strong>{t("stock.item.quantity")}:</strong> 1

@@ -5,24 +5,24 @@
 import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
 import type {
   AttendeeStockLineView,
-  BookingPickerCandidate,
   ManualHoldCandidate,
 } from "#db/stock/attendee-stock-reads.ts";
 import type { StockPicker } from "#db/stock/picker.ts";
-import { compact, partition } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
-import { stockItemLabel } from "#shared/stock/format.ts";
 import {
-  ALLOCATION_CREATE_STATUSES,
   isAllocationActive,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
+import {
+  AllocateForm,
+  type AllocateFormRetry,
+} from "#templates/admin/stock/allocate-form.tsx";
 import {
   allocationActions,
   allocationActionsColumn,
@@ -44,6 +44,7 @@ import {
   AdminPostForm,
 } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
+import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
@@ -103,23 +104,6 @@ export const AttendeeStockSummaryPanel = ({
   );
 };
 
-const formatCandidateLabel = (
-  item: BookingPickerCandidate,
-  hasKitLabel: string,
-): string => {
-  const details = compact([
-    item.locationPath,
-    item.trackingMode === UNIT_TRACKING_MODE
-      ? null
-      : t("stock.allocation.free_qty", { count: item.freeQuantity }),
-    item.hasRequiredKit ? hasKitLabel : null,
-    item.onHand >= item.freeQuantity
-      ? null
-      : t("stock.allocation.on_hand_now", { count: item.onHand }),
-  ]).join(" · ");
-  return `${stockItemLabel(item)} (${details})`;
-};
-
 const LogisticsStrip = ({
   line,
   logisticsHref,
@@ -155,100 +139,6 @@ const LogisticsStrip = ({
       })}{" "}
       · <a href={logisticsHref}>{t("entity.tab.logistics")}</a>
     </p>
-  );
-};
-
-const candidateOptGroups = (
-  groups: readonly (readonly [string, readonly BookingPickerCandidate[]])[],
-): JSX.Element[] => {
-  const hasKitLabel = t("stock.allocation.has_kit");
-  return groups
-    .filter(([, items]) => items.length > 0)
-    .map(([labelKey, items]) => (
-      <optgroup label={t(labelKey)}>
-        {items.map((item) => (
-          <option value={String(item.id)}>
-            {formatCandidateLabel(item, hasKitLabel)}
-          </option>
-        ))}
-      </optgroup>
-    ));
-};
-
-const assignmentActions = {
-  checked_out: {
-    icon: "arrow-right",
-    label: "stock.allocation.checkout_now_action",
-  },
-  reserved: { icon: "check", label: "stock.allocation.reserve_action" },
-} as const;
-
-const AllocateForm = ({
-  action,
-  line,
-}: {
-  action: string;
-  line: AttendeeStockLineView;
-}): JSX.Element | null => {
-  if (line.candidates.length === 0) {
-    return <p class="small">{t("stock.allocation.no_candidates")}</p>;
-  }
-  const [recommended, others] = partition(
-    (item: BookingPickerCandidate) => item.recommended,
-  )(line.candidates);
-  const selectId = `alloc-item-${line.listingAttendeeId}`;
-  const qtyId = `alloc-qty-${line.listingAttendeeId}`;
-  const kitId = `alloc-kit-${line.listingAttendeeId}`;
-  return (
-    <AdminPostForm action={action} layout="inline">
-      <input
-        name="listingAttendeeId"
-        type="hidden"
-        value={String(line.listingAttendeeId)}
-      />
-      <label for={selectId}>
-        {t("stock.listing_stock.item")}
-        <select id={selectId} name="stockItemId" required>
-          <option value="">{t("stock.listing_stock.choose_item")}</option>
-          {candidateOptGroups([
-            ["stock.allocation.recommended_group", recommended],
-            ["stock.allocation.other_group", others],
-          ])}
-        </select>
-      </label>
-      <label for={qtyId}>
-        {t("stock.item.quantity")}
-        <input
-          id={qtyId}
-          min="1"
-          name="quantity"
-          required
-          type="number"
-          value="1"
-        />
-      </label>
-      <label for={kitId}>
-        <input
-          checked={line.candidates.some((item) => item.hasRequiredKit)}
-          id={kitId}
-          name="includeKit"
-          type="checkbox"
-          value="1"
-        />
-        {t("stock.allocation.include_kit")}
-      </label>
-      <div class="actions">
-        {ALLOCATION_CREATE_STATUSES.map((status) => (
-          <SubmitButton
-            icon={assignmentActions[status].icon}
-            name="status"
-            value={status}
-          >
-            {t(assignmentActions[status].label)}
-          </SubmitButton>
-        ))}
-      </div>
-    </AdminPostForm>
   );
 };
 
@@ -320,10 +210,13 @@ const ManualHoldsSection = ({
 type BookingLinePanelContext = {
   readonly allocateAction: string;
   readonly attendeeId: number;
+  readonly filter: StockPicker;
+  readonly idempotencyKeys: ReadonlyMap<number, string>;
   readonly lineAllocationsTable: ReturnType<
     typeof defineWritableActionTable<ActiveBookingAllocation>
   >;
   readonly logisticsHref: string | null;
+  readonly retry?: AllocateFormRetry | undefined;
   readonly returnTo: string;
 };
 
@@ -331,8 +224,11 @@ const BookingStockLinePanel = ({
   context: {
     allocateAction,
     attendeeId,
+    filter,
+    idempotencyKeys,
     lineAllocationsTable,
     logisticsHref,
+    retry,
     returnTo,
   },
   line,
@@ -341,6 +237,10 @@ const BookingStockLinePanel = ({
   line: AttendeeStockLineView;
 }): JSX.Element => {
   const dateText = allocationDateText(line) || t("stock.allocation.undated");
+  const lineRetry =
+    retry !== undefined && retry.listingAttendeeId === line.listingAttendeeId
+      ? retry
+      : null;
   return (
     <Panel title={`${line.listingName} ×${line.quantity} — ${dateText}`}>
       {logisticsHref !== null ? (
@@ -379,7 +279,18 @@ const BookingStockLinePanel = ({
         rows={line.allocations}
         table={lineAllocationsTable}
       />
-      <AllocateForm action={allocateAction} line={line} />
+      {lineRetry !== null ? <ErrorAlert>{lineRetry.error}</ErrorAlert> : null}
+      <AllocateForm
+        action={allocateAction}
+        attendeeId={attendeeId}
+        filter={filter}
+        idempotencyKey={requiredMapValue(
+          idempotencyKeys,
+          line.listingAttendeeId,
+        )}
+        line={line}
+        retry={lineRetry}
+      />
       <ManualHoldsSection
         attendeeId={attendeeId}
         line={line}
@@ -394,20 +305,34 @@ export const AttendeeStockPanel = ({
   attendeeId,
   filter,
   found,
+  idempotencyKeys,
   next,
   lines,
   logisticsEnabled,
+  retry,
 }: {
   attendeeId: number;
   filter: StockPicker;
   found: boolean;
+  idempotencyKeys: ReadonlyMap<number, string>;
   next: number | undefined;
   lines: readonly AttendeeStockLineView[];
   logisticsEnabled: boolean;
+  retry?: AllocateFormRetry | undefined;
 }): JSX.Element => {
   const returnTo = adminPath("attendeeStock", { attendeeId });
+  const topError =
+    retry !== undefined &&
+    !lines.some((line) => line.listingAttendeeId === retry.listingAttendeeId)
+      ? retry.error
+      : null;
   if (lines.length === 0) {
-    return <p>{t("stock.allocation.no_bookings")}</p>;
+    return (
+      <>
+        {topError !== null ? <ErrorAlert>{topError}</ErrorAlert> : null}
+        <p>{t("stock.allocation.no_bookings")}</p>
+      </>
+    );
   }
   const allocateAction = adminPath("attendeeStockAllocate", { attendeeId });
   const logisticsHref = logisticsEnabled
@@ -419,6 +344,7 @@ export const AttendeeStockPanel = ({
   );
   return (
     <>
+      {topError !== null ? <ErrorAlert>{topError}</ErrorAlert> : null}
       <Panel title={t("stock.allocation.find_heading")}>
         <AdminGetForm action={returnTo} layout="inline">
           <label for="stock-sku">{t("stock.allocation.exact_sku")}</label>
@@ -443,8 +369,11 @@ export const AttendeeStockPanel = ({
           context={{
             allocateAction,
             attendeeId,
+            filter,
+            idempotencyKeys,
             lineAllocationsTable,
             logisticsHref,
+            retry,
             returnTo,
           }}
           line={line}

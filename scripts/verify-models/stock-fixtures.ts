@@ -17,7 +17,12 @@ import {
   installModelOwnerKey,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import { type Result, requireSuccess } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  requireSuccess,
+} from "#shared/result.ts";
 import type { CatalogImpactRefusal } from "#shared/stock/catalog-impact.ts";
 import { STOCK_ITEM_DEFAULTS } from "#shared/stock/primitives.ts";
 
@@ -108,6 +113,16 @@ export const sendInOrder = <Event extends string>(
       `The model cannot send ${event} to ${name}`,
     ),
   )(events);
+
+/** Project a keyed stock allocation result into a model verdict. */
+export const keyedWriteOutcome = (
+  res: Result<{ readonly replayed: boolean }, { readonly code: string }>,
+): Result<unknown, string> =>
+  !res.ok
+    ? errorResult(res.error.code)
+    : res.value.replayed
+      ? errorResult("replayed")
+      : okResult(res.value);
 
 /** The stored values of one row on each side of a command, as flat fields:
  *  `status` gives `beforeStatus` and `afterStatus`. */

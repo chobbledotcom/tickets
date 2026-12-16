@@ -1,6 +1,8 @@
 import { compact } from "#fp";
 import { t } from "#i18n";
 import {
+  LINE_EXPECTED_END_PREFIX,
+  LINE_EXPECTED_QTY_PREFIX,
   LINE_KEY_PREFIX,
   LINE_LISTING_PREFIX,
   LINE_PACKAGE_PREFIX,
@@ -149,6 +151,20 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
         type="hidden"
         value={line.key}
       />
+      {line.existingBooking !== null ? (
+        <>
+          <input
+            name={`${LINE_EXPECTED_QTY_PREFIX}${index}`}
+            type="hidden"
+            value={String(line.existingBooking.quantity)}
+          />
+          <input
+            name={`${LINE_EXPECTED_END_PREFIX}${index}`}
+            type="hidden"
+            value={line.existingBooking.end_at ?? ""}
+          />
+        </>
+      ) : null}
       {line.packageGroupId > 0 ? (
         <input
           name={`${LINE_PACKAGE_PREFIX}${index}`}

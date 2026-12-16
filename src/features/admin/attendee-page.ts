@@ -64,7 +64,7 @@ import {
   invoiceCreatePath,
 } from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
-import { loadAttendeeStockPanel } from "./attendee-stock.ts";
+import { loadAttendeeStockPanel } from "./attendee-stock-panel.ts";
 import { loadAttendeePageWarnings } from "./attendee-warnings.ts";
 
 type AttendeePageEntity = LoadedAttendee & {

@@ -208,4 +208,84 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
       );
     });
   }
+
+  it("pins quantity and end_at even when allowOverbook is true", async () => {
+    const listing = await createDailyTestListing({ maxAttendees: 10 });
+    const { attendee, blob, existing } = await bookForEdit(listing, {
+      date: "2026-06-01",
+      durationDays: 1,
+      name: "Overbook Stale",
+      quantity: 1,
+    });
+    const [line] = existing;
+    if (!line) throw new Error("Expected one booking");
+
+    const expectStaleOverbook = async (
+      triggerName: string,
+      triggerSql: ReturnType<typeof sql>,
+    ) => {
+      const outcome = await withDatabaseTrigger(triggerName, triggerSql, () =>
+        applyAttendeeAtomicEdit(
+          attendee.id,
+          blob,
+          [
+            keepLine(listing.id, line.key, {
+              date: "2026-06-01",
+              durationDays: 1,
+              quantity: 3,
+            }),
+          ],
+          { allowOverbook: true, existingLines: existing },
+        ),
+      );
+      expectRejected(outcome, "booking_changed");
+    };
+
+    // Another actor changed quantity from 1 -> 2 before this overbooking edit lands.
+    await expectStaleOverbook(
+      "bump_qty_overbook",
+      sql`CREATE TRIGGER bump_qty_overbook AFTER UPDATE ON attendees
+          BEGIN
+            UPDATE listing_attendees SET quantity = 2 WHERE attendee_id = NEW.id;
+          END`,
+    );
+
+    // Another actor extended end_at before a quantity-only overbooking edit lands.
+    await expectStaleOverbook(
+      "bump_end_overbook",
+      sql`CREATE TRIGGER bump_end_overbook AFTER UPDATE ON attendees
+          BEGIN
+            UPDATE listing_attendees SET end_at = '2026-06-03T00:00:00.000Z'
+            WHERE attendee_id = NEW.id;
+          END`,
+    );
+  });
+
+  it("refuses removing a line whose quantity or end_at changed concurrently", async () => {
+    const { listing1, listing2 } = await twoListings();
+    const { attendee, blob, existing } = await bookForEdit(listing1, {
+      name: "Stale Remove",
+      quantity: 1,
+    });
+    const [line] = existing;
+    if (!line) throw new Error("Expected one booking");
+    const staleRemove = await withDatabaseTrigger(
+      "bump_qty_before_delete",
+      sql`CREATE TRIGGER bump_qty_before_delete AFTER UPDATE ON attendees
+          BEGIN
+            UPDATE listing_attendees SET quantity = 4 WHERE attendee_id = NEW.id;
+          END`,
+      () =>
+        applyAttendeeAtomicEdit(attendee.id, blob, [addLine(listing2.id)], {
+          allowOverbook: true,
+          existingLines: existing,
+        }),
+    );
+    expectRejected(staleRemove, "booking_changed");
+    expect(
+      await queryOne(
+        sql`SELECT listing_id, quantity FROM listing_attendees WHERE attendee_id = ${attendee.id}`,
+      ),
+    ).toEqual({ listing_id: listing1.id, quantity: 1 });
+  });
 });

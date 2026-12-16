@@ -8,7 +8,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   ALLOCATION_BLOCKER_REASONS,
-  type AllocationCoreFields,
   type BookingWindow,
   SIMPLE_ALLOCATION_CHECK_CODES,
   SIMPLE_ALLOCATION_CREATE_CODES,
@@ -25,8 +24,6 @@ import {
   IdempotencyKeySchema,
   NonNegativeWholeNumber,
   PositiveWholeNumber,
-  parseFormWithSchema,
-  readOptionalQuantityField,
   StockQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
@@ -91,12 +88,26 @@ const REVIEWED_ASSIGNMENT_FIELDS = {
   quantity: StockQuantitySchema,
 } as const;
 
+/** Request body for assigning stock from a reviewed booking form. */
+export const ReviewedAssignBodySchema = v.strictObject({
+  ...REVIEWED_ASSIGNMENT_FIELDS,
+  kind: v.literal("assign"),
+  status: AllocationCreateStatusSchema,
+});
+
 /** Request body for atomically transferring a manual hold to a named order. */
 export const TransferHoldBodySchema = v.strictObject({
   ...REVIEWED_ASSIGNMENT_FIELDS,
   kind: v.literal("transfer_hold"),
   revision: RevisionSchema,
 });
+
+/** Reviewed stock assignment command: order assignment or manual-hold transfer. */
+export const ReviewedAssignmentSchema = v.variant("kind", [
+  ReviewedAssignBodySchema,
+  TransferHoldBodySchema,
+]);
+export type ReviewedAssignment = v.InferOutput<typeof ReviewedAssignmentSchema>;
 
 /** One required accessory that blocked a kit allocation. */
 const StockAllocationBlockerSchema = stockItemRefSchema({
@@ -172,45 +183,31 @@ export type AllocationTransitionTarget = {
 /** Cap bulk form transition batches to stay well inside edge request limits. */
 export const MAX_TRANSITION_TARGETS = 200;
 
-const ALLOCATE_FORM_ERRORS = {
-  listing_attendee_id: "booking_missing",
-  status: "status_invalid",
-  stock_item_id: "item_missing",
-} as const;
-
-/** A blank box uses the same default as an omitted JSON field. */
-export const readAllocateStockForm = (
-  form: FormParams,
-): Result<
-  AllocationCoreFields<AllocationCreateStatus> & {
-    readonly includeKit: boolean;
-  },
-  "booking_missing" | "item_missing" | "quantity_invalid" | "status_invalid"
-> =>
-  parseFormWithSchema(
-    CreateStockAllocationBodySchema,
-    {
-      include_kit: form.getString("includeKit") === "1" ? true : undefined,
-      listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
-      quantity: readOptionalQuantityField(form, "quantity"),
-      status: form.getString("status") || undefined,
-      stock_item_id: parseSignedInt(form.getString("stockItemId")),
-    },
-    ALLOCATE_FORM_ERRORS,
-    "quantity_invalid",
-  );
-
-/** Parsed command for transferring a manual hold to a reviewed order line. */
-export type TransferHoldCommand = {
-  readonly attendeeId: number;
+/** Reviewed booking dates and quantity compared inside the write transaction. */
+export type ReviewedBookingFacts = {
   readonly expectedDates: BookingWindow;
   readonly expectedOrderQuantity: number;
+};
+
+type ReviewedAssignmentBase = ReviewedBookingFacts & {
+  readonly attendeeId: number;
   readonly idempotencyKey: string;
   readonly includeKit: boolean;
   readonly listingAttendeeId: number;
   readonly quantity: number;
-  readonly revision: number;
   readonly stockItemId: number;
+};
+
+/** Parsed command for assigning stock from a reviewed attendee Stock tab form. */
+export type ReviewedAssignCommand = ReviewedAssignmentBase & {
+  readonly kind: "assign";
+  readonly status: AllocationCreateStatus;
+};
+
+/** Parsed command for transferring a manual hold to a reviewed order line. */
+export type TransferHoldCommand = ReviewedAssignmentBase & {
+  readonly kind: "transfer_hold";
+  readonly revision: number;
 };
 
 /** Project a `BookingWindow` to wire `{ start_day, end_day } | null`. */
@@ -221,10 +218,9 @@ export const wireBookingWindow = (
     ? null
     : { end_day: window.endDay, start_day: window.startDay };
 
-/** Convert a validated wire transfer command into domain `BookingWindow` types. */
-export const transferHoldCommandFromWire = (
-  body: v.InferOutput<typeof TransferHoldBodySchema>,
-): TransferHoldCommand => ({
+const reviewedBaseFromWire = (
+  body: v.InferOutput<typeof ReviewedAssignmentSchema>,
+): ReviewedAssignmentBase => ({
   attendeeId: body.attendee_id,
   expectedDates:
     body.expected_dates === null
@@ -244,16 +240,19 @@ export const transferHoldCommandFromWire = (
   includeKit: body.include_kit,
   listingAttendeeId: body.listing_attendee_id,
   quantity: body.quantity,
-  revision: body.revision,
   stockItemId: body.stock_item_id,
 });
 
-/** Read and validate a manual hold transfer form. Absent date flags are refused
- *  rather than treated as consent to an undated order. */
-export const readTransferHoldForm = (
-  form: FormParams,
-  stockItemId: number,
-): Result<TransferHoldCommand, "invalid_request" | "quantity_invalid"> => {
+/** Convert a validated wire transfer command into domain `BookingWindow` types. */
+export const transferHoldCommandFromWire = (
+  body: v.InferOutput<typeof TransferHoldBodySchema>,
+): TransferHoldCommand => ({
+  ...reviewedBaseFromWire(body),
+  kind: "transfer_hold",
+  revision: body.revision,
+});
+
+const readReviewedFormBase = (form: FormParams, stockItemId: number | null) => {
   const datedFlag = form.getString("expectedDated");
   const expectedDates =
     datedFlag === "0"
@@ -264,7 +263,7 @@ export const readTransferHoldForm = (
             start_day: form.getString("expectedStartDay"),
           }
         : undefined;
-  const parsed = v.safeParse(TransferHoldBodySchema, {
+  return {
     attendee_id: parseSignedInt(form.getString("attendeeId")),
     expected_dates: expectedDates,
     expected_order_quantity: parseSignedInt(
@@ -275,15 +274,67 @@ export const readTransferHoldForm = (
     kind: form.getString("kind"),
     listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
     quantity: parseSignedInt(form.getString("quantity")),
-    revision: parseSignedInt(form.getString(REVISION_FIELD)),
     stock_item_id: stockItemId,
+  };
+};
+
+const REVIEWED_ASSIGN_FIELD_ERRORS = {
+  attendee_id: "booking_missing",
+  listing_attendee_id: "booking_missing",
+  quantity: "quantity_invalid",
+  stock_item_id: "item_missing",
+} as const;
+
+type ReviewedAssignFormError =
+  | (typeof REVIEWED_ASSIGN_FIELD_ERRORS)[keyof typeof REVIEWED_ASSIGN_FIELD_ERRORS]
+  | "invalid_request";
+
+const reviewedFormFieldError = <ErrorCode extends string>(
+  issues: readonly [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]],
+  byField: Readonly<Record<string, ErrorCode>>,
+): Result<never, ErrorCode | "invalid_request"> =>
+  errorResult(byField[String(issues[0].path?.[0]?.key)] ?? "invalid_request");
+
+/** Read and validate a reviewed order-assignment form from the Stock tab.
+ *  Checks customer identity against the route attendee id and refuses absent
+ *  date flags rather than treating them as consent to an undated order. */
+export const readReviewedAssignForm = (
+  form: FormParams,
+  routeAttendeeId: number,
+): Result<ReviewedAssignCommand, ReviewedAssignFormError> => {
+  const parsed = v.safeParse(ReviewedAssignBodySchema, {
+    ...readReviewedFormBase(
+      form,
+      parseSignedInt(form.getString("stockItemId")),
+    ),
+    status: form.getString("status"),
   });
-  if (parsed.success)
-    return okResult(transferHoldCommandFromWire(parsed.output));
-  const firstKey = parsed.issues[0]?.path?.[0]?.key;
-  return errorResult(
-    firstKey === "quantity" ? "quantity_invalid" : "invalid_request",
-  );
+  if (!parsed.success) {
+    return reviewedFormFieldError(parsed.issues, REVIEWED_ASSIGN_FIELD_ERRORS);
+  }
+  if (parsed.output.attendee_id !== routeAttendeeId) {
+    return errorResult("booking_missing");
+  }
+  return okResult({
+    ...reviewedBaseFromWire(parsed.output),
+    kind: "assign",
+    status: parsed.output.status,
+  });
+};
+
+/** Read and validate a manual hold transfer form. Absent date flags are refused
+ *  rather than treated as consent to an undated order. */
+export const readTransferHoldForm = (
+  form: FormParams,
+  stockItemId: number,
+): Result<TransferHoldCommand, "invalid_request" | "quantity_invalid"> => {
+  const parsed = v.safeParse(TransferHoldBodySchema, {
+    ...readReviewedFormBase(form, stockItemId),
+    revision: parseSignedInt(form.getString(REVISION_FIELD)),
+  });
+  return parsed.success
+    ? okResult(transferHoldCommandFromWire(parsed.output))
+    : reviewedFormFieldError(parsed.issues, { quantity: "quantity_invalid" });
 };
 
 const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {

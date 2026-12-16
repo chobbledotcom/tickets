@@ -13,7 +13,10 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import type {
+  ExistingLine,
+  RemovedLineAnswers,
+} from "#db/attendees/atomic-update.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import {
   type AttendeeAnswerSet,
@@ -43,6 +46,8 @@ type AttendeeEdit = {
   desired: DesiredListingLine[];
   /** The stored lines before the edit, by line key. */
   existingByKey: Map<string, ListingAttendeeRow>;
+  /** Pinned baseline rows passed into the atomic edit batch. */
+  existingLines?: readonly ExistingLine[] | undefined;
   /** Writes that commit with the edit, after its own writes. */
   extraWork: SqlStatement[];
   /** Whether the edit can delete the answers of a line that it removes. */
@@ -126,6 +131,7 @@ export const saveAttendeeEdit = async (
       desired,
       {
         allowOverbook: true,
+        existingLines: edit.existingLines,
         removedLineAnswers: edit.removedLineAnswers,
         work: {
           ...work,

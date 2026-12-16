@@ -10,7 +10,7 @@
 EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 
 \* stockAllocationsModel in scripts/verify-models/stock-allocations.ts supplies
-\* AllocFacts. It runs allocateStockToBooking, transferManualHoldToBooking,
+\* AllocFacts. It runs allocateStockToBooking, commitReviewedStockAssignment,
 \* transitionStockAllocations, and transitionStockItem against a real database
 \* with one unit item (linked to one missing required accessory), one bulk item
 \* of quantity two, and three dated order slots: slot 1 (Saturday), slot 2

@@ -10,10 +10,14 @@ import {
   formatDateRangeLabel,
 } from "#shared/date-labels.ts";
 import type { Field } from "#shared/forms/field.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { StockBookingDates } from "#shared/stock/allocations.ts";
+import type {
+  ReviewedOrderFacts,
+  StockBookingDates,
+} from "#shared/stock/allocations.ts";
 import type {
   StockItemEvent,
   StockItemStatus,
@@ -55,6 +59,33 @@ export const allocationDateText = ({
     : listingDate
       ? formatDateLongLabel(listingDate)
       : "";
+
+/** Hidden inputs binding a reviewed assignment or hold transfer to the
+ *  customer, booking line, reviewed dates/quantity, and replay key. */
+export const reviewedOrderHiddenInputs = (
+  kind: "assign" | "transfer_hold",
+  idempotencyKey: string,
+  order: ReviewedOrderFacts,
+  extra: readonly (readonly [string, string])[] = [],
+): JSX.Element => (
+  <>
+    {hiddenInputs([
+      ["kind", kind],
+      ["attendeeId", String(order.attendeeId)],
+      ["listingAttendeeId", String(order.listingAttendeeId)],
+      ["expectedOrderQuantity", String(order.orderQuantity)],
+      ["expectedDated", order.window === null ? "0" : "1"],
+      ...(order.window === null
+        ? []
+        : ([
+            ["expectedStartDay", order.window.startDay],
+            ["expectedEndDay", order.window.endDay],
+          ] as const)),
+      ["idempotencyKey", idempotencyKey],
+      ...extra,
+    ])}
+  </>
+);
 
 export const stockNameColumn = (destination: "stockLocation" | "stockPool") =>
   recordLinkColumn(

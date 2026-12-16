@@ -11,13 +11,25 @@ const outcomes = {
   editA1QtyUp: ["written"],
   editDuration2: ["refused", "written"],
   mergeA1IntoA2: ["PaymentRowsBusyError", "written"],
-  reserveA1: ["written"],
+  replaceA1Line: ["written"],
+  retryReviewedAssign: ["replayed"],
   returnA1: ["written"],
+  reviewedAssign: ["written"],
   staleDateEdit: ["stale"],
-  staleQtyEdit: ["written"],
+  staleQtyEdit: ["stale"],
+  staleRemoveLine: ["stale"],
+  staleReviewedAssign: ["order_changed"],
 };
 
 const controls = [
+  [
+    { action: "staleQtyEdit", outcome: "stale" },
+    { afterA1Qty: 1, outcome: "written" },
+  ],
+  [
+    { action: "staleReviewedAssign", outcome: "order_changed" },
+    { afterA1Alloc: "reserved", afterAllocOwner: 1, outcome: "written" },
+  ],
   [
     { action: "editDuration2", outcome: "refused" },
     { afterA1Days: 2, afterDuration: 2, outcome: "written" },
@@ -40,15 +52,37 @@ const controls = [
     { action: "mergeA1IntoA2", outcome: "written" },
     { afterAllocOwner: 1, afterOrphanAllocs: 1 },
   ],
-  [{ action: "reserveA1", beforeOrphanAllocs: 0 }, { beforeOrphanAllocs: 1 }],
+  [
+    { action: "captureStaleA1", beforeOrphanAllocs: 0 },
+    { beforeOrphanAllocs: 1 },
+  ],
 ] as const;
 
 const examples = [
   {
-    action: "reserveA1",
+    action: "staleQtyEdit",
+    afterA1Days: 1,
+    afterA1Qty: 2,
+    beforeStaleDays: 1,
+    beforeStaleQty: 1,
+    outcome: "stale",
+  },
+  {
+    action: "staleReviewedAssign",
+    afterA1Alloc: "none",
+    beforeStaleQty: 1,
+    outcome: "order_changed",
+  },
+  {
+    action: "reviewedAssign",
     afterA1Alloc: "reserved",
     afterAllocOwner: 1,
     outcome: "written",
+  },
+  {
+    action: "retryReviewedAssign",
+    afterA1Alloc: "reserved",
+    outcome: "replayed",
   },
   {
     action: "editDuration2",
@@ -61,13 +95,6 @@ const examples = [
     action: "editA1Date",
     beforeA1Alloc: "reserved",
     outcome: "stock_allocated",
-  },
-  {
-    action: "editA1QtyUp",
-    afterA1Days: 1,
-    afterA1Qty: 2,
-    beforeA1Alloc: "reserved",
-    outcome: "written",
   },
   {
     action: "deleteA1",
@@ -83,17 +110,24 @@ const examples = [
     outcome: "written",
   },
   {
-    action: "staleQtyEdit",
-    afterA1Days: 2,
-    afterA1Qty: 1,
-    beforeStalePinned: true,
-    outcome: "written",
-  },
-  {
     action: "staleDateEdit",
     afterA1Days: 2,
-    beforeStalePinned: true,
+    beforeStaleDays: 1,
     outcome: "stale",
+  },
+  {
+    action: "staleRemoveLine",
+    afterA1Exists: true,
+    beforeStaleDays: 1,
+    outcome: "stale",
+  },
+  {
+    action: "replaceA1Line",
+    afterA1Alloc: "none",
+    afterAllocOwner: 0,
+    afterOrphanAllocs: 0,
+    beforeA1Alloc: "returned",
+    outcome: "written",
   },
   {
     action: "mergeA1IntoA2",
@@ -110,7 +144,7 @@ describeLinkEvidence("stock booking guards", {
   controls,
   examples,
   factSet: "GuardFacts",
-  initial: ["none", 1, true, 1, "reserved", 0, 1, 0, false],
+  initial: ["none", 1, true, 1, "reserved", 0, 1, 0, 0, 0],
   keys: [
     "A1Alloc",
     "A1Days",
@@ -120,7 +154,8 @@ describeLinkEvidence("stock booking guards", {
     "AllocOwner",
     "Duration",
     "OrphanAllocs",
-    "StalePinned",
+    "StaleDays",
+    "StaleQty",
   ],
   module: "StockBookingGuards",
   outcomes,

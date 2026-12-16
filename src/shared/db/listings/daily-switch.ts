@@ -139,8 +139,10 @@ const moveStatement = (
     line,
     row.attendeeId,
     {
+      endAt: null,
       packageGroupId: row.packageGroupId,
       parentListingId: row.parentListingId,
+      quantity: row.quantity,
       startAt: null,
     },
     false,

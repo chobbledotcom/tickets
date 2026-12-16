@@ -7,6 +7,7 @@ import {
   parsePositiveInt,
 } from "#shared/validation/number.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 /** Per-line hidden field carrying the line's listing id: `lineListing<i>`.
  * The presence of this field defines a line. `<i>` is the line's position in
  * the rendered editor, shared by every other per-line field. */
@@ -17,11 +18,16 @@ export const QTY_PREFIX = "qty";
 export const NO_QUANTITY_PREFIX = "noqty";
 /** Per-line hidden field carrying an existing booking row's stable key. */
 export const LINE_KEY_PREFIX = "lineKey";
+/** Per-line hidden field carrying the reviewed quantity of an existing row. */
+export const LINE_EXPECTED_QTY_PREFIX = "lineExpectedQty";
+/** Per-line hidden field carrying the reviewed end timestamp of an existing row. */
+export const LINE_EXPECTED_END_PREFIX = "lineExpectedEnd";
 /** Per-line hidden field carrying the package path selected for a blank line. */
 export const LINE_PACKAGE_PREFIX = "linePackage";
 /** Per-line agreed-price field: `price<i>`. Blank means the package path's or
  *  the listing's own price applies. The edit form renders no price inputs. */
 export const PRICE_PREFIX = "price";
+/* jscpd:ignore-end */
 
 /** The packages each listing can book through, with each path's per-unit price
  * override. A null price means the listing's own price applies. */
@@ -89,6 +95,17 @@ const parseLine = (
       listingId,
       packagesByListingId,
     );
+  const expectedQty = parseNonNegativeInt(
+    form.getString(`${LINE_EXPECTED_QTY_PREFIX}${index}`),
+  );
+  const expectedEndField = `${LINE_EXPECTED_END_PREFIX}${index}`;
+  const reviewed =
+    key !== "" && expectedQty !== null
+      ? {
+          endAt: form.getString(expectedEndField) || null,
+          quantity: expectedQty,
+        }
+      : null;
   return {
     error: null,
     key,
@@ -104,6 +121,7 @@ const parseLine = (
     quantity: noQuantity
       ? 0
       : parseNonNegativeInt(form.getString(`${QTY_PREFIX}${index}`)),
+    reviewed,
     ...resolved,
   };
 };

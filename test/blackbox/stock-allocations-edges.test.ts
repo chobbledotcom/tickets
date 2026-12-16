@@ -110,19 +110,20 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       t("stock.allocation.leg_done"),
     ]);
 
-    const refused = async (stockItemId: string) => {
+    const refused = async (stockItemId: string, expectedStatus: number) => {
       const answer = await app.submitPage(tab, `${stock}/allocate`, {
         status: "reserved",
         stockItemId,
       });
-      return (await followed(app, answer)).html;
+      expect(answer.status).toBe(expectedStatus);
+      return answer.html;
     };
-    expect(await refused("")).toContain(
+    expect(await refused("", 400)).toContain(
       t("stock.allocation.error.item_missing"),
     );
     const out = await room.checkOut(job, unit);
     await room.reserve(future, unit);
-    expect(await refused(String(unit.id))).toContain(
+    expect(await refused(String(unit.id), 409)).toContain(
       t("stock.allocation.error.date_conflict_day", { day: date }),
     );
 

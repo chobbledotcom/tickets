@@ -117,9 +117,10 @@ describeWithEnv(
 
     it("two concurrent edits to the same servicing event resolve to a single final state", async () => {
       const { event, listing } = await createServicingHold({ quantity: 1 });
-      // Two edits land simultaneously; each changes quantity. The atomic-edit
-      // core's write lock must serialise them — no double-apply, no lost row.
-      await Promise.all([
+      // Two edits land simultaneously; each changes quantity from 1. One wins
+      // and any stale concurrent loser rejects with ServiceBookingChanged
+      // instead of silently overwriting the winner.
+      const outcomes = await Promise.allSettled([
         updateServicingEvent(event.id, {
           bookings: [{ listingId: listing.id, quantity: 2 }],
           name: "Edit A",
@@ -129,10 +130,14 @@ describeWithEnv(
           name: "Edit B",
         }),
       ]);
+      const fulfilled = outcomes.filter((r) => r.status === "fulfilled");
+      const rejected = outcomes.filter((r) => r.status === "rejected");
+      expect(fulfilled.length).toBeGreaterThanOrEqual(1);
+      for (const failure of rejected) {
+        expect(failure.reason).toMatchObject({ name: "ServiceBookingChanged" });
+      }
       const rows = await servicingRowsForListing(listing.id);
       expect(rows.length).toBe(1);
-      // One of the two quantities won (last writer). Both are valid; assert
-      // it's one of {2, 3}, never a sum like 5.
       assertArrayIncludes([2, 3], [rows[0]!.quantity]);
     });
 

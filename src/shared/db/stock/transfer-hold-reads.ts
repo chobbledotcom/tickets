@@ -16,9 +16,9 @@ import { decryptAttendeeRows } from "#db/stock/allocation-reads.ts";
 import { itemsAtLocations } from "#db/stock/listing-links.ts";
 import {
   type BookingAttendeeIdentity,
-  type BookingWindow,
   bookingWindowOf,
   hasManualHold,
+  type ReviewedOrderFacts,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
@@ -33,10 +33,8 @@ export type TransferHoldItemView = Omit<StockItemCoreFields, "status"> & {
 
 /** Reviewed order-line facts shown beside the item on transfer confirmation. */
 export type TransferHoldBookingView = BookingAttendeeIdentity &
-  StockBookingDates & {
-    readonly orderQuantity: number;
-    readonly window: BookingWindow;
-  };
+  ReviewedOrderFacts &
+  StockBookingDates;
 
 /* jscpd:ignore-start -- static column list */
 const TRANSFER_ITEM_COLUMNS = [

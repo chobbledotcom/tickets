@@ -3,7 +3,10 @@ import {
   type GuardCommand,
   observeBookingGuards,
 } from "#scripts/verify-models/stock-booking-guards-observed.ts";
-import { patchedTrailModel } from "#scripts/verify-models/stock-link-model.ts";
+import {
+  patchedTrailModel,
+  writtenPatch,
+} from "#scripts/verify-models/stock-link-model.ts";
 
 /* jscpd:ignore-start -- static model data declaration */
 const fields = {
@@ -16,36 +19,75 @@ const fields = {
     AllocOwner: "Int",
     Duration: "Int",
     OrphanAllocs: "Int",
-    StalePinned: "Bool",
+    StaleDays: "Int",
+    StaleQty: "Int",
   }),
   action: "Str",
   outcome: "Str",
 } as const;
 
+const staleQtySameStartCommand: GuardCommand = ["staleQtyEdit", 1];
+const staleFormCommand: GuardCommand = ["staleReviewedAssign", 1];
 const durationRefusedCommand: GuardCommand = ["editDuration2", 1];
 const staleDateCommand: GuardCommand = ["staleDateEdit", 1];
 const deleteRefusedCommand: GuardCommand = ["deleteA1", 1];
 const mergeCommitCommand: GuardCommand = ["mergeA1IntoA2", 2];
 
 /** Two-actor trail proving active allocations block schedule shifts, date
- *  shifts, deletes, and merges, stale edits fail closed on end_at, and
- *  terminal allocations repoint cleanly on merge. */
+ *  shifts, deletes, and merges; stale edits and stale reviewed forms fail
+ *  closed on pinned quantity and end_at; retries replay once; line replacement
+ *  leaves zero orphans; and merge repoints returned allocations cleanly. */
 const trail: readonly GuardCommand[] = [
-  ["reserveA1", 1],
+  ["captureStaleA1", 1],
+  ["editA1QtyUp", 1],
+  staleQtySameStartCommand,
+  staleFormCommand,
+  ["reviewedAssign", 1],
+  ["retryReviewedAssign", 1],
   durationRefusedCommand,
   ["editA1Date", 1],
-  ["editA1QtyUp", 1],
   deleteRefusedCommand,
   ["mergeA1IntoA2", 1],
   ["checkoutA1", 1],
   ["returnA1", 1],
   ["cancelA2", 1],
-  ["captureStaleA1", 1],
+  ["captureStaleA1", 2],
   ["editDuration2", 2],
-  ["staleQtyEdit", 1],
+  ["staleQtyEdit", 2],
   staleDateCommand,
+  ["staleRemoveLine", 1],
+  ["replaceA1Line", 1],
+  ["reviewedAssign", 2],
+  ["checkoutA1", 2],
+  ["returnA1", 2],
   mergeCommitCommand,
 ];
+const patches = {
+  acceptStaleForm: writtenPatch(staleFormCommand, {
+    afterA1Alloc: "reserved",
+    afterAllocOwner: 1,
+  }),
+  activeDeleteBypass: writtenPatch(deleteRefusedCommand, {
+    afterA1Days: 0,
+    afterA1Exists: false,
+    afterA1Qty: 0,
+    afterOrphanAllocs: 1,
+  }),
+  dropQuantityComparison: writtenPatch(staleQtySameStartCommand, {
+    afterA1Qty: 1,
+  }),
+  listingEditBypass: writtenPatch(durationRefusedCommand, {
+    afterA1Days: 2,
+    afterDuration: 2,
+  }),
+  mergeOrphanAlloc: [
+    mergeCommitCommand,
+    { afterAllocOwner: 1, afterOrphanAllocs: 1 },
+  ] as const,
+  staleEditClobber: writtenPatch(staleDateCommand, {
+    afterA1Days: 1,
+  }),
+};
 /* jscpd:ignore-end */
 
 export const stockBookingGuardsModel = patchedTrailModel(
@@ -55,30 +97,7 @@ export const stockBookingGuardsModel = patchedTrailModel(
     fields,
     initialFault: { beforeOrphanAllocs: 1 },
     observe: observeBookingGuards,
-    patches: {
-      activeDeleteBypass: [
-        deleteRefusedCommand,
-        {
-          afterA1Days: 0,
-          afterA1Exists: false,
-          afterA1Qty: 0,
-          afterOrphanAllocs: 1,
-          outcome: "written",
-        },
-      ],
-      listingEditBypass: [
-        durationRefusedCommand,
-        { afterA1Days: 2, afterDuration: 2, outcome: "written" },
-      ],
-      mergeOrphanAlloc: [
-        mergeCommitCommand,
-        { afterAllocOwner: 1, afterOrphanAllocs: 1 },
-      ],
-      staleEditClobber: [
-        staleDateCommand,
-        { afterA1Days: 1, outcome: "written" },
-      ],
-    },
+    patches,
     trail,
   },
 );

@@ -220,5 +220,46 @@ describeWithEnv(
       expect(after?.name).toBe("Standard Hold");
       expect(after?.bookings[0]?.quantity).toBe(3);
     });
+
+    it("update commits event and answers in one atomic batch with no second restore write", async () => {
+      const { id, listing } = await createServicingHold({
+        listing: { name: "Single Batch Room" },
+      });
+      // Track how many times the attendees row is updated. If answers ran in a
+      // separate batch followed by restoreServicingState, the trigger would log
+      // a second committed update on top of newer work. In one atomic batch,
+      // the poisoned answer write rolls back the entire transaction so the
+      // attendees row never commits at all.
+      const { execute, queryOne } = await import("#db/client.ts");
+      await execute(
+        sql`CREATE TABLE IF NOT EXISTS _test_servicing_writes (id INTEGER PRIMARY KEY)`,
+      );
+      await execute(sql`DELETE FROM _test_servicing_writes`);
+      await execute(
+        sql`CREATE TRIGGER _test_log_servicing_write AFTER UPDATE ON attendees
+            BEGIN
+              INSERT INTO _test_servicing_writes (id) VALUES (NULL);
+            END`,
+      );
+      try {
+        await withAnswerSaveFailure(async () => {
+          await expectRejects(
+            updateServicingEvent(id, {
+              bookings: [{ listingId: listing.id, quantity: 4 }],
+              name: "Should Rollback",
+              questionAnswers: [],
+            }),
+            /answer save boom/,
+          );
+        });
+        const count = await queryOne<{ c: number }>(
+          sql`SELECT COUNT(*) AS c FROM _test_servicing_writes`,
+        );
+        expect(Number(count!.c)).toBe(0);
+      } finally {
+        await execute(sql`DROP TRIGGER IF EXISTS _test_log_servicing_write`);
+        await execute(sql`DROP TABLE IF EXISTS _test_servicing_writes`);
+      }
+    });
   },
 );

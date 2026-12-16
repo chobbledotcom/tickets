@@ -264,6 +264,15 @@ export const linkTrailModel = <
   };
 };
 
+/** Patch entry for a negative control that lets a refused command succeed. */
+export const writtenPatch = <Command, Fields extends TlaRecordSchema>(
+  command: Command,
+  change: Partial<TlaFact<Fields>>,
+): readonly [Command, Partial<TlaFact<Fields>>] => [
+  command,
+  { ...change, outcome: "written" },
+];
+
 /** Build a trail model whose negative controls patch observed facts (no DB faults). */
 export const patchedTrailModel = <
   Command,

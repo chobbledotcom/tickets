@@ -10,7 +10,7 @@ import {
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import {
   allocateStockToBooking,
-  transferManualHoldToBooking,
+  commitReviewedStockAssignment,
 } from "#db/stock/allocations.ts";
 import { approveStockPlan } from "#db/stock/plan-approve.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
@@ -160,7 +160,7 @@ const handleCreateAllocation = allocationWriteRoute(
 
 const handleTransferHold = allocationWriteRoute(
   stockAllocationApi.custom.transferHold.bodySchema,
-  (value) => transferManualHoldToBooking(transferHoldCommandFromWire(value)),
+  (value) => commitReviewedStockAssignment(transferHoldCommandFromWire(value)),
 );
 
 const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(

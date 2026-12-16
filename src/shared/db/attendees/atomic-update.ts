@@ -8,6 +8,7 @@ import type {
 import {
   bookingRowAbortGuard,
   inBookingSlot,
+  inBookingSnapshot,
   matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
 import {
@@ -200,7 +201,8 @@ export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
   oldPin: {
-    endAt?: string | null;
+    endAt: string | null;
+    quantity: number;
     startAt: string | null;
     parentListingId: number;
     packageGroupId: number;
@@ -210,8 +212,8 @@ export const updateStatementFor = (
   writeDates = true,
 ): SqlStatement => {
   // A smaller quantity also lowers the admitted count, so it never exceeds it.
-  // A capacity check covers only the days in the plan. Pin both ends even
-  // when the edit changes only the quantity.
+  // Always pin the reviewed end date and quantity even when overbooking: an
+  // overbooking choice bypasses capacity only, never stale state.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
     ...(writeDates ? { endAt, startAt } : {}),
@@ -226,9 +228,8 @@ export const updateStatementFor = (
   });
   return changes.where((row) => [
     ...slot(row),
-    ...((writeDates || !skipCapacityGuard) && oldPin.endAt !== undefined
-      ? [equal(row.endAt, oldPin.endAt)]
-      : []),
+    equal(row.endAt, oldPin.endAt),
+    equal(row.quantity, oldPin.quantity),
     skipCapacityGuard ? true : capacityConditionFor(line, attendeeId),
   ]);
 };
@@ -245,6 +246,7 @@ const writeLine = (
     endAt: booking.end_at,
     packageGroupId: booking.package_group_id,
     parentListingId: booking.parent_listing_id,
+    quantity: booking.quantity,
     startAt: booking.start_at,
   };
   return updateStatementFor(line, attendeeId, pin, !guarded, range, moved);
@@ -286,7 +288,8 @@ const holdsAnswers = (row: Node<"listing_attendees">) =>
     .where((answer) => equal(answer.bookingRowId, row.id))
     .exists();
 
-/** Check the live slot, not changes(): an absent ordinary row stays a no-op. */
+/** Abort before deleting a row that now holds a live subscription, active stock,
+ *  or (when refused) answers. */
 const removedRowGuard = (
   attendeeId: number,
   booking: ListingAttendeeRow,
@@ -302,7 +305,8 @@ const removedRowGuard = (
 
 const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
-/** Move existing rows before new lines take their slots. */
+/** Move existing rows before new lines take their slots. Every removed,
+ *  changed, or added row must affect a row or abort the batch. */
 const editStatements = (
   attendeeId: number,
   removed: readonly ListingAttendeeRow[],
@@ -315,14 +319,16 @@ const editStatements = (
     ),
     ...removed.flatMap((booking) => [
       removedRowGuard(attendeeId, booking, answers),
-      ...deleteBookingRowWithTerminalAllocations(attendeeId, booking),
+      ...deleteBookingRowWithTerminalAllocations(
+        inBookingSnapshot(attendeeId, booking),
+      ),
+      CAPACITY_GUARD,
     ]),
   ];
   for (const group of existingAndNewLines(lines)) {
     for (const edit of group) {
       if (edit.change?.unchanged) continue;
-      statements.push(writeLine(attendeeId, edit));
-      if (edit.guarded || edit.change?.moved) statements.push(CAPACITY_GUARD);
+      statements.push(writeLine(attendeeId, edit), CAPACITY_GUARD);
     }
   }
   return statements;
@@ -350,7 +356,7 @@ type EditRules = {
 /** The choices of one edit. Each one has a safe default: no overbooking, a
  * refusal to delete answers, and no extra writes. */
 export type AttendeeEditOptions = Partial<EditRules> & {
-  existingLines?: readonly ExistingLine[];
+  existingLines?: readonly ExistingLine[] | undefined;
   work?: AttendeeEditWork;
 };
 
