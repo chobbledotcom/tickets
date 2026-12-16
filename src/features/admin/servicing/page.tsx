@@ -262,7 +262,7 @@ const servicingEventsTable = defineTable<
   ),
   translatedTableColumn("servicing.column.listings", (event, listingNames) =>
     event.bookings.length === 0
-      ? t("servicing.other_business_cost")
+      ? t("servicing.no_places_held")
       : map(
           (booking: ServicingBookingSummary) =>
             listingNames.get(booking.listingId) ??

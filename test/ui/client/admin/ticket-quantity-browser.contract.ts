@@ -32,6 +32,13 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
         await page.reload();
         expect(await quantity.inputValue()).toBe(count);
       }
+
+      await page.goto("/admin/servicing");
+      const row = page.getByRole("row", { name: /Annual inspection/ });
+      expect(await row.innerText()).toContain("No places held");
+      await page.goto("/admin/");
+      const job = page.locator("li").filter({ hasText: "Annual inspection" });
+      expect(await job.innerText()).toContain("No places held");
     });
   });
 

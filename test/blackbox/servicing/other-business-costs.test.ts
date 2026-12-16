@@ -60,19 +60,19 @@ describeWithEnv(
         expect(list).toContainEqual([
           "Van MOT",
           formatDateLabel("2099-06-15"),
-          "Other business cost",
+          "No places held",
           "0",
         ]);
         expect(list).toContainEqual([
           "Annual insurance",
           formatDateLabel("2020-01-10"),
-          "Other business cost",
+          "No places held",
           "0",
         ]);
 
         const dashboard = (await app.get("/admin/")).html;
         expect(dashboard).toContain("Van MOT");
-        expect(dashboard).toContain("Other business cost");
+        expect(dashboard).toContain("No places held");
         expect(dashboard).not.toContain("Annual insurance");
 
         const invalidDate = await followed(
@@ -228,7 +228,7 @@ describeWithEnv(
         expect(await listRows(app, SERVICING_PATH)).toContainEqual([
           "Site prep",
           formatDateLabel("2099-08-01"),
-          "Other business cost",
+          "No places held",
           "0",
         ]);
 

@@ -37,7 +37,7 @@ const upcomingServicingRow = (event: ServicingEventSummary): JSX.Element => {
     listingCount === 0
       ? [
           servicingEventDateLabel(event.date),
-          t("servicing.other_business_cost"),
+          t("servicing.no_places_held"),
         ].filter(Boolean)
       : [
           servicingEventDateLabel(event.date),
