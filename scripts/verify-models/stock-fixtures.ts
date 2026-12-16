@@ -1,3 +1,4 @@
+import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { type StockItemInput, stockItemWrites } from "#db/stock/items.ts";
 import {
   type StockLocationInput,
@@ -98,6 +99,7 @@ export const addItem = async (
 export const withStockDb: typeof withSubscriptionDb = (work) =>
   withSubscriptionDb(async () => {
     await installModelOwnerKey();
+    await setAdminFeatureEnabled("warehouse", true);
     return work();
   });
 

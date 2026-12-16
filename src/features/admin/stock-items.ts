@@ -222,7 +222,7 @@ const handleStockItemEditPost = (
     if (saved.ok) {
       return redirect(
         adminPath("stockItem", { id }),
-        `${stockItemRecord.activityName} updated`,
+        t("stock.item.success.updated"),
         true,
       );
     }

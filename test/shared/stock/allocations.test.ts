@@ -51,6 +51,7 @@ describe("stock allocation pure rules", () => {
       item_unavailable: 409,
       kit_blocked: 409,
       kit_quantity_overflow: 409,
+      loss_preview_changed: 409,
       manual_hold: 409,
       not_manual_hold: 409,
       not_yours: 403,
@@ -58,7 +59,9 @@ describe("stock allocation pure rules", () => {
       order_changed: 409,
       quantity_unit: 400,
       refused: 409,
+      return_destination_changed: 409,
       stale: 409,
+      warehouse_disabled: 403,
     });
   });
 

@@ -44,6 +44,7 @@ const reviewedSnapshot = (line: AttendeeFormLine, live: ListingAttendeeRow) =>
 
 type ReviewContext = {
   readonly existingByKey: ReadonlyMap<string, ListingAttendeeRow>;
+  readonly hasReviewed: boolean;
   readonly parsed: ParsedAttendeeForm;
   readonly preserveStoredDates: boolean;
 };
@@ -109,7 +110,7 @@ const classifyBlankLine = (
     0,
     line.packageGroupId,
   );
-  return ctx.existingByKey.has(slotKey)
+  return ctx.hasReviewed && ctx.existingByKey.has(slotKey)
     ? { kind: "conflict" }
     : { desired: wanted, kind: "keep" };
 };
@@ -138,7 +139,13 @@ export const reconcileEditLines = (
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
   preserveStoredDates: boolean,
 ): ReconciledEditLines => {
-  const ctx: ReviewContext = { existingByKey, parsed, preserveStoredDates };
+  const hasReviewed = parsed.lines.some((line) => Boolean(line.reviewed));
+  const ctx: ReviewContext = {
+    existingByKey,
+    hasReviewed,
+    parsed,
+    preserveStoredDates,
+  };
   const outcomes = parsed.lines.map((line) =>
     line.key !== ""
       ? classifyExistingLine(line, ctx)
@@ -148,7 +155,6 @@ export const reconcileEditLines = (
     return { ok: false };
   }
   const submittedKeys = nonEmptyLineKeys(parsed.lines);
-  const hasReviewed = parsed.lines.some((line) => Boolean(line.reviewed));
   const unseenLive: ExistingLine[] = [...existingByKey.entries()]
     .filter(([key]) => !submittedKeys.has(key))
     .map(([key, booking]) => ({ booking, key }));

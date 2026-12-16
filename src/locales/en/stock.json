@@ -141,6 +141,7 @@
   "stock.item.event.report_missing": "Report as missing",
   "stock.item.event.retire": "Retire",
   "stock.item.success.moved": "Stock item status changed.",
+  "stock.item.success.updated": "Stock item updated.",
   "stock.item.success.accessory_attached": "Accessory attached.",
   "stock.item.success.accessory_detached": "Accessory detached.",
   "stock.item.success.listing_attached": "Listing linked.",

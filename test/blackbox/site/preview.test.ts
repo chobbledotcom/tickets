@@ -307,12 +307,25 @@ describeWithEnv(
           cables.name,
         ],
       ] as const) {
-        const detached = await client.json(
+        const first = await client.json(
           "DELETE",
           path,
           { confirm_identifier: confirmIdentifier },
           csrf,
         );
+        const detached =
+          first.status === 409
+            ? await client.json(
+                "DELETE",
+                path,
+                {
+                  confirm_identifier: confirmIdentifier,
+                  confirm_impact: (first.body as { confirm_impact: string })
+                    .confirm_impact,
+                },
+                csrf,
+              )
+            : first;
         expect(detached.status).toBe(200);
       }
       for (const item of [cables, amp]) {

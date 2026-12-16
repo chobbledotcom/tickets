@@ -113,6 +113,7 @@ describe("CLI describe", () => {
       textChildDoc("answerId", "answers"),
     );
     const kitOptions = [
+      ["confirm_impact", "string", false],
       ["packed_inside_parent", "boolean", false],
       ["quantity_required", "number", false],
       ["required_in_kit", "boolean", false],

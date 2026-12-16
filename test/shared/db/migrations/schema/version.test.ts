@@ -22,7 +22,7 @@ describe("db > migrations > schema version", () => {
     // The sentence is what an upgrading site reads as its last applied
     // update, so the label is the migration's identity, not a comment.
     expect(LATEST_UPDATE).toBe(
-      "Add stock pools and date-aware booking stock allocations.",
+      "Store sealed move receipts on keyed stock movements.",
     );
   });
 });

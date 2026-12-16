@@ -179,6 +179,7 @@ const PATHS = {
   stockAllocationMarkLost: "/admin/stock/allocations/:id/mark-lost",
   stockAllocationTransition: "/admin/stock/allocations/transition",
   stockForecast: "/admin/stock/forecast",
+  stockForecastApprove: "/admin/stock/forecast/approve",
   stockItem: "/admin/stock/items/:id",
   stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
   stockItemAccessoryDetach:
@@ -198,6 +199,7 @@ const PATHS = {
   stockItemNoteDelete: "/admin/stock/items/:id/note/:noteId/delete",
   stockItemStatus: "/admin/stock/items/:id/status",
   stockItems: "/admin/stock/items",
+  stockItemTransferHold: "/admin/stock/items/:id/transfer-hold",
   stockLabels: "/admin/stock/labels",
   stockLocation: "/admin/stock/locations/:id",
   stockLocationAttributes: "/admin/stock/locations/:id/attributes",
