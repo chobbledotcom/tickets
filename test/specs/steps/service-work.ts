@@ -1,16 +1,16 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
+import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
-  anyEventListedOn,
   dashboardCopy,
   eventsListedOn,
+  expectServiceLinks,
   holdPlaces,
   organiserOpensDashboard,
   organiserOpensServicing,
   rowFor,
   servicingCopy,
-  waysIntoOn,
+  wayInto,
   workComingUpOn,
 } from "#test/specs/support/service-work.ts";
 import { dayFromToday } from "#test/specs/support/stays.ts";
@@ -164,9 +164,7 @@ Then(
  * number, so "none" and "one" cannot drift into two readings of the page. */
 const waysIn = (expected: number) =>
   function (this: TicketsWorld, name: string): void {
-    expect(waysIntoOn(this, whatTheyWereTold(this, ORGANISER), name)).toBe(
-      expected,
-    );
+    expectServiceLinks(scenarioBrowser(this), wayInto(this, name), expected);
   };
 
 Then("there is one way into {string}", waysIn(1));
@@ -202,18 +200,9 @@ Then(
 );
 
 Then(
-  "Money offers no link to record a service or business cost",
-  step(async (world) => {
-    const browser = await openAdminPage(world, "/admin/ledger");
-    expect(browser.pageText).toContain("Money");
-    expect(browser.currentHtml).not.toContain('href="/admin/servicing/new"');
-  }),
-);
-
-Then(
   "the work coming up does not name {string}",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    assert(!(await workComingUp(this)).includes(name));
+    expect(await workComingUp(this)).not.toContain(name);
   },
 );
 
@@ -245,5 +234,5 @@ Then(
 );
 
 Then("the page lists no service event", function (this: TicketsWorld): void {
-  expect(anyEventListedOn(whatTheyWereTold(this, ORGANISER))).toBe(false);
+  expect(eventsListedOn(whatTheyWereTold(this, ORGANISER))).toBe(0);
 });

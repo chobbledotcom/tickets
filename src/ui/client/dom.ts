@@ -7,6 +7,11 @@
  * into any client entry point.
  */
 
+export const onFormEdit = (form: HTMLFormElement, update: () => void): void => {
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+};
+
 /** Apply typed properties to an existing DOM element and return it. */
 export const setDomProps = <TElement extends Element>(
   element: TElement,

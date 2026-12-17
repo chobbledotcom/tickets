@@ -10,7 +10,7 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
-import { setDomProps } from "#src/ui/client/dom.ts";
+import { onFormEdit, setDomProps } from "#src/ui/client/dom.ts";
 import {
   createCoalescedRunner,
   createTimerSlot,

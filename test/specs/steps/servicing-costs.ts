@@ -1,22 +1,29 @@
 import { expect } from "@std/expect";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { recordRows } from "#test/blackbox/record-pages.ts";
-import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  LEDGER_PATH,
+  SERVICING_NEW_PATH,
+} from "#test/blackbox/servicing/cost-forms.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import { copyFrom } from "#test/specs/support/copy.ts";
 import { choicesOffered } from "#test/specs/support/form-controls/reading.ts";
 import {
   fillInAndSend,
   fillSelectedAndSend,
 } from "#test/specs/support/form-controls.ts";
-import { servicingCopy } from "#test/specs/support/service-work.ts";
+import {
+  expectServiceLinks,
+  servicePage,
+  servicingCopy,
+} from "#test/specs/support/service-work.ts";
 import {
   requiredWorldValue,
   step,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { Then, When } from "#test-utils/cucumber.ts";
-import { renderAdminPage } from "#test-utils/servicing.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
@@ -31,11 +38,45 @@ const SAVE_AMOUNT = "Save amount";
 const TARGET = "targetListingId";
 const ROOM = "Room A";
 const BUSINESS = "Other business cost";
-const OTHER_COSTS = "/admin/ledger?scope=business_cost";
+const OTHER_COSTS = `${LEDGER_PATH}?scope=business_cost`;
 const ledgerCopy = copyFrom("ledger");
 
+const openMoney = async (world: TicketsWorld, path = LEDGER_PATH) => {
+  const browser = await servicePage(world, path);
+  const scope = await ledgerCopy("admin.ledger.filter.scope");
+  const filter = pageRegion(
+    browser.page,
+    `select[aria-label="${scope}"]`,
+    scope,
+  );
+  expect(pageText(filter)).toContain("Other business costs");
+  return browser;
+};
+
+const costLink = (writable: boolean) =>
+  step(async (world) => {
+    const browser = await openMoney(world);
+    const label = await ledgerCopy("admin.ledger.record_business_cost");
+    expect(browser.findLink(label)).toBe(writable ? SERVICING_NEW_PATH : null);
+    if (writable) {
+      expect(await browser.statusOf(SERVICING_NEW_PATH)).toBe(200);
+    } else {
+      expectServiceLinks(browser, SERVICING_NEW_PATH, 0);
+    }
+  });
+
+Given(
+  "Money offers a link to record a service or business cost",
+  costLink(true),
+);
+
+Then(
+  "Money offers no link to record a service or business cost",
+  costLink(false),
+);
+
 const newCostForm = async (world: TicketsWorld) => {
-  const browser = await openAdminPage(world, eventPath(world));
+  const browser = await servicePage(world, eventPath(world));
   return browser.selectForm(RECORD);
 };
 
@@ -113,8 +154,8 @@ When(
 Then(
   "Money shows the Room A cost on 1 July 2099",
   step(async (world) => {
-    const path = `/admin/ledger?listing=${heldListingId(world)}&from=2099-07-01&to=2099-07-01`;
-    const ledger = await openAdminPage(world, path);
+    const path = `${LEDGER_PATH}?listing=${heldListingId(world)}&from=2099-07-01&to=2099-07-01`;
+    const ledger = await openMoney(world, path);
     expectIncludesAll(ledger.pageText, [
       "2099-07-01 00:00",
       "Service event cost added for Room A",
@@ -139,7 +180,7 @@ const costRow = async (
   amount: string,
   note: string,
 ) => {
-  const page = await renderAdminPage(eventPath(world));
+  const { page } = await servicePage(world, eventPath(world));
   const costs = pageRegion(page, "#servicing-costs", "service event costs");
   const entries = recordRows(costs).filter(
     ({ cells }) => cells[0]?.textContent === destination,
@@ -176,15 +217,22 @@ When(
   }),
 );
 
-const expectRoomTotal = async (world: TicketsWorld, amount: string) => {
-  const page = await renderAdminPage(
-    `/admin/ledger/cost/${heldListingId(world)}`,
-  );
-  expectIncludesAll(page, [
-    ROOM,
+const expectCostTotal = async (
+  world: TicketsWorld,
+  account: string,
+  name: string,
+  amount: string,
+) => {
+  const statement = await servicePage(world, `${LEDGER_PATH}/${account}`);
+  const balance = pageRegion(statement.page, ".ledger-balance", "cost total");
+  expectIncludesAll(pageText(balance), [
+    name,
     await ledgerCopy("admin.ledger.total_costs", { amount }),
   ]);
 };
+
+const expectRoomTotal = (world: TicketsWorld, amount: string) =>
+  expectCostTotal(world, `cost/${heldListingId(world)}`, ROOM, amount);
 
 Then(
   "Money shows a cost of £75 for Room A",
@@ -243,19 +291,15 @@ Then(
 Then(
   "Money shows £{int} under Other business costs for {string}",
   step(async (world, amount: number, name: string) => {
-    expectIncludesAll(await renderAdminPage(OTHER_COSTS), [
-      "Other business costs",
-      `href="${eventPath(world)}"`,
+    const ledger = await openMoney(world, OTHER_COSTS);
+    expect(ledger.findLink(name)).toBe(eventPath(world));
+    expect(ledger.pageText).toContain(`−£${amount}`);
+    await expectCostTotal(
+      world,
+      `business_cost/${world.servicingEventId}`,
       name,
-      `−£${amount}`,
-    ]);
-    const statement = await renderAdminPage(
-      `/admin/ledger/business_cost/${world.servicingEventId}`,
+      `£${amount}`,
     );
-    expectIncludesAll(statement, [
-      name,
-      await ledgerCopy("admin.ledger.total_costs", { amount: `£${amount}` }),
-    ]);
   }),
 );
 
@@ -263,12 +307,11 @@ Then(
   "Money still shows £55 under the deleted service event number",
   step(async (world) => {
     const path = eventPath(world);
-    expect(await scenarioBrowser(world).statusOf(path)).toBe(404);
-    const page = await renderAdminPage(OTHER_COSTS);
+    const ledger = await openMoney(world, OTHER_COSTS);
     const fallback = await ledgerCopy("admin.ledger.fallback.business_cost", {
       id: world.servicingEventId,
     });
-    expectIncludesAll(page, [fallback, "−£55"]);
-    expect(page).not.toContain(`href="${path}"`);
+    expectIncludesAll(ledger.pageText, [fallback, "−£55"]);
+    expectServiceLinks(ledger, path, 0);
   }),
 );

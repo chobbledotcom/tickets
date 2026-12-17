@@ -28,6 +28,7 @@ import {
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
 
 describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
@@ -149,6 +150,41 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
       attendeeCount: 3,
       income: 1200,
       ticketsCount: 1,
+    });
+  });
+
+  it("keeps the places only once when two deletes race to retain them", async () => {
+    const { attendee, listing } = await thankedBooking(
+      "Ada",
+      "ada@example.com",
+    );
+    const keep = { releaseBookings: false };
+    const results = await Promise.all([
+      deleteAttendee(attendee.id, keep),
+      deleteAttendee(attendee.id, keep),
+    ]);
+
+    expect(results).toEqual([true, false]);
+    expect(await getListingWithCount(listing.id)).toMatchObject({
+      attendeeCount: 1,
+      ticketsCount: 1,
+    });
+  });
+
+  it("does not restore places that an edit released before the delete took the lock", async () => {
+    const { attendee, listing } = await thankedBooking(
+      "Leo",
+      "leo@example.com",
+    );
+    const deleted = await racedBy(
+      () => emptyBookingLine(listing.id, attendee.id),
+      () => deleteAttendee(attendee.id, { releaseBookings: false }),
+    );
+
+    expect(deleted).toBe(true);
+    expect(await getListingWithCount(listing.id)).toMatchObject({
+      attendeeCount: 0,
+      ticketsCount: 0,
     });
   });
 

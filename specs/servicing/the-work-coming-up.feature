@@ -110,6 +110,7 @@ Feature: The organiser sees the service work coming up
     @case:servicing.read-only-unlinked
     Scenario: The organiser can read a job but cannot edit it or record a cost
       Given "Policy review" has no date or holds
+      And Money offers a link to record a service or business cost
       And the site is kept for reading only
       When the organiser opens their dashboard
       Then the work coming up names "Policy review" with no places held

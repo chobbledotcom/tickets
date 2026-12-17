@@ -15,6 +15,7 @@ Feature: An organiser holds and costs a service event
       Given Ceramics Studio Sessions is available for service work
       When the organiser creates a two-day Studio floor treatment hold for four places
       Then the admin dashboard shows the Studio floor treatment hold
+      And the studio has twelve of its sixteen places free on both days
       And the public site does not show Studio floor treatment
 
   @rule:servicing.hold-can-be-duplicated
@@ -25,7 +26,7 @@ Feature: An organiser holds and costs a service event
     Scenario: The organiser duplicates an annual inspection
       Given an organiser has created an Annual Inspection hold on Annual Room
       When the organiser duplicates the service event
-      Then the admin dashboard shows two Annual Inspection holds
+      Then the dashboard shows two Annual Inspection holds for one place each on Annual Room on 1 July 2099
 
   @rule:servicing.hold-can-be-deleted
   Rule: Deleting a hold frees the reserved capacity

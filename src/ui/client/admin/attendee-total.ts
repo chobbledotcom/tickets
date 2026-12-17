@@ -23,7 +23,11 @@ import {
   parseNonNegativeInt,
 } from "#shared/validation/number.ts";
 import { parseJson } from "#shared/validation/parse.ts";
-import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  onFormEdit,
+  requiredAttribute,
+  requiredChild,
+} from "#src/ui/client/dom.ts";
 
 /** The controls of one listing row that the total reads. */
 type RowControls = {
