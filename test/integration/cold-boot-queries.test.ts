@@ -14,22 +14,54 @@ import {
   setBuildTimestampForTest,
 } from "#shared/update.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { settingsValueOrNull } from "#test-utils/migrations.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
 
 const request = (path: string): Request =>
   new Request(`http://localhost${path}`, { headers: { host: "localhost" } });
 
 describeWithEnv("cold-boot query chain", { db: true }, () => {
+  it("discards settings from before a schema repair", async () => {
+    await enablePublicSite();
+    await settings.update.theme("light");
+    const peer = rawDbClient();
+    await peer.execute(
+      "UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'",
+    );
+    invalidateInitDbCache();
+    using _change = aroundDbRead(
+      (sql) => sql.includes("applied_migrations"),
+      async (read) => {
+        const result = await read();
+        await peer.execute({
+          args: ["dark"],
+          sql: "UPDATE settings SET value = ? WHERE key = 'theme'",
+        });
+        return result;
+      },
+    );
+    const response = await handleRequest(request("/"));
+    expect(response.status).toBe(200);
+    assertStringIncludes(await response.text(), 'data-theme="dark"');
+  });
+
   it("a cold isolate's first request runs only the expected boot queries", async () => {
     // Behave like a deployed build so recordScriptVersion takes its real
     // steady-state path (one marker read, no writes).
     setBuildTimestampForTest("2026-01-01T00:00:00.000Z");
     setBuildCommitForTest("coldboot00");
     try {
-      // First request: stamps the one-off housekeeping (script version
-      // markers, prune timestamps, backfill markers) exactly as an earlier
-      // isolate of the same deploy would have.
+      await enablePublicSite();
+      await settings.update.theme("dark");
+      // Stamp the build as an earlier isolate of this release would.
+      invalidateInitDbCache();
       await (await handleRequest(request("/"))).text();
+      expect(await settingsValueOrNull("current_script_commit")).toBe(
+        "coldboot00",
+      );
 
       // Now simulate the isolate dying and a fresh one booting against the
       // same database: forget the ready-client and settings caches.
@@ -42,40 +74,27 @@ describeWithEnv("cold-boot query chain", { db: true }, () => {
         // A cold isolate must also re-run initDb for the recording client.
         invalidateInitDbCache();
         const response = await handleRequest(request("/"));
-        await response.text();
-        expect(response.status).toBeLessThan(400);
+        expect(response.status).toBe(200);
+        assertStringIncludes(await response.text(), 'data-theme="dark"');
       } finally {
         restore();
       }
 
-      const boot = {
-        loadKeys: seen.filter(
-          (sql) =>
-            sql.startsWith("SELECT key, value FROM settings WHERE key IN") &&
-            !sql.includes("latest_db_update"),
-        ),
-        schemaProbe: seen.filter((sql) => sql.includes("latest_db_update")),
-        versionProbe: seen.filter((sql) =>
-          sql.startsWith("SELECT value FROM settings WHERE key = ?"),
-        ),
-      };
-
-      // One combined round trip answers "is the schema current?" AND "is the
-      // migration history complete?" — the CREATE TABLE + SELECT id pair that
-      // used to run on every boot must not come back.
-      expect(boot.schemaProbe.length).toBe(1);
-      assertStringIncludes(boot.schemaProbe[0] ?? "", "applied_migrations");
+      // Both revision checks stay separate from the one boot read.
+      const reads = seen.filter((sql) =>
+        /SELECT (key, )?value FROM settings WHERE key /.test(sql),
+      );
+      expect(reads).toHaveLength(1);
+      assertStringIncludes(reads[0] ?? "", "applied_migrations");
       expect(seen.filter((sql) => sql.includes("CREATE TABLE")).length).toBe(0);
       expect(
         seen.filter((sql) => sql.includes("SELECT id FROM schema_migrations"))
           .length,
       ).toBe(0);
 
-      // The settings loads: one version probe plus one targeted key load.
-      // The script-version markers share the loadKeys SQL shape ("WHERE key
-      // IN (?, ?)"), so they show up here too — but only as ONE extra read.
-      expect(boot.versionProbe.length).toBe(1);
-      expect(boot.loadKeys.length).toBeLessThanOrEqual(2);
+      expect(
+        seen.filter((sql) => sql.includes("pragma_schema_version")),
+      ).toHaveLength(2);
 
       // No writes at all on a steady-state cold boot.
       expect(
@@ -83,10 +102,8 @@ describeWithEnv("cold-boot query chain", { db: true }, () => {
           .length,
       ).toBe(0);
 
-      // The line in the sand: the whole first request, boot tax included.
-      // If this grows, a new query joined the cold-start path — make sure it
-      // is deliberate (and overlapped, not sequential) before raising it.
-      expect(seen.length).toBeLessThanOrEqual(6);
+      // Two revision checks, the boot read and the public menu batch.
+      expect(seen.length).toBeLessThanOrEqual(4);
     } finally {
       setBuildTimestampForTest(null);
       setBuildCommitForTest(null);

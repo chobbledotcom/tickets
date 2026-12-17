@@ -8,9 +8,10 @@
  * and routes to the right response.
  */
 
-import { executeBatch, executeScript, getDb, queryAll } from "#db/client.ts";
+import { executeBatch, executeScript, getDb } from "#db/client.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
 import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
+import { readSettingEntries, settingsQuery } from "#db/settings/cache.ts";
 import {
   type SqlStatement,
   sql,
@@ -25,7 +26,8 @@ import { logDebug } from "#shared/logger.ts";
 import { nowIso } from "#shared/now.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { withErrorHandler } from "#shared/result.ts";
-import { recordScriptVersion } from "#shared/update.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { recordScriptVersion, SCRIPT_MARKER_KEYS } from "#shared/update.ts";
 import {
   ensureDefaultAttendeeStatus,
   loadMigrations,
@@ -90,13 +92,12 @@ type DbProbe = {
   /** Count of *current* migration ids recorded (orphaned rows from renamed
    *  migrations are ignored), or null when the table is missing. */
   appliedMigrations: number | null;
+  values?: ReadonlyMap<string, string>;
 };
 
-const SCHEMA_MARKERS_SQL = sql`SELECT key, value FROM settings WHERE key IN (${sqlLiteral(LATEST_DB_UPDATE_KEY)}, ${sqlLiteral(DB_SCHEMA_HASH_KEY)})`;
-
-/** Turn a probe's key/value rows into a lookup map. */
-const rowsToMap = (rows: readonly Record<string, unknown>[]) =>
-  new Map(rows.map((row) => [row.key as string, row.value as string]));
+const SCHEMA_MARKERS_SQL = settingsQuery(
+  sql`${sqlLiteral(LATEST_DB_UPDATE_KEY)}, ${sqlLiteral(DB_SCHEMA_HASH_KEY)}`,
+);
 
 /** Read the schema state from the marker rows a probe returned. */
 const markerState = (values: Map<string, string>): DbState => {
@@ -121,8 +122,7 @@ const runProbeQuery = async (
   onMissingHistory?: () => Promise<DbProbe>,
 ): Promise<DbProbe> => {
   try {
-    const rows = await queryAll<Record<string, unknown>>(probe);
-    return toProbe(rowsToMap(rows));
+    return toProbe(new Map(await readSettingEntries(probe)));
   } catch (error) {
     if (isMissingSettingsTableError(error)) return MISSING_SETTINGS_PROBE;
     if (onMissingHistory && isMissingMigrationsTableError(error)) {
@@ -142,15 +142,20 @@ const probeWithoutHistory = (): Promise<DbProbe> =>
 
 /** Read the schema state AND count the recorded migration history in one
  *  round trip — every isolate's first request pays for this. */
-const probeDbState = (): Promise<DbProbe> =>
-  runProbeQuery(
-    sql`${SCHEMA_MARKERS_SQL} UNION ALL SELECT 'applied_migrations', CAST(COUNT(*) AS TEXT) FROM ${sqlName(SCHEMA_MIGRATIONS_TABLE)} WHERE id IN (${sqlList(MIGRATION_IDS)})`,
+const probeDbState = (pageKeys?: readonly string[]): Promise<DbProbe> => {
+  const keys = pageKeys
+    ? [...SCRIPT_MARKER_KEYS, CONFIG_KEYS.SETTINGS_VERSION, ...pageKeys]
+    : SCRIPT_MARKER_KEYS;
+  return runProbeQuery(
+    sql`${SCHEMA_MARKERS_SQL} UNION ALL ${settingsQuery(keys)} UNION ALL SELECT 'applied_migrations', CAST(COUNT(*) AS TEXT) FROM ${sqlName(SCHEMA_MIGRATIONS_TABLE)} WHERE id IN (${sqlList(MIGRATION_IDS)})`,
     (values) => ({
       appliedMigrations: Number(values.get("applied_migrations")),
       state: markerState(values),
+      values,
     }),
     probeWithoutHistory,
   );
+};
 
 // ─── Creating a schema from scratch ─────────────────────────────
 
@@ -222,6 +227,8 @@ type InitDbOptions = {
   /** Set true only for setup, restore, and bootstrap callers that create a
    *  missing settings table. */
   allowMissingSettings?: boolean;
+  /** Only public renders start with an empty, request-local snapshot. */
+  pageKeys?: readonly string[];
 };
 
 /**
@@ -242,17 +249,20 @@ export const invalidateInitDbCache = (): void => {
  * Initialize database tables for an existing database.
  * Fresh database creation requires allowMissingSettings.
  * Uses an advisory lock to prevent concurrent migrations.
+ * Only a cold public render with a current schema gets the probe rows.
  */
-export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
+export const initDb = async (
+  opts: InitDbOptions = {},
+): Promise<ReadonlyMap<string, string> | undefined> => {
   const client = getDb();
   if (client === getReadyClient()) return;
-  await initDbUncached(opts.allowMissingSettings ?? false);
+  const stored = await initDbUncached(opts);
   // Self-record the running build's version so a parent host can read it back.
   // Best-effort and once per isolate (initDb caches the ready client below).
   // Inside a request, attach it as pending work so it overlaps instead of
   // gating the first response. Callers outside a request scope still wait for
   // it.
-  const recorded = recordScriptVersion();
+  const recorded = recordScriptVersion(stored);
   // A public render checks the revision right after rendering, so wait here
   // instead of bumping content_revision after the ETag is frozen.
   if (hasPendingWorkScope() && !publicPageCache()) {
@@ -261,6 +271,7 @@ export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
     await recorded;
   }
   setReadyClient(client);
+  return opts.pageKeys ? stored : undefined;
 };
 
 const requireAllowedInitialDbState = (
@@ -338,9 +349,17 @@ const withMigrationLease = <T>(
     if (held.stored) await releaseAfterMigrationFailure(held.token, error);
   });
 
-const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
-  const probe = await probeDbState();
-  if (await finishIfUpToDate(probe)) return;
+const initDbUncached = async ({
+  allowMissingSettings = false,
+  pageKeys,
+}: InitDbOptions): Promise<ReadonlyMap<string, string> | undefined> => {
+  const probe = await probeDbState(pageKeys);
+  if (await finishIfUpToDate(probe)) {
+    // Never reuse rows from before a migration or a history repair.
+    return probe.appliedMigrations === MIGRATION_IDS.length
+      ? probe.values
+      : undefined;
+  }
   requireAllowedInitialDbState(probe.state, allowMissingSettings);
 
   const lease = await acquireMigrationLock(allowMissingSettings);
@@ -370,6 +389,7 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
       "Database update is continuing on the next request.",
     );
   }
+  return;
 };
 
 // ─── Reset ──────────────────────────────────────────────────────
