@@ -25,6 +25,7 @@ import {
 } from "#test/specs/support/bulk-email.ts";
 import { asksNotToHearAboutPromotions } from "#test/specs/support/email-choices.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
+import { ensureOutgoingWatch } from "#test/specs/support/outgoing.ts";
 import {
   type TicketsWorld,
   whatTheyWereTold,
@@ -40,7 +41,7 @@ const booksPeople = (
   listingName: string,
   addresses: string[],
 ): Promise<void> => {
-  if (!world.messagesOut) watchWhatIsSent(world);
+  ensureOutgoingWatch(world, watchWhatIsSent);
   return peopleBookOnto(world, listingName, addresses);
 };
 

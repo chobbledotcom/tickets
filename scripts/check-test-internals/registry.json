@@ -1469,7 +1469,7 @@
   "test/specs/support/record-note-images.ts": 1,
   "test/specs/support/refund-safety/faults.ts": 1,
   "test/specs/support/refund-safety/history.ts": 3,
-  "test/specs/support/refund-safety/journeys.ts": 4,
+  "test/specs/support/refund-safety/journeys.ts": 3,
   "test/specs/support/refund-safety/merge-window.ts": 2,
   "test/specs/support/refund-safety/provider-script.ts": 4,
   "test/specs/support/retention.ts": 6,

@@ -22,16 +22,15 @@ const questionTextWithPicture = (name: string, imageId: number): string =>
 
 /** The prose block the question's own text renders in, named by the question
  * the site really filed. */
-const questionProseMarker = (world: TicketsWorld): string =>
-  `id="question-${world.buyerQuestion!.id}-prose"`;
+const questionProseSelector = (world: TicketsWorld): string =>
+  `div#question-${world.buyerQuestion!.id}-prose`;
 
 /** Hold the question's own prose block to its copy of the picture, so a
  * picture rendered anywhere else on the form never stands in for it. */
 function questionShowsPicture(this: TicketsWorld, _name: string): void {
   regionShowsPicture(
     scenarioBrowser(this).currentHtml,
-    questionProseMarker(this),
-    "div",
+    questionProseSelector(this),
     this,
   );
 }

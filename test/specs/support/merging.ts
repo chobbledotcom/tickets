@@ -6,12 +6,14 @@
  * the story rather than being worked around.
  */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryAll } from "#db/client.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   requiredWorldValue,
@@ -233,12 +235,14 @@ export const mergeDeciding = async (
     ]),
   );
   for (const decision of decisions) {
-    const offered = bookingChoices[decision.field] ?? [];
-    if (!offered.includes(decision.choice)) {
-      throw new Error(
-        `The merge page offered ${JSON.stringify(offered)} for ${decision.field}, not the ${decision.choice} the story chose`,
-      );
-    }
+    const offered = requireValue(
+      bookingChoices[decision.field],
+      `The merge page offered no choices for ${decision.field}`,
+    );
+    assert(
+      offered.includes(decision.choice),
+      `The merge page offered ${JSON.stringify(offered)} for ${decision.field}, not the ${decision.choice} the story chose`,
+    );
     fields[decision.field] = decision.choice;
     if (decision.money !== undefined) {
       const moneyField = moneyFieldFor(decision.field);
@@ -258,41 +262,42 @@ const mergeOutcomeOf = async (response: Response): Promise<MergeOutcome> => {
   // reply that did neither is a broken merge, not an outcome to report.
   expect(response.status).toBe(302);
   const flash = parseFlashCookie(response);
-  const message = flash.error ?? flash.success;
-  if (!message) {
-    throw new Error("The merge told the organiser nothing at all");
-  }
+  const message = requireValue(
+    flash.error ?? flash.success,
+    "The merge told the organiser nothing at all",
+  );
   // A refused merge gives the reason as an error; an applied one reports its
   // success instead.
   return { applied: !flash.error, message };
 };
+
+const soleBookingField =
+  (predicate: (field: string) => boolean, description: string) =>
+  (fields: readonly string[]): string => {
+    const matched = fields.filter(predicate);
+    assert(
+      matched.length === 1,
+      `Expected one ${description} among ${fields.length} offered bookings, found ${matched.length}`,
+    );
+    return firstOf(matched, `No ${description} found`)[0];
+  };
 
 /** The booking field booked through a bundle: the one offered slot that is
  * not the plain on-its-own booking. A slot key ends `parent:package`, so a
  * plain booking ends `:0:0`; the key's middle carries the booking's
  * timestamp, which can hold colons of its own, so the shape is read from the
  * end. */
-export const bundleBookingField = (fields: readonly string[]): string => {
-  const bundled = fields.filter((field) => !field.endsWith(":0:0"));
-  if (bundled.length !== 1) {
-    throw new Error(
-      `Expected one bundle part among ${fields.length} offered bookings, found ${bundled.length}`,
-    );
-  }
-  return bundled[0]!;
-};
+export const bundleBookingField = soleBookingField(
+  (field) => !field.endsWith(":0:0"),
+  "bundle part",
+);
 
 /** The booking field booked on its own: the one offered slot whose key ends
  * `:0:0` — no parent, no bundle. */
-export const plainBookingField = (fields: readonly string[]): string => {
-  const plain = fields.filter((field) => field.endsWith(":0:0"));
-  if (plain.length !== 1) {
-    throw new Error(
-      `Expected one on-its-own booking among ${fields.length} offered bookings, found ${plain.length}`,
-    );
-  }
-  return plain[0]!;
-};
+export const plainBookingField = soleBookingField(
+  (field) => field.endsWith(":0:0"),
+  "on-its-own booking",
+);
 
 /** One booking slot a duplicate pair holds: how many places, whether the slot
  * rides a bundle, and over which days. */
@@ -355,19 +360,18 @@ export const duplicatePairOnSlots: DuplicatesOnSlots = async (
         quantity: slot.quantity,
         ...(slot.date === undefined
           ? {}
-          : { date: slot.date, durationDays: slot.durationDays ?? 1 }),
+          : { date: slot.date, durationDays: slot.durationDays }),
       })),
       email,
       name: `${name} ${who}`,
       phone: "",
       special_instructions: "",
     });
-    if (!result.success) {
-      throw new Error(
-        `Failed to book the ${who.toLowerCase()} duplicate on the ${name}: ${result.reason}`,
-      );
-    }
-    return result.attendees[0]!;
+    assert(
+      result.success,
+      `Failed to book the ${who.toLowerCase()} duplicate on the ${name}`,
+    );
+    return firstOf(result.attendees, "Expected created attendee")[0];
   };
   const target = await bookingsFor(
     "Target",

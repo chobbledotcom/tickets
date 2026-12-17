@@ -5,11 +5,13 @@
  */
 
 import { settings } from "#db/settings.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
+  answersHosts,
+  callsTo,
   outgoingWatch,
-  watchesOutgoing,
 } from "#test/specs/support/outgoing.ts";
 import {
   keepWhatTheyWereTold,
@@ -45,16 +47,11 @@ const watchOutgoing = (
   world: TicketsWorld,
   answers: { providerStatus: number },
 ) =>
-  watchesOutgoing((url) => {
-    // The checker would say yes. A message turned down while this is standing
-    // by was turned down without the checker being asked at all.
-    if (url.includes("api.botpoison.com")) {
-      return new Response(JSON.stringify({ ok: true }));
-    }
-    if (url.includes("api.resend.com")) {
-      return new Response(null, { status: answers.providerStatus });
-    }
-    return null;
+  // The checker would say yes. A message turned down while this is standing
+  // by was turned down without the checker being asked at all.
+  answersHosts({
+    "api.botpoison.com": { body: JSON.stringify({ ok: true }) },
+    "api.resend.com": { status: answers.providerStatus },
   })(world);
 
 /** Spam protection is on exactly when both keys are set, and they are read on
@@ -146,9 +143,7 @@ export const whatVisitorWasTold = (world: TicketsWorld): string =>
 
 /** Whether the site asked the spam checker anything at all. */
 export const spamCheckWasAsked = (world: TicketsWorld): boolean =>
-  outgoingWatch(world).calls.some(({ url }) =>
-    url.includes("api.botpoison.com"),
-  );
+  callsTo(world, "api.botpoison.com").length > 0;
 
 /** Whether the site sent an email at all. Kept apart from reading the message
  * itself, so "nothing reached the owner" cannot be satisfied by a send whose
@@ -160,12 +155,14 @@ export const anEmailWasSent = (world: TicketsWorld): boolean =>
  * watch rather than an answer, so it fails loudly instead of reading as
  * "nothing was sent". */
 export const messageSent = (world: TicketsWorld): SentMessage => {
-  const watching = outgoingWatch(world);
-  const sent = watching.emailCall();
-  if (!sent) throw new Error("The site sent no email to read");
-  if (!sent.body)
-    throw new Error("The site sent an email with no message in it");
-  return sent.body as SentMessage;
+  const sent = requireValue(
+    outgoingWatch(world).emailCall(),
+    "The site sent no email to read",
+  );
+  return requireValue(
+    sent.body,
+    "The site sent an email with no message in it",
+  ) as SentMessage;
 };
 
 /** The parts of a sent message a story reads: who it went to, where a reply
@@ -180,10 +177,8 @@ export type SentMessage = {
 /** Every message the site sent, in the order it sent them. A story that causes
  *  a send after an earlier one reads the last here rather than the first. */
 export const messagesSent = (world: TicketsWorld): SentMessage[] =>
-  outgoingWatch(world)
-    .calls.filter(
-      ({ body, url }) => body !== null && url.includes("api.resend.com"),
-    )
+  callsTo(world, "api.resend.com")
+    .filter(({ body }) => body !== null)
     .map(({ body }) => body as SentMessage);
 
 /** An address on the owner's very own host. A sender claiming one of these is

@@ -16,6 +16,7 @@ import type {
 } from "#payment/refund-attempt.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { PaymentProvider } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
@@ -70,8 +71,6 @@ export interface RefundProviderScript {
   /** Queue one refund answer but hold it until the story releases it. */
   pause(...plan: RefundPlan): PausedProviderRefund;
 
-  /** How many charge reads the story made, for one provider or charge. */
-  readCount(provider?: PaymentProviderType, reference?: string): number;
   /** Every charge read, in the order the story made them. The array itself
    * stays readonly; the property can be reassigned, but no caller does. */
   reads: readonly ProviderReadCall[];
@@ -94,9 +93,6 @@ export interface RefundProviderScript {
     reference: string,
     charge: ChargeMoney,
   ): void;
-
-  /** Select a credentialed provider for new payments. */
-  useForNewPayments(provider: PaymentProviderType): Promise<void>;
 }
 
 const PROVIDERS = {
@@ -121,12 +117,10 @@ const answersFor = (
 ): PlannedRefund => {
   const key = keyOf(provider, reference);
   const answers = queued.get(key);
-  const answer = answers?.shift();
-  if (answer === undefined) {
-    throw new Error(
-      `The story gave ${provider} no refund answer for ${reference}`,
-    );
-  }
+  const answer = requireValue(
+    answers?.shift(),
+    `The story gave ${provider} no refund answer for ${reference}`,
+  );
   if (answers?.length === 0) queued.delete(key);
   return answer;
 };
@@ -167,13 +161,12 @@ export const installRefundProviderScript = (
   const readStubs = forEveryProvider((providerName, provider) =>
     stub(provider, "readCharge", (reference: string) => {
       reads.push({ provider: providerName, reference });
-      const answer = chargeAnswers.get(keyOf(providerName, reference));
-      if (answer === undefined) {
-        throw new Error(
+      return Promise.resolve(
+        requireValue(
+          chargeAnswers.get(keyOf(providerName, reference)),
           `The story gave ${providerName} no charge facts for ${reference}`,
-        );
-      }
-      return Promise.resolve(answer);
+        ),
+      );
     }),
   );
   const refundStubs = forEveryProvider((providerName, provider) =>
@@ -245,8 +238,6 @@ export const installRefundProviderScript = (
         started: started.promise,
       };
     },
-    readCount: (provider, reference) =>
-      countsMatching(reads, provider, reference),
     reads,
     sendCount: (provider, reference) =>
       countsMatching(sends, provider, reference),
@@ -256,10 +247,6 @@ export const installRefundProviderScript = (
     },
     showCharge: (provider, reference, charge) => {
       script.show(provider, reference, { resource: charge, status: "found" });
-    },
-    useForNewPayments: async (provider) => {
-      await script.giveCredentials(provider);
-      await settings.update.paymentProvider(provider);
     },
   };
   return script;

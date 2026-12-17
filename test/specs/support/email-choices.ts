@@ -12,6 +12,7 @@ import { queryOne } from "#db/client.ts";
 import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import {
   browserSeenBy,
   openAsNewcomer,
@@ -57,13 +58,11 @@ const choicesPathFor = async (email: string): Promise<string> =>
 /** The choices link inside one person's copy of an email — the address the
  * message really carried, not one the story built. A promotion without one is
  * itself wrong, so the miss fails loudly. */
-export const choicesLinkIn = (copy: { html: string }): string => {
-  const link = findAllLinks(copy).find(({ href }) =>
-    href.includes(CHOICES_PATH),
-  )?.href;
-  if (!link) throw new Error("Their copy carries no choices link");
-  return link;
-};
+export const choicesLinkIn = (copy: { html: string }): string =>
+  requireValue(
+    findAllLinks(copy).find(({ href }) => href.includes(CHOICES_PATH)),
+    "Their copy carries no choices link",
+  ).href;
 
 /** One person follows a choices link, and the story keeps their window and
  * their address for the steps that come after. */

@@ -5,8 +5,10 @@
  * separate browser of their own.
  */
 
+import { assert } from "@std/assert";
 import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import {
   browserSeenBy,
   newcomerSends,
@@ -15,7 +17,6 @@ import {
   openAdminPage,
   opensAdminPageAt,
   rememberBrowser,
-  visiting,
 } from "#test/specs/support/browser.ts";
 import {
   type RowOnList,
@@ -69,17 +70,17 @@ export const ownerSendsInviteForm: InvitesSomebody = async (
 
 /** The one-time link on a page the owner was shown, or nothing when the site
  * gave them none. */
-export const inviteLinkIn = (said: string): string | null =>
-  said.match(/\/join\/[A-Za-z0-9_-]+/)?.[0] ?? null;
+export const inviteLinkIn = (said: string): string | undefined =>
+  Array.from(said.matchAll(/\/join\/[A-Za-z0-9_-]+/g), ([link]) => link)[0];
 
 /** The owner fills in the rendered invite form and reads back the link the
  * site gives them, for every story that needs a working invite rather than a
  * refused one. */
-export const createStaffInvite: InvitesSomebody = async (world, who, role) => {
-  const link = inviteLinkIn(await ownerSendsInviteForm(world, who, role));
-  if (!link) throw new Error(`The owner was given no link to send ${who}`);
-  return link;
-};
+export const createStaffInvite: InvitesSomebody = async (world, who, role) =>
+  requireValue(
+    inviteLinkIn(await ownerSendsInviteForm(world, who, role)),
+    `The owner was given no link to send ${who}`,
+  );
 
 /** One person's row on the list of everybody who may sign in, found by the
  * username that links into their own page. The site files usernames in lower
@@ -90,11 +91,12 @@ export const rowForPersonOnList = (
   who: string,
 ): RowOnList => {
   const html = browserSeenBy(world, ORGANISER).currentHtml;
-  const found = rowsOnList(html, /\/admin\/users\/(\d+)$/).find(
-    (row) => row.name.toLowerCase() === who.toLowerCase(),
+  return requireValue(
+    rowsOnList(html, /\/admin\/users\/(\d+)$/).find(
+      (row) => row.name.toLowerCase() === who.toLowerCase(),
+    ),
+    `The list holds nobody called "${who}"`,
   );
-  if (!found) throw new Error(`The list holds nobody called "${who}"`);
-  return found;
 };
 
 /** The owner opens the list of everybody who may sign in. */
@@ -183,21 +185,14 @@ export const invitedRoleJourney = (named: {
     await logStaffIn(world, who, named.browserName);
   };
 
-  /** Somebody invited, activated and signed in — or signed in now. Signing in
-   * a second person after a first is a story bug: every later step would
-   * quietly be taken by the first one. */
+  /** Somebody invited, activated and signed in. Signing in a second person
+   * after a first is a story bug: every later step would quietly be taken by
+   * the first one. */
   const signedIn: ActOnOnePerson = async (world, who) => {
-    const slot = `who is signed in as the ${named.role}`;
-    if (world.things.recall("browser", named.browserName)) {
-      const seen = world.things.recall("told", slot);
-      if (seen !== who) {
-        throw new Error(
-          `${seen} is already the signed-in ${named.role}, so ${who} cannot be as well`,
-        );
-      }
-      return;
-    }
-    world.things.remember("told", slot, who);
+    assert(
+      !world.things.recall("browser", named.browserName),
+      `Someone is already the signed-in ${named.role}, so ${who} cannot be as well`,
+    );
     await invites(world, who);
     await followsInvite(world);
     await logsIn(world, who);
@@ -231,13 +226,6 @@ export const managerAcceptsInviteAndLogsIn: ActOnOnePerson = async (
 /** One named manager's signed-in browser. */
 export const managerBrowser = (world: TicketsWorld, who: string): TestBrowser =>
   browserSeenBy(world, managerBrowserName(who));
-
-/** A manager opens a page in their own signed-in browser. */
-export const openManagerPage = (
-  world: TicketsWorld,
-  who: string,
-  path: string,
-): Promise<TestBrowser> => visiting(managerBrowser(world, who), path);
 
 /** Whether somebody can sign in with this password, proved by opening a page
  * only the signed-in staff may see. Merely being refused once proves

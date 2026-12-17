@@ -89,9 +89,8 @@ const keepAnswer = async (
   world.things.remember("told", TOOL_ANSWER, await (await response).text());
 };
 
-/** A listing the story talks about, made the first time it is named. */
+/** A listing the story talks about. */
 export const listingForStory: ActOnOneThing = async (world, name) => {
-  if (world.things.recall("listing", name)) return;
   await putsPlainThingOnSale(world, name);
 };
 

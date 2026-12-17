@@ -5,6 +5,7 @@
  * listing offers move with the calendar.
  */
 
+import { assert } from "@std/assert";
 import { addDays } from "#shared/dates.ts";
 import { adminBrowser } from "#test/specs/support/browser.ts";
 import {
@@ -37,9 +38,7 @@ export const staysOn: ReadAboutOneThing<Attendee[]> = (world, name) =>
  * has been booked, so a story never carries on with no stay to talk about. */
 export const newestStayOn: ReadAboutOneThing<number> = async (world, name) => {
   const booked = await staysOn(world, name);
-  if (booked.length === 0) {
-    throw new Error(`No stay has been booked on the ${name}`);
-  }
+  assert(booked.length > 0, `No stay has been booked on the ${name}`);
   return Math.max(...booked.map((stay) => stay.id));
 };
 

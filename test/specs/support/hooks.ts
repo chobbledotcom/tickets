@@ -12,7 +12,7 @@ import { setupTestDbEnvironment } from "#test-utils/db.ts";
 import { clearTestEncryptionKey } from "#test-utils/env.ts";
 import { reclaimLeakedFdsNow } from "#test-utils/reclaim-fds.ts";
 import { namedThings, putsThingsBack } from "./memory.ts";
-import { addDatabaseCleanup, type TicketsWorld } from "./world.ts";
+import { setupWorldDatabase, type TicketsWorld } from "./world.ts";
 
 Before(async function (this: TicketsWorld): Promise<void> {
   this.cleanup = putsThingsBack();
@@ -20,11 +20,11 @@ Before(async function (this: TicketsWorld): Promise<void> {
   this.evidencePages = new Map();
   this.providerCharges = new Map();
   this.things = namedThings();
-  const cleanupDb = await setupTestDbEnvironment(true).catch((error) => {
-    clearTestEncryptionKey();
-    throw error;
-  });
-  addDatabaseCleanup(this, cleanupDb, clearTestEncryptionKey);
+  await setupWorldDatabase(
+    this,
+    () => setupTestDbEnvironment(true),
+    clearTestEncryptionKey,
+  );
 });
 
 After(
@@ -34,14 +34,7 @@ After(
     hook: ITestCaseHookParameter,
   ): Promise<void> {
     try {
-      await captureScenarioEvidence(
-        this,
-        hook,
-        process.env[SPEC_EVIDENCE_ENV],
-        async () =>
-          (await import("#scripts/specs/evidence/capture.ts"))
-            .captureCurrentScenarioEvidence,
-      );
+      await captureScenarioEvidence(this, hook, process.env[SPEC_EVIDENCE_ENV]);
     } finally {
       try {
         await this.cleanup.runAll();

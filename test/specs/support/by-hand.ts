@@ -6,6 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   definedFields,
   openAdminPage,
@@ -59,10 +60,10 @@ export const organiserAddsBooking = (
 export const downloadAttendeeList: ReadAboutOneThing = async (world, name) => {
   const path = rosterPath(world, name);
   const browser = await openAdminPage(world, path);
-  const download = browser.links.find(({ href }) => href.includes("/export"));
-  if (!download) {
-    throw new Error(`The ${name} roster offers no attendee list to download`);
-  }
+  const download = requireValue(
+    browser.links.find(({ href }) => href.includes("/export")),
+    `The ${name} roster offers no attendee list to download`,
+  );
   const csv = new TextDecoder().decode(
     await browser.downloadBytes(download.href),
   );

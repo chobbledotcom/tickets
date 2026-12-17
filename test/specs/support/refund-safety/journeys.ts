@@ -3,7 +3,6 @@
 import { expect } from "@std/expect";
 import { spy, stub } from "@std/testing/mock";
 import * as v from "valibot";
-import { requireListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
@@ -33,7 +32,7 @@ import { setupStripe } from "#test-utils/settings.ts";
 import { makeSumupClient, withSumupClient } from "#test-utils/sumup.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Listing, PaymentProviderType } from "#types";
-import { refundSafety, type SafetyBooking, safetyBooking } from "./state.ts";
+import { refundSafety, type SafetyBooking } from "./state.ts";
 
 const safeName = (value: string): string =>
   value.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
@@ -80,14 +79,14 @@ const startHostedCheckout = async (
 
 const completeStripePayment: CompletePublicPayment = async (filled, name) => {
   const sessionId = `cs_safety_${name}`;
-  let intent: CheckoutIntent | null = null;
+  const captured: { intent: CheckoutIntent | null } = { intent: null };
   let browser: TestBrowser;
   {
     using _checkout = stub(
       stripePaymentProvider,
       "createCheckoutSession",
       (created) => {
-        intent = created;
+        captured.intent = created;
         return Promise.resolve({
           checkoutUrl: HOSTED_CHECKOUT_URL,
           sessionId,
@@ -96,9 +95,10 @@ const completeStripePayment: CompletePublicPayment = async (filled, name) => {
     );
     browser = await startHostedCheckout(filled);
   }
-  if (intent === null) {
-    throw new Error("The public booking never reached Stripe");
-  }
+  const intent = requireValue(
+    captured.intent,
+    "The public booking never reached Stripe",
+  );
   await completePaidCheckout(intent, sessionId);
   return {
     amount: priceCheckout(intent).total,
@@ -311,10 +311,10 @@ const isListedRefundCase = (link: { readonly text: string }): boolean =>
 type FollowsARefundCase = (browser: TestBrowser) => Promise<void>;
 
 export const openListedRefundCase: FollowsARefundCase = async (browser) => {
-  const detail = browser.links.find(isListedRefundCase);
-  if (detail === undefined) {
-    throw new Error("Refund recovery listed no provider case");
-  }
+  const detail = requireValue(
+    browser.links.find(isListedRefundCase),
+    "Refund recovery listed no provider case",
+  );
   await browser.clickLink(detail.text);
 };
 
@@ -342,15 +342,3 @@ export const ownerDeletesAttendee: OwnerJourney = submitOwnerAction({
   action: "Delete",
   button: "Delete Customer",
 });
-
-/** Press the attendee overview's rendered provider refresh button. */
-export const ownerRefreshesPayment: OwnerJourney = continueFromAttendee(
-  (browser) => browser.submitForm({}, "Refresh payment status"),
-);
-
-/** Reload the stored listing after a journey that may have changed it. */
-export const safetyListing = (
-  world: TicketsWorld,
-  who: string,
-): ReturnType<typeof requireListingWithCount> =>
-  requireListingWithCount(safetyBooking(world, who).listingId);

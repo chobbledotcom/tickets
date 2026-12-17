@@ -1,9 +1,11 @@
 /** The invoices an organiser sends for what a booking still owes, and the link
  *  the buyer is sent to read one. */
 
+import { requireValue } from "#shared/required-value.ts";
 import {
   keepsWhatTheOrganiserSaw,
   openAdminPage,
+  requireGroup,
   scenarioBrowser,
   submitRenderedAdminForm,
 } from "#test/specs/support/browser.ts";
@@ -36,14 +38,13 @@ export const invoiceAddress = (world: TicketsWorld): string =>
 
 /** The number the site filed the last invoice under, read from its own
  *  address. */
-export const invoiceNumber = (world: TicketsWorld): number => {
-  const matched = invoiceAddress(world).match(/\/admin\/invoices\/(\d+)$/);
-  const number = matched?.[1];
-  if (number === undefined) {
-    throw new Error(`No invoice number in ${invoiceAddress(world)}`);
-  }
-  return Number(number);
-};
+export const invoiceNumber = (world: TicketsWorld): number =>
+  Number(
+    requireGroup(
+      invoiceAddress(world).match(/\/admin\/invoices\/(\d+)$/),
+      `No invoice number in ${invoiceAddress(world)}`,
+    ),
+  );
 
 /** Send one invoice form and keep what the organiser saw, handing the window
  *  back for a caller that needs where it landed. */
@@ -112,11 +113,10 @@ export const sendInvoice: StoryJourney<[text?: string | null], void> = async (
 /** Show the preview page for the story's booking without making the invoice.
  *  What the page offers is kept for the story to read. */
 export const previewInvoiceFor = async (world: TicketsWorld): Promise<void> => {
-  if ((await openPreviewOrRefusal(world)) === null) {
-    throw new Error(
-      `The site did not show the preview page: ${world.invoicePath}`,
-    );
-  }
+  requireValue(
+    await openPreviewOrRefusal(world),
+    `The site did not show the preview page: ${world.invoicePath}`,
+  );
 };
 
 /** Change the invoice text on the preview page and press Update preview, so
@@ -168,21 +168,19 @@ export const invoiceDetails = async (world: TicketsWorld): Promise<string> => {
 };
 
 /** The last message the site sent, which is the one the story just caused. */
-export const invoiceEmail = (world: TicketsWorld): SentMessage => {
-  const sent = messagesSent(world).at(-1);
-  if (sent === undefined) throw new Error("The site sent no email to read");
-  return sent;
-};
+export const invoiceEmail = (world: TicketsWorld): SentMessage =>
+  requireValue(messagesSent(world).at(-1), "The site sent no email to read");
 
 /** The link to the invoice out of the message the site sent the buyer. */
 export const invoiceLinkFromEmail = (world: TicketsWorld): string => {
-  const html = invoiceEmail(world).html;
-  const links = html === undefined ? [] : findAllLinks(html);
-  for (const { href } of links) {
-    const match = href.match(/(\/invoice\/[A-Za-z0-9_-]+)$/);
-    if (match) return match[1]!;
-  }
-  throw new Error("The email carried no invoice link");
+  const html = requireValue(
+    invoiceEmail(world).html,
+    "The email carried no HTML body",
+  );
+  const link = findAllLinks(html)
+    .map(({ href }) => href.match(/(\/invoice\/[A-Za-z0-9_-]+)$/)?.[1])
+    .find((href): href is string => href !== undefined);
+  return requireValue(link, "The email carried no invoice link");
 };
 
 /** How many invoices the list page names. */

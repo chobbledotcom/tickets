@@ -1,5 +1,7 @@
+import { assert } from "@std/assert";
 import { parse } from "@std/csv/parse";
 import { getSessionCookieName } from "#shared/cookies.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The one cookie that authenticates a captured page. Other browser cookies do
@@ -9,7 +11,7 @@ export const sessionCookie = (
 ): string => {
   const name = getSessionCookieName();
   const value = browser.debugCookies().get(name);
-  if (!value) throw new Error("The browser has no admin session cookie");
+  assert(value, "The browser has no admin session cookie");
   return `${name}=${value}`;
 };
 
@@ -19,10 +21,11 @@ export const csvDateColumn = (csv: string): string =>
   [
     "Date",
     ...parse(csv, { skipFirstRow: true }).map((row) => {
-      const date = row.Date;
-      if (typeof date !== "string" || date.trim() === "") {
-        throw new Error("Attendee CSV is missing the Date field");
-      }
+      const date = requireValue(
+        row.Date,
+        "Attendee CSV is missing the Date field",
+      );
+      assert(date.trim() !== "", "Attendee CSV is missing the Date field");
       return date;
     }),
   ].join("\n");
