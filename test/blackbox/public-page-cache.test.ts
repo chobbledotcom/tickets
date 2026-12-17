@@ -37,19 +37,23 @@ const expectPolicy = (response: Response, seconds: number) => {
   );
 };
 
-const revalidate = async (path: string, tag: string) => {
+const tracePage = async (path: string, headers?: HeadersInit) => {
   const queries: string[] = [];
   const restore = recordQueries(queries);
   try {
-    const response = await browse(path, { "if-none-match": tag });
-    expect(response.status).toBe(304);
-    expect(await response.text()).toBe("");
-    expect(getHeader(response, "etag")).toBe(tag);
-    expectPolicy(response, 60);
-    return queries;
+    return { queries, response: await browse(path, headers) };
   } finally {
     restore();
   }
+};
+
+const revalidate = async (path: string, tag: string) => {
+  const { queries, response } = await tracePage(path, { "if-none-match": tag });
+  expect(response.status).toBe(304);
+  expect(await response.text()).toBe("");
+  expect(getHeader(response, "etag")).toBe(tag);
+  expectPolicy(response, 60);
+  return queries;
 };
 
 describeWithEnv("public page revalidation", { db: true }, () => {
@@ -80,6 +84,68 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(getHeader(response, "etag")).toMatch(/^W\/"p1\.open\./);
   });
 
+  it("ends idle renders at the revision check even with a live lease", async () => {
+    await enablePublicSite();
+    await createTestNewsPost("Opening night");
+    using time = new FakeTime();
+    await browse("/listings");
+    const db = rawDbClient();
+    await db.execute(
+      "UPDATE maintenance_tasks SET next_run_at = 9999999999999",
+    );
+    await db.execute(
+      "UPDATE maintenance_tasks SET next_run_at = 0, lease_token = 'held', lease_expires_at = 9999999999999 WHERE name = 'database_pruning'",
+    );
+    for (const path of ["/", "/listings", "/feeds/news.rss"]) {
+      time.tick(61_000);
+      const { queries, response } = await tracePage(path);
+      expect(response.status).toBe(200);
+      expectPolicy(response, 60);
+      expect(queries.at(-1)).toContain("pragma_schema_version");
+      expect(queries.at(-1)).toContain("maintenance_tasks");
+    }
+    time.tick(61_000);
+    const wildcard = await tracePage("/listings", { "if-none-match": "*" });
+    expect(wildcard.response.status).toBe(304);
+    expect(wildcard.queries.at(-1)).toContain("pragma_schema_version");
+  });
+
+  it("checks for missing work after the idle throttle expires", async () => {
+    await enablePublicSite();
+    using time = new FakeTime();
+    const path = "/listings";
+    await browse(path);
+    const db = rawDbClient();
+    await db.execute(
+      "UPDATE maintenance_tasks SET next_run_at = 9999999999999",
+    );
+    time.tick(61_000);
+    await browse(path);
+    await db.execute(
+      "DELETE FROM maintenance_tasks WHERE name = 'database_pruning'",
+    );
+    const pruning = async () => {
+      const result = await db.execute(
+        "SELECT last_finished_at FROM maintenance_tasks WHERE name = 'database_pruning'",
+      );
+      return result.rows;
+    };
+    await browse(path);
+    expect(await pruning()).toEqual([]);
+    {
+      // The throttle expires after the first revision read, during the render.
+      using _advance = aroundDbRead(
+        (query) => query.startsWith("SELECT key, value FROM settings WHERE"),
+        (read) => {
+          time.tick(61_000);
+          return read();
+        },
+      );
+      expect((await browse(path)).status).toBe(200);
+    }
+    expect(Number((await pruning())[0]?.last_finished_at)).toBeGreaterThan(0);
+  });
+
   it("wakes due work on a 304 and checks idle listings in one read", async () => {
     await enablePublicSite();
     using time = new FakeTime("2032-01-01T00:00:00Z");
@@ -108,15 +174,11 @@ describeWithEnv("public page revalidation", { db: true }, () => {
       "DROP TABLE maintenance_tasks",
     ]) {
       await db.execute(change);
-      const queries: string[] = [];
-      const restore = recordQueries(queries);
-      try {
-        const page = await browse("/page/missing", { "if-none-match": "*" });
-        expect(page.status).toBe(404);
-        expect(page.headers.get("etag")).toBeNull();
-      } finally {
-        restore();
-      }
+      const { queries, response } = await tracePage("/page/missing", {
+        "if-none-match": "*",
+      });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("etag")).toBeNull();
       expect(queries.some((query) => query.includes("maintenance_tasks"))).toBe(
         true,
       );
