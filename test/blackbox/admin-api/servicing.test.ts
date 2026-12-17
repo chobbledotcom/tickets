@@ -16,20 +16,41 @@ const costs = ADMIN_API_RESOURCES["service-costs"];
 const getEvent = async (api: Api, id: number) =>
   expectJson(await api.get(`${EVENTS}/${id}`), 200, events.singleSchema).event;
 
+const dailyRoom = (api: Api) =>
+  addListing(api, { listing_type: "daily", max_attendees: 2, name: "Gallery" });
+
 it("does not expose an unexpected ledger error as an input refusal", () => {
   const error = new Error("Private ledger details");
   expect(() => serviceWriteFailure(error)).toThrow(error.message);
 });
 
 describeWithEnv("Admin API service events", { db: true }, () => {
+  it("keeps the job date but not the daily range after a switch to standard", async () => {
+    const { api } = await openShop();
+    const { id } = await dailyRoom(api);
+    const hold = { listing_id: id, quantity: 1 };
+    const date = "2099-05-03";
+    const { event } = expectJson(
+      await api.post(EVENTS, { date, days: 5, holds: [hold], name: "Repairs" }),
+      201,
+      events.singleSchema,
+    );
+    expect(event.days).toBe(5);
+    const change = await api.put(`/api/admin/listings/${id}`, {
+      listing_type: "standard",
+    });
+    expect(change.status).toBe(200);
+    expect(await getEvent(api, event.id)).toMatchObject({
+      date,
+      days: 1,
+      holds: [{ ...hold, date: null, days: 1 }],
+    });
+  });
+
   it("keeps dated holds on an edit and releases them only with a current revision and an explicit zero", async () => {
     const { api, app } = await openShop();
     const session = await openSessionApi(app);
-    const { id } = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 2,
-      name: "Gallery",
-    });
+    const { id } = await dailyRoom(api);
     const hold = { listing_id: id, quantity: 2 };
     const span = { date: "2099-03-03", days: 3 };
     const body = { ...span, holds: [hold], name: "Painting" };

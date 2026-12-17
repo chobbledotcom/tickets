@@ -251,8 +251,7 @@ describeWithEnv(
         [linked.event.name, PREVIEW_LISTINGS[1].name, "1"],
         [unlinked.event.name, t("servicing.no_places_held"), "0"],
       ]);
-      const dashboardHtml = (await owner.get("/admin/")).html;
-      expectIncludesAll(dashboardHtml, [
+      expectIncludesAll((await owner.get("/admin/")).html, [
         linked.event.name,
         unlinked.event.name,
         t("servicing.no_places_held"),

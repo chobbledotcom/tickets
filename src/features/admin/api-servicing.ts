@@ -19,8 +19,10 @@ import {
   SERVICING_NOT_FOUND,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
+import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { compact, fieldById } from "#fp";
 import { serviceWriteFailure } from "#routes/admin/api-servicing-failure.ts";
 import {
   costEditFeedback,
@@ -97,18 +99,26 @@ const costRow = ({
 });
 
 const eventResponse = async (event: ServicingEvent, status: number) => {
-  const rows = status === 201 ? [] : await getServicingCosts(event.id);
+  const [rows, listings] = await Promise.all([
+    status === 201 ? [] : getServicingCosts(event.id),
+    getListingsWithCountsByIds(event.bookings.map((hold) => hold.listingId)),
+  ]);
+  const types = fieldById("listingType")(compact(listings));
+  const timing = serviceTimings(event, types);
   const answer: EventAnswer = {
     event: {
       costs: rows.map(costRow),
-      date: event.date,
-      days: serviceTimings(event).dayCount,
-      holds: event.bookings.map((booking) => ({
-        date: booking.date ?? null,
-        days: booking.durationDays ?? 1,
-        listing_id: booking.listingId,
-        quantity: holdQuantity(booking),
-      })),
+      date: timing.startDate || event.date,
+      days: timing.dayCount,
+      holds: event.bookings.map((booking) => {
+        const range = timing.daily.get(booking.listingId);
+        return {
+          date: range?.startDate ?? null,
+          days: range?.dayCount ?? 1,
+          listing_id: booking.listingId,
+          quantity: holdQuantity(booking),
+        };
+      }),
       id: event.id,
       name: event.name,
       revision: servicingStateRevision(event),

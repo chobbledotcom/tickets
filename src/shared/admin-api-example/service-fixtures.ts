@@ -44,7 +44,7 @@ export const serviceExamples = (listingId: number) =>
       },
     ),
     serviceExample(
-      { date: "2026-11-24", days: 1, holds: [], name: "Venue insurance" },
+      { date: null, days: 1, holds: [], name: "Venue insurance" },
       {
         amount: 12000,
         idempotency_key: "preview:servicing:venue-insurance:renewal",
