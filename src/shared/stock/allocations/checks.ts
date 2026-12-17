@@ -47,7 +47,7 @@ const insufficientQuantityError = (
     requested,
   });
 
-type CheckableStockItem = Pick<
+export type CheckableStockItem = Pick<
   StockItemCoreFields,
   "quantity" | "status" | "trackingMode"
 >;

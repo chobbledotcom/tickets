@@ -26,10 +26,17 @@ import {
   placeHold,
   releaseHold,
 } from "#test/blackbox/stock/holds.ts";
-import { LIST, PATH } from "#test/blackbox/stock/items.ts";
+import {
+  itemSnapshot,
+  LIST,
+  moveItem,
+  PATH,
+  readsItem,
+} from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
@@ -40,6 +47,46 @@ const create = "Place hold";
 const release = "Release hold";
 
 describeWithEnv("blackbox > hold forms", { db: true }, () => {
+  it("refuses a hold after retirement or deletion between the two review reads", async () => {
+    using _clock = new FakeTime(saturday);
+    const room = await hire("Lighting hire");
+    const item = await room.unit("FLOOD");
+    const { app, api } = room;
+    const page = await app.get(`${LIST}/${item.id}`);
+    const snapshot = await itemSnapshot(api, item.id);
+    const submit = async () => {
+      const restore = wrapDbClient({
+        batch: () => {},
+        execute: () => null,
+        takeBatch: ([first, second]) =>
+          first && !second && readsItem(first.sql)
+            ? Promise.resolve([snapshot])
+            : null,
+      });
+      try {
+        return await pressStock(app, page, review, {
+          heldFor: "Sam",
+          lastDay: SUN,
+        });
+      } finally {
+        restore();
+      }
+    };
+    expect((await moveItem(api, item.id, "retire", item.revision)).status).toBe(
+      200,
+    );
+    const stale = await submit();
+    expect(stale.status).toBe(409);
+    expect(stale.html).toContain(t("stock.hold.error.stale"));
+    expect(boxText(stale.html, "intent")).toBe("review");
+    expect(boxText(stale.html, "heldFor")).toBe("Sam");
+    const deleted = await api.del(`${PATH}/${item.id}`, {
+      confirm_identifier: item.name,
+    });
+    expect(deleted.status).toBe(200);
+    expect((await submit()).status).toBe(404);
+  });
+
   it("reviews the lowest free quantity across the dates and checks it again at save", async () => {
     using _clock = new FakeTime(saturday);
     const room = await hire("Sound hire");

@@ -41,6 +41,28 @@ describe("stock plan search limits", () => {
     }
   });
 
+  it("charges a forced pick before it checks two empty pools in numeric order", () => {
+    const input = poolPlan(1);
+    const catalog = {
+      ...input.catalog,
+      poolLinks: [11, 2, 10].map((poolId) => ({
+        listingId: 1,
+        poolId,
+        quantityRequired: 1,
+      })),
+    };
+    const resultAt = (nodeBudget: number) =>
+      planForecastGroups({ ...input, catalog, nodeBudget })[0]?.result;
+    expect(resultAt(3)).toEqual({ kind: "not_verified" });
+    expect(resultAt(4)).toEqual({
+      day: JUNE_SAT.startDay,
+      kind: "short",
+      missing: 1,
+      resourceId: 2,
+      resourceKind: "pool",
+    });
+  });
+
   it("requires a final check even when all orders need the only member", () => {
     const [group] = planForecastGroups({
       ...poolPlan(1),

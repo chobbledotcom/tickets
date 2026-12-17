@@ -9,6 +9,7 @@ import type {
   BookingAttendeeIdentity,
   BookingWindow,
 } from "#shared/stock/allocations/rules.ts";
+import type { ForecastBooking } from "#shared/stock/forecast/compute.ts";
 import {
   coverBooking,
   type DemandCatalog,
@@ -25,13 +26,6 @@ import {
   PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
-
-export type CatalogImpactBooking = BookingAttendeeIdentity & {
-  readonly listingId: number;
-  readonly quantity: number;
-  readonly refunded: boolean;
-  readonly window: BookingWindow;
-};
 
 export type CatalogResourceDiff = {
   readonly afterAllocated: number;
@@ -220,7 +214,7 @@ const evaluateBookingOn = (
   allocsByBooking: ReadonlyMap<number, readonly AllocationCoreFields[]>,
 ) => {
   const index = indexDemand(catalog, itemsById);
-  return (booking: CatalogImpactBooking): ImpactSide => {
+  return (booking: ForecastBooking): ImpactSide => {
     const rows = allocsByBooking.get(booking.listingAttendeeId) ?? [];
     const { allocated, requirements } = coverBooking(index, booking, rows, {
       kind: "committed",
@@ -246,7 +240,7 @@ export const computeCatalogEditImpact = (input: {
   readonly afterCatalog: DemandCatalog<DemandItem>;
   readonly allocations: readonly AllocationCoreFields[];
   readonly beforeCatalog: DemandCatalog<DemandItem>;
-  readonly bookings: readonly CatalogImpactBooking[];
+  readonly bookings: readonly ForecastBooking[];
   readonly poolNames: ReadonlyMap<number, string>;
 }): CatalogEditImpact => {
   const beforeItems = byId(input.beforeCatalog.items);

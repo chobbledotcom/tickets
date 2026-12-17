@@ -22,8 +22,7 @@ export const addsLocationOverload = (
   (after.weightG.overloaded && after.weightG.used > before.weightG.used) ||
   (after.volumeCm3.overloaded && after.volumeCm3.used > before.volumeCm3.used);
 
-/** One destination bin or ancestor whose known capacity limit a return exceeded.
- *  @unread-fields external-output: serialized by wireStockAllocationTransition. */
+/** One destination bin or ancestor where a return exceeded the capacity limit. */
 export type ReturnLocationOverload = {
   readonly capacity: LocationCapacity;
   readonly locationId: number;

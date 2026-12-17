@@ -7,6 +7,7 @@ import { addDays, dateRange } from "#shared/dates.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { findAllocationCapacityConflict } from "#shared/stock/allocations/custody-calendar.ts";
 import {
+  type ActiveAllocationInterval,
   type AllocationCoreFields,
   type BookingWindow,
   windowCoversDay,
@@ -44,9 +45,7 @@ export type RevisionedAllocation = AllocationCoreFields & {
 };
 
 /** Active allocation paired with its booking window (dated or undated). */
-export type PlanAllocation = RevisionedAllocation & {
-  readonly window: BookingWindow;
-};
+export type PlanAllocation = RevisionedAllocation & ActiveAllocationInterval;
 
 /** Catalog item with optional revision for canonical review snapshots. */
 export type PlanItem = DemandItem & {

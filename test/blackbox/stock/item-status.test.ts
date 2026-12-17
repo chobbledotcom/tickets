@@ -23,6 +23,7 @@ import {
   listedItems,
   moveItem,
   PATH,
+  readsItem,
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -228,10 +229,6 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
 
     it("moves a new item on the primary when the replica cannot see it", async () => {
       const { api, tent } = await roomWithTent();
-      const readsItem = (statement: string): boolean =>
-        statement.startsWith("SELECT") &&
-        statement.includes("stock_items") &&
-        statement.includes("sku_index");
       using _replica = aroundDbRead(readsItem, () =>
         Promise.resolve(emptyResultSet()),
       );

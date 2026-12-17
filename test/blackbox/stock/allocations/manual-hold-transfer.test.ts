@@ -28,6 +28,7 @@ import {
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { expectStockReplay } from "#test/blackbox/stock/allocations/replay.ts";
 import {
+  expectHoldLocation,
   expectSaturdayShortage,
   placeHold,
   releaseHold,
@@ -110,6 +111,7 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       t("stock.allocation.transfer_hold_action"),
       t("stock.hold.release"),
     ]);
+    expectHoldLocation(stockPage, hold.held_for, item.location_id);
     expect(stockPage.html).not.toContain(`<option value="${held.id}"`);
 
     const session = await createTestScannerSession();

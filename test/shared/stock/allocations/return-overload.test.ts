@@ -322,7 +322,6 @@ describe("Slice E wire, warning, and feature formatting helpers", () => {
         allocation: {
           id: 49,
           itemName: "Cable",
-          itemQuantity: 2,
           quantity: 1,
           revision: 1,
           sku: "CBL-1",

@@ -5,6 +5,7 @@ import { computeStockForecast } from "#shared/stock/forecast/compute.ts";
 import {
   coverBooking,
   indexDemand,
+  lazyKitLookup,
   type StockResourceKey,
 } from "#shared/stock/forecast/demand.ts";
 import { KitQuantityOverflow } from "#shared/stock/kit-rollup.ts";
@@ -54,13 +55,22 @@ it("counts a hold only through its last day and keeps it separate from assignmen
   expect(forecast.shortageDays).toBe(1);
 });
 
+it("omits kit requirements outside the forecast catalogue", () => {
+  const lookup = lazyKitLookup({
+    items: [member(1), stockDemandItem(3)],
+    kitLinks: [stockKitLink(1, 2), stockKitLink(4, 3)],
+  });
+  expect(lookup(1)).toEqual([]);
+  expect(lookup(4)).toEqual([]);
+});
+
 it("asks for a manual check instead of claiming a shortage when discovery stops", () => {
   const forecast = computeStockForecast({
-    allocations: [],
+    allocations: [stockAllocation(7, 3)],
     bookings: [booking],
     days: [today],
-    itemLinks: [],
-    items: [member(1), member(2)],
+    itemLinks: [{ listingId: 1, quantityRequired: 1, stockItemId: 3 }],
+    items: [member(1), member(2), stockDemandItem(3)],
     kitLinks: [],
     nodeBudget: 1,
     poolLinks: [link],
@@ -70,7 +80,13 @@ it("asks for a manual check instead of claiming a shortage when discovery stops"
   expect(forecast.planGroups[0]?.result).toEqual({ kind: "not_verified" });
   expect(forecast.days[0]?.resources).toMatchObject([
     { manualCheck: true, shortage: 0, unassigned: 1 },
+    { allocated: 1, shortage: 0, unassigned: 0 },
   ]);
+  expect(
+    forecast.days[0]?.resources
+      .filter((row) => row.manualCheck)
+      .map((row) => row.name),
+  ).toEqual([pool.name]);
 });
 
 it("keeps a fixed member in its slot when a proposal needs another copy inside a nested kit", () => {

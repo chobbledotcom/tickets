@@ -1,5 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { observeScenario } from "#scripts/verify-models/stock/supply-observe.ts";
+import { SUPPLY_SCENARIOS } from "#scripts/verify-models/stock/supply-scenarios.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
 import { records } from "#test-utils/tla-data.ts";
 
@@ -8,6 +11,20 @@ const { controls, data } = registeredModel("StockSupplyConservation");
 type Fact = Record<string, string | boolean | number>;
 
 describe("stock supply conservation checker data", () => {
+  it("refuses to certify a plan when its scenario has no booking group", () => {
+    const [sample] = firstOf(SUPPLY_SCENARIOS, "Expected a supply scenario");
+    const empty = {
+      ...sample,
+      allocations: [],
+      bookings: [],
+      checkPlan: true,
+      name: "empty_orders",
+    };
+    expect(() => observeScenario(empty)).toThrow(
+      "Expected one group in empty_orders",
+    );
+  });
+
   it("observes physical inventory, recorded claims and feasible kits", async () => {
     const rendered = await data();
     expect(rendered).toContain("---- MODULE StockSupplyConservationData ----");

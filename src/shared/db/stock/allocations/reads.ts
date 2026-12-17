@@ -79,11 +79,6 @@ const allocationSummaryColumns = (
 
 const allocWithItem = () => from(allocTable, { stockItem: {} });
 
-/** Minimal primary-read details rendered on the `mark_lost` confirmation page. */
-type StockAllocationConfirmView = AllocationSummaryFields & {
-  readonly itemQuantity: number;
-};
-
 const lossAllocationQuery = (id: number) =>
   allocWithItem()
     .where({ id })
@@ -263,7 +258,7 @@ export const decryptAttendeeRows = async <
 /** Live mark-lost confirmation preview with before/after shortage impact. */
 export type StockAllocationMarkLostReady = {
   readonly affectedOrders: readonly ItemAllocationView[];
-  readonly allocation: StockAllocationConfirmView;
+  readonly allocation: AllocationSummaryFields;
   readonly impact: LossImpactAnalysis;
   readonly kind: "ready";
   readonly pastOrders: readonly ItemAllocationView[];
@@ -274,7 +269,7 @@ export type StockAllocationMarkLostReady = {
 export type StockAllocationMarkLostPreview =
   | StockAllocationMarkLostReady
   | {
-      readonly allocation: StockAllocationConfirmView;
+      readonly allocation: AllocationSummaryFields;
       readonly kind: "not_checked_out";
     };
 

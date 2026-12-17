@@ -328,11 +328,11 @@ const handleItemTransferHoldGet = idPageGuardAt("stockItemTransferHold")(
     const holdId = parsePositiveInt(
       new URL(request.url).searchParams.get("holdId") ?? "",
     );
-    if (holdId === null)
-      return errorRedirect(
-        returnTo,
-        t("stock.allocation.error.not_manual_hold"),
-      );
+    const unavailable = () =>
+      errorRedirect(returnTo, t("stock.allocation.error.not_manual_hold"));
+    if (holdId === null) {
+      return (await stockItemExists(id)) ? unavailable() : notFoundResponse();
+    }
     return orNotFound(
       loadTransferHoldView(
         id,
@@ -341,12 +341,7 @@ const handleItemTransferHoldGet = idPageGuardAt("stockItemTransferHold")(
         requireRequestPrivateKey,
       ),
       (loaded) => {
-        if (loaded.kind === "unavailable") {
-          return errorRedirect(
-            returnTo,
-            t("stock.allocation.error.not_manual_hold"),
-          );
-        }
+        if (loaded.kind === "unavailable") return unavailable();
         const shared = {
           error: flash.error,
           item: loaded.item,

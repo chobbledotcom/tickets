@@ -143,6 +143,14 @@ it("distinguishes an early loan, an undated assignment and checkout without an o
   );
 });
 
+it("identifies a removed accessory by number when the review omits its SKU", () => {
+  const live = buildGroupReviewFacts(saturday);
+  const review = { ...live, kitLinks: [stockKitLink(1, 37)] };
+  expect(diffPlanReviewFacts(review, live, [selected])).toEqual([
+    { detail: "A · #37 · ×1 → —", kind: "link_changed" },
+  ]);
+});
+
 it("rechecks overlapping quantities even when the batch still fits", () => {
   const batch = stockDemandItem(3, { quantity: 10, trackingMode: "bulk" });
   const hold = { firstDay: SAT, lastDay: SAT, quantity: 2, stockItemId: 3 };

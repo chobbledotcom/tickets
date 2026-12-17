@@ -48,6 +48,7 @@ import type { DateString } from "#shared/validation/date-string.ts";
 
 export type OrderStockLine = LineHandover & {
   readonly allocations: readonly (ActiveBookingAllocation & {
+    /** @unread-fields dynamic-read: singleFormFor reads AllocationActionRow. */
     readonly checkoutBlocked: boolean;
   })[];
   readonly bulkBlocked: boolean;

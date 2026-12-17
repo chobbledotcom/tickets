@@ -58,12 +58,13 @@ export type ManualHoldCandidate = Pick<
   BookingPickerCandidate,
   "id" | "locationPath" | "name" | "sku"
 > & {
-  /** @unread-fields dynamic-read: stockItemIdentityColumns reads quantity generically. */
+  /** @unread-fields dynamic-read: stockItemIdentityColumns links the bin. */
+  readonly locationId: number;
+  /** @unread-fields dynamic-read: stockItemIdentityColumns shows the hold. */
   readonly quantity: number;
   readonly revision: number;
   readonly holdId: number;
   readonly heldFor: string;
-  readonly locationId: number;
   readonly lastDay: string;
 };
 

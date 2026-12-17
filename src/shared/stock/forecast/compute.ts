@@ -100,6 +100,7 @@ export type ForecastDay = {
   readonly alerts: readonly ForecastAlert[];
   readonly date: DateString;
   readonly resources: readonly ForecastResourceRow[];
+  /** @unread-fields external-output: wireStockForecast sends unassigned_count. */
   readonly unassignedBookings: readonly ForecastUnassignedBooking[];
 };
 
@@ -115,7 +116,7 @@ export type StockForecast = {
   readonly undatedAlerts: readonly ForecastAlert[];
 };
 
-type ForecastBooking = DemandBooking &
+export type ForecastBooking = DemandBooking &
   BookingAttendeeIdentity & {
     readonly window: BookingWindow;
   };

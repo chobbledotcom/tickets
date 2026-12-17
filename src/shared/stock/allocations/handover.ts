@@ -3,7 +3,10 @@
 
 import { mapNotNullish, unique } from "#fp";
 import { itemAt } from "#shared/required-value.ts";
-import { checkOutTransitionRefusal } from "#shared/stock/allocations/checks.ts";
+import {
+  type CheckableStockItem,
+  checkOutTransitionRefusal,
+} from "#shared/stock/allocations/checks.ts";
 import { extraCustodyCoversDay } from "#shared/stock/allocations/custody-calendar.ts";
 import {
   type ActiveAllocationInterval,
@@ -11,7 +14,6 @@ import {
   windowCoversDay,
 } from "#shared/stock/allocations/rules.ts";
 import type { StockResourceKey } from "#shared/stock/forecast/demand.ts";
-import type { StockItemAvailability } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 type Claim = ActiveAllocationInterval & {
@@ -23,7 +25,7 @@ type Reservation = {
   readonly active: readonly Claim[];
   readonly holds: readonly ActiveAllocationInterval[];
   readonly id: number;
-  readonly item: StockItemAvailability & { readonly quantity: number };
+  readonly item: CheckableStockItem;
   readonly quantity: number;
   readonly sku: string;
   readonly stockItemId: number;

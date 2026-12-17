@@ -8,6 +8,7 @@ import {
   peakOverlappingQuantity,
   sweepCustodyIntervalsFrom,
 } from "#shared/stock/allocations/custody-calendar.ts";
+import { checkoutBlockers } from "#shared/stock/allocations/handover.ts";
 import {
   activeInterval,
   JUNE_FRI,
@@ -30,6 +31,36 @@ const {
 const bulk = stockMeasureItem(2, { quantity: 4, trackingMode: "bulk" });
 
 describe("stock custody calendar pure rules", () => {
+  it("names only claims on the blocked day, including overdue and undated loans", () => {
+    const today = JUNE_SAT.startDay;
+    const row = {
+      holds: [],
+      id: 1,
+      item: bulk,
+      quantity: 2,
+      sku: "CBL",
+      stockItemId: bulk.id,
+      today,
+    };
+    const active = [
+      { ...activeInterval(1, JUNE_FRI, "checked_out"), attendeeId: 7, id: 2 },
+      { ...activeInterval(2, JUNE_SAT), attendeeId: 8, id: 3 },
+      { ...activeInterval(1, JUNE_SUN), attendeeId: 9, id: 4 },
+    ];
+    const expected = { day: today, reason: "claimed", sku: row.sku };
+    expect(checkoutBlockers([{ ...row, active, window: JUNE_SUN }])).toEqual([
+      { ...expected, attendeeIds: [7, 8] },
+    ]);
+    const loan = {
+      ...activeInterval(3, null, "checked_out"),
+      attendeeId: 10,
+      id: 5,
+    };
+    expect(
+      checkoutBlockers([{ ...row, active: [loan], window: null }]),
+    ).toEqual([{ ...expected, attendeeIds: [10] }]);
+  });
+
   it("derives extra custody days and checks early, overdue, and past-day rules", () => {
     const thu = juneDay(11);
     expect(extraCustodyDays(JUNE_SAT, thu)).toEqual({

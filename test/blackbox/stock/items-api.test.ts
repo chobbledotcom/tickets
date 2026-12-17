@@ -3,7 +3,6 @@
  * with the rules of the listing, the location, and the quantity.
  */
 
-import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
@@ -13,8 +12,10 @@ import {
   type ItemRefusalKey,
   itemBody,
   itemRefusal,
+  itemSnapshot,
   listedItems,
   PATH,
+  readsItem,
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -32,11 +33,6 @@ import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-
-const readsItem = (statement: string): boolean =>
-  statement.startsWith("SELECT") &&
-  statement.includes("stock_items") &&
-  statement.includes("sku_index");
 
 const LISTING_FIELD_ERROR =
   "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
@@ -231,22 +227,14 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
       const path = `${PATH}/${tent.id}`;
-      const snapshot = Promise.withResolvers<ResultSet>();
-      {
-        using _capture = aroundDbRead(readsItem, async (read) => {
-          const rows = await read();
-          snapshot.resolve(rows);
-          return rows;
-        });
-        expect(await room.api.statusOf("GET", path)).toBe(200);
-      }
+      const snapshot = await itemSnapshot(room.api, tent.id);
       const current = savedItem(
         await changeItem(room.api, tent.id, {
           revision: tent.revision,
           weight_g: 900,
         }),
       );
-      using _replica = aroundDbRead(readsItem, () => snapshot.promise);
+      using _replica = aroundDbRead(readsItem, async () => snapshot);
       expect(savedItem(await room.api.get(path))).toEqual(tent);
       const changed = savedItem(
         await changeItem(room.api, tent.id, {

@@ -1,6 +1,9 @@
 import { expect } from "@std/expect";
 import { stockHoldApi } from "#shared/admin-api-stock-holds.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
+import type { Page } from "#test/blackbox/driver.ts";
+import { recordRows } from "#test/blackbox/record-pages.ts";
 import {
   readForecast,
   SAT,
@@ -43,6 +46,20 @@ export const releaseHold = (
     revision: hold.revision,
     stock_item_id: hold.stock_item_id,
   });
+
+export const expectHoldLocation = (
+  page: Page,
+  heldFor: string,
+  locationId: number,
+) => {
+  const held = recordRows(page).find(({ row }) =>
+    row.textContent.includes(heldFor),
+  );
+  const { row } = requireValue(held, `Expected a hold for ${heldFor}`);
+  expect(row.outerHTML).toContain(
+    `href="/admin/stock/locations/${locationId}"`,
+  );
+};
 
 export const expectSaturdayShortage = async (api: Api) => {
   const forecast = await readForecast(api, `?from=${SAT}&to=${SUN}`);
