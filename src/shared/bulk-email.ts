@@ -13,7 +13,6 @@ import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
-import type { ImageUrls } from "#db/image-urls.ts";
 import {
   compact,
   filter,
@@ -45,9 +44,7 @@ import {
 } from "#shared/email/bulk.ts";
 import { cappedReply } from "#shared/email.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
-import { shortFormImageId } from "#shared/images/short-form.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { rewriteImageDestinations } from "#shared/markdown.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
@@ -171,39 +168,6 @@ const unsubscribeUrl = (hash: string): string =>
   `https://${getEffectiveDomain()}/unsubscribe?email=${encodeURIComponent(
     hash,
   )}`;
-
-/** The image-url table an email body needs: email clients cannot read
- * root-relative sources, so every uid URL carries the site's origin. The
- * loaders build every entry with getImageProxyUrl, so each URL is
- * root-relative by construction. */
-export const absoluteEmailImageUrls = (imageUrls: ImageUrls): ImageUrls =>
-  new Map(
-    [...imageUrls].map(([id, url]) => [
-      id,
-      `https://${getEffectiveDomain()}${url}`,
-    ]),
-  );
-
-/** Replace a plain-text body's short-form image references
- * (`![alt](img#N)`) with the absolute URLs from the table, the text
- * counterpart of renderMarkdown's image resolution. A reference-style
- * picture (`![alt][name]` with `[name]: img#N`) resolves the same way, and
- * its definition's address resolves with it. Only a real reference carries
- * the rewrite. A web address, a link or prose that merely names an image
- * keeps its written form. A reference inside a code span or a fenced code
- * block keeps its written form. A picture in a table cell that holds an
- * escaped pipe keeps its written form too. The table rewrite skips that
- * cell, and the HTML render resolves the picture. The alt text keeps the
- * escapes a bracketed name carries. A reference the table lacks keeps its
- * written form: the HTML render shows the alt text. */
-export const resolveImageReferences = (
-  text: string,
-  imageUrls: ImageUrls,
-): string =>
-  rewriteImageDestinations(text, (href) => {
-    const id = shortFormImageId(href);
-    return id === undefined ? undefined : imageUrls.get(id);
-  });
 
 const FOOTER_INTRO =
   "You're receiving this because you registered for one of our listings.";

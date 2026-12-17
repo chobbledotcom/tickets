@@ -44,16 +44,19 @@ export const handlePublicCategory: TypedRouteHandler<
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [{ groups: publicGroups, listings: rows }, nav] = await Promise.all([
-      loadPublicCategoryContents(category.id),
-      publicNavProps(null, category.id),
-    ]);
+    const [{ groups: publicGroups, listings: rows }, nav, holidays] =
+      await Promise.all([
+        loadPublicCategoryContents(category.id),
+        publicNavProps(null, category.id),
+        getActiveHolidays(),
+      ]);
     const cards = await loadCatalogPageCards(
       request,
       rows,
       publicGroups,
-      getActiveHolidays,
+      holidays,
       category.description,
+      false,
     );
     return htmlResponse(
       categoryPage({

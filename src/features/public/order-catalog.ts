@@ -17,6 +17,7 @@ import { packageMemberMaps } from "#db/groups/statements.ts";
 import { getGroupPackagePricesByGroupIds } from "#db/groups.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
+import { sortGroups } from "#shared/catalog-order.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import {
   listingOption,
@@ -30,10 +31,6 @@ import { applyParentSoldOut, classifyForDiscovery } from "./discovery.ts";
 import { loadBookablePackages } from "./group-liveness.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import type { ChildrenByParentId } from "./types.ts";
-
-/** Load the bookable listings for the order page, in the standard sorted order. */
-const loadOrderListings = async (): Promise<ListingWithCount[]> =>
-  (await loadSortedListings(isPublicListing)).listings;
 
 /** One selectable package with everything its card and its option need. */
 type OrderPackage = {
@@ -51,6 +48,7 @@ export type OrderCatalog = {
   /** The children the options' folded demand draws from. */
   childListings: ListingWithCount[];
   childrenByParentId: ChildrenByParentId;
+  holidays: Holiday[];
   /** Every parent's availability-resolved listing, cards and package
    * members alike. */
   parentInfoById: ReadonlyMap<number, TicketListing>;
@@ -131,10 +129,11 @@ export const judgeOrderOptions = (
  * Reads are flat in the catalog's size: one hydration covers every parent's
  * children, and judging adds no reads. */
 export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
-  const [listings, packageGroups] = await Promise.all([
-    loadOrderListings(),
+  const [{ listings, holidays }, rawPackages] = await Promise.all([
+    loadSortedListings(isPublicListing),
     loadBookablePackages(),
   ]);
+  const packageGroups = sortGroups(rawPackages, holidays);
   const [classification, priceRowsByGroupId] = await Promise.all([
     classifyForDiscovery(listings),
     getGroupPackagePricesByGroupIds(packageGroups.map(({ group }) => group.id)),
@@ -178,6 +177,7 @@ export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
   return {
     childListings: allChildListings(childrenByParentId),
     childrenByParentId,
+    holidays,
     packages,
     parentInfoById: new Map(
       parentInfos.map((info): [number, TicketListing] => [

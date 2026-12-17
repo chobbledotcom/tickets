@@ -139,9 +139,10 @@ describeWithEnv("blackbox > public listing feed groups", { db: true }, () => {
     expect(dailyBlock).not.toContain("20261111");
 
     const rss = await fetchFeed("/feeds/listings.rss");
+    expect(rss.match(/<pubDate>/g)).toHaveLength(3);
     expectIncludesAll(rss, [
       "<title>Autumn Concert</title>",
-      "Main doors description\nDate: Sat, 10 Oct 2026 19:30:00 GMT\nLocation: Main Hall",
+      "Main doors description\nDate: Saturday 10 October 2026 at 19:30 UTC\nLocation: Main Hall",
       "<title>Members Only Tiers</title>",
       "Hidden tier details\nLocation: Vault",
       "<title>Daily Pass Group</title>",
@@ -307,9 +308,10 @@ describeWithEnv("blackbox > public listing feed groups", { db: true }, () => {
 
     const rss = await fetchFeed("/feeds/listings.rss");
     expect(rss.match(/<item>/g)).toHaveLength(6);
+    expect(rss.match(/<pubDate>/g)).toHaveLength(6);
     expectIncludesAll(rss, [
       "<title>Weekend Package</title>",
-      "Friday night pass\nDate: Sat, 05 Dec 2026 19:00:00 GMT\nLocation: Festival Tent",
+      "Friday night pass\nDate: Saturday 5 December 2026 at 19:00 UTC\nLocation: Festival Tent",
       "<title>Mystery Package</title>",
       "<description>Mystery bundle</description>",
     ]);

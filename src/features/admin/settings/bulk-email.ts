@@ -39,12 +39,10 @@ import {
 } from "#routes/response.ts";
 import { authResponsePageRoute, gatedPostAt } from "#routes/route-gates.ts";
 import {
-  absoluteEmailImageUrls,
   buildBulkPayload,
   buildMailtoLink,
   contactFrequencySummary,
   parseDraft,
-  resolveImageReferences,
   resolveRecipientEmails,
   serializeDraft,
   summarizeProviderResponse,
@@ -61,12 +59,17 @@ import {
 } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
 import { sendBulkEmails } from "#shared/email/bulk.ts";
 import {
   EMAIL_PROVIDER_LABELS,
   type EmailConfig,
   getEmailConfig,
 } from "#shared/email.ts";
+import {
+  absoluteImageUrls,
+  resolveImageReferences,
+} from "#shared/images/resolve-references.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
@@ -265,7 +268,7 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
   mergePageImageUrls(imageUrls);
   const draftText = resolveImageReferences(
     draft.body,
-    absoluteEmailImageUrls(imageUrls),
+    absoluteImageUrls(imageUrls, getEffectiveDomain()),
   );
   return htmlResponse(
     bulkEmailPreviewPage(session, {
@@ -313,8 +316,9 @@ const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
   // slot immediately before the render, and nothing else renders markdown in
   // this request. The text part rewrites its references from the same table,
   // because a text-only reader cannot render the picture.
-  const emailImageUrls = absoluteEmailImageUrls(
+  const emailImageUrls = absoluteImageUrls(
     await imageUrlsFor([draft.body]),
+    getEffectiveDomain(),
   );
   mergePageImageUrls(emailImageUrls);
   const payload = await buildBulkPayload({

@@ -16,6 +16,7 @@ import {
   publicGroupListItem,
 } from "#routes/public/group-liveness.ts";
 import { listingHasSpots } from "#shared/booking.ts";
+import { sortGroups } from "#shared/catalog-order.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { sortListings } from "#shared/sort-listings.ts";
@@ -33,7 +34,9 @@ export const handleListListings = async (): Promise<Response> => {
   const listings = await toPublicDiscoveryListings(visibleListings);
   // Packages are first-class products: a bookable package bundle is listed by
   // name/slug and is booked whole at /ticket/<group-slug>.
-  const packages = (await loadBookablePackages()).map(publicGroupListItem);
+  const packages = sortGroups(await loadBookablePackages(), holidays).map(
+    publicGroupListItem,
+  );
   return apiResponse({ listings, packages });
 };
 

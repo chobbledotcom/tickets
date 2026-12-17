@@ -4,7 +4,7 @@ import { getListingChoicesWhere } from "#db/listings/catalog.ts";
 import { equal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import type { OrderedListing } from "#shared/sort-listings.ts";
+import type { OrderedListing } from "#shared/catalog-order.ts";
 import type { LinkableItem } from "#types";
 
 /** A candidate listing for the form: enough to sort it, name it, and show

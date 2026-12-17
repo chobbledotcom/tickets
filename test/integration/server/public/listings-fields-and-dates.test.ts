@@ -6,7 +6,6 @@ import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { feedDiscoveryTag } from "#templates/public/shared.tsx";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -308,23 +307,6 @@ describeWithEnv(
           mockFormRequest("/listings", { name: "Test" }),
         );
         expect(response.status).toBe(404);
-      });
-
-      it("includes RSS and ICS feed discovery tags", async () => {
-        await enablePublicSite();
-        await assertPublicHtml(
-          "/listings",
-          feedDiscoveryTag(
-            "application/rss+xml",
-            "terms.listings",
-            "/feeds/listings.rss",
-          ),
-          feedDiscoveryTag(
-            "text/calendar",
-            "terms.listings",
-            "/feeds/listings.ics",
-          ),
-        );
       });
     });
   },

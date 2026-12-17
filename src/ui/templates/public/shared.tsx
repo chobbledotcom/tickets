@@ -216,7 +216,7 @@ export const titleWithSiteName = (
 ): string => (websiteTitle ? `${base} - ${websiteTitle}` : base);
 
 /** One `<link rel="alternate">` feed-discovery tag for the shared head. */
-export const feedDiscoveryTag = (
+const feedDiscoveryTag = (
   type: string,
   titleKey: string,
   href: string,
@@ -345,9 +345,6 @@ export const publicSeoPage =
       </>,
     );
   };
-
-export const compareGroupsByName = (a: Group, b: Group): number =>
-  a.name.localeCompare(b.name);
 
 /** A `<p>`-wrapped money line — the order-total rows shared by the public
  *  balance page and the admin attendee-balance panel. `label` carries its own

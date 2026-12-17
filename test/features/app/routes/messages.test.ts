@@ -226,4 +226,22 @@ describeWithEnv("route message loading", { db: true }, () => {
         'Missing translation for key "guide.title"',
       );
     }));
+
+  it("public feed routes load feed and noun copy on cold boot", () =>
+    withColdMessages(async () => {
+      await enablePublicSite();
+      const { handleRequest } = await import("#routes");
+
+      const response = await handleRequest(mockRequest("/feeds/listings.rss"));
+
+      expect(response.status).toBe(200);
+      assertStringIncludes(
+        await response.text(),
+        "<description>Listings from Listings</description>",
+      );
+      expect(t("terms.listings")).toBe("Listings");
+      expect(() => t("admin.dashboard.no_listings")).toThrow(
+        'Missing translation for key "admin.dashboard.no_listings"',
+      );
+    }));
 });
