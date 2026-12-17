@@ -14,6 +14,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
+  createDailyTestListing,
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
@@ -377,5 +378,28 @@ describeWithEnv("public package liveness", { db: true }, () => {
     );
 
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
+  });
+
+  it("keeps a package with an available daily member bookable under a date filter", async () => {
+    await enablePublicSite();
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Daily Bundle",
+      slug: "daily-bundle",
+    });
+    await createDailyTestListing({
+      groupId: group.id,
+      maxAttendees: 5,
+      name: "Available Day",
+    });
+    const date = new Date(Date.now() + 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const html = await assertPublicHtml(
+      `/listings?date=${date}`,
+      "Daily Bundle",
+      `/ticket/${group.slug}`,
+    );
+    assert(!html.includes("Sold out"));
   });
 });

@@ -171,6 +171,10 @@ describeWithEnv("calendar feed contracts", { db: true }, () => {
       ),
     ).toBe(true);
     assertStringIncludes(body, "SUMMARY:Real person");
+    assertStringIncludes(
+      body,
+      "DESCRIPTION:Summer show — open the site for details",
+    );
     assert(!body.includes("No quantity person"));
     expect(body.endsWith("\r\nEND:VEVENT\r\nEND:VCALENDAR")).toBe(true);
   });

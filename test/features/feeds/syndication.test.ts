@@ -381,9 +381,23 @@ describe("ICS and RSS formatting", () => {
       ],
       title: "Club",
     });
-    expect(rss).not.toContain("<pubDate>");
-    expect(rss).toContain(
-      "<description>Show\nDate: Mon, 15 Jun 2026 14:00:00 GMT\nLocation: Hall</description>",
+    expect(rss).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0">',
+        "  <channel>",
+        "    <title>Club</title>",
+        "    <link>https://example.com/listings</link>",
+        "    <description>Listings from Club</description>",
+        "    <item>",
+        "      <title>Gig</title>",
+        "      <link>https://example.com/ticket/gig</link>",
+        '      <guid isPermaLink="true">https://example.com/ticket/gig</guid>',
+        "      <description>Show\nDate: Mon, 15 Jun 2026 14:00:00 GMT\nLocation: Hall</description>",
+        "    </item>",
+        "  </channel>",
+        "</rss>",
+      ].join("\n"),
     );
 
     const newsRss = buildNewsRss(

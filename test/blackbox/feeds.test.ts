@@ -10,9 +10,10 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { addListing, openShop } from "#test/blackbox/seed.ts";
+import { addBooking, addListing, openShop } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAgentSession } from "#test-utils/session.ts";
 
 const GroupResponse = v.object({
   group: v.looseObject({ id: v.number(), slug: v.string() }),
@@ -424,5 +425,66 @@ describeWithEnv("blackbox > listing feeds", { db: true }, () => {
     expect(rss).not.toContain("Shared Tier");
     expect(rss).not.toContain("Friday Pass");
     expect(rss).not.toContain("Concealed Item");
+  });
+
+  it("drops a regular group whose only open member is a hidden child, and scopes caldav feeds for agents", async () => {
+    const { api, app } = await openShop();
+
+    // Closed normal member + open hidden child: the hidden child is absent from
+    // standalone `listings`, so regular-group classification must still see it
+    // and drop the group.
+    const hiddenChildGroup = await createGroup(api, {
+      name: "Closed With Hidden Add-on",
+      show_hidden_listings: true,
+    });
+    await addListing(api, {
+      closes_at: "2020-01-01T00:00:00Z",
+      group_ids: [hiddenChildGroup.id],
+      max_attendees: 10,
+      name: "Closed Main",
+    });
+    const hiddenChild = await addListing(api, {
+      group_ids: [hiddenChildGroup.id],
+      hidden: true,
+      max_attendees: 10,
+      name: "Hidden Add-on",
+    });
+    const externalParent = await addListing(api, {
+      child_listing_ids: [hiddenChild.id],
+      date: "2026-10-20T19:00:00Z",
+      max_attendees: 10,
+      name: "External Parent",
+    });
+
+    const ics = await fetchFeed("/feeds/listings.ics");
+    expect(ics).not.toContain("Closed With Hidden Add-on");
+    expect(ics).toContain(`UID:listing-${externalParent.id}@localhost`);
+
+    // Operational CalDAV feed: owner sees attendee summary + listing
+    // description; an unassigned agent sees no bookings.
+    await app.submit(
+      "/admin/settings/advanced",
+      {
+        calendarFeedsEnabled: "true",
+        calendarFeedsGroupBy: "attendees",
+      },
+      "/admin/settings/calendar-feeds",
+    );
+    await addBooking(api, externalParent, { name: "Ada Lovelace" });
+
+    const ownerCal = await app.get("/caldav/events.ics");
+    expect(ownerCal.status).toBe(200);
+    expectIncludesAll(ownerCal.html, [
+      "SUMMARY:Ada Lovelace",
+      "DESCRIPTION:External Parent — open the site for details",
+    ]);
+
+    const agentApp = createApp(
+      inProcess,
+      (await createTestAgentSession()).cookie,
+    );
+    const agentCal = await agentApp.get("/caldav/events.ics");
+    expect(agentCal.status).toBe(200);
+    expect(agentCal.html).not.toContain("Ada Lovelace");
   });
 });

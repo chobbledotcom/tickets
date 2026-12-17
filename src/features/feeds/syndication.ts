@@ -9,7 +9,6 @@ import type { CoreListingFields } from "#routes/api/public-listing.ts";
 import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import { replacing } from "#shared/replacements.ts";
-import { itemAt } from "#shared/required-value.ts";
 import { escapeXml } from "#shared/xml.ts";
 import type {
   Group,
@@ -100,12 +99,10 @@ const listingFeedItem = (listing: ListingWithCount): FeedItem => ({
 });
 
 /** Return the newest creation timestamp across a non-empty member list. */
-const newestCreated = (members: readonly ListingWithCount[]): string => {
-  const sorted = members
-    .map((member) => member.created)
-    .toSorted((left, right) => right.localeCompare(left));
-  return itemAt(sorted, 0, "A syndicated group must have a member.");
-};
+const newestCreated = (members: readonly ListingWithCount[]): string =>
+  new Date(
+    Math.max(...members.map((member) => Date.parse(member.created))),
+  ).toISOString();
 
 /** Derive date, location, and description for a syndicated group from its
  *  eligible open members. Concealed packages keep only their own description.
@@ -126,7 +123,7 @@ const groupMetadata = (
   const firstLocated = ordered.find((member) => member.location !== "");
   const firstDescribed = ordered.find((member) => member.description !== "");
   return {
-    date: firstDated?.date ?? null,
+    date: firstDated ? firstDated.date : null,
     description: group.description || (firstDescribed?.description ?? ""),
     location: firstLocated?.location ?? "",
   };
