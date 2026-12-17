@@ -100,10 +100,14 @@ export const handleGetCategory = withPublicCategory(
   async (_request, category) => {
     const {
       allCategories,
+      classification,
       groups: visibleGroups,
       listings: visibleListings,
     } = await loadPublicCategoryContents(category.id);
-    const listings = await toPublicDiscoveryListings(visibleListings);
+    const listings = await toPublicDiscoveryListings(
+      visibleListings,
+      classification,
+    );
     const detail: PublicCategoryDetail = {
       ...categoryBase(category),
       children: categoryChildren(allCategories, category.id).map(categoryBase),

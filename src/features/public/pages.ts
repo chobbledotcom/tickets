@@ -31,7 +31,7 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadDecidedGroups } from "./group-liveness.ts";
+import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
@@ -73,18 +73,20 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const [publicGroups, { listings, holidays }, nav] = await Promise.all([
-      loadDecidedGroups("bookable"),
-      loadSortedListings(isPublicListing),
+    const listingsLoad = loadSortedListings(isPublicListing);
+    const [loaded, { listings, holidays }, nav] = await Promise.all([
+      loadBookableGroupsAndClassification(listingsLoad),
+      listingsLoad,
       publicNavProps(null),
     ]);
     const cards = await loadCatalogPageCards(
       request,
       listings,
-      publicGroups,
+      loaded.groups,
       holidays,
       settingsRead.listingsIntroText,
       true,
+      loaded.classification,
     );
     return htmlResponse(
       homepagePage(

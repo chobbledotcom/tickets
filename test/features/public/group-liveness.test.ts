@@ -117,6 +117,25 @@ describeWithEnv(
       expect(seen.length).toBe(first.length);
     });
 
+    it("classifies each listing once for the listings page", async () => {
+      const names = await addGroupPageFixtures("group", 40, 2);
+      const seen = await recordListingsPage(names);
+
+      // One classification covers the regular members and the page's listing
+      // cards together, so the child gate and the shared capacity read run
+      // once for the whole page instead of once per surface.
+      const childGateReads = seen.filter((sql) =>
+        sql.startsWith("SELECT DISTINCT listingParent.child_listing_id"),
+      );
+      const sharedCapacityReads = seen.filter((sql) =>
+        sql.startsWith(
+          "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
+        ),
+      );
+      expect(childGateReads.length).toBe(1);
+      expect(sharedCapacityReads.length).toBe(1);
+    });
+
     it("loads one group's members through the grouped query", async () => {
       const group = await createTestGroup({
         name: "One grouped query",
