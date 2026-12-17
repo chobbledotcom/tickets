@@ -19,6 +19,7 @@ import {
   onFormEdit,
   requiredAttribute,
   requiredChild,
+  setDomProps,
 } from "#src/ui/client/dom.ts";
 
 const quantityReader = (field: HTMLInputElement) => {
@@ -64,8 +65,7 @@ const setupPreview = (output: HTMLOutputElement): void => {
       copy,
     );
     if (output.textContent === next) return;
-    // single-assignment-ignore: Announce the current draft once.
-    output.textContent = next;
+    setDomProps(output, { textContent: next });
   };
   update();
   onFormEdit(form, update);
