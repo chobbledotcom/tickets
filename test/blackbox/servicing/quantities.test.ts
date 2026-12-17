@@ -7,6 +7,7 @@ import { followed } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import {
+  createDailyServiceHold,
   createServiceEvent,
   SERVICING_NEW_PATH,
   SERVICING_PATH,
@@ -51,30 +52,26 @@ describeWithEnv("service event quantities", { db: true }, () => {
   });
 
   it("shows the saved range and requires a choice before an old draft can replace it", async () => {
-    const { app, api } = await openShop();
-    const room = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 5,
-      name: "Studio",
-    });
-    const { page } = await createServiceEvent(app, {
-      dayCount: "1",
-      name: "Cleaning",
-      startDate: "2099-07-10",
-      [`quantity${room.id}`]: "2",
-    });
-    const save = (form: typeof page, fields: Record<string, string>) =>
-      submitFormByButton(app, form, "Save service event", fields);
-    await followed(
-      app,
-      await save(page, { dayCount: "3", startDate: "2099-07-20" }),
-    );
+    const { app, move, page, save } = await createDailyServiceHold();
+    await followed(app, await move());
     const conflict = await save(page, { name: "Renamed" });
     expect(conflict.status).toBe(409);
     expect(conflict.html).toContain("20–22 July 2099");
-    expect(conflict.html).toContain('value="2099-07-10"');
+    const root = pageRoot(conflict);
+    expect(root.textContent).toContain("Dates from your draft");
+    const draft = root.querySelectorAll("fieldset input[readonly]:not([name])");
+    expect(Array.from(draft, (input) => input.getAttribute("value"))).toEqual([
+      "2099-07-10",
+      "1",
+    ]);
+    expect(
+      root.querySelector('input[name="startDate"]')?.getAttribute("value"),
+    ).toBe("2099-07-20");
+    expect(
+      root.querySelector('input[name="dayCount"]')?.getAttribute("value"),
+    ).toBe("3");
     const choice = requireValue(
-      pageRoot(conflict).querySelector(
+      root.querySelector(
         'input[required][type="checkbox"][name="servicingRevision"]',
       ),
       "Missing choice to replace the saved hold",
@@ -84,12 +81,10 @@ describeWithEnv("service event quantities", { db: true }, () => {
     const saved = await followed(
       app,
       await save(conflict, {
-        dayCount: "3",
         servicingRevision: requireValue(
           choice.getAttribute("value"),
           "Missing revision",
         ),
-        startDate: "2099-07-20",
       }),
     );
     expect(saved.html).toContain("Updated Renamed.");

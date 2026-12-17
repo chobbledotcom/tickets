@@ -2,6 +2,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
+  bookingFromRow,
+  desiredLines,
   StaleServicingEditError,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
@@ -16,6 +18,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { bookingRow } from "#test-utils/factories.ts";
 import {
   createDailyListingPair,
   createServicingHold,
@@ -315,6 +318,44 @@ describeWithEnv(
 
       const body = await renderAdminPage(`/admin/servicing/${holdId}`);
       expectIncludesAll(body, ["no longer exist", "will be removed"]);
+    });
+
+    it("edits the hold in the chosen package, not the separate hold for the same day", () => {
+      const span = {
+        end_at: "2099-07-02T00:00:00Z",
+        listing_id: 10,
+        quantity: 1,
+        start_at: "2099-07-01T00:00:00Z",
+      };
+      const standalone = bookingRow(span);
+      const packaged = bookingRow({
+        ...span,
+        package_group_id: 7,
+        parent_listing_id: 3,
+      });
+      const hold = {
+        date: "2099-07-01",
+        durationDays: 1,
+        listingId: 10,
+        quantity: 1,
+      };
+      expect(bookingFromRow(standalone)).toEqual(hold);
+      const changed = { ...bookingFromRow(packaged), quantity: 4 };
+      const key = "10|2099-07-01T00:00:00Z|3|7";
+      const lines = desiredLines({ bookings: [changed], name: "Repairs" }, [
+        { booking: packaged, key },
+        { booking: standalone, key: "10|2099-07-01T00:00:00Z|0|0" },
+      ]);
+      expect(lines).toEqual([
+        {
+          ...hold,
+          exists: true,
+          key,
+          packageGroupId: 7,
+          parentListingId: 3,
+          quantity: 4,
+        },
+      ]);
     });
   },
 );

@@ -1,5 +1,6 @@
 import { requireValue } from "#shared/required-value.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { followed, idFromRedirect } from "#test/blackbox/settings.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { selectForm } from "#test-utils/test-browser/pressing.ts";
@@ -28,6 +29,26 @@ export const createServiceEvent = async (app: App, fields: Fields) => {
     id: idFromRedirect(sent, SERVICING_PATH),
     page: await followed(app, sent),
   };
+};
+
+export const createDailyServiceHold = async () => {
+  const { app, api } = await openShop();
+  const room = await addListing(api, {
+    listing_type: "daily",
+    max_attendees: 5,
+    name: "Studio",
+  });
+  const quantity = `quantity${room.id}`;
+  const { id, page } = await createServiceEvent(app, {
+    dayCount: "1",
+    name: "Cleaning",
+    startDate: "2099-07-10",
+    [quantity]: "2",
+  });
+  const save = (form: Page, fields: Fields) =>
+    submitFormByButton(app, form, "Save service event", fields);
+  const move = () => save(page, { dayCount: "3", startDate: "2099-07-20" });
+  return { app, id, move, page, quantity, save };
 };
 
 export const recordCost = async (

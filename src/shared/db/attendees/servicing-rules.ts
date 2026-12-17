@@ -11,7 +11,11 @@ import type {
   ListingBooking,
 } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
-import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
+import {
+  type BookingSlotColumns,
+  bookingSlotKey,
+  slotOfRow,
+} from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import type {
@@ -94,11 +98,14 @@ export const normalizedCreateInput = (
   statusId: null,
 });
 
-/** The row fields a booking's span and quantity come from. */
+/** The row fields a booking's span, slot path, and quantity come from. */
 export type BookingSpanRow = Pick<
   ListingAttendeeRow,
   "start_at" | "end_at" | "listing_id" | "quantity"
->;
+> & {
+  readonly package_group_id?: number;
+  readonly parent_listing_id?: number;
+};
 
 /** Compute clamped booking duration in days from start and end timestamps. */
 export const durationDaysFromRow = (
@@ -117,32 +124,42 @@ export const bookingFromRow = (row: BookingSpanRow): ListingBooking => {
     date,
     ...(date && durationDays !== undefined ? { durationDays } : {}),
     listingId: row.listing_id,
+    ...(row.package_group_id ? { packageGroupId: row.package_group_id } : {}),
+    ...(row.parent_listing_id
+      ? { parentListingId: row.parent_listing_id }
+      : {}),
     quantity: row.quantity,
   };
 };
 
 const lineKeyForInput = (
   booking: ListingBooking,
-  existingBySlot: Map<string, string>,
+  existingBySlot: ReadonlyMap<string, string>,
 ): { exists: boolean; key: string } => {
   const { startAt } = dateToStartEnd(
     booking.date ?? null,
     booking.durationDays ?? 1,
   );
-  const key = existingBySlot.get(`${booking.listingId}|${startAt ?? ""}`) ?? "";
+  const slot = bookingSlotKey(
+    booking.listingId,
+    startAt,
+    booking.parentListingId ?? 0,
+    booking.packageGroupId ?? 0,
+  );
+  const key = existingBySlot.get(slot) ?? "";
   return { exists: key !== "", key };
 };
 
-export type ExistingHold = ExistingLine<BookingSlotColumns & BookingSpanRow>;
+type ExistingHold = ExistingLine<BookingSlotColumns & BookingSpanRow>;
 
-/** Map edited servicing bookings onto desired lines, matching existing slots. */
+/** Each parent and package path identifies a separate hold. */
 export const desiredLines = (
   input: ServicingEventInput,
   existing: ExistingHold[],
 ): DesiredListingLine[] => {
   const existingBySlot = new Map(
     existing.map(({ key, booking }) => [
-      `${booking.listing_id}|${booking.start_at ?? ""}`,
+      bookingSlotKey(...slotOfRow(booking)),
       key,
     ]),
   );
@@ -154,6 +171,8 @@ export const desiredLines = (
       date,
       durationDays,
       listingId: booking.listingId,
+      packageGroupId: booking.packageGroupId ?? 0,
+      parentListingId: booking.parentListingId ?? 0,
       quantity: booking.quantity ?? 1,
     };
   });
@@ -214,6 +233,9 @@ const canonicalBookingKey = (booking: ListingBooking): string =>
     booking.date ?? "",
     booking.durationDays ?? 1,
     booking.quantity ?? 1,
+    ...(booking.parentListingId || booking.packageGroupId
+      ? [booking.parentListingId ?? 0, booking.packageGroupId ?? 0]
+      : []),
   ].join(":");
 
 /** Deterministic fingerprint of a service event's editable details and holds. */
@@ -228,12 +250,12 @@ export const servicingStateRevision = (
 
 /** Canonical signature of stored `listing_attendees` rows for one service event. */
 export const holdsSignatureFromRows = (
-  rows: readonly BookingSpanRow[],
+  rows: readonly (BookingSlotColumns & BookingSpanRow)[],
 ): string =>
   rows
     .map(
       (row) =>
-        `${row.listing_id}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}`,
+        `${row.listing_id}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}:${row.parent_listing_id}:${row.package_group_id}`,
     )
     .toSorted()
     .join(",");
@@ -249,7 +271,8 @@ export const servicingRevisionGuardSql = (
   },
 ): SqlStatement => {
   const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ',' ORDER BY entry), '') FROM (
-    SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' || quantity AS entry
+    SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' ||
+           quantity || ':' || parent_listing_id || ':' || package_group_id AS entry
       FROM listing_attendees
      WHERE attendee_id = ${attendeeId}
   ))`;
