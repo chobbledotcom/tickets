@@ -1,9 +1,8 @@
 /** Requests to the admin JSON API with an API key, and the answers they get. */
 
-import { assertStringIncludes } from "@std/assert";
 import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
-import { assertApiError, assertJson } from "#test-utils/assertions.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import {
   apiRequest,
   createTestEditorSession,
@@ -89,16 +88,3 @@ export const editorSession = async (): Promise<SessionProof> => {
   const { cookie } = await createTestEditorSession();
   return { cookie, csrfToken: await testCsrfToken() };
 };
-
-/** Assert that the admin API refuses a request with `status`, and that its
- *  error holds `fragment`. */
-/* jscpd:ignore-start -- thin wrapper over assertApiError matching expectApiError */
-export const expectApiErrorIncludes = (
-  request: Promise<Response>,
-  status: number,
-  fragment: string,
-): Promise<unknown> =>
-  assertApiError(request, status, (error) =>
-    assertStringIncludes(error, fragment),
-  );
-/* jscpd:ignore-end */

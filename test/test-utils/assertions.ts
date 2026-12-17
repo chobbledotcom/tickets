@@ -223,14 +223,24 @@ export const assertApiError = (
 ): Promise<unknown> =>
   assertJson<{ error: string }>(request, status, (body) => check(body.error));
 
+const apiErrorMatching =
+  (check: (error: string, expected: string) => void) =>
+  (
+    request: Promise<Response>,
+    status: number,
+    expected: string,
+  ): Promise<unknown> =>
+    assertApiError(request, status, (error) => check(error, expected));
+
 /** Assert the JSON API refuses this request with a status and one error
  *  text. */
-export const expectApiError = (
-  request: Promise<Response>,
-  status: number,
-  message: string,
-): Promise<unknown> =>
-  assertApiError(request, status, (error) => expect(error).toBe(message));
+export const expectApiError = apiErrorMatching((error, message) =>
+  expect(error).toBe(message),
+);
+
+/** Assert the JSON API refuses this request with `status`, and that its
+ *  error holds `fragment`. */
+export const expectApiErrorIncludes = apiErrorMatching(assertStringIncludes);
 
 /** Await `promise` expecting it to reject, and return the thrown error's
  *  message string. Useful when you need to assert on a substring of the

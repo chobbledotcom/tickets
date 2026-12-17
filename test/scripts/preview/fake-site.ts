@@ -1,4 +1,4 @@
-import type { Send } from "#scripts/preview/site-client.ts";
+import type { Send } from "#scripts/http-session.ts";
 
 export type FakeSiteOptions = {
   /** Fail this many setup page requests with a network error first. */

@@ -86,13 +86,9 @@ export const mockWebhookRequest = (
   body: Record<string, unknown>,
   headers: Record<string, string> = {},
 ): Request =>
-  new Request("http://localhost/payment/webhook", {
+  mockRequest("/payment/webhook", {
     body: JSON.stringify(body),
-    headers: {
-      "content-type": "application/json",
-      host: "localhost",
-      ...headers,
-    },
+    headers: { "content-type": "application/json", ...headers },
     method: "POST",
   });
 

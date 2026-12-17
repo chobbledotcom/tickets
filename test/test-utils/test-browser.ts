@@ -7,6 +7,11 @@
 
 import { map, pipe } from "#fp";
 import { handleRequest } from "#routes";
+import { createHttpSession } from "#scripts/http-session.ts";
+import {
+  TEST_ADMIN_PASSWORD,
+  TEST_ADMIN_USERNAME,
+} from "#test-utils/internal.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import {
   findAllLinks,
@@ -33,28 +38,6 @@ const formParams = (
     appendFormValue(params, key, value, selected.form);
   return params;
 };
-
-/** Extract all cookies from a Set-Cookie header and merge into a cookie jar */
-const parseCookies = (response: Response, jar: Map<string, string>): void => {
-  for (const header of response.headers.getSetCookie()) {
-    const eqIdx = header.indexOf("=");
-    if (eqIdx === -1) continue;
-    const name = header.slice(0, eqIdx);
-    const rest = header.slice(eqIdx + 1);
-    // Value ends at first ; or end of string
-    const semiIdx = rest.indexOf(";");
-    const value = semiIdx === -1 ? rest : rest.slice(0, semiIdx);
-    if (value === "" || header.includes("Max-Age=0")) {
-      jar.delete(name);
-    } else {
-      jar.set(name, value);
-    }
-  }
-};
-
-/** Build a Cookie header string from the jar */
-const buildCookieHeader = (jar: Map<string, string>): string =>
-  [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
 
 /** Format Set-Cookie headers for debug logging */
 const formatCookies = (response: Response): string => {
@@ -99,28 +82,23 @@ export class TestBrowser {
    * a stand-in that answers without the app; every other caller runs the
    * app's own `handleRequest`. */
   handleRequest: (request: Request) => Promise<Response> = handleRequest;
-  /** Cookie jar persisted across requests */
-  private cookies = new Map<string, string>();
+  /** Shared cookie-holding session persisted across requests */
+  private session = createHttpSession(
+    "http://localhost",
+    (request) => this.handleRequest(request),
+    { defaultHeaders: { host: "localhost" }, redirect: "manual" },
+  );
 
   /** Enable debug logging */
   debug = false;
 
-  /** Build a request with cookies */
-  private buildRequest(path: string, options: RequestInit = {}): Request {
-    const headers = new Headers(options.headers);
-    headers.set("host", "localhost");
-    const cookieStr = buildCookieHeader(this.cookies);
-    if (cookieStr) headers.set("cookie", cookieStr);
-    return new Request(`http://localhost${path}`, {
-      ...options,
-      headers,
-      redirect: "manual",
-    });
-  }
-
   /** Send a request, log if debugging, and collect cookies */
-  private async send(req: Request, debugLabel: string): Promise<Response> {
-    const response = await this.handleRequest(req);
+  private async send(
+    path: string,
+    options: RequestInit,
+    debugLabel: string,
+  ): Promise<Response> {
+    const response = await this.session.send(path, options);
     if (this.debug) {
       console.log(
         `[browser] ${debugLabel} -> ${response.status}${formatCookies(
@@ -128,7 +106,6 @@ export class TestBrowser {
         )}`,
       );
     }
-    parseCookies(response, this.cookies);
     return response;
   }
 
@@ -139,8 +116,11 @@ export class TestBrowser {
   ): Promise<Response> {
     let currentPath = toPath(path);
     this.redirectedTo = "";
-    const req = this.buildRequest(currentPath, options);
-    let response = await this.send(req, `${options.method ?? "GET"} ${path}`);
+    let response = await this.send(
+      currentPath,
+      options,
+      `${options.method ?? "GET"} ${path}`,
+    );
 
     // Follow redirects (max 10 hops)
     let hops = 0;
@@ -151,10 +131,7 @@ export class TestBrowser {
       this.redirectedTo = location;
       const nextPath = toPath(location);
       currentPath = nextPath;
-      response = await this.send(
-        this.buildRequest(nextPath),
-        `  -> redirect ${nextPath}`,
-      );
+      response = await this.send(nextPath, {}, `  -> redirect ${nextPath}`);
     }
 
     this.currentUrl = currentPath.split("?")[0]!;
@@ -179,16 +156,25 @@ export class TestBrowser {
     return response.status;
   }
 
+  /** Ensure this browser is signed in as the seeded admin through the login form. */
+  async logIn(): Promise<this> {
+    await this.visit("/admin/");
+    if (this.containsText("Login")) {
+      await this.submitForm(
+        { password: TEST_ADMIN_PASSWORD, username: TEST_ADMIN_USERNAME },
+        "Login",
+      );
+    }
+    return this;
+  }
+
   /**
    * Ask for a page and return only what the site answered. Nothing is followed
    * and no page state changes, so a caller can tell "you may not" apart from
    * "there is no such page" without ending up somewhere else.
    */
   async statusOf(path: string): Promise<number> {
-    const response = await this.send(
-      this.buildRequest(toPath(path)),
-      `GET ${path}`,
-    );
+    const response = await this.send(toPath(path), {}, `GET ${path}`);
     return response.status;
   }
 
@@ -319,7 +305,7 @@ export class TestBrowser {
 
   /** Debug: expose cookie jar entries */
   debugCookies(): Map<string, string> {
-    return new Map(this.cookies);
+    return this.session.cookies();
   }
 
   /** Find all links on the current page */
@@ -332,9 +318,7 @@ export class TestBrowser {
    * Does NOT update currentHtml/currentUrl.
    */
   async downloadBytes(path: string): Promise<Uint8Array> {
-    const req = this.buildRequest(toPath(path));
-    const response = await this.handleRequest(req);
-    parseCookies(response, this.cookies);
+    const response = await this.session.send(toPath(path));
     return new Uint8Array(await response.arrayBuffer());
   }
 

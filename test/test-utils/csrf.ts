@@ -1,10 +1,12 @@
-import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { mockFormRequest, mockTicketFormRequest } from "#test-utils/request.ts";
+
+const inputTags = (html: string): string[] =>
+  Array.from(html.matchAll(/<input\b[^>]*>/gi), (m) => m[0]);
 
 export const extractCsrfToken = (html: string): string | null =>
   extractInputValue(html, "csrfToken");
@@ -13,9 +15,8 @@ export const extractInputValue = (
   html: string,
   name: string,
 ): string | null => {
-  const tags = Array.from(html.matchAll(/<input\b[^>]*>/gi), (m) => m[0]);
   const needle = `name="${name}"`;
-  const tag = tags.find((t) => t.includes(needle));
+  const tag = inputTags(html).find((t) => t.includes(needle));
   return tag?.match(/\bvalue="([^"]*)"/)?.[1] ?? null;
 };
 
@@ -31,7 +32,7 @@ export const inputTagWithValue = (
   name?: string,
 ): string =>
   requireValue(
-    Array.from(html.matchAll(/<input\b[^>]*>/g), (m) => m[0]).find(
+    inputTags(html).find(
       (tag) =>
         tag.includes(`value="${value}"`) &&
         (name === undefined || tag.includes(`name="${name}"`)),
@@ -44,9 +45,8 @@ export const hasCheckedInput = (
   name: string,
   value: string,
 ): boolean => {
-  const tags = Array.from(html.matchAll(/<input\b[^>]*>/gi), (m) => m[0]);
   const needle = `name="${name}"`;
-  return tags.some(
+  return inputTags(html).some(
     (t) =>
       t.includes(needle) &&
       t.includes(`value="${value}"`) &&
@@ -76,7 +76,7 @@ export const csrfTokenOrSignedFallback = async (
  *  checking rendered content, a sold-out label, an iframe flag — before
  *  submitting a form, rather than going straight through
  *  `submitMultiTicketForm`. */
-export const getPageWithCsrf = async (
+const getPageWithCsrf = async (
   path: string,
 ): Promise<{ csrfToken: string; html: string }> => {
   const html = await testPageHtml(path);
@@ -120,12 +120,7 @@ export const expectMissingCsrfRejected = async (
   data: Record<string, string>,
 ): Promise<Response> => {
   const response = await awaitTestRequest(path, { data });
-  expect(response.status).toBe(302);
-  expectFlash(
-    response,
-    expect.stringContaining("Invalid or expired form"),
-    false,
-  );
+  expectErrorFlash(response, "Invalid or expired form");
   return response;
 };
 
@@ -167,11 +162,22 @@ export const quoteTicketHtml = async (
   return response.text();
 };
 
+const bookTwoListingsAs = (
+  slug: string,
+  listing1Id: number,
+  quantity1: string,
+  listing2Id: number,
+  quantity2: string,
+  fields: Record<string, string>,
+): Promise<Response> =>
+  submitMultiTicketForm(slug, {
+    ...fields,
+    [`quantity${listing1Id}`]: quantity1,
+    [`quantity${listing2Id}`]: quantity2,
+  });
+
 /** Submits the joint ticket form as "John Doe", booking `quantity1` of
- *  listing1 and `quantity2` of listing2 — the generic two-listing booking
- *  shape reused by almost every multi-listing test scenario that doesn't
- *  care about the buyer's identity, only about what happens to the two
- *  listings and their quantities. */
+ *  listing1 and `quantity2` of listing2. */
 export const bookTwoListings = (
   slug: string,
   listing1Id: number,
@@ -179,11 +185,9 @@ export const bookTwoListings = (
   listing2Id: number,
   quantity2: string,
 ): Promise<Response> =>
-  submitMultiTicketForm(slug, {
+  bookTwoListingsAs(slug, listing1Id, quantity1, listing2Id, quantity2, {
     email: "john@example.com",
     name: "John Doe",
-    [`quantity${listing1Id}`]: quantity1,
-    [`quantity${listing2Id}`]: quantity2,
   });
 
 /** `bookTwoListings` specialised to one of each — the most common case. */
@@ -195,8 +199,7 @@ export const bookOneEachViaTicketForm = (
 
 /** Submits the joint ticket form as "Test User" <test@example.com>, booking
  *  `quantity1` of listing1 and `quantity2` of listing2, with optional extra
- *  form fields (e.g. a chosen `date`) merged in — the generic two-listing
- *  "Test User" booking shape reused by several date/validation scenarios. */
+ *  form fields merged in. */
 export const bookTwoListingsAsTestUser = (
   slug: string,
   listing1Id: number,
@@ -205,12 +208,10 @@ export const bookTwoListingsAsTestUser = (
   quantity2: string,
   extraFields: Record<string, string> = {},
 ): Promise<Response> =>
-  submitMultiTicketForm(slug, {
+  bookTwoListingsAs(slug, listing1Id, quantity1, listing2Id, quantity2, {
     ...extraFields,
     email: "test@example.com",
     name: "Test User",
-    [`quantity${listing1Id}`]: quantity1,
-    [`quantity${listing2Id}`]: quantity2,
   });
 
 /** Books one of each of two listings and asserts the booking was turned away
@@ -224,8 +225,7 @@ export const expectBookOneEachRejected = async (
   flashSubstring: string,
 ): Promise<void> => {
   const response = await bookOneEachViaTicketForm(slug, listing1Id, listing2Id);
-  expect(response.status).toBe(302);
-  expectFlash(response, expect.stringContaining(flashSubstring), false);
+  expectErrorFlash(response, flashSubstring);
 };
 
 const extractQuantityListingId = (html: string): string | null => {
@@ -233,7 +233,7 @@ const extractQuantityListingId = (html: string): string | null => {
   return match?.[1] ?? null;
 };
 
-export const normalizeSingleListingFields = (
+const normalizeSingleListingFields = (
   data: Record<string, string>,
   html: string,
 ): Record<string, string> => {
