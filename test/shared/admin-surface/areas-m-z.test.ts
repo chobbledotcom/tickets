@@ -188,6 +188,8 @@ const PATHS = {
   stockItemAttributes: "/admin/stock/items/:id/attributes",
   stockItemDelete: "/admin/stock/items/:id/delete",
   stockItemEdit: "/admin/stock/items/:id/edit",
+  stockItemHold: "/admin/stock/items/:id/holds",
+  stockItemHoldRelease: "/admin/stock/items/:id/holds/release",
   stockItemImageMoveAfter: "/admin/stock/items/:id/images/:imageId/move-after",
   stockItemImageMoveBefore:
     "/admin/stock/items/:id/images/:imageId/move-before",

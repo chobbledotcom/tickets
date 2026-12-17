@@ -264,7 +264,7 @@ const itemCard = (
     [
       wording.word("statusLabel"),
       data.item.status === "reserved"
-        ? wording.word(data.manual_hold ? "manualHold" : "orderReserved")
+        ? wording.word("orderReserved")
         : wording.word(`itemStatus_${data.item.status}`),
     ],
     [
@@ -273,6 +273,9 @@ const itemCard = (
     ],
     [wording.word("quantityLabel"), String(data.item.quantity)],
     [wording.word("onHand"), stockAtLocation(data, wording)],
+    data.held_quantity > 0
+      ? [wording.word("manualHold"), String(data.held_quantity)]
+      : null,
     data.item.weight_g === null
       ? null
       : [wording.word("weightLabel"), formatWeightG(data.item.weight_g)],

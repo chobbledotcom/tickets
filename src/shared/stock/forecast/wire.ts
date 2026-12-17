@@ -92,6 +92,7 @@ export const StockForecastResponseSchema = v.object({
           allocated: NonNegativeWholeNumber,
           id: PositiveWholeNumber,
           kind: StockResourceKindSchema,
+          manual_check: v.optional(v.literal(true)),
           name: v.string(),
           needed: NonNegativeWholeNumber,
           out_of_service: NonNegativeWholeNumber,

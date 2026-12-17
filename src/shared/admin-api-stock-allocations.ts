@@ -10,6 +10,7 @@ import {
   AllocationTransitionBodySchema,
   CreateStockAllocationBodySchema,
   ReturnLocationOverloadSchema,
+  ReviewedDatesSchema,
   StockAllocationConflictSchema,
   StockAllocationRowSchema,
   StockAllocationWarningSchema,
@@ -34,9 +35,18 @@ import {
   StockPoolListingRowSchema,
   StockPoolRowSchema,
 } from "#shared/stock/pools.ts";
+import {
+  NonNegativeWholeNumber,
+  PositiveWholeNumber,
+} from "#shared/stock/primitives.ts";
+import { RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
+import {
+  type DateString,
+  IsoDateSchema,
+} from "#shared/validation/date-string.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
 
@@ -69,7 +79,62 @@ const StockAllocationTransitionResponseSchema = v.object({
   warnings: v.array(StockAllocationWarningSchema),
 });
 
+const LossOrderSchema = v.object({
+  id: PositiveWholeNumber,
+  quantity: PositiveWholeNumber,
+  status: StockAllocationStatusSchema,
+  window: ReviewedDatesSchema,
+});
+
+const LossPreviewSchema = v.object({
+  affected_holds: v.array(
+    v.object({
+      first_day: IsoDateSchema,
+      id: PositiveWholeNumber,
+      last_day: IsoDateSchema,
+      quantity: PositiveWholeNumber,
+      revision: RevisionSchema,
+    }),
+  ),
+  affected_orders: v.array(LossOrderSchema),
+  affected_ranges: v.array(
+    v.object({
+      after_shortage: PositiveWholeNumber,
+      before_shortage: NonNegativeWholeNumber,
+      demand: PositiveWholeNumber,
+      end_day: v.nullable(IsoDateSchema),
+      start_day: v.nullable(IsoDateSchema),
+    }),
+  ),
+  after_supply: NonNegativeWholeNumber,
+  allocation_id: PositiveWholeNumber,
+  before_supply: PositiveWholeNumber,
+  lost_quantity: PositiveWholeNumber,
+  past_orders: v.array(LossOrderSchema),
+  preview_token: NonEmptyTextSchema,
+  revision: RevisionSchema,
+  sku: NonEmptyTextSchema,
+  stock_item_id: PositiveWholeNumber,
+  undated_orders: v.array(LossOrderSchema),
+});
+
 const optionalId = positiveIdFilter(undefined);
+
+const allocationPost = <
+  const Path extends string,
+  Body extends v.GenericSchema,
+  Response extends v.GenericSchema,
+>(
+  subpath: Path,
+  bodySchema: Body,
+  responseSchema: Response,
+) => ({
+  bodySchema,
+  conflictSchema: StockAllocationConflictSchema,
+  method: "POST" as const,
+  responseSchema,
+  subpath,
+});
 
 /** Stock allocation Admin API contract. */
 export const stockAllocationApi = {
@@ -82,20 +147,22 @@ export const stockAllocationApi = {
   createConflictSchema: StockAllocationConflictSchema,
   createResponseSchema: StockAllocationCreateResponseSchema,
   custom: {
-    transferHold: {
-      bodySchema: TransferHoldBodySchema,
+    lossPreview: {
       conflictSchema: StockAllocationConflictSchema,
-      method: "POST",
-      responseSchema: StockAllocationCreateResponseSchema,
-      subpath: "transfer-hold",
+      method: "GET",
+      responseSchema: LossPreviewSchema,
+      subpath: ":allocationId/loss-preview",
     },
-    transition: {
-      bodySchema: AllocationTransitionBodySchema,
-      conflictSchema: StockAllocationConflictSchema,
-      method: "POST",
-      responseSchema: StockAllocationTransitionResponseSchema,
-      subpath: ":allocationId/transition",
-    },
+    transferHold: allocationPost(
+      "transfer-hold",
+      TransferHoldBodySchema,
+      StockAllocationCreateResponseSchema,
+    ),
+    transition: allocationPost(
+      ":allocationId/transition",
+      AllocationTransitionBodySchema,
+      StockAllocationTransitionResponseSchema,
+    ),
   },
   feature: STOCK_SYSTEM.feature,
   filters: {
@@ -119,6 +186,9 @@ export const wireStockAllocationConflict = serializeWire(
 );
 export const wireStockAllocationCreate = serializeWire(
   stockAllocationApi.createResponseSchema,
+);
+export const wireStockAllocationLossPreview = serializeWire(
+  stockAllocationApi.custom.lossPreview.responseSchema,
 );
 export const wireStockAllocationTransition = serializeWire(
   stockAllocationApi.custom.transition.responseSchema,

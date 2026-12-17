@@ -1,10 +1,7 @@
 /** Pure warehouse projections and approval decisions for the supply model. */
 
-import {
-  modelDataFor,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
+import { mapValues } from "@std/collections/map-values";
+import { tlaModule, tlaRecords } from "#scripts/verify-models/data.ts";
 import {
   type ApprovalFault,
   approvalTable,
@@ -17,6 +14,7 @@ import {
 import {
   BULK_UNIT_WEIGHT_G,
   SUPPLY_SCENARIOS,
+  type SupplyScenario,
 } from "#scripts/verify-models/stock/supply-scenarios.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -24,33 +22,59 @@ import { requireValue } from "#shared/required-value.ts";
 const SUPPLY_FACTS: readonly SupplyFact[] =
   SUPPLY_SCENARIOS.map(observeScenario);
 
-const moduleFor = (facts: readonly SupplyFact[], fault?: ApprovalFault) =>
+const moduleFor = async (facts: readonly SupplyFact[], fault?: ApprovalFault) =>
   tlaModule("StockSupplyConservationData", [
     `BULK_UNIT_WEIGHT_G == ${BULK_UNIT_WEIGHT_G}`,
     tlaRecords("SupplyFacts", supplyFields, facts),
-    approvalTable(fault),
+    await approvalTable(fault),
   ]);
 
-const supplyControl = (name: string, patch: Partial<SupplyFact>) =>
-  modelDataFor(() => {
+const supplyControl =
+  (
+    name: string,
+    change:
+      | Partial<SupplyFact>
+      | ((entry: SupplyScenario) => Partial<SupplyFact>),
+  ) =>
+  () => {
     const index = SUPPLY_SCENARIOS.findIndex((entry) => entry.name === name);
     const target = requireValue(
       SUPPLY_FACTS[index],
       `Missing scenario ${name}`,
     );
+    const patch =
+      typeof change === "function"
+        ? change(
+            requireValue(
+              SUPPLY_SCENARIOS[index],
+              `Missing inventory for ${name}`,
+            ),
+          )
+        : change;
     return moduleFor(SUPPLY_FACTS.with(index, { ...target, ...patch }));
-  });
+  };
 
-const approvalControl = (fault: ApprovalFault) =>
-  modelDataFor(() => moduleFor(SUPPLY_FACTS, fault));
+const approvalControl = (fault: ApprovalFault) => () =>
+  moduleFor(SUPPLY_FACTS, fault);
 
-export const stockSupplyConservationModelData = modelDataFor(() =>
-  moduleFor(SUPPLY_FACTS),
+export const stockSupplyConservationModelData = () => moduleFor(SUPPLY_FACTS);
+
+export const {
+  acceptHeldSpeaker,
+  acceptPartialGroup,
+  acceptSurplusUnit,
+  rejectNote,
+  wrongApprovalRefusalCode,
+} = mapValues(
+  {
+    acceptHeldSpeaker: "acceptHeld",
+    acceptPartialGroup: "partial",
+    acceptSurplusUnit: "surplus",
+    rejectNote: "rejectNote",
+    wrongApprovalRefusalCode: "wrongRefusal",
+  } as const,
+  approvalControl,
 );
-
-export const acceptPartialGroup = approvalControl("partial");
-export const acceptSurplusUnit = approvalControl("surplus");
-export const wrongApprovalRefusalCode = approvalControl("wrongRefusal");
 
 /** Control 1 (P1.1): double-count a pool member across direct and pool rows. */
 export const doubleCountedSupplyData = supplyControl("shared_unallocated", {
@@ -81,22 +105,31 @@ export const ignoreEarlyLoanData = supplyControl("early_loan_blocks_friday", {
   targetSupply: 1,
 });
 
+const suggested = (
+  proposal: string,
+  proposedSpkA: number,
+  proposedSpkB: number,
+  proposedCables: number,
+) => ({
+  planOutcome: "suggested",
+  proposal,
+  proposedCables,
+  proposedSpkA,
+  proposedSpkB,
+  provenResource: "",
+  provenShort: 0,
+});
+
 /** Control 6 (Slice C): planner reuses Speaker A twice across competing orders. */
 export const reuseSpeakerTwiceData = supplyControl(
   "cross_order_five_cables_suggested",
-  { proposedCables: 4, proposedSpkA: 2, proposedSpkB: 0 },
+  suggested("1:1:1,1:3:2,2:1:1,2:3:2", 2, 0, 4),
 );
 
 /** Control 7 (Slice C): planner pretends four cables satisfy a five-cable pair. */
 export const fourCablesInsteadOfFiveData = supplyControl(
   "cross_order_four_cables_short",
-  {
-    planOutcome: "suggested",
-    proposedCables: 4,
-    proposedSpkA: 1,
-    proposedSpkB: 1,
-    provenShort: 0,
-  },
+  suggested("1:2:1,1:3:2,2:1:1,2:3:2", 1, 1, 4),
 );
 
 /** Control 8 (Slice C): planner claims a shortage after only the first failed choice. */
@@ -104,9 +137,47 @@ export const shortageAfterFirstFailedChoiceData = supplyControl(
   "cross_order_backtrack_succeeds",
   {
     planOutcome: "short",
+    proposal: "",
     proposedCables: 0,
     proposedSpkA: 0,
     proposedSpkB: 0,
+    provenResource: "2026-06-13:item:3",
+    provenShort: 2,
+  },
+);
+
+export const wrongOrderData = supplyControl(
+  "cross_order_five_cables_suggested",
+  { proposal: "1:1:1,1:3:2,2:2:1,2:3:3" },
+);
+
+export const reuseFixedCreditData = supplyControl(
+  "fixed_b_is_not_an_accessory",
+  suggested("1:1:1", 1, 0, 0),
+);
+
+/** Omit a hold on its last day in the forecast only. Keep the independent
+ * count from the original inventory for the proof. */
+export const expiredTooSoonData = supplyControl(
+  "held_cables_2026-06-13",
+  (entry) => {
+    const holds = entry.holds.filter((row) => row.lastDay > entry.observedDay);
+    const { shortage, targetSupply } = observeScenario({ ...entry, holds });
+    return { shortage, targetSupply };
+  },
+);
+
+export const falseResourceData = supplyControl(
+  "cross_order_four_cables_short",
+  {
+    provenResource: "2026-06-13:item:2",
+  },
+);
+
+export const budgetShortageData = supplyControl(
+  "cross_order_budget_not_verified",
+  {
+    provenResource: "2026-06-13:item:3",
     provenShort: 2,
   },
 );

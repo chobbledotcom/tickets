@@ -28,9 +28,9 @@ import {
 } from "#db/logistics-run-sheet.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
-  type ActiveBookingAllocation,
-  activeAllocationsForBookingRowIds,
-} from "#db/stock/allocations/reads.ts";
+  type OrderStockLine,
+  readDeliveryStock,
+} from "#db/stock/allocations/handover.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
@@ -74,10 +74,7 @@ import { type Attendee, isStaffRole } from "#types";
 
 /** Lookups used to flesh out a bare run-sheet leg into a display row. */
 type LegLookups = {
-  allocationsByBookingRow: ReadonlyMap<
-    number,
-    readonly ActiveBookingAllocation[]
-  >;
+  stockByLine: ReadonlyMap<number, OrderStockLine>;
   attendeeById: Map<number, Attendee>;
   listingNameById: Map<number, string>;
   agentNameById: Map<number, string>;
@@ -101,12 +98,12 @@ const toDeliveryLegView = (
 const bookingRowIds = (legs: readonly AgentRunLeg[]) =>
   unique(legs.flatMap((leg) => leg.listingAttendeeIds));
 
-const bookingStockAllocations = (
+const bookingStockLines = (
   bookingLegs: readonly AgentRunLeg[],
   lookups: LegLookups,
 ) => {
   const rowIds = bookingRowIds(bookingLegs).filter((rowId) =>
-    lookups.allocationsByBookingRow.has(rowId),
+    lookups.stockByLine.has(rowId),
   );
   if (rowIds.length === 0) return [];
   const startRows = new Set(
@@ -119,17 +116,12 @@ const bookingStockAllocations = (
       .filter((leg) => leg.kind === "end")
       .flatMap((leg) => leg.listingAttendeeIds),
   );
-  return rowIds.flatMap((rowId) => {
+  return rowIds.map((rowId) => {
     const allowedEvents: DeliveryAllocationEvent[] = [
       ...(startRows.has(rowId) ? (["check_out"] as const) : []),
       ...(endRows.has(rowId) ? (["return"] as const) : []),
     ];
-    return requiredMapValue(lookups.allocationsByBookingRow, rowId).map(
-      (alloc) => ({
-        ...alloc,
-        allowedEvents,
-      }),
-    );
+    return { ...requiredMapValue(lookups.stockByLine, rowId), allowedEvents };
   });
 };
 
@@ -149,7 +141,7 @@ const toBookingView = (
     listingId: first.listingId,
     listingName: requiredMapValue(lookups.listingNameById, first.listingId),
     phone: attendee.phone,
-    stockAllocations: bookingStockAllocations(bookingLegs, lookups),
+    stockLines: bookingStockLines(bookingLegs, lookups),
     ticketToken: attendee.ticket_token,
   };
 };
@@ -199,20 +191,34 @@ const editTemplateHref = (session: AuthSession): string | null =>
 
 const EMPTY_LEG_LOOKUPS: LegLookups = {
   agentNameById: new Map(),
-  allocationsByBookingRow: new Map(),
   attendeeById: new Map(),
   listingNameById: new Map(),
+  stockByLine: new Map(),
 };
 
-const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
+const deliveryStock = async (legs: AgentRunLeg[], today: DateString) => {
+  if (!settingsRead.features.warehouse)
+    return new Map<number, OrderStockLine>();
+  return readDeliveryStock({
+    lineIds: bookingRowIds(legs),
+    listingIds: unique(legs.map((leg) => leg.listingId)),
+    timezone: settingsRead.timezone,
+    today,
+  });
+};
+
+const loadLegLookups = async (
+  legs: AgentRunLeg[],
+  today: DateString,
+): Promise<LegLookups> => {
   if (legs.length === 0) return EMPTY_LEG_LOOKUPS;
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
-  const [rawAttendees, listings, agents, allocationsByBookingRow, privateKey] =
+  const [rawAttendees, listings, agents, stockByLine, privateKey] =
     await Promise.all([
       getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
       getAllListings(),
       logisticsAgents.getAll(),
-      activeAllocationsForBookingRowIds(bookingRowIds(legs)),
+      deliveryStock(legs, today),
       requireRequestPrivateKey(),
     ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
@@ -221,9 +227,9 @@ const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
   );
   return {
     agentNameById: fieldById("name")(agents),
-    allocationsByBookingRow,
     attendeeById,
     listingNameById: fieldById("name")(listings),
+    stockByLine,
   };
 };
 
@@ -278,7 +284,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     getAgentRunSheet(agentIds, [baseDate, tomorrow]),
     staff ? buildDateNav(agentIds, today, selected, viewMonth) : null,
   ]);
-  const lookups = await loadLegLookups(legs);
+  const lookups = await loadLegLookups(legs, today);
   const groups = buildGroups(legs, baseDate, tomorrow, lookups);
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
@@ -293,6 +299,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
       editTemplateHref: editTemplateHref(session),
       error: flash.error,
       noAgents: false,
+      showReturnLocations: staff && settingsRead.features.warehouse,
       success: flash.success,
     },
     session,

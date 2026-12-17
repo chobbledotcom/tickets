@@ -6,8 +6,6 @@ import { readBatchPrimary } from "#db/read.ts";
 import {
   among,
   and,
-  atLeast,
-  atMost,
   type Condition,
   type Expr,
   equal,
@@ -17,7 +15,6 @@ import {
   or,
   orZero,
   sum,
-  valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -28,7 +25,7 @@ import {
   tables,
 } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { type RowsStatement, sql } from "#db/sql.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import {
   directKitLinks,
   multiUnitAccessoryLinkQuery,
@@ -113,6 +110,12 @@ const itemAllocationsWhere =
 const itemCheckedOutAllocations = (item: Node<"stock_items">) =>
   itemAllocationsWhere(item, (alloc) => equal(alloc.status, "checked_out"));
 
+const hasActiveAllocation = (item: Node<"stock_items">) =>
+  hasRow(
+    tables.stock_allocations,
+    itemAllocationsWhere(item, activeAllocation),
+  );
+
 const ITEM_OVER_CHECKED_OUT_SPEC = itemSpec(
   "stock_allocation_over_checked_out",
   (item) =>
@@ -133,10 +136,7 @@ const ITEM_ALLOCATION_STATUS_MISMATCH_SPEC = itemSpec(
     or(
       and(
         among(item.status, STOCK_ITEM_MACHINE.deletableStatuses),
-        hasRow(
-          tables.stock_allocations,
-          itemAllocationsWhere(item, activeAllocation),
-        ),
+        hasActiveAllocation(item),
       ),
       and(
         hasRow(tables.stock_allocations, itemCheckedOutAllocations(item)),
@@ -173,60 +173,12 @@ const ITEM_ALLOCATION_STATUS_MISMATCH_SPEC = itemSpec(
   true,
 );
 
-const manualReserveMovement = (
-  item: Node<"stock_items">,
-  move: Node<"stock_movements">,
-): Condition[] => [
-  equal(move.stockItemId, item.id),
-  equal(move.kind, "status_change"),
-  equal(move.fromStatus, "available"),
-  equal(move.toStatus, "reserved"),
-];
-
-/** Flag unit items with an active order allocation whose latest `available ->
- *  reserved` movement started with no live allocation and no later transfer. */
-const noItemAllocation = (
-  item: Node<"stock_items">,
-  extra: (alloc: Node<"stock_allocations">) => readonly Condition[],
-): Condition =>
-  not(
-    hasRow(tables.stock_allocations, (alloc) => [
-      equal(alloc.stockItemId, item.id),
-      ...extra(alloc),
-    ]),
-  );
-
-const ITEM_MANUAL_HOLD_OVERLAP_SPEC = itemSpec(
-  "stock_manual_hold_overlap",
+const RESERVED_UNIT_WITHOUT_ALLOCATION_SPEC = itemSpec(
+  "stock_reserved_unit_without_allocation",
   (item) => [
     equal(item.trackingMode, UNIT_TRACKING_MODE),
-    hasRow(
-      tables.stock_allocations,
-      itemAllocationsWhere(item, activeAllocation),
-    ),
-    from(tables.stock_movements)
-      .as("reserve_move")
-      .where((move) => [
-        ...manualReserveMovement(item, move),
-        not(
-          from(tables.stock_movements)
-            .as("later_move")
-            .where((later) => [
-              ...manualReserveMovement(item, later),
-              greaterThan(later.id, move.id),
-            ])
-            .exists(),
-        ),
-        noItemAllocation(item, (alloc) => [
-          atMost(alloc.created, move.created),
-          or(activeAllocation(alloc), atLeast(alloc.updatedAt, move.created)),
-        ]),
-        noItemAllocation(item, (alloc) => [
-          atLeast(alloc.created, move.created),
-          valued<boolean>(sql`${alloc.idempotencyKey} GLOB 'transfer:*'`),
-        ]),
-      ])
-      .exists(),
+    equal(item.status, "reserved"),
+    not(hasActiveAllocation(item)),
   ],
   true,
 );
@@ -355,7 +307,7 @@ const TABLE_SPECS = [
   ITEM_MISSING_SCAN_TOKEN_SPEC,
   ITEM_OVER_CHECKED_OUT_SPEC,
   ITEM_ALLOCATION_STATUS_MISMATCH_SPEC,
-  ITEM_MANUAL_HOLD_OVERLAP_SPEC,
+  RESERVED_UNIT_WITHOUT_ALLOCATION_SPEC,
 ] as const;
 
 /** Check a bounded consistent primary snapshot for each warehouse rule alongside

@@ -4,6 +4,7 @@
  *  from upcoming demand (from site `today` onwards) while keeping overdue
  *  physical loans and undated holds in the calculation. */
 
+import { pick } from "@std/collections/pick";
 import { partition } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -14,6 +15,7 @@ import {
 } from "#shared/stock/allocations/custody-calendar.ts";
 import type { ActiveAllocationInterval } from "#shared/stock/allocations/rules.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocations/wire.ts";
+import { holdIntervals, type StockHold } from "#shared/stock/holds.ts";
 import {
   type TrackingMode,
   UNIT_QUANTITY,
@@ -26,6 +28,11 @@ export type LossAllocationRow = ActiveAllocationInterval & {
   readonly id: number;
 };
 
+export type LossHold = Pick<
+  StockHold,
+  "firstDay" | "id" | "lastDay" | "quantity" | "revision" | "stockItemId"
+>;
+
 /** One contiguous upcoming range where marking stock lost creates or worsens
  *  a shortage relative to supply before the loss. */
 export type LossAffectedRange = CustodyDemandInterval & {
@@ -35,11 +42,13 @@ export type LossAffectedRange = CustodyDemandInterval & {
 
 /** Complete before/after projection shared by mark-lost confirmation and commit. */
 export type LossImpactAnalysis = {
-  readonly affectedAllocationIds: readonly number[];
+  readonly affectedHolds: readonly LossHold[];
+  readonly affectedOrders: readonly LossAllocationRow[];
   readonly affectedRanges: readonly LossAffectedRange[];
   readonly afterSupply: number;
   readonly beforeSupply: number;
-  readonly pastUnresolvedIds: readonly number[];
+  readonly pastOrders: readonly LossAllocationRow[];
+  readonly undatedOrders: readonly LossAllocationRow[];
   readonly warning: StockAllocationWarning | null;
 };
 
@@ -68,7 +77,7 @@ const spanOverlapsBoundedRange = (
 };
 
 const rowOverlapsRange = (
-  row: LossAllocationRow,
+  row: ActiveAllocationInterval,
   range: Pick<LossAffectedRange, "endDay" | "startDay">,
   today: DateString,
 ): boolean => {
@@ -149,11 +158,18 @@ const warningForLoss = (
     : null;
 };
 
-const sortedIds = (rows: readonly LossAllocationRow[]): number[] =>
-  rows.map((row) => row.id).toSorted((a, b) => a - b);
+const byId = (left: { id: number }, right: { id: number }) =>
+  left.id - right.id;
+
+/** The site query also reads sealed contact details. Keep them out of the review. */
+const reviewedOrders = (rows: readonly LossAllocationRow[]) =>
+  rows
+    .map((row) => pick(row, ["id", "quantity", "status", "window"]))
+    .toSorted(byId);
 
 /** Compute before/after loss impact from `today` onwards for one stock item. */
 export const analyzeAllocationLossImpact = (input: {
+  readonly holds: readonly LossHold[];
   readonly item: {
     readonly quantity: number;
     readonly sku: string;
@@ -170,7 +186,10 @@ export const analyzeAllocationLossImpact = (input: {
   const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
   const beforeSupply = isUnit ? UNIT_QUANTITY : item.quantity;
   const afterSupply = isUnit ? 0 : Math.max(0, item.quantity - losingQuantity);
-  const rawAffected = sweepCustodyIntervalsFrom(currentOrFuture, today)
+  const held: readonly ActiveAllocationInterval[] = holdIntervals(input.holds);
+  const demand =
+    held.length === 0 ? currentOrFuture : held.concat(currentOrFuture);
+  const rawAffected = sweepCustodyIntervalsFrom(demand, today)
     .map((interval) => affectedRangeFor(interval, beforeSupply, afterSupply))
     .filter((entry): entry is LossAffectedRange => entry !== null);
   const affectedRanges = mergeAffectedRanges(rawAffected);
@@ -178,19 +197,43 @@ export const analyzeAllocationLossImpact = (input: {
     (max, range) => Math.max(max, range.afterShortage),
     0,
   );
-  const affectedRows = currentOrFuture.filter((row) =>
-    affectedRanges.some((range) => rowOverlapsRange(row, range, today)),
-  );
+  const affected = (row: ActiveAllocationInterval) =>
+    affectedRanges.some((range) => rowOverlapsRange(row, range, today));
+  const affectedRows = currentOrFuture.filter(affected);
+  const [undated, dated] = partition(
+    (row: LossAllocationRow) => row.window === null,
+  )(affectedRows);
+  const affectedHolds = input.holds
+    .filter((_, index) =>
+      affected(requireValue(held[index], "Missing hold interval")),
+    )
+    .map((hold) =>
+      pick(hold, [
+        "firstDay",
+        "id",
+        "lastDay",
+        "quantity",
+        "revision",
+        "stockItemId",
+      ]),
+    )
+    .toSorted(byId);
   const upcomingReservedCount = affectedRows.filter(
     (row) => row.status === "reserved",
   ).length;
   return {
-    affectedAllocationIds: sortedIds(affectedRows),
+    affectedHolds,
+    affectedOrders: reviewedOrders(dated),
     affectedRanges,
     afterSupply,
     beforeSupply,
-    pastUnresolvedIds: sortedIds(pastUnresolved),
-    warning: warningForLoss(item, upcomingReservedCount, afterPeakShortage),
+    pastOrders: reviewedOrders(pastUnresolved),
+    undatedOrders: reviewedOrders(undated),
+    warning: warningForLoss(
+      item,
+      upcomingReservedCount + affectedHolds.length,
+      afterPeakShortage,
+    ),
   };
 };
 
@@ -200,28 +243,26 @@ type LossPreviewTokenInput = {
   readonly losingAllocationId: number;
   readonly losingQuantity: number;
   readonly losingRevision: number;
+  readonly sku: string;
   readonly today: DateString;
 };
 
-/** Canonical token binding a mark-lost confirmation form to the exact reviewed
- *  supply, losing allocation, site date, affected orders, and shortage ranges. */
-export const lossImpactPreviewToken = ({
+/** Bind the review to one allocation and to the exact claims at risk. */
+export const lossPreviewMessage = ({
   impact,
   itemId,
   losingAllocationId,
   losingQuantity,
   losingRevision,
+  sku,
   today,
 }: LossPreviewTokenInput): string =>
   JSON.stringify({
-    affectedAllocationIds: impact.affectedAllocationIds,
-    affectedRanges: impact.affectedRanges,
-    afterSupply: impact.afterSupply,
-    beforeSupply: impact.beforeSupply,
+    impact,
     itemId,
     losingAllocationId,
     losingQuantity,
     losingRevision,
-    pastUnresolvedIds: impact.pastUnresolvedIds,
+    sku,
     today,
   });

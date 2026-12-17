@@ -3,19 +3,23 @@
 
 import * as v from "valibot";
 import {
+  groupToMap,
   mapBy,
-  mapNotNullish,
   once,
   requiredMapValue,
+  sortedNumbers,
   sumByKey,
-  sumOf,
 } from "#fp";
-import { firstOf } from "#shared/required-value.ts";
 import type {
   StockItemCoreFields,
   StockKitLink,
 } from "#shared/stock/calculators.ts";
-import { poolKitCredits } from "#shared/stock/forecast/pool-credits.ts";
+import {
+  type KitNeeds,
+  kitTotals,
+  poolKitCredits,
+  sharedPoolKitOf,
+} from "#shared/stock/forecast/pool-credits.ts";
 import {
   type RequiredAccessory,
   requiredKitAccessories,
@@ -47,22 +51,16 @@ type StockResourceAmount = {
   readonly quantity: number;
 };
 
-type CreditableAllocation = {
-  readonly itemId: number;
-  readonly poolId: number | null;
-  readonly quantity: number;
-};
-
 export type DemandItem = StockItemCoreFields & {
   readonly poolId: number | null;
 };
 
-export type CommittedItemAllocation = {
+type Claim = {
   readonly quantity: number;
   readonly stockItemId: number;
 };
 
-type DemandLink<Key extends string> = Readonly<
+export type DemandLink<Key extends string> = Readonly<
   { listingId: number; quantityRequired: number } & Record<Key, number>
 >;
 
@@ -71,11 +69,10 @@ const totalByResource = sumByKey(
   (row) => row.quantity,
 );
 
-export type CreditedItemAllocation = {
+type BookingCredit = StockResourceAmount & {
   readonly itemId: number;
-  readonly poolId: number | null;
-  readonly toDirect: number;
-  readonly toPool: number;
+  readonly listingAttendeeId: number;
+  readonly source: "committed" | "proposed";
 };
 
 /** Parse a `pool:<id>` or `item:<id>` resource key back into kind and id. */
@@ -87,40 +84,31 @@ export const parseResourceKey = (
   return { id: Number(key.slice(sep + 1)), kind };
 };
 
-/** Convert an item allocation into a creditable entry only when the item is usable. */
-export const creditableAllocationOf = (
-  item: Pick<DemandItem, "id" | "poolId" | "status" | "trackingMode">,
-  quantity: number,
-): readonly CreditableAllocation[] =>
-  isStockItemUsable(item)
-    ? [{ itemId: item.id, poolId: item.poolId, quantity }]
-    : [];
-
-/** Convert committed allocation rows into creditable entries for known usable items. */
-export const creditableRowsFor =
-  (itemsById: ReadonlyMap<number, RequirementItem>) =>
-  (rows: readonly CommittedItemAllocation[]): readonly CreditableAllocation[] =>
-    rows.flatMap(({ quantity, stockItemId }) => {
-      const item = itemsById.get(stockItemId);
-      return item ? creditableAllocationOf(item, quantity) : [];
-    });
+const quantityByItem = sumByKey(
+  (row: Claim) => row.stockItemId,
+  (row) => row.quantity,
+);
 
 /** Sum quantities of committed allocations whose items are known and usable. */
 export const usableQuantityByItem = (
-  rows: readonly CommittedItemAllocation[],
+  rows: readonly Claim[],
   itemsById: ReadonlyMap<number, RequirementItem>,
 ): ReadonlyMap<number, number> =>
-  sumByKey(
-    (row: CreditableAllocation) => row.itemId,
-    (row) => row.quantity,
-  )(creditableRowsFor(itemsById)(rows));
+  quantityByItem(
+    rows.filter(({ stockItemId }) => {
+      const item = itemsById.get(stockItemId);
+      return item && isStockItemUsable(item);
+    }),
+  );
 
 /** Build a lazy per-root kit lookup memoized once per snapshot and filtered to
  *  items present in the catalog. */
 export const lazyKitLookup = (
   catalog: Pick<DemandCatalog<RequirementItem>, "items" | "kitLinks">,
 ): ((itemId: number) => readonly RequiredAccessory[]) => {
-  const required = requiredKitAccessories(catalog.kitLinks);
+  const required = requiredKitAccessories(
+    catalog.kitLinks.filter((link) => link.requiredInKit),
+  );
   const itemIds = new Set(catalog.items.map((item) => item.id));
   const readers = new Map(
     catalog.items.map((item) => [
@@ -131,60 +119,6 @@ export const lazyKitLookup = (
   return (itemId: number) => readers.get(itemId)?.() ?? [];
 };
 
-/** Split each item's usable allocations into direct-item credits and pool
- *  credits. Fixed pool roots stay credited to their pool. */
-export const creditBookingAllocationsByItem = (
-  expected: ReadonlyMap<StockResourceKey, number>,
-  usableAllocations: readonly CreditableAllocation[],
-  fixedPoolRoots?: ReadonlyMap<number, number>,
-): readonly CreditedItemAllocation[] => {
-  const byItem = Map.groupBy(usableAllocations, (row) => row.itemId);
-  return [...byItem.entries()].map(([itemId, rows]) => {
-    const [first] = firstOf(rows, `Empty allocation group for item ${itemId}`);
-    const quantity = sumOf((row: CreditableAllocation) => row.quantity)(rows);
-    if (first.poolId === null) {
-      return { itemId, poolId: null, toDirect: quantity, toPool: 0 };
-    }
-    const directNeed = expected.get(resourceKey("item", itemId));
-    if (directNeed === undefined) {
-      return { itemId, poolId: first.poolId, toDirect: 0, toPool: quantity };
-    }
-    const reservedForPool = Math.min(
-      quantity,
-      fixedPoolRoots?.get(itemId) ?? 0,
-    );
-    const toDirect = Math.min(quantity - reservedForPool, directNeed);
-    return {
-      itemId,
-      poolId: first.poolId,
-      toDirect,
-      toPool: quantity - toDirect,
-    };
-  });
-};
-
-/** Aggregate per-item direct/pool credits into one resource total map. */
-export const creditsToResourceMap = (
-  creditedByItem: readonly CreditedItemAllocation[],
-): ReadonlyMap<StockResourceKey, number> =>
-  totalByResource(
-    creditedByItem.flatMap(({ itemId, poolId, toDirect, toPool }) => [
-      ...(toDirect > 0
-        ? [{ key: resourceKey("item", itemId), quantity: toDirect }]
-        : []),
-      ...(poolId !== null && toPool > 0
-        ? [{ key: resourceKey("pool", poolId), quantity: toPool }]
-        : []),
-    ]),
-  );
-
-/** Credit usable allocations to direct item requirements first (up to what the
- *  booking asked for), then credit any remainder to the item's pool. */
-export const creditBookingAllocations = (
-  ...args: Parameters<typeof creditBookingAllocationsByItem>
-): ReadonlyMap<StockResourceKey, number> =>
-  creditsToResourceMap(creditBookingAllocationsByItem(...args));
-
 type PhysicalSupplyInput = {
   readonly allocatedDirectByItem: ReadonlyMap<number, number>;
   readonly allocatedPoolByItem: ReadonlyMap<number, number>;
@@ -192,13 +126,19 @@ type PhysicalSupplyInput = {
   readonly items: readonly DemandItem[];
   readonly netCapacityByItem: ReadonlyMap<number, number>;
   readonly unassignedDirectByItem: ReadonlyMap<number, number>;
+  readonly uncreditedByItem: ReadonlyMap<number, number>;
 };
 
 const partitionOneItem = (
   item: DemandItem,
   input: PhysicalSupplyInput,
 ): readonly StockResourceAmount[] => {
-  const capacity = input.netCapacityByItem.get(item.id) ?? 0;
+  // A spare or refunded assignment still occupies stock on this date.
+  const capacity = Math.max(
+    0,
+    (input.netCapacityByItem.get(item.id) ?? 0) -
+      (input.uncreditedByItem.get(item.id) ?? 0),
+  );
   if (capacity === 0) return [];
   const itemKey = resourceKey("item", item.id);
   if (item.poolId === null) return [{ key: itemKey, quantity: capacity }];
@@ -242,43 +182,6 @@ type RequirementItem = Pick<
   "id" | "poolId" | "status" | "trackingMode"
 >;
 
-const accessoryAmounts = (
-  accessories: readonly RequiredAccessory[],
-  count: number,
-): StockResourceAmount[] =>
-  accessories.map(({ itemId, quantityRequired }) => ({
-    key: resourceKey("item", itemId),
-    quantity: safeKitQuantity(count * quantityRequired, itemId),
-  }));
-
-/** Accessories required by every usable member of a pool (using the smallest
- *  shared quantity across those usable members). */
-const sharedPoolKitOf = (
-  members: readonly RequirementItem[],
-  requiredFor: (itemId: number) => readonly RequiredAccessory[],
-): readonly RequiredAccessory[] => {
-  const [first, ...rest] = members.filter(isStockItemUsable);
-  if (first === undefined) return [];
-  const firstKit = requiredFor(first.id);
-  if (firstKit.length === 0) return [];
-  const restMaps = rest.map((member) =>
-    mapBy(
-      "itemId",
-      (row: RequiredAccessory) => row.quantityRequired,
-    )(requiredFor(member.id)),
-  );
-  return mapNotNullish(({ itemId, quantityRequired }: RequiredAccessory) => {
-    const counts = mapNotNullish((kit: ReadonlyMap<number, number>) =>
-      kit.get(itemId),
-    )(restMaps);
-    if (counts.length < restMaps.length) return null;
-    return {
-      itemId,
-      quantityRequired: Math.min(quantityRequired, ...counts),
-    };
-  })(firstKit);
-};
-
 /** Combine two positive numeric maps key-by-key. Drop non-positive totals. */
 const combinePositiveMaps =
   (combine: (a: number, b: number) => number) =>
@@ -293,7 +196,7 @@ const combinePositiveMaps =
       }),
     );
 
-export const mergeMaxByKey = combinePositiveMaps(Math.max);
+const mergeMaxByKey = combinePositiveMaps(Math.max);
 export const mergeItemCounts = combinePositiveMaps((a, b) => a + b);
 export const subtractItemCounts = combinePositiveMaps((a, b) => a - b);
 
@@ -304,167 +207,274 @@ export type DemandCatalog<Item extends RequirementItem = DemandItem> = {
   readonly poolLinks: readonly DemandLink<"poolId">[];
 };
 
-const EMPTY_REQUIREMENTS: ReadonlyMap<StockResourceKey, number> = new Map();
-
-const scaleRequirementMap = (
-  unit: ReadonlyMap<StockResourceKey, number>,
-  factor: number,
-): ReadonlyMap<StockResourceKey, number> =>
-  new Map(
-    Array.from(unit, ([key, count]) => [
-      key,
-      safeKitQuantity(factor * count, parseResourceKey(key).id),
-    ]),
-  );
-
-const checkImpliedTotals = (
-  amounts: readonly StockResourceAmount[],
-): ReadonlyMap<StockResourceKey, number> => {
-  const implied = totalByResource(amounts);
-  for (const [key, count] of implied) {
-    safeKitQuantity(count, parseResourceKey(key).id);
-  }
-  return implied;
+export type DemandBooking = {
+  readonly listingAttendeeId: number;
+  readonly listingId: number;
+  readonly quantity: number;
+  readonly refunded: boolean;
 };
 
-const combineExplicitAndImplied = (
-  explicit: readonly StockResourceAmount[],
-  kitImplied: readonly StockResourceAmount[],
-): ReadonlyMap<StockResourceKey, number> =>
-  mergeMaxByKey(totalByResource(explicit), checkImpliedTotals(kitImplied));
+type CoverageBasis =
+  | { readonly kind: "committed" }
+  | { readonly kind: "proposed"; readonly picks: readonly Claim[] };
 
-/** Listings that share a kit or pool share its expansion. Already-committed
- *  pool members use their exact required kits. Still-unassigned pool slots
- *  fall back to the shared pool minimum until the planner assigns members. */
-export const bookingRequirementsOf = (
-  input: DemandCatalog<RequirementItem>,
-  items: ReadonlyMap<number, RequirementItem>,
-) => {
-  const membersByPool = groupItemsByPool(input.items);
-  const requiredFor = lazyKitLookup(input);
-  const poolKits = mapBy("poolId", ({ poolId }: DemandLink<"poolId">) =>
-    once(() => sharedPoolKitOf(membersByPool.get(poolId) ?? [], requiredFor)),
-  )(input.poolLinks);
-  const pools = Map.groupBy(input.poolLinks, (link) => link.listingId);
-  const direct = Map.groupBy(input.itemLinks, (link) => link.listingId);
-  const listingExplicitFor = (listingId: number, factor: number) => {
-    const directLinksFor = (direct.get(listingId) ?? []).flatMap((link) => {
-      const root = items.get(link.stockItemId);
-      return root ? [{ count: link.quantityRequired, root }] : [];
-    });
-    const poolLinksFor = pools.get(listingId) ?? [];
-    const amount = (kind: StockResourceKind, id: number, unitQty: number) => ({
-      key: resourceKey(kind, id),
-      quantity: safeKitQuantity(factor * unitQty, id),
-    });
-    const explicit: StockResourceAmount[] = [
-      ...poolLinksFor.map(({ poolId, quantityRequired }) =>
-        amount("pool", poolId, quantityRequired),
-      ),
-      ...directLinksFor.map(({ count, root }) =>
-        amount("item", root.id, count),
-      ),
-    ];
-    return { directLinksFor, explicit, poolLinksFor };
-  };
-  const poolKitAmounts = (poolId: number, count: number) =>
-    accessoryAmounts(requiredMapValue(poolKits, poolId)(), count);
-  const directKitAmounts = (
-    directLinksFor: readonly {
-      readonly count: number;
-      readonly root: RequirementItem;
-    }[],
-    factor: number,
-  ) =>
-    directLinksFor.flatMap(({ count, root }) =>
-      accessoryAmounts(
-        requiredFor(root.id),
-        safeKitQuantity(factor * count, root.id),
-      ),
-    );
-  const unitRequirementsFor = (
-    listingId: number,
-  ): ReadonlyMap<StockResourceKey, number> => {
-    const { directLinksFor, explicit, poolLinksFor } = listingExplicitFor(
-      listingId,
-      1,
-    );
-    const kitImplied: StockResourceAmount[] = [
-      ...poolLinksFor.flatMap(({ poolId, quantityRequired }) =>
-        poolKitAmounts(poolId, quantityRequired),
-      ),
-      ...directKitAmounts(directLinksFor, 1),
-    ];
-    return combineExplicitAndImplied(explicit, kitImplied);
-  };
-  const listingUnits = new Map(
-    [...new Set([...pools.keys(), ...direct.keys()])].map((listingId) => [
-      listingId,
-      once(() => unitRequirementsFor(listingId)),
-    ]),
+export type DemandIndex = {
+  readonly childrenOf: (itemId: number) => readonly number[];
+  readonly direct: ReadonlyMap<number, readonly DemandLink<"stockItemId">[]>;
+  readonly itemsById: ReadonlyMap<number, RequirementItem>;
+  readonly minimumFor: KitNeeds["requiredFor"];
+  readonly pools: ReadonlyMap<number, readonly DemandLink<"poolId">[]>;
+  readonly requiredFor: KitNeeds["requiredFor"];
+};
+
+/** Do not expand a pool until an order needs its shared minimum. */
+export const indexDemand = (
+  catalog: DemandCatalog<RequirementItem>,
+  itemsById: ReadonlyMap<number, RequirementItem>,
+  requiredFor = lazyKitLookup(catalog),
+): DemandIndex => {
+  const members = once(() => groupItemsByPool(catalog.items));
+  const minima = mapBy("poolId", ({ poolId }: DemandLink<"poolId">) =>
+    once(() => sharedPoolKitOf(members().get(poolId) ?? [], requiredFor)),
+  )(catalog.poolLinks);
+  const children = once(() =>
+    groupToMap(
+      (link: StockKitLink) => link.parentItemId,
+      (link) => link.accessoryItemId,
+    )(catalog.kitLinks.filter((link) => link.requiredInKit)),
   );
-  const withCommittedPoolKits = (
-    listingId: number,
-    bookingQty: number,
-    committed: readonly CommittedItemAllocation[],
-  ): ReadonlyMap<StockResourceKey, number> => {
-    const {
-      directLinksFor,
-      explicit: explicitList,
-      poolLinksFor,
-    } = listingExplicitFor(listingId, bookingQty);
-    const explicitMap = totalByResource(explicitList);
-    const { implied, poolCredited } = poolKitCredits({
-      directNeeds: new Map(
-        directLinksFor.map(({ root }) => [
-          root.id,
-          requiredMapValue(explicitMap, resourceKey("item", root.id)),
-        ]),
-      ),
-      fixedByItem: usableQuantityByItem(committed, items),
-      itemsById: items,
-      pools: new Map(
-        poolLinksFor.map(({ poolId }) => [
-          poolId,
-          requiredMapValue(explicitMap, resourceKey("pool", poolId)),
-        ]),
-      ),
-      requiredFor,
-    });
-    const unassignedKits = poolLinksFor.flatMap(({ poolId }) => {
-      const needed = requiredMapValue(explicitMap, resourceKey("pool", poolId));
-      const left = needed - (poolCredited.get(poolId) ?? 0);
-      return left > 0 ? poolKitAmounts(poolId, left) : [];
-    });
-    return combineExplicitAndImplied(explicitList, [
-      ...Array.from(implied, ([id, quantity]) => ({
-        key: resourceKey("item", id),
-        quantity,
-      })),
-      ...unassignedKits,
-    ]);
+  const directLinks = catalog.itemLinks.filter((link) =>
+    itemsById.has(link.stockItemId),
+  );
+  return {
+    childrenOf: (id) => sortedNumbers(children().get(id) ?? []),
+    direct: Map.groupBy(directLinks, (link) => link.listingId),
+    itemsById,
+    minimumFor: (id) => requiredMapValue(minima, id)(),
+    pools: Map.groupBy(catalog.poolLinks, (link) => link.listingId),
+    requiredFor,
   };
-  return (booking: {
-    readonly committedAllocations?: readonly CommittedItemAllocation[];
-    readonly listingId: number;
-    readonly quantity: number;
-    readonly refunded: boolean;
-  }): ReadonlyMap<StockResourceKey, number> => {
-    if (booking.refunded || booking.quantity <= 0) return EMPTY_REQUIREMENTS;
-    const readUnit = listingUnits.get(booking.listingId);
-    if (readUnit === undefined) return EMPTY_REQUIREMENTS;
-    const committed = booking.committedAllocations;
+};
+
+const scaleLinks = <Key extends "poolId" | "stockItemId">(
+  key: Key,
+  links: ReadonlyMap<number, readonly DemandLink<Key>[]>,
+  booking: DemandBooking,
+): ReadonlyMap<number, number> => {
+  if (booking.refunded || booking.quantity <= 0) return new Map();
+  return sumByKey(
+    (link: DemandLink<Key>) => link[key],
+    (link) =>
+      safeKitQuantity(booking.quantity * link.quantityRequired, link[key]),
+  )(links.get(booking.listingId) ?? []);
+};
+
+/** A direct link can cover a kit need. A pool slot needs its own unit. */
+export const exactTotals = (
+  direct: ReadonlyMap<number, number>,
+  poolMemberRoots: ReadonlyMap<number, number>,
+  implied: ReadonlyMap<number, number>,
+) => {
+  const totals = mergeItemCounts(
+    poolMemberRoots,
+    mergeMaxByKey(direct, implied),
+  );
+  for (const [id, total] of totals) safeKitQuantity(total, id);
+  return totals;
+};
+
+const resourceRequirements = (
+  direct: ReadonlyMap<number, number>,
+  pools: ReadonlyMap<number, number>,
+  implied: ReadonlyMap<number, number>,
+  unresolved: ReadonlyMap<number, number>,
+  minimumFor: KitNeeds["requiredFor"],
+): ReadonlyMap<StockResourceKey, number> => {
+  const kitNeeds =
+    unresolved.size === 0
+      ? implied
+      : mergeItemCounts(implied, kitTotals(unresolved, minimumFor));
+  const items = mergeMaxByKey(direct, kitNeeds);
+  const entries = (
+    kind: StockResourceKind,
+    counts: ReadonlyMap<number, number>,
+  ) =>
+    Array.from(
+      counts,
+      ([id, quantity]) =>
+        [resourceKey(kind, id), safeKitQuantity(quantity, id)] as const,
+    );
+  return new Map([...entries("pool", pools), ...entries("item", items)]);
+};
+
+export type FixedCoverage = {
+  readonly fixedByItem: ReadonlyMap<number, number>;
+  readonly fixedPoolRoots: ReadonlyMap<number, number>;
+};
+
+type CoverageClaims = FixedCoverage & {
+  readonly pickByItem: ReadonlyMap<number, number>;
+  readonly poolMemberRoots: ReadonlyMap<number, number>;
+};
+
+const creditsOf = (
+  index: DemandIndex,
+  listingAttendeeId: number,
+  claims: CoverageClaims,
+  requirements: ReadonlyMap<StockResourceKey, number>,
+  committedLimit: (id: number, count: number) => number,
+): readonly BookingCredit[] => {
+  const { fixedByItem, fixedPoolRoots, pickByItem, poolMemberRoots } = claims;
+  const ids = sortedNumbers([...fixedByItem.keys(), ...pickByItem.keys()]);
+  return ids.flatMap((itemId) => {
+    const itemKey = resourceKey("item", itemId);
+    const need = requirements.get(itemKey) ?? 0;
+    const fixedPool = fixedPoolRoots.get(itemId) ?? 0;
+    const pickedPool = (poolMemberRoots.get(itemId) ?? 0) - fixedPool;
+    const available = (fixedByItem.get(itemId) ?? 0) - fixedPool;
+    const fixedItem = committedLimit(itemId, Math.min(need, available));
+    const pickedItem = Math.min(
+      need - fixedItem,
+      available - fixedItem + (pickByItem.get(itemId) ?? 0) - pickedPool,
+    );
+    const credit = (
+      key: StockResourceKey,
+      quantity: number,
+      source: BookingCredit["source"],
+    ) =>
+      quantity > 0
+        ? [{ itemId, key, listingAttendeeId, quantity, source }]
+        : [];
+    const direct = [
+      ...credit(itemKey, fixedItem, "committed"),
+      ...credit(itemKey, pickedItem, "proposed"),
+    ];
+    const { poolId } = requiredMapValue(index.itemsById, itemId);
+    if (poolId === null) return direct;
+    const poolKey = resourceKey("pool", poolId);
+    return [
+      ...direct,
+      ...credit(poolKey, fixedPool, "committed"),
+      ...credit(poolKey, pickedPool, "proposed"),
+    ];
+  });
+};
+
+/** Resolve fixed roots before proposals. The planner needs exact counts only.
+ * The display also needs the minimum kit for each unresolved pool slot. */
+export const coverBooking = (
+  index: DemandIndex,
+  booking: DemandBooking,
+  fixedClaims: readonly Claim[],
+  basis: CoverageBasis,
+) => {
+  const direct = scaleLinks("stockItemId", index.direct, booking);
+  const pools = scaleLinks("poolId", index.pools, booking);
+  const fixedByItem = usableQuantityByItem(fixedClaims, index.itemsById);
+  const pickByItem =
+    basis.kind === "proposed"
+      ? quantityByItem(basis.picks)
+      : new Map<number, number>();
+  const {
+    fixedPoolCredited,
+    fixedPoolRoots,
+    implied: fixedKit,
+    poolCredited,
+    poolMemberRoots,
+    proposedKit,
+  } = poolKitCredits({
+    childrenOf: index.childrenOf,
+    directNeeds: direct,
+    fixedByItem,
+    itemsById: index.itemsById,
+    pickByItem: basis.kind === "proposed" ? pickByItem : undefined,
+    pools,
+    requiredFor: index.requiredFor,
+  });
+  const implied = proposedKit.size
+    ? mergeItemCounts(fixedKit, proposedKit)
+    : fixedKit;
+  // A proposal can use a spare unit, but cannot increase Assigned.
+  const committedNeeds = once(() =>
+    resourceRequirements(
+      direct,
+      pools,
+      fixedKit,
+      subtractItemCounts(pools, fixedPoolCredited),
+      index.minimumFor,
+    ),
+  );
+  const committedLimit = (id: number, count: number) => {
     if (
-      committed !== undefined &&
-      committed.length > 0 &&
-      (pools.get(booking.listingId)?.length ?? 0) > 0
+      !proposedKit.has(id) ||
+      count <= Math.max(direct.get(id) ?? 0, fixedKit.get(id) ?? 0)
     ) {
-      return withCommittedPoolKits(
-        booking.listingId,
-        booking.quantity,
-        committed,
-      );
+      return count;
     }
-    return scaleRequirementMap(readUnit(), booking.quantity);
+    return Math.min(count, committedNeeds().get(resourceKey("item", id)) ?? 0);
+  };
+  const unresolvedPools = subtractItemCounts(pools, poolCredited);
+  const requirements = once(() =>
+    resourceRequirements(
+      direct,
+      pools,
+      implied,
+      unresolvedPools,
+      index.minimumFor,
+    ),
+  );
+  const credits = once(() =>
+    creditsOf(
+      index,
+      booking.listingAttendeeId,
+      { fixedByItem, fixedPoolRoots, pickByItem, poolMemberRoots },
+      requirements(),
+      committedLimit,
+    ),
+  );
+  const committed = once(() =>
+    credits().filter((row) => row.source === "committed"),
+  );
+  const allocated = once(() => totalByResource(committed()));
+  return {
+    get allocated() {
+      return allocated();
+    },
+    get credits() {
+      return credits();
+    },
+    direct,
+    get exact() {
+      return exactTotals(direct, poolMemberRoots, implied);
+    },
+    fixedByItem,
+    fixedPoolRoots,
+    get outstanding() {
+      return subtractItemCounts(requirements(), allocated());
+    },
+    pickByItem,
+    get remDirect() {
+      const remaining = subtractItemCounts(direct, fixedByItem);
+      return pickByItem.size
+        ? subtractItemCounts(remaining, pickByItem)
+        : remaining;
+    },
+    get requirements() {
+      return requirements();
+    },
+    get uncreditedByItem() {
+      const credited = sumByKey(
+        (row: BookingCredit) => row.itemId,
+        (row) => row.quantity,
+      )(credits());
+      return subtractItemCounts(quantityByItem(fixedClaims), credited);
+    },
+    unresolvedPools,
+    get unusableClaims() {
+      return fixedClaims.filter(
+        ({ stockItemId }) =>
+          index.itemsById.has(stockItemId) && !fixedByItem.has(stockItemId),
+      );
+    },
   };
 };

@@ -9,7 +9,7 @@ import {
 } from "#test/specs/steps/warehouse/allocations.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { Then } from "#test-utils/cucumber.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 Then(
@@ -61,5 +61,39 @@ Then(
     // The overlapping middle order cannot share a tent with either neighbour.
     expect(assignedItems[1]).not.toBe(assignedItems[0]);
     expect(assignedItems[1]).not.toBe(assignedItems[2]);
+  },
+);
+
+When(
+  "the owner checks why {string} cannot leave with {string}",
+  async function (this: TicketsWorld, sku: string, name: string) {
+    const customer = await openCustomerStockTab(this, name);
+    expect(customer.pageText).toContain(t("stock.handover.blocked"));
+    const match = requireValue(
+      recordRows(customer.page).find(({ cells }) =>
+        cells.some((cell) => cellText(cell).includes(sku)),
+      ),
+      `Missing assignment for ${sku}`,
+    );
+    expect(
+      match.row.querySelector('[name="event"][value="check_out"]'),
+    ).toBeNull();
+    expect(match.cells.map(cellText)).toContain(
+      t("stock.allocation_status.reserved"),
+    );
+  },
+);
+
+Then(
+  "the handover for {string} shows {string}",
+  async function (this: TicketsWorld, name: string, label: string) {
+    const customer = await openCustomerStockTab(this, name);
+    expect(customer.pageText).toContain(label);
+    if (label === t("stock.handover.partial")) {
+      expect(customer.pageText).not.toContain(t("stock.handover.ready"));
+      expect(customer.pageText).toContain(
+        t("stock.handover.remaining", { count: 2, sku: "CBL-W" }),
+      );
+    }
   },
 );

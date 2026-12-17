@@ -158,10 +158,15 @@ describe("admin api resource table", () => {
       }),
       "stock-allocations": declared("Allocation", "stock-allocations", {
         custom: {
+          lossPreview: route("GET", ":allocationId/loss-preview"),
           transferHold: route("POST", "transfer-hold"),
           transition: route("POST", ":allocationId/transition"),
         },
         serves: { create: true, get: true, list: true },
+      }),
+      "stock-holds": declared("Hold", "stock-holds", {
+        custom: { release: route("POST", ":holdId/release") },
+        serves: { create: true },
       }),
       "stock-items": declared("Item", "stock-items", {
         children: {

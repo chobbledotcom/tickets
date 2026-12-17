@@ -28,15 +28,13 @@ import {
   attributeOptionLinksQuery,
   optionIdsOf,
 } from "#db/stock/attribute-snapshot.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { withPathParts } from "#db/stock/locations.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  checkedOutQuantityOf,
-  manualReservationOf,
-} from "#shared/stock/allocations/rules.ts";
+import { checkedOutQuantityOf } from "#shared/stock/allocations/rules.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -59,6 +57,7 @@ import type {
   InspectedAccessory,
   InspectedAttribute,
 } from "#shared/stock/wire.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 
@@ -75,7 +74,7 @@ type InspectedStockItem = {
   readonly kind: "stock_item";
   readonly kitRollup: KitRollup;
   readonly location: Pick<StockLocationRow, "id" | "name" | "path" | "status">;
-  readonly manualHold: boolean;
+  readonly heldQuantity: number;
 };
 
 /** Detailed inspect payload for one stock location. */
@@ -109,6 +108,7 @@ const inspectStockItem = async (
     kitLocations,
     checkedOut,
     activeAllocRows,
+    holds,
   ] = await readBatch([
     itemRecords.byId(id).everyColumn(),
     from(tables.stock_locations)
@@ -121,6 +121,7 @@ const inspectStockItem = async (
       .pick("id", "name", "path", "status"),
     ...itemKitReads(id, false, false),
     itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
+    activeHoldsQuery(todayDateInTz(settingsRead.timezone), [id]),
   ]);
   if (stored === undefined) return null;
   const selectedByItem = settingsRead.features.attributes
@@ -151,17 +152,17 @@ const inspectStockItem = async (
     allocatedQuantity: allocatedQuantityOf(activeAllocRows),
     allowedEvents: allowedItemEventsWithAllocations(
       stored.status,
-      itemAllocationHold(activeAllocRows),
+      itemAllocationHold(activeAllocRows, holds),
     ),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),
     checkedOutQuantity: checkedOutQuantityOf(activeAllocRows),
+    heldQuantity: allocatedQuantityOf(holds),
     item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
     kind: "stock_item",
     kitRollup,
     location: requireValue(location, "Stock item has no location"),
-    manualHold: manualReservationOf(stored, activeAllocRows),
   };
 };
 

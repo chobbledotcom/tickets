@@ -12,9 +12,7 @@ import {
   bookingWindowsEqual,
   checkedOutQuantityOf,
   formatRunSheetStockSkus,
-  hasManualHold,
   isWindowOverdueOn,
-  manualReservationOf,
   STOCK_ALLOCATION_FAILURE_STATUS,
   windowCoversDay,
   windowsOverlap,
@@ -262,14 +260,7 @@ describe("stock allocation pure rules", () => {
     }
   });
 
-  it("derives manual holds and checks atomic transfer preconditions", () => {
-    expect(hasManualHold(reserved, false)).toBe(true);
-    expect(hasManualHold(reserved, true)).toBe(false);
-    expect(hasManualHold(unit, false)).toBe(false);
-    expect(manualReservationOf(reserved, [])).toBe(true);
-    expect(manualReservationOf(reserved, [activeInterval(1, JUNE_SAT)])).toBe(
-      false,
-    );
+  it("checks booking dates and transfer preconditions", () => {
     expect(bookingWindowsEqual(null, null)).toBe(true);
     expect(bookingWindowsEqual(null, JUNE_SAT)).toBe(false);
     expect(bookingWindowsEqual(JUNE_SAT, null)).toBe(false);

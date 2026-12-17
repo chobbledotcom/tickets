@@ -222,6 +222,7 @@ const SINGULAR: Record<TableName, string> = {
   sms_messages: "smsMessage",
   square_link_ends: "squareLinkEnd",
   stock_allocations: "stockAllocation",
+  stock_holds: "stockHold",
   stock_item_accessories: "stockItemAccessory",
   stock_item_listings: "stockItemListing",
   stock_items: "stockItem",

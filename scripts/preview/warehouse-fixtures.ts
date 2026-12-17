@@ -158,7 +158,7 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 18_500,
       width_mm: 360,
     },
-    events: ["reserve", "check_out"],
+    events: ["check_out"],
     locationPath: "WH1/A/S01",
   },
   {
@@ -174,7 +174,7 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 320,
       width_mm: 60,
     },
-    events: ["reserve"],
+    events: [],
     locationPath: "WH1/A/S01",
     poolName: "Stage Microphones",
   },
@@ -225,6 +225,18 @@ export const PREVIEW_STOCK_ITEMS = [
 ] as const satisfies readonly PreviewStockItem[];
 
 type PreviewItemSku = (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
+
+/** Holds end after the first Saturday or Sunday of the preview. */
+export const PREVIEW_HOLDS = [
+  { heldFor: "Morgan Bell", quantity: 1, sku: "MIC-01", sunday: true },
+  { heldFor: "Bob", quantity: 1, sku: "CBL-01", sunday: false },
+  { heldFor: "Alice", quantity: 2, sku: "CBL-01", sunday: true },
+] as const satisfies readonly {
+  heldFor: string;
+  quantity: number;
+  sku: PreviewItemSku;
+  sunday: boolean;
+}[];
 
 type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;

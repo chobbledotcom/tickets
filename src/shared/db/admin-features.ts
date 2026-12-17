@@ -4,7 +4,6 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
   executeBatchWithoutCacheInvalidation,
-  queryOne,
   queryOnePrimary,
   requireOnePrimary,
   resultRows,
@@ -23,8 +22,10 @@ import {
   publishStoredSetting,
   syncStoredSetting,
 } from "#db/settings/raw-writes.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlCommas, sqlLiteral } from "#db/sql.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { update } from "#db/write.ts";
 import { range } from "#fp";
 import {
@@ -43,6 +44,7 @@ import {
 } from "#shared/listing-defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const StoredValueSchema = v.object({ value: v.string() });
 const JSON_WRITE_ATTEMPTS = 8;
@@ -68,15 +70,21 @@ const featureField = (
     enabled,
   );
 
+const featureUsageSql = (feature: AdminFeatureDefinition) => {
+  if (feature.key !== "warehouse") return feature.inUseSql;
+  const holds = liveHoldRows(todayDateInTz(settingsRead.timezone));
+  return sql`${feature.inUseSql} OR ${holds.exists()}`;
+};
+
 const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>
-  sql`${sqlLiteral(feature.key)}, json(IIF(${feature.inUseSql ?? sql`FALSE`}, 'true', 'false'))`;
+  sql`${sqlLiteral(feature.key)}, json(IIF(${featureUsageSql(feature) ?? sql`FALSE`}, 'true', 'false'))`;
 
 /** Read every feature's usage in one database round trip. Money deliberately
  * has no usage rule: its switch only controls display and is always changeable. */
 export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> => {
   const row = v.parse(
     StoredValueSchema,
-    await queryOne<unknown>(
+    await queryOnePrimary<unknown>(
       sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
     ),
   );
@@ -96,9 +104,9 @@ const writeAdminFeatureEnabled = async (
   key: AdminFeatureKey,
   enabled: boolean,
 ): Promise<boolean> => {
-  const inUseSql = ADMIN_FEATURES_BY_KEY[key].inUseSql;
+  const inUseSql = enabled ? null : featureUsageSql(ADMIN_FEATURES_BY_KEY[key]);
   const stored = await featureField(key, enabled).write(
-    !enabled && inUseSql ? sql`NOT (${inUseSql})` : sql`TRUE`,
+    inUseSql === null ? sql`TRUE` : sql`NOT (${inUseSql})`,
     parseEnabledFeatures,
   );
   if (stored === null) return false;

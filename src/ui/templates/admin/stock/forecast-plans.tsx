@@ -6,9 +6,10 @@ import type { ForecastPlanMeta } from "#db/stock/forecast/reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateLabel, formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
+import { reviewedDatesLabel } from "#shared/stock/allocations/date-label.ts";
 import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   type ForecastPlanGroup,
@@ -20,6 +21,7 @@ import {
   type ProposedPick,
   wireApproveStockPlanBody,
 } from "#shared/stock/plan/result.ts";
+import { indexByBookingId } from "#shared/stock/plan/verify.ts";
 import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -75,10 +77,12 @@ const SuggestedOrderRow = ({
   bookingId,
   meta,
   picks,
+  quantity,
 }: {
   readonly bookingId: number;
   readonly meta: ForecastPlanMeta;
   readonly picks: readonly ProposedPick[];
+  readonly quantity: number | undefined;
 }): JSX.Element => {
   const booking = requiredMapValue(meta.bookingsById, bookingId);
   const window = requireValue(booking.window, "Plan booking missing dates");
@@ -86,8 +90,9 @@ const SuggestedOrderRow = ({
     <li id={`plan-booking-${bookingId}`}>
       <a href={attendeeStockHref(booking.attendeeId)}>
         {booking.attendeeName} — {booking.listingName}
+        {quantity === undefined ? null : ` ×${quantity}`}
       </a>{" "}
-      ({formatDateRangeLabel(window.startDay, window.endDay)})
+      ({reviewedDatesLabel(window)})
       {picks.length > 0 ? (
         <ul>
           {picks.map((pick) => {
@@ -122,6 +127,7 @@ const PlanGroupBody = ({
   readonly group: ForecastPlanGroup;
 }): JSX.Element => {
   const { result } = group;
+  const reviewed = indexByBookingId(group.review?.bookings ?? []);
   const picksByBooking =
     result.kind === "suggested"
       ? Map.groupBy(result.picks, (pick) => pick.listingAttendeeId)
@@ -170,6 +176,7 @@ const PlanGroupBody = ({
             bookingId={bookingId}
             meta={meta}
             picks={picksByBooking.get(bookingId) ?? []}
+            quantity={reviewed.get(bookingId)?.quantity}
           />
         ))}
       </ul>

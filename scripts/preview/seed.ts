@@ -342,7 +342,7 @@ const seedSignedIn = async (
     username,
     transport,
     listingIdByName,
-    warehouse.itemIdBySku,
+    warehouse.itemsBySku,
   );
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,

@@ -46,8 +46,8 @@ export const stockSupplyConservation: ModelGuide = {
           symbol: "partitionPhysicalSupply",
         },
         {
-          path: "src/shared/stock/allocations/custody-calendar.ts",
-          symbol: "extraCustodyCoversDay",
+          path: "src/shared/stock/holds.ts",
+          symbol: "claimsByItem",
         },
       ],
       rules: ["NonNegative", "AvailablePhysical", "SupplyConserved"],
@@ -55,10 +55,10 @@ export const stockSupplyConservation: ModelGuide = {
       values: [
         {
           name: "itemSupply + poolSupply",
-          value: "max(0, physicalUsable - extraCustodyHeld)",
+          value: "max(0, physicalUsable - extraCustodyHeld - heldPool)",
         },
       ],
-      what: "Each physical pool member subtracts early or overdue custody covering that day (without rewriting past days), then allocates to direct item rows first and passes only remaining capacity to the pool row.",
+      what: "Subtract early and overdue loans outside their hire dates. Subtract each hold only from its first day through its last day. Give each unit to at most one resource.",
     },
     {
       code: [
@@ -79,16 +79,16 @@ export const stockSupplyConservation: ModelGuide = {
       code: [
         {
           path: "src/shared/stock/forecast/demand.ts",
-          symbol: "bookingRequirementsOf",
+          symbol: "indexDemand",
         },
         {
           path: "src/shared/stock/forecast/demand.ts",
-          symbol: "creditBookingAllocations",
+          symbol: "coverBooking",
         },
       ],
       rules: ["TabMatchesForecast"],
       title: "Keep Attendee Stock tab and forecast in lockstep",
-      what: "Both surfaces run the same requirement expansion and allocation credit logic, so kit accessories, shared pool credits, and refunded orders always report identical needed and assigned totals.",
+      what: "Compare committed requirements and credits on the order with the forecast. A refund adds no new demand. A hold adds no order credit.",
     },
     {
       code: [
@@ -103,7 +103,7 @@ export const stockSupplyConservation: ModelGuide = {
       ],
       rules: ["BulkShelfConserved", "AlertsAccounted"],
       title: "Track physical shelf stock and undated alerts",
-      what: "Location capacity subtracts physically checked-out bulk allocations while keeping future reservations on the shelf. Undated active allocations that are out of service or refunded remain visible in undatedAlerts and alertCount.",
+      what: "Five cables stay on the shelf. Two holds leave two cables free on Saturday, three on Sunday and five on Monday. Only a checkout removes weight. Undated alerts still count.",
     },
     {
       code: [
@@ -112,10 +112,14 @@ export const stockSupplyConservation: ModelGuide = {
           symbol: "planForecastGroups",
         },
         { path: "src/shared/stock/plan/verify.ts", symbol: "verifyGroupPlan" },
+        {
+          path: "scripts/verify-models/stock/supply-enumeration.ts",
+          symbol: "enumeratePlans",
+        },
       ],
       rules: ["PlanMatchesEnumeration"],
       title: "Match cross-order plans and proven shortages to enumeration",
-      what: "Each proposed item and accessory respects per-day capacity and exact kit counts, proven shortages agree with independent small-domain enumeration, and hitting the node budget reports not_verified without claiming feasibility or shortage.",
+      what: "Try both speakers for the last pool place. Compare each line, item and quantity with a complete feasible choice. Count a fixed speaker once, even if the new kit needs it too. A shortage must name the correct day, item and quantity. A search limit proves neither a shortage nor a solution.",
     },
     {
       code: [
@@ -127,14 +131,12 @@ export const stockSupplyConservation: ModelGuide = {
           path: "scripts/verify-models/stock/approval.ts",
           symbol: "approvalTable",
         },
-        { path: producer, symbol: "acceptPartialGroup" },
-        { path: producer, symbol: "acceptSurplusUnit" },
-        { path: producer, symbol: "wrongApprovalRefusalCode" },
+        { path: producer, symbol: "approvalControl" },
       ],
       rules: ["ExpectedApprovalOutcome", "CompleteApproval"],
       title:
         "Reserve exactly one speaker per order or return the right refusal",
-      what: "Two orders share a pool with three free speakers. The decision must refuse a missing order, a truncated review (plan_changed), and a spare pick (invalid_plan). Three controls permit these errors or misclassify the refusal. The model checks the pure decision, not the database commit.",
+      what: "The decision accepts a note or a new day if the same choices still fit. A hold on the selected speaker requires a new review. An incomplete request gives invalid_plan. A change to the connected orders gives plan_changed. StockAllocations checks the database write.",
     },
     {
       code: [
@@ -143,6 +145,8 @@ export const stockSupplyConservation: ModelGuide = {
         { path: producer, symbol: "reuseSpeakerTwiceData" },
         { path: producer, symbol: "fourCablesInsteadOfFiveData" },
         { path: producer, symbol: "shortageAfterFirstFailedChoiceData" },
+        { path: producer, symbol: "reuseFixedCreditData" },
+        { path: producer, symbol: "expiredTooSoonData" },
       ],
       rules: [
         "ScenarioHolds",
@@ -153,7 +157,7 @@ export const stockSupplyConservation: ModelGuide = {
         "Next",
       ],
       title: "Check the supply scenarios and approval decisions",
-      what: "The checker must reject each control. The controls alter supply, kit counts, custody, alerts, shortages or approval scope.",
+      what: "One control omits a hold on its last day before it runs the forecast. Another submits the unchanged inventory for approval after staff hold a speaker. The rules must reject both results. Other controls change kit counts, custody, alerts, shortages or approval scope.",
     },
   ],
   title: "Conserve physical stock supply, parity, capacity, and alerts",

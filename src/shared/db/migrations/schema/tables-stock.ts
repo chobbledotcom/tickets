@@ -2,6 +2,7 @@
 /** Warehouse tables: the places that hold stock, and the stock. */
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
   ALLOCATION_CREATE_STATUSES,
   STOCK_ALLOCATION_MACHINE,
@@ -337,6 +338,45 @@ export const stockTables = declaredTables([
           ),
           where: sql`idempotency_key IS NOT NULL`,
         },
+      ],
+    },
+  ],
+  [
+    // A hold starts on the site day of the write. Keep the creation key and
+    // outcome after expiry so that a retry cannot create a second hold.
+    "stock_holds",
+    {
+      columns: [
+        ["id", rowId],
+        ["stock_item_id", wholeNumber],
+        ["held_for", text],
+        ["quantity", checked(sql`quantity >= 1`)(wholeNumber)],
+        ["first_day", text],
+        ["last_day", checked(sql`last_day >= first_day`)(text)],
+        ["revision", wholeNumberStartingAtOne],
+        ["idempotency_key", text],
+        ["outcome", oneOf("outcome", StockHoldOutcomeSchema.options)(text)],
+        [
+          "allocation_id",
+          checked(sql`(outcome = 'transferred') = (allocation_id IS NOT NULL)`)(
+            wholeNumberStartingAtNull,
+          ),
+        ],
+      ],
+      indexes: [
+        plainIndex(
+          "idx_stock_holds_item_days",
+          "stock_item_id",
+          "outcome",
+          "last_day",
+          "first_day",
+        ),
+        {
+          ...plainIndex("idx_stock_holds_open", "last_day"),
+          where: sql`outcome = 'open'`,
+        },
+        uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
+        uniqueIndex("idx_stock_holds_allocation", "allocation_id"),
       ],
     },
   ],

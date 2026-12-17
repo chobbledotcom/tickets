@@ -19,7 +19,6 @@ import {
   type AllocationCreateStatus,
   AllocationCreateStatusSchema,
   DirectAllocationTransitionEventSchema,
-  STOCK_ALLOCATION_MACHINE,
   StockAllocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
@@ -107,6 +106,8 @@ export const ReviewedAssignBodySchema = v.strictObject({
 /** Request body for atomically transferring a manual hold to a named order. */
 export const TransferHoldBodySchema = v.strictObject({
   ...REVIEWED_ASSIGNMENT_FIELDS,
+  hold_id: PositiveWholeNumber,
+  hold_revision: RevisionSchema,
   kind: v.literal("transfer_hold"),
   revision: RevisionSchema,
 });
@@ -176,26 +177,31 @@ export const StockAllocationConflictSchema = v.variant("code", [
 ]);
 
 /** Request body for `POST /api/admin/stock-allocations/:allocationId/transition`. */
-export const AllocationTransitionBodySchema = v.pipe(
+export const AllocationTransitionBodySchema = v.variant("event", [
   v.strictObject({
-    ...STOCK_ALLOCATION_MACHINE.TransitionSchema.entries,
-    expected_location_id: v.optional(PositiveWholeNumber),
-    expected_location_path: v.optional(RequiredTextSchema),
+    event: v.picklist(["check_out", "cancel"]),
+    revision: RevisionSchema,
   }),
-  v.check(
-    (body) =>
-      body.expected_location_path === undefined ||
-      body.expected_location_id !== undefined,
-    "expected_location_path requires expected_location_id.",
+  v.pipe(
+    v.strictObject({
+      event: v.literal("return"),
+      expected_location_id: v.optional(PositiveWholeNumber),
+      expected_location_path: v.optional(RequiredTextSchema),
+      revision: RevisionSchema,
+    }),
+    v.check(
+      (body) =>
+        body.expected_location_path === undefined ||
+        body.expected_location_id !== undefined,
+      "expected_location_path requires expected_location_id.",
+    ),
   ),
-  v.check(
-    (body) =>
-      body.event === "return" ||
-      (body.expected_location_id === undefined &&
-        body.expected_location_path === undefined),
-    "Return destination checks apply only to return transitions.",
-  ),
-);
+  v.strictObject({
+    event: v.literal("mark_lost"),
+    preview_token: RequiredTextSchema,
+    revision: RevisionSchema,
+  }),
+]);
 
 /** Non-blocking location overload returned on a committed stock return. */
 export const ReturnLocationOverloadSchema = v.object({
@@ -253,6 +259,8 @@ export type ReviewedAssignCommand = ReviewedAssignmentBase & {
 
 /** Parsed command for transferring a manual hold to a reviewed order line. */
 export type TransferHoldCommand = ReviewedAssignmentBase & {
+  readonly holdId: number;
+  readonly holdRevision: number;
   readonly kind: "transfer_hold";
   readonly revision: number;
 };
@@ -297,6 +305,8 @@ export const transferHoldCommandFromWire = (
   body: v.InferOutput<typeof TransferHoldBodySchema>,
 ): TransferHoldCommand => ({
   ...reviewedBaseFromWire(body),
+  holdId: body.hold_id,
+  holdRevision: body.hold_revision,
   kind: "transfer_hold",
   revision: body.revision,
 });
@@ -379,6 +389,8 @@ export const readTransferHoldForm = (
 ): Result<TransferHoldCommand, "invalid_request" | "quantity_invalid"> => {
   const parsed = v.safeParse(TransferHoldBodySchema, {
     ...readReviewedFormBase(form, stockItemId),
+    hold_id: parsePositiveInt(form.getString("holdId")),
+    hold_revision: parseSignedInt(form.getString("holdRevision")),
     revision: parseSignedInt(form.getString(REVISION_FIELD)),
   });
   return parsed.success

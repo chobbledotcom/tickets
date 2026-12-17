@@ -237,11 +237,12 @@ export const scanRawInput = async (
   const trimmed = raw.trim();
   if (trimmed === "") return;
   ctx.clearAmbiguous();
+  // recursion-ignore: only an explicit retry repeats the scan
+  const retry = () => scanRawInput(ctx, trimmed);
   const res = await sendTracked(
     ctx,
     () => requestJson(`${SCAN_API}?q=${encodeURIComponent(trimmed)}`),
-    // recursion-ignore: user-triggered retry button callback
-    () => scanRawInput(ctx, trimmed),
+    retry,
   );
   if (res === null) return;
   const conflict = parseAmbiguousScan(res);
@@ -249,7 +250,12 @@ export const scanRawInput = async (
     renderAmbiguousChoices(ctx.ambiguousEl, conflict.matches, ctx.wording);
     return;
   }
-  const resolved = parseOkOrSayError(ctx, res, WarehouseScanResultSchema);
+  const resolved = parseOkOrSayError(
+    ctx,
+    res,
+    WarehouseScanResultSchema,
+    retry,
+  );
   if (resolved !== null) await MODE_HANDLERS[ctx.state.mode](ctx, resolved);
 };
 

@@ -222,7 +222,7 @@ export const allocations = (api: Api) => {
   };
   const transition = (
     { id, revision }: AllocationTransitionTarget,
-    event: StockAllocationEvent,
+    event: Exclude<StockAllocationEvent, "mark_lost">,
   ) => api.post(`${ALLOC_PATH}/${id}/transition`, { event, revision });
   const move = async (...args: Parameters<typeof transition>) => {
     const result = wireAnswer(
@@ -283,9 +283,11 @@ const stockRoomOps = (
     parent: Item,
     accessory: Item,
     quantity_required: number,
+    confirm_impact?: string,
   ) =>
     api.post(`${PATH}/${parent.id}/accessories`, {
       accessory_item_id: accessory.id,
+      ...(confirm_impact === undefined ? {} : { confirm_impact }),
       quantity_required,
       required_in_kit: true,
     });

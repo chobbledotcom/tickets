@@ -3,6 +3,7 @@
 import { addDays } from "#shared/dates.ts";
 import type { StockKitLink } from "#shared/stock/calculators.ts";
 import type { computeStockForecast } from "#shared/stock/forecast/compute.ts";
+import type { HoldInterval } from "#shared/stock/holds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { testDate } from "#test-utils/dates.ts";
 import {
@@ -24,7 +25,7 @@ export type SupplyScenario = {
   readonly checkEngine: boolean;
   readonly checkPlan: boolean;
   readonly checkTab: boolean;
-  readonly hasExtraHold: boolean;
+  readonly holds: readonly HoldInterval[];
   readonly itemLinks: ForecastInput["itemLinks"];
   readonly items: readonly ForecastItem[];
   readonly kitLinks: readonly StockKitLink[];
@@ -107,7 +108,7 @@ const scenario = (
   checkEngine: true,
   checkPlan: false,
   checkTab: true,
-  hasExtraHold: false,
+  holds: [],
   kitLinks: [],
   observedDay: DAY,
   today: DAY,
@@ -125,6 +126,36 @@ const bulkCables = (quantity: number, id = 3): ForecastItem =>
   });
 
 const weekendWindow = { endDay: addDays(NEXT_DAY, 1), startDay: DAY } as const;
+
+const cableHolds: readonly HoldInterval[] = [
+  { firstDay: FRI, lastDay: NEXT_DAY, quantity: 2, stockItemId: 3 },
+  { firstDay: FRI, lastDay: DAY, quantity: 1, stockItemId: 3 },
+];
+
+const heldCables = (observedDay: DateString) =>
+  scenario(`held_cables_${observedDay}`, {
+    bookings: [order(1, 3, { quantity: 3, window: dayWindow(observedDay) })],
+    holds: cableHolds,
+    itemLinks: [{ listingId: 3, quantityRequired: 1, stockItemId: 3 }],
+    items: [BULK],
+    observedDay,
+    poolLinks: [],
+    targetId: 3,
+    targetKind: "item",
+    today: FRI,
+  });
+
+const heldSpeaker = (observedDay: DateString) =>
+  scenario(`held_speaker_${observedDay}`, {
+    bookings: [order(1, 1, { window: dayWindow(observedDay) })],
+    holds: [{ firstDay: FRI, lastDay: DAY, quantity: 1, stockItemId: 1 }],
+    itemLinks: [],
+    items: [unit(1), BULK],
+    observedDay,
+    targetId: SUPPLY_POOL.id,
+    targetKind: "pool",
+    today: FRI,
+  });
 
 /* jscpd:ignore-start -- static data, not code */
 export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
@@ -181,7 +212,6 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
     allocations: [alloc(1, 1)],
     bookings: [order(1, 2, { refunded: true })],
     checkEngine: false,
-    hasExtraHold: true,
     items: [unit(1, "reserved"), unit(2), BULK],
     targetId: 1,
     targetKind: "item",
@@ -324,7 +354,7 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
       stockKitLink(1, 3, { quantityRequired: 4 }),
       stockKitLink(2, 3, { quantityRequired: 2 }),
     ],
-    nodeBudget: 7,
+    nodeBudget: 1,
     observedDay: DAY,
     targetId: SUPPLY_POOL.id,
     targetKind: "pool",
@@ -343,6 +373,48 @@ export const SUPPLY_SCENARIOS: readonly SupplyScenario[] = [
     targetId: 3,
     targetKind: "item",
     today: THU,
+  }),
+  heldCables(DAY),
+  heldCables(NEXT_DAY),
+  heldCables(addDays(NEXT_DAY, 1)),
+  heldSpeaker(DAY),
+  heldSpeaker(NEXT_DAY),
+  scenario("fixed_b_is_not_an_accessory", {
+    allocations: [alloc(1, 2)],
+    bookings: [order(1, 1, { quantity: 2 })],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    itemLinks: [],
+    items: [unit(1), unit(2, "reserved"), BULK],
+    kitLinks: [stockKitLink(1, 2)],
+    targetId: 2,
+    targetKind: "item",
+  }),
+  scenario("kit_hold_on_first_day", {
+    bookings: [order(1, 1, { window: weekendWindow })],
+    checkEngine: false,
+    checkPlan: true,
+    checkTab: false,
+    holds: cableHolds,
+    itemLinks: [],
+    items: [unit(1), unit(2), BULK],
+    kitLinks: [
+      stockKitLink(1, 3, { quantityRequired: 3 }),
+      stockKitLink(2, 3, { quantityRequired: 2 }),
+    ],
+    observedDay: NEXT_DAY,
+    targetId: 3,
+    targetKind: "item",
+    today: FRI,
+  }),
+  scenario("either_speaker", {
+    bookings: [order(1, 1)],
+    checkPlan: true,
+    itemLinks: [],
+    items: [unit(1), unit(2), BULK],
+    targetId: SUPPLY_POOL.id,
+    targetKind: "pool",
   }),
 ];
 /* jscpd:ignore-end */

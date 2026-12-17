@@ -167,8 +167,9 @@ const ANOMALY_MESSAGE_KEYS: Record<SchemaAnomaly["key"], string> = {
   stock_location_invalid_parent: "schema.check.stock_location_invalid_parent",
   stock_location_retired_non_empty:
     "schema.check.stock_location_retired_non_empty",
-  stock_manual_hold_overlap: "schema.check.stock_manual_hold_overlap",
   stock_missing_scan_token: "schema.check.stock_missing_scan_token",
+  stock_reserved_unit_without_allocation:
+    "schema.check.stock_reserved_unit_without_allocation",
   stock_unit_link_quantity: "schema.check.stock_unit_link_quantity",
   sumup_check_time_mismatch: "schema.check.sumup_check_time_mismatch",
   sumup_checkout_id_mismatch: "schema.check.sumup_checkout_id_mismatch",

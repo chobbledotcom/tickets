@@ -3,12 +3,21 @@
  *  searches pool-member assignments under a bounded node budget, and verifies
  *  every candidate through the shared feasibility checker. */
 
-import { groupToMap, type IterateStep, iterateUntil, sumOf } from "#fp";
+import {
+  groupToMap,
+  type IterateStep,
+  iterateUntil,
+  partition,
+  requiredMapValue,
+  sumOf,
+} from "#fp";
+import { firstOf } from "#shared/required-value.ts";
 import {
   type ActiveAllocationInterval,
   windowCoversDay,
 } from "#shared/stock/allocations/rules.ts";
 import { mergeItemCounts } from "#shared/stock/forecast/demand.ts";
+import { isStockItemUsable } from "#shared/stock/machines.ts";
 import {
   choosePoolSlot,
   expandPoolChoice,
@@ -225,6 +234,52 @@ const searchStep = (
   };
 };
 
+/** A pool with one member gives no choice. Reserve that member in every
+ *  branch, but still check all orders and their kits together at the leaf. */
+const splitChoices = (
+  ctx: PlannerContext,
+  slots: readonly PoolDecisionSlot[],
+) => {
+  if (slots.length === 0)
+    return {
+      chosen: new Map<number, ReadonlyMap<number, number>>(),
+      remaining: ctx.nodeBudget,
+      slots,
+    };
+  const [forced, choices] = partition((slot: PoolDecisionSlot) => {
+    const members = ctx.membersByPool.get(slot.poolId);
+    return (
+      members?.length === 1 &&
+      members.some(
+        (member) => isStockItemUsable(member) && member.quantity >= slot.needed,
+      )
+    );
+  })(slots);
+  const byBooking = Map.groupBy(
+    forced,
+    (slot) => slot.booking.booking.listingAttendeeId,
+  );
+  const chosen: ChosenPoolMap = new Map(
+    Array.from(byBooking, ([id, rows]) => [
+      id,
+      new Map(
+        rows.map(({ poolId, needed }) => {
+          const [member] = firstOf(
+            requiredMapValue(ctx.membersByPool, poolId),
+            "The pool has no member",
+          );
+          return [member.id, needed];
+        }),
+      ),
+    ]),
+  );
+  return {
+    chosen,
+    remaining: ctx.nodeBudget - 2 * forced.length,
+    slots: choices,
+  };
+};
+
 const searchSlots = (target: SearchTarget): StockPlanResult => {
   const count = sumOf((row: AnalyzedBooking) => row.remPools.size)(
     target.group,
@@ -237,12 +292,18 @@ const searchSlots = (target: SearchTarget): StockPlanResult => {
       poolId,
     })),
   );
+  const initial = splitChoices(target.ctx, slots);
   return iterateUntil<SearchProgress, StockPlanResult>(
     {
-      branch: { choice: null, chosen: new Map(), retry: null, slots },
+      branch: {
+        choice: null,
+        chosen: initial.chosen,
+        retry: null,
+        slots: initial.slots,
+      },
       evaluatedLeaves: 0,
       leafDeficits: null,
-      remaining: target.ctx.nodeBudget,
+      remaining: initial.remaining,
     },
     (state) => searchStep(target, state),
   );

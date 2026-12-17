@@ -39,11 +39,15 @@ Feature: The owner keeps stock in the warehouse
 
     @case:warehouse.status-moves-record-history
     Scenario: The owner reserves a speaker, puts it away and checks it out
-      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      Given the site date is "2026-12-19"
+      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner creates a warehouse bin named "B2"
-      When the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner adds a daily hire listing named "PA Hire"
+      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
+      When the owner reserves "PA-01" for customer "Alice"
       And the owner puts away "PA-01" in "B2" with the warehouse scanner
-      And the owner changes the status of "PA Speaker" with "Check out"
+      And the owner moves "PA-01" on customer "Alice" with "Check out"
+      And the owner opens stock item "PA Speaker"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B2" as "Checked out"
       And History shows these changes, newest first:
         | Status changed | Reserved  | Checked out |
@@ -116,10 +120,13 @@ Feature: The owner keeps stock in the warehouse
 
     @case:warehouse.reserved-setting-changes-kit-readiness
     Scenario: The owner lets reserved stock count as ready for a kit
-      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      Given the site date is "2026-12-19"
+      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner adds stock named "Vocal Mic" with SKU "MIC-01" to "B1"
       And the owner attaches "Vocal Mic" as required to "PA Speaker"
-      And the owner changes the status of "Vocal Mic" with "Reserve"
+      And the owner adds a daily hire listing named "Mic Hire"
+      And the owner records a daily booking on "Mic Hire" for "Alice" on "2026-12-19"
+      And the owner reserves "MIC-01" for customer "Alice"
       When the owner filters the stock list by kit state "Not ready"
       Then the filtered stock list shows "PA Speaker"
       When the owner turns on reserved items counting as ready in Warehouse settings
@@ -155,7 +162,7 @@ Feature: The owner keeps stock in the warehouse
       And the owner records a daily booking on "Bell Tent Hire" for "Dave" on "2026-12-20"
       When the owner reserves "TENT-01" for customer "Alice"
       And the owner reserves "TENT-01" for customer "Dave"
-      Then the stock forecast from "2026-12-19" to "2026-12-20" shows "Bell Tents" ready on both days
+      Then the stock forecast from "2026-12-19" to "2026-12-20" shows "Bell Tents" as "Enough for demand" on both days
       When the owner moves "TENT-01" on customer "Alice" with "Check out"
       And the owner moves "TENT-01" on customer "Alice" with "Return"
       And the owner opens stock item "Tent one"
@@ -167,36 +174,56 @@ Feature: The owner keeps stock in the warehouse
 
   @rule:warehouse.manual-hold-transfer
   @surface:admin
-  Rule: A manual hold blocks ordinary assignments until explicitly transferred
-    A manually reserved item cannot be taken by an ordinary order assignment.
-    Staff can transfer the hold to a named order in one step once the kit is
-    ready, and cancelling that reservation never recreates the manual hold.
+  Rule: A hold keeps a named quantity for one person through its last day
+    Staff can assign the rest of a batch. A transfer replaces only the chosen
+    hold with a reservation for the order. If a kit lacks a required part, the
+    hold stays in place. A cancellation does not put a hold back.
 
     @case:warehouse.transfer-manual-hold-to-order
     Scenario: The owner transfers a manually held speaker and its cable to Alice
-      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      Given the site date is "2026-12-17"
+      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner adds stock named "Power Cable" with SKU "CBL-01" to "B1"
       And the owner attaches "Power Cable" as required to "PA Speaker"
-      And the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner holds 1 of "PA Speaker" for "Alice" through "2026-12-19"
       And the owner changes the status of "Power Cable" with "Report as missing"
       And the owner adds a daily hire listing named "PA Hire"
       And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
       And the owner records a daily booking on "PA Hire" for "Dave" on "2026-12-20"
       Then customer "Alice" cannot ordinarily assign "PA-01"
-      When the owner tries to transfer the manual hold on "PA-01" to customer "Alice"
-      Then the transfer is refused for "CBL-01" and "PA Speaker" stays manually held
+      When the owner tries to transfer the hold for "Alice" on "PA-01" to customer "Alice"
+      Then the transfer is refused for "CBL-01" and "PA Speaker" stays held for "Alice"
       When the owner changes the status of "Power Cable" with "Check in"
-      And the owner transfers the manual hold on "PA-01" to customer "Alice"
+      And the owner transfers the hold for "Alice" on "PA-01" to customer "Alice"
       And the owner moves "PA-01" on customer "Alice" with "Cancel"
       And the owner opens stock item "PA Speaker"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Available"
       When the owner moves "CBL-01" on customer "Alice" with "Cancel"
-      And the owner changes the status of "PA Speaker" with "Reserve"
-      And the owner transfers the manual hold on "PA-01" to customer "Alice"
+      And the owner holds 1 of "PA Speaker" for "Alice" through "2026-12-19"
+      And the owner transfers the hold for "Alice" on "PA-01" to customer "Alice"
       And the owner reserves "PA-01" for customer "Dave"
       And the owner moves "PA-01" on customer "Alice" with "Cancel"
       And the owner opens stock item "PA Speaker"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Reserved"
+
+    @case:warehouse.two-cable-holds
+    Scenario: The owner transfers Alice's two cables to Carol's order and Bob's hold ends during the hire
+      Given the site date is "2026-12-19"
+      And the owner adds bulk stock named "Power Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner holds 1 of "Power Cables" for "Bob" through "2026-12-19"
+      And the owner holds 2 of "Power Cables" for "Alice" through "2026-12-20"
+      And the owner adds a "2"-day hire listing named "Cable Hire"
+      And the owner links "Power Cables" to listing "Cable Hire" with needed quantity "3"
+      And the owner records a daily booking on "Cable Hire" for "Carol" on "2026-12-19"
+      Then "Power Cables" shows 3 held and 2 free today
+      And the stock picker for customer "Carol" offers "CBL-01"
+      When the owner transfers the hold for "Alice" on "CBL-01" to customer "Carol"
+      Then "Power Cables" shows 1 held and 2 free today
+      When the site date becomes "2026-12-20"
+      Then "Power Cables" shows 0 held and 3 free today
+      And customer "Carol" has exactly "2" of "CBL-01" assigned
+      When the site date becomes "2026-12-21"
+      Then "Power Cables" shows 0 held and 5 free today
 
   @rule:warehouse.custody-calendar-alignment
   @surface:admin
@@ -214,7 +241,7 @@ Feature: The owner keeps stock in the warehouse
       And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
       And the owner reserves "PA-01" for customer "Bob"
       And the owner reserves "PA-01" for customer "Alice"
-      When the owner moves "PA-01" on customer "Alice" with "Check out"
+      When the owner checks why "PA-01" cannot leave with "Alice"
       Then the page shows conflict day "2026-12-18" and "PA Speaker" stays "Reserved"
 
     @case:warehouse.early-and-late-loans-update-forecast-and-stock
@@ -229,13 +256,13 @@ Feature: The owner keeps stock in the warehouse
       When the owner checks out "PA-01" now for customer "Alice"
       Then the stock picker for customer "Bob" does not offer "PA-01"
       And the stock forecast on "2026-12-18" shows "PA Speaker" as "Short by 1"
-      And the stock forecast on "2026-12-19" shows "PA Speaker" as "Ready"
+      And the stock forecast on "2026-12-19" shows "PA Speaker" as "Enough for demand"
       When the site date becomes "2026-12-20"
       Then the stock picker for customer "Carol" does not offer "PA-01"
       And the stock forecast on "2026-12-20" shows "PA Speaker" as "Short by 1"
       When the owner moves "PA-01" on customer "Alice" with "Return"
       Then the stock picker for customer "Carol" offers "PA-01"
-      And the stock forecast on "2026-12-20" shows "PA Speaker" as "Ready"
+      And the stock forecast on "2026-12-20" shows "PA Speaker" as "Enough for demand"
 
   @rule:warehouse.cross-order-plan
   @surface:admin
@@ -435,11 +462,13 @@ Feature: The owner keeps stock in the warehouse
       And the owner records a daily booking on "Weekend PA" for "Bob" on "2026-12-20"
       And the owner reserves "SPK-A" for customer "Alice"
       And the owner reserves "SPK-A" for customer "Bob"
-      When the owner moves "SPK-A" on customer "Bob" with "Check out"
+      When the owner checks why "SPK-A" cannot leave with "Bob"
       Then the page shows conflict day "2026-12-19" and "Speaker A" stays "Reserved"
       When the site date becomes "2026-12-19"
-      And the owner moves "SPK-A" on customer "Alice" with "Check out"
-      And the owner moves "CBL-W" on customer "Alice" with "Check out"
+      Then the handover for "Alice" shows "Ready to collect"
+      When the owner moves "SPK-A" on customer "Alice" with "Check out"
+      Then the handover for "Alice" shows "Partly checked out"
+      When the owner moves "CBL-W" on customer "Alice" with "Check out"
       And the owner moves "MIC-W" on customer "Alice" with "Check out"
       And the site date becomes "2026-12-20"
       Then the stock picker for customer "Bob" does not offer "SPK-A"
@@ -452,7 +481,7 @@ Feature: The owner keeps stock in the warehouse
       And the owner changes the status of "Speaker B" with "Finish maintenance"
       And the owner moves "SPK-A" on customer "Bob" with "Cancel"
       And the owner checks out "SPK-B" now for customer "Bob"
-      Then the stock forecast on "2026-12-20" shows "Speakers" as "Ready"
+      Then the stock forecast on "2026-12-20" shows "Speakers" as "Enough for demand"
       When the owner opens stock item "Speaker B"
       Then Overview shows "Speaker B" with SKU "SPK-B" in "B1" as "Checked out"
       When the owner starts a scanner putaway of "SPK-A" with accessories to "B2" and loses the reply

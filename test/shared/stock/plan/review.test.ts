@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { diffPlanReviewFacts } from "#shared/stock/plan/decision.ts";
 import {
   activeUsageOnDay,
   intersectDeficits,
@@ -18,10 +19,8 @@ import {
 import {
   buildGroupReviewFacts,
   canonicalPicksEqual,
-  diffPlanReviewFacts,
 } from "#shared/stock/plan/review.ts";
 import {
-  bookingExplicitNeeds,
   type PlanCatalog,
   verifyGroupPlan,
 } from "#shared/stock/plan/verify.ts";
@@ -91,9 +90,9 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
     expect(Object.keys(PLAN_DIFF_KEYS).toSorted()).toEqual([
       "allocation_changed",
       "booking_changed",
+      "hold_changed",
       "item_changed",
       "link_changed",
-      "today_changed",
     ]);
     expect(
       v.safeParse(PlanResultSchema, {
@@ -145,6 +144,7 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
           revision: 2,
           status: "reserved" as const,
           stock_item_id: 3,
+          window: null,
         },
       ],
       bookings: [
@@ -157,6 +157,13 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
           window: { end_day: SUN, start_day: SAT },
         },
       ],
+      holds: [
+        {
+          quantity: 2,
+          stock_item_id: 3,
+          window: { end_day: SUN, start_day: FRI },
+        },
+      ],
       item_links: [{ listing_id: 2, quantity_required: 1, stock_item_id: 1 }],
       items: [
         {
@@ -164,6 +171,7 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
           pool_id: 10,
           quantity: 1,
           revision: 1,
+          sku: "SPK-B",
           status: "available" as const,
           tracking_mode: "unit" as const,
         },
@@ -216,9 +224,6 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
         ...overrides,
       });
 
-    expect(
-      bookingExplicitNeeds(base, { listingId: 1, quantity: 1, refunded: true }),
-    ).toEqual({ direct: new Map(), pools: new Map() });
     expect(verify([])).toEqual({ error: "invalid_pick", ok: false });
     expect(
       verify([{ listingAttendeeId: 99, quantity: 1, stockItemId: 1 }]),
@@ -244,7 +249,15 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
           { listingAttendeeId: 1, quantity: 1, stockItemId: 2 },
           { listingAttendeeId: 1, quantity: 3, stockItemId: 3 },
         ],
-        { bookings: [stockPlanBooking(1, 1)], catalog: catalog(5, "reserved") },
+        {
+          bookings: [stockPlanBooking(1, 1)],
+          catalog: {
+            ...base,
+            holds: [
+              { firstDay: THU, lastDay: SAT, quantity: 1, stockItemId: 2 },
+            ],
+          },
+        },
       ),
     ).toEqual({ error: "manual_hold", ok: false });
     expect(
@@ -307,8 +320,9 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
     const picksA = [
       { listingAttendeeId: 2, quantity: 1, stockItemId: 1 },
       { listingAttendeeId: 1, quantity: 3, stockItemId: 3 },
+      { listingAttendeeId: 3, quantity: 1, stockItemId: 2 },
     ];
-    expect(canonicalPicksEqual(picksA, [picksA[1]!, picksA[0]!])).toBe(true);
+    expect(canonicalPicksEqual(picksA, picksA.toReversed())).toBe(true);
     expect(canonicalPicksEqual(picksA, [picksA[0]!])).toBe(false);
 
     const baseCatalog = {
@@ -363,10 +377,14 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
       today: THU,
     });
     expect(
-      diffPlanReviewFacts(baseFacts, {
-        ...baseFacts,
-        bookings: [...baseFacts.bookings].toReversed(),
-      }),
+      diffPlanReviewFacts(
+        baseFacts,
+        {
+          ...baseFacts,
+          bookings: [...baseFacts.bookings].toReversed(),
+        },
+        picksA,
+      ),
     ).toEqual([]);
 
     const drifted = buildGroupReviewFacts({
@@ -404,21 +422,19 @@ describe("plan review schemas, snapshots, verifier, and deficit helpers", () => 
       },
       today: SAT,
     });
-    const diffs = diffPlanReviewFacts(baseFacts, drifted);
+    const diffs = diffPlanReviewFacts(baseFacts, drifted, picksA);
     expect(new Set(diffs.map((d) => d.kind))).toEqual(
       new Set([
         "allocation_changed",
         "booking_changed",
         "item_changed",
         "link_changed",
-        "today_changed",
       ]),
     );
-    expect(
-      diffPlanReviewFacts(baseFacts, drifted, new Map([[2, "SPK-B"]])).some(
-        (d) => d.detail.includes("SPK-B"),
-      ),
-    ).toBe(true);
+    expect(diffs).toContainEqual({
+      detail: expect.stringMatching(/SPK-B.*→.*SPK-B.*Under maintenance/),
+      kind: "item_changed",
+    });
 
     // Extra checked-out custody on an early loan counts on intervening days, not unrelated days.
     const earlyLoan = [

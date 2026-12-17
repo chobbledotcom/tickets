@@ -143,14 +143,13 @@ export const checkOutTransitionRefusal = (
   });
 };
 
-type AllocationCheckBase<
-  Item extends StockItemCoreFields = StockItemCoreFields,
-> = {
-  readonly item: Item;
-  readonly manualHold: boolean;
-  readonly requestedQuantity: number;
-  readonly targetWindow: BookingWindow;
-};
+type AllocationCheckBase<Item extends CheckableStockItem = CheckableStockItem> =
+  {
+    readonly item: Item;
+    readonly manualHold: boolean;
+    readonly requestedQuantity: number;
+    readonly targetWindow: BookingWindow;
+  };
 
 const withUnitQuantityCheck =
   <Input extends AllocationCheckBase, Err>(
@@ -184,6 +183,12 @@ export const checkNewAllocationForItem = withUnitQuantityCheck<
       remainingActive: input.existingActive,
       today: input.today,
     });
+  }
+  if (
+    input.item.status === "checked_out" &&
+    !input.existingActive.some((row) => row.status === "checked_out")
+  ) {
+    return errorResult({ code: "item_checked_out" });
   }
   if (!isStockItemUsable(input.item)) {
     return errorResult({ code: "item_unavailable" });

@@ -2,13 +2,12 @@
 
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { formatReturnLocationOverloads } from "#shared/records/stock-return-overload.ts";
+import { reviewedDatesLabel } from "#shared/stock/allocations/date-label.ts";
 import type { ReturnLocationOverload } from "#shared/stock/allocations/return-overload.ts";
 import {
   type AllocateStockError,
-  type BookingWindow,
   type ReturnDestinationConflict,
   STOCK_ALLOCATION_FAILURE_STATUS,
   type StockAllocationFailure,
@@ -20,11 +19,6 @@ export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(
   "stock.allocation.error",
   STOCK_ALLOCATION_FAILURE_STATUS,
 );
-
-const reviewedDatesLabel = (window: BookingWindow): string =>
-  window === null
-    ? t("stock.allocation.undated")
-    : formatDateRangeLabel(window.startDay, window.endDay);
 
 /** Format a refusal message for an allocate or transition error. */
 export const formatAllocateError = (

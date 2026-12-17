@@ -5,6 +5,7 @@ import { tables } from "#db/select/tables.ts";
 import {
   getStockAllocation,
   listStockAllocations,
+  loadStockAllocationLossImpact,
   type StockAllocationListFilters,
 } from "#db/stock/allocations/reads.ts";
 import { transitionStockAllocations } from "#db/stock/allocations/transitions.ts";
@@ -27,6 +28,7 @@ import {
   wireStockAllocation,
   wireStockAllocationConflict,
   wireStockAllocationCreate,
+  wireStockAllocationLossPreview,
   wireStockAllocationTransition,
   wireStockForecast,
 } from "#shared/admin-api-stock-allocations.ts";
@@ -133,6 +135,35 @@ const allocationCreateErrorResponse = (
     stockAllocationRefusals.status(failure.code),
   );
 
+const withLossPreview = apiEntityGate(
+  loadStockAllocationLossImpact,
+  stockAllocationApi.label,
+  allocationPolicy,
+);
+
+const handleLossPreview: RouteHandlerFn = (request, params) =>
+  withLossPreview(request, params.allocationId as number, (preview) => {
+    if (preview.kind !== "ready") {
+      return Promise.resolve(
+        allocationCreateErrorResponse({ code: "refused" }),
+      );
+    }
+    const { allocation, impact, previewToken } = preview;
+    return Promise.resolve(
+      jsonResponse(
+        wireStockAllocationLossPreview({
+          ...impact,
+          allocationId: allocation.id,
+          lostQuantity: allocation.quantity,
+          previewToken,
+          revision: allocation.revision,
+          sku: allocation.sku,
+          stockItemId: allocation.stockItemId,
+        }),
+      ),
+    );
+  });
+
 const respondAllocationWrite = (
   result: Awaited<ReturnType<typeof allocateStockToBooking>>,
 ): Response =>
@@ -181,25 +212,23 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
     schema: stockAllocationApi.custom.transition.bodySchema,
   },
   async (id, command) => {
-    const target =
-      command.expected_location_id === undefined
-        ? { id, revision: command.revision }
-        : command.expected_location_path === undefined
-          ? {
-              expectedLocationId: command.expected_location_id,
-              id,
-              revision: command.revision,
-            }
-          : {
-              expectedLocationId: command.expected_location_id,
-              expectedLocationPath: command.expected_location_path,
-              id,
-              revision: command.revision,
-            };
-    const moved = await transitionStockAllocations({
-      event: command.event,
-      targets: [target],
-    });
+    const target = { id, revision: command.revision };
+    const destination =
+      command.event === "return" && command.expected_location_id !== undefined
+        ? {
+            expectedLocationId: command.expected_location_id,
+            expectedLocationPath: command.expected_location_path,
+          }
+        : {};
+    const moved = await transitionStockAllocations(
+      command.event === "mark_lost"
+        ? {
+            event: command.event,
+            expectedPreviewToken: command.preview_token,
+            targets: [target],
+          }
+        : { event: command.event, targets: [{ ...target, ...destination }] },
+    );
     if (!moved.ok) {
       return moved.error.code === "notFound" || moved.error.code === "not_yours"
         ? apiRefusalResponse(
@@ -229,6 +258,8 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
 export const stockAllocationApiRoutes = gatedByFeature(stockAllocationApi, {
   "GET /api/admin/stock-allocations": handleListAllocations,
   "GET /api/admin/stock-allocations/:allocationId": handleGetAllocation,
+  "GET /api/admin/stock-allocations/:allocationId/loss-preview":
+    handleLossPreview,
   "POST /api/admin/stock-allocations": handleCreateAllocation,
   "POST /api/admin/stock-allocations/:allocationId/transition":
     handleTransitionAllocation,

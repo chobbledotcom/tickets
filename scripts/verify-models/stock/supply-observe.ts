@@ -4,6 +4,11 @@ import { pick } from "@std/collections/pick";
 import { byId, requiredMapValue, sumOf } from "#fp";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
+  enumeratePlans,
+  heldOn,
+  pickSignature,
+} from "#scripts/verify-models/stock/supply-enumeration.ts";
+import {
   BULK_UNIT_WEIGHT_G,
   type ForecastAllocation,
   type ForecastItem,
@@ -14,42 +19,38 @@ import {
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { checkNewAllocationForItem } from "#shared/stock/allocations/checks.ts";
-import { extraCustodyCoversDay } from "#shared/stock/allocations/custody-calendar.ts";
 import {
-  type ActiveAllocationInterval,
-  manualReservationOf,
   windowCoversDay,
+  windowsOverlap,
 } from "#shared/stock/allocations/rules.ts";
 import { locationCapacities } from "#shared/stock/calculators.ts";
 import { computeStockForecast } from "#shared/stock/forecast/compute.ts";
-import {
-  bookingRequirementsOf,
-  creditableAllocationOf,
-  creditBookingAllocations,
-} from "#shared/stock/forecast/demand.ts";
-import { isStockItemUsable } from "#shared/stock/machines.ts";
+import { coverBooking, indexDemand } from "#shared/stock/forecast/demand.ts";
+import { claimsByItem } from "#shared/stock/holds.ts";
+import type { StockPlanResult } from "#shared/stock/plan/result.ts";
 
 /* jscpd:ignore-start -- static TLA schema fields */
 export const supplyFields = {
   alertCount: "Int",
   budgetLimited: "Bool",
   bulkCheckedOutQty: "Int",
+  bulkHeld: "Int",
   bulkStoredQty: "Int",
-  cableCap: "Int",
-  cablesPerA: "Int",
-  cablesPerB: "Int",
   checkEngine: "Bool",
   checkPlan: "Bool",
   checkTab: "Bool",
   dayAlertCount: "Int",
   engineCanAssign: "Bool",
   enumFeasible: "Bool",
+  enumFirst: "Str",
   enumMinShort: "Int",
+  enumResource: "Str",
+  enumSecond: "Str",
   extraCustodyHeld: "Int",
   forecastAllocated: "Int",
   forecastNeeded: "Int",
   forecastUnassigned: "Int",
-  hasExtraHold: "Bool",
+  heldPool: "Int",
   itemSupply: "Int",
   onHandQty: "Int",
   onHandWeightG: "Int",
@@ -57,18 +58,19 @@ export const supplyFields = {
   planOutcome: "Str",
   poolDemanded: "Bool",
   poolSupply: "Int",
+  proposal: "Str",
   proposedCables: "Int",
   proposedSpkA: "Int",
   proposedSpkB: "Int",
+  provenResource: "Str",
   provenShort: "Int",
+  scenario: "Str",
   shortage: "Int",
-  speakersNeeded: "Int",
-  spkACap: "Int",
-  spkBCap: "Int",
   tabAllocated: "Int",
   tabRequired: "Int",
   tabUnassigned: "Int",
   targetAllocated: "Int",
+  targetIsBatch: "Bool",
   targetNeeded: "Int",
   targetSupply: "Int",
   undatedAlertCount: "Int",
@@ -78,102 +80,19 @@ export const supplyFields = {
 
 export type SupplyFact = TlaFact<typeof supplyFields>;
 
-const activeIntervalsByItem = (
-  allocations: readonly ForecastAllocation[],
-  bookingById: ReadonlyMap<number, SupplyScenario["bookings"][number]>,
-): ReadonlyMap<number, readonly ActiveAllocationInterval[]> =>
-  Map.groupBy(
-    allocations.map((row) => ({
-      ...pick(row, ["quantity", "status", "stockItemId"]),
-      window: requiredMapValue(bookingById, row.listingAttendeeId).window,
-    })),
-    (row) => row.stockItemId,
-  );
+/** Unit fixtures have no other unusable condition. */
+const usable = (item: ForecastItem) => item.status !== "maintenance";
 
-/** Independent small-domain enumerator over speaker pool choices `{1, 2}`
- *  on `entry.observedDay` to challenge the production cross-order planner. */
-const enumerateSmallDomain = (
-  entry: SupplyScenario,
-  itemById: ReadonlyMap<number, ForecastItem>,
-) => {
-  const usableQty = (id: number) => {
-    const item = itemById.get(id);
-    return item && isStockItemUsable(item) ? item.quantity : 0;
-  };
-  const spkACap = usableQty(1);
-  const spkBCap = usableQty(2);
-  const cableCap = usableQty(3);
-  const cablesFor = (parentId: number, accId = 3) =>
-    entry.kitLinks.find(
-      (k) =>
-        k.parentItemId === parentId &&
-        k.accessoryItemId === accId &&
-        k.requiredInKit,
-    )?.quantityRequired ?? 0;
-  const cablesPerA = cablesFor(1);
-  const cablesPerB = cablesFor(2);
-  const active = entry.bookings.filter(
-    (b) => !b.refunded && windowCoversDay(b.window, entry.observedDay),
-  );
-  const directA = active.filter((b) =>
-    entry.itemLinks.some(
-      (l) => l.listingId === b.listingId && l.stockItemId === 1,
-    ),
-  ).length;
-  const poolOrders = active.filter((b) =>
-    entry.poolLinks.some(
-      (l) => l.listingId === b.listingId && l.poolId === SUPPLY_POOL.id,
-    ),
-  ).length;
-  const speakersNeeded = directA + poolOrders;
-  if (!entry.checkPlan) {
-    return {
-      cableCap,
-      cablesPerA,
-      cablesPerB,
-      enumFeasible: false,
-      enumMinShort: 0,
-      speakersNeeded,
-      spkACap,
-      spkBCap,
-    };
+const observedProposal = (result: StockPlanResult | undefined) => {
+  switch (result?.kind) {
+    case "suggested":
+      return pickSignature(result.picks);
+    case "short":
+    case "incompatible":
+    case "not_verified":
+    case undefined:
+      return "";
   }
-  const bulkIds = entry.items
-    .filter((i) => i.trackingMode === "bulk")
-    .map((i) => i.id);
-  const validChoices = Array.from({ length: poolOrders + 1 }, (_, pickA) => ({
-    a: directA + pickA,
-    b: poolOrders - pickA,
-  })).filter(({ a, b }) => a <= spkACap && b <= spkBCap);
-  const branchShortages = validChoices.map(
-    ({ a, b }) =>
-      new Map(
-        bulkIds.flatMap((accId) => {
-          const cap = requiredMapValue(itemById, accId).quantity;
-          const need = a * cablesFor(1, accId) + b * cablesFor(2, accId);
-          return need > cap ? [[accId, need - cap] as const] : [];
-        }),
-      ),
-  );
-  const enumFeasible = branchShortages.some((s) => s.size === 0);
-  const sharedShort =
-    enumFeasible || branchShortages.length === 0
-      ? 0
-      : (bulkIds
-          .map((accId) =>
-            Math.min(...branchShortages.map((s) => s.get(accId) ?? 0)),
-          )
-          .find((shared) => shared > 0) ?? 0);
-  return {
-    cableCap,
-    cablesPerA,
-    cablesPerB,
-    enumFeasible,
-    enumMinShort: sharedShort,
-    speakersNeeded,
-    spkACap,
-    spkBCap,
-  };
 };
 
 export const observeScenario = (entry: SupplyScenario): SupplyFact => {
@@ -188,6 +107,7 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
     allocations: entry.allocations,
     bookings: entry.bookings,
     days: [entry.observedDay],
+    holds: entry.holds,
     ...(entry.nodeBudget === undefined ? {} : { nodeBudget: entry.nodeBudget }),
     pools: [SUPPLY_POOL],
     today: entry.today,
@@ -197,7 +117,7 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
   const bookingById = new Map(
     entry.bookings.map((row) => [row.listingAttendeeId, row]),
   );
-  const requirementsFor = bookingRequirementsOf(catalogLinks, itemById);
+  const index = indexDemand(catalogLinks, itemById);
   const allocsByBooking = Map.groupBy(
     entry.allocations,
     (row) => row.listingAttendeeId,
@@ -208,18 +128,11 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
   const tabTotals = dayBookings.reduce(
     (acc, row) => {
       const committed = allocsByBooking.get(row.listingAttendeeId) ?? [];
-      const expected = requirementsFor({
-        ...row,
-        committedAllocations: committed,
-      });
-      const credited = creditBookingAllocations(
-        expected,
-        committed.flatMap((a) =>
-          creditableAllocationOf(
-            requiredMapValue(itemById, a.stockItemId),
-            a.quantity,
-          ),
-        ),
+      const { requirements: expected, allocated: credited } = coverBooking(
+        index,
+        row,
+        committed,
+        { kind: "committed" },
       );
       const reqEntries = [...expected.entries()];
       type ReqEntry = (typeof reqEntries)[number];
@@ -241,18 +154,25 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
 
   const dayResources = day.resources;
   const physicalUsable = sumOf((item: ForecastItem) =>
-    item.poolId === SUPPLY_POOL.id && isStockItemUsable(item)
-      ? item.quantity
+    item.poolId === SUPPLY_POOL.id && usable(item) ? item.quantity : 0,
+  )(entry.items);
+  const heldPool = sumOf((item: ForecastItem) =>
+    item.poolId === SUPPLY_POOL.id
+      ? heldOn(entry, item.id, entry.observedDay)
       : 0,
   )(entry.items);
   const extraCustodyHeld = sumOf((row: ForecastAllocation) => {
     if (row.status !== "checked_out") return 0;
     const item = requiredMapValue(itemById, row.stockItemId);
-    if (item.poolId !== SUPPLY_POOL.id || !isStockItemUsable(item)) return 0;
-    const booking = requiredMapValue(bookingById, row.listingAttendeeId);
-    return extraCustodyCoversDay(booking.window, entry.today, entry.observedDay)
-      ? row.quantity
-      : 0;
+    if (item.poolId !== SUPPLY_POOL.id || !usable(item)) return 0;
+    const { window } = requiredMapValue(bookingById, row.listingAttendeeId);
+    const day = entry.observedDay;
+    const outside =
+      window &&
+      day >= entry.today &&
+      (day < window.startDay ||
+        (window.endDay <= entry.today && day >= window.endDay));
+    return outside ? row.quantity : 0;
   })(entry.allocations);
   const itemSupply = sumOf((res: (typeof dayResources)[number]) =>
     res.kind === "item" &&
@@ -266,7 +186,14 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
   const targetRow = dayResources.find(
     (res) => res.kind === entry.targetKind && res.id === entry.targetId,
   );
-  const intervals = activeIntervalsByItem(entry.allocations, bookingById);
+  const intervals = claimsByItem(
+    entry.items,
+    entry.allocations.map((row) => ({
+      ...row,
+      window: requiredMapValue(bookingById, row.listingAttendeeId).window,
+    })),
+    entry.holds,
+  );
   const observedWindow = {
     endDay: addDays(entry.observedDay, 1),
     startDay: entry.observedDay,
@@ -280,7 +207,12 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
     return checkNewAllocationForItem({
       existingActive,
       item,
-      manualHold: manualReservationOf(item, existingActive),
+      manualHold:
+        item.trackingMode === "unit" &&
+        existingActive.some(
+          (claim) =>
+            claim.manual && windowsOverlap(claim.window, observedWindow),
+        ),
       requestedQuantity: 1,
       targetStatus: "reserved",
       targetWindow: observedWindow,
@@ -329,8 +261,10 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
           targetSupply: targetRow.usableSupply,
         };
 
-  const enumFacts = enumerateSmallDomain(entry, itemById);
-  const group = forecast.planGroups[0];
+  const [group] = forecast.planGroups;
+  if (entry.checkPlan && forecast.planGroups.length !== 1) {
+    throw new Error(`Expected one group in ${entry.name}`);
+  }
   const planResult = group?.result;
   const proposedOnDay = (itemId: number): number =>
     planResult?.kind === "suggested"
@@ -349,8 +283,9 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
     alertCount: forecast.alertCount,
     budgetLimited: entry.nodeBudget !== undefined,
     bulkCheckedOutQty,
+    bulkHeld: heldOn(entry, bulkRow.id, entry.observedDay),
     bulkStoredQty: bulkRow.quantity,
-    ...enumFacts,
+    ...enumeratePlans(entry),
     checkEngine: entry.checkEngine,
     checkPlan: entry.checkPlan,
     checkTab: entry.checkTab,
@@ -366,7 +301,7 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
     forecastUnassigned: sumOf(
       (res: (typeof dayResources)[number]) => res.unassigned,
     )(dayResources),
-    hasExtraHold: entry.hasExtraHold,
+    heldPool,
     itemSupply,
     onHandQty: cap.totalQuantity,
     onHandWeightG: cap.weightG.used,
@@ -374,13 +309,21 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
     planOutcome: planResult?.kind ?? "none",
     poolDemanded: poolRow !== undefined,
     poolSupply: poolRow?.usableSupply ?? 0,
+    proposal: observedProposal(planResult),
     proposedCables: proposedOnDay(3),
     proposedSpkA: proposedOnDay(1),
     proposedSpkB: proposedOnDay(2),
+    provenResource:
+      planResult?.kind === "short"
+        ? `${planResult.day}:` +
+          `${planResult.resourceKind}:${planResult.resourceId}`
+        : "",
     provenShort: planResult?.kind === "short" ? planResult.missing : 0,
+    scenario: entry.name,
     tabAllocated: tabTotals.allocated,
     tabRequired: tabTotals.required,
     tabUnassigned: tabTotals.unassigned,
+    targetIsBatch: entry.targetKind === "item" && entry.targetId === bulkRow.id,
     ...targetMetrics,
     undatedAlertCount: forecast.undatedAlerts.length,
     undatedBadHold: entry.undatedBadHold,

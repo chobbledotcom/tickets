@@ -263,7 +263,9 @@ export const parentListingLinkHandlers = <Failure extends string>(
 export const allocationTransitionSuccessRedirect = (
   event: TransitionAllocationsInput["event"],
   moved: {
-    readonly locationOverloads: Parameters<typeof formatAllocationWarnings>[1];
+    readonly locationOverloads: NonNullable<
+      Parameters<typeof formatAllocationWarnings>[1]
+    >;
     readonly warnings: Parameters<typeof formatAllocationWarnings>[0];
   },
   returnTo: string,
@@ -273,7 +275,18 @@ export const allocationTransitionSuccessRedirect = (
     moved.locationOverloads,
   );
   const base = t(`stock.allocation.success.${event}`);
-  return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+  const { locationOverloads } = moved;
+  const links = locationOverloads.length
+    ? {
+        result: JSON.stringify(
+          locationOverloads.map(({ locationId, locationPath }) => [
+            locationId,
+            locationPath,
+          ]),
+        ),
+      }
+    : undefined;
+  return redirect(returnTo, warning ? `${base} ${warning}` : base, true, links);
 };
 
 /** Transition stock allocations and redirect back with success, warnings,

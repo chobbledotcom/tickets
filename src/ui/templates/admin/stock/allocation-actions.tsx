@@ -45,6 +45,7 @@ import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import type { AdminSession } from "#types";
 
 type AllocationActionRow = AllocationTransitionTarget & {
+  readonly checkoutBlocked?: boolean;
   readonly locationId: number;
   readonly locationPath: string;
   readonly status: StockAllocationStatus;
@@ -172,6 +173,7 @@ const singleFormFor = (
   event: StockAllocationEvent,
   allowed: boolean,
 ): JSX.Element | null => {
+  if (event === "check_out" && row.checkoutBlocked) return null;
   if (!allowed) return null;
   const label = t(`stock.allocation.event.${event}`);
   if (origin.kind === "admin" && event === "mark_lost") {
@@ -367,10 +369,33 @@ export const stockAllocationMarkLostPage = (
             ))}
           </ul>
         )}
+        {impact.affectedHolds.length > 0 && (
+          <>
+            <h3>{t("stock.allocation.mark_lost_affected_holds")}</h3>
+            <ul>
+              {impact.affectedHolds.map((hold) => (
+                <li>
+                  {t("stock.allocation.mark_lost_hold", {
+                    first: formatDateLabel(hold.firstDay),
+                    id: hold.id,
+                    last: formatDateLabel(hold.lastDay),
+                    quantity: hold.quantity,
+                  })}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {affectedOrders.length > 0 && (
           <>
             <h3>{t("stock.allocation.mark_lost_affected_orders")}</h3>
             <MarkLostOrderList orders={affectedOrders} />
+          </>
+        )}
+        {preview.undatedOrders.length > 0 && (
+          <>
+            <h3>{t("stock.allocation.mark_lost_undated")}</h3>
+            <MarkLostOrderList orders={preview.undatedOrders} />
           </>
         )}
         {pastOrders.length > 0 && (

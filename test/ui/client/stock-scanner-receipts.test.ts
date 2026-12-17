@@ -261,8 +261,12 @@ describe("ui > client > stock-scanner move receipts", () => {
     const mod = await import("#src/ui/client/stock-scanner.ts");
     const reserved = (id: number, manualHold: boolean) =>
       ITEM_INSPECT({
-        item: { ...ITEM_INSPECT().item, id, status: "reserved" },
-        manual_hold: manualHold,
+        held_quantity: manualHold ? 2 : 0,
+        item: {
+          ...ITEM_INSPECT().item,
+          id,
+          status: manualHold ? "available" : "reserved",
+        },
       });
     using _fetch = stubFetch(
       routeFetch([
@@ -288,8 +292,10 @@ describe("ui > client > stock-scanner move receipts", () => {
     const panel = document.getElementById("stock-scanner-panel")!;
     await submitCode("HOLD-1");
     expect(panel.textContent).toContain("manualHold");
+    expect(panel.textContent).not.toContain("orderReserved");
     await submitCode("RES-1");
     expect(panel.textContent).toContain("orderReserved");
+    expect(panel.textContent).not.toContain("manualHold");
   });
 
   it("cancels in-flight work on Clear, locks double clicks, refreshes sibling bin paths, handles stream/schema faults, and keeps on-hand audit replays", async () => {

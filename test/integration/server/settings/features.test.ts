@@ -26,11 +26,12 @@ import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import {
   addPool,
-  hire,
   linkPoolListing,
   SAT,
   SUN,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { heldCables } from "#test/blackbox/stock/hold-calendar.ts";
+import { HOLD_API, holdBody, releaseHold } from "#test/blackbox/stock/holds.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -250,22 +251,22 @@ describeAdminSettings(() => {
   it("keeps a feature enabled when its first record appears during disable", async () => {
     await setAdminFeatureEnabled("modifiers", true);
     const db = getDb();
-    const originalExecute = db.execute.bind(db);
+    const originalBatch = db.batch.bind(db);
     let inserted = false;
     {
-      using _executeStub = stub(
-        db,
-        "execute",
-        async (statement: SqlStatement) => {
-          const result = await originalExecute(statement);
-          const sql = statement.sql;
-          if (!inserted && sql.includes("SELECT json_object")) {
-            inserted = true;
-            await saveAModifier();
-          }
-          return result;
-        },
-      );
+      using _batchStub = stub(db, "batch", async (statements, mode) => {
+        const result = await originalBatch(statements, mode);
+        if (
+          !inserted &&
+          statements.some((statement) =>
+            statement.sql.includes("SELECT json_object"),
+          )
+        ) {
+          inserted = true;
+          await saveAModifier();
+        }
+        return result;
+      });
       const { response } = await adminFormPost("/admin/features/modifiers", {
         enabled: "false",
       });
@@ -288,9 +289,9 @@ describeAdminSettings(() => {
     expect(await storedFeatureEnabled("logistics")).toBe(true);
   });
 
-  it("refuses allocation and plan approval inside their write transaction when Warehouse disables after auth", async () => {
+  it("refuses claims and replay if Warehouse switches off after auth", async () => {
     using _clock = new FakeTime("2026-12-16T10:00:00.000Z");
-    const room = await hire("Tx Warehouse Race");
+    const { place, placed, room } = await heldCables();
     const pool = await addPool(room.api, "Tx Race Pool");
     const unit = await room.unit("TX-RACE-1", { pool_id: pool.id });
     expect(
@@ -350,6 +351,22 @@ describeAdminSettings(() => {
         code: "warehouse_disabled",
       });
     }
+
+    const fresh = holdBody(unit, "New hold", SAT);
+    for (const attempt of [
+      () => room.api.post(HOLD_API, fresh),
+      place,
+      () => releaseHold(room.api, placed.hold),
+    ]) {
+      await setAdminFeatureEnabled("warehouse", true);
+      using _txStub = disableBeforeTx();
+      const result = await attempt();
+      expect(result.status).toBe(403);
+      expect(result.body).toMatchObject({ code: "warehouse_disabled" });
+    }
+    expect(await queryOne(sql`SELECT outcome FROM stock_holds`)).toEqual({
+      outcome: "open",
+    });
 
     expect(await storedFeatureEnabled("warehouse")).toBe(false);
     expect(

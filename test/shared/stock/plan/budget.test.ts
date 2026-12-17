@@ -41,7 +41,7 @@ describe("stock plan search limits", () => {
     }
   });
 
-  it("cannot rule out a plan when the next slot comparison costs too much", () => {
+  it("requires a final check even when all orders need the only member", () => {
     const [group] = planForecastGroups({
       ...poolPlan(1),
       bookings: [1, 2, 3].map((id) => stockPlanBooking(id, 1)),
@@ -71,13 +71,13 @@ describe("stock plan search limits", () => {
       ...poolPlan(1),
       bookings: [stockPlanBooking(1, 1), stockPlanBooking(2, 1)],
     };
-    // Two slots, one member and one choice. Then one slot and one busy member.
-    for (const nodeBudget of [0, 1, 2, 3, 4, 5]) {
+    // A slot and its only member cost two steps. Verify both orders together.
+    for (const nodeBudget of [0, 1, 2, 3, 4]) {
       expect(planForecastGroups({ ...input, nodeBudget })[0]?.result).toEqual({
         kind: "not_verified",
       });
     }
-    expect(planForecastGroups({ ...input, nodeBudget: 6 })[0]?.result).toEqual({
+    expect(planForecastGroups({ ...input, nodeBudget: 5 })[0]?.result).toEqual({
       day: JUNE_SAT.startDay,
       kind: "short",
       missing: 1,

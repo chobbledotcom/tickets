@@ -173,7 +173,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
         "invalid_request",
       ],
       [
-        "kind=transfer_hold&revision=1&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&expectedDated=0&stockItemId=7&quantity=1&idempotencyKey=transfer-k1",
+        "kind=transfer_hold&revision=1&holdId=21&holdRevision=3&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&expectedDated=0&stockItemId=7&quantity=1&idempotencyKey=transfer-k1",
         9,
         "invalid_request",
       ],
@@ -236,6 +236,17 @@ describe("stock allocation wire schemas and HTML forms", () => {
       success: true,
     });
     for (const badBody of [
+      { event: "mark_lost", revision: 1 },
+      { event: "mark_lost", preview_token: " ", revision: 1 },
+      { event: "return", preview_token: "token", revision: 1 },
+      { event: "cancel", preview_token: "token", revision: 1 },
+      { event: "check_out", preview_token: "token", revision: 1 },
+      {
+        event: "mark_lost",
+        expected_location_id: 10,
+        preview_token: "token",
+        revision: 1,
+      },
       { event: "return", expected_location_path: "WH/A", revision: 1 },
       { event: "check_out", expected_location_id: 10, revision: 1 },
       { event: "check_out", extra: true, revision: 1 },
@@ -356,6 +367,8 @@ describe("stock allocation wire schemas and HTML forms", () => {
       attendee_id: 9,
       expected_dates: { end_day: "2026-06-14", start_day: "2026-06-13" },
       expected_order_quantity: 1,
+      hold_id: 21,
+      hold_revision: 3,
       idempotency_key: "transfer-key-1",
       include_kit: true,
       kind: "transfer_hold" as const,
@@ -365,10 +378,12 @@ describe("stock allocation wire schemas and HTML forms", () => {
       stock_item_id: 7,
     };
     const parsedWire = v.parse(TransferHoldBodySchema, validWire);
-    expect(transferHoldCommandFromWire(parsedWire)).toEqual({
+    const expectedTransfer = {
       attendeeId: 9,
       expectedDates: { endDay, startDay },
       expectedOrderQuantity: 1,
+      holdId: 21,
+      holdRevision: 3,
       idempotencyKey: "transfer-key-1",
       includeKit: true,
       kind: "transfer_hold",
@@ -376,7 +391,8 @@ describe("stock allocation wire schemas and HTML forms", () => {
       quantity: 1,
       revision: 2,
       stockItemId: 7,
-    });
+    };
+    expect(transferHoldCommandFromWire(parsedWire)).toEqual(expectedTransfer);
     expect(
       transferHoldCommandFromWire(
         v.parse(TransferHoldBodySchema, { ...validWire, expected_dates: null }),
@@ -384,6 +400,10 @@ describe("stock allocation wire schemas and HTML forms", () => {
     ).toBe(null);
 
     const nearMisses = [
+      { ...validWire, hold_id: undefined },
+      { ...validWire, hold_id: 0 },
+      { ...validWire, hold_revision: undefined },
+      { ...validWire, hold_revision: -1 },
       { ...validWire, revision: undefined },
       { ...validWire, expected_dates: undefined },
       {
@@ -398,7 +418,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
     }
 
     const baseForm =
-      "kind=transfer_hold&revision=2&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&quantity=1&includeKit=1&idempotencyKey=transfer-key-1";
+      "kind=transfer_hold&revision=2&holdId=21&holdRevision=3&attendeeId=9&listingAttendeeId=12&expectedOrderQuantity=1&quantity=1&includeKit=1&idempotencyKey=transfer-key-1";
     expect(
       readTransferHoldForm(
         new FormParams(
@@ -408,18 +428,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       ),
     ).toEqual({
       ok: true,
-      value: {
-        attendeeId: 9,
-        expectedDates: { endDay, startDay },
-        expectedOrderQuantity: 1,
-        idempotencyKey: "transfer-key-1",
-        includeKit: true,
-        kind: "transfer_hold",
-        listingAttendeeId: 12,
-        quantity: 1,
-        revision: 2,
-        stockItemId: 7,
-      },
+      value: expectedTransfer,
     });
     expect(
       readTransferHoldForm(new FormParams(`${baseForm}&expectedDated=0`), 7),
@@ -432,10 +441,16 @@ describe("stock allocation wire schemas and HTML forms", () => {
         7,
       ),
     ).toEqual({ error: "invalid_request", ok: false });
-    expect(readTransferHoldForm(new FormParams(baseForm), 7)).toEqual({
-      error: "invalid_request",
-      ok: false,
-    });
+    for (const invalid of [
+      baseForm,
+      `${baseForm.replace("&holdId=21", "")}&expectedDated=0`,
+      `${baseForm.replace("&holdRevision=3", "")}&expectedDated=0`,
+    ]) {
+      expect(readTransferHoldForm(new FormParams(invalid), 7)).toEqual({
+        error: "invalid_request",
+        ok: false,
+      });
+    }
     expect(
       readTransferHoldForm(
         new FormParams(

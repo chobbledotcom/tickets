@@ -11,11 +11,11 @@ EXTENDS Apalache, Integers, StockSupplyConservationData
 
 \* scripts/verify-models/stock/supply-conservation.ts produces SupplyFacts
 \* (from supply-observe.ts) and ApprovalFacts (from approval.ts) by running
-\* computeStockForecast, bookingRequirementsOf, creditBookingAllocations,
-\* checkNewAllocationForItem, locationCapacities, decidePlanApproval, and an
-\* independent small-domain enumerator across eighteen supply scenarios and
-\* five group-approval cases (valid reordered plan, omitted target order,
-\* truncated review returning plan_changed, missing pick, and surplus pick).
+\* computeStockForecast, coverBooking, checkNewAllocationForItem,
+\* locationCapacities and decidePlanApproval. supply-enumeration.ts lists
+\* feasible new picks independently. It tries A and B for the last pool
+\* place. A second order, if present, needs A. Only the new roots have
+\* one-level kits. A fixed speaker already serves one pool place.
 \* Observed: pure production outputs for each scenario and approval request.
 \* Assumed: each scenario represents one consistent snapshot on the observed day.
 \* The model covers two pooled unit items, scarce shared bulk accessories,
@@ -32,7 +32,7 @@ NonNegative(n) == IF n > 0 THEN n ELSE 0
 \* Usable pool stock on the observed day after subtracting early or overdue
 \* physical loans covering that day outside their booked window.
 \* @type: ($supplyFactsFact) => Int;
-AvailablePhysical(f) == NonNegative(f.physicalUsable - f.extraCustodyHeld)
+AvailablePhysical(f) == NonNegative(f.physicalUsable - f.extraCustodyHeld - f.heldPool)
 
 \* Pooled items partitioned across item-level and pool-level rows never exceed
 \* available physical capacity, and conserve it exactly whenever the pool shows.
@@ -56,35 +56,34 @@ ShortageMatchesEngine(f) ==
 TabMatchesForecast(f) ==
   f.checkTab =>
     /\ f.tabUnassigned = f.forecastUnassigned
-    /\ (~f.hasExtraHold => f.tabRequired = f.forecastNeeded /\ f.tabAllocated = f.forecastAllocated)
+    /\ f.tabRequired = f.forecastNeeded /\ f.tabAllocated = f.forecastAllocated
 
-\* Cross-order kit proposals respect per-item and per-day capacity and exact kit
-\* arithmetic, proven shortages match independent small-domain enumeration, and
-\* a search budget stop proves neither feasibility nor shortage.
+\* A signature lists each line, item and quantity of a complete proposal.
+\* The empty string means no proposal. Each choice must fit every hire day,
+\* not only the day on display. For example, two holds leave two cables on
+\* Saturday and three on Sunday. Only a two-cable kit fits both days.
+\* A shortage names a day and item short in every root-valid branch.
+\* A budget stop makes no promise about the existence of a solution.
 \* @type: ($supplyFactsFact) => Bool;
 PlanMatchesEnumeration(f) ==
   f.checkPlan =>
+    /\ f.planOutcome \in {"suggested", "short", "incompatible", "not_verified"}
+    /\ (f.enumFeasible <=> f.enumFirst /= "")
     /\ (f.planOutcome = "suggested" =>
          /\ f.enumFeasible
-         /\ f.proposedSpkA >= 0 /\ f.proposedSpkA <= f.spkACap
-         /\ f.proposedSpkB >= 0 /\ f.proposedSpkB <= f.spkBCap
-         /\ f.proposedCables >= 0 /\ f.proposedCables <= f.cableCap
-         /\ f.proposedSpkA + f.proposedSpkB = f.speakersNeeded
-         /\ f.proposedCables = f.proposedSpkA * f.cablesPerA + f.proposedSpkB * f.cablesPerB
-         /\ f.provenShort = 0)
+         /\ f.proposal /= "" /\ f.proposal \in {f.enumFirst, f.enumSecond}
+         /\ f.proposedSpkA \in 0..1 /\ f.proposedSpkB \in 0..1
+         /\ f.proposedCables \in 0..(f.bulkStoredQty - f.bulkHeld))
+    /\ (f.planOutcome /= "suggested" =>
+         /\ f.proposal = ""
+         /\ f.proposedSpkA = 0 /\ f.proposedSpkB = 0 /\ f.proposedCables = 0)
     /\ (f.planOutcome = "short" =>
          /\ ~f.enumFeasible
-         /\ f.provenShort > 0
-         /\ f.provenShort = f.enumMinShort)
-    /\ (f.planOutcome = "incompatible" =>
-         /\ ~f.enumFeasible
-         /\ f.provenShort = 0
-         /\ f.enumMinShort = 0)
-    /\ (f.planOutcome = "not_verified" =>
-         /\ f.budgetLimited
-         /\ f.proposedSpkA = 0 /\ f.proposedSpkB = 0 /\ f.proposedCables = 0
-         /\ f.provenShort = 0)
-    /\ (~f.budgetLimited => (f.planOutcome = "suggested" <=> f.enumFeasible))
+         /\ f.provenShort > 0 /\ f.provenShort = f.enumMinShort
+         /\ f.provenResource = f.enumResource)
+    /\ (f.planOutcome /= "short" => f.provenShort = 0 /\ f.provenResource = "")
+    /\ (f.planOutcome = "incompatible" => ~f.enumFeasible /\ f.enumMinShort = 0)
+    /\ (f.planOutcome = "not_verified" => f.budgetLimited)
 
 \* In approval.ts, two orders each need one of three free speakers.
 \* They share a date and a pool. The first order is always in the request.
@@ -94,7 +93,8 @@ PlanMatchesEnumeration(f) ==
 \* incomplete targets or missing/surplus picks must return invalid_plan.
 \* @type: ($approvalFactsFact) => Str;
 ExpectedApprovalOutcome(f) ==
-  IF f.reviewSecond /\ f.targetSecond /\ f.firstPicks = 1 /\ f.secondPicks = 1
+  IF f.edit \in {"hold", "damage", "kit", "sku"} THEN "plan_changed"
+  ELSE IF f.reviewSecond /\ f.targetSecond /\ f.firstPicks = 1 /\ f.secondPicks = 1
   THEN "accepted"
   ELSE IF ~f.reviewSecond /\ ~f.targetSecond /\ f.firstPicks = 1 /\ f.secondPicks = 0
   THEN "plan_changed"
@@ -105,14 +105,17 @@ CompleteApproval(f) ==
   LET want == ExpectedApprovalOutcome(f)
   IN /\ f.outcome = want
      /\ (f.accepted <=> want = "accepted")
+     /\ (f.picksPreserved <=> f.accepted)
      /\ f.firstUnits = (IF f.accepted THEN 1 ELSE 0)
      /\ f.secondUnits = (IF f.accepted THEN 1 ELSE 0)
 
-\* Physical on-hand bulk occupancy subtracts checked-out units only.
+\* A hold reduces free capacity, not the number or weight on the shelf.
+\* Batch targets in this domain have no loans outside their dates.
 \* @type: ($supplyFactsFact) => Bool;
 BulkShelfConserved(f) ==
   /\ f.onHandQty = NonNegative(f.bulkStoredQty - f.bulkCheckedOutQty)
   /\ f.onHandWeightG = f.onHandQty * BULK_UNIT_WEIGHT_G
+  /\ (f.targetIsBatch => f.targetSupply = f.bulkStoredQty - f.bulkHeld)
 
 \* Undated active holds with problems always surface in undatedAlerts and alertCount.
 \* @type: ($supplyFactsFact) => Bool;
@@ -131,18 +134,21 @@ ScenarioHolds(f) ==
 
 CursorInBounds == scenarioCursor \in 0..SupplyFactsCount
 
+\* Check all facts at the start and after every possible cursor step.
 Safety ==
   /\ CursorInBounds
-  /\ SupplyFactsCount > 0
-  /\ ApprovalFactsCount = 5
+  /\ SupplyFactsCount = 26
+  /\ ApprovalFactsCount = 11
   /\ \A f \in ApprovalFacts : CompleteApproval(f)
   /\ \A f \in SupplyFacts : ScenarioHolds(f)
 
+\* The cursor starts before the first fact. A prime names its next value.
 Init == scenarioCursor := 0
 
 AdvanceCursor ==
   /\ scenarioCursor < SupplyFactsCount
   /\ scenarioCursor' := scenarioCursor + 1
 
+\* The cursor can also stay still. Safety does not require progress.
 Next == AdvanceCursor \/ UNCHANGED scenarioCursor
 =============================================================================

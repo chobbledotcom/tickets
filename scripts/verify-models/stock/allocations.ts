@@ -4,7 +4,7 @@ import {
   observeAllocations,
 } from "#scripts/verify-models/stock/allocations-observed.ts";
 import {
-  patchedTrailModel,
+  linkTrailModel,
   writtenPatch,
 } from "#scripts/verify-models/stock/link-model.ts";
 
@@ -18,17 +18,29 @@ const fields = {
     BinPath: "Str",
     BulkQty: "Int",
     BulkStatus: "Str",
+    Day: "Str",
+    FridayHold: "Str",
+    Held: "Int",
+    HoldLinks: "Bool",
     KeyInit: "Str",
+    LossReview: "Str",
     MoveReceipt: "Str",
+    Peg: "Str",
+    PegStatus: "Str",
     PlanKey: "Str",
     Reviewed: "Str",
+    Rows: "Int",
+    SingleUnits: "Bool",
+    SundayHold: "Str",
     TransferKey: "Str",
     U1: "Str",
     U2: "Str",
     U3: "Str",
+    UnitHold: "Str",
     UnitLoc: "Str",
     UnitMovements: "Int",
     UnitStatus: "Str",
+    WeekendHold: "Str",
   }),
   action: "Str",
   expectedPath: "Str",
@@ -56,6 +68,14 @@ const replayAtSameBin: AllocCommand = ["replayMove", 1, 0];
 const replayTransferCommand: AllocCommand = ["replayTransfer", 1, 1];
 const replayAfterCancel: AllocCommand = ["replayReviewed", 1, 1];
 const replayPlanCommand: AllocCommand = ["replayPlan", 2, 0];
+const changedLoss: AllocCommand = ["markLost", 2, 1];
+const wrongLoss: AllocCommand = ["wrongLoss", 1, 2];
+const holdExpiry: AllocCommand = ["saturday", 2, 0];
+const contestedChair: AllocCommand = ["holdSunday", 2, 0];
+const approveHeld: AllocCommand = ["approvePlan", 2, 0];
+const kitTransfer: AllocCommand = ["transferHoldKey", 1, 1];
+const transferExpired: AllocCommand = ["transferExpired", 2, 3];
+const overdueCheckout: AllocCommand = ["checkOut", 2, 3];
 
 /** Reachable manual-hold, transfer, weekend-planning, replay, maintenance,
  *  scanner-move receipt, and handover trail across unit and bulk items. */
@@ -72,14 +92,15 @@ const trail: readonly AllocCommand[] = [
   ["moveLater", 1, 0],
   replayMoveCommand,
   ["replayMoveConflict", 1, 0],
-  ["transferHold", 1, 1],
-  ["manualReserve", 1, 0],
+  ["holdUnit", 1, 0],
   ["reserve", 1, 1],
   ["reserveReviewed", 1, 1],
   ["checkoutNow", 1, 1],
   failedKitTransferCommand,
-  ["transferHoldKey", 1, 1],
-  ["manualRelease", 1, 0],
+  ["restorePeg", 1, 0],
+  kitTransfer,
+  ["manualCheckout", 1, 0],
+  ["releaseHold", 1, 0],
   ["transferHold", 1, 3],
   ["cancelAlloc", 1, 1],
   replayTransferCommand,
@@ -87,16 +108,19 @@ const trail: readonly AllocCommand[] = [
   ["returnReviewed", 1, 1, "SITE/SHELF/B2"],
   ["cancelAlloc", 1, 1],
   replayAfterCancel,
-  ["manualReserve", 1, 0],
-  ["transferHold", 1, 1],
-  ["cancelAlloc", 1, 1],
+  ["holdWeekend", 2, 0],
+  ["holdFriday", 2, 0],
+  contestedChair,
+  holdExpiry,
+  ["holdFriday", 2, 0],
+  transferExpired,
+  approveHeld,
+  ["releaseHold", 2, 0],
   ["approvePlan", 2, 0],
   ["cancelAlloc", 2, 1],
   replayPlanCommand,
   ["cancelAlloc", 2, 2],
   ["cancelAlloc", 2, 3],
-  ["manualReserve", 2, 0],
-  ["manualRelease", 2, 0],
   ["reserveKey", 1, 1],
   overlapCommand,
   ["checkoutNow", 1, 3],
@@ -120,6 +144,8 @@ const trail: readonly AllocCommand[] = [
   ["cancelAlloc", 1, 3],
   ["returnAlloc", 1, 3],
   ["checkoutNow", 1, 2],
+  ["previewLoss", 1, 2],
+  wrongLoss,
   ["markLost", 1, 2],
   ["startMaint", 2, 0],
   bulkMaintReserveCommand,
@@ -130,13 +156,17 @@ const trail: readonly AllocCommand[] = [
   ["cancelAlloc", 2, 1],
   ["startMaint", 2, 0],
   ["reserve", 2, 2],
+  ["previewLoss", 2, 1],
   ["reserve", 2, 3],
   ["checkOut", 2, 2],
   ["checkOut", 2, 3],
   ["checkoutNow", 2, 3],
+  changedLoss,
+  ["previewLoss", 2, 1],
   bulkLostCommand,
   staleMarkLostCommand,
   ["returnAfterLost", 2, 1],
+  ["checkoutNow", 2, 3],
   ["returnAlloc", 2, 2],
   ["cancelAlloc", 2, 3],
   ["reserve", 2, 1],
@@ -146,13 +176,31 @@ const trail: readonly AllocCommand[] = [
   ["cancelAlloc", 2, 3],
   ["returnAlloc", 2, 1],
   ["cancelAlloc", 2, 1],
-  ["manualReserve", 2, 0],
+  ["checkoutNow", 2, 1],
+  ["reserve", 2, 3],
+  ["sunday", 2, 0],
+  overdueCheckout,
+  ["returnAlloc", 2, 1],
+  ["checkOut", 2, 3],
+  ["returnAlloc", 2, 3],
+  ["replayTransfer", 1, 1],
+  ["holdSunday", 2, 0],
   ["reserve", 2, 3],
   ["transferHold", 2, 3],
-  ["manualReserve", 2, 0],
   ["cancelAlloc", 2, 3],
 ];
 const patches = {
+  acceptExpired: writtenPatch(transferExpired, {
+    afterB3: "reserved",
+    afterFridayHold: "transferred",
+  }),
+  approveDespiteHold: writtenPatch(approveHeld, {
+    afterB1: "reserved",
+    afterB2: "reserved",
+    afterB3: "reserved",
+    afterPlanKey: "approved",
+    afterRows: 7,
+  }),
   bulkMaintBypass: writtenPatch(bulkMaintReserveCommand, {
     afterB1: "reserved",
   }),
@@ -170,12 +218,25 @@ const patches = {
     afterU3: "checked_out",
     afterUnitStatus: "checked_out",
   }),
-  lostNoDecrement: [bulkLostCommand, { afterBulkQty: 2 }] as const,
-  overlapAllowed: writtenPatch(overlapCommand, { afterU2: "reserved" }),
-  releaseBeforeFailedTransfer: [
-    failedKitTransferCommand,
-    { afterUnitStatus: "available" },
+  forgetOtherHold: [
+    holdExpiry,
+    { afterHeld: 0, afterWeekendHold: "expired" },
   ] as const,
+  holdLastChairTwice: writtenPatch(contestedChair, {
+    afterHeld: 3,
+    afterSundayHold: "open",
+  }),
+  ignoreLateLoan: writtenPatch(overdueCheckout, { afterB3: "checked_out" }),
+  keepTransferredHold: [
+    kitTransfer,
+    { afterHeld: 1, afterUnitHold: "open" },
+  ] as const,
+  lostNoDecrement: [bulkLostCommand, { afterBulkQty: 2 }] as const,
+  missingKit: [
+    kitTransfer,
+    { afterPeg: "none", afterPegStatus: "available", afterRows: 2 },
+  ] as const,
+  overlapAllowed: writtenPatch(overlapCommand, { afterU2: "reserved" }),
   repeatMovement: [replayAtSameBin, { afterUnitMovements: 6 }] as const,
   replayAsReserved: [
     replayAfterCancel,
@@ -184,7 +245,7 @@ const patches = {
   replayStatusSpoof: [replaySpoofCommand, { outcome: "replayed" }] as const,
   replayTransferAsReserved: [
     replayTransferCommand,
-    { outcome: "replayed_transferred_reserved" },
+    { outcome: "replayed_transferred_reserved_cancelled:1" },
   ] as const,
   reportEndedPlanClaim: [
     replayPlanCommand,
@@ -195,17 +256,23 @@ const patches = {
     afterUnitMovements: 6,
     afterUnitStatus: "available",
   }),
+  wrongReview: writtenPatch(wrongLoss, {
+    afterU2: "none",
+    afterUnitStatus: "missing",
+  }),
 };
 /* jscpd:ignore-end */
 
-export const stockAllocationsModel = patchedTrailModel(
-  "StockAllocationsData",
-  "AllocFacts",
-  {
-    fields,
-    initialFault: { beforeBulkQty: 3 },
-    observe: observeAllocations,
-    patches,
-    trail,
+export const stockAllocationsModel = linkTrailModel({
+  factSet: "AllocFacts",
+  fields,
+  initialFault: { beforeBulkQty: 3 },
+  moduleName: "StockAllocationsData",
+  observe: observeAllocations,
+  patches,
+  trail,
+  victims: {
+    refreshLoss: changedLoss,
+    releaseBeforeFailedTransfer: failedKitTransferCommand,
   },
-);
+});

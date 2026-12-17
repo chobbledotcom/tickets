@@ -4,8 +4,8 @@
 
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { reviewedDatesLabel } from "#shared/stock/allocations/date-label.ts";
 import type {
   CatalogEditImpact,
   CatalogImpactEntry,
@@ -28,9 +28,7 @@ const impactTable = defineTable<CatalogImpactEntry>([
     </a>
   )),
   translatedTableColumn("stock.impact.col_dates", (row) =>
-    row.window === null
-      ? t("stock.allocation.undated")
-      : formatDateRangeLabel(row.window.startDay, row.window.endDay),
+    reviewedDatesLabel(row.window),
   ),
   translatedTableColumn("stock.impact.col_changes", (row) => (
     <ul>

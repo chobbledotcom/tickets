@@ -97,7 +97,7 @@ export const bookDailySlot = async (
 export const transitionOneAllocation = (
   id: number,
   revision: number,
-  event: StockAllocationEvent,
+  event: Exclude<StockAllocationEvent, "mark_lost">,
 ) =>
   transitionStockAllocations({
     event,

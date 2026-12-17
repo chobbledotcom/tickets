@@ -23,6 +23,7 @@ import {
   readForecast,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -389,9 +390,8 @@ describeWithEnv("blackbox > stock cross-order planner", { db: true }, () => {
       spkB,
     });
 
-    // Put a manual hold on SPK-B -> planner refuses to borrow it and proves shortage on Sat+Sun,
-    // and on Sat-only (without Bob) suggests SPK-A with a null-blocker manual_hold note.
-    await room.itemEvent(spkB, "reserve");
+    // The hold also covers Sunday, when Bob needs the other speaker.
+    const held = await placeHold(room.api, spkB, "Stage crew", SUN);
     const withHold = await readForecast(room.api, `?from=${SAT}&to=${SAT}`);
     expect(withHold.plan_groups[0]?.result).toEqual({
       day: SUN,
@@ -401,18 +401,18 @@ describeWithEnv("blackbox > stock cross-order planner", { db: true }, () => {
         ?.id,
       resource_kind: "pool",
     });
-    const carol = await bookOn(room, "Carol", room.daily.id, "2026-06-20");
+    const carol = await bookOn(room, "Carol", room.daily.id, THU);
     const holdNotePage = await room.app.get(
-      `${FORECAST_PAGE}?from=2026-06-20&to=2026-06-20`,
+      `${FORECAST_PAGE}?from=${THU}&to=${THU}`,
     );
     expect(holdNotePage.status).toBe(200);
     expect(holdNotePage.html).toContain(
       t("stock.plan.note.manual_hold", { sku: "SPK-B" }),
     );
+    expect(holdNotePage.html).not.toContain(held.held_for);
     expect(carol.attendeeId).toBeGreaterThan(0);
 
-    // Release manual hold, reject tampered HTML payload, then approve via HTML form + check conflict + success flash.
-    await room.itemEvent(spkB, "release");
+    expect((await releaseHold(room.api, held)).status).toBe(200);
     const page = await room.app.get(`${FORECAST_PAGE}?from=${SAT}&to=${SAT}`);
     const rawPayload = JSON.parse(boxText(page.html, "planPayload")) as {
       readonly booking_ids: readonly number[];

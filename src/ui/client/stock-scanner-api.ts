@@ -126,13 +126,12 @@ export const parseOkOrSayError = <Schema extends v.GenericSchema>(
   ctx: ScannerContext,
   res: HttpResult,
   schema: Schema,
-  onMalformed?: () => void,
+  retry: () => Promise<void>,
 ): v.InferOutput<Schema> | null => {
   if (res.status === 200) {
     const parsed = v.safeParse(schema, res.body);
     if (parsed.success) return parsed.output;
-    if (onMalformed !== undefined) onMalformed();
-    else ctx.say(ctx.wording.word("pageError"), "error");
+    ctx.offerRetry(retry, "pageError");
     return null;
   }
   ctx.say(apiErrorText(res.body, ctx.wording.word("pageError")), "error");
@@ -148,7 +147,7 @@ const fetchInspect = async <Schema extends v.GenericSchema>(
 ): Promise<v.InferOutput<Schema> | null> => {
   const url = `${INSPECT_API}?kind=${kind}&id=${id}`;
   const res = await sendTracked(ctx, () => requestJson(url), retry);
-  return res === null ? null : parseOkOrSayError(ctx, res, schema);
+  return res === null ? null : parseOkOrSayError(ctx, res, schema, retry);
 };
 
 export const loadInspect = (
@@ -307,9 +306,7 @@ const handleActionResponse = async <Schema extends ActionSchema>(
     if (decision.kind === "stop") return;
     if (decision.kind === "retry") return retryWith(decision.fields);
   }
-  const parsed = parseOkOrSayError(ctx, res, schema, () =>
-    ctx.offerRetry(() => retryWith({}), "pageError"),
-  );
+  const parsed = parseOkOrSayError(ctx, res, schema, () => retryWith({}));
   if (parsed === null) return;
   const { banner, inspectItemId } = spec.feedback(parsed);
   ctx.say(banner, parsed.replayed ? "warning" : "success");

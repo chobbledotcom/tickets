@@ -53,6 +53,8 @@ type RevisionRow = {
   readonly status: string;
 };
 
+export type SeededStock = ReadonlyMap<string, Ensured<RevisionRow>>;
+
 /** Run `events` from `machine.start`, returning the landing status and each
  *  `[from, to]` status change in order. Throws when any event is refused. */
 export const planStatusTrail = <Status extends string, Event extends string>(
@@ -334,7 +336,7 @@ export const ensureWarehouse = async ({
   transport: AdminApiTransport;
 }): Promise<{
   readonly firstItemId: number;
-  readonly itemIdBySku: ReadonlyMap<string, number>;
+  readonly itemsBySku: SeededStock;
   readonly lines: string[];
 }> => {
   const stockKind = stockKindFor(transport, seed);
@@ -466,7 +468,7 @@ export const ensureWarehouse = async ({
   return {
     firstItemId: requireValue(items[0], "Missing first preview stock item")
       .ensured.id,
-    itemIdBySku,
+    itemsBySku: new Map(items.map(({ ensured }) => [ensured.key, ensured])),
     lines: [
       attribute.line,
       ...linesOf(pools),

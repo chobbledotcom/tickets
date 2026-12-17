@@ -7,9 +7,14 @@ import { camelCaseKeys } from "#shared/column-names.ts";
 import type { BookingWindow } from "#shared/stock/allocations/rules.ts";
 import {
   DatedWindowSchema,
+  ReviewedDatesSchema,
   StockAllocationRowSchema,
 } from "#shared/stock/allocations/wire.ts";
-import { StockResourceKindSchema } from "#shared/stock/forecast/demand.ts";
+import {
+  type DemandBooking,
+  type DemandLink,
+  StockResourceKindSchema,
+} from "#shared/stock/forecast/demand.ts";
 import {
   type StockAllocationStatus,
   StockAllocationStatusSchema,
@@ -85,6 +90,7 @@ export const PlanReviewSnapshotSchema = v.strictObject({
       revision: RevisionSchema,
       status: StockAllocationStatusSchema,
       stock_item_id: PositiveWholeNumber,
+      window: ReviewedDatesSchema,
     }),
   ),
   bookings: v.pipe(
@@ -100,6 +106,13 @@ export const PlanReviewSnapshotSchema = v.strictObject({
     ),
     v.minLength(1),
   ),
+  holds: v.array(
+    v.strictObject({
+      quantity: PositiveWholeNumber,
+      stock_item_id: PositiveWholeNumber,
+      window: DatedWindowSchema,
+    }),
+  ),
   item_links: v.array(
     v.strictObject({
       listing_id: PositiveWholeNumber,
@@ -113,6 +126,7 @@ export const PlanReviewSnapshotSchema = v.strictObject({
       pool_id: v.nullable(PositiveWholeNumber),
       quantity: NonNegativeWholeNumber,
       revision: RevisionSchema,
+      sku: v.pipe(v.string(), v.minLength(1)),
       status: StockItemStatusSchema,
       tracking_mode: TrackingModeSchema,
     }),
@@ -157,9 +171,9 @@ export const ApproveStockPlanBodySchema = v.strictObject({
 export const PlanChangeDiffKindSchema = v.picklist([
   "allocation_changed",
   "booking_changed",
+  "hold_changed",
   "item_changed",
   "link_changed",
-  "today_changed",
 ]);
 
 export const PlanChangeDiffSchema = v.strictObject({
@@ -210,9 +224,9 @@ export const PLAN_NOTE_KEYS = {
 export const PLAN_DIFF_KEYS = {
   allocation_changed: "stock.plan.diff.allocation_changed",
   booking_changed: "stock.plan.diff.booking_changed",
+  hold_changed: "stock.plan.diff.hold_changed",
   item_changed: "stock.plan.diff.item_changed",
   link_changed: "stock.plan.diff.link_changed",
-  today_changed: "stock.plan.diff.today_changed",
 } as const satisfies Record<PlanChangeDiff["kind"], string>;
 /* jscpd:ignore-end */
 
@@ -254,19 +268,15 @@ export type PlanConstraintNote = {
 };
 
 /** Dated customer booking line eligible for cross-order planning and review. */
-export type PlanBooking = {
+export type PlanBooking = DemandBooking & {
   readonly attendeeId: number;
-  readonly listingAttendeeId: number;
-  readonly listingId: number;
-  readonly quantity: number;
-  readonly refunded: boolean;
   readonly window: NonNullable<BookingWindow>;
 };
 
 /**
  * Canonical review facts compared at plan approval time (stable ID order).
- * @unread-fields dynamic-read: diffStatusRows and diffListingLinks read shared
- *   fields generically, and Forecast/approval wire serializers read every field.
+ * @unread-fields external-output: the review retains the revisions that
+ *   Forecast reports, but a revision alone does not change a decision.
  */
 export type PlanReviewFacts = {
   readonly allocations: readonly {
@@ -276,18 +286,21 @@ export type PlanReviewFacts = {
     readonly revision: number;
     readonly status: StockAllocationStatus;
     readonly stockItemId: number;
+    readonly window: BookingWindow;
   }[];
   readonly bookings: readonly PlanBooking[];
-  readonly itemLinks: readonly {
-    readonly listingId: number;
-    readonly quantityRequired: number;
+  readonly holds: readonly {
+    readonly quantity: number;
     readonly stockItemId: number;
+    readonly window: NonNullable<BookingWindow>;
   }[];
+  readonly itemLinks: readonly DemandLink<"stockItemId">[];
   readonly items: readonly {
     readonly id: number;
     readonly poolId: number | null;
     readonly quantity: number;
     readonly revision: number;
+    readonly sku: string;
     readonly status: StockItemStatus;
     readonly trackingMode: TrackingMode;
   }[];
@@ -297,11 +310,7 @@ export type PlanReviewFacts = {
     readonly quantityRequired: number;
     readonly requiredInKit: boolean;
   }[];
-  readonly poolLinks: readonly {
-    readonly listingId: number;
-    readonly poolId: number;
-    readonly quantityRequired: number;
-  }[];
+  readonly poolLinks: readonly DemandLink<"poolId">[];
   readonly today: DateString;
 };
 
@@ -323,18 +332,31 @@ export type ApproveStockPlanCommand = {
   readonly review: PlanReviewFacts;
 };
 
+const reviewWindow = (window: v.InferOutput<typeof DatedWindowSchema>) => ({
+  endDay: parseDateStringOrThrow(window.end_day, "review end_day"),
+  startDay: parseDateStringOrThrow(window.start_day, "review start_day"),
+});
+
+const datedReviewRow = <
+  Row extends { readonly window: v.InferOutput<typeof DatedWindowSchema> },
+>({
+  window,
+  ...fields
+}: Row) => ({
+  ...camelCaseKeys(fields),
+  window: reviewWindow(window),
+});
+
 /** Convert validated wire review snapshot into internal camelCase facts. */
 export const planReviewFromWire = (
   wire: PlanReviewSnapshotWire,
 ): PlanReviewFacts => ({
-  allocations: wire.allocations.map(camelCaseKeys),
-  bookings: wire.bookings.map((b) => ({
-    ...camelCaseKeys(b),
-    window: {
-      endDay: parseDateStringOrThrow(b.window.end_day, "review end_day"),
-      startDay: parseDateStringOrThrow(b.window.start_day, "review start_day"),
-    },
+  allocations: wire.allocations.map((row) => ({
+    ...camelCaseKeys(row),
+    window: row.window === null ? null : reviewWindow(row.window),
   })),
+  bookings: wire.bookings.map(datedReviewRow),
+  holds: wire.holds.map(datedReviewRow),
   itemLinks: wire.item_links.map(camelCaseKeys),
   items: wire.items.map(camelCaseKeys),
   kitLinks: wire.kit_links.map(camelCaseKeys),

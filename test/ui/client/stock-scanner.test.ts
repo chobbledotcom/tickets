@@ -312,8 +312,8 @@ describe("ui > client > stock-scanner", () => {
       accessories: [],
       allowed_events: [],
       attributes: [],
+      held_quantity: 1,
       item: { ...ITEM_INSPECT().item, status: "reserved", weight_g: null },
-      manual_hold: true,
     });
     const uncappedLoc = {
       ...LOC_INSPECT(),
@@ -466,6 +466,9 @@ describe("ui > client > stock-scanner", () => {
     await drain();
     await new Promise((r) => setTimeout(r, 15));
     expect(status.textContent).toBe("pageError");
+    expect(document.querySelector("[data-scanner-retry]")?.textContent).toBe(
+      "retryAction",
+    );
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="putaway"]')!
       .click();

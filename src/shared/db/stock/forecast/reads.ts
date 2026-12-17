@@ -31,6 +31,7 @@ import {
   stockCatalogLinkReads,
   toStockBooking,
 } from "#db/stock/forecast/catalog-reads.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   fieldById,
   iterateUntilAsync,
@@ -258,6 +259,7 @@ export const readForecastSnapshotOn = async (
     pools,
     activeRows,
     standardListings,
+    holds,
   ] = await readBatchOn(tx, [
     sortedStockSupplyItemsQuery().pick(...STOCK_SUPPLY_COLUMNS, "revision"),
     ...stockCatalogLinkReads(),
@@ -270,6 +272,7 @@ export const readForecastSnapshotOn = async (
       "stockItemId",
     ),
     stockLinkedStandardListings(),
+    activeHoldsQuery(input.today),
   ]);
   const timezone = settingsRead.timezone;
   const display =
@@ -310,7 +313,7 @@ export const readForecastSnapshotOn = async (
     null,
     unique([...activeRows.map((row) => row.listingAttendeeId), ...targets]),
   );
-  const catalog = { itemLinks, items, kitLinks, poolLinks, pools };
+  const catalog = { holds, itemLinks, items, kitLinks, poolLinks, pools };
   const toBooking = (row: (typeof initialRows)[number]) =>
     toStockBooking(row, timezone);
   const bookings = initialRows.map(toBooking);

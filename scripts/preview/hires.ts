@@ -4,6 +4,7 @@ import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
 const [sound, lights] = HIRE_LISTINGS;
 
 type HireItem = {
+  fromHold?: boolean;
   sku: (typeof HIRE_ITEMS)[number]["body"]["sku"];
   quantity?: number;
   kit?: boolean;
@@ -32,7 +33,11 @@ export const PREVIEW_HIRES: readonly [Hire, ...Hire[]] = [
     name: "Sam Rivera",
     quantity: 1,
     status: "reserved",
-    stock: [{ kit: true, sku: "PA-02" }, { sku: "MIC-02" }, { sku: "MIC-03" }],
+    stock: [
+      { fromHold: true, kit: true, sku: "PA-02" },
+      { sku: "MIC-02" },
+      { sku: "MIC-03" },
+    ],
     times: ["09:15", "17:30"],
   },
   {

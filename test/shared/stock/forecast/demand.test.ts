@@ -1,13 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { byId } from "#fp";
 import { t } from "#i18n";
 import { MAX_TRANSITION_TARGETS } from "#shared/stock/allocations/wire.ts";
 import { computeStockForecast } from "#shared/stock/forecast/compute.ts";
 import {
-  bookingRequirementsOf,
-  creditableAllocationOf,
-  creditBookingAllocationsByItem,
-  creditsToResourceMap,
+  coverBooking,
+  indexDemand,
   parseResourceKey,
   partitionPhysicalSupply,
   type StockResourceKey,
@@ -71,6 +70,7 @@ describe("physical supply partitioning and forecast invariants", () => {
         [1, 1],
         [3, 4],
       ]),
+      uncreditedByItem: new Map(),
     });
     expect(shared.get("item:1")).toBe(1);
     expect(shared.get("item:3")).toBe(5); // 2 allocated direct + min(7 - 2 - 2, 4) = 3 unassigned direct
@@ -90,6 +90,7 @@ describe("physical supply partitioning and forecast invariants", () => {
       items: [items[1]!, items[2]!],
       netCapacityByItem: new Map([[3, 3]]),
       unassignedDirectByItem: new Map(),
+      uncreditedByItem: new Map(),
     });
     expect([...poolOnly.entries()]).toEqual([["pool:10", 3]]);
 
@@ -101,6 +102,7 @@ describe("physical supply partitioning and forecast invariants", () => {
       items: [items[2]!],
       netCapacityByItem: new Map([[3, 2]]),
       unassignedDirectByItem: new Map(),
+      uncreditedByItem: new Map(),
     });
     expect([...singlePoolRemainder.entries()]).toEqual([
       ["item:3", 1],
@@ -115,6 +117,7 @@ describe("physical supply partitioning and forecast invariants", () => {
       items: [items[0]!],
       netCapacityByItem: new Map([[1, 1]]),
       unassignedDirectByItem: new Map([[1, 1]]),
+      uncreditedByItem: new Map(),
     });
     expect([...directOnly.entries()]).toEqual([["item:1", 1]]);
 
@@ -126,63 +129,56 @@ describe("physical supply partitioning and forecast invariants", () => {
       items: [items[0]!],
       netCapacityByItem: new Map([[1, 0]]),
       unassignedDirectByItem: new Map(),
+      uncreditedByItem: new Map(),
     });
     expect(zero.size).toBe(0);
   });
 
-  it("credits direct allocations before pool allocations and splits bulk excess", () => {
-    expect(
-      creditableAllocationOf(
-        { id: 1, poolId: 10, status: "available", trackingMode: "bulk" },
-        3,
+  it("splits bulk stock once and leaves surplus, off-list and unusable units out of Assigned", () => {
+    const items = [
+      ...[1, 2, 3].map((id) =>
+        stockDemandItem(id, { poolId: 10, quantity: 6, trackingMode: "bulk" }),
       ),
-    ).toEqual([{ itemId: 1, poolId: 10, quantity: 3 }]);
-    expect(
-      creditableAllocationOf(
-        { id: 1, poolId: 10, status: "maintenance", trackingMode: "bulk" },
-        3,
-      ),
-    ).toEqual([]);
-
-    const expected = new Map<StockResourceKey, number>([
-      ["item:1", 2],
-      ["item:3", 2],
-      ["pool:10", 5],
-    ]);
-    const credits = creditBookingAllocationsByItem(expected, [
-      { itemId: 1, poolId: 10, quantity: 5 },
-      { itemId: 2, poolId: 10, quantity: 3 },
-      { itemId: 3, poolId: 10, quantity: 2 },
-      { itemId: 4, poolId: null, quantity: 3 },
-    ]);
-    expect(credits).toEqual([
-      { itemId: 1, poolId: 10, toDirect: 2, toPool: 3 },
-      { itemId: 2, poolId: 10, toDirect: 0, toPool: 3 },
-      { itemId: 3, poolId: 10, toDirect: 2, toPool: 0 },
-      { itemId: 4, poolId: null, toDirect: 3, toPool: 0 },
-    ]);
-    expect(creditsToResourceMap(credits)).toEqual(
-      new Map<StockResourceKey, number>([
-        ["item:1", 2],
-        ["item:3", 2],
-        ["item:4", 3],
-        ["pool:10", 6],
-      ]),
+      stockDemandItem(4),
+      stockDemandItem(5, { poolId: 10, status: "maintenance" }),
+    ];
+    const index = indexDemand(
+      {
+        itemLinks: [1, 3].map((stockItemId) => ({
+          listingId: 1,
+          quantityRequired: 2,
+          stockItemId,
+        })),
+        items,
+        kitLinks: [],
+        poolLinks: [{ listingId: 1, poolId: 10, quantityRequired: 5 }],
+      },
+      byId(items),
     );
-    expect(
-      creditsToResourceMap([{ itemId: 2, poolId: 10, toDirect: 0, toPool: 3 }]),
-    ).toEqual(new Map<StockResourceKey, number>([["pool:10", 3]]));
-    expect(
-      creditsToResourceMap([{ itemId: 3, poolId: 10, toDirect: 2, toPool: 0 }]),
-    ).toEqual(new Map<StockResourceKey, number>([["item:3", 2]]));
-    expect(
-      creditsToResourceMap([{ itemId: 1, poolId: 10, toDirect: 1, toPool: 1 }]),
-    ).toEqual(
-      new Map<StockResourceKey, number>([
-        ["item:1", 1],
-        ["pool:10", 1],
-      ]),
+    const claims = [2, 3, 2, 1, 1].map((quantity, i) =>
+      stockAllocation(1, i + 1, { quantity }),
     );
+    const line = stockForecastBooking(1);
+    const fixed = [...claims, stockAllocation(1, 1, { quantity: 3 })];
+    for (const rows of [fixed, fixed.toReversed()]) {
+      const coverage = coverBooking(index, line, rows, { kind: "committed" });
+      expect(coverage.allocated).toEqual(
+        new Map<StockResourceKey, number>([
+          ["item:1", 2],
+          ["item:3", 2],
+          ["pool:10", 5],
+        ]),
+      );
+      expect(coverage.uncreditedByItem).toEqual(
+        new Map([
+          [2, 1],
+          [4, 1],
+          [5, 1],
+        ]),
+      );
+      expect(coverage.unusableClaims).toEqual([stockAllocation(1, 5)]);
+      expect(coverage.outstanding).toEqual(new Map());
+    }
   });
 
   it("computes explicit and shared-pool kit requirements per booking", () => {
@@ -209,8 +205,7 @@ describe("physical supply partitioning and forecast invariants", () => {
       }),
       stockDemandItem(6, { name: "Light A", poolId: 11, sku: "LIGHT-A" }),
     ];
-    const itemMap = new Map(items.map((item) => [item.id, item]));
-    const requirements = bookingRequirementsOf(
+    const index = indexDemand(
       {
         itemLinks: [],
         items,
@@ -226,43 +221,43 @@ describe("physical supply partitioning and forecast invariants", () => {
           { listingId: 2, poolId: 11, quantityRequired: 1 },
         ],
       },
-      itemMap,
+      byId(items),
     );
-    expect(
-      requirements({ listingId: 1, quantity: 3, refunded: false }),
-    ).toEqual(
+    const requirements = (
+      listingId: number,
+      quantity: number,
+      refunded = false,
+    ) =>
+      coverBooking(
+        index,
+        stockForecastBooking(1, { listingId, quantity, refunded }),
+        [],
+        { kind: "committed" },
+      ).requirements;
+    expect(requirements(1, 3)).toEqual(
       new Map<StockResourceKey, number>([
         ["pool:10", 6],
         ["item:4", 12],
       ]),
     );
-    expect(
-      requirements({ listingId: 2, quantity: 1, refunded: false }),
-    ).toEqual(
+    expect(requirements(2, 1)).toEqual(
       new Map<StockResourceKey, number>([
         ["pool:11", 1],
         ["item:4", 2],
       ]),
     );
-    expect(
-      requirements({ listingId: 1, quantity: 3, refunded: true }).size,
-    ).toBe(0);
-    expect(
-      requirements({ listingId: 1, quantity: 0, refunded: false }).size,
-    ).toBe(0);
-
+    expect(requirements(1, 3, true).size).toBe(0);
+    expect(requirements(1, 0).size).toBe(0);
     // Committed pool allocations exceeding needed cap exact kit expansion to `needed`.
-    expect(
-      requirements({
-        committedAllocations: [
-          { quantity: 2, stockItemId: 1 },
-          { quantity: 2, stockItemId: 2 },
-        ],
-        listingId: 1,
-        quantity: 1,
-        refunded: false,
-      }),
-    ).toEqual(
+    const committed = [
+      stockAllocation(1, 1, { quantity: 2 }),
+      stockAllocation(1, 2, { quantity: 2 }),
+    ];
+    const booking = stockForecastBooking(1);
+    const coverage = coverBooking(index, booking, committed, {
+      kind: "committed",
+    });
+    expect(coverage.requirements).toEqual(
       new Map<StockResourceKey, number>([
         ["pool:10", 2],
         ["item:4", 4],

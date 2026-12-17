@@ -257,6 +257,9 @@ describeWithEnv(
           unmeasured: 1,
         }),
       );
+      expect(afterReturnStock.html).toContain(
+        `href="/admin/stock/locations/${smallBin.id}">${t("stock.metrics.over_limit")}: ${smallBin.path}</a>`,
+      );
 
       // Bin page now shows 5 cables on hand (plus 1 unmeasured = 6 total), Over limit,
       // unknown measurement kept distinct, and offers a Move action!

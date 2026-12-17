@@ -18,6 +18,10 @@ import {
   SUN,
   today,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import {
+  confirmLoss,
+  previewLoss,
+} from "#test/blackbox/stock/allocations/loss.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -257,7 +261,7 @@ describeWithEnv(
       );
       await room.reserve(await room.book("Saturday Crew", SAT), bulk, 2);
       // Losing loanA drops supply from 3 to 2 (no shortage yet for loanB alone).
-      await room.move(loanA, "mark_lost");
+      await confirmLoss(room.api, await previewLoss(room.api, loanA));
       // Advance clock to Saturday: loanB is now overdue on Saturday alongside Saturday Crew (qty 2).
       // Demand on Saturday = 2 (remaining Saturday Crew) -> after losing loanB (supply 2 -> 1),
       // Saturday goes from 0 short before -> 1 short after!

@@ -81,7 +81,8 @@ The command turns on every admin feature. It then adds the example records:
 - two customers at the Big Show and eight hire customers
 - two reviews linked to the listing and the group
 - warehouse locations in a tree, with some moved to Full and In quarantine
-- 18 stock items and three pools for microphones, speakers and lights
+- 19 stock items and three pools for microphones, speakers and lights
+- five power cables, with two on hold for Alice and one for Bob
 - stock-to-listing links, including one bulk item that serves two listings with different needed quantities
 - kit accessory links, including one shared accessory linked to two parent items
 - a Tour Van run sheet for the owner, with drop-offs and collections

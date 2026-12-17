@@ -175,10 +175,10 @@ describe("admin api client", () => {
       "transition",
       5,
       {},
-      { event: "reserve", revision: 1 },
+      { event: "check_out", revision: 1 },
     );
     expect(getSent()).toEqual({
-      body: { event: "reserve", revision: 1 },
+      body: { event: "check_out", revision: 1 },
       method: "POST",
       path: "/api/admin/stock-items/5/transition",
     });

@@ -2,7 +2,7 @@
 /** Schema version label and the migrations bookkeeping table name. */
 
 export const LATEST_UPDATE =
-  "Store sealed move receipts on keyed stock movements.";
+  "Record stock holds with a name, a quantity and a last day.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

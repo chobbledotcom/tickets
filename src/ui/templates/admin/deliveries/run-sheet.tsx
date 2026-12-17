@@ -11,6 +11,7 @@
  * HTML, so a template never builds a form itself.
  */
 
+import type { OrderStockLine } from "#db/stock/allocations/handover.ts";
 import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
@@ -19,7 +20,9 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { checkoutBlockers } from "#shared/stock/allocations/handover.ts";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations/rules.ts";
+import { isStockItemUsable } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
@@ -30,6 +33,8 @@ import {
   allocationStatusWord,
   type DeliveryActionRow,
 } from "#templates/admin/stock/allocation-actions.tsx";
+import { Handover, OrderCoverage } from "#templates/admin/stock/handover.tsx";
+import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
@@ -66,8 +71,9 @@ export type DeliveryBookingView = {
   ticketToken: string;
   /** The jobs (drop-off and/or collection) for this booking on this day. */
   legs: DeliveryLegView[];
-  /** Active warehouse stock assigned to this booking (empty when warehouse is off). */
-  stockAllocations?: readonly DeliveryStockAllocation[] | undefined;
+  /** Only the lines on this driver's jobs for the day. */
+  stockLines?: readonly (OrderStockLine &
+    Pick<DeliveryActionRow, "allowedEvents">)[];
 };
 
 /** One run-sheet day: its calendar date and the bookings on it. */
@@ -145,6 +151,7 @@ type RunSheetBookingData = {
   stock: RunSheetStockData[];
   stock_bulk_form: string;
   stock_skus: string;
+  stock_summary: string;
 };
 
 /** The done toggle for one leg, as ready-made HTML. The template places it.
@@ -201,8 +208,34 @@ const stockData = (
   quantity: item.quantity,
   sku: escapeHtml(item.sku),
   status: escapeHtml(item.status),
-  status_label: escapeHtml(allocationStatusWord(item.status)),
+  status_label: escapeHtml(
+    isStockItemUsable({
+      status: item.itemStatus,
+      trackingMode: item.trackingMode,
+    })
+      ? allocationStatusWord(item.status)
+      : `${allocationStatusWord(item.status)} (${itemStatusWord(item.itemStatus)})`,
+  ),
 });
+
+const stockSummary = (lines: readonly OrderStockLine[]): string =>
+  String(
+    <>
+      <Handover lines={lines} showOrders={false} />
+      {lines.map((line) => (
+        <>
+          {line.overflowItemId !== null && (
+            <p>
+              {t("stock.allocation.error.kit_quantity_overflow", {
+                id: line.overflowItemId,
+              })}
+            </p>
+          )}
+          <OrderCoverage line={line} />
+        </>
+      ))}
+    </>,
+  );
 
 /** One booking's display data. Maps and phone links are the site's own
  * fragments. Every value the customer or the staff typed is escaped. */
@@ -212,7 +245,21 @@ const bookingData = (
   phonePrefix: string,
   selectedDate: DateString | null,
 ): RunSheetBookingData => {
-  const allocations = booking.stockAllocations ?? [];
+  const lines = booking.stockLines ?? [];
+  const allocations = lines.flatMap(({ allocations, allowedEvents }) =>
+    allocations.map((row) => ({ ...row, allowedEvents })),
+  );
+  const dropOffs = lines.filter((line) =>
+    line.allowedEvents.includes("check_out"),
+  );
+  const blocked =
+    dropOffs.some((line) => line.bulkBlocked) ||
+    (dropOffs.length > 1 &&
+      checkoutBlockers(dropOffs.flatMap((line) => line.reservations)).length >
+        0);
+  const bulk = blocked
+    ? allocations.filter((row) => row.status === "checked_out")
+    : allocations;
   return {
     address: escapeHtml(booking.address),
     legs: booking.legs.map((leg) => legData(booking, leg, selectedDate)),
@@ -231,9 +278,10 @@ const bookingData = (
           ),
     stock: allocations.map((item) => stockData(item, date, selectedDate)),
     stock_bulk_form: String(
-      allocationActions({ date, rows: allocations, selectedDate }),
+      allocationActions({ date, rows: bulk, selectedDate }),
     ),
     stock_skus: escapeHtml(formatRunSheetStockSkus(allocations)),
+    stock_summary: stockSummary(lines),
     token: escapeHtml(booking.ticketToken),
   };
 };

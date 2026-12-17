@@ -8,17 +8,27 @@ const itemsDb = "src/shared/db/stock/items.ts";
 
 export const stockAllocations: ModelGuide = {
   badOutcome:
-    "An ordinary order takes over a manual hold, a failed kit transfer releases the manual hold, two customers book the same tent on overlapping days, Sunday's driver checks out a tent before Saturday's customer returns it, a lost batch item leaves stored quantity unchanged, a bulk item in maintenance accepts bookings, a reviewed return accepts a stale bin path, a replayed reservation, transfer, or approved plan reports a cancelled claim as reserved, a replayed key spoofs a checked-out request after transition, or a replayed scanner move adds a movement or drops its stored skipped accessories.",
+    "A transfer takes the wrong hold or leaves a partial kit. Expiry frees both chairs instead of one. Staff approve a plan over a live hold, record a loss after its impact changes or lend a chair that has not come back. A retry changes the stock twice.",
   cast: [
     {
       meaning:
-        "A single serialized item (such as TENT-01) linked to one missing required accessory (PEG-01) that can hold a manual reservation, non-overlapping order reservations, or one physical check-out at a time.",
+        "The tent has one required peg. The peg starts missing. After staff find it, they can transfer the tent and peg together.",
       term: "unit item",
     },
     {
       meaning:
-        "A batch item (starting at quantity 2) whose manual hold, maintenance status, simultaneous demand across overlapping days, and physical check-outs must not exceed its stored quantity.",
+        "The batch starts with two chairs. A loss leaves one chair. The orders stay in place even if they now need more chairs than the store has.",
       term: "bulk item",
+    },
+    {
+      meaning:
+        "A named hold takes one unit through its last site day. The item status does not change. Hold history links a transfer to its order assignment.",
+      term: "hold",
+    },
+    {
+      meaning:
+        "The number of orders at risk for the selected item when staff last checked the effect of a loss.",
+      term: "loss review",
     },
     {
       meaning:
@@ -52,15 +62,15 @@ export const stockAllocations: ModelGuide = {
     },
   ],
   claim:
-    "For each observed command, the result must return the exact verdict and update only the affected item status, location, bulk quantity, replay keys, move receipt, and slot state.",
+    "Each command must give the exact verdict. It can change only the reviewed claims, their stock, location, receipt or history.",
   limits: [
     "The observations cover one unit with one missing peg, one pooled bulk item of quantity two, and three fixed date slots. Each allocation takes one unit. Slot 1 has separate keys for a direct reservation, a reviewed reservation, and a transfer; the pooled bulk item runs one 3-slot plan approval and replay; one scanner key records the move to B2.",
-    "The model does not cover HTTP routing, stale revision conflicts, or database lock contention.",
+    "The clock moves from Friday to Sunday. The evidence does not cover HTTP permissions, concurrent transactions or browser timing.",
     "Each transaction finishes before the next command starts.",
   ],
   module: "StockAllocations",
   safety:
-    "A manual hold blocks ordinary assignments until explicitly transferred, and any refused transfer leaves the manual hold intact. No two overlapping slots hold active allocations on the unit item. At most one slot is physically checked out on the unit item, implying unit status checked_out. A bulk manual hold has no active order claims, bulk in maintenance has no physical check-outs, and bulk check-outs never exceed stored bulk quantity. Reviewed returns check status before destination path. Replays only match their original command, report live status counts after cancellation for reservations, transfers, and approved plans, and preserve a scanner move's stored receipt without extra movements. A refusal leaves the snapshot unchanged.",
+    "The same tent cannot go to two customers at once. A transfer replaces one live hold with the full kit or changes nothing. Expiry frees only the quantity on that hold. A late return or a loss can expose a shortage. No checkout can exceed physical stock. Loss needs a current review. Refusals and retries keep the full snapshot. A retry reports the original operation and the current result.",
   steps: [
     {
       code: [
@@ -109,6 +119,16 @@ export const stockAllocations: ModelGuide = {
     },
     {
       code: [
+        { path: "src/shared/db/stock/holds.ts", symbol: "createStockHold" },
+        { path: "src/shared/db/stock/holds.ts", symbol: "releaseStockHold" },
+        {
+          path: "src/shared/db/stock/hold-reads.ts",
+          symbol: "activeHoldsQuery",
+        },
+        {
+          path: "scripts/verify-models/stock/allocations-claims.ts",
+          symbol: "holdEvidence",
+        },
         { path: allocationsDb, symbol: "allocateStockToBooking" },
         { path: allocationsDb, symbol: "commitReviewedStockAssignment" },
         {
@@ -138,25 +158,36 @@ export const stockAllocations: ModelGuide = {
         "BulkActive",
         "BulkOut",
         "UnitManualHold",
-        "BulkManualHold",
+        "BulkHeld",
         "Overlaps",
         "BulkPeakFor",
         "BulkCheckOutExceeds",
         "UnitHasOverlap",
         "UnitEarlyCheckoutConflict",
       ],
-      title:
-        "Derive manual holds and align date overlap with early physical check-out",
+      title: "Count live holds and check custody on each site day",
       values: [
         { name: "Overlaps(1, 2)", value: "TRUE" },
         { name: "Overlaps(1, 3)", value: "FALSE" },
-        { name: "UnitManualHold", value: "reserved with zero active orders" },
-        { name: "site today", value: "Friday (2026-06-12)" },
+        { name: "Live chairs on hold on Friday", value: "2" },
+        { name: "Live chairs on hold on Saturday", value: "1" },
       ],
-      what: "A reserved item with zero active order claims is a manual hold. Saturday (slot 1) and Sunday (slot 3) are adjacent half-open days, so both can reserve the same unit item once transferred to an order. On Friday, checking out Sunday early occupies Friday through Saturday and conflicts with an active Saturday claim; once Sunday is out early, Saturday cannot reserve it.",
+      what: "One hold ends on Friday. Its retry cannot revive it. The weekend hold still blocks approval until staff release it. Saturday and Sunday can share a tent. An early Sunday checkout also needs the tent on Saturday. An overdue Saturday loan still uses a chair on Sunday.",
     },
     {
       code: [
+        {
+          path: "src/shared/db/stock/allocations/reads.ts",
+          symbol: "loadStockAllocationLossImpact",
+        },
+        {
+          path: "src/shared/db/stock/allocations/loss.ts",
+          symbol: "reviewAllocationLoss",
+        },
+        {
+          path: "scripts/verify-models/stock/allocations-claims.ts",
+          symbol: "lossReview",
+        },
         { path: transitionsDb, symbol: "transitionStockAllocations" },
         { path: itemsDb, symbol: "transitionStockItem" },
         { path: "src/shared/db/stock/scanner-ops.ts", symbol: "moveStockItem" },
@@ -173,6 +204,7 @@ export const stockAllocations: ModelGuide = {
         "UnitCheckoutVerdict",
         "UnitManualVerdict",
         "MaintVerdict",
+        "Impact",
         "TerminalVerdict",
         "BulkCapacityVerdict",
         "ReplayVerdict",
@@ -198,7 +230,7 @@ export const stockAllocations: ModelGuide = {
         },
         { name: "markLost on bulk", value: "bulkQty -> bulkQty - 1" },
       ],
-      what: "Only transferHold replaces a manual hold with an order reservation in one step; a kit blocker keeps the hold intact, and cancelling a transferred unit lands on available (or reserved when another order holds it) without recreating the manual hold. Manual check-out keeps manual check-in available. Maintenance blocks allocations until finished, and loss lowers bulkQty.",
+      what: "A missing peg blocks the transfer and leaves the hold intact. When staff find the peg, the transfer creates two rows. Cancellation does not restore the hold. On Saturday a second Sunday order changes the impact of a loss. Staff must review both orders before they record the loss. A retry cannot debit the batch again.",
     },
     {
       code: [
@@ -231,6 +263,7 @@ export const stockAllocations: ModelGuide = {
     {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],
       rules: [
+        "AddedRows",
         "NextKeyStatus",
         "Expected",
         "StepPasses",
@@ -244,12 +277,12 @@ export const stockAllocations: ModelGuide = {
       code: [
         {
           path: "scripts/verify-models/stock/link-model.ts",
-          symbol: "patchedTrailModel",
+          symbol: "linkTrailModel",
         },
       ],
       rules: ["Safety"],
       title: "Check safety and require a trace for each fault",
-      what: "The checker starts at Init and checks a step from any safe state. The controls include a return to a changed path, a second movement on a retry and a false report that a cancelled reservation still holds.",
+      what: "The checker starts at Init and checks a step from any safe state. One control sends a fresh loss token to the real write without a new operator review. The write succeeds. The model rejects the change. Other controls omit the peg, free two chairs, or check out an overdue chair.",
     },
   ],
   title:

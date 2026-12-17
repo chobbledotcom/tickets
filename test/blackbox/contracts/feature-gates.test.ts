@@ -45,7 +45,7 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 const WAREHOUSE_IN_USE_HELP =
-  "Warehouse cannot be turned off while orders still have assigned stock. Return or cancel those assignments first.";
+  "Before you turn Warehouse off, return or cancel assigned stock. Release all holds or wait until they end.";
 
 const apiDisabled = (feature: string): string =>
   `The ${feature} feature is disabled. Turn it on in Settings, then try again.`;

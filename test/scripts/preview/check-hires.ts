@@ -1,16 +1,33 @@
 import { expect } from "@std/expect";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { type App, inProcess } from "#test/blackbox/driver.ts";
+import { recordPanel } from "#test/blackbox/record-pages.ts";
 import {
   allocations,
   readForecast,
   SHEET,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { findLinkByText, pageText } from "#test-utils/test-browser/parsing.ts";
 
 export const checkPreviewHires = async (owner: App) => {
   const api = createSessionApi(inProcess, owner.cookieHeader());
+  const stock = await owner.get("/admin/stock/items");
+  const cables = requireValue(
+    findLinkByText(stock, "Power Cables"),
+    "No power cables in the preview",
+  );
+  const panel = recordPanel(
+    await owner.get(cables.href),
+    t("stock.hold.heading"),
+  );
+  expectIncludesAll(pageText(panel), [
+    t("stock.hold.totals", { free: 2, held: 3 }),
+    "Alice",
+    "Bob",
+  ]);
   const { days } = await readForecast(api);
   expect(days[0]?.alerts).toMatchObject([
     { attendee_name: "Leon Price", kind: "overdue_return", sku: "PA-03" },

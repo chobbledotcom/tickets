@@ -10,24 +10,28 @@ import { settingsRead } from "#db/settings/read.ts";
 import {
   bookingLineBaseSelect,
   customerBookingRows,
-  itemActiveAllocationRowsQuery,
 } from "#db/stock/allocations/guards.ts";
 import { decryptAttendeeRows } from "#db/stock/allocations/reads.ts";
+import { HOLD_COLUMNS, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { itemsAtLocations } from "#db/stock/listing-links.ts";
 import {
   type BookingAttendeeIdentity,
   bookingWindowOf,
-  hasManualHold,
   type ReviewedOrderFacts,
   type StockBookingDates,
 } from "#shared/stock/allocations/rules.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import type { StockHold } from "#shared/stock/holds.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 /** Item facts shown on the manual-hold transfer review screen. */
-export type TransferHoldItemView = Omit<StockItemCoreFields, "status"> & {
+export type TransferHoldItemView = Pick<
+  StockItemCoreFields,
+  "id" | "sku" | "name"
+> & {
   readonly hasRequiredKit: boolean;
   readonly locationPath: string;
-  readonly manualHold: boolean;
+  readonly hold: StockHold;
   readonly revision: number;
 };
 
@@ -37,18 +41,10 @@ export type TransferHoldBookingView = BookingAttendeeIdentity &
   StockBookingDates;
 
 /* jscpd:ignore-start -- static column list */
-const TRANSFER_ITEM_COLUMNS = [
-  "id",
-  "name",
-  "quantity",
-  "revision",
-  "sku",
-  "status",
-  "trackingMode",
-] as const;
+const TRANSFER_ITEM_COLUMNS = ["id", "name", "revision", "sku"] as const;
 /* jscpd:ignore-end */
 
-const transferItemReads = (itemId: number) =>
+const transferItemReads = (itemId: number, holdId: number) =>
   [
     itemsAtLocations()
       .where({ id: itemId })
@@ -56,7 +52,9 @@ const transferItemReads = (itemId: number) =>
         ...pick(item, TRANSFER_ITEM_COLUMNS),
         locationPath: item.location.path,
       })),
-    itemActiveAllocationRowsQuery(itemId).probe(),
+    liveHoldRows(todayDateInTz(settingsRead.timezone), [itemId])
+      .where({ id: holdId })
+      .pick(...HOLD_COLUMNS),
     from(tables.stock_item_accessories)
       .where({ parentItemId: itemId, requiredInKit: 1 })
       .probe(),
@@ -74,6 +72,7 @@ const bookingLineSelect = (
  *  for the manual-hold transfer screen. Returns `null` when the item is missing. */
 export const loadTransferHoldView = async (
   itemId: number,
+  holdId: number,
   target: {
     readonly attendeeId: number;
     readonly listingAttendeeId: number;
@@ -90,6 +89,7 @@ export const loadTransferHoldView = async (
       readonly item: TransferHoldItemView;
       readonly kind: "pick";
     }
+  | { readonly kind: "unavailable" }
   | null
 > => {
   const bookingQuery =
@@ -106,17 +106,17 @@ export const loadTransferHoldView = async (
           .orderBy((line) => [desc(line.id)])
           .limit(50)
           .select(bookingLineSelect);
-  const [items, activeProbe, kitProbe, bookings] = await readBatchPrimary([
-    ...transferItemReads(itemId),
+  const [items, [hold], kitProbe, bookings] = await readBatchPrimary([
+    ...transferItemReads(itemId, holdId),
     bookingQuery,
   ]);
   const stored = items[0];
   if (stored === undefined) return null;
-  const { status, ...itemFields } = stored;
+  if (hold === undefined) return { kind: "unavailable" };
   const item: TransferHoldItemView = {
-    ...itemFields,
+    ...stored,
     hasRequiredKit: kitProbe.length > 0,
-    manualHold: hasManualHold({ status }, activeProbe.length > 0),
+    hold,
   };
   const timezone = settingsRead.timezone;
   const decrypted = await decryptAttendeeRows(bookings, getPrivateKey);

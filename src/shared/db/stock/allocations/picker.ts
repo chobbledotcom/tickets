@@ -6,15 +6,14 @@ import { tables } from "#db/select/tables.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import {
   activeAllocationsWithWindowsQuery,
-  activeItemIdSet,
   type BookingDateBounds,
-  itemIdsWithActiveAllocationsQuery,
 } from "#db/stock/allocations/guards.ts";
 import {
   checkedOutMapOf,
   checkedOutQuantitiesQuery,
 } from "#db/stock/allocations/on-hand.ts";
 import { DEMAND_COLUMNS } from "#db/stock/forecast/catalog-reads.ts";
+import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   itemsAtLocations,
   type StockAtLocation,
@@ -25,11 +24,11 @@ import { byId, isNotNullish } from "#fp";
 import { intervalBounds } from "#shared/dates.ts";
 import type { BookingWindow } from "#shared/stock/allocations/rules.ts";
 import {
-  isStockItemReserved,
   isStockItemUsable,
   type StockItemAvailability,
 } from "#shared/stock/machines.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 const PAGE_SIZE = 20;
 
@@ -66,17 +65,14 @@ export const demandReads = (listingIds: readonly number[]) => {
   ] as const;
 };
 
-type PickerStockRow = StockAtLocation & { readonly revision: number };
+type PickerStockRow = StockAtLocation & { readonly locationId: number };
 
 const selectPickerItem = (
   item: Parameters<typeof selectItemAtLocation>[0],
 ) => ({
   ...selectItemAtLocation(item),
-  revision: item.revision,
+  locationId: item.locationId,
 });
-
-const isPickerCandidateStatus = (item: StockItemAvailability): boolean =>
-  isStockItemUsable(item) || isStockItemReserved(item);
 
 export const pickerQuery = async ({ after, sku }: StockPicker) => {
   const items = itemsAtLocations();
@@ -107,19 +103,18 @@ export const pickerAvailability = async (
   demand: readonly (StockItemAvailability & { readonly id: number })[],
   filter: StockPicker,
   windows: readonly BookingWindow[],
+  today: DateString,
 ) => {
   const visible = page.slice(0, PAGE_SIZE);
   const next = page.length > PAGE_SIZE ? visible.at(-1)?.id : undefined;
-  const eligibleVisible = visible.filter(isPickerCandidateStatus);
+  const eligibleVisible = visible.filter(isStockItemUsable);
   const shown = byId(eligibleVisible);
   const suggested =
     filter.sku || filter.after
       ? []
       : demand
           .values()
-          .filter(
-            (item) => !shown.has(item.id) && isPickerCandidateStatus(item),
-          )
+          .filter((item) => !shown.has(item.id) && isStockItemUsable(item))
           .take(PAGE_SIZE)
           .map((item) => item.id)
           .toArray();
@@ -127,8 +122,8 @@ export const pickerAvailability = async (
   if (ids.length === 0) {
     return {
       active: [],
-      activeItemIds: new Set<number>(),
       checkedOut: new Map<number, number>(),
+      holds: [],
       items: [],
       kitParents: new Set<number>(),
       next,
@@ -143,18 +138,14 @@ export const pickerAvailability = async (
       .where({ parentItemId: ids, requiredInKit: 1 })
       .groupBy((link) => [link.parentItemId])
       .pick("parentItemId"),
+    liveHoldsQuery(today, ids),
   ] as const;
-  const [extra, active, checkedOut, kits, activeIdRows] =
-    bounds === undefined
-      ? [...(await readBatchPrimary(baseReads)), undefined]
-      : await readBatchPrimary([
-          ...baseReads,
-          itemIdsWithActiveAllocationsQuery(ids),
-        ]);
+  const [extra, active, checkedOut, kits, holds] =
+    await readBatchPrimary(baseReads);
   return {
     active,
-    activeItemIds: activeItemIdSet(activeIdRows ?? active),
     checkedOut: checkedOutMapOf(checkedOut),
+    holds,
     items: [...extra, ...eligibleVisible],
     kitParents: new Set(kits.map((row) => row.parentItemId)),
     next,

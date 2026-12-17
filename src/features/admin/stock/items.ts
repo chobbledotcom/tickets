@@ -84,6 +84,7 @@ import {
   transferHoldReviewHref,
 } from "#templates/admin/stock/transfer-hold.tsx";
 import { revisionForm } from "./form-input.ts";
+import { holdRoutes } from "./holds.ts";
 import {
   catalogImpactHtmlResponse,
   formConfirmImpact,
@@ -320,18 +321,27 @@ const transferTargetFromUrl = (
 /** Render the order-picker or confirmation screen for transferring a manual
  *  hold on one stock item to a named customer order. */
 const handleItemTransferHoldGet = idPageGuardAt("stockItemTransferHold")(
-  (id, session, request) => {
+  async (id, session, request) => {
     const returnTo =
       returnPathFromQuery(request) ?? adminPath("stockItem", { id });
     const flash = applyFlash(request);
+    const holdId = parsePositiveInt(
+      new URL(request.url).searchParams.get("holdId") ?? "",
+    );
+    if (holdId === null)
+      return errorRedirect(
+        returnTo,
+        t("stock.allocation.error.not_manual_hold"),
+      );
     return orNotFound(
       loadTransferHoldView(
         id,
+        holdId,
         transferTargetFromUrl(request.url),
         requireRequestPrivateKey,
       ),
       (loaded) => {
-        if (!loaded.item.manualHold) {
+        if (loaded.kind === "unavailable") {
           return errorRedirect(
             returnTo,
             t("stock.allocation.error.not_manual_hold"),
@@ -372,13 +382,15 @@ const handleItemTransferHoldGet = idPageGuardAt("stockItemTransferHold")(
 
 const transferReviewReturnPath = (
   itemId: number,
+  holdId: number | null,
   attendeeId: number | null,
   listingAttendeeId: number | null,
   returnTo: string,
 ): string =>
-  attendeeId !== null && listingAttendeeId !== null
+  holdId !== null && attendeeId !== null && listingAttendeeId !== null
     ? transferHoldReviewHref({
         attendeeId,
+        holdId,
         itemId,
         listingAttendeeId,
         returnTo,
@@ -398,6 +410,7 @@ const handleItemTransferHoldPost = createIdEntityHandler(
   const returnTo = itemReturnUrl(form, id);
   const reviewPath = transferReviewReturnPath(
     id,
+    parsePositiveInt(form.getString("holdId")),
     parsePositiveInt(form.getString("attendeeId")),
     parsePositiveInt(form.getString("listingAttendeeId")),
     returnTo,
@@ -435,6 +448,7 @@ export const adminHandlers = defineAdminRoutes({
     tabs: stockItemPage,
   }),
   ...itemExtras.routes,
+  ...holdRoutes,
   ...destinationRoutes({
     stockAllocationMarkLost: {
       get: handleAllocationMarkLostGet,

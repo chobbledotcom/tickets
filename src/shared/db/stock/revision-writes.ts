@@ -65,7 +65,11 @@ import type {
 type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
 
 /** Every stock table addressed by integer `id`. */
-type StockIdTableName = StockTableName | "stock_allocations" | "stock_pools";
+type StockIdTableName =
+  | StockTableName
+  | "stock_allocations"
+  | "stock_holds"
+  | "stock_pools";
 
 /** Curried single-row primary finder shared by stock tables. */
 export const findStockRow =

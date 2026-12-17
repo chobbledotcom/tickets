@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { WarehouseInspectResponseSchema } from "#shared/admin-api-stock.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -13,6 +14,10 @@ import {
   SUN,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import {
+  confirmLoss,
+  previewLoss,
+} from "#test/blackbox/stock/allocations/loss.ts";
+import {
   changeItem,
   moveItem,
   PATH,
@@ -20,6 +25,7 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { addLocation, refusalOf } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 
 describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
@@ -41,7 +47,13 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
       }
       return revision;
     };
-    const revision = await refused("release", "retire", "check_out");
+    const revision = await refused("dispatch_transfer", "retire", "check_out");
+    expect(
+      await api.statusOf("POST", `${PATH}/${pa.id}/transition`, {
+        event: "release",
+        revision,
+      }),
+    ).toBe(400);
     const moved = await changeItem(api, pa.id, {
       location_id: bin.id,
       pool_id: pool.id,
@@ -176,24 +188,34 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
     const sat = await room.book("Sat Guest", SAT);
     const sun = await room.book("Sun Guest", SUN);
 
-    // Manual checkout + future reservation: operator can check in and return to reserved.
+    // Without a return date the unit cannot cover even a future order.
     expect((await room.itemEvent(unit, "check_out")).status).toBe(
       "checked_out",
     );
-    await room.reserve(sun, unit);
-    // Direct checkout while already checked_out reports item_checked_out (not item_unavailable).
+    expect(allocationConflict(await room.request(sun, unit)).code).toBe(
+      "item_checked_out",
+    );
     expect(
       allocationConflict(
         await room.request(sat, unit, { status: "checked_out" }),
       ).code,
     ).toBe("item_checked_out");
-    // Manual check_in breaks the deadlock and restores reserved status.
+    expect((await room.itemEvent(unit, "check_in")).status).toBe("available");
+    await room.reserve(sun, unit);
+    // Older sites allowed an order to reserve a unit that was out without a return date.
+    await runWrite(
+      sql`UPDATE stock_items SET status = 'checked_out' WHERE id = ${unit.id}`,
+    );
+    expect((await room.itemEvent(unit, "check_in")).status).toBe("reserved");
+    expect((await room.itemEvent(unit, "report_missing")).status).toBe(
+      "missing",
+    );
     expect((await room.itemEvent(unit, "check_in")).status).toBe("reserved");
 
     // Bulk loss leaves stored quantity below future peak: operator can still edit & restock, not reduce further.
     const lossHold = await room.checkOut(sat, bulk, 3);
     await room.reserve(sun, bulk, 4);
-    await room.move(lossHold, "mark_lost");
+    await confirmLoss(room.api, await previewLoss(room.api, lossHold));
     const afterLoss = await room.current(bulk);
     expect(afterLoss.quantity).toBe(2);
     expect(
@@ -253,9 +275,11 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
       });
       return body.allowed_events;
     };
-    const events = await inspect(0);
-    expect(events).not.toContain("release");
-    expect(events).toContain("start_maintenance");
+    expect(await inspect(0)).toEqual([
+      "start_maintenance",
+      "report_damaged",
+      "report_missing",
+    ]);
     const editForm = await room.app.get(
       `/admin/attendees/${buyer.attendeeId}/edit`,
     );

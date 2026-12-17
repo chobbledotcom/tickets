@@ -1,10 +1,10 @@
 // effects: pure
-/** Canonical plan-review snapshot construction, diffing, and pick comparison. */
+/** Canonical review facts and replay comparison for one group. */
 
 import { pick } from "@std/collections/pick";
-import { requireValue } from "#shared/required-value.ts";
+import type { DemandLink } from "#shared/stock/forecast/demand.ts";
+import { holdWindow } from "#shared/stock/holds.ts";
 import {
-  type PlanChangeDiff,
   type PlanReviewFacts,
   type ProposedPick,
   sortProposedPicks,
@@ -24,10 +24,7 @@ const sortPairs = <Row>(
 
 const listingLinksFor = <
   TargetKey extends "poolId" | "stockItemId",
-  Row extends {
-    readonly listingId: number;
-    readonly quantityRequired: number;
-  } & Readonly<Record<TargetKey, number>>,
+  Row extends DemandLink<TargetKey>,
 >(
   rows: readonly Row[],
   listingIds: ReadonlySet<number>,
@@ -102,7 +99,14 @@ export const buildGroupReviewFacts = (
   const items = sortById(
     input.catalog.items.filter((item) => reachable.itemIds.has(item.id)),
   ).map((item) => ({
-    ...pick(item, ["id", "poolId", "quantity", "status", "trackingMode"]),
+    ...pick(item, [
+      "id",
+      "poolId",
+      "quantity",
+      "sku",
+      "status",
+      "trackingMode",
+    ]),
     revision: item.revision ?? 1,
   }));
   const kitLinks = sortPairs(
@@ -130,7 +134,13 @@ export const buildGroupReviewFacts = (
         a.stockItemId - b.stockItemId,
     )
     .map((a, index) => ({
-      ...pick(a, ["listingAttendeeId", "quantity", "status", "stockItemId"]),
+      ...pick(a, [
+        "listingAttendeeId",
+        "quantity",
+        "status",
+        "stockItemId",
+        "window",
+      ]),
       id: a.id ?? index + 1,
       revision: a.revision ?? 1,
     }));
@@ -149,137 +159,19 @@ export const buildGroupReviewFacts = (
   return {
     allocations,
     bookings,
+    holds: (input.catalog.holds ?? [])
+      .filter((hold) => reachable.itemIds.has(hold.stockItemId))
+      .map((hold) => ({
+        quantity: hold.quantity,
+        stockItemId: hold.stockItemId,
+        window: holdWindow(hold),
+      })),
     itemLinks,
     items,
     kitLinks,
     poolLinks,
     today: input.today,
   };
-};
-
-const indexByKey = <Row>(
-  rows: readonly Row[],
-  keyOf: (row: Row) => string,
-): ReadonlyMap<string, Row> =>
-  new Map(rows.map((row) => [keyOf(row), row] as const));
-
-type DiffByKeySpec<Row> = {
-  readonly keyOf: (row: Row) => string;
-  readonly kind: PlanChangeDiff["kind"];
-  readonly labelOf: (row: Row) => string;
-  readonly tupleOf: (row: Row) => string;
-};
-
-const diffByKey =
-  <Row>({ keyOf, kind, labelOf, tupleOf }: DiffByKeySpec<Row>) =>
-  (
-    reviewed: readonly Row[],
-    live: readonly Row[],
-  ): readonly PlanChangeDiff[] => {
-    const left = indexByKey(reviewed, keyOf);
-    const right = indexByKey(live, keyOf);
-    const allKeys = [...new Set([...left.keys(), ...right.keys()])].toSorted();
-    return allKeys.flatMap((key): readonly PlanChangeDiff[] => {
-      const a = left.get(key);
-      const b = right.get(key);
-      if (a === undefined) {
-        return [{ detail: labelOf(requireValue(b, "Missing live row")), kind }];
-      }
-      if (b === undefined) return [{ detail: labelOf(a), kind }];
-      return tupleOf(a) === tupleOf(b) ? [] : [{ detail: labelOf(b), kind }];
-    });
-  };
-
-const diffStatusRows = <
-  Row extends {
-    readonly id: number;
-    readonly quantity: number;
-    readonly revision: number;
-    readonly status: string;
-  },
->(
-  extraOf: (row: Row) => string,
-  labelOf: (row: Row) => string,
-  kind: PlanChangeDiff["kind"],
-) =>
-  diffByKey<Row>({
-    keyOf: (row) => String(row.id),
-    kind,
-    labelOf: (row) => `${labelOf(row)} (${row.status}, qty ${row.quantity})`,
-    tupleOf: (row) =>
-      `${extraOf(row)}:${row.quantity}:${row.revision}:${row.status}`,
-  });
-
-const diffListingLinks = <
-  Row extends { readonly listingId: number; readonly quantityRequired: number },
->(
-  targetIdOf: (row: Row) => number,
-  targetLabelOf: (id: number) => string,
-) =>
-  diffByKey<Row>({
-    keyOf: (l) => `${l.listingId}:${targetIdOf(l)}`,
-    kind: "link_changed",
-    labelOf: (l) =>
-      `listing #${l.listingId} -> ${targetLabelOf(targetIdOf(l))}`,
-    tupleOf: (l) => String(l.quantityRequired),
-  });
-
-const windowText = (w: PlanReviewFacts["bookings"][number]["window"]): string =>
-  `${w.startDay}..${w.endDay}`;
-
-/** Compare reviewed plan facts against freshly rebuilt live facts, returning
- *  exact drift differences (empty list means exact canonical match). */
-export const diffPlanReviewFacts = (
-  reviewed: PlanReviewFacts,
-  live: PlanReviewFacts,
-  skuByItemId?: ReadonlyMap<number, string>,
-): readonly PlanChangeDiff[] => {
-  const itemLabel = (id: number) => skuByItemId?.get(id) ?? `#${id}`;
-  const todayDiff: readonly PlanChangeDiff[] =
-    reviewed.today === live.today
-      ? []
-      : [
-          {
-            detail: `${reviewed.today} -> ${live.today}`,
-            kind: "today_changed",
-          },
-        ];
-  return [
-    ...todayDiff,
-    ...diffStatusRows<PlanReviewFacts["items"][number]>(
-      (i) => `${i.poolId ?? 0}:${i.trackingMode}`,
-      (i) => itemLabel(i.id),
-      "item_changed",
-    )(reviewed.items, live.items),
-    ...diffByKey<PlanReviewFacts["bookings"][number]>({
-      keyOf: (b) => String(b.listingAttendeeId),
-      kind: "booking_changed",
-      labelOf: (b) =>
-        `#${b.listingAttendeeId} (${windowText(b.window)}, qty ${b.quantity})`,
-      tupleOf: (b) =>
-        `${b.attendeeId}:${b.listingId}:${b.quantity}:${b.refunded ? 1 : 0}:${windowText(b.window)}`,
-    })(reviewed.bookings, live.bookings),
-    ...diffStatusRows<PlanReviewFacts["allocations"][number]>(
-      (a) => `${a.listingAttendeeId}:${a.stockItemId}`,
-      (a) => itemLabel(a.stockItemId),
-      "allocation_changed",
-    )(reviewed.allocations, live.allocations),
-    ...diffListingLinks<PlanReviewFacts["itemLinks"][number]>(
-      (l) => l.stockItemId,
-      itemLabel,
-    )(reviewed.itemLinks, live.itemLinks),
-    ...diffListingLinks<PlanReviewFacts["poolLinks"][number]>(
-      (l) => l.poolId,
-      (id) => `pool #${id}`,
-    )(reviewed.poolLinks, live.poolLinks),
-    ...diffByKey<PlanReviewFacts["kitLinks"][number]>({
-      keyOf: (k) => `${k.parentItemId}:${k.accessoryItemId}`,
-      kind: "link_changed",
-      labelOf: (k) =>
-        `${itemLabel(k.parentItemId)} -> ${itemLabel(k.accessoryItemId)}`,
-      tupleOf: (k) => `${k.quantityRequired}:${k.requiredInKit ? 1 : 0}`,
-    })(reviewed.kitLinks, live.kitLinks),
-  ];
 };
 
 /** Compare two proposed pick lists ignoring input order. */

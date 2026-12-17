@@ -19,10 +19,15 @@ import { choicesOffered } from "#test/specs/support/form-controls/reading.ts";
 import { putsOnSaleByTheDay } from "#test/specs/support/listings.ts";
 import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { setTestSession } from "#test-utils/internal.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
-import { cellText } from "#test-utils/test-browser/parsing.ts";
+import {
+  cellText,
+  findLinkByText,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
 import {
   type SelectedForm,
   selectForm,
@@ -194,12 +199,13 @@ const forecastStatusOnDay = (
 };
 
 Then(
-  "the stock forecast from {string} to {string} shows {string} ready on both days",
+  "the stock forecast from {string} to {string} shows {string} as {string} on both days",
   async function (
     this: TicketsWorld,
     from: string,
     to: string,
     poolName: string,
+    status: string,
   ) {
     const browser = await openAdminPage(
       this,
@@ -207,24 +213,82 @@ Then(
     );
     for (const day of [from, to]) {
       expect(forecastStatusOnDay(browser.page, day, poolName), day).toBe(
-        "Ready",
+        status,
       );
     }
   },
 );
 
-const transferManualHoldFromCustomerTab = async (
-  world: TicketsWorld,
-  sku: string,
-  customerName: string,
-) => {
-  const browser = await openCustomerStockTab(world, customerName);
-  expect(browser.pageText).toContain(sku);
-  await browser.clickLink(t("stock.allocation.transfer_hold_action"));
-  expect(browser.pageText).toContain(sku);
-  expect(browser.pageText).toContain(customerName);
-  await browser.submitForm({}, t("stock.allocation.transfer_hold_confirm"));
-};
+Given(
+  "the owner holds {int} of {string} for {string} through {string}",
+  async function (
+    this: TicketsWorld,
+    quantity: number,
+    item: string,
+    heldFor: string,
+    lastDay: string,
+  ) {
+    const browser = await openWarehouse(this, item);
+    await browser.submitForm(
+      {
+        heldFor,
+        lastDay,
+        ...(quantity === 1 ? {} : { quantity: String(quantity) }),
+      },
+      t("stock.hold.review"),
+    );
+    expectIncludesAll(browser.pageText, [
+      t("stock.hold.confirm", { name: heldFor, quantity }),
+      t("stock.hold.ends", { day: formatDateLabel(lastDay) }),
+    ]);
+    await browser.submitForm({}, t("stock.hold.create"));
+    const panel = recordPanel(browser.page, t("stock.hold.heading"));
+    expect(pageText(panel)).toContain(heldFor);
+  },
+);
+
+Then(
+  "{string} shows {int} held and {int} free today",
+  async function (
+    this: TicketsWorld,
+    item: string,
+    held: number,
+    free: number,
+  ) {
+    const browser = await openWarehouse(this, item);
+    const panel = recordPanel(browser.page, t("stock.hold.heading"));
+    expect(pageText(panel)).toContain(t("stock.hold.totals", { free, held }));
+  },
+);
+
+const transferHold = (succeeds: boolean) =>
+  async function (
+    this: TicketsWorld,
+    heldFor: string,
+    sku: string,
+    customer: string,
+  ) {
+    const browser = await openCustomerStockTab(this, customer);
+    const match = requireValue(
+      recordRows(browser.page).find(({ cells }) => {
+        const values = cells.map(cellText);
+        return values.includes(sku) && values.includes(heldFor);
+      }),
+      `No hold on ${sku} for ${heldFor}`,
+    );
+    const link = requireValue(
+      findLinkByText(match.row, t("stock.allocation.transfer_hold_action")),
+      `No transfer for ${heldFor}`,
+    );
+    await browser.visit(link.href);
+    expectIncludesAll(browser.pageText, [sku, heldFor, customer]);
+    await browser.submitForm({}, t("stock.allocation.transfer_hold_confirm"));
+    if (succeeds) {
+      expect(browser.pageText).toContain(
+        t("stock.allocation.success.transferred"),
+      );
+    }
+  };
 
 Then(
   "customer {string} cannot ordinarily assign {string}",
@@ -243,29 +307,31 @@ Then(
 );
 
 When(
-  "the owner tries to transfer the manual hold on {string} to customer {string}",
-  function (this: TicketsWorld, sku: string, customerName: string) {
-    return transferManualHoldFromCustomerTab(this, sku, customerName);
-  },
+  "the owner tries to transfer the hold for {string} on {string} to customer {string}",
+  transferHold(false),
 );
 
 When(
-  "the owner transfers the manual hold on {string} to customer {string}",
-  async function (this: TicketsWorld, sku: string, customerName: string) {
-    await transferManualHoldFromCustomerTab(this, sku, customerName);
-    expect(scenarioBrowser(this).pageText).toContain(
-      t("stock.allocation.success.transferred"),
-    );
-  },
+  "the owner transfers the hold for {string} on {string} to customer {string}",
+  transferHold(true),
 );
 
 Then(
-  "the transfer is refused for {string} and {string} stays manually held",
-  async function (this: TicketsWorld, accessorySku: string, itemName: string) {
+  "the transfer is refused for {string} and {string} stays held for {string}",
+  async function (
+    this: TicketsWorld,
+    accessorySku: string,
+    itemName: string,
+    heldFor: string,
+  ) {
     expect(scenarioBrowser(this).pageText).toContain(accessorySku);
     const browser = await openWarehouse(this, itemName);
-    expect(recordFacts(browser.page).Status).toBe("Reserved");
-    expect(browser.pageText).toContain(t("stock.item.manual_hold_note"));
+    expect(recordFacts(browser.page).Status).toBe("Available");
+    const panel = recordPanel(browser.page, t("stock.hold.heading"));
+    expectIncludesAll(pageText(panel), [
+      heldFor,
+      t("stock.hold.totals", { free: 0, held: 1 }),
+    ]);
   },
 );
 

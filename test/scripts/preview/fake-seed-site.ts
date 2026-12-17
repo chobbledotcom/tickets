@@ -392,8 +392,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ attribute }, 201);
   };
 
+  const hires = fakeHires(options);
   const specialApiRoutes = [
-    fakeHires(options),
+    hires.handle,
     fakeDeliveries(),
     fixedPageOrNull,
     attributeOptionRoute,
@@ -467,6 +468,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     categories: rows.category,
     features,
     groups: rows.group,
+    holds: hires.holds,
     get homeContent(): string {
       return state.homeContent;
     },

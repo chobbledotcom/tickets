@@ -301,6 +301,7 @@ describe("Slice E wire, warning, and feature formatting helpers", () => {
     const session: AdminSession = { adminLevel: "owner" };
     const html = adminFeaturePage({
       blockingOrders: {
+        holdCount: 0,
         orders: [{ attendeeId: 1, attendeeName: "Order One" }],
         total: 3,
       },
@@ -317,20 +318,7 @@ describe("Slice E wire, warning, and feature formatting helpers", () => {
 
     const markLostHtml = stockAllocationMarkLostPage(
       {
-        affectedOrders: [
-          {
-            attendeeId: 2,
-            attendeeName: "Undated Order",
-            endAt: null,
-            id: 50,
-            listingDate: null,
-            listingName: "Open Hire",
-            quantity: 1,
-            revision: 1,
-            startAt: null,
-            status: "reserved",
-          },
-        ],
+        affectedOrders: [],
         allocation: {
           id: 49,
           itemName: "Cable",
@@ -343,7 +331,8 @@ describe("Slice E wire, warning, and feature formatting helpers", () => {
           trackingMode: "bulk",
         },
         impact: {
-          affectedAllocationIds: [50],
+          affectedHolds: [],
+          affectedOrders: [],
           affectedRanges: [
             {
               afterShortage: 1,
@@ -362,12 +351,29 @@ describe("Slice E wire, warning, and feature formatting helpers", () => {
           ],
           afterSupply: 1,
           beforeSupply: 2,
-          pastUnresolvedIds: [],
+          pastOrders: [],
+          undatedOrders: [
+            { id: 50, quantity: 1, status: "reserved", window: null },
+          ],
           warning: null,
         },
         kind: "ready",
         pastOrders: [],
         previewToken: "tok",
+        undatedOrders: [
+          {
+            attendeeId: 2,
+            attendeeName: "Undated Order",
+            endAt: null,
+            id: 50,
+            listingDate: null,
+            listingName: "Open Hire",
+            quantity: 1,
+            revision: 1,
+            startAt: null,
+            status: "reserved",
+          },
+        ],
       },
       session,
       "/admin/stock/items/3",

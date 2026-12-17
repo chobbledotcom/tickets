@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
 import { followTo, formToken } from "#test/blackbox/settings.ts";
@@ -12,6 +13,12 @@ import {
   SUN,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import {
+  confirmLoss,
+  previewLoss,
+} from "#test/blackbox/stock/allocations/loss.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
+import { historyOf } from "#test/blackbox/stock/items.ts";
 import { raced, refusalOf } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
@@ -45,10 +52,45 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     ]);
     await room.move(allocation, "return");
     expect(await status()).toBe("reserved");
+    expect(await historyOf(room.app, tent.id)).toEqual([
+      ["Status changed", "Available", "Reserved"],
+      ["Status changed", "Checked out", "Available"],
+      ["Status changed", "Reserved", "Checked out"],
+      ["Status changed", "Available", "Reserved"],
+      ["Added", "—", "B1"],
+    ]);
     const sundayOut = await room.move(sunday, "check_out");
     expect(await status()).toBe("checked_out");
     await room.move(sundayOut.allocation, "return");
     expect(await status()).toBe("available");
+  });
+
+  it("refuses an early checkout through a hold but keeps the later order", async () => {
+    using _clock = new FakeTime("2026-12-19T10:00:00Z");
+    const room = await hire("Held cables");
+    const cables = await room.bulk("CABLE-2", 2);
+    const order = await room.reserve(
+      await room.book("Tomorrow", SUN),
+      cables,
+      2,
+    );
+    const hold = await placeHold(room.api, cables, "Crew", SAT);
+    expect(
+      allocationConflict(await room.transition(order, "check_out")),
+    ).toMatchObject({
+      available: 1,
+      code: "insufficient_quantity",
+      conflict_day: SAT,
+      requested: 2,
+    });
+    expect(await room.list()).toEqual([order]);
+    expect((await releaseHold(room.api, hold)).status).toBe(200);
+    const out = await room.move(order, "check_out");
+    await room.move(out.allocation, "return");
+    expect(await room.current(cables)).toEqual(cables);
+    expect(await historyOf(room.app, cables.id)).toEqual([
+      ["Added", "—", "B1"],
+    ]);
   });
 
   it("warns about future reservations when a checked-out unit is lost", async () => {
@@ -68,10 +110,8 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     ).toBe("refused");
     const future = await room.reserve(dave, gen);
     expect(
-      wireAnswer(
-        await room.transition(future, "mark_lost"),
-        stockAllocationApi.custom.transition.conflictSchema,
-        409,
+      allocationConflict(
+        await room.api.get(`${ALLOC_PATH}/${future.id}/loss-preview`),
       ).code,
     ).toBe("refused");
     // Direct HTML transition endpoint rejects mark_lost (must use preview flow).
@@ -102,7 +142,16 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
     }
     expect((await room.current(gen)).status).toBe("checked_out");
 
-    const lost = await room.move(direct, "mark_lost");
+    const preview = await previewLoss(room.api, direct);
+    expect(preview.affected_orders).toEqual([
+      {
+        id: future.id,
+        quantity: 1,
+        status: "reserved",
+        window: { end_day: "2026-12-21", start_day: SUN },
+      },
+    ]);
+    const lost = await confirmLoss(room.api, preview);
     expect(lost.allocation.status).toBe("lost");
     expect(lost.warnings).toEqual([
       { affected_count: 1, kind: "unit_future_reservations", sku: "GEN-01" },
@@ -132,7 +181,7 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       requested: 3,
     });
     await room.reserve(sun, cables, 4);
-    const lost = await room.move(out, "mark_lost");
+    const lost = await confirmLoss(room.api, await previewLoss(room.api, out));
     expect(lost.allocation.status).toBe("lost");
     expect(lost.warnings).toEqual([
       { affected_count: 2, kind: "bulk_future_shortage", sku: "CBL-5" },

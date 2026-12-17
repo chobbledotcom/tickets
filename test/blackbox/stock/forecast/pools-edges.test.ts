@@ -22,6 +22,10 @@ import {
   pressStock,
   SAT,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import {
+  confirmLoss,
+  previewLoss,
+} from "#test/blackbox/stock/allocations/loss.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   openWarehouse,
@@ -221,7 +225,11 @@ describeWithEnv(
       ]);
       for (const item of [await room.unit("SOLO-U"), bulk]) {
         const out = await room.checkOut(booking, item);
-        expect((await room.move(out, "mark_lost")).warnings).toEqual([]);
+        const loss = await confirmLoss(
+          room.api,
+          await previewLoss(room.api, out),
+        );
+        expect(loss.warnings).toEqual([]);
       }
     });
 

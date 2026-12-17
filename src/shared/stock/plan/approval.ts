@@ -1,12 +1,13 @@
 // effects: pure
 /** Only the complete group that staff saw can supply a reservation batch. */
 
-import { fieldById, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   KitQuantityOverflow,
   readKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
+import { diffPlanReviewFacts } from "#shared/stock/plan/decision.ts";
 import {
   createPlannerContext,
   outstandingGroups,
@@ -21,7 +22,6 @@ import {
 import {
   buildGroupReviewFacts,
   canonicalPicksEqual,
-  diffPlanReviewFacts,
 } from "#shared/stock/plan/review.ts";
 import {
   groupByBooking,
@@ -43,41 +43,43 @@ export type VerifiedPlan = {
   readonly sortedPicks: readonly ProposedPick[];
 };
 
-/** Every outstanding line needs at least one pick. A line can need several. */
-const completeScope = ({
-  bookingIds,
-  review,
-  picks,
-}: ApproveStockPlanCommand) => {
-  const reviewed = new Set(review.bookings.map((b) => b.listingAttendeeId));
-  const picked = new Set(picks.map((p) => p.listingAttendeeId));
-  return (
-    reviewed.size === review.bookings.length &&
-    reviewed.size === bookingIds.length &&
-    reviewed.size === picked.size &&
-    new Set(bookingIds).size === bookingIds.length &&
-    bookingIds.every((id) => reviewed.has(id) && picked.has(id))
-  );
+export type ApprovalScope = Omit<ApproveStockPlanCommand, "bookingIds"> & {
+  readonly targetIds: readonly [number, ...number[]];
 };
 
-/** Validate scope completeness and return target booking IDs starting with the
- *  review's seed booking so discovery and approval expand the same root. */
-export const approvalTargetIds = (
-  command: ApproveStockPlanCommand,
-): readonly [number, ...number[]] | null => {
-  const [seed] = command.review.bookings;
-  if (!seed || !completeScope(command)) return null;
-  return [
+/** The review supplies the discovery seed. The public list must name each
+ *  reviewed order once, and every order needs one or more picks. */
+export const approvalScope = ({
+  bookingIds,
+  idempotencyKey,
+  review,
+  picks,
+}: ApproveStockPlanCommand): ApprovalScope | null => {
+  const [seed, ...others] = review.bookings;
+  if (!seed) return null;
+  const targetIds = [
     seed.listingAttendeeId,
-    ...command.bookingIds.filter((id) => id !== seed.listingAttendeeId),
-  ];
+    ...others.map((row) => row.listingAttendeeId),
+  ] as const;
+  const listed = new Set(bookingIds);
+  const picked = new Set(picks.map((row) => row.listingAttendeeId));
+  if (
+    listed.size !== bookingIds.length ||
+    listed.size !== targetIds.length ||
+    picked.size !== targetIds.length ||
+    new Set(targetIds).size !== targetIds.length ||
+    !targetIds.every((id) => listed.has(id) && picked.has(id))
+  ) {
+    return null;
+  }
+  return { idempotencyKey, picks, review, targetIds };
 };
 
 export const matchesPlanReplay = (
   command: ApproveStockPlanCommand,
   prior: readonly ProposedPick[],
 ): boolean =>
-  completeScope(command) && canonicalPicksEqual(prior, command.picks);
+  approvalScope(command) !== null && canonicalPicksEqual(prior, command.picks);
 
 const liveGroup = (input: PlanSnapshotInput, seed: number) => {
   const ctx = createPlannerContext(input, 0);
@@ -92,19 +94,18 @@ const invalidPlan = () =>
   errorResult<ApprovalRefusal>({ code: "invalid_plan" });
 
 export const decidePlanApproval = (
-  command: ApproveStockPlanCommand,
+  command: ApprovalScope | null,
   input: PlanSnapshotInput,
 ): Result<VerifiedPlan, ApprovalRefusal> => {
-  const targets = approvalTargetIds(command);
-  if (targets === null) return invalidPlan();
-  const [seedId] = targets;
+  if (command === null) return invalidPlan();
+  const [seedId] = command.targetIds;
   const checked = readKitQuantity(() => {
     const bookings = liveGroup(input, seedId);
     const group = { ...input, bookings };
     const diffs = diffPlanReviewFacts(
       command.review,
       buildGroupReviewFacts(group),
-      fieldById("sku")(input.catalog.items),
+      command.picks,
     );
     if (diffs.length > 0) {
       return errorResult<ApprovalRefusal>({ code: "plan_changed", diffs });

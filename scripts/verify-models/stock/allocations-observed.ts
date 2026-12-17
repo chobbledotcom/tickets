@@ -5,15 +5,15 @@
  */
 
 import { FakeTime } from "@std/testing/time";
-import { withTransaction } from "#db/client.ts";
 import { transitionStockAllocations } from "#db/stock/allocations/transitions.ts";
 import { allocateStockToBooking } from "#db/stock/allocations/writes.ts";
-import {
-  approveStockPlan,
-  planApprovalInputFrom,
-} from "#db/stock/forecast/plan-approve.ts";
-import { readForecastSnapshotOn } from "#db/stock/forecast/reads.ts";
+import { approveStockPlan } from "#db/stock/forecast/plan-approve.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
+import {
+  commandResult,
+  placeHold,
+  releaseHold,
+} from "#scripts/verify-models/stock/allocations-claims.ts";
 import {
   ALLOCATION_KEYS,
   type AllocationsFixture,
@@ -31,6 +31,7 @@ import {
 } from "#scripts/verify-models/stock/allocations-moves.ts";
 import {
   type AllocSlotId,
+  buildPlanCommand,
   reportedOutcome,
   sendReviewed,
 } from "#scripts/verify-models/stock/allocations-review.ts";
@@ -48,25 +49,17 @@ import {
   requireSuccess,
 } from "#shared/result.ts";
 import type { StockItemEvent } from "#shared/stock/machines.ts";
-import type { ApproveStockPlanCommand } from "#shared/stock/plan/result.ts";
-import { buildGroupReviewFacts } from "#shared/stock/plan/review.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 export type { AllocCommand };
 
-const toCodeResult = <Value>(
-  result: Result<Value, { readonly code: string }>,
-): Result<Value, string> =>
-  result.ok ? okResult(result.value) : errorResult(result.error.code);
-
 const ALLOCATION_EVENTS: Readonly<
   Partial<
-    Record<AllocCommand[0], "cancel" | "check_out" | "mark_lost" | "return">
+    Record<AllocCommand[0], "cancel" | "check_out" | "return" | "preview">
   >
 > = {
   cancelAlloc: "cancel",
   checkOut: "check_out",
-  markLost: "mark_lost",
+  previewLoss: "preview",
   returnAlloc: "return",
   returnReviewed: "return",
 };
@@ -76,8 +69,6 @@ const ITEM_EVENTS: Readonly<Partial<Record<AllocCommand[0], StockItemEvent>>> =
     finishMaint: "finish_maintenance",
     manualCheckIn: "check_in",
     manualCheckout: "check_out",
-    manualRelease: "release",
-    manualReserve: "reserve",
     startMaint: "start_maintenance",
   };
 
@@ -97,10 +88,11 @@ const TRANSFER_CONFIG: Readonly<
     >
   >
 > = {
-  replayTransfer: { includeKit: false, keyed: true },
+  replayTransfer: { includeKit: true, keyed: true },
+  transferExpired: { includeKit: false, keyed: false },
   transferHold: { includeKit: false, keyed: false },
   transferHoldFailKit: { includeKit: true, keyed: false },
-  transferHoldKey: { includeKit: false, keyed: true },
+  transferHoldKey: { includeKit: true, keyed: true },
 };
 
 const itemIdFor = (fixture: AllocationsFixture, item: AllocItemId): number =>
@@ -123,11 +115,12 @@ const sendKeyedAlloc = async (
 
 type ActiveTransitionTarget = {
   readonly allocs: StoredAllocationsSnapshot["allocs"];
-  readonly event: "cancel" | "check_out" | "mark_lost" | "return";
+  readonly event: "cancel" | "check_out" | "preview" | "return";
   readonly expectedPath: string | undefined;
   readonly fixture: AllocationsFixture;
   readonly itemId: number;
   readonly listingAttendeeId: number;
+  readonly pegAllocation: StoredAllocationsSnapshot["pegAllocation"];
 };
 
 const targetActiveAllocation = ({
@@ -142,7 +135,7 @@ const targetActiveAllocation = ({
     const rowA = allocs.find((row) => row.id === b1aId);
     const rowB = allocs.find((row) => row.id === b1bId);
     const wantStatus =
-      event === "return" || event === "mark_lost" ? "checked_out" : "reserved";
+      event === "return" || event === "preview" ? "checked_out" : "reserved";
     const matched =
       [rowA, rowB].find((row) => row?.status === wantStatus) ?? rowA;
     return requireValue(matched, "Missing bulk slot 1 claim");
@@ -157,28 +150,25 @@ const sendTransition = async (
   target: ActiveTransitionTarget,
 ): Promise<Result<unknown, string>> => {
   const active = targetActiveAllocation(target);
+  if (target.event === "preview") return target.fixture.loss.preview(active.id);
   const pin = { id: active.id, revision: active.revision };
+  const peg = target.pegAllocation;
+  const returnTarget =
+    target.expectedPath === undefined
+      ? pin
+      : {
+          ...pin,
+          expectedLocationId: target.fixture.binB2Id,
+          expectedLocationPath: target.expectedPath,
+        };
   const res = await transitionStockAllocations({
     event: target.event,
-    targets: [
-      target.expectedPath === undefined
-        ? pin
-        : {
-            ...pin,
-            expectedLocationId: target.fixture.binB2Id,
-            expectedLocationPath: target.expectedPath,
-          },
-    ],
+    targets:
+      target.event === "cancel" && peg?.status === "reserved"
+        ? [pin, { id: peg.id, revision: peg.revision }]
+        : [returnTarget],
   });
-  if (
-    res.ok &&
-    target.event === "mark_lost" &&
-    target.itemId === target.fixture.bulkId
-  ) {
-    const [b1aId, b1bId] = target.fixture.getB1State();
-    target.fixture.setB1State([b1aId, b1bId, active.id, active.revision]);
-  }
-  return toCodeResult(res);
+  return commandResult(res);
 };
 
 const recordBulkSlot1Id = (
@@ -186,46 +176,22 @@ const recordBulkSlot1Id = (
   allocs: StoredAllocationsSnapshot["allocs"],
   newId: number,
 ): void => {
-  const [b1aId, b1bId, lostId, lostRev] = fixture.getB1State();
+  const [b1aId, b1bId] = fixture.getB1State();
   const aLive = allocs.some((row) => row.id === b1aId);
-  fixture.setB1State(
-    aLive ? [b1aId, newId, lostId, lostRev] : [newId, b1bId, lostId, lostRev],
-  );
-};
-
-const buildPlanCommand = async (
-  fixture: AllocationsFixture,
-): Promise<ApproveStockPlanCommand> => {
-  const bookingIds = [
-    fixture.slots[1],
-    fixture.slots[2],
-    fixture.slots[3],
-  ] as const;
-  const today = parseDateStringOrThrow("2026-06-12", "plan today");
-  const snapshot = await withTransaction((tx) =>
-    readForecastSnapshotOn(tx, { extraBookingIds: bookingIds, today }),
-  );
-  const review = buildGroupReviewFacts(planApprovalInputFrom(snapshot, today));
-  const command: ApproveStockPlanCommand = {
-    bookingIds,
-    idempotencyKey: PLAN_KEY,
-    picks: bookingIds.map((listingAttendeeId) => ({
-      listingAttendeeId,
-      quantity: 1,
-      stockItemId: fixture.bulkId,
-    })),
-    review,
-  };
-  fixture.setPlanCommand(command);
-  return command;
+  fixture.setB1State(aLive ? [b1aId, newId] : [newId, b1bId]);
 };
 
 const sendPlanApproval = async (
   fixture: AllocationsFixture,
   allocs: StoredAllocationsSnapshot["allocs"],
 ): Promise<Result<unknown, string>> => {
-  const command = fixture.getPlanCommand() ?? (await buildPlanCommand(fixture));
-  const value = requireSuccess(await approveStockPlan(command));
+  const command = requireValue(
+    fixture.getPlanCommand(),
+    "Missing Friday review",
+  );
+  const result = await approveStockPlan(command);
+  if (!result.ok) return errorResult(result.error.code);
+  const value = result.value;
   if (!value.replayed) {
     const slot1Row = requireValue(
       value.allocations.find(
@@ -254,7 +220,32 @@ const sendNewAllocation = async (
   if (res.ok && item === 2 && slot === 1) {
     recordBulkSlot1Id(fixture, allocs, res.value.allocation.id);
   }
-  return toCodeResult(res);
+  return commandResult(res);
+};
+
+const transferReview = (
+  fixture: AllocationsFixture,
+  action: AllocCommand[0],
+  item: AllocItemId,
+  { hold, revision }: StoredAllocationsSnapshot,
+) => {
+  if (action === "replayTransfer") {
+    return requireValue(fixture.getTransfer(), "Missing transfer");
+  }
+  const selected = hold(
+    item === 1
+      ? "holdUnit"
+      : action === "transferExpired"
+        ? "holdFriday"
+        : "holdSunday",
+  );
+  const review = {
+    holdId: selected.id,
+    holdRevision: selected.revision,
+    revision: revision(item),
+  };
+  if (action === "transferHoldKey") fixture.setTransfer(review);
+  return review;
 };
 
 const sendSlotCommand = (
@@ -265,8 +256,9 @@ const sendSlotCommand = (
     AllocSlotId,
     string | undefined,
   ],
-  { allocs, revision }: StoredAllocationsSnapshot,
+  snapshot: StoredAllocationsSnapshot,
 ): Promise<Result<unknown, string>> => {
+  const { allocs, pegAllocation } = snapshot;
   const itemId = itemIdFor(fixture, item);
   const listingAttendeeId = fixture.slots[slot];
   const keyedStatus = KEYED_ALLOC_STATUS[action];
@@ -281,7 +273,7 @@ const sendSlotCommand = (
     return sendReviewed(fixture, itemId, slot, {
       ...transfer,
       kind: "transfer_hold",
-      revision: revision(item),
+      ...transferReview(fixture, action, item, snapshot),
     });
   }
   const allocEvent = ALLOCATION_EVENTS[action];
@@ -293,6 +285,7 @@ const sendSlotCommand = (
       fixture,
       itemId,
       listingAttendeeId,
+      pegAllocation,
     });
   }
   return sendNewAllocation(
@@ -304,12 +297,54 @@ const sendSlotCommand = (
   );
 };
 
+type AllocationFault = "refreshLoss" | "releaseBeforeFailedTransfer";
+
 const send = async (
   fixture: AllocationsFixture,
   command: AllocCommand,
   snapshot: StoredAllocationsSnapshot,
+  fault?: AllocationFault,
 ): Promise<Result<unknown, string>> => {
   const [action, item, slot, expectedPath] = command;
+  switch (action) {
+    case "saturday":
+    case "sunday":
+      fixture.advanceDay();
+      return okResult(undefined);
+    case "restorePeg":
+      return transitionStockItem(fixture.pegId, {
+        event: "check_in",
+        revision: snapshot.pegRevision,
+      });
+    case "holdWeekend":
+      fixture.setPlanCommand(await buildPlanCommand(fixture, PLAN_KEY));
+      return placeHold(action, fixture.bulkId, snapshot.revision(2));
+    case "holdUnit":
+    case "holdFriday":
+    case "holdSunday":
+      return placeHold(
+        action,
+        itemIdFor(fixture, item),
+        snapshot.revision(item),
+      );
+    case "releaseHold":
+      return releaseHold(
+        snapshot.hold(item === 1 ? "holdUnit" : "holdWeekend"),
+      );
+    case "wrongLoss":
+      return fixture.loss.report("wrong");
+    case "markLost":
+    case "staleMarkLost":
+      return fixture.loss.report(
+        fault === "refreshLoss" ? "bypass" : "reviewed",
+      );
+    case "returnAfterLost": {
+      const { id, revision } = fixture.loss.returned();
+      return commandResult(
+        await transitionOneAllocation(id, revision, "return"),
+      );
+    }
+  }
   if (action === "moveShelf") return fixture.moveShelf();
   if (action === "approvePlan" || action === "replayPlan") {
     return sendPlanApproval(fixture, snapshot.allocs);
@@ -323,34 +358,38 @@ const send = async (
       revision: snapshot.revision(item),
     });
   }
-  if (action === "staleMarkLost" || action === "returnAfterLost") {
-    const [, , lostId, lostRev] = fixture.getB1State();
-    return toCodeResult(
-      await transitionOneAllocation(
-        lostId,
-        lostRev,
-        action === "staleMarkLost" ? "mark_lost" : "return",
-      ),
+  const result = await sendSlotCommand(
+    fixture,
+    [action, item, slot, expectedPath],
+    snapshot,
+  );
+  if (fault === "releaseBeforeFailedTransfer") {
+    requireSuccess(
+      await releaseHold(snapshot.hold("holdUnit")),
+      "Control cannot release the hold",
     );
   }
-  return sendSlotCommand(fixture, [action, item, slot, expectedPath], snapshot);
+  return result;
 };
 
-const observeRaw = observeLinkTrail({
-  fieldsOf: ([action, item, slot, expectedPath = ""]: AllocCommand) => ({
-    action,
-    expectedPath,
-    item,
-    slot,
-  }),
-  prepare: prepareAllocationsFixture,
-  send,
-  stored: storedAllocationsSnapshot,
-});
+const observeRaw = (clock: FakeTime) =>
+  observeLinkTrail({
+    fieldsOf: ([action, item, slot, expectedPath = ""]: AllocCommand) => ({
+      action,
+      expectedPath,
+      item,
+      slot,
+    }),
+    prepare: () => prepareAllocationsFixture(() => clock.tick(86_400_000)),
+    send,
+    stored: storedAllocationsSnapshot,
+  });
 
-/** Pin site date to Friday before Saturday/Sunday slots so early handovers on
- *  Sunday are observed against Saturday reservations. */
-export const observeAllocations = async (commands: readonly AllocCommand[]) => {
-  using _clock = new FakeTime("2026-06-12T10:00:00.000Z");
-  return await observeRaw(commands);
+/** Start on Friday. Advance one site day at a time. */
+export const observeAllocations = async (
+  commands: readonly AllocCommand[],
+  fault?: AllocationFault,
+) => {
+  using clock = new FakeTime("2026-06-12T10:00:00.000Z");
+  return await observeRaw(clock)(commands, fault);
 };

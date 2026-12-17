@@ -9,11 +9,14 @@ import {
   windowsOverlap,
 } from "#shared/stock/allocations/rules.ts";
 import {
+  coverBooking,
+  indexDemand,
   lazyKitLookup,
   resourceKey,
   type StockResourceKey,
   subtractItemCounts,
 } from "#shared/stock/forecast/demand.ts";
+import { claimsByItem } from "#shared/stock/holds.ts";
 import {
   type AnalyzedBooking,
   type PlannerContext,
@@ -21,16 +24,12 @@ import {
 } from "#shared/stock/plan/explain.ts";
 import type {
   ForecastPlanGroup,
+  ProposedPick,
   StockPlanResult,
 } from "#shared/stock/plan/result.ts";
 import {
   activeBookingsOf,
-  creditAndExpandBooking,
-  explicitResourceMap,
   groupByBooking,
-  groupByStockItem,
-  indexByBookingId,
-  manualHoldItemIdsOf,
   type PlanAllocation,
   type PlanBooking,
   type PlanSnapshotInput,
@@ -53,16 +52,18 @@ export const createPlannerContext = (
   input: Pick<PlanSnapshotInput, "allocations" | "catalog" | "today">,
   nodeBudget: number,
 ): PlannerContext => {
-  const activeByItem = groupByStockItem(input.allocations);
+  const { items, holds } = input.catalog;
+  const itemsById = byId(items);
+  const requiredFor = lazyKitLookup(input.catalog);
   return {
-    activeByItem,
+    activeByItem: claimsByItem(items, input.allocations, holds),
     allocations: input.allocations,
     catalog: input.catalog,
-    itemsById: byId(input.catalog.items),
-    manualHolds: manualHoldItemIdsOf(input.catalog.items, activeByItem),
+    demand: indexDemand(input.catalog, itemsById, requiredFor),
+    itemsById,
     membersByPool: groupItemsByPool(input.catalog.items),
     nodeBudget,
-    requiredFor: lazyKitLookup(input.catalog),
+    requiredFor,
     today: input.today,
   };
 };
@@ -76,21 +77,12 @@ export const analyzeBooking = (
 ): AnalyzedBooking => {
   const {
     direct,
-    directCredited,
     exact: baseReq,
     fixedByItem,
     fixedPoolRoots,
-    poolCredited,
-    pools,
-  } = creditAndExpandBooking({
-    booking,
-    catalog: ctx.catalog,
-    fixedRows,
-    itemsById: ctx.itemsById,
-    requiredFor: ctx.requiredFor,
-  });
-  const remDirect = subtractItemCounts(direct, directCredited);
-  const remPools = subtractItemCounts(pools, poolCredited);
+    remDirect,
+    unresolvedPools: remPools,
+  } = coverBooking(ctx.demand, booking, fixedRows, { kind: "committed" });
   const baseRem = subtractItemCounts(baseReq, fixedByItem);
   const rootItemIds = [
     ...baseReq.keys(),
@@ -175,53 +167,14 @@ export const connectedComponentsOf = (
   ];
 };
 
-export type SuggestedBookingDemand = {
-  readonly expected: ReadonlyMap<StockResourceKey, number>;
-  readonly fixedPoolRoots: ReadonlyMap<number, number>;
-};
-
-/** Compute exact resource requirements and fixed pool-root credits for every
- *  booking covered by a `suggested` plan group. */
-export const suggestedExpectedByBooking = (
-  input: Omit<PlanSnapshotInput, "today"> & {
-    readonly planGroups: readonly ForecastPlanGroup[];
-  },
-): ReadonlyMap<number, SuggestedBookingDemand> => {
-  const suggestedPicks = input.planGroups.flatMap((group) =>
+/** Only a proposal selects actual kits for the open slots. */
+export const suggestedPicksByBooking = (
+  planGroups: readonly ForecastPlanGroup[],
+): ReadonlyMap<number, readonly ProposedPick[]> => {
+  const suggestedPicks = planGroups.flatMap((group) =>
     group.result.kind === "suggested" ? group.result.picks : [],
   );
-  if (suggestedPicks.length === 0) return new Map();
-  const itemsById = byId(input.catalog.items);
-  const requiredFor = lazyKitLookup(input.catalog);
-  const bookingsById = indexByBookingId(input.bookings);
-  const allocsByBooking = groupByBooking(input.allocations);
-  const picksByBooking = groupByBooking(suggestedPicks);
-  return new Map(
-    [...picksByBooking.entries()].map(([bookingId, picks]) => {
-      const booking = requiredMapValue(bookingsById, bookingId);
-      const { exact, fixedPoolRoots, poolMemberRoots, pools } =
-        creditAndExpandBooking({
-          booking,
-          catalog: input.catalog,
-          fixedRows: allocsByBooking.get(bookingId) ?? [],
-          itemsById,
-          pickByItem: new Map(
-            picks.map((p) => [p.stockItemId, p.quantity] as const),
-          ),
-          requiredFor,
-        });
-      return [
-        bookingId,
-        {
-          expected: explicitResourceMap(
-            subtractItemCounts(exact, poolMemberRoots),
-            pools,
-          ),
-          fixedPoolRoots,
-        },
-      ] as const;
-    }),
-  );
+  return groupByBooking(suggestedPicks);
 };
 
 type ShortPlanResult = Extract<StockPlanResult, { readonly kind: "short" }>;

@@ -1,6 +1,7 @@
 // effects: pure
 /** The parts that the stock location pages and the stock item pages share. */
 
+import * as v from "valibot";
 import { t } from "#i18n";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
@@ -9,9 +10,11 @@ import {
   formatDateLongLabel,
   formatDateRangeLabel,
 } from "#shared/date-labels.ts";
+import { getFlash } from "#shared/flash-context.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
@@ -23,6 +26,7 @@ import type {
   StockItemStatus,
   StockLocationStatus,
 } from "#shared/stock/machines.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -30,7 +34,7 @@ import {
   groupedRecordFields,
   recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
   type KeyValueItem,
@@ -86,6 +90,27 @@ export const reviewedOrderHiddenInputs = (
     ])}
   </>
 );
+
+const OverloadedBins = v.array(v.tuple([PositiveWholeNumber, v.string()]));
+
+/** A return can put a parent shelf over its limit even if the bin fits. */
+export const ReturnLocations = (): JSX.Element | null => {
+  const { result } = getFlash();
+  if (!result) return null;
+  const bins = v.safeParse(OverloadedBins, parseJsonOrNull(result));
+  if (!bins.success) return null;
+  return (
+    <ul>
+      {bins.output.map(([id, path]) => (
+        <li>
+          <a href={adminPath("stockLocation", { id })}>
+            {t("stock.metrics.over_limit")}: {path}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const stockNameColumn = (destination: "stockLocation" | "stockPool") =>
   recordLinkColumn(
@@ -184,7 +209,6 @@ type StatusPanelProps =
   | {
       allowedEvents: readonly StockItemEvent[];
       kind: "item";
-      manualHold: boolean;
       row: StatusRow<StockItemStatus>;
     }
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
@@ -209,12 +233,8 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       ? props.allowedEvents
       : STATUS_PANEL.location.eventsFrom(props.row.status);
   if (events.length === 0) return new SafeHtml("");
-  const manualHold = props.kind === "item" && props.manualHold;
   return (
     <Panel title={t(`stock.${kind}.status`)}>
-      {manualHold ? (
-        <p class="small">{t("stock.item.manual_hold_note")}</p>
-      ) : null}
       <AdminPostForm
         action={adminPath(route, { id: row.id })}
         class="actions"
@@ -231,14 +251,6 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
             {t(`stock.${kind}.event.${event}`)}
           </SubmitButton>
         ))}
-        {manualHold ? (
-          <ActionButton
-            href={adminPath("stockItemTransferHold", { id: row.id })}
-            icon="arrow-right"
-          >
-            {t("stock.allocation.transfer_hold_action")}
-          </ActionButton>
-        ) : null}
       </AdminPostForm>
     </Panel>
   );

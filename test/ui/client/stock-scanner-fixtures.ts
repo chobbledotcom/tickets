@@ -155,6 +155,7 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
   allowed_events: ["check_out", "report_missing"],
   attributes: [{ attribute_name: "Colour", option_text: "Black" }],
   checked_out_quantity: 0,
+  held_quantity: 0,
   item: {
     attribute_option_ids: [],
     description: "",
@@ -204,7 +205,6 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
     },
   },
   location: { id: 1, name: "Bin A1", path: "A1", status: "active" },
-  manual_hold: false,
   ...overrides,
 });
 

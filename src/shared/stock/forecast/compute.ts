@@ -24,13 +24,11 @@ import {
   windowCoversDay,
 } from "#shared/stock/allocations/rules.ts";
 import {
-  bookingRequirementsOf,
-  type CreditedItemAllocation,
-  creditableAllocationOf,
-  creditBookingAllocationsByItem,
-  creditsToResourceMap,
+  coverBooking,
+  type DemandBooking,
   type DemandCatalog,
   type DemandItem,
+  indexDemand,
   parseResourceKey,
   partitionPhysicalSupply,
   resourceKey,
@@ -39,23 +37,25 @@ import {
   usableQuantityByItem,
 } from "#shared/stock/forecast/demand.ts";
 import {
-  isStockItemOutOfService,
-  isStockItemUsable,
-} from "#shared/stock/machines.ts";
+  netItemCapacitiesOn,
+  resourceBalance,
+} from "#shared/stock/forecast/supply.ts";
+import { type HoldInterval, outsideOrderClaims } from "#shared/stock/holds.ts";
+import { isStockItemOutOfService } from "#shared/stock/machines.ts";
 import {
   allocationsWithWindows,
   provenShortagesByDay,
-  type SuggestedBookingDemand,
-  suggestedExpectedByBooking,
+  suggestedPicksByBooking,
 } from "#shared/stock/plan/groups.ts";
-import type { ForecastPlanGroup } from "#shared/stock/plan/result.ts";
+import type {
+  ForecastPlanGroup,
+  ProposedPick,
+} from "#shared/stock/plan/result.ts";
 import { planForecastGroups } from "#shared/stock/plan/search.ts";
 import {
   datedBookingsOf,
   groupByBooking,
-  groupByStockItem,
   indexByBookingId,
-  manualHoldItemIdsOf,
   type PlanAllocation,
   type PlanItem,
   type RevisionedAllocation,
@@ -82,6 +82,7 @@ export type ForecastAlert = {
 
 /** @unread-fields external-output: wireStockForecast and propertyColumns. */
 export type ForecastResourceRow = StockResourceSummary & {
+  readonly manualCheck?: true;
   readonly needed: number;
   readonly outOfService: number;
   readonly shortage: number;
@@ -114,21 +115,16 @@ export type StockForecast = {
   readonly undatedAlerts: readonly ForecastAlert[];
 };
 
-type ForecastBooking = {
-  readonly attendeeId: number;
-  readonly attendeeName: string;
-  readonly listingAttendeeId: number;
-  readonly listingId: number;
-  readonly listingName: string;
-  readonly quantity: number;
-  readonly refunded: boolean;
-  readonly window: BookingWindow;
-};
+type ForecastBooking = DemandBooking &
+  BookingAttendeeIdentity & {
+    readonly window: BookingWindow;
+  };
 
 type ForecastInput = DemandCatalog<PlanItem> &
   Readonly<{
     bookings: readonly ForecastBooking[];
     days: readonly DateString[];
+    holds?: readonly HoldInterval[];
     nodeBudget?: number | undefined;
     pools: readonly StockPoolRow[];
     today: DateString;
@@ -202,45 +198,34 @@ const alertFor = (
 const bookingDemand = (
   input: ForecastInput,
   items: ReadonlyMap<number, DemandItem>,
-  suggestedExpected: ReadonlyMap<number, SuggestedBookingDemand>,
+  suggested: ReadonlyMap<number, readonly ProposedPick[]>,
 ) => {
-  const requirements = bookingRequirementsOf(input, items);
+  const index = indexDemand(input, items);
   const byBooking = groupByBooking(input.allocations);
   return (booking: ForecastBooking) => {
     const allocations = byBooking.get(booking.listingAttendeeId) ?? [];
-    const known = mapNotNullish((row: AllocationCoreFields) => {
-      const item = items.get(row.stockItemId);
-      return item && { item, quantity: row.quantity };
-    })(allocations);
+    const picks = suggested.get(booking.listingAttendeeId);
+    const coverage = coverBooking(
+      index,
+      booking,
+      allocations,
+      picks ? { kind: "proposed", picks } : { kind: "committed" },
+    );
     const alerts = [
       ...(booking.refunded && allocations.length > 0
         ? [alertFor(booking, "refunded_with_stock")]
         : []),
-      ...known.flatMap(({ item }) =>
-        isStockItemUsable(item)
-          ? []
-          : [alertFor(booking, "out_of_service_assigned", item)],
+      ...coverage.unusableClaims.map(({ stockItemId }) =>
+        alertFor(
+          booking,
+          "out_of_service_assigned",
+          requiredMapValue(items, stockItemId),
+        ),
       ),
     ];
-    const suggested = suggestedExpected.get(booking.listingAttendeeId);
-    const expected =
-      suggested?.expected ??
-      requirements({ ...booking, committedAllocations: allocations });
-    const usable = known.flatMap(({ item, quantity }) =>
-      creditableAllocationOf(item, quantity),
-    );
-    const creditedByItem = creditBookingAllocationsByItem(
-      expected,
-      usable,
-      suggested?.fixedPoolRoots,
-    );
-    const assigned = creditsToResourceMap(creditedByItem);
-    // Surplus on one order cannot fill a shortfall on another.
-    const keys = new Set([...expected.keys(), ...assigned.keys()]);
-    const demand = Array.from(keys, (key) => {
-      const allocated = assigned.get(key) ?? 0;
-      const unassigned = Math.max(0, (expected.get(key) ?? 0) - allocated);
-      return { allocated, key, unassigned };
+    const demand = Array.from(coverage.requirements, ([key, required]) => {
+      const allocated = coverage.allocated.get(key) ?? 0;
+      return { allocated, key, unassigned: required - allocated };
     });
     const unassignedCount = unassignedTotal(demand);
     const unassigned =
@@ -257,27 +242,15 @@ const bookingDemand = (
             },
           ]
         : [];
-    return { alerts, creditedByItem, demand, unassigned };
+    return {
+      alerts,
+      credits: coverage.credits.filter((row) => row.source === "committed"),
+      demand,
+      unassigned,
+      uncreditedByItem: coverage.uncreditedByItem,
+    };
   };
 };
-
-const netItemCapacitiesOn = (
-  items: readonly DemandItem[],
-  manualHolds: ReadonlySet<number>,
-  undatedHeld: ReadonlyMap<number, number>,
-  extraCustodyHeld: ReadonlyMap<number, number>,
-): ReadonlyMap<number, number> =>
-  new Map(
-    items.map((item) => {
-      const usable =
-        isStockItemUsable(item) && !manualHolds.has(item.id)
-          ? item.quantity
-          : 0;
-      const held =
-        (undatedHeld.get(item.id) ?? 0) + (extraCustodyHeld.get(item.id) ?? 0);
-      return [item.id, Math.max(0, usable - held)] as const;
-    }),
-  );
 
 export const computeStockForecast = (input: ForecastInput): StockForecast => {
   const items = byId(input.items);
@@ -308,17 +281,22 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     ...(input.nodeBudget === undefined ? {} : { nodeBudget: input.nodeBudget }),
     today: input.today,
   });
-  const suggestedExpected = suggestedExpectedByBooking({
-    allocations: planAllocations,
-    bookings: datedPlanBookings,
-    catalog: input,
-    planGroups,
-  });
+  const suggested = suggestedPicksByBooking(planGroups);
   const shortByDay = provenShortagesByDay(planGroups);
-  const demandOf = bookingDemand(input, items, suggestedExpected);
+  const uncertain = new Set(
+    planGroups.flatMap(({ result, bookingIds }) =>
+      result.kind === "not_verified" || result.kind === "incompatible"
+        ? bookingIds
+        : [],
+    ),
+  );
+  const demandOf = bookingDemand(input, items, suggested);
   const bookings = input.bookings.map((booking) => ({
     booking,
-    read: once(() => demandOf(booking)),
+    read: once(() => ({
+      ...demandOf(booking),
+      uncertain: uncertain.has(booking.listingAttendeeId),
+    })),
   }));
   const [undatedBookings, datedBookings] = partition(
     ({ booking }: (typeof bookings)[number]) => booking.window === null,
@@ -349,25 +327,24 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
         extraCustodyDays(booking.window, input.today).kind !== "none",
     )
     .map(({ booking, row }) => ({ row, window: booking.window }));
-  const manualHolds = manualHoldItemIdsOf(
-    input.items,
-    groupByStockItem(planAllocations),
-  );
+  const outside = outsideOrderClaims(input.items, planAllocations, input.holds);
   const baseNetCapacity = once(() =>
-    netItemCapacitiesOn(input.items, manualHolds, undatedHeld, new Map()),
+    netItemCapacitiesOn(input.items, undatedHeld, new Map()),
   );
   const netCapacityForDay = (date: DateString): ReadonlyMap<number, number> => {
     const activeExtra = extraCustodyEntries.filter(({ window }) =>
       extraCustodyCoversDay(window, input.today, date),
     );
-    return activeExtra.length === 0
+    const other = outside.filter(
+      ({ window }) => window === null || windowCoversDay(window, date),
+    );
+    return activeExtra.length === 0 && other.length === 0
       ? baseNetCapacity()
       : netItemCapacitiesOn(
           input.items,
-          manualHolds,
           undatedHeld,
           usableQuantityByItem(
-            activeExtra.map(({ row }) => row),
+            [...other, ...activeExtra.map(({ row }) => row)],
             items,
           ),
         );
@@ -378,6 +355,15 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
         windowCoversDay(booking.window, date) ? read() : null,
     )(datedBookings);
     const dayDemand = active.flatMap((row) => row.demand);
+    const manualKeys = new Set(
+      active.flatMap((row) =>
+        row.uncertain
+          ? row.demand.flatMap(({ key, unassigned }) =>
+              unassigned > 0 ? [key] : [],
+            )
+          : [],
+      ),
+    );
     const sumDemand = (field: "allocated" | "unassigned") =>
       sumByKey(
         (row: (typeof dayDemand)[number]) => row.key,
@@ -385,16 +371,18 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
       )(dayDemand);
     const allocatedByResource = sumDemand("allocated");
     const unassignedByResource = sumDemand("unassigned");
-    const dayCredits: readonly CreditedItemAllocation[] = active.flatMap(
-      (row) => row.creditedByItem,
+    const dayCredits = active.flatMap((row) => row.credits);
+    const [direct, pooled] = partition((row: (typeof dayCredits)[number]) =>
+      row.key.startsWith("item:"),
+    )(dayCredits);
+    const sumCredits = sumByKey(
+      (row: (typeof dayCredits)[number]) => row.itemId,
+      (row) => row.quantity,
     );
-    const sumCredits = (field: "toDirect" | "toPool") =>
-      sumByKey(
-        (row: CreditedItemAllocation) => row.itemId,
-        (row) => row[field],
-      )(dayCredits);
-    const allocatedDirectByItem = sumCredits("toDirect");
-    const allocatedPoolByItem = sumCredits("toPool");
+    const uncreditedByItem = sumByKey(
+      ([id]: [number, number]) => id,
+      ([, quantity]) => quantity,
+    )(active.flatMap((row) => [...row.uncreditedByItem]));
     const unassignedDirectByItem = new Map(
       [...unassignedByResource.entries()].flatMap(([key, quantity]) => {
         const parsed = parseResourceKey(key);
@@ -417,37 +405,28 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
       ),
     ];
     const partitionedSupply = partitionPhysicalSupply({
-      allocatedDirectByItem,
-      allocatedPoolByItem,
+      allocatedDirectByItem: sumCredits(direct),
+      allocatedPoolByItem: sumCredits(pooled),
       demandedKeys,
       items: relevantItems,
       netCapacityByItem: netCapacityForDay(date),
       unassignedDirectByItem,
+      uncreditedByItem,
     });
     const resources = mapNotNullish(
       ({ key, stock }: (typeof supply)[number]) => {
         const allocated = allocatedByResource.get(key);
         const provenMissing = dayProvenShort?.get(key) ?? 0;
         if (allocated === undefined && provenMissing === 0) return null;
-        const baseAllocated = allocated ?? 0;
-        const baseUnassigned = unassignedByResource.get(key) ?? 0;
-        const usableSupply = partitionedSupply.get(key) ?? 0;
-        const baseNeeded = baseAllocated + baseUnassigned;
-        const baseShortage = Math.max(0, baseNeeded - usableSupply);
-        const shortage = Math.max(baseShortage, provenMissing);
-        const needed =
-          provenMissing > baseShortage
-            ? Math.max(baseNeeded, usableSupply + shortage)
-            : baseNeeded;
-        const unassigned = Math.max(baseUnassigned, needed - baseAllocated);
         return {
           ...stock,
-          allocated: baseAllocated,
-          needed,
-          shortage,
-          spare: Math.max(0, usableSupply - needed),
-          unassigned,
-          usableSupply,
+          ...resourceBalance(
+            allocated ?? 0,
+            unassignedByResource.get(key) ?? 0,
+            partitionedSupply.get(key) ?? 0,
+            provenMissing,
+            manualKeys.has(key),
+          ),
         };
       },
     )(supply);

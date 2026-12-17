@@ -77,6 +77,7 @@ import {
   stockAllocationApiRoutes,
 } from "./api-allocations.ts";
 import { stockAttachmentApi } from "./api-attachments.ts";
+import { stockHoldApiRoutes } from "./api-holds.ts";
 import { stockItemLinkApi } from "./api-links.ts";
 import { stockPoolApiRoutes } from "./api-pools.ts";
 import {
@@ -399,6 +400,7 @@ const warehouseSettingsApiRoutes = customResourceRoutes(
 
 export const warehouseApiRoutes = {
   ...stockAllocationApiRoutes,
+  ...stockHoldApiRoutes,
   ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
   ...stockPoolApiRoutes,

@@ -237,6 +237,7 @@
   "settings.run_sheet.body": "Day body",
   "settings.run_sheet.available": "Available variables",
   "settings.run_sheet.save": "Save run sheet template",
+  "settings.run_sheet.var.stock_summary": "The stock that this job needs, what you can hand over now and what blocks checkout.",
   "settings.run_sheet.var.date": "The day's date. For example, 2026-07-06.",
   "settings.run_sheet.var.date_label": "The full date. For example, Monday 6 July 2026.",
   "settings.run_sheet.var.relative": "One of today, tomorrow, or other.",

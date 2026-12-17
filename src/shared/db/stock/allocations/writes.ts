@@ -1,18 +1,13 @@
 /** Reserve or check out the root item and its required kit in one transaction. */
 
 import { logActivity } from "#db/activity-log.ts";
-import {
-  enabledFeaturesSettingQuery,
-  isWarehouseEnabledFromRows,
-} from "#db/admin-features.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchOn } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
 import { equalIf } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { kitDescendantLinksQuery } from "#db/stock/accessories.ts";
+import { createAllocationsOn } from "#db/stock/allocations/create.ts";
 import {
   allocationsByKeyGlobOn,
   customerBookingFields,
@@ -20,15 +15,9 @@ import {
   type LiveAllocationItem,
   readAllocationLiveStateOn,
 } from "#db/stock/allocations/guards.ts";
-import {
-  movementStatementsFor,
-  type PlaintextStockItemWrite,
-  plaintextStockItemEntries,
-  sameRevisionAndStatus,
-  unitStatusWrite,
-  writtenBatchOn,
-  writtenRowOn,
-} from "#db/stock/tx-writes.ts";
+import { transferHoldStatement } from "#db/stock/holds.ts";
+import { firstRowOn, writtenRowOn } from "#db/stock/tx-writes.ts";
+import { readWarehouseBatchOn } from "#db/stock/warehouse.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { firstOf } from "#shared/required-value.ts";
@@ -47,26 +36,23 @@ import {
   allocationReplayMatches,
   type BookingWindow,
   bookingWindowOf,
-  hasManualHold,
+  windowsOverlap,
 } from "#shared/stock/allocations/rules.ts";
 import type {
   ReviewedAssignCommand,
   ReviewedBookingFacts,
   TransferHoldCommand,
 } from "#shared/stock/allocations/wire.ts";
+import { holdIntervals } from "#shared/stock/holds.ts";
 import {
   KitQuantityOverflow,
   readKitQuantity,
 } from "#shared/stock/kit-rollup.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
-import {
-  STOCK_ALLOCATION_ACTIVITY_NAME,
-  UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
+import { STOCK_ALLOCATION_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 
 const allocTable = tables.stock_allocations;
-const allocRecords = recordsOf(allocTable);
 
 export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
@@ -80,7 +66,7 @@ type CommitAllocationInput = AllocationCoreFields<AllocationCreateStatus> & {
   readonly idempotencyKey?: string | undefined;
   readonly includeKit?: boolean | undefined;
   readonly review?: ReviewedBookingFacts | undefined;
-  readonly transferRevision?: number | undefined;
+  readonly transfer?: TransferHoldCommand;
 };
 
 type AllocateStockSuccess = {
@@ -94,7 +80,7 @@ type AllocateStockSuccess = {
 const allocationKeys = ({
   idempotencyKey: key,
   includeKit,
-  transferRevision,
+  transfer,
 }: CommitAllocationInput) => {
   if (key === undefined) return null;
   const plain = key;
@@ -102,7 +88,7 @@ const allocationKeys = ({
   const transferPlain = `transfer:${key}`;
   const transferKit = `transfer:kit:${key}`;
   const root =
-    transferRevision !== undefined
+    transfer !== undefined
       ? includeKit
         ? transferKit
         : transferPlain
@@ -131,7 +117,14 @@ const resolveIdempotentReplayOn = async (
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> => {
   if (
     prior.idempotencyKey !== keys.root ||
-    !allocationReplayMatches(prior, input)
+    !allocationReplayMatches(prior, input) ||
+    (input.transfer !== undefined &&
+      !(await firstRowOn(
+        tx,
+        from(tables.stock_holds)
+          .where({ allocationId: prior.id, id: input.transfer.holdId })
+          .pick("id"),
+      )))
   ) {
     return errorResult({ code: "idempotency_conflict" });
   }
@@ -149,37 +142,6 @@ const targetBookingQuery = (input: CommitAllocationInput) =>
     .where({ id: input.listingAttendeeId })
     .where((line) => equalIf(line.attendeeId, input.attendeeId))
     .select(customerBookingFields);
-
-const nextStatusAfterCreate = (
-  item: LiveAllocationItem,
-  status: AllocationCreateStatus,
-): "checked_out" | "reserved" | null => {
-  if (item.trackingMode !== UNIT_TRACKING_MODE) return null;
-  if (status === "checked_out" && item.status !== "checked_out") {
-    return "checked_out";
-  }
-  return status === "reserved" && item.status === "available"
-    ? "reserved"
-    : null;
-};
-
-const allocationInsertStatement = (
-  entry: PlannedAllocationItem,
-  input: CommitAllocationInput,
-  now: string,
-  idempotencyKey: string | null,
-) =>
-  allocRecords.insertStatement({
-    created: now,
-    idempotencyKey,
-    initialStatus: input.status,
-    listingAttendeeId: input.listingAttendeeId,
-    quantity: entry.quantity,
-    revision: 1,
-    status: input.status,
-    stockItemId: entry.itemId,
-    updatedAt: now,
-  });
 
 const validatePlannedAllocationsOn = async (
   tx: TxScope,
@@ -204,31 +166,53 @@ const validatePlannedAllocationsOn = async (
           minStart: targetWindow.startDay,
         }
       : undefined;
-  const { activeByItem, activeItemIds, itemsById } =
-    await readAllocationLiveStateOn(tx, itemIds, timezone, bounds);
+  const today = todayDateInTz(timezone);
+  const { activeByItem, holdsByItem, itemsById } =
+    await readAllocationLiveStateOn(tx, itemIds, timezone, today, bounds);
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
-  const today = todayDateInTz(timezone);
-  const check = (item: LiveAllocationItem, requestedQuantity: number) =>
-    checkNewAllocationForItem({
-      existingActive: activeByItem.get(item.id) ?? [],
+  const { transfer } = input;
+  if (transfer !== undefined) {
+    const selected = holdsByItem
+      .get(rootItem.id)
+      ?.find((hold) => hold.id === transfer.holdId);
+    const result = checkTransferHoldForItem({
+      expectedRevision: transfer.revision,
+      item: rootItem,
+      manualHold: selected !== undefined,
+      requestedQuantity: input.quantity,
+      targetWindow,
+    });
+    if (!result.ok) return result;
+    if (
+      selected?.revision !== transfer.holdRevision ||
+      selected.quantity !== input.quantity
+    ) {
+      return errorResult({ code: "stale" });
+    }
+  }
+  const check = (item: LiveAllocationItem, requestedQuantity: number) => {
+    const holds = holdIntervals(
+      (holdsByItem.get(item.id) ?? []).filter(
+        (hold) => hold.id !== transfer?.holdId,
+      ),
+    );
+    const orders = activeByItem.get(item.id) ?? [];
+    return checkNewAllocationForItem({
+      existingActive: holds.length ? [...orders, ...holds] : orders,
       item,
-      manualHold: hasManualHold(item, activeItemIds.has(item.id)),
+      manualHold: holds.some(
+        (hold) =>
+          hold.quantity === item.quantity &&
+          windowsOverlap(hold.window, targetWindow),
+      ),
       requestedQuantity,
       targetStatus: input.status,
       targetWindow,
       today,
     });
-  const rootCheck =
-    input.transferRevision !== undefined
-      ? checkTransferHoldForItem({
-          expectedRevision: input.transferRevision,
-          item: rootItem,
-          manualHold: hasManualHold(rootItem, activeItemIds.has(rootItem.id)),
-          requestedQuantity: input.quantity,
-          targetWindow,
-        })
-      : check(rootItem, input.quantity);
+  };
+  const rootCheck = check(rootItem, input.quantity);
   if (!rootCheck.ok) return rootCheck;
 
   const blockers = mapNotNullish((entry: PlannedAllocationItem) => {
@@ -250,54 +234,41 @@ const insertPlannedAllocationsOn = async (
   planned: readonly PlannedAllocationItem[],
   input: CommitAllocationInput,
   keys: ReturnType<typeof allocationKeys>,
-  now: string,
-): Promise<{
-  readonly accessoryAllocations: readonly StockAllocation[];
-  readonly savedRoot: StockAllocation;
-}> => {
-  const [rootEntry, ...accessories] = firstOf(
-    planned,
-    "The allocation plan has no root",
-  );
-  const insertEntriesOn = async (
-    entries: readonly PlannedAllocationItem[],
-    keyOf: (entry: PlannedAllocationItem, index: number) => string | null,
-  ) =>
-    writtenBatchOn(
-      tx,
-      await Promise.all(
-        entries.map(async (entry, index) => ({
-          id: entry.itemId,
-          statement: await allocationInsertStatement(
-            entry,
-            input,
-            now,
-            keyOf(entry, index),
-          ),
-        })),
-      ),
+  itemsById: ReadonlyMap<number, LiveAllocationItem>,
+) => {
+  const now = nowIso();
+  const row = (entry: PlannedAllocationItem, idempotencyKey: string | null) => {
+    const item = requiredMapValue(itemsById, entry.itemId);
+    return {
+      idempotencyKey,
+      item,
+      listingAttendeeId: input.listingAttendeeId,
+      quantity: entry.quantity,
+      status: input.status,
+    };
+  };
+  if (keys !== null && planned.length > 1) {
+    // The key for each accessory needs the saved root ID.
+    const [root, ...accessories] = firstOf(planned, "The kit has no root");
+    const [savedRoot] = firstOf(
+      await createAllocationsOn(tx, [row(root, keys.root)], now),
+      "The kit has no saved root",
     );
-  if (keys !== null && accessories.length > 0) {
-    const savedRoot = await writtenRowOn(
-      tx,
-      await allocationInsertStatement(rootEntry, input, now, keys.root),
-      rootEntry.itemId,
+    const children = accessories.map((entry) =>
+      row(entry, accessoryKey(savedRoot.id, entry.itemId)),
     );
-    const accessoryAllocations = await insertEntriesOn(accessories, (entry) =>
-      accessoryKey(savedRoot.id, entry.itemId),
-    );
+    const accessoryAllocations = await createAllocationsOn(tx, children, now);
     return { accessoryAllocations, savedRoot };
   }
+  const rows = planned.map((entry) => row(entry, keys?.root ?? null));
   const [savedRoot, ...accessoryAllocations] = firstOf(
-    await insertEntriesOn(planned, (_entry, index) =>
-      index === 0 ? (keys?.root ?? null) : null,
-    ),
-    "Stock allocation insert batch missing root",
+    await createAllocationsOn(tx, rows, now),
+    "The assignment has no saved root",
   );
   return { accessoryAllocations, savedRoot };
 };
 
-const readInitialAllocationStateOn = async (
+const readInitialAllocationStateOn = (
   tx: TxScope,
   input: CommitAllocationInput,
   keys: ReturnType<typeof allocationKeys>,
@@ -305,66 +276,21 @@ const readInitialAllocationStateOn = async (
   const priorQuery = from(allocTable)
     .where({ idempotencyKey: keys?.both ?? [] })
     .everyColumn();
-  if (input.includeKit) {
-    const [featureRows, bookings, priors, kitLinks] = await readBatchOn(tx, [
-      enabledFeaturesSettingQuery(),
-      targetBookingQuery(input),
-      priorQuery,
-      kitDescendantLinksQuery(input.stockItemId),
-    ]);
-    return {
-      bookings,
-      kitLinks,
-      priors,
-      warehouseEnabled: isWarehouseEnabledFromRows(featureRows),
-    };
-  }
-  const [featureRows, bookings, priors] = await readBatchOn(tx, [
-    enabledFeaturesSettingQuery(),
-    targetBookingQuery(input),
-    priorQuery,
-  ]);
-  return {
-    bookings,
-    kitLinks: [] as DecodedRowOf<"stock_item_accessories">[],
-    priors,
-    warehouseEnabled: isWarehouseEnabledFromRows(featureRows),
-  };
+  const reads = [targetBookingQuery(input), priorQuery] as const;
+  return input.includeKit
+    ? readWarehouseBatchOn(tx, [
+        ...reads,
+        kitDescendantLinksQuery(input.stockItemId),
+      ])
+    : readWarehouseBatchOn(tx, reads);
 };
-
-const transferRootWrite = (
-  item: LiveAllocationItem,
-): PlaintextStockItemWrite =>
-  item.trackingMode === UNIT_TRACKING_MODE
-    ? {
-        changes: { revision: item.revision + 1 },
-        guard: sameRevisionAndStatus(item),
-        id: item.id,
-      }
-    : unitStatusWrite(item, "available");
-
-const itemWritesForCommit = (
-  planned: readonly PlannedAllocationItem[],
-  itemsById: ReadonlyMap<number, LiveAllocationItem>,
-  input: CommitAllocationInput,
-): PlaintextStockItemWrite[] =>
-  mapNotNullish(
-    (entry: PlannedAllocationItem): PlaintextStockItemWrite | null => {
-      const item = requiredMapValue(itemsById, entry.itemId);
-      if (!entry.isAccessory && input.transferRevision !== undefined) {
-        return transferRootWrite(item);
-      }
-      const nextStatus = nextStatusAfterCreate(item, input.status);
-      return nextStatus === null ? null : unitStatusWrite(item, nextStatus);
-    },
-  )(planned);
 
 const commitActivityMessage = (
   input: CommitAllocationInput,
   sku: string,
   listingName: string,
 ): string =>
-  input.transferRevision !== undefined
+  input.transfer !== undefined
     ? `Transferred manual hold on '${sku}' (qty ${input.quantity}) to '${listingName}'`
     : `${STOCK_ALLOCATION_ACTIVITY_NAME} '${sku}' (${input.status}, qty ${input.quantity}) on '${listingName}'`;
 
@@ -394,10 +320,9 @@ const commitStockAllocationOn = async (
   input: CommitAllocationInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> => {
   const keys = allocationKeys(input);
-  const { bookings, kitLinks, priors, warehouseEnabled } =
-    await readInitialAllocationStateOn(tx, input, keys);
-  if (!warehouseEnabled) return errorResult({ code: "warehouse_disabled" });
-  const [booking] = bookings;
+  const initial = await readInitialAllocationStateOn(tx, input, keys);
+  if (!initial.ok) return initial;
+  const [[booking], priors, kitLinks = []] = initial.value;
   if (booking === undefined) return errorResult({ code: "booking_missing" });
   if (keys !== null && priors[0] !== undefined) {
     return resolveIdempotentReplayOn(tx, input, keys, priors[0]);
@@ -428,21 +353,21 @@ const commitStockAllocationOn = async (
   );
   if (!validated.ok) return validated;
   const { itemsById, rootItem } = validated.value;
-
-  const now = nowIso();
   const { accessoryAllocations, savedRoot } = await insertPlannedAllocationsOn(
     tx,
     planned,
     input,
     keys,
-    now,
+    itemsById,
   );
-  const itemWrites = itemWritesForCommit(planned, itemsById, input);
-  await writtenBatchOn(
-    tx,
-    plaintextStockItemEntries(itemWrites),
-    movementStatementsFor(itemWrites, now),
-  );
+  if (input.transfer !== undefined) {
+    const { holdId, holdRevision } = input.transfer;
+    await writtenRowOn(
+      tx,
+      transferHoldStatement(holdId, holdRevision, savedRoot.id),
+      holdId,
+    );
+  }
   await logActivity(
     commitActivityMessage(input, rootItem.sku, booking.listingName),
     booking.listingId,
@@ -488,6 +413,6 @@ export const commitReviewedStockAssignment = (
   commitStockAllocation({
     ...reviewedCommitBase(input),
     ...(input.kind === "transfer_hold"
-      ? { status: "reserved" as const, transferRevision: input.revision }
+      ? { status: "reserved" as const, transfer: input }
       : { status: input.status }),
   });

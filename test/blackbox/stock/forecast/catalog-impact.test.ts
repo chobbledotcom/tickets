@@ -6,23 +6,111 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { CatalogImpactConflictSchema } from "#shared/stock/forecast/catalog-impact.ts";
+import { ApproveStockPlanResponseSchema } from "#shared/stock/plan/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import {
   addPool,
+  FORECAST_API,
   hire,
   linkPoolListing,
   POOLS_LIST,
   POOLS_PATH,
+  readForecast,
   SAT,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { changeItem, LIST, PATH } from "#test/blackbox/stock/items.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const THU = parseDateStringOrThrow("2026-12-17", "thu");
 
 describeWithEnv("blackbox > stock catalog edit impact", { db: true }, () => {
+  it("keeps an extra speaker separate from assigned stock on the order, forecast, review and approval", async () => {
+    using _clock = new FakeTime(`${THU}T10:00:00.000Z`);
+    const room = await hire("Pair of speakers");
+    const { api, app, daily } = room;
+    const pool = await addPool(api, "Stage speakers");
+    const first = await room.unit("LEFT", { pool_id: pool.id });
+    const second = await room.unit("RIGHT", { pool_id: pool.id });
+    const other = await room.unit("OTHER");
+    await linkPoolListing(api, pool.id, daily.id, 2);
+    const line = await room.book("Alice", SAT);
+    await room.reserve(line, first);
+    await room.reserve(line, other);
+
+    const progress = async (allocated: number) => {
+      const tab = await app.get(`${line.path}/stock`);
+      expectIncludesAll(tab.html, [
+        t("stock.allocation.requirement_progress", {
+          allocated,
+          name: pool.name,
+          required: 2,
+        }),
+        t("stock.handover.extra", { count: 1, sku: other.sku }),
+      ]);
+    };
+    await progress(1);
+    const forecast = () => readForecast(api, `?from=${SAT}&to=${SAT}`);
+    const before = await forecast();
+    expect(before.days[0]?.resources).toMatchObject([
+      { allocated: 1, id: pool.id, kind: "pool", needed: 2, unassigned: 1 },
+    ]);
+    const [group] = before.plan_groups;
+    const picks = [
+      {
+        listing_attendee_id: line.listingAttendeeId,
+        quantity: 1,
+        stock_item_id: second.id,
+      },
+    ];
+    expect(group?.result).toEqual({ kind: "suggested", picks });
+    const approved = wireAnswer(
+      await api.post(`${FORECAST_API}/approve`, {
+        booking_ids: [line.listingAttendeeId],
+        idempotency_key: "complete-speaker-pair",
+        picks,
+        review: group?.review,
+      }),
+      ApproveStockPlanResponseSchema,
+      201,
+    );
+    expect(approved.allocations).toMatchObject([
+      { ...picks[0], status: "reserved" },
+    ]);
+    await progress(2);
+    const after = await forecast();
+    expect(after.plan_groups).toEqual([]);
+    expect(after.days[0]?.resources).toMatchObject([
+      { allocated: 2, id: pool.id, kind: "pool", needed: 2, unassigned: 0 },
+    ]);
+
+    const preview = await api.put(
+      `${POOLS_PATH}/${pool.id}/listings/${daily.id}`,
+      {
+        quantity_required: 1,
+      },
+    );
+    const impact = wireAnswer(preview, CatalogImpactConflictSchema, 409);
+    expect(impact.affected_orders).toMatchObject([
+      {
+        changes: [
+          {
+            after_allocated: 1,
+            after_required: 1,
+            before_allocated: 2,
+            before_required: 2,
+            resource_id: pool.id,
+            resource_kind: "pool",
+          },
+        ],
+        listing_attendee_id: line.listingAttendeeId,
+      },
+    ]);
+    expect(await room.list()).toHaveLength(3);
+  });
+
   it("previews, rechecks drift, and applies pool membership edits via HTML and API without moving existing assignments", async () => {
     using _clock = new FakeTime(`${THU}T10:00:00.000Z`);
     const room = await hire("Pool Hire");

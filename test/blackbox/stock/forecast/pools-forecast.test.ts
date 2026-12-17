@@ -257,7 +257,6 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       "TENT-02",
       "TENT-01",
       t("stock.forecast.unassigned_item", {
-        count: 3,
         customer: "Bob",
         listing: "Weekend Bell Tent",
       }),
@@ -324,13 +323,17 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     expect((await owner.get(`${order}/stock`)).html).toContain(progress);
     const range = `?from=${day}&to=${day}`;
     const before = await owner.get(FORECAST_PAGE + range);
-    expect(before.html).toContain(t("stock.forecast.ready"));
+    expect(before.html).toContain(t("stock.forecast.enough"));
+    expect(before.html).not.toContain(t("stock.handover.ready"));
     expect(before.html).not.toContain("forecast-alerts");
     const refund = await owner.submit(`${order}/refund`, {
       confirmIdentifier: buyer.name,
     });
     expect(refund.status).toBe(302);
-    expect((await owner.get(`${order}/stock`)).html).not.toContain(progress);
+    const refunded = await owner.get(`${order}/stock`);
+    expect(refunded.html).not.toContain(progress);
+    expect(refunded.html).not.toContain(t("stock.handover.ready"));
+    expect(refunded.html).toContain(t("stock.handover.refunded"));
     const { days } = await readForecast(api, range);
     expect(days[0]?.alerts).toEqual([
       {

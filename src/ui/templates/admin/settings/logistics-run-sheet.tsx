@@ -48,6 +48,7 @@ const RUN_SHEET_VARIABLES = [
   ["leg.done", "settings.run_sheet.var.leg_done"],
   ["leg.mark_form", "settings.run_sheet.var.leg_mark_form"],
   ["labels.stock", "settings.run_sheet.var.labels_stock"],
+  ["booking.stock_summary", "settings.run_sheet.var.stock_summary"],
   ["booking.stock_skus", "settings.run_sheet.var.booking_stock_skus"],
   ["booking.stock", "settings.run_sheet.var.booking_stock"],
   ["booking.stock_bulk_form", "settings.run_sheet.var.booking_stock_bulk_form"],

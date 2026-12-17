@@ -116,6 +116,7 @@ export const HIRE_ITEMS = [
   cable("PWR-10", "Power Leads", "10-metre mains extension leads.", 20, 1_200),
   cable("DMX-5", "DMX Cables", "5-metre lighting control cables.", 12, 300),
   unit("MIX-01", mixer, "WH1/A"),
+  cable("CBL-01", "Power Cables", "Spare stage power cables.", 5, 300),
 ] as const;
 
 /* jscpd:ignore-start -- static data, not code */

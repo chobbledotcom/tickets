@@ -38,6 +38,7 @@ import {
   StockFilterBar,
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
+import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
 import {
   defineWritableActionTable,
@@ -49,6 +50,7 @@ import {
   allocationDateText,
   attendeeStockHref,
   itemStatusWord,
+  ReturnLocations,
   revisionEditPanel,
   StatusPanel,
   StockRecordSheet,
@@ -290,10 +292,11 @@ export const StockItemOverviewPanel = (
         value: itemStatusWord(item.status),
       }}
     >
+      <ReturnLocations />
+      <StockHoldsPanel item={item} overview={overview} />
       <StatusPanel
         allowedEvents={overview.allowedEvents}
         kind="item"
-        manualHold={overview.manualHold}
         row={item}
       />
       <TablePanel

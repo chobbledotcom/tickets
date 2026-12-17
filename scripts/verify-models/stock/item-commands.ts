@@ -1,3 +1,4 @@
+import { createListing } from "#db/listings/records.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -6,16 +7,22 @@ import {
   directKitLinks,
   kitLinkOps,
 } from "#db/stock/accessories.ts";
+import { allocateStockToBooking } from "#db/stock/allocations/writes.ts";
 import { itemMovementsQuery, shownMovement } from "#db/stock/item-reads.ts";
 import {
   deleteStockItem,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
+import { once } from "#fp";
 import {
   beforeAfterFields,
   type TlaFact,
 } from "#scripts/verify-models/data.ts";
+import {
+  bookDailySlot,
+  dailyListingInput,
+} from "#scripts/verify-models/stock/booking-setup.ts";
 import {
   addItem,
   addLocation,
@@ -63,7 +70,7 @@ const ROUTES: Record<StockItemStatus, readonly StockItemEvent[]> = {
   in_transit: ["dispatch_transfer"],
   maintenance: ["start_maintenance"],
   missing: ["report_missing"],
-  reserved: ["reserve"],
+  reserved: [],
   retired: ["retire"],
 };
 /* jscpd:ignore-end */
@@ -188,6 +195,23 @@ const send = (
   }
 };
 
+/** All reserved items belong to one real order in this model database. */
+const reservationLine = once(async () => {
+  const listing = await createListing(
+    await dailyListingInput({
+      customisableDays: false,
+      durationDays: 1,
+      name: "Weekend",
+      slug: "weekend",
+    }),
+  );
+  return bookDailySlot(listing.id, {
+    date: "2026-06-13",
+    durationDays: 1,
+    name: "alice",
+  });
+});
+
 /** Add one item at a new location, and bring it to the status of the case.
  *  A second new location waits for a move, and a companion item serves kit
  *  links. */
@@ -207,6 +231,16 @@ const prepare = async (at: number, kase: Case) => {
     async (event) =>
       transitionStockItem(id, { event, revision: (await stored(id)).revision }),
   );
+  if (kase.status === "reserved") {
+    requireSuccess(
+      await allocateStockToBooking({
+        listingAttendeeId: (await reservationLine()).bookingId,
+        quantity: 1,
+        status: "reserved",
+        stockItemId: id,
+      }),
+    );
+  }
   if (kase.linked === true) {
     requireSuccess(
       await attachAccessory(id, accessoryId),
@@ -253,8 +287,8 @@ export const staleCheckInData = commands.control(
 );
 
 /** A retired item returns to use. */
-export const releasedRetiredData = commands.control(
-  { action: "release", beforeStatus: "retired", outcome: "refused" },
+export const returnedRetiredData = commands.control(
+  { action: "check_in", beforeStatus: "retired", outcome: "refused" },
   moved("available"),
 );
 

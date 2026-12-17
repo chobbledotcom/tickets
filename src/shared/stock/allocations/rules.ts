@@ -1,15 +1,12 @@
 // effects: pure
-/** Date-aware booking allocation windows, manual-hold predicates, sweep-line
- *  overlap checks, and shared refusal tables. */
+/** Booking windows and stock allocation refusals. */
 
 import { sumOf } from "#fp";
 import { addDays, zonedCalendarDay } from "#shared/dates.ts";
-import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import { destinationChanged } from "#shared/stock/hierarchy.ts";
-import {
-  type AllocationCreateStatus,
-  isStockItemReserved,
-  type StockAllocationStatus,
+import type {
+  AllocationCreateStatus,
+  StockAllocationStatus,
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 import { STATUS_TRANSITION_FAILURE_STATUS } from "#shared/stock/status-machine.ts";
@@ -131,18 +128,6 @@ export const bookingWindowsEqual = (
   a === null || b === null
     ? a === b
     : a.startDay === b.startDay && a.endDay === b.endDay;
-
-/** Whether an item holds a manual reservation (reserved with no active orders). */
-export const hasManualHold = (
-  item: Pick<StockItemCoreFields, "status">,
-  hasAnyActiveAllocation: boolean,
-): boolean => isStockItemReserved(item) && !hasAnyActiveAllocation;
-
-/** Whether an item holds a manual reservation given all its active claims. */
-export const manualReservationOf = (
-  item: Pick<StockItemCoreFields, "status">,
-  active: readonly Pick<ActiveAllocationInterval, "status">[],
-): boolean => hasManualHold(item, active.length > 0);
 
 /** Whether two booking windows overlap. An undated window (`null`)
  *  conservatively overlaps every window. Adjacent half-open windows such as

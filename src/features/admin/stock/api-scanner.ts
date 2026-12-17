@@ -99,11 +99,11 @@ const wireInspectedRecord = (
       ),
       attributes: inspected.attributes,
       checkedOutQuantity: inspected.checkedOutQuantity,
+      heldQuantity: inspected.heldQuantity,
       item: recordWireRow(inspected.item, STOCK_PRIVATE_KEYS.stock_item),
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),
       location: inspected.location,
-      manualHold: inspected.manualHold,
     });
   }
   const capacity = wireLocationCapacity(inspected.capacity);

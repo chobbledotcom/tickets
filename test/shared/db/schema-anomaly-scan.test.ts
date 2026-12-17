@@ -12,6 +12,7 @@ import {
   SAT,
   SUN,
 } from "#test/blackbox/stock/allocations/helpers.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -388,44 +389,51 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     ).toBe(false);
   });
 
-  it("flags legacy manual holds overlapped by an order reservation, but not clean transfers", async () => {
+  it("flags reserved units without active orders but accepts transfers and future reservations", async () => {
     const room = await hire("Anomaly Sound");
     const legacy = await room.unit("LEG-01");
+    const cancelled = await room.unit("OLD-01");
     const transferred = await room.unit("TRN-01");
     const normal = await room.unit("NRM-01");
     const alice = await room.book("Alice", SAT);
 
-    await room.itemEvent(legacy, "reserve");
+    const previous = await room.reserve(alice, cancelled);
+    await room.move(previous, "cancel");
     await execute(
-      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, initial_status, created, updated_at)
-          VALUES (${alice.listingAttendeeId}, ${legacy.id}, 1, 'reserved', 'reserved', '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')`,
+      sql`UPDATE stock_items SET status = 'reserved'
+          WHERE id IN (${legacy.id}, ${cancelled.id})`,
     );
 
-    const held = await room.itemEvent(transferred, "reserve");
+    const held = await placeHold(room.api, transferred, "Alice", SAT);
     const transferRes = await room.api.post(
       "/api/admin/stock-allocations/transfer-hold",
       {
         attendee_id: alice.attendeeId,
         expected_dates: { end_day: SUN, start_day: SAT },
         expected_order_quantity: 1,
+        hold_id: held.id,
+        hold_revision: held.revision,
         idempotency_key: "clean-transfer-1",
         include_kit: false,
         kind: "transfer_hold",
         listing_attendee_id: alice.listingAttendeeId,
         quantity: 1,
-        revision: held.revision,
+        revision: transferred.revision,
         stock_item_id: transferred.id,
       },
     );
     expect(transferRes.status).toBe(201);
     await room.reserve(alice, normal);
 
-    expect((await scanSchemaAnomalies()).anomalies).toEqual([
-      {
-        key: "stock_manual_hold_overlap",
-        recordId: `stock_item:${legacy.id}`,
+    expect((await scanSchemaAnomalies()).anomalies).toEqual(
+      [legacy, cancelled].map(({ id }) => ({
+        key: "stock_reserved_unit_without_allocation",
+        recordId: `stock_item:${id}`,
         state: "reserved",
-      },
-    ]);
+      })),
+    );
+    expect((await room.app.get("/admin/schema")).html).toContain(
+      "A single item is reserved but has no active order.",
+    );
   });
 });

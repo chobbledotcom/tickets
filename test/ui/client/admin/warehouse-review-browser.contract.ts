@@ -10,6 +10,7 @@ import {
   FORECAST_API,
   FORECAST_PAGE,
   hire,
+  linkItemListing,
   linkPoolListing,
   today,
 } from "#test/blackbox/stock/allocations/helpers.ts";
@@ -99,6 +100,48 @@ describeWithBrowser("interrupted warehouse work", { db: true }, (contract) => {
         .first()
         .waitFor();
       expect((await room.current(unit)).status).toBe("available");
+    });
+  });
+
+  it("distinguishes available stock, a complete reservation and a partial handover", async () => {
+    const room = await hire("Microphones");
+    const day = today();
+    const mic = await room.unit("MIC-STAGE");
+    const stand = await room.unit("STAND");
+    await linkItemListing(room.api, mic.id, room.daily.id);
+    await room.requireAccessory(mic, stand);
+    const order = await room.book("Uma", day);
+    await contract.withPage(async (page) => {
+      await page.goto(`${FORECAST_PAGE}?from=${day}&to=${day}`);
+      await page
+        .getByText(t("stock.forecast.enough"), { exact: true })
+        .first()
+        .waitFor();
+      expect(await page.getByText(t("stock.handover.ready")).count()).toBe(0);
+      const { allocation } = await room.create(order, mic, {
+        include_kit: true,
+        status: "reserved",
+      });
+      await page.goto(`${order.path}/stock`);
+      await page
+        .getByText(t("stock.handover.ready"), { exact: true })
+        .waitFor();
+      await page
+        .getByRole("row")
+        .filter({ hasText: mic.sku })
+        .getByRole("button", {
+          exact: true,
+          name: t("stock.allocation.event.check_out"),
+        })
+        .click();
+      await page
+        .getByText(t("stock.handover.partial"), { exact: true })
+        .waitFor();
+      expect(await page.getByText(t("stock.handover.ready")).count()).toBe(0);
+      expect(await room.list()).toContainEqual(
+        expect.objectContaining({ id: allocation.id, status: "checked_out" }),
+      );
+      expect((await room.current(stand)).status).toBe("reserved");
     });
   });
 

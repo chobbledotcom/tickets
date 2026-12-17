@@ -1,33 +1,22 @@
 /** Atomic approval of a reviewed cross-order stock forecast plan. */
 
 import { logActivities } from "#db/activity-log.ts";
-import {
-  enabledFeaturesSettingQuery,
-  isWarehouseEnabledFromRows,
-} from "#db/admin-features.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchOn } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { createAllocationsOn } from "#db/stock/allocations/create.ts";
 import { allocationsByKeyGlobQuery } from "#db/stock/allocations/guards.ts";
 import type { StockAllocation } from "#db/stock/allocations/writes.ts";
 import { readForecastSnapshotOn } from "#db/stock/forecast/reads.ts";
-import {
-  movementStatementsFor,
-  type PlaintextStockItemWrite,
-  plaintextStockItemEntries,
-  unitStatusWrite,
-  writtenBatchOn,
-} from "#db/stock/tx-writes.ts";
-import { byId, fieldById, mapNotNullish, requiredMapValue, unique } from "#fp";
-import { nowIso } from "#shared/now.ts";
+import { readWarehouseBatchOn } from "#db/stock/warehouse.ts";
+import { byId, fieldById, requiredMapValue, unique } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type ApprovalRefusal,
+  type ApprovalScope,
   approvalActivities,
-  approvalTargetIds,
+  approvalScope,
   decidePlanApproval,
   matchesPlanReplay,
   type VerifiedPlan,
@@ -37,12 +26,8 @@ import type {
   ProposedPick,
 } from "#shared/stock/plan/result.ts";
 import { datedBookingsOf } from "#shared/stock/plan/verify.ts";
-import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-
-const allocTable = tables.stock_allocations;
-const allocRecords = recordsOf(allocTable);
 
 type ApproveStockPlanError =
   | ApprovalRefusal
@@ -64,13 +49,11 @@ const checkAuthorityAndReplayOn = async (
   tx: TxScope,
   command: ApproveStockPlanCommand,
 ): Promise<Result<ApproveStockPlanSuccess, ApproveStockPlanError> | null> => {
-  const [featureRows, priors] = await readBatchOn(tx, [
-    enabledFeaturesSettingQuery(),
+  const snapshot = await readWarehouseBatchOn(tx, [
     allocationsByKeyGlobQuery(`plan:${command.idempotencyKey}:*`),
   ]);
-  if (!isWarehouseEnabledFromRows(featureRows)) {
-    return errorResult({ code: "warehouse_disabled" });
-  }
+  if (!snapshot.ok) return snapshot;
+  const [priors] = snapshot.value;
   if (priors.length === 0) return null;
   return matchesPlanReplay(command, priors)
     ? okResult({ allocations: priors, replayed: true })
@@ -93,20 +76,17 @@ export const planApprovalInputFrom = (
 });
 
 const validatePlanOn = (
-  command: ApproveStockPlanCommand,
+  scope: ApprovalScope,
   snapshot: Snapshot,
   liveToday: DateString,
 ): Result<VerifiedPlan, ApproveStockPlanError> => {
   if (
     snapshot.discoveryOverflow ||
-    command.bookingIds.some((id) => snapshot.incompleteBookingIds.has(id))
+    scope.targetIds.some((id) => snapshot.incompleteBookingIds.has(id))
   ) {
     return errorResult({ code: "invalid_plan" });
   }
-  return decidePlanApproval(
-    command,
-    planApprovalInputFrom(snapshot, liveToday),
-  );
+  return decidePlanApproval(scope, planApprovalInputFrom(snapshot, liveToday));
 };
 
 const commitApprovedPlanOn = async (
@@ -115,39 +95,15 @@ const commitApprovedPlanOn = async (
   items: Snapshot["items"],
 ): Promise<ApproveStockPlanSuccess> => {
   const { bookings, idempotencyKey, sortedPicks } = plan;
-  const now = nowIso();
-  const allocEntries = await Promise.all(
-    sortedPicks.map(async (pick) => ({
-      id: pick.stockItemId,
-      statement: await allocRecords.insertStatement({
-        created: now,
-        idempotencyKey: planPickKey(idempotencyKey, pick),
-        initialStatus: "reserved",
-        listingAttendeeId: pick.listingAttendeeId,
-        quantity: pick.quantity,
-        revision: 1,
-        status: "reserved",
-        stockItemId: pick.stockItemId,
-        updatedAt: now,
-      }),
-    })),
-  );
   const itemsById = byId(items);
-  const itemWrites: PlaintextStockItemWrite[] = mapNotNullish(
-    (itemId: number) => {
-      const item = requiredMapValue(itemsById, itemId);
-      return item.trackingMode === UNIT_TRACKING_MODE &&
-        item.status === "available"
-        ? unitStatusWrite(item, "reserved")
-        : null;
-    },
-  )(unique(sortedPicks.map((p) => p.stockItemId)));
-  const saved = await writtenBatchOn(
-    tx,
-    allocEntries,
-    movementStatementsFor(itemWrites, now),
-    plaintextStockItemEntries(itemWrites),
-  );
+  const rows = sortedPicks.map((pick) => ({
+    idempotencyKey: planPickKey(idempotencyKey, pick),
+    item: requiredMapValue(itemsById, pick.stockItemId),
+    listingAttendeeId: pick.listingAttendeeId,
+    quantity: pick.quantity,
+    status: "reserved" as const,
+  }));
+  const saved = await createAllocationsOn(tx, rows);
   const listingNames = fieldById("name")(
     resultRows(
       await tx.execute(
@@ -169,15 +125,15 @@ export const approveStockPlan = (
   withTransaction(async (tx) => {
     const early = await checkAuthorityAndReplayOn(tx, command);
     if (early !== null) return early;
-    const targetIds = approvalTargetIds(command);
-    if (targetIds === null) return errorResult({ code: "invalid_plan" });
+    const scope = approvalScope(command);
+    if (scope === null) return errorResult({ code: "invalid_plan" });
 
     const liveToday = todayDateInTz(settingsRead.timezone);
     const snapshot = await readForecastSnapshotOn(tx, {
-      extraBookingIds: targetIds,
+      extraBookingIds: scope.targetIds,
       today: liveToday,
     });
-    const validated = validatePlanOn(command, snapshot, liveToday);
+    const validated = validatePlanOn(scope, snapshot, liveToday);
     if (!validated.ok) return validated;
     return okResult(
       await commitApprovedPlanOn(tx, validated.value, snapshot.items),

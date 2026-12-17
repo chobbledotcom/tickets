@@ -5,6 +5,7 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { boxText } from "#test/blackbox/settings.ts";
 import {
   ALLOC_TRANSITION_HTML,
   allocationConflict,
@@ -12,7 +13,6 @@ import {
   deliveryRoom,
   hire,
   linkItemListing,
-  pressStock,
   readForecast,
   SHEET,
 } from "#test/blackbox/stock/allocations/helpers.ts";
@@ -81,13 +81,22 @@ describeWithEnv(
       });
       expect((await room.current(speaker)).status).toBe("reserved");
 
-      // HTML Stock tab transition also refuses and shows Friday.
+      // The Stock tab explains the refusal. A stale form must still fail.
       const alicePage = await room.app.get(`${aliceSat.path}/stock`);
-      const htmlRefused = await pressStock(
-        room.app,
-        alicePage,
-        t("stock.allocation.event.check_out"),
-      );
+      expect(alicePage.html).toContain(FRI);
+      expect(alicePage.html).toContain(`href="${bobFri.path}/stock"`);
+      expect(alicePage.html).not.toContain('value="check_out"');
+      expect(alicePage.html).not.toContain(t("stock.handover.ready"));
+      const target = {
+        allocationId: String(aliceRes.id),
+        event: "check_out",
+        revision: String(aliceRes.revision),
+      };
+      const htmlRefused = await room.app.postRaw(ALLOC_TRANSITION_HTML, {
+        ...target,
+        csrfToken: boxText(alicePage.html, "csrfToken"),
+        returnTo: `${aliceSat.path}/stock`,
+      });
       expect(htmlRefused.status).toBe(302);
       const flashed = await room.app.get(
         htmlRefused.location ?? `${aliceSat.path}/stock`,
@@ -101,11 +110,15 @@ describeWithEnv(
       clock.tick(20_000);
       const driverSheet = await room.driver.get(SHEET);
       expect(driverSheet.status).toBe(200);
-      const driverRefused = await pressStock(
-        room.driver,
-        driverSheet,
-        t("stock.allocation.event.check_out"),
-      );
+      expect(driverSheet.html).toContain(FRI);
+      expect(driverSheet.html).not.toContain(bobFri.path);
+      expect(driverSheet.html).not.toContain('value="check_out"');
+      expect(driverSheet.html).not.toContain(t("stock.handover.ready"));
+      const driverRefused = await room.driver.postRaw(`${SHEET}/stock`, {
+        ...target,
+        csrfToken: boxText(driverSheet.html, "csrfToken"),
+        date: SAT,
+      });
       expect(driverRefused.status).toBe(302);
       const driverFlashed = await room.driver.get(
         driverRefused.location ?? SHEET,

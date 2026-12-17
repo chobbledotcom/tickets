@@ -2,43 +2,34 @@
 /** Shared pure feasibility verifier and canonical review snapshot helpers used
  *  by both the cross-order planner search and atomic plan approval. */
 
-import {
-  byId,
-  identity,
-  mapBy,
-  mapNotNullish,
-  requiredMapValue,
-  sumByKey,
-} from "#fp";
+import { byId, identity, mapBy, mapNotNullish, requiredMapValue } from "#fp";
 import { addDays, dateRange } from "#shared/dates.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { findAllocationCapacityConflict } from "#shared/stock/allocations/custody-calendar.ts";
 import {
-  type ActiveAllocationInterval,
   type AllocationCoreFields,
   type BookingWindow,
-  manualReservationOf,
+  windowCoversDay,
 } from "#shared/stock/allocations/rules.ts";
 import {
+  coverBooking,
   type DemandCatalog,
+  type DemandIndex,
   type DemandItem,
-  lazyKitLookup,
+  exactTotals,
+  indexDemand,
   mergeItemCounts,
-  mergeMaxByKey,
-  resourceKey,
-  type StockResourceKey,
   subtractItemCounts,
-  usableQuantityByItem,
 } from "#shared/stock/forecast/demand.ts";
 import {
   type KitNeeds,
   kitTotals,
-  poolKitCredits,
 } from "#shared/stock/forecast/pool-credits.ts";
 import {
-  type RequiredAccessory,
-  safeKitQuantity,
-} from "#shared/stock/kit-rollup.ts";
+  claimsByItem,
+  type HoldInterval,
+  type ItemClaim,
+} from "#shared/stock/holds.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
 import type { PlanBooking, ProposedPick } from "#shared/stock/plan/result.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
@@ -63,7 +54,9 @@ export type PlanItem = DemandItem & {
 };
 
 /** Catalog snapshot passed to planner and verifier. */
-export type PlanCatalog = DemandCatalog<PlanItem>;
+export type PlanCatalog = DemandCatalog<PlanItem> & {
+  readonly holds?: readonly HoldInterval[];
+};
 
 /** Shared snapshot inputs for planning, reviewing, and verifying one group. */
 export type PlanSnapshotInput = {
@@ -122,33 +115,6 @@ export const sortById = <Row extends { readonly id: number }>(
   rows: readonly Row[],
 ): readonly Row[] => rows.toSorted((a, b) => a.id - b.id);
 
-/** Expand one booking's explicit direct/pool needs scaled by booking quantity. */
-export const bookingExplicitNeeds = (
-  catalog: PlanCatalog,
-  booking: Pick<PlanBooking, "listingId" | "quantity" | "refunded">,
-): {
-  readonly direct: ReadonlyMap<number, number>;
-  readonly pools: ReadonlyMap<number, number>;
-} => {
-  if (booking.refunded || booking.quantity <= 0) {
-    return { direct: new Map(), pools: new Map() };
-  }
-  const direct = sumByKey(
-    (link: PlanCatalog["itemLinks"][number]) => link.stockItemId,
-    (link) =>
-      safeKitQuantity(
-        booking.quantity * link.quantityRequired,
-        link.stockItemId,
-      ),
-  )(catalog.itemLinks.filter((link) => link.listingId === booking.listingId));
-  const pools = sumByKey(
-    (link: PlanCatalog["poolLinks"][number]) => link.poolId,
-    (link) =>
-      safeKitQuantity(booking.quantity * link.quantityRequired, link.poolId),
-  )(catalog.poolLinks.filter((link) => link.listingId === booking.listingId));
-  return { direct, pools };
-};
-
 /** Compute exact total quantity required per physical item on one booking
  *  given its direct needs and chosen pool-member root quantities. */
 export const exactItemRequirementsForBooking = (
@@ -162,92 +128,6 @@ export const exactItemRequirementsForBooking = (
   );
 };
 
-const exactTotals = (
-  direct: ReadonlyMap<number, number>,
-  poolMemberRoots: ReadonlyMap<number, number>,
-  implied: ReadonlyMap<number, number>,
-) => {
-  const directOrKit = mergeMaxByKey(direct, implied);
-  const totals = mergeItemCounts(poolMemberRoots, directOrKit);
-  for (const [id, total] of totals) safeKitQuantity(total, id);
-  return totals;
-};
-
-/** Set of item IDs that currently hold a manual reservation. */
-export const manualHoldItemIdsOf = (
-  items: readonly DemandItem[],
-  activeByItem: ReadonlyMap<number, readonly ActiveAllocationInterval[]>,
-): ReadonlySet<number> =>
-  new Set(
-    items
-      .filter((item) =>
-        manualReservationOf(item, activeByItem.get(item.id) ?? []),
-      )
-      .map((item) => item.id),
-  );
-
-/** Build a combined `item:` / `pool:` resource count map. */
-export const explicitResourceMap = (
-  direct: ReadonlyMap<number, number>,
-  pools: ReadonlyMap<number, number>,
-): ReadonlyMap<StockResourceKey, number> =>
-  new Map<StockResourceKey, number>([
-    ...[...direct.entries()].map(
-      ([id, qty]) => [resourceKey("item", id), qty] as const,
-    ),
-    ...[...pools.entries()].map(
-      ([id, qty]) => [resourceKey("pool", id), qty] as const,
-    ),
-  ]);
-
-type BookingCreditInput = {
-  readonly booking: PlanBooking;
-  readonly catalog: PlanCatalog;
-  readonly fixedRows: readonly PlanAllocation[];
-  readonly itemsById: ReadonlyMap<number, DemandItem>;
-  readonly requiredFor: (itemId: number) => readonly RequiredAccessory[];
-};
-
-/** Credit fixed (plus optional proposed) usable allocations on one booking
- *  and expand exact item requirements for the resulting pool-member roots. */
-export const creditAndExpandBooking = (
-  input: BookingCreditInput & {
-    readonly pickByItem?: ReadonlyMap<number, number> | undefined;
-  },
-) => {
-  const { direct, pools } = bookingExplicitNeeds(input.catalog, input.booking);
-  const fixedByItem = usableQuantityByItem(input.fixedRows, input.itemsById);
-  const { fixedPoolRoots, implied, poolCredited, poolMemberRoots } =
-    poolKitCredits({
-      directNeeds: direct,
-      fixedByItem,
-      itemsById: input.itemsById,
-      pickByItem: input.pickByItem,
-      pools,
-      requiredFor: input.requiredFor,
-    });
-  return {
-    direct,
-    directCredited: input.pickByItem
-      ? mergeItemCounts(fixedByItem, input.pickByItem)
-      : fixedByItem,
-    exact: exactTotals(direct, poolMemberRoots, implied),
-    fixedByItem,
-    fixedPoolRoots,
-    poolCredited,
-    poolMemberRoots,
-    pools,
-  };
-};
-
-const needsAllMet = (
-  required: ReadonlyMap<number, number>,
-  credited: ReadonlyMap<number, number>,
-): boolean =>
-  [...required.entries()].every(
-    ([id, need]) => (credited.get(id) ?? 0) >= need,
-  );
-
 const mapsExactlyEqual = (
   left: ReadonlyMap<number, number>,
   right: ReadonlyMap<number, number>,
@@ -256,18 +136,14 @@ const mapsExactlyEqual = (
   [...left.entries()].every(([id, qty]) => right.get(id) === qty);
 
 const verifyBookingPicks = (
-  input: BookingCreditInput,
+  index: DemandIndex,
+  booking: PlanBooking,
+  fixedRows: readonly PlanAllocation[],
   picks: readonly ProposedPick[],
 ): Result<void, PlanVerifyFailure> => {
-  const pickByItem = new Map(
-    picks.map((pick) => [pick.stockItemId, pick.quantity] as const),
-  );
-  const { direct, directCredited, exact, fixedByItem, poolCredited, pools } =
-    creditAndExpandBooking({ ...input, pickByItem });
-  if (
-    !needsAllMet(direct, directCredited) ||
-    !needsAllMet(pools, poolCredited)
-  ) {
+  const { exact, fixedByItem, pickByItem, remDirect, unresolvedPools } =
+    coverBooking(index, booking, fixedRows, { kind: "proposed", picks });
+  if (remDirect.size > 0 || unresolvedPools.size > 0) {
     return errorResult("incomplete_booking");
   }
   const requiredPicks = subtractItemCounts(exact, fixedByItem);
@@ -280,7 +156,6 @@ const checkOnePickShape = (
   pick: ProposedPick,
   bookingsById: ReadonlyMap<number, PlanBooking>,
   itemsById: ReadonlyMap<number, DemandItem>,
-  manualHolds: ReadonlySet<number>,
 ): PlanVerifyFailure | null => {
   if (pick.quantity <= 0 || !bookingsById.has(pick.listingAttendeeId)) {
     return "invalid_pick";
@@ -289,7 +164,6 @@ const checkOnePickShape = (
   if (item === undefined || !isStockItemUsable(item)) {
     return "item_unavailable";
   }
-  if (manualHolds.has(item.id)) return "manual_hold";
   return item.trackingMode === UNIT_TRACKING_MODE &&
     pick.quantity > UNIT_QUANTITY
     ? "invalid_pick"
@@ -297,7 +171,7 @@ const checkOnePickShape = (
 };
 
 const verifyGroupCapacity = (input: {
-  readonly activeByItem: ReadonlyMap<number, readonly PlanAllocation[]>;
+  readonly activeByItem: ReadonlyMap<number, readonly ItemClaim[]>;
   readonly bookingsById: ReadonlyMap<number, PlanBooking>;
   readonly itemsById: ReadonlyMap<number, DemandItem>;
   readonly picks: readonly ProposedPick[];
@@ -317,7 +191,17 @@ const verifyGroupCapacity = (input: {
       })),
       today: input.today,
     });
-    if (conflict !== null) return errorResult("capacity_conflict");
+    if (conflict !== null) {
+      const manual = input.activeByItem
+        .get(itemId)
+        ?.some(
+          (claim) =>
+            claim.manual &&
+            conflict.conflictDay !== null &&
+            windowCoversDay(claim.window, conflict.conflictDay),
+        );
+      return errorResult(manual ? "manual_hold" : "capacity_conflict");
+    }
   }
   return okResult(undefined);
 };
@@ -336,29 +220,23 @@ export const verifyGroupPlan = (
   }
   const itemsById = byId(input.catalog.items);
   const bookingsById = indexByBookingId(input.bookings);
-  const activeByItem = groupByStockItem(input.allocations);
-  const manualHolds = manualHoldItemIdsOf(input.catalog.items, activeByItem);
+  const activeByItem = claimsByItem(
+    input.catalog.items,
+    input.allocations,
+    input.catalog.holds,
+  );
   for (const pick of input.picks) {
-    const shapeError = checkOnePickShape(
-      pick,
-      bookingsById,
-      itemsById,
-      manualHolds,
-    );
+    const shapeError = checkOnePickShape(pick, bookingsById, itemsById);
     if (shapeError !== null) return errorResult(shapeError);
   }
   const fixedByBooking = groupByBooking(input.allocations);
   const picksByBooking = groupByBooking(input.picks);
-  const requiredFor = lazyKitLookup(input.catalog);
+  const index = indexDemand(input.catalog, itemsById);
   for (const booking of input.bookings) {
     const check = verifyBookingPicks(
-      {
-        booking,
-        catalog: input.catalog,
-        fixedRows: fixedByBooking.get(booking.listingAttendeeId) ?? [],
-        itemsById,
-        requiredFor,
-      },
+      index,
+      booking,
+      fixedByBooking.get(booking.listingAttendeeId) ?? [],
       picksByBooking.get(booking.listingAttendeeId) ?? [],
     );
     if (!check.ok) return check;

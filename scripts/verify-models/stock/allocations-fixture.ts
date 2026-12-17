@@ -8,10 +8,18 @@
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemAccessory } from "#db/stock/accessories.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
 import { poolListingLinks, stockPoolWrites } from "#db/stock/pools.ts";
 import { lazyRef } from "#fp";
+import {
+  type HoldAction,
+  holdEvidence,
+  holdHistory,
+  lossReview,
+} from "#scripts/verify-models/stock/allocations-claims.ts";
 import {
   MOVE_KEY,
   type MoveAction,
@@ -31,6 +39,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { isAllocationActive } from "#shared/stock/machines.ts";
 import type { ApproveStockPlanCommand } from "#shared/stock/plan/result.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 export type AllocItemId = 1 | 2;
 
@@ -43,13 +52,15 @@ export type AllocCommand =
         | "returnAlloc"
         | "cancelAlloc"
         | "markLost"
+        | "previewLoss"
+        | "wrongLoss"
         | "transferHold"
       ),
       AllocItemId,
       AllocSlotId,
     ]
   | readonly [
-      "startMaint" | "finishMaint" | "manualReserve" | "manualRelease",
+      "startMaint" | "finishMaint" | HoldAction | "releaseHold",
       AllocItemId,
       0,
     ]
@@ -59,6 +70,9 @@ export type AllocCommand =
       0,
     ]
   | readonly ["returnReviewed", 1, 1, string]
+  | readonly ["restorePeg", 1, 0]
+  | readonly ["saturday" | "sunday", 2, 0]
+  | readonly ["transferExpired", 2, 3]
   | readonly ["approvePlan" | "replayPlan", 2, 0]
   | readonly ["staleMarkLost" | "returnAfterLost", 2, 1]
   | readonly [
@@ -77,11 +91,11 @@ export type AllocCommand =
     ];
 
 export const REPLAY_KEY = "tla-slot-1-reserve";
-export const STORED_TRANSFER_KEY = `transfer:${TRANSFER_KEY}`;
+export const STORED_TRANSFER_KEY = `transfer:kit:${TRANSFER_KEY}`;
 export const PLAN_KEY = "tla-weekend-plan";
 export const ALLOCATION_KEYS = ["stockItemId", "listingAttendeeId"] as const;
 
-export const prepareAllocationsFixture = async () => {
+export const prepareAllocationsFixture = async (advanceDay: () => void) => {
   const { homeId, listingId, unitId } = await seedDailyStockRoom({
     customisableDays: true,
     durationDays: 3,
@@ -112,19 +126,29 @@ export const prepareAllocationsFixture = async () => {
     quantity: 2,
     trackingMode: "bulk",
   });
-  const [getB1State, setB1State] = lazyRef<
-    readonly [number, number, number, number]
-  >(() => [0, 0, 0, 0]);
+  const [getB1State, setB1State] = lazyRef<readonly [number, number]>(() => [
+    0, 0,
+  ]);
+  const [getTransfer, setTransfer] = lazyRef<{
+    holdId: number;
+    holdRevision: number;
+    revision: number;
+  } | null>(() => null);
   const [getPlanCommand, setPlanCommand] =
     lazyRef<ApproveStockPlanCommand | null>(() => null);
   return {
     ...bins,
     ...(await bookOrderSlots(listingId)),
+    advanceDay,
     bulkId: bulk.id,
     getB1State,
     getPlanCommand,
+    getTransfer,
+    loss: lossReview(),
+    pegId: missingPeg.id,
     setB1State,
     setPlanCommand,
+    setTransfer,
     unitId,
   };
 };
@@ -136,28 +160,33 @@ export type AllocationsFixture = Awaited<
 export const storedAllocationsSnapshot = async (
   fixture: AllocationsFixture,
 ) => {
-  const [items, allAllocs, moveRows, bins] = await readBatchPrimary([
-    from(tables.stock_items).pick(
-      "id",
-      "locationId",
-      "quantity",
-      "revision",
-      "status",
-    ),
-    from(tables.stock_allocations).pick(
-      "id",
-      "idempotencyKey",
-      "initialStatus",
-      "listingAttendeeId",
-      "revision",
-      "status",
-      "stockItemId",
-    ),
-    from(tables.stock_movements)
-      .where({ stockItemId: fixture.unitId })
-      .pick("idempotencyKey", "receiptJson"),
-    from(tables.stock_locations).where({ id: fixture.binB2Id }).pick("path"),
-  ]);
+  const today = todayDateInTz(settingsRead.timezone);
+  const [items, allAllocs, moveRows, bins, holds, live] =
+    await readBatchPrimary([
+      from(tables.stock_items).pick(
+        "id",
+        "locationId",
+        "quantity",
+        "revision",
+        "status",
+      ),
+      from(tables.stock_allocations).pick(
+        "id",
+        "idempotencyKey",
+        "initialStatus",
+        "listingAttendeeId",
+        "quantity",
+        "revision",
+        "status",
+        "stockItemId",
+      ),
+      from(tables.stock_movements)
+        .where({ stockItemId: fixture.unitId })
+        .pick("idempotencyKey", "receiptJson"),
+      from(tables.stock_locations).where({ id: fixture.binB2Id }).pick("path"),
+      holdHistory(),
+      activeHoldsQuery(today),
+    ]);
   const allocs = allAllocs.filter(isAllocationActive);
   const keyRow = allAllocs.find((row) => row.idempotencyKey === REPLAY_KEY);
   const transferKeyRow = allAllocs.find(
@@ -185,11 +214,34 @@ export const storedAllocationsSnapshot = async (
     fixture.locTag,
   );
   const reviewed = allAllocs.find((row) => row.idempotencyKey === REVIEWED_KEY);
+  const peg = requireValue(
+    items.find((row) => row.id === fixture.pegId),
+    "Missing peg",
+  );
+  const pegAllocation = allAllocs.find(
+    (row) => row.stockItemId === fixture.pegId,
+  );
+  const sundayTransfer = allAllocs.find(
+    (row) =>
+      row.stockItemId === fixture.bulkId &&
+      row.listingAttendeeId === fixture.slots[3] &&
+      row.idempotencyKey?.startsWith("transfer:"),
+  );
+  const { hold, evidence } = holdEvidence(
+    holds,
+    live,
+    transferKeyRow?.id,
+    sundayTransfer?.id,
+  );
   return {
     allocs,
+    hold,
+    pegAllocation,
+    pegRevision: peg.revision,
     revision: (id: AllocItemId) =>
       id === 1 ? unitRow.revision : bulkRow.revision,
     state: {
+      ...evidence,
       B1: statusById(b1aId),
       B1b: statusById(b1bId),
       B2: slotStatus(fixture.bulkId, 2),
@@ -197,10 +249,16 @@ export const storedAllocationsSnapshot = async (
       BinPath: requireValue(bins[0], "Missing bin B2").path,
       BulkQty: bulkRow.quantity,
       BulkStatus: bulkRow.status,
+      Day: today,
       KeyInit: keyRow?.initialStatus ?? "none",
+      LossReview: fixture.loss.affected(),
       MoveReceipt: moveReceipt,
+      Peg: pegAllocation?.status ?? "none",
+      PegStatus: peg.status,
       PlanKey: planRows.length === 0 ? "none" : "approved",
       Reviewed: reviewed?.status ?? "none",
+      Rows: allAllocs.length,
+      SingleUnits: allAllocs.every((row) => row.quantity === 1),
       TransferKey: transferKeyRow?.status ?? "none",
       U1: slotStatus(fixture.unitId, 1),
       U2: slotStatus(fixture.unitId, 2),

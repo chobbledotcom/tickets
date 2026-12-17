@@ -74,15 +74,18 @@ const forecastResourceTable = defineTable<ForecastResourceRow>([
     </a>
   )),
   ...propertyColumns(FORECAST_COUNT_COLUMNS),
-  translatedTableColumn("stock.item.status", (row) =>
-    row.shortage > 0 ? (
-      <strong class="danger-text">
-        {t("stock.forecast.short_by", { count: row.shortage })}
-      </strong>
-    ) : (
-      t("stock.forecast.ready")
-    ),
-  ),
+  translatedTableColumn("stock.item.status", (row) => {
+    if (row.shortage > 0) {
+      return (
+        <strong class="danger-text">
+          {t("stock.forecast.short_by", { count: row.shortage })}
+        </strong>
+      );
+    }
+    return row.manualCheck
+      ? t("stock.forecast.manual_check")
+      : t("stock.forecast.enough");
+  }),
 ]);
 
 const ALERT_MESSAGE_KEYS: Record<ForecastAlert["kind"], string> = {
@@ -141,7 +144,6 @@ const ForecastDayPanel = ({ day }: { day: ForecastDay }): JSX.Element => (
           items={day.unassignedBookings}
           textOf={(booking) =>
             t("stock.forecast.unassigned_item", {
-              count: booking.unassignedCount,
               customer: booking.attendeeName,
               listing: booking.listingName,
             })

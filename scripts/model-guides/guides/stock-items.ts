@@ -38,11 +38,17 @@ export const stockItemCommands: ModelGuide = {
     "A stale, refused, or missing command changes no state. A status moves only as the table of moves permits. Only an item in the warehouse moves. Only a retired item can be deleted.",
   steps: [
     {
-      code: [{ path: items, symbol: "stockItemWrites" }],
+      code: [
+        { path: items, symbol: "stockItemWrites" },
+        {
+          path: "src/shared/db/stock/allocations/writes.ts",
+          symbol: "allocateStockToBooking",
+        },
+      ],
       rules: ["Init", "TypeOK", "Statuses", "Events"],
       title: "Start at a new item",
       values: [{ name: "status", value: "available" }],
-      what: "A new item is Available. Each status event and save carries the revision of the page.",
+      what: "A new item is Available. An order reservation puts the item in Reserved. An item event cannot create or release a hold.",
     },
     {
       code: [

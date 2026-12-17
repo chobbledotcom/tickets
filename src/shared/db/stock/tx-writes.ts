@@ -15,8 +15,16 @@ import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { requireSuccess } from "#shared/result.ts";
 import { type SavedMovement, statusChangeOf } from "#shared/stock/items.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
+import {
+  type TrackingMode,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
 import type { StoredStatus } from "#shared/stock/status-machine.ts";
 
 /** Read the first row of a statement on an open transaction, if any. */
@@ -160,15 +168,15 @@ export type PlaintextStockItemWrite = Omit<GuardedStockItemWrite, "changes"> & {
   >;
 };
 
-/** Build a guarded status-change write and matching history row for one unit item. */
-export const unitStatusWrite = (
-  item: {
-    readonly id: number;
-    readonly revision: number;
-    readonly status: StockItemStatus;
-  },
+type UnitState = StoredStatus<StockItemStatus> & { readonly id: number };
+type UnitStatusWrite = PlaintextStockItemWrite & {
+  readonly movement: PlannedMovement;
+};
+
+const unitStatusWrite = (
+  item: UnitState,
   nextStatus: StockItemStatus,
-): PlaintextStockItemWrite & { readonly movement: PlannedMovement } => ({
+): UnitStatusWrite => ({
   changes: { revision: item.revision + 1, status: nextStatus },
   guard: sameRevisionAndStatus(item),
   id: item.id,
@@ -177,6 +185,43 @@ export const unitStatusWrite = (
     toStatus: nextStatus,
   },
 });
+
+const CUSTODY_EVENTS = {
+  check_out: "check_out",
+  mark_lost: "report_missing",
+  return: "check_in",
+} as const;
+
+/** A return records the check-in before it restores a later reservation.
+ *  Holds do not change the status of a unit. */
+export const orderStatusWrites = (
+  item: UnitState & { readonly trackingMode: TrackingMode },
+  custody: keyof typeof CUSTODY_EVENTS | null,
+  hasReservation: boolean,
+): readonly UnitStatusWrite[] => {
+  if (item.trackingMode !== UNIT_TRACKING_MODE) return [];
+  const after =
+    custody === null
+      ? item
+      : {
+          id: item.id,
+          ...requireSuccess(
+            STOCK_ITEM_MACHINE.plan(item, {
+              event: CUSTODY_EVENTS[custody],
+              revision: item.revision,
+            }),
+          ),
+        };
+  const physical =
+    custody === null ? [] : [unitStatusWrite(item, after.status)];
+  if (after.status !== "available" && after.status !== "reserved") {
+    return physical;
+  }
+  const status = hasReservation ? "reserved" : "available";
+  return after.status === status
+    ? physical
+    : [...physical, unitStatusWrite(after, status)];
+};
 
 /** Build `stock_movements` insert statements for all writes that carry one. */
 export const movementStatementsFor = (

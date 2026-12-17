@@ -7,18 +7,20 @@ import { readBatchPrimary } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   assembleItemKit,
   itemKitReads,
   kitMembersOf,
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
-import { itemAllocationStatusesQuery } from "#db/stock/allocations/guards.ts";
+import { activeAllocationsWithWindowsQuery } from "#db/stock/allocations/guards.ts";
 import {
   decryptAttendeeRows,
   type ItemAllocationView,
   itemAllocationsQuery,
 } from "#db/stock/allocations/reads.ts";
+import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   itemListingLinks,
   type StockItemListingMember,
@@ -30,9 +32,11 @@ import type {
 } from "#db/stock/link-writes.ts";
 import { listingChoicesQuery } from "#db/stock/listing-links.ts";
 import { byId, requiredMapValue } from "#fp";
+import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
-import { manualReservationOf } from "#shared/stock/allocations/rules.ts";
+import { withBookingWindows } from "#shared/stock/allocations/rules.ts";
+import { claimsByItem, type StockHold } from "#shared/stock/holds.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
   allowedItemEventsWithAllocations,
@@ -42,11 +46,15 @@ import {
 } from "#shared/stock/items.ts";
 import type { KitRollup } from "#shared/stock/kit-rollup.ts";
 import {
+  isStockItemUsable,
   STOCK_ITEM_MACHINE,
   type StockItemEvent,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
+import { freeQuantityOnWindow } from "#shared/stock/plan/explain.ts";
 import type { StockMovementKind } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 type MovementRow = DecodedRowOf<"stock_movements">;
 
@@ -130,7 +138,9 @@ export type StockItemOverview = {
   readonly kitRollup: KitRollup;
   readonly linkedListings: readonly StockItemListingMember[];
   readonly location: LocationPathRow;
-  readonly manualHold: boolean;
+  readonly freeQuantity: number;
+  readonly holds: readonly StockHold[];
+  readonly today: DateString;
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
@@ -143,11 +153,14 @@ export const stockItemOverviewData = async (
   getPrivateKey: () => Promise<CryptoKey>,
 ): Promise<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
+  const timezone = settingsRead.timezone;
+  const today = todayDateInTz(timezone);
   const baseReads = [
     ...itemKitReads(item.id, canAttach),
     itemListingLinks.withNames(item.id),
     itemMovementsQuery(item.id),
-    itemAllocationStatusesQuery(item.id),
+    activeAllocationsWithWindowsQuery([item.id]),
+    liveHoldsQuery(today, [item.id]),
     itemAllocationsQuery(item.id),
     ...(canAttach
       ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
@@ -162,6 +175,7 @@ export const stockItemOverviewData = async (
     linkedListings,
     movements,
     activeAllocRows,
+    holds,
     recentAllocs,
     listings,
     choices,
@@ -185,23 +199,38 @@ export const stockItemOverviewData = async (
   );
   const locationId = requiredMapValue(itemById, item.id).locationId;
   const allocations = await decryptAttendeeRows(recentAllocs, getPrivateKey);
+  const claims = claimsByItem(
+    [item],
+    withBookingWindows(activeAllocRows, timezone),
+    holds,
+  );
   return {
     ...kitMembersOf(links, items, locations, item.id),
     allocations,
     allowedEvents: allowedItemEventsWithAllocations(
       item.status,
-      itemAllocationHold(activeAllocRows),
+      itemAllocationHold(activeAllocRows, holds),
     ),
     attachableChoices: choices
       ? attachableAccessoryChoices(item.id, choices, links)
       : [],
     attachableListings: attachableListingChoicesFor(listings, linkedListings),
     checkedOutQuantity: outByItem.get(item.id) ?? 0,
+    freeQuantity: isStockItemUsable(item)
+      ? freeQuantityOnWindow(
+          item,
+          claims.get(item.id) ?? [],
+          [],
+          { endDay: addDays(today, 1), startDay: today },
+          today,
+        )
+      : 0,
+    holds,
     kitRollup,
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
-    manualHold: manualReservationOf(item, activeAllocRows),
     movements: movements.map(shownMovement),
     pool: poolRows[0] ?? null,
+    today,
   };
 };

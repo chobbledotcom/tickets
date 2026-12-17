@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { range } from "#fp";
+import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
@@ -10,10 +11,12 @@ import {
 } from "#shared/stock/plan/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import type { Api } from "#test/blackbox/api.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import {
   addPool,
   FORECAST_API,
+  FORECAST_PAGE,
   hire,
   linkItemListing,
   linkPoolListing,
@@ -154,6 +157,13 @@ describeWithEnv("blackbox > Forecast group discovery", { db: true }, () => {
         result: { kind: "suggested" },
       },
     ]);
+    const rows = await listRows(room.app, FORECAST_PAGE + saturday);
+    expect(rows.find(([name]) => name === "Tents")?.at(-1)).toBe(
+      t("stock.forecast.manual_check"),
+    );
+    expect(rows.find(([name]) => name?.includes("MIC"))?.at(-1)).toBe(
+      t("stock.forecast.enough"),
+    );
     const conflict = wireAnswer(
       await approve(),
       ApproveStockPlanConflictSchema,

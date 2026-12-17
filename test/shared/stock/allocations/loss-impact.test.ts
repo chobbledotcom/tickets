@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   analyzeAllocationLossImpact,
   isPastUnresolvedReservation,
-  lossImpactPreviewToken,
+  lossPreviewMessage,
 } from "#shared/stock/allocations/loss-impact.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
@@ -34,6 +34,7 @@ describe("loss-impact analysis", () => {
     ).toBe(false);
 
     const impact = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 5, sku: "CBL-1", trackingMode: "bulk" },
       losingQuantity: 3,
       remainingActive: [
@@ -79,7 +80,7 @@ describe("loss-impact analysis", () => {
     });
 
     // Past reservations (ids 1, 6) are separated in ID order.
-    expect(impact.pastUnresolvedIds).toEqual([1, 6]);
+    expect(impact.pastOrders.map((order) => order.id)).toEqual([1, 6]);
     expect(impact.beforeSupply).toBe(5);
     expect(impact.afterSupply).toBe(2);
     // On Dec 17..18: overdue (1) + undated (1) + id 7 (1) = 3 -> short by 0 before, 1 after.
@@ -101,36 +102,80 @@ describe("loss-impact analysis", () => {
         startDay: D("2026-12-19"),
       },
     ]);
-    expect(impact.affectedAllocationIds).toEqual([2, 3, 4, 5, 7]);
+    expect(impact.affectedOrders.map((order) => order.id)).toEqual([
+      2, 4, 5, 7,
+    ]);
+    expect(impact.undatedOrders.map((order) => order.id)).toEqual([3]);
     expect(impact.warning).toEqual({
       affectedCount: 2,
       kind: "bulk_future_shortage",
       sku: "CBL-1",
     });
 
-    const tok1 = lossImpactPreviewToken({
+    const tok1 = lossPreviewMessage({
       impact,
       itemId: 9,
       losingAllocationId: 99,
       losingQuantity: 3,
       losingRevision: 2,
+      sku: "CBL-1",
       today,
     });
-    const tok2 = lossImpactPreviewToken({
+    const tok2 = lossPreviewMessage({
       impact,
       itemId: 9,
       losingAllocationId: 99,
       losingQuantity: 3,
       losingRevision: 2,
+      sku: "CBL-1",
       today: D("2026-12-17"),
     });
     expect(tok1).not.toBe(tok2);
+  });
+
+  it("reviews only the holds that overlap a shortage, without contact details", () => {
+    const today = D("2026-12-16");
+    const hold = {
+      firstDay: today,
+      id: 2,
+      lastDay: D("2026-12-19"),
+      quantity: 1,
+      revision: 1,
+      stockItemId: 8,
+    };
+    const other = { ...hold, id: 1 };
+    const privateHold = { ...hold, heldFor: "Private recipient" };
+    const impact = analyzeAllocationLossImpact({
+      holds: [privateHold, { ...hold, id: 3, lastDay: today }, other],
+      item: { quantity: 5, sku: "LEAD", trackingMode: "bulk" },
+      losingQuantity: 2,
+      remainingActive: [
+        {
+          id: 6,
+          quantity: 2,
+          status: "reserved",
+          window: makeWin("2026-12-19", "2026-12-21"),
+        },
+      ],
+      today,
+    });
+    expect(impact.affectedHolds).toEqual([other, hold]);
+    expect(impact.affectedRanges).toEqual([
+      {
+        afterShortage: 1,
+        beforeShortage: 0,
+        demand: 4,
+        endDay: D("2026-12-20"),
+        startDay: D("2026-12-19"),
+      },
+    ]);
   });
 
   it("compares before and after when a shortage already existed and handles undated/open-ended spans", () => {
     const today = D("2026-12-16");
     // Only undated hold (no dated boundaries at all) -> unbounded range (startDay: null, endDay: null).
     const undatedOnly = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 1, sku: "UNIT-1", trackingMode: "unit" },
       losingQuantity: 1,
       remainingActive: [
@@ -147,7 +192,7 @@ describe("loss-impact analysis", () => {
         startDay: null,
       },
     ]);
-    expect(undatedOnly.affectedAllocationIds).toEqual([10]);
+    expect(undatedOnly.undatedOrders.map((order) => order.id)).toEqual([10]);
     expect(undatedOnly.warning).toEqual({
       affectedCount: 1,
       kind: "unit_future_reservations",
@@ -156,6 +201,7 @@ describe("loss-impact analysis", () => {
 
     // No remaining active rows -> no warning and empty ranges.
     const emptyUnit = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 1, sku: "UNIT-1", trackingMode: "unit" },
       losingQuantity: 1,
       remainingActive: [],
@@ -167,6 +213,7 @@ describe("loss-impact analysis", () => {
     // Checked-out undated loan spans from today onwards (`from` span with endDay: null),
     // alongside an existing pre-loss shortage on one day and a non-overlapping later day.
     const openEnded = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 3, sku: "CBL-2", trackingMode: "bulk" },
       losingQuantity: 1,
       remainingActive: [
@@ -217,6 +264,7 @@ describe("loss-impact analysis", () => {
     ]);
     // Also check a bulk loss with zero shortage produces null warning.
     const noShort = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 5, sku: "CBL-2", trackingMode: "bulk" },
       losingQuantity: 1,
       remainingActive: [
@@ -235,6 +283,7 @@ describe("loss-impact analysis", () => {
   it("handles open-ended future overload ranges when demand stays above afterSupply indefinitely", () => {
     const today = D("2026-12-16");
     const impact = analyzeAllocationLossImpact({
+      holds: [],
       item: { quantity: 2, sku: "CBL-3", trackingMode: "bulk" },
       losingQuantity: 1,
       remainingActive: [
@@ -264,6 +313,9 @@ describe("loss-impact analysis", () => {
         startDay: D("2026-12-17"),
       },
     ]);
-    expect(impact.affectedAllocationIds).toEqual([40, 41]);
+    expect(impact.affectedOrders.map((order) => order.id)).toEqual([41]);
+    expect(impact.undatedOrders).toEqual([
+      { id: 40, quantity: 2, status: "checked_out", window: null },
+    ]);
   });
 });

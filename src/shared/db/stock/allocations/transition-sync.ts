@@ -1,6 +1,7 @@
 /** Stock-item status and quantity sync plans for allocation transitions. */
 
 import { pick } from "@std/collections/pick";
+import { constantTimeEqual } from "#crypto/utils.ts";
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { equal } from "#db/select/expression.ts";
@@ -8,29 +9,24 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { RowsStatement } from "#db/sql.ts";
 import {
   activeAllocationsForItemsQuery,
   activeAllocationsWithWindowsQuery,
   type LiveAllocationItem,
   stockItemsByIdsQuery,
 } from "#db/stock/allocations/guards.ts";
+import { reviewAllocationLoss } from "#db/stock/allocations/loss.ts";
+import type { TransitionAllocationsInput } from "#db/stock/allocations/transitions.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
+  orderStatusWrites,
   type PlaintextStockItemWrite,
-  unitStatusWrite,
 } from "#db/stock/tx-writes.ts";
-import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
-import {
-  errorResult,
-  okResult,
-  type Result,
-  requireSuccess,
-} from "#shared/result.ts";
+import { byId, partition, requiredMapValue } from "#fp";
+import { firstOf } from "#shared/required-value.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { checkOutTransitionRefusal } from "#shared/stock/allocations/checks.ts";
-import {
-  analyzeAllocationLossImpact,
-  lossImpactPreviewToken,
-} from "#shared/stock/allocations/loss-impact.ts";
+import type { LossHold } from "#shared/stock/allocations/loss-impact.ts";
 import {
   type ActiveAllocationInterval,
   type AllocationCheckFailure,
@@ -40,22 +36,14 @@ import {
   returnDestinationConflictOrNull,
 } from "#shared/stock/allocations/rules.ts";
 import type { StockAllocationWarning } from "#shared/stock/allocations/wire.ts";
-import type {
-  StockAllocationEvent,
-  StockAllocationStatus,
-} from "#shared/stock/machines.ts";
+import { type HoldInterval, holdIntervals } from "#shared/stock/holds.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-export type PlannedItemSync = {
-  readonly warning: StockAllocationWarning | null;
+type PlanItemSyncsSuccess = {
+  readonly warnings: readonly StockAllocationWarning[];
   readonly writes: readonly PlaintextStockItemWrite[];
-};
-
-export type PlanItemSyncsSuccess = {
-  readonly returnedUnitIds: ReadonlySet<number>;
-  readonly syncs: readonly PlannedItemSync[];
 };
 
 export type PlanItemSyncsError =
@@ -70,8 +58,6 @@ type TransitionItem = Pick<
 
 type WindowedActiveRow = ActiveAllocationInterval & { readonly id: number };
 
-const EMPTY_IDS: ReadonlySet<number> = new Set();
-
 const TRANSITION_ITEM_COLS = [
   "id",
   "quantity",
@@ -80,84 +66,33 @@ const TRANSITION_ITEM_COLS = [
   "trackingMode",
 ] as const;
 
-const planUnitSync = (
-  item: TransitionItem,
-  event: Exclude<StockAllocationEvent, "mark_lost">,
-  remainingReserved: number,
-): PlannedItemSync | null => {
-  if (event === "check_out" && item.status !== "checked_out") {
-    return { warning: null, writes: [unitStatusWrite(item, "checked_out")] };
-  }
-  if (
-    event === "cancel" &&
-    remainingReserved === 0 &&
-    item.status === "reserved"
-  ) {
-    return { warning: null, writes: [unitStatusWrite(item, "available")] };
-  }
-  if (event === "return" && item.status === "checked_out") {
-    return {
-      warning: null,
-      writes: [
-        unitStatusWrite(item, "available"),
-        ...(remainingReserved > 0
-          ? [
-              unitStatusWrite(
-                {
-                  id: item.id,
-                  revision: item.revision + 1,
-                  status: "available",
-                },
-                "reserved",
-              ),
-            ]
-          : []),
-      ],
-    };
-  }
-  return null;
-};
-
-type LossPreviewExpectation = {
-  readonly losingAllocationId: number;
-  readonly losingRevision: number;
-  readonly token: string;
-};
-
 const planLossSync = (
   item: TransitionItem & { readonly sku: string },
   remainingActive: readonly WindowedActiveRow[],
+  holds: readonly LossHold[],
   losingQuantity: number,
   today: DateString,
-  expectedPreview?: LossPreviewExpectation,
-): Result<PlannedItemSync, { readonly code: "loss_preview_changed" }> => {
-  const impact = analyzeAllocationLossImpact({
+  transition: Extract<TransitionAllocationsInput, { event: "mark_lost" }>,
+): Result<PlanItemSyncsSuccess, { readonly code: "loss_preview_changed" }> => {
+  const { impact, previewToken } = reviewAllocationLoss({
+    allocation: { ...transition.targets[0], quantity: losingQuantity },
+    holds,
     item,
-    losingQuantity,
     remainingActive,
     today,
   });
-  if (expectedPreview !== undefined) {
-    const liveToken = lossImpactPreviewToken({
-      impact,
-      itemId: item.id,
-      losingAllocationId: expectedPreview.losingAllocationId,
-      losingQuantity,
-      losingRevision: expectedPreview.losingRevision,
-      today,
-    });
-    if (liveToken !== expectedPreview.token) {
-      return errorResult({ code: "loss_preview_changed" });
-    }
+  if (!constantTimeEqual(previewToken, transition.expectedPreviewToken)) {
+    return errorResult({ code: "loss_preview_changed" });
   }
+  const warnings = impact.warning === null ? [] : [impact.warning];
   if (item.trackingMode === UNIT_TRACKING_MODE) {
     return okResult({
-      warning: impact.warning,
-      writes: [unitStatusWrite(item, "missing")],
+      warnings,
+      writes: orderStatusWrites(item, "mark_lost", false),
     });
   }
   return okResult({
-    warning: impact.warning,
+    warnings,
     writes: [
       {
         changes: { quantity: impact.afterSupply, revision: item.revision + 1 },
@@ -172,9 +107,11 @@ const planLossSync = (
 const checkOutRefusalOrNull = (
   items: readonly TransitionItem[],
   activeByItem: ReadonlyMap<number, readonly WindowedActiveRow[]>,
+  holds: readonly HoldInterval[],
   transitioningIds: ReadonlySet<number>,
   today: DateString,
 ): AllocationCheckFailure | null => {
+  const holdsByItem = Map.groupBy(holds, (hold) => hold.stockItemId);
   for (const item of items) {
     const [moving, remainingActive] = partition((row: WindowedActiveRow) =>
       transitioningIds.has(row.id),
@@ -186,7 +123,10 @@ const checkOutRefusalOrNull = (
         status: "checked_out" as const,
         window: row.window,
       })),
-      remainingActive,
+      remainingActive: [
+        ...remainingActive,
+        ...holdIntervals(holdsByItem.get(item.id) ?? []),
+      ],
       today,
     });
     if (!check.ok) return check.error;
@@ -194,118 +134,91 @@ const checkOutRefusalOrNull = (
   return null;
 };
 
-const remainingReservedCount = (
-  rows: readonly {
-    readonly id: number;
-    readonly status: StockAllocationStatus;
-  }[],
-  transitioningIds: ReadonlySet<number>,
-): number =>
-  rows.filter(
-    (row) => !transitioningIds.has(row.id) && row.status === "reserved",
-  ).length;
-
-const planUnitSyncs = (
-  items: readonly TransitionItem[],
-  event: Exclude<StockAllocationEvent, "mark_lost">,
-  reservedFor: (item: TransitionItem) => number,
-): readonly PlannedItemSync[] =>
-  mapNotNullish((item: TransitionItem): PlannedItemSync | null =>
-    item.trackingMode === UNIT_TRACKING_MODE
-      ? planUnitSync(item, event, reservedFor(item))
-      : null,
-  )(items);
-
-const readItemSyncBatchOn = <ItemRow, ActiveRow>(
-  tx: TxScope,
-  itemsQuery: RowsStatement<ItemRow>,
-  activeQuery: RowsStatement<ActiveRow>,
-) => readBatchOn(tx, [itemsQuery, activeQuery]);
-
 /** Validate checkout capacity, return destinations, or loss preview tokens and
  *  compute item status/quantity sync writes in one batched read round trip. */
 type ItemSyncBaseInput = {
-  readonly expectedPreview?: LossPreviewExpectation | undefined;
+  readonly transition: TransitionAllocationsInput;
   readonly quantitiesByItem: ReadonlyMap<number, number>;
   readonly transitioningIds: ReadonlySet<number>;
 };
 
+const planOrderSync = (
+  items: readonly TransitionItem[],
+  custody: "check_out" | "return" | null,
+  reserved?: ReadonlySet<number>,
+) =>
+  okResult({
+    warnings: [],
+    writes: items.flatMap((item) =>
+      orderStatusWrites(item, custody, reserved?.has(item.id) ?? false),
+    ),
+  });
+
 const planWindowedItemSyncsOn = async (
   tx: TxScope,
   input: ItemSyncBaseInput & {
-    readonly event: "check_out" | "mark_lost";
     readonly itemIds: readonly number[];
     readonly timezone: string;
     readonly today: DateString;
   },
 ): Promise<Result<PlanItemSyncsSuccess, PlanItemSyncsError>> => {
-  const [items, activeRows] = await readItemSyncBatchOn(
-    tx,
+  const [items, activeRows, holds] = await readBatchOn(tx, [
     stockItemsByIdsQuery(input.itemIds).pick(...TRANSITION_ITEM_COLS, "sku"),
     activeAllocationsWithWindowsQuery(input.itemIds),
-  );
+    activeHoldsQuery(input.today, input.itemIds),
+  ]);
   const activeByItem = groupAllocationsByItem(activeRows, input.timezone);
-  if (input.event === "check_out") {
+  const { transition } = input;
+  if (transition.event !== "mark_lost") {
     const refusal = checkOutRefusalOrNull(
       items,
       activeByItem,
+      holds,
       input.transitioningIds,
       input.today,
     );
     return refusal !== null
       ? errorResult(refusal)
-      : okResult({
-          returnedUnitIds: EMPTY_IDS,
-          syncs: planUnitSyncs(items, input.event, () => 0),
-        });
+      : planOrderSync(items, "check_out");
   }
-  const results = items.map((item) => {
-    const remaining = requiredMapValue(activeByItem, item.id).filter(
-      (row) => !input.transitioningIds.has(row.id),
-    );
-    return planLossSync(
-      item,
-      remaining,
-      requiredMapValue(input.quantitiesByItem, item.id),
-      input.today,
-      input.expectedPreview,
-    );
-  });
-  const failed = results.find((entry) => !entry.ok);
-  if (failed !== undefined && !failed.ok) return failed;
-  return okResult({
-    returnedUnitIds: EMPTY_IDS,
-    syncs: results.map((entry) => requireSuccess(entry)),
-  });
+  const [item] = firstOf(items, "A loss requires one stock item");
+  const remaining = requiredMapValue(activeByItem, item.id).filter(
+    (row) => !input.transitioningIds.has(row.id),
+  );
+  return planLossSync(
+    item,
+    remaining,
+    holds,
+    requiredMapValue(input.quantitiesByItem, item.id),
+    input.today,
+    transition,
+  );
 };
 
 export const planItemSyncsOn = async (
   tx: TxScope,
   input: ItemSyncBaseInput & {
-    readonly event: StockAllocationEvent;
     readonly expectedLocations: readonly (ExpectedReturnLocation & {
       readonly stockItemId: number;
     })[];
   },
 ): Promise<Result<PlanItemSyncsSuccess, PlanItemSyncsError>> => {
-  const { event, expectedLocations, quantitiesByItem, transitioningIds } =
+  const { expectedLocations, quantitiesByItem, transitioningIds, transition } =
     input;
+  const { event } = transition;
   const itemIds = [...quantitiesByItem.keys()];
-  const timezone = settingsRead.timezone;
-  const today = todayDateInTz(timezone);
   if (event === "mark_lost" || event === "check_out") {
+    const timezone = settingsRead.timezone;
     return planWindowedItemSyncsOn(tx, {
-      event,
-      expectedPreview: input.expectedPreview,
       itemIds,
       quantitiesByItem,
       timezone,
-      today,
+      today: todayDateInTz(timezone),
+      transition,
       transitioningIds,
     });
   }
-  const [items, activeRows] = await readItemSyncBatchOn(
-    tx,
+  const [items, activeRows] = await readBatchOn(tx, [
     from(tables.stock_items, { location: {} })
       .where({ id: itemIds })
       .select((item) => ({
@@ -313,13 +226,8 @@ export const planItemSyncsOn = async (
         locationId: item.locationId,
         locationPath: item.location.path,
       })),
-    activeAllocationsForItemsQuery(itemIds).pick(
-      "id",
-      "quantity",
-      "status",
-      "stockItemId",
-    ),
-  );
+    activeAllocationsForItemsQuery(itemIds).pick("id", "status", "stockItemId"),
+  ]);
   if (event === "return" && expectedLocations.length > 0) {
     const itemsById = byId(items);
     for (const expected of expectedLocations) {
@@ -328,21 +236,12 @@ export const planItemSyncsOn = async (
       if (drift !== null) return errorResult(drift);
     }
   }
-  const activeByItem = Map.groupBy(activeRows, (row) => row.stockItemId);
-  return okResult({
-    returnedUnitIds:
-      event === "return"
-        ? new Set(
-            items
-              .filter((item) => item.trackingMode === UNIT_TRACKING_MODE)
-              .map((item) => item.id),
-          )
-        : EMPTY_IDS,
-    syncs: planUnitSyncs(items, event, (item) =>
-      remainingReservedCount(
-        requiredMapValue(activeByItem, item.id),
-        transitioningIds,
-      ),
-    ),
-  });
+  const reserved = new Set(
+    activeRows
+      .filter(
+        (row) => row.status === "reserved" && !transitioningIds.has(row.id),
+      )
+      .map((row) => row.stockItemId),
+  );
+  return planOrderSync(items, event === "return" ? "return" : null, reserved);
 };

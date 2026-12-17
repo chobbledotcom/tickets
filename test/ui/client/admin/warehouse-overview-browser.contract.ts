@@ -1,11 +1,18 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { t } from "#i18n";
 import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/warehouse-fixtures.ts";
 import {
   addPool,
   POOLS_LIST,
 } from "#test/blackbox/stock/allocations/helpers.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  LIST,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
@@ -42,6 +49,48 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
           expect(identity.x + identity.width).toBeLessThanOrEqual(work.x + 1);
         }
       }
+    });
+  });
+
+  it("reviews the free quantity and releases only the named hold on a phone", async () => {
+    const room = await stockRoom();
+    const item = await addBulkItem(room, { quantity: 5, sku: "STAGE-LEADS" });
+    await contract.withPage(async (page) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      const path = `${LIST}/${item.id}`;
+      await page.goto(path);
+      const checkFree = (held: number) =>
+        page
+          .getByText(t("stock.hold.totals", { free: 5 - held, held }))
+          .waitFor();
+      const action = (name: string) =>
+        page.getByRole("button", { exact: true, name }).click();
+      await checkFree(0);
+      // single-assignment-ignore: Playwright types the recipient name.
+      await page.getByLabel(t("stock.hold.held_for")).fill("Alice");
+      // single-assignment-ignore: Playwright types the hold quantity.
+      await page.locator("#hold-quantity").fill("2");
+      await action(t("stock.hold.review"));
+      await page.getByText(t("stock.hold.remaining", { count: 3 })).waitFor();
+      expect(
+        await page
+          .getByText(t("stock.hold.confirm", { name: "Alice", quantity: 2 }))
+          .isVisible(),
+      ).toBe(true);
+      await action(t("stock.hold.create"));
+      await checkFree(2);
+      await page.reload();
+      await checkFree(2);
+      await page
+        .locator("details")
+        .filter({ hasText: "Alice" })
+        .locator("summary")
+        .click();
+      await action(t("stock.hold.release"));
+      await checkFree(0);
+      await page.reload();
+      expect(await page.getByText("Alice").count()).toBe(0);
+      await checkFree(0);
     });
   });
 

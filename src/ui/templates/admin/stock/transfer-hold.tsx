@@ -8,7 +8,6 @@ import type {
 } from "#db/stock/allocations/transfer-hold-reads.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -30,12 +29,14 @@ import type { AdminSession } from "#types";
 /** Build the GET URL for reviewing one item's manual-hold transfer to an order. */
 export const transferHoldReviewHref = (params: {
   readonly attendeeId: number;
+  readonly holdId: number;
   readonly itemId: number;
   readonly listingAttendeeId: number;
   readonly returnTo: string;
 }): string => {
   const query = new URLSearchParams({
     attendeeId: String(params.attendeeId),
+    holdId: String(params.holdId),
     listingAttendeeId: String(params.listingAttendeeId),
     returnTo: params.returnTo,
   });
@@ -56,16 +57,20 @@ const TransferConfirmPanel = ({
   readonly item: TransferHoldItemView;
   readonly returnTo: string;
 }) => {
-  const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
   const extraHidden: readonly (readonly [string, string])[] = [
     [REVISION_FIELD, String(item.revision)],
     ["returnUrl", returnTo],
-    ...(isUnit ? ([["quantity", "1"]] as const) : []),
+    ["holdId", String(item.hold.id)],
+    ["holdRevision", String(item.hold.revision)],
+    ["quantity", String(item.hold.quantity)],
   ];
   const summaryRows: readonly (readonly [string, string])[] = [
     ["stock.item.sku", item.sku],
     ["common.name", item.name],
     ["stock.item.location", item.locationPath],
+    ["stock.hold.held_for", item.hold.heldFor],
+    ["stock.item.quantity", String(item.hold.quantity)],
+    ["stock.hold.last_day", item.hold.lastDay],
     ["terms.attendee", booking.attendeeName],
     ["terms.listing", `${booking.listingName} ×${booking.orderQuantity}`],
     ["stock.allocation.dates", dateLabelOf(booking)],
@@ -85,24 +90,6 @@ const TransferConfirmPanel = ({
           idempotencyKey,
           booking,
           extraHidden,
-        )}
-        {isUnit ? (
-          <p>
-            <strong>{t("stock.item.quantity")}:</strong> 1
-          </p>
-        ) : (
-          <label for="transfer-hold-qty">
-            {t("stock.item.quantity")}
-            <input
-              id="transfer-hold-qty"
-              max={String(item.quantity)}
-              min="1"
-              name="quantity"
-              required
-              type="number"
-              value="1"
-            />
-          </label>
         )}
         <label for="transfer-hold-kit">
           <input
@@ -145,6 +132,7 @@ const TransferPickOrderPanel = ({
       <ActionButton
         href={transferHoldReviewHref({
           attendeeId: row.attendeeId,
+          holdId: item.hold.id,
           itemId: item.id,
           listingAttendeeId: row.listingAttendeeId,
           returnTo,
@@ -162,6 +150,9 @@ const TransferPickOrderPanel = ({
           name: item.name,
           sku: item.sku,
         })}
+      </p>
+      <p>
+        {t("stock.hold.held_for")}: {item.hold.heldFor} ×{item.hold.quantity}
       </p>
       <TableOrEmpty
         emptyKey="stock.allocation.transfer_hold_no_orders"

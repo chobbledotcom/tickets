@@ -55,6 +55,7 @@ describe("CLI describe", () => {
       "settings",
       "site-pages",
       "stock-allocations",
+      "stock-holds",
       "stock-items",
       "stock-locations",
       "stock-pools",

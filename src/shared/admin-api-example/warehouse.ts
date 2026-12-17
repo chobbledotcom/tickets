@@ -35,6 +35,7 @@ import {
   stockAllocationDocs,
   stockPoolDocs,
 } from "./stock-allocations.ts";
+import { stockHoldDocs } from "./stock-holds.ts";
 
 const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
 const EXAMPLE_ITEM_SCAN_URL = stockScanUrl(
@@ -71,7 +72,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.approveForecast,
-      "Approve one complete suggestion. Send the booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks all orders and stock together. It returns 201 on approval or 200 on matching replay. A 409 response reports invalid_plan for an incomplete or excess request, idempotency_conflict for a mismatched replay, or plan_changed with differences if the facts changed. Returns 403 warehouse_disabled when Warehouse is off.",
+      "Approve one complete suggestion. Send booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks those picks against all affected orders, kit requirements, stock and holds. A new day or an unrelated edit alone does not cancel approval. The response is 201 on approval or 200 on exact replay. A 409 response reports invalid_plan for an incomplete or excess request, idempotency_conflict for a different replay, or plan_changed with before and after details. If Warehouse is off, the server returns 403 warehouse_disabled.",
       APPROVE_PLAN_RESPONSE_EXAMPLE,
       APPROVE_PLAN_BODY_EXAMPLE,
     ),
@@ -84,11 +85,11 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         allowed_events: STOCK_SYSTEM.machines.item.eventsFrom("available"),
         attributes: [],
         checked_out_quantity: 0,
+        held_quantity: 0,
         item: WAREHOUSE_DOC_FIXTURES.item,
         kind: "stock_item",
         kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
         location: WAREHOUSE_DOC_FIXTURES.location,
-        manual_hold: false,
       },
     ),
     warehouseDoc(
@@ -127,5 +128,6 @@ export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockLocationDocs(view),
   ...stockPoolDocs(view),
   ...stockAllocationDocs(view),
+  ...stockHoldDocs(view),
   ...warehouseEndpointDocs(view),
 ];

@@ -78,8 +78,6 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
 export const STOCK_ITEM_MACHINE = statusMachine({
   atlasId: "stock_items",
   eventIds: [
-    "reserve",
-    "release",
     "check_out",
     "check_in",
     "dispatch_transfer",
@@ -104,7 +102,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       dispatch_transfer: "in_transit",
       report_damaged: "damaged",
       report_missing: "missing",
-      reserve: "reserved",
       retire: "retired",
       start_maintenance: "maintenance",
     },
@@ -130,7 +127,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     reserved: {
       check_out: "checked_out",
       dispatch_transfer: "in_transit",
-      release: "available",
       report_damaged: "damaged",
       report_missing: "missing",
       start_maintenance: "maintenance",

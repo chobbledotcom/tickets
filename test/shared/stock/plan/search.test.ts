@@ -231,7 +231,10 @@ describe("cross-order stock feasibility planner", () => {
         stockPlanBooking(1, 2, JUNE_WEEKEND),
         stockPlanBooking(2, 1, JUNE_SUN),
       ],
-      catalog: twoSpeakerCatalog(5, { spkBStatus: "reserved" }),
+      catalog: {
+        ...twoSpeakerCatalog(5),
+        holds: [{ firstDay: THU, lastDay: SUN, quantity: 1, stockItemId: 2 }],
+      },
       displayDays: [SAT],
       today: THU,
     });
@@ -314,6 +317,7 @@ describe("cross-order stock feasibility planner", () => {
 
   it("explains manual holds, out-of-service items, fixed claims, and renders every plan state in HTML", () => {
     const richCatalog: PlanCatalog = {
+      holds: [{ firstDay: THU, lastDay: SAT, quantity: 1, stockItemId: 2 }],
       itemLinks: [],
       items: [
         stockDemandItem(1, {
@@ -326,7 +330,6 @@ describe("cross-order stock feasibility planner", () => {
           name: "Held Spk",
           poolId: 10,
           sku: "SPK-HOLD",
-          status: "reserved",
         }),
         stockDemandItem(3, {
           name: "Fixed Spk",

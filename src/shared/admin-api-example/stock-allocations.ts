@@ -26,6 +26,7 @@ import { stockListingChildDocs, WAREHOUSE_DOC_FIXTURES } from "./stock.ts";
 
 const allocationPath = `/api/admin/${stockAllocationApi.path}`;
 const forecastDay = "2026-06-13";
+const lossToken = "YjPclVVGX9NP8tJymqb3nYTv5+lG7LUkOMax045oZsc=";
 
 /* jscpd:ignore-start -- static API doc example data */
 const POOL_CREATE_BODY = { name: "3m Bell Tents" };
@@ -73,6 +74,7 @@ const PLAN_REVIEW_EXAMPLE = {
       window: { end_day: "2026-06-14", start_day: forecastDay },
     },
   ],
+  holds: [],
   item_links: [],
   items: [
     {
@@ -80,6 +82,7 @@ const PLAN_REVIEW_EXAMPLE = {
       pool_id: POOL_EXAMPLE.id,
       quantity: 1,
       revision: 1,
+      sku: WAREHOUSE_DOC_FIXTURES.item.sku,
       status: "available" as const,
       tracking_mode: "unit" as const,
     },
@@ -216,7 +219,7 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     },
     customRouteDoc(stockAllocationApi.path)(
       stockAllocationApi.custom.transferHold,
-      "Atomically replace a stock item's manual hold with a reservation for a reviewed order line. Checks item revision, live manual hold, order dates, order quantity, and required kit accessories in one transaction. Answers 201 on transfer, 200 on matching idempotency_key replay, or 409 on stale revision, order_changed, not_manual_hold, kit_blocked, or idempotency_conflict",
+      "Replace one live hold with a reservation for the same quantity on a reviewed order line. Supply the item revision and the hold ID and revision. The server checks the order and required kit. A new transfer returns 201. An exact retry returns 200 with the current assignments. A stale review or a closed hold returns 409.",
       {
         accessory_allocations: [],
         allocation: ALLOCATION_EXAMPLE,
@@ -226,6 +229,8 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
         attendee_id: 9,
         expected_dates: { end_day: "2026-06-14", start_day: forecastDay },
         expected_order_quantity: 1,
+        hold_id: 7,
+        hold_revision: 1,
         idempotency_key: "transfer-booking-42-tent-01",
         include_kit: true,
         kind: "transfer_hold" as const,
@@ -236,17 +241,36 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
       },
     ),
     customRouteDoc(stockAllocationApi.path)(
+      stockAllocationApi.custom.lossPreview,
+      "Review a checked-out allocation before you mark it lost. This request does not change stock. The last_day of a hold is inclusive. The end_day of a shortage or order is exclusive. Show the impact before you ask for confirmation.",
+      {
+        affected_holds: [],
+        affected_orders: [],
+        affected_ranges: [],
+        after_supply: 0,
+        allocation_id: ALLOCATION_EXAMPLE.id,
+        before_supply: 1,
+        lost_quantity: 1,
+        past_orders: [],
+        preview_token: lossToken,
+        revision: 2,
+        sku: WAREHOUSE_DOC_FIXTURES.item.sku,
+        stock_item_id: ALLOCATION_FIELDS.stock_item_id,
+        undated_orders: [],
+      },
+    ),
+    customRouteDoc(stockAllocationApi.path)(
       stockAllocationApi.custom.transition,
-      "Move a stock allocation through check_out, return, mark_lost, or cancel. Requires the allocation's current revision. For return, optional expected_location_id and expected_location_path guard the return bin (409 return_destination_changed) and committed overloads appear in location_overloads. Stale or invalid transitions return 409 with { code, error }",
+      "Use check_out, return, mark_lost or cancel with the current allocation revision. Only mark_lost takes preview_token. Send it and the revision from GET loss-preview after confirmation. On 409 loss_preview_changed, get a new preview and ask again. For return, expected_location_id and expected_location_path check the bin. A change returns 409 return_destination_changed. A successful return reports overloads in location_overloads.",
       {
         allocation: {
           ...ALLOCATION_EXAMPLE,
-          revision: 2,
-          status: "checked_out" as const,
+          revision: 3,
+          status: "lost" as const,
         },
         warnings: [],
       },
-      { event: "check_out" as const, revision: 1 },
+      { event: "mark_lost" as const, preview_token: lossToken, revision: 2 },
     ),
   ]);
 };

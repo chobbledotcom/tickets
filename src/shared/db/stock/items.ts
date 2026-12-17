@@ -1,11 +1,4 @@
-/**
- * Stock items table operations.
- *
- * An item keeps its SKU as sealed text and as a blind index, so no two items
- * share a SKU. A save reads the location that it names inside its
- * transaction. A parallel write cannot remove it between the check and the
- * write.
- */
+/** Stock item writes and movement history. */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
@@ -29,6 +22,7 @@ import {
 } from "#db/stock/attribute-snapshot.ts";
 import { checkCatalogImpactOn } from "#db/stock/forecast/catalog-impact.ts";
 import { stockPoolChoicesQuery } from "#db/stock/forecast/catalog-reads.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   itemListingLinksQuery,
   multiUnitListingLinkQuery,
@@ -54,8 +48,8 @@ import {
 import {
   commitStockItemMovementsOn,
   firstRowOn,
+  orderStatusWrites,
   recordMovement,
-  unitStatusWrite,
 } from "#db/stock/tx-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
@@ -81,9 +75,9 @@ import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
   stockKeyText,
-  UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const table = tables.stock_items;
 
@@ -207,16 +201,23 @@ const savedFacts = async (
       hasMultiUnitListingLink: false,
     });
   }
-  const [locations, activeRows, multiAcc, multiList, poolRows] =
+  const today = todayDateInTz(settingsRead.timezone);
+  const [locations, activeRows, holds, multiAcc, multiList, poolRows] =
     await readBatchOn(tx, [
       locationQuery,
       activeAllocationsWithWindowsQuery([id]),
+      activeHoldsQuery(today, [id]),
       multiUnitAccessoryLinkQuery(id).probe(),
       multiUnitListingLinkQuery(id).probe(),
       ...poolProbe,
     ]);
   return finish(locations, poolRows, {
-    ...itemAllocationFactsFromRows(activeRows, settingsRead.timezone),
+    ...itemAllocationFactsFromRows(
+      activeRows,
+      settingsRead.timezone,
+      holds,
+      today,
+    ),
     hasMultiUnitAccessoryLink: multiAcc.length > 0,
     hasMultiUnitListingLink: multiList.length > 0,
   });
@@ -415,10 +416,7 @@ const replayTransitionOn = async (
   return okResult(replayed.value.item);
 };
 
-/** Move one item to another status. The change and its row of history
- *  commit together. Retiring an item that still holds kit or listing links
- *  is refused. A command that repeats a replay key answers the row and
- *  writes nothing. */
+/** Commit a permitted status change and its history together. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
@@ -436,14 +434,15 @@ export const transitionStockItem: (
           itemListingLinksQuery(id).probe(),
         ] as const)
       : ([] as const);
-    const [active, kitLinks, listingLinks] = await readBatchOn(tx, [
+    const [active, holds, kitLinks, listingLinks] = await readBatchOn(tx, [
       itemAllocationStatusesQuery(id),
+      activeHoldsQuery(todayDateInTz(settingsRead.timezone), [id]),
       ...retireReads,
     ]);
     if (
       itemTransitionBlockedByAllocations(
         stored.status,
-        itemAllocationHold(active),
+        itemAllocationHold(active, holds),
         command.event,
       )
     ) {
@@ -469,15 +468,10 @@ export const transitionStockItem: (
       item,
       statusChangeOf(stored, command.idempotencyKey),
     );
-    if (
-      item.trackingMode === UNIT_TRACKING_MODE &&
-      item.status === "available" &&
-      hasReserved
-    ) {
+    const writes = orderStatusWrites(item, null, hasReserved);
+    if (writes.length > 0) {
       const [reserved] = firstOf(
-        await commitStockItemMovementsOn(tx, [
-          unitStatusWrite(item, "reserved"),
-        ]),
+        await commitStockItemMovementsOn(tx, writes),
         `Stock item ${item.id} left its transaction`,
       );
       return reserved;
@@ -486,11 +480,18 @@ export const transitionStockItem: (
   },
 });
 
-/** Delete one item, its terminal allocations, history, and record links. */
+const itemHistory = [
+  tables.stock_holds,
+  tables.stock_allocations,
+  tables.stock_movements,
+] as const;
+
+/** Delete one retired item, its history and its record links. */
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
-    deleteFrom(tables.stock_allocations).where({ stockItemId: id }),
-    deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+    ...itemHistory.map((history) =>
+      deleteFrom(history).where({ stockItemId: id }),
+    ),
     ...clearStockRecordLinks("stock_item", id),
   ],
   machine: STOCK_ITEM_MACHINE,

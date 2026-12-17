@@ -27,6 +27,7 @@ describe("resource features", () => {
       redirects: undefined,
       "site-pages": "site",
       "stock-allocations": "warehouse",
+      "stock-holds": "warehouse",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",
       "stock-pools": "warehouse",

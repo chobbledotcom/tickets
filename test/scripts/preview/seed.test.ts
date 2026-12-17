@@ -166,6 +166,17 @@ describe("seedSite", () => {
       site.calls.filter((call) => call === "GET /api/admin/stock-items"),
     ).toHaveLength(1);
     expectWarehouseStatuses(site);
+    expect(site.holds).toMatchObject([
+      { held_for: "Morgan Bell", outcome: "open", quantity: 1 },
+      { held_for: "Bob", last_day: "2027-01-02", outcome: "open", quantity: 1 },
+      {
+        held_for: "Alice",
+        last_day: "2027-01-03",
+        outcome: "open",
+        quantity: 2,
+      },
+      { allocation_id: 1, held_for: "Sam Rivera", outcome: "transferred" },
+    ]);
     const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
     const nameByListingId = new Map(
       site.listings.map((row) => [row.id, row.name]),

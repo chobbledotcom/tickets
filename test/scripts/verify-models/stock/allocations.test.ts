@@ -4,7 +4,7 @@ import { describeLinkEvidence } from "./command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const outcomes = {
-  approvePlan: ["written"],
+  approvePlan: ["plan_changed", "written"],
   cancelAlloc: ["refused", "written"],
   checkOut: [
     "date_conflict",
@@ -22,14 +22,18 @@ const outcomes = {
     "written",
   ],
   finishMaint: ["written"],
+  holdFriday: ["replayed", "written"],
+  holdSunday: ["hold_unavailable", "written"],
+  holdUnit: ["written"],
+  holdWeekend: ["written"],
   manualCheckIn: ["written"],
-  manualCheckout: ["written"],
-  manualRelease: ["has_active_allocations", "written"],
-  manualReserve: ["has_active_allocations", "written"],
-  markLost: ["written"],
+  manualCheckout: ["has_active_allocations", "written"],
+  markLost: ["loss_preview_changed", "written"],
   moveKey: ["written"],
   moveLater: ["written"],
   moveShelf: ["written"],
+  previewLoss: ["written"],
+  releaseHold: ["stale", "written"],
   replayCheckedOut: ["idempotency_conflict"],
   replayMove: [
     "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_DEPOT/SHELF/B2",
@@ -39,7 +43,7 @@ const outcomes = {
   replayPlan: ["replayed_plan_cancelled:1,reserved:2"],
   replayReserved: ["replayed"],
   replayReviewed: ["replayed_reserved_cancelled"],
-  replayTransfer: ["replayed_transferred_cancelled"],
+  replayTransfer: ["replayed_transferred_cancelled_cancelled:1"],
   reserve: [
     "date_conflict",
     "insufficient_quantity",
@@ -49,14 +53,19 @@ const outcomes = {
   ],
   reserveKey: ["written"],
   reserveReviewed: ["manual_hold", "written"],
+  restorePeg: ["written"],
   returnAfterLost: ["stale"],
   returnAlloc: ["refused", "written"],
   returnReviewed: ["refused", "return_destination_changed", "written"],
+  saturday: ["written"],
   staleMarkLost: ["stale"],
   startMaint: ["has_active_allocations", "written"],
+  sunday: ["written"],
+  transferExpired: ["not_manual_hold"],
   transferHold: ["not_manual_hold", "written"],
   transferHoldFailKit: ["kit_blocked"],
   transferHoldKey: ["written"],
+  wrongLoss: ["loss_preview_changed"],
 };
 
 const controls = [
@@ -67,7 +76,7 @@ const controls = [
       outcome: "kit_blocked",
       slot: 1,
     },
-    { afterUnitStatus: "available" },
+    { afterHeld: 0, afterUnitHold: "released" },
   ],
   [
     { action: "reserve", item: 1, outcome: "date_conflict", slot: 2 },
@@ -131,11 +140,48 @@ const controls = [
   ],
   [
     { action: "replayTransfer", beforeTransferKey: "cancelled" },
-    { outcome: "replayed_transferred_reserved" },
+    { outcome: "replayed_transferred_reserved_cancelled:1" },
   ],
   [
     { action: "replayPlan", beforePlanKey: "approved" },
     { outcome: "replayed_plan_reserved:3" },
+  ],
+  [{ action: "transferHoldKey" }, { afterHeld: 1, afterUnitHold: "open" }],
+  [
+    { action: "transferHoldKey" },
+    { afterPeg: "none", afterPegStatus: "available", afterRows: 2 },
+  ],
+  [{ action: "saturday" }, { afterHeld: 0, afterWeekendHold: "expired" }],
+  [
+    { action: "transferExpired" },
+    { afterB3: "reserved", afterFridayHold: "transferred", outcome: "written" },
+  ],
+  [
+    { action: "approvePlan", outcome: "plan_changed" },
+    {
+      afterB1: "reserved",
+      afterB2: "reserved",
+      afterB3: "reserved",
+      afterPlanKey: "approved",
+      afterRows: 7,
+      outcome: "written",
+    },
+  ],
+  [
+    { action: "wrongLoss" },
+    { afterU2: "none", afterUnitStatus: "missing", outcome: "written" },
+  ],
+  [
+    { action: "markLost", outcome: "loss_preview_changed" },
+    { afterB1: "none", afterBulkQty: 1, outcome: "written" },
+  ],
+  [
+    { action: "checkOut", beforeB1: "checked_out", beforeDay: "2026-06-14" },
+    { afterB3: "checked_out", outcome: "written" },
+  ],
+  [
+    { action: "holdSunday", beforeHeld: 2, outcome: "hold_unavailable" },
+    { afterHeld: 3, afterSundayHold: "open", outcome: "written" },
   ],
   [
     {
@@ -172,6 +218,18 @@ describeLinkEvidence("stock allocation", {
     "none",
     "none",
     1,
+    "2026-06-12",
+    "none",
+    "none",
+    "none",
+    "none",
+    0,
+    true,
+    "none",
+    "missing",
+    0,
+    true,
+    "none",
   ],
   keys: [
     "B1",
@@ -192,6 +250,18 @@ describeLinkEvidence("stock allocation", {
     "PlanKey",
     "Reviewed",
     "UnitMovements",
+    "Day",
+    "UnitHold",
+    "FridayHold",
+    "WeekendHold",
+    "SundayHold",
+    "Held",
+    "HoldLinks",
+    "Peg",
+    "PegStatus",
+    "Rows",
+    "SingleUnits",
+    "LossReview",
   ],
   module: "StockAllocations",
   outcomes,

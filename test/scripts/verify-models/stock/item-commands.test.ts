@@ -8,8 +8,6 @@ import {
 
 /* jscpd:ignore-start -- static data, not code */
 const EVENTS = [
-  "reserve",
-  "release",
   "check_out",
   "check_in",
   "dispatch_transfer",
@@ -34,14 +32,15 @@ const STATUSES = [
 /** The count of facts for each outcome. Each outcome must have a fact. */
 const OUTCOMES = {
   accessory_already_attached: 4,
+  has_active_allocations: 2,
   has_kit_links: 4,
   not_movable: 4,
   not_retired: 7,
-  notFound: 15,
+  notFound: 13,
   parent_retired: 1,
-  refused: 60,
-  stale: 104,
-  written: 52,
+  refused: 46,
+  stale: 88,
+  written: 48,
 };
 
 /** Each negative control, with the fact that it changes. */
@@ -61,7 +60,7 @@ const CONTROLS = [
     },
   ],
   [
-    { action: "release", beforeStatus: "retired", outcome: "refused" },
+    { action: "check_in", beforeStatus: "retired", outcome: "refused" },
     {
       afterNewestFrom: "retired",
       afterNewestFromLocation: "none",
@@ -98,7 +97,7 @@ const CONTROLS = [
     {
       afterLocation: "elsewhere",
       afterNewestFrom: "checked_out",
-      afterNewestFromLocation: "S78",
+      afterNewestFromLocation: "S66",
       afterNewestKind: "move",
       afterNewestTo: "checked_out",
       afterNewestToLocation: "elsewhere",
@@ -114,7 +113,7 @@ const CONTROLS = [
       afterNewestFromLocation: "none",
       afterNewestKind: "receive",
       afterNewestTo: "available",
-      afterNewestToLocation: "S24",
+      afterNewestToLocation: "S20",
       afterRows: 1,
     },
   ],
@@ -183,7 +182,7 @@ describeCommandEvidence(
         {
           action: "check_in",
           afterLinked: false,
-          afterLocation: "S169",
+          afterLocation: "S141",
           afterNewestFrom: "available",
           afterNewestFromLocation: "none",
           afterNewestKind: "status_change",
@@ -193,7 +192,7 @@ describeCommandEvidence(
           afterRows: 2,
           afterStatus: "missing",
           beforeLinked: false,
-          beforeLocation: "S169",
+          beforeLocation: "S141",
           beforeNewestFrom: "available",
           beforeNewestFromLocation: "none",
           beforeNewestKind: "status_change",
@@ -205,6 +204,22 @@ describeCommandEvidence(
           outcome: "stale",
           requestRevision: 2,
         },
+      ]);
+    });
+
+    it("keeps the order reservation on a direct checkout or dispatch", () => {
+      expect(
+        clean()
+          .filter((fact) => fact.outcome === "has_active_allocations")
+          .map((fact) => [
+            fact.action,
+            fact.beforeStatus,
+            fact.afterStatus,
+            fact.afterRows,
+          ]),
+      ).toEqual([
+        ["check_out", "reserved", "reserved", 2],
+        ["dispatch_transfer", "reserved", "reserved", 2],
       ]);
     });
 

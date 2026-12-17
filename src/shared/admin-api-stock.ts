@@ -7,6 +7,7 @@
 import * as v from "valibot";
 import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import { stockPoolAndAllocationResources } from "#shared/admin-api-stock-allocations.ts";
+import { stockHoldApi } from "#shared/admin-api-stock-holds.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,
@@ -378,6 +379,7 @@ export const stockApiResources = {
     ),
   },
   ...stockPoolAndAllocationResources,
+  [stockHoldApi.path]: stockHoldApi,
   warehouse: {
     custom: {
       approveForecast: {

@@ -20,6 +20,7 @@ import {
   equalIf,
   greaterThan,
   inQuery,
+  inStatement,
   lessThan,
   literal,
   not,
@@ -32,6 +33,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { activeAllocation } from "#db/stock/allocations/on-hand.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { byId } from "#fp";
@@ -41,7 +43,6 @@ import { requireValue } from "#shared/required-value.ts";
 import { getCachedSession } from "#shared/session-context.ts";
 import { peakOverlappingQuantity } from "#shared/stock/allocations/custody-calendar.ts";
 import {
-  type ActiveAllocationInterval,
   checkedOutQuantityOf,
   groupAllocationsByItem,
   type StockBookingDates,
@@ -49,8 +50,8 @@ import {
 } from "#shared/stock/allocations/rules.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import { listingEditShiftsBookingDates } from "#shared/stock/forecast/listing-schedule.ts";
+import { type HoldInterval, holdIntervals } from "#shared/stock/holds.ts";
 import type { StockAllocationStatus } from "#shared/stock/machines.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 type ActiveAllocationWindowRow = StockBookingDates & {
@@ -158,24 +159,28 @@ export const dailyBookingOverlapsRange = (
     ),
   );
 
+export const activeAllocationWindows = () =>
+  withStandardListingDate(
+    from(tables.stock_allocations, { listingAttendee: {} }),
+  ).where(activeAllocation);
+
 /** Query active allocations with their booking window date columns, scoped to
  *  `itemIds` and optionally daily booking date `bounds`. */
 export const activeAllocationsWithWindowsQuery = (
-  itemIds: readonly number[],
+  itemIds: SqlStatement | readonly number[],
   bounds?: BookingDateBounds,
 ) =>
-  withStandardListingDate(
-    from(tables.stock_allocations, { listingAttendee: {} }),
-  )
+  activeAllocationWindows()
     .where((alloc): readonly Condition[] => [
-      among(alloc.stockItemId, itemIds),
+      "sql" in itemIds
+        ? inStatement(alloc.stockItemId, itemIds)
+        : among(alloc.stockItemId, itemIds),
       bounds === undefined ||
         or(
           equal(alloc.status, literal("checked_out")),
           equal(alloc.listingAttendee.startAt, null),
           dailyBookingOverlapsRange(alloc.listingAttendee, bounds),
         ),
-      activeAllocation(alloc),
     ])
     .select((alloc) => allocationWindowSelect(alloc, alloc.listing.date));
 
@@ -210,13 +215,14 @@ export const customerBookingFields = (
 export const itemAllocationFactsFromRows = (
   rows: readonly ActiveAllocationWindowRow[],
   timezone: string,
+  holds: readonly HoldInterval[],
+  today: DateString,
 ) => {
-  const active = withBookingWindows(rows, timezone);
-  const peak = peakOverlappingQuantity(
-    active,
-    null,
-    todayDateInTz(timezone),
-  ).peak;
+  const active = [
+    ...withBookingWindows(rows, timezone),
+    ...holdIntervals(holds),
+  ];
+  const peak = peakOverlappingQuantity(active, null, today).peak;
   const checkedOutQuantity = checkedOutQuantityOf(active);
   return {
     activeAllocationCount: active.length,
@@ -345,30 +351,9 @@ export const activeAllocationsForItemsQuery = (itemIds: readonly number[]) =>
     among(alloc.stockItemId, itemIds),
   );
 
-/** Distinct item IDs that hold any active allocation across all dates. */
-export const itemIdsWithActiveAllocationsQuery = (itemIds: readonly number[]) =>
-  activeAllocationsForItemsQuery(itemIds)
-    .groupBy((alloc) => [alloc.stockItemId])
-    .pick("stockItemId");
-
-/** Collect distinct `stockItemId`s from active-allocation rows or all-date probes. */
-export const activeItemIdSet = (
-  rows: readonly { readonly stockItemId: number }[],
-): ReadonlySet<number> => new Set(rows.map((row) => row.stockItemId));
-
 /** Live item fields needed during allocation creates and transitions. */
 export type LiveAllocationItem = StockItemCoreFields & {
   readonly revision: number;
-};
-
-/** Transactional lookup maps of live items and their active allocations. */
-export type AllocationLiveState = {
-  readonly activeByItem: ReadonlyMap<
-    number,
-    readonly ActiveAllocationInterval[]
-  >;
-  readonly activeItemIds: ReadonlySet<number>;
-  readonly itemsById: ReadonlyMap<number, LiveAllocationItem>;
 };
 
 /** Base query for stock items matched by ID set. */
@@ -386,36 +371,23 @@ const allocationItemsQuery = (itemIds: readonly number[]) =>
     "trackingMode",
   );
 
-/** Read live items and their active allocations in one batched round trip.
- *  When date bounds restrict the active window read, also probe all-date
- *  existence so manual-hold checks never misread an out-of-range order hold. */
+/** Include holds even when the order query has date bounds. A transfer
+ *  can name a hold that ends before the hire starts. */
 export const readAllocationLiveStateOn = async (
   tx: TxScope,
   itemIds: readonly number[],
   timezone: string,
+  today: DateString,
   bounds?: BookingDateBounds,
-): Promise<AllocationLiveState> => {
-  const [itemRows, activeRows, activeIdRows] =
-    bounds === undefined
-      ? [
-          ...(await readBatchOn(tx, [
-            allocationItemsQuery(itemIds),
-            activeAllocationsWithWindowsQuery(itemIds),
-          ])),
-          undefined,
-        ]
-      : await readBatchOn(tx, [
-          allocationItemsQuery(itemIds),
-          activeAllocationsWithWindowsQuery(itemIds, bounds),
-          itemIdsWithActiveAllocationsQuery(itemIds),
-        ]);
-  const activeByItem = groupAllocationsByItem(activeRows, timezone);
+) => {
+  const [itemRows, activeRows, holds] = await readBatchOn(tx, [
+    allocationItemsQuery(itemIds),
+    activeAllocationsWithWindowsQuery(itemIds, bounds),
+    activeHoldsQuery(today, itemIds),
+  ]);
   return {
-    activeByItem,
-    activeItemIds:
-      activeIdRows === undefined
-        ? new Set(activeByItem.keys())
-        : activeItemIdSet(activeIdRows),
+    activeByItem: groupAllocationsByItem(activeRows, timezone),
+    holdsByItem: Map.groupBy(holds, (hold) => hold.stockItemId),
     itemsById: byId(itemRows),
   };
 };

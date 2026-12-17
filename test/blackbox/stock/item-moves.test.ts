@@ -12,6 +12,7 @@ import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { errorOn, recordForms } from "#test/blackbox/record-pages.ts";
 import { followed } from "#test/blackbox/settings.ts";
+import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
 import {
   addItem,
   changeItem,
@@ -28,6 +29,7 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import {
   addLocation,
+  answersOf,
   inTurn,
   moveLocation,
   refusalOf,
@@ -50,7 +52,6 @@ const MOVES_BY_STATUS: readonly (readonly [
   ItemRefusalKey | null,
 ])[] = [
   [null, null],
-  ["reserve", null],
   ["start_maintenance", null],
   ["report_damaged", null],
   ["check_out", "not_movable"],
@@ -67,7 +68,6 @@ const MOVES_BY_LOCATION: readonly (readonly [
   ItemRefusalKey | null,
 ])[] = [
   ["quarantine", null, "location_closed"],
-  ["quarantine", "reserve", "location_closed"],
   ["quarantine", "report_damaged", null],
   ["quarantine", "start_maintenance", null],
   ["mark_full", "report_damaged", "location_closed"],
@@ -151,6 +151,30 @@ describeWithEnv("the move of a stock item", { db: true }, () => {
           return event === null ? "Added" : "Status changed";
         }),
       );
+    });
+
+    it("moves a reserved unit to an open bin but not into quarantine", async () => {
+      const room = await hire("Tent hire");
+      const tent = await room.unit("MOVE-RES");
+      const order = await room.book("Alice", SAT);
+      await room.reserve(order, tent);
+      const reserved = await room.current(tent);
+      expect(reserved.status).toBe("reserved");
+      const closed = await addLocation(room.api, ["bin", "Q1"]);
+      await moveLocation(room.api, closed.id, "quarantine", closed.revision);
+      const open = await addLocation(room.api, ["bin", "B2"]);
+      const answers = await answersOf([closed, open], (bin) =>
+        changeItem(room.api, tent.id, {
+          location_id: bin.id,
+          revision: reserved.revision,
+        }),
+      );
+      expect(answers).toEqual([itemRefusal("location_closed"), [200, null]]);
+      expect(await historyOf(room.app, tent.id)).toEqual([
+        ["Moved", "B1", "B2"],
+        ["Status changed", "Available", "Reserved"],
+        ["Added", "—", "B1"],
+      ]);
     });
 
     it("an item that cannot move keeps its other changes in place", async () => {

@@ -102,7 +102,14 @@ export const adminFeaturePage = ({
                     : "features.in_use_help",
                 )}
               </p>
-              {blockingOrders !== undefined && (
+              {blockingOrders !== undefined && blockingOrders.holdCount > 0 && (
+                <p>
+                  {t("features.warehouse.active_holds", {
+                    count: blockingOrders.holdCount,
+                  })}
+                </p>
+              )}
+              {blockingOrders !== undefined && blockingOrders.total > 0 && (
                 <>
                   <h2>{t("features.warehouse.active_orders_heading")}</h2>
                   <p>{t("features.warehouse.active_orders_intro")}</p>

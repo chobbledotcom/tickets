@@ -10,11 +10,10 @@ import type {
   BookingWindow,
 } from "#shared/stock/allocations/rules.ts";
 import {
-  bookingRequirementsOf,
-  creditableRowsFor,
-  creditBookingAllocations,
+  coverBooking,
   type DemandCatalog,
   type DemandItem,
+  indexDemand,
   parseResourceKey,
   type StockResourceKey,
   StockResourceKindSchema,
@@ -220,22 +219,13 @@ const evaluateBookingOn = (
   itemsById: ReadonlyMap<number, DemandItem>,
   allocsByBooking: ReadonlyMap<number, readonly AllocationCoreFields[]>,
 ) => {
-  const requirementsFor = bookingRequirementsOf(catalog, itemsById);
+  const index = indexDemand(catalog, itemsById);
   return (booking: CatalogImpactBooking): ImpactSide => {
     const rows = allocsByBooking.get(booking.listingAttendeeId) ?? [];
-    const required = requirementsFor({
-      committedAllocations: rows,
-      listingId: booking.listingId,
-      quantity: booking.quantity,
-      refunded: booking.refunded,
+    const { allocated, requirements } = coverBooking(index, booking, rows, {
+      kind: "committed",
     });
-    return {
-      allocated: creditBookingAllocations(
-        required,
-        creditableRowsFor(itemsById)(rows),
-      ),
-      required,
-    };
+    return { allocated, required: requirements };
   };
 };
 

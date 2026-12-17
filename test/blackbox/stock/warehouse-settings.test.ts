@@ -14,12 +14,8 @@ import { createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
-import {
-  addItem,
-  itemBody,
-  moveItem,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
+import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
+import { addItem, itemBody } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
@@ -52,7 +48,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     ).toBe(403);
 
     // Enable warehouse and verify settings + kit readiness.
-    const room = await stockRoom();
+    const room = await hire("Sound hire");
     expect((await room.app.get("/admin/settings")).html).toContain(
       "/admin/settings/warehouse",
     );
@@ -118,7 +114,8 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
         width_mm: 200,
       }),
     );
-    await moveItem(room.api, mic.id, "reserve", mic.revision);
+    const order = await room.book("Alice", SAT);
+    await room.reserve(order, mic);
     expect(
       (
         await room.api.post(

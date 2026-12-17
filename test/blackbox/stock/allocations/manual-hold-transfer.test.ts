@@ -1,12 +1,19 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import { t } from "#i18n";
 import { WarehouseInspectResponseSchema } from "#shared/admin-api-stock.ts";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { followTo, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
 import {
@@ -15,121 +22,115 @@ import {
   hire,
   linkItemListing,
   pressStock,
-  readForecast,
   SAT,
   SUN,
   wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { expectStockReplay } from "#test/blackbox/stock/allocations/replay.ts";
-import { moveItem, PATH } from "#test/blackbox/stock/items.ts";
-import { raced } from "#test/blackbox/stock/locations.ts";
+import {
+  expectSaturdayShortage,
+  placeHold,
+  releaseHold,
+} from "#test/blackbox/stock/holds.ts";
+import { LIST, PATH } from "#test/blackbox/stock/items.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 const TRANSFER_API = `${ALLOC_PATH}/transfer-hold`;
+const FRI = "2026-12-18";
+
+type Hold = v.InferOutput<typeof StockHoldRowSchema>;
+
+const transferPath = (hold: Hold) =>
+  `${LIST}/${hold.stock_item_id}/transfer-hold?holdId=${hold.id}`;
 
 const scannerCsrfApi = async (app: App) => {
   const page = await app.get("/admin/stock/scanner");
-  const csrf =
-    page.html.match(/<meta name="csrf-token" content="([^"]+)"/)?.[1] ?? "";
+  const csrf = requireValue(
+    page.html.match(/<meta name="csrf-token" content="([^"]+)"/)?.[1],
+    "Expected a scanner token",
+  );
   return createSessionApi(inProcess, app.cookieHeader(), csrf);
 };
 
 const transferBody = (
-  item: { id: number; revision: number },
+  hold: Hold,
+  revision: number,
   booking: { attendeeId: number; listingAttendeeId: number },
-  overrides: Record<string, unknown> = {},
 ) => ({
   attendee_id: booking.attendeeId,
   expected_dates: { end_day: SUN, start_day: SAT },
   expected_order_quantity: 1,
-  idempotency_key: `transfer-${item.id}-${booking.listingAttendeeId}`,
+  hold_id: hold.id,
+  hold_revision: hold.revision,
+  idempotency_key: `transfer-${hold.id}`,
   include_kit: false,
   kind: "transfer_hold" as const,
   listing_attendee_id: booking.listingAttendeeId,
-  quantity: 1,
-  revision: item.revision,
-  stock_item_id: item.id,
-  ...overrides,
+  quantity: hold.quantity,
+  revision,
+  stock_item_id: hold.stock_item_id,
 });
 
 describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
-  it("blocks ordinary order assignment and forecast supply, but allows out-of-range order holds", async () => {
+  it("blocks assignment on held dates and hides the recipient from scanners", async () => {
+    using _clock = new FakeTime(`${FRI}T12:00:00Z`);
     const room = await hire("PA Hire");
     const held = await room.unit("PA-01", { name: "PA Speaker" });
     const otherDay = await room.unit("PA-02", { name: "Spare Speaker" });
     await linkItemListing(room.api, held.id, room.daily.id, 1);
     const alice = await room.book("Alice", SAT);
     const bob = await room.book("Bob", SUN);
-    const heldRow = await room.itemEvent(held, "reserve");
+    const item = await room.current(held);
+    const hold = await placeHold(room.api, item, "Stage crew", SAT);
     await room.reserve(bob, otherDay);
 
-    expect(
-      allocationConflict(
-        await room.request(alice, held, { status: "reserved" }),
-      ),
-    ).toMatchObject({ code: "manual_hold" });
-    expect(
-      allocationConflict(
-        await room.request(alice, held, { status: "checked_out" }),
-      ),
-    ).toMatchObject({ code: "manual_hold" });
+    for (const status of ["reserved", "checked_out"] as const) {
+      const attempt = await room.request(alice, held, { status });
+      expect(allocationConflict(attempt).code).toBe("manual_hold");
+    }
 
-    // An order hold on Sunday must NOT be mistaken for a manual hold on Saturday.
-    const onOtherDay = await room.reserve(alice, otherDay);
-    expect(onOtherDay.status).toBe("reserved");
+    expect((await room.reserve(alice, otherDay)).status).toBe("reserved");
 
-    const forecast = await readForecast(room.api, `?from=${SAT}&to=${SUN}`);
-    expect(forecast.days[0]?.resources[0]).toMatchObject({
+    const forecast = await expectSaturdayShortage(room.api);
+    expect(forecast.days[1]?.resources[0]).toMatchObject({
       needed: 1,
-      shortage: 1,
-      usable_supply: 0,
+      shortage: 0,
+      usable_supply: 1,
     });
 
     const stockPage = await room.app.get(`${alice.path}/stock`);
     expect(stockPage.status).toBe(200);
-    expect(stockPage.html).toContain(
+    expectIncludesAll(stockPage.html, [
+      hold.held_for,
+      `holdId=${hold.id}`,
       t("stock.allocation.transfer_hold_action"),
-    );
-    expect(stockPage.html).toContain(t("stock.item.event.release"));
+      t("stock.hold.release"),
+    ]);
     expect(stockPage.html).not.toContain(`<option value="${held.id}"`);
 
-    const scanner = createApp(
-      inProcess,
-      (await createTestScannerSession()).cookie,
-    );
-    const heldInspect = v.parse(
-      WarehouseInspectResponseSchema,
-      JSON.parse(
-        (
-          await scanner.get(
-            `/api/admin/warehouse/inspect?kind=stock_item&id=${held.id}`,
-          )
-        ).html,
-      ),
-    );
-    expect(heldInspect).toMatchObject({
-      kind: "stock_item",
-      manual_hold: true,
-    });
-    const orderInspect = v.parse(
-      WarehouseInspectResponseSchema,
-      JSON.parse(
-        (
-          await scanner.get(
-            `/api/admin/warehouse/inspect?kind=stock_item&id=${otherDay.id}`,
-          )
-        ).html,
-      ),
-    );
-    expect(orderInspect).toMatchObject({
-      kind: "stock_item",
-      manual_hold: false,
-    });
+    const session = await createTestScannerSession();
+    const scanner = createApp(inProcess, session.cookie);
+    for (const [id, quantity] of [
+      [held.id, 1],
+      [otherDay.id, 0],
+    ] as const) {
+      const page = await scanner.get(
+        `/api/admin/warehouse/inspect?kind=stock_item&id=${id}`,
+      );
+      expect(page.html).not.toContain(hold.held_for);
+      expect(page.html).not.toContain("held_for");
+      const body = JSON.parse(page.html);
+      const result = v.parse(WarehouseInspectResponseSchema, body);
+      expect(result).toMatchObject({
+        held_quantity: quantity,
+        kind: "stock_item",
+      });
+    }
 
-    // Read-only mode blocks the Stock write tab and hides item transfer/release actions.
     {
       using _readOnly = withEnv(READ_ONLY_ENV);
       expect((await room.app.get(`${alice.path}/stock`)).status).toBe(302);
@@ -138,21 +139,22 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       expect(readOnlyItem.html).not.toContain(
         t("stock.allocation.transfer_hold_action"),
       );
-      expect(readOnlyItem.html).not.toContain(t("stock.item.event.release"));
+      expect(readOnlyItem.html).not.toContain(t("stock.hold.release"));
     }
 
-    // Releasing directly from the Attendee Stock tab returns to that tab.
     const released = await pressStock(
       room.app,
       stockPage,
-      t("stock.item.event.release"),
+      t("stock.hold.release"),
     );
     expect(released.status).toBe(302);
     expect(released.location).toContain(`${alice.path}/stock?flash=`);
-    expect((await room.current(heldRow)).status).toBe("available");
+    expect(await room.current(held)).toEqual(item);
+    expect((await room.reserve(alice, held)).status).toBe("reserved");
   });
 
-  it("transfers manual holds atomically via API with kit, drift, replay, race, and permission checks", async () => {
+  it("keeps a blocked kit intact and replays a cancelled transfer after expiry", async () => {
+    using clock = new FakeTime(`${SAT}T23:59:59Z`);
     const room = await hire("Festival Sound");
     const speaker = await room.unit("SPK-01", { name: "Main Speaker" });
     const cable = await room.unit("CBL-01", {
@@ -161,45 +163,35 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
     });
     await room.requireAccessory(speaker, cable);
     const alice = await room.book("Alice", SAT);
-    const dave = await room.book("Dave", SUN);
+    const item = await room.current(speaker);
+    const held = await placeHold(room.api, item, "Alice", SAT);
+    const lead = await placeHold(room.api, cable, "Lighting", SAT);
+    const payload = {
+      ...transferBody(held, item.revision, alice),
+      include_kit: true,
+    };
+    const send = (changes: Record<string, unknown>) =>
+      room.api.post(TRANSFER_API, { ...payload, ...changes });
 
-    const heldSpeaker = await room.itemEvent(speaker, "reserve");
-    await room.itemEvent(cable, "reserve");
-
-    // Reserved-accessory setting affects physical kit readiness, not allocation authority.
+    // A complete kit on the shelf still needs permission to use the cable.
     await room.api.put("/api/admin/warehouse/settings", {
       reserved_ready_for_kit: true,
     });
-    const kitHeld = await room.api.post(
-      TRANSFER_API,
-      transferBody(heldSpeaker, alice, { include_kit: true }),
-    );
-    expect(allocationConflict(kitHeld)).toMatchObject({
+    expect(allocationConflict(await send({}))).toMatchObject({
       blockers: [{ reason: "manual_hold", sku: "CBL-01" }],
       code: "kit_blocked",
     });
-    expect((await room.current(speaker)).status).toBe("reserved");
-    expect((await room.current(cable)).status).toBe("reserved");
+    expect(await room.current(speaker)).toEqual(item);
+    expect((await room.current(cable)).status).toBe("available");
     expect(await room.list()).toEqual([]);
 
-    // Door staff cannot transfer a manual hold over API or HTML.
     const scannerSession = await createTestScannerSession();
     const scanner = createApp(inProcess, scannerSession.cookie);
     const scannerApi = await scannerCsrfApi(scanner);
-    expect(
-      (await scanner.get(`/admin/stock/items/${speaker.id}/transfer-hold`))
-        .status,
-    ).toBe(403);
-    expect(
-      (await scannerApi.post(TRANSFER_API, transferBody(heldSpeaker, alice)))
-        .status,
-    ).toBe(403);
+    expect((await scanner.get(transferPath(held))).status).toBe(403);
+    expect((await scannerApi.post(TRANSFER_API, payload)).status).toBe(403);
 
-    // Order drift (changed dates or order quantity) is refused with old and current facts.
-    const drifted = await room.api.post(
-      TRANSFER_API,
-      transferBody(heldSpeaker, alice, { expected_order_quantity: 2 }),
-    );
+    const drifted = await send({ expected_order_quantity: 2 });
     expect(allocationConflict(drifted)).toMatchObject({
       code: "order_changed",
       current_dates: { end_day: SUN, start_day: SAT },
@@ -207,101 +199,141 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       expected_order_quantity: 2,
     });
 
-    // Near-miss JSON payloads (missing revision or forbidden extra keys) return 400 and preserve hold.
-    const { revision: _rev, ...missingRev } = transferBody(heldSpeaker, alice);
-    expect((await room.api.post(TRANSFER_API, missingRev)).status).toBe(400);
-    expect(
-      (
-        await room.api.post(TRANSFER_API, {
-          ...transferBody(heldSpeaker, alice),
-          status: "checked_out",
-        })
-      ).status,
-    ).toBe(400);
-    expect((await room.current(speaker)).status).toBe("reserved");
+    for (const invalid of [
+      { revision: undefined },
+      { hold_id: undefined },
+      { hold_revision: undefined },
+      { status: "checked_out" },
+    ]) {
+      expect((await send(invalid)).status).toBe(400);
+    }
+    const wrongItem = await send({ hold_id: lead.id });
+    expect(allocationConflict(wrongItem).code).toBe("not_manual_hold");
+    const stale = await send({ hold_revision: held.revision + 1 });
+    expect(allocationConflict(stale).code).toBe("stale");
+    expect(await room.list()).toEqual([]);
 
-    // Release cable, then transfer speaker + cable atomically as manager.
-    await room.itemEvent(cable, "release");
+    expect((await releaseHold(room.api, lead)).status).toBe(200);
     const manager = createApp(inProcess, await createTestManagerSession());
     const managerApi = await scannerCsrfApi(manager);
-    const payload = transferBody(heldSpeaker, alice, {
-      idempotency_key: "transfer-kit-1",
-      include_kit: true,
-    });
     const first = wireAnswer(
       await managerApi.post(TRANSFER_API, payload),
       stockAllocationApi.createResponseSchema,
       201,
     );
     expect(first.replayed).toBe(false);
-    expect(first.accessory_allocations).toHaveLength(1);
-    expect((await room.current(speaker)).status).toBe("reserved");
-    expect((await room.current(speaker)).revision).toBe(
-      heldSpeaker.revision + 1,
-    );
+    expect(first.accessory_allocations).toMatchObject([
+      { quantity: 1, status: "reserved", stock_item_id: cable.id },
+    ]);
+    expect(await room.current(speaker)).toMatchObject({
+      revision: item.revision + 1,
+      status: "reserved",
+    });
+    const mismatch = await send({ include_kit: false });
+    expect(allocationConflict(mismatch).code).toBe("idempotency_conflict");
+    const assign = await room.request(alice, speaker, {
+      idempotency_key: payload.idempotency_key,
+      status: "reserved",
+    });
+    expect(allocationConflict(assign).code).toBe("idempotency_conflict");
 
-    // Exact replay succeeds (200) even after item revision advanced; mismatched key conflicts.
+    const { allocation } = await room.move(first.allocation, "cancel");
+    expect((await room.current(speaker)).status).toBe("available");
+    const spare = await room.unit("SPK-02");
+    const expired = await placeHold(room.api, spare, "Bob", SAT);
+    const rows = await room.list();
+    clock.tick(2_000);
+    const late = await room.api.post(
+      TRANSFER_API,
+      transferBody(expired, spare.revision, alice),
+    );
+    expect(allocationConflict(late).code).toBe("not_manual_hold");
     const replay = wireAnswer(
-      await room.api.post(TRANSFER_API, payload),
+      await send({}),
       stockAllocationApi.createResponseSchema,
-      200,
     );
     expect(replay.replayed).toBe(true);
-    expect(replay.allocation.id).toBe(first.allocation.id);
-    expect(
-      allocationConflict(
-        await room.api.post(TRANSFER_API, {
-          ...payload,
-          include_kit: false,
-        }),
-      ),
-    ).toMatchObject({ code: "idempotency_conflict" });
-    expect(
-      allocationConflict(
-        await room.request(alice, speaker, {
-          idempotency_key: "transfer-kit-1",
-          status: "reserved",
-        }),
-      ),
-    ).toMatchObject({ code: "idempotency_conflict" });
+    expect(replay.allocation).toEqual(allocation);
+    expect(replay.allocation.status).toBe("cancelled");
+    expect(replay.accessory_allocations).toEqual(first.accessory_allocations);
+    expect(await room.list()).toEqual(rows);
+  });
 
-    // Cancel Alice's transferred hold -> Available (never recreates manual hold).
-    await room.move(first.allocation, "cancel");
-    expect((await room.current(speaker)).status).toBe("available");
-
-    // Re-reserve manually, transfer to Alice, add Dave on Sunday -> cancel Alice leaves Reserved.
-    const heldAgain = await room.itemEvent(speaker, "reserve");
-    const second = wireAnswer(
-      await room.api.post(
-        TRANSFER_API,
-        transferBody(heldAgain, alice, { idempotency_key: "transfer-unit-2" }),
-      ),
+  it("preserves another order and lets only release or transfer take the same hold", async () => {
+    using _clock = new FakeTime(`${FRI}T12:00:00Z`);
+    const room = await hire("Weekend sound");
+    const speaker = await room.unit("SPK-01");
+    const alice = await room.book("Alice", SAT);
+    const dave = await room.book("Dave", SUN);
+    const held = await placeHold(room.api, speaker, "Alice", SAT);
+    const payload = transferBody(held, speaker.revision, alice);
+    const first = wireAnswer(
+      await room.api.post(TRANSFER_API, payload),
       stockAllocationApi.createResponseSchema,
       201,
     );
     const daveHold = await room.reserve(dave, speaker);
-    await room.move(second.allocation, "cancel");
+    await room.move(first.allocation, "cancel");
     expect((await room.current(speaker)).status).toBe("reserved");
     await room.move(daveHold, "cancel");
-    expect((await room.current(speaker)).status).toBe("available");
-
-    // Concurrent Transfer vs Release on the same revision: exactly one wins.
-    const raceHeld = await room.itemEvent(speaker, "reserve");
-    const outcomes = await raced([
-      room.api.post(
-        TRANSFER_API,
-        transferBody(raceHeld, alice, { idempotency_key: "race-transfer" }),
-      ),
-      moveItem(room.api, speaker.id, "release", raceHeld.revision),
+    const item = await room.current(speaker);
+    expect(item.status).toBe("available");
+    const next = await placeHold(room.api, item, "Crew", SAT);
+    const mismatch = await room.api.post(TRANSFER_API, {
+      ...payload,
+      hold_id: next.id,
+    });
+    expect(allocationConflict(mismatch).code).toBe("idempotency_conflict");
+    const [transfer, release] = await Promise.all([
+      room.api.post(TRANSFER_API, transferBody(next, item.revision, alice)),
+      releaseHold(room.api, next),
     ]);
-    const statuses = outcomes.map(([status]) => status);
-    expect(statuses).toContain(409);
-    expect(
-      statuses.filter((code) => code === 200 || code === 201),
-    ).toHaveLength(1);
+    const active = await room.list("?status=reserved");
+    expect([
+      [201, 409, 1, "reserved"],
+      [409, 200, 0, "available"],
+    ]).toContainEqual([
+      transfer.status,
+      release.status,
+      active.length,
+      (await room.current(speaker)).status,
+    ]);
+    expect((await room.app.get(transferPath(next))).status).toBe(302);
+  });
+
+  it("excludes only the selected hold when the hire extends past its last day", async () => {
+    using _clock = new FakeTime(`${FRI}T12:00:00Z`);
+    const room = await hire("Cable hire");
+    const cables = await room.bulk("CBL", 4);
+    const alice = await room.book("Alice", SAT);
+    const bob = await room.book("Bob", SAT);
+    const short = await placeHold(room.api, cables, "Crew", FRI, 2);
+    const other = await placeHold(room.api, cables, "Lighting", SAT);
+    await room.reserve(bob, cables, 2);
+    const item = await room.current(cables);
+    const body = transferBody(short, item.revision, alice);
+    const rejected = await room.api.post(TRANSFER_API, body);
+    expect(allocationConflict(rejected)).toMatchObject({
+      available: 1,
+      code: "insufficient_quantity",
+      conflict_day: SAT,
+      requested: 2,
+    });
+    expect((await releaseHold(room.api, other)).status).toBe(200);
+    const result = wireAnswer(
+      await room.api.post(TRANSFER_API, body),
+      stockAllocationApi.createResponseSchema,
+      201,
+    );
+    expect(result.allocation).toMatchObject({
+      listing_attendee_id: alice.listingAttendeeId,
+      quantity: 2,
+      status: "reserved",
+    });
   });
 
   it("handles bulk holds, undated orders, overview picker, HTML confirmation, and manual checkout", async () => {
+    using _clock = new FakeTime(`${FRI}T12:00:00Z`);
     const room = await hire("Stage Pack");
     const cables = await room.bulk("CBL-BULK", 4, { name: "Bulk Cables" });
     const unit = await room.unit("MIC-01", { name: "Stage Mic" });
@@ -312,51 +344,54 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       name: "Open Hire",
     });
 
-    const heldBulk = await room.itemEvent(cables, "reserve");
-    // Overview picker with zero orders shows empty notice.
-    const noOrdersPage = await room.app.get(
-      `/admin/stock/items/${cables.id}/transfer-hold`,
+    const heldBulk = await placeHold(room.api, cables, "Crew", SAT, 2);
+    const bulkTransferPath = `${LIST}/${cables.id}/transfer-hold`;
+    const pickPath = transferPath(heldBulk);
+    await followTo(
+      room.app,
+      await room.app.get(bulkTransferPath),
+      `${LIST}/${cables.id}`,
+      t("stock.allocation.error.not_manual_hold"),
+      "error",
     );
+    const noOrdersPage = await room.app.get(pickPath);
     expect(noOrdersPage.status).toBe(200);
     expect(noOrdersPage.html).toContain(
       t("stock.allocation.transfer_hold_no_orders"),
     );
 
     const openBuyer = await room.book("Open Buyer", undatedListing);
-    // Overview shows manual hold note and Transfer to order button.
-    const overview = await room.app.get(`/admin/stock/items/${cables.id}`);
-    expect(overview.html).toContain(t("stock.item.manual_hold_note"));
-    expect(overview.html).toContain(t("stock.allocation.transfer_hold_action"));
+    const overview = await room.app.get(`${LIST}/${cables.id}`);
+    expectIncludesAll(overview.html, [
+      t("stock.hold.held_for"),
+      heldBulk.held_for,
+      pickPath,
+      t("stock.allocation.transfer_hold_action"),
+    ]);
 
-    const pickPage = await room.app.get(
-      `/admin/stock/items/${cables.id}/transfer-hold`,
-    );
-    expect(pickPage.html).toContain("Open Buyer");
-    const confirmPath = `/admin/stock/items/${cables.id}/transfer-hold?attendeeId=${openBuyer.attendeeId}&listingAttendeeId=${openBuyer.listingAttendeeId}`;
+    const pickPage = await room.app.get(pickPath);
+    expectIncludesAll(pickPage.html, ["Open Buyer", heldBulk.held_for]);
+    const target = `&attendeeId=${openBuyer.attendeeId}&listingAttendeeId=${openBuyer.listingAttendeeId}`;
+    const confirmPath = pickPath + target;
     const confirmPage = await room.app.get(confirmPath);
     expect(confirmPage.status).toBe(200);
-    expect(confirmPage.html).toContain("CBL-BULK");
-    expect(confirmPage.html).toContain("Open Buyer");
-    expect(confirmPage.html).toContain(t("stock.allocation.undated"));
-    expect(confirmPage.html).toContain(
+    expectIncludesAll(confirmPage.html, [
+      "CBL-BULK",
+      "Open Buyer",
+      heldBulk.held_for,
+      heldBulk.last_day,
+      t("stock.allocation.undated"),
       t("stock.allocation.transfer_hold_explain"),
-    );
+    ]);
 
-    const bulkTransferPath = `/admin/stock/items/${cables.id}/transfer-hold`;
-    const confirmTransfer = (
-      page: Awaited<ReturnType<typeof room.app.get>>,
-      extra?: Record<string, string>,
-    ) =>
-      pressStock(
-        room.app,
-        page,
-        t("stock.allocation.transfer_hold_confirm"),
-        extra,
-      );
+    const label = t("stock.allocation.transfer_hold_confirm");
+    const confirmTransfer = (page: Page, extra?: Record<string, string>) =>
+      pressStock(room.app, page, label, extra);
 
-    // Invalid quantity, drifted order facts, and missing expectedDated stay on review with error.
     for (const [extra, expectedText] of [
       [{ quantity: "0" }, t("stock.kit.quantity_invalid")],
+      [{ quantity: "1" }, t("stock.item.error.stale")],
+      [{ quantity: "3" }, t("stock.item.error.stale")],
       [{ expectedOrderQuantity: "9" }, t("stock.allocation.undated")],
       [
         { expectedDated: "1", expectedEndDay: SUN, expectedStartDay: SAT },
@@ -371,11 +406,10 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
         expectedText,
         "error",
       );
-      expect((await room.current(heldBulk)).status).toBe("reserved");
+      expect(await room.list()).toEqual([]);
     }
 
-    // Confirm valid bulk transfer via HTML -> bulk becomes available + allocation reserved.
-    const transfer = () => confirmTransfer(confirmPage, { quantity: "2" });
+    const transfer = () => confirmTransfer(confirmPage);
     await followTo(
       room.app,
       await transfer(),
@@ -397,59 +431,43 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
     );
     expect(await room.current(cables)).toEqual(released);
 
-    // Opening transfer on a missing item, non-held item, or missing booking is handled cleanly.
-    expect(
-      (await room.app.get("/admin/stock/items/999999/transfer-hold")).status,
-    ).toBe(404);
-    const notHeldGet = await room.app.get(confirmPath);
-    expect(notHeldGet.status).toBe(302);
-    const notHeldOverview = await room.app.get(
-      `/admin/stock/items/${cables.id}/transfer-hold`,
+    const missing = await room.app.get(
+      `${LIST}/999999/transfer-hold?holdId=${heldBulk.id}`,
     );
-    expect(notHeldOverview.status).toBe(302);
-    const heldUnit = await room.itemEvent(unit, "reserve");
+    expect(missing.status).toBe(404);
+    expect((await room.app.get(confirmPath)).status).toBe(302);
+    expect((await room.app.get(pickPath)).status).toBe(302);
+    const heldUnit = await placeHold(room.api, unit, "Stage", SUN);
+    const unitPath = transferPath(heldUnit);
     const missingBooking = await room.app.get(
-      `/admin/stock/items/${unit.id}/transfer-hold?attendeeId=${openBuyer.attendeeId}&listingAttendeeId=999999`,
+      `${unitPath}&attendeeId=${openBuyer.attendeeId}&listingAttendeeId=999999`,
     );
     expect(missingBooking.status).toBe(302);
-
-    // Confirming a unit transfer after hold was released redirects back to item.
-    const unitConfirm = await room.app.get(
-      `/admin/stock/items/${unit.id}/transfer-hold?attendeeId=${openBuyer.attendeeId}&listingAttendeeId=${openBuyer.listingAttendeeId}`,
-    );
+    const unitConfirm = await room.app.get(unitPath + target);
     expect(unitConfirm.status).toBe(200);
-    // Invalid target ids, missing bookings, stale item revision, and released holds redirect with truthful messages.
-    const unitUrl = `/admin/stock/items/${unit.id}`;
+    const unitUrl = `${LIST}/${unit.id}`;
     const unitTransferPath = `${unitUrl}/transfer-hold`;
-    for (const [extra, dest, msg] of [
-      [
-        { attendeeId: "" },
-        unitUrl,
-        t("stock.allocation.error.invalid_request"),
-      ],
+    for (const [extra, msg] of [
+      [{ holdId: "" }, t("stock.allocation.error.invalid_request")],
+      [{ attendeeId: "" }, t("stock.allocation.error.invalid_request")],
       [
         { listingAttendeeId: "999999" },
-        unitUrl,
         t("stock.allocation.error.booking_missing"),
       ],
     ] as const) {
       await followTo(
         room.app,
         await confirmTransfer(unitConfirm, extra),
-        dest,
+        unitUrl,
         msg,
         "error",
       );
     }
-    // Editing the held item advances revision while keeping the hold -> item-stale copy.
-    expect(
-      (
-        await room.api.put(`${PATH}/${unit.id}`, {
-          name: "Renamed Held Unit",
-          revision: heldUnit.revision,
-        })
-      ).status,
-    ).toBe(200);
+    const renamed = await room.api.put(`${PATH}/${unit.id}`, {
+      name: "Renamed Held Unit",
+      revision: unit.revision,
+    });
+    expect(renamed.status).toBe(200);
     await followTo(
       room.app,
       await confirmTransfer(unitConfirm),
@@ -457,10 +475,8 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       t("stock.item.error.stale"),
       "error",
     );
-    const releasedUnit = await room.itemEvent(
-      await room.current(unit),
-      "release",
-    );
+    expect((await releaseHold(room.api, heldUnit)).status).toBe(200);
+    const releasedUnit = await room.current(unit);
     await followTo(
       room.app,
       await confirmTransfer(unitConfirm, {
@@ -471,16 +487,8 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       "error",
     );
     expect(await room.list(`?stock_item_id=${unit.id}`)).toEqual([]);
-    expect(
-      (
-        await room.api.post(`${PATH}/${unit.id}/transition`, {
-          event: "check_out",
-          revision: (await room.current(unit)).revision,
-        })
-      ).status,
-    ).toBe(200);
-    // Manual check-out keeps manual check-in available and is not treated as an order loan.
-    const checkedIn = await room.itemEvent(unit, "check_in");
+    const checkedOut = await room.itemEvent(unit, "check_out");
+    const checkedIn = await room.itemEvent(checkedOut, "check_in");
     expect(checkedIn.status).toBe("available");
   });
 });

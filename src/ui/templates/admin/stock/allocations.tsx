@@ -11,12 +11,10 @@ import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
   isAllocationActive,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
@@ -28,6 +26,8 @@ import {
   allocationActionsColumn,
   allocationStatusWord,
 } from "#templates/admin/stock/allocation-actions.tsx";
+import { Handover, OrderCoverage } from "#templates/admin/stock/handover.tsx";
+import { ReleaseHoldForm } from "#templates/admin/stock/holds.tsx";
 import {
   defineWritableActionTable,
   TableOrEmpty,
@@ -35,14 +35,12 @@ import {
 import {
   allocationDateText,
   itemStatusWord,
+  ReturnLocations,
 } from "#templates/admin/stock/shared.tsx";
 import { transferHoldReviewHref } from "#templates/admin/stock/transfer-hold.tsx";
 import { WritableParagraphLink } from "#templates/admin/writable-only.tsx";
-import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
-import {
-  AdminGetForm,
-  AdminPostForm,
-} from "#templates/components/admin-form.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
+import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -51,6 +49,7 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 const stockItemIdentityColumns = <
   Row extends {
     readonly locationPath: string;
+    readonly locationId: number;
     readonly quantity: number;
     readonly sku: string;
   },
@@ -60,7 +59,12 @@ const stockItemIdentityColumns = <
 ) => [
   recordLinkColumn("stock.item.sku", "stockItem", getId, (row: Row) => row.sku),
   translatedTableColumn("common.name", getName),
-  translatedTableColumn("stock.item.location", (row: Row) => row.locationPath),
+  recordLinkColumn(
+    "stock.item.location",
+    "stockLocation",
+    (row: Row) => row.locationId,
+    (row) => row.locationPath,
+  ),
   translatedTableColumn("stock.item.quantity", (row: Row) =>
     String(row.quantity),
   ),
@@ -153,15 +157,15 @@ const manualHoldTable = (
         (row) => row.id,
         (row) => row.name,
       ),
-      translatedTableColumn("stock.item.status", () =>
-        t("stock.item.manual_hold_status"),
-      ),
+      translatedTableColumn("stock.hold.held_for", (row) => row.heldFor),
+      translatedTableColumn("stock.hold.last_day", (row) => row.lastDay),
     ],
     translatedTableColumn("stock.allocation.actions", (row) => (
       <div class="actions">
         <ActionButton
           href={transferHoldReviewHref({
             attendeeId,
+            holdId: row.holdId,
             itemId: row.id,
             listingAttendeeId,
             returnTo,
@@ -170,19 +174,12 @@ const manualHoldTable = (
         >
           {t("stock.allocation.transfer_hold_action")}
         </ActionButton>
-        <AdminPostForm
-          action={adminPath("stockItemStatus", { id: row.id })}
-          layout="inline"
-        >
-          {hiddenInputs([
-            [REVISION_FIELD, String(row.revision)],
-            ["event", "release"],
-            ["returnTo", returnTo],
-          ])}
-          <SubmitButton class="btn outline" icon="x">
-            {t("stock.item.event.release")}
-          </SubmitButton>
-        </AdminPostForm>
+        <ReleaseHoldForm
+          holdId={row.holdId}
+          itemId={row.id}
+          returnTo={returnTo}
+          revision={row.revision}
+        />
       </div>
     )),
   );
@@ -255,25 +252,18 @@ const BookingStockLinePanel = ({
           </a>
         </p>
       )}
-      {line.requirements.length > 0 ? (
-        <ul>
-          {line.requirements.map((req) => (
-            <li>
-              {t("stock.allocation.requirement_progress", {
-                allocated: req.allocated,
-                name: req.name,
-                required: req.required,
-              })}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <OrderCoverage line={line} />
       {line.forecastHref !== null ? (
         <p class="small">
           <a href={line.forecastHref}>{t("stock.plan.open_in_forecast")}</a>
         </p>
       ) : null}
-      {allocationActions({ returnTo, rows: line.allocations })}
+      {allocationActions({
+        returnTo,
+        rows: line.bulkBlocked
+          ? line.allocations.filter((row) => row.status === "checked_out")
+          : line.allocations,
+      })}
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}
@@ -345,6 +335,8 @@ export const AttendeeStockPanel = ({
   return (
     <>
       {topError !== null ? <ErrorAlert>{topError}</ErrorAlert> : null}
+      <ReturnLocations />
+      <Handover lines={lines} showOrders />
       <Panel title={t("stock.allocation.find_heading")}>
         <AdminGetForm action={returnTo} layout="inline">
           <label for="stock-sku">{t("stock.allocation.exact_sku")}</label>

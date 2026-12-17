@@ -13,7 +13,12 @@ import {
   windowCoversDay,
   windowsOverlap,
 } from "#shared/stock/allocations/rules.ts";
-import type { DemandItem } from "#shared/stock/forecast/demand.ts";
+import type {
+  DemandIndex,
+  DemandItem,
+  FixedCoverage,
+} from "#shared/stock/forecast/demand.ts";
+import type { ItemClaim } from "#shared/stock/holds.ts";
 import type { RequiredAccessory } from "#shared/stock/kit-rollup.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
 import type {
@@ -32,12 +37,10 @@ import {
 } from "#shared/stock/plan/verify.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-export type AnalyzedBooking = {
+export type AnalyzedBooking = FixedCoverage & {
   readonly baseRem: ReadonlyMap<number, number>;
   readonly booking: PlanBooking;
   readonly directNeeds: ReadonlyMap<number, number>;
-  readonly fixedByItem: ReadonlyMap<number, number>;
-  readonly fixedPoolRoots: ReadonlyMap<number, number>;
   readonly hasOutstanding: boolean;
   readonly remDirect: ReadonlyMap<number, number>;
   readonly remPools: ReadonlyMap<number, number>;
@@ -45,11 +48,11 @@ export type AnalyzedBooking = {
 };
 
 export type PlannerContext = {
-  readonly activeByItem: ReadonlyMap<number, readonly PlanAllocation[]>;
+  readonly activeByItem: ReadonlyMap<number, readonly ItemClaim[]>;
   readonly allocations: readonly PlanAllocation[];
   readonly catalog: PlanCatalog;
   readonly itemsById: ReadonlyMap<number, DemandItem>;
-  readonly manualHolds: ReadonlySet<number>;
+  readonly demand: DemandIndex;
   readonly membersByPool: ReadonlyMap<number | null, readonly DemandItem[]>;
   readonly nodeBudget: number;
   readonly requiredFor: (itemId: number) => readonly RequiredAccessory[];
@@ -63,31 +66,31 @@ export type DayExcessByItem = ReadonlyMap<
 >;
 
 export const usablePoolMembers = (ctx: PlannerContext, poolId: number) =>
-  sortById(
-    (ctx.membersByPool.get(poolId) ?? []).filter(
-      (item) => isStockItemUsable(item) && !ctx.manualHolds.has(item.id),
-    ),
-  );
+  sortById((ctx.membersByPool.get(poolId) ?? []).filter(isStockItemUsable));
 
 export const freeQuantityOnWindow = (
-  item: DemandItem,
+  item: Pick<DemandItem, "quantity">,
   existing: readonly ActiveAllocationInterval[],
   tentative: readonly ActiveAllocationInterval[],
-  window: PlanBooking["window"],
+  window: ActiveAllocationInterval["window"],
   today: DateString,
 ): number =>
   Math.max(
     0,
     item.quantity -
-      peakOverlappingQuantity([...existing, ...tentative], window, today).peak,
+      peakOverlappingQuantity(
+        tentative.length ? [...existing, ...tentative] : existing,
+        window,
+        today,
+      ).peak,
   );
 
 export const activeUsageOnDay = (
-  rows: readonly PlanAllocation[],
+  rows: readonly ActiveAllocationInterval[],
   day: DateString,
   today: DateString,
 ): number =>
-  sumOf((row: PlanAllocation) => {
+  sumOf((row: ActiveAllocationInterval) => {
     if (row.window === null || windowCoversDay(row.window, day)) {
       return row.quantity;
     }
@@ -102,13 +105,8 @@ const indexGroupBookings = (
 ): ReadonlyMap<number, PlanBooking> =>
   indexByBookingId(group.map((row) => row.booking));
 
-const usableCapacityOf = (
-  ctx: PlannerContext,
-  item: DemandItem | undefined,
-): number =>
-  item !== undefined && isStockItemUsable(item) && !ctx.manualHolds.has(item.id)
-    ? item.quantity
-    : 0;
+const usableCapacityOf = (item: DemandItem | undefined): number =>
+  item !== undefined && isStockItemUsable(item) ? item.quantity : 0;
 
 /** Inputs shared by leaf overflow inspection and constraint-note explanation. */
 export type GroupPicksInput = {
@@ -124,7 +122,7 @@ const freeCapacityOnDay = (
 ): number =>
   Math.max(
     0,
-    usableCapacityOf(ctx, ctx.itemsById.get(itemId)) -
+    usableCapacityOf(ctx.itemsById.get(itemId)) -
       activeUsageOnDay(ctx.activeByItem.get(itemId) ?? [], day, ctx.today),
   );
 
@@ -313,7 +311,13 @@ const explainAlternative = (
   if (!isStockItemUsable(member)) {
     return noteFor(booking, member, "out_of_service");
   }
-  if (ctx.manualHolds.has(member.id)) {
+  const claims = ctx.activeByItem.get(member.id) ?? [];
+  if (
+    claims.some(
+      (row) => row.manual && windowsOverlap(booking.window, row.window),
+    ) &&
+    freeQuantityOnWindow(member, claims, [], booking.window, ctx.today) === 0
+  ) {
     return noteFor(booking, member, "manual_hold");
   }
   const competingPick = picks.find(
@@ -333,12 +337,13 @@ const explainAlternative = (
       competingPick.listingAttendeeId,
     );
   }
-  const competingFixed = (ctx.activeByItem.get(member.id) ?? []).find(
+  const competingFixed = claims.find(
     (alloc) =>
+      alloc.listingAttendeeId !== undefined &&
       alloc.listingAttendeeId !== booking.listingAttendeeId &&
       windowsOverlap(booking.window, alloc.window),
   );
-  if (competingFixed !== undefined) {
+  if (competingFixed?.listingAttendeeId !== undefined) {
     return noteFor(
       booking,
       member,

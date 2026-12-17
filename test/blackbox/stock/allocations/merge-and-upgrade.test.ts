@@ -232,6 +232,7 @@ describeWithEnv(
                   window: { end_day: "2026-12-20", start_day: SAT },
                 },
               ],
+              holds: [],
               item_links: [
                 {
                   listing_id: room.daily.id,

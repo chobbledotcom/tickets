@@ -1,11 +1,17 @@
+import { withTransaction } from "#db/client.ts";
 import { commitReviewedStockAssignment } from "#db/stock/allocations/writes.ts";
+import { planApprovalInputFrom } from "#db/stock/forecast/plan-approve.ts";
+import { readForecastSnapshotOn } from "#db/stock/forecast/reads.ts";
 import { bookDailySlot } from "#scripts/verify-models/stock/booking-setup.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type StockCommandReceipt,
   stockCommandOutcome,
 } from "#shared/stock/allocations/outcome.ts";
+import type { ApproveStockPlanCommand } from "#shared/stock/plan/result.ts";
+import { buildGroupReviewFacts } from "#shared/stock/plan/review.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { JUNE_FRI } from "#test-utils/stock-fixtures.ts";
 
 export type AllocSlotId = 1 | 2 | 3;
 
@@ -15,6 +21,28 @@ export const TRANSFER_KEY = "tla-slot-1-transfer";
 type OrderSlots = {
   readonly attendees: readonly [0, number, number, number];
   readonly slots: readonly [0, number, number, number];
+};
+
+/** Use the same Friday review for refusal, approval and replay. */
+export const buildPlanCommand = async (
+  { slots, bulkId }: OrderSlots & { readonly bulkId: number },
+  idempotencyKey: string,
+): Promise<ApproveStockPlanCommand> => {
+  const [, ...bookingIds] = slots;
+  const today = JUNE_FRI.startDay;
+  const snapshot = await withTransaction((tx) =>
+    readForecastSnapshotOn(tx, { extraBookingIds: bookingIds, today }),
+  );
+  return {
+    bookingIds,
+    idempotencyKey,
+    picks: bookingIds.map((listingAttendeeId) => ({
+      listingAttendeeId,
+      quantity: 1,
+      stockItemId: bulkId,
+    })),
+    review: buildGroupReviewFacts(planApprovalInputFrom(snapshot, today)),
+  };
 };
 
 /* jscpd:ignore-start -- static data, not code */
@@ -43,6 +71,8 @@ type ReviewedRequest =
   | { readonly kind: "assign" }
   | {
       readonly kind: "transfer_hold";
+      readonly holdId: number;
+      readonly holdRevision: number;
       readonly includeKit: boolean;
       readonly keyed: boolean;
       readonly revision: number;
@@ -71,6 +101,8 @@ export const sendReviewed = async (
     request.kind === "transfer_hold"
       ? {
           ...common,
+          holdId: request.holdId,
+          holdRevision: request.holdRevision,
           idempotencyKey: request.keyed ? TRANSFER_KEY : crypto.randomUUID(),
           includeKit: request.includeKit,
           kind: request.kind,
@@ -88,6 +120,11 @@ export const sendReviewed = async (
   return reportedOutcome({ kind: request.kind, result: result.value });
 };
 
+const countsOf = (values: ReadonlyMap<string, number>) =>
+  Array.from(values, ([status, count]) => `${status}:${count}`)
+    .toSorted()
+    .join(",");
+
 export const reportedOutcome = (
   receipt: StockCommandReceipt,
 ): Result<unknown, string> => {
@@ -95,14 +132,15 @@ export const reportedOutcome = (
   switch (outcome.kind) {
     case "committed":
       return okResult(outcome);
-    case "replayed":
-      return errorResult(`replayed_${outcome.action}_${outcome.status}`);
-    case "replayed_plan": {
-      const counts = Array.from(
-        outcome.assignments,
-        ([status, count]) => `${status}:${count}`,
+    case "replayed": {
+      const extra = outcome.accessories.size
+        ? `_${countsOf(outcome.accessories)}`
+        : "";
+      return errorResult(
+        `replayed_${outcome.action}_${outcome.status}${extra}`,
       );
-      return errorResult(`replayed_plan_${counts.toSorted().join(",")}`);
     }
+    case "replayed_plan":
+      return errorResult(`replayed_plan_${countsOf(outcome.assignments)}`);
   }
 };
