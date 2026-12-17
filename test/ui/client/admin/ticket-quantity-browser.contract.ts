@@ -63,7 +63,10 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       const days = form.locator('[name="dayCount"]');
       // single-assignment-ignore: Playwright edits the shared duration.
       await days.fill("2");
-      expect(await preview.innerText()).toContain("Days: 2 (1–2 July 2026)");
+      const shared = await preview.innerText();
+      expect(shared).toContain("Days: 2 (1–2 July 2026)");
+      expect(shared).not.toContain("Thursday 2 July 2026");
+      expect(shared).not.toContain("Wednesday 1 July 2026");
       // single-assignment-ignore: Playwright restores the original duration.
       await days.fill("1");
       expect(await preview.innerText()).toBe(before);
@@ -74,6 +77,29 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       expect((await getServicingEvent(event.id))?.bookings).toEqual(
         event.bookings,
       );
+      // single-assignment-ignore: Playwright clears the shared duration.
+      await days.fill("");
+      expect(await preview.innerText()).toBe(before);
+      // single-assignment-ignore: Playwright changes only the duration.
+      await days.fill("2");
+      await form.getByRole("button", { name: "Save service event" }).click();
+      await form
+        .getByText("different start dates or lengths")
+        .waitFor({ state: "detached" });
+      expect((await getServicingEvent(event.id))?.bookings).toEqual([
+        {
+          date: "2026-07-01",
+          durationDays: 2,
+          listingId: first.id,
+          quantity: 2,
+        },
+        {
+          date: "2026-07-01",
+          durationDays: 2,
+          listingId: second.id,
+          quantity: 1,
+        },
+      ]);
     });
   });
 

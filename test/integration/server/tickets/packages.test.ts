@@ -15,7 +15,7 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { formatDateRangeLabelCompactEn } from "#shared/booking-date-labels.ts";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -197,10 +197,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         ],
         "tripper",
       );
-      assertStringIncludes(
-        body,
-        formatDateRangeLabelCompactEn(date, addDays(date, 1)),
-      );
+      assertStringIncludes(body, bookedRangeLabel(date, null, 2));
     });
 
     it("shows the stay that was booked, not the longest one on offer", async () => {
@@ -238,13 +235,8 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         ],
         "flexer",
       );
-      assertStringIncludes(
-        body,
-        formatDateRangeLabelCompactEn(date, addDays(date, 2)),
-      );
-      assert(
-        !body.includes(formatDateRangeLabelCompactEn(date, addDays(date, 6))),
-      );
+      assertStringIncludes(body, bookedRangeLabel(date, null, 3));
+      assert(!body.includes(bookedRangeLabel(date, null, 7)));
     });
   });
 

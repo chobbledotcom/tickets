@@ -762,7 +762,6 @@
   "test/integration/servicing/date-boundaries.test.ts": 2,
   "test/integration/servicing/deletion.test.ts": 3,
   "test/integration/servicing/exclusion.test.ts": 4,
-  "test/integration/servicing/form-schema.test.ts": 3,
   "test/integration/servicing/hidden-from-public.test.ts": 2,
   "test/integration/servicing/listing-aggregates.test.ts": 1,
   "test/integration/servicing/migration-edge-cases.test.ts": 3,

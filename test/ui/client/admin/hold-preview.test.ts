@@ -88,8 +88,8 @@ describe("service event hold preview", () => {
     expect(edit("extra", "1")).toContain(
       "Studio (2) · Wednesday 5 January 2028, <b>Gym</b> (1) · 31 December 2027 – 1 January 2028",
     );
-    expect(edit("dayCount", "1")).toContain(
-      "Days: 1 (Friday 31 December 2027)",
+    expect(edit("dayCount", "1")).toBe(
+      `Places per day: Studio (2), <b>Gym</b> (1). Days: 1 (Friday 31 December 2027). ${standard} ${effect}`,
     );
     edit("dayCount", "2");
     edit("extra", "0");

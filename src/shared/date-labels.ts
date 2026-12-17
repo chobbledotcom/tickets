@@ -4,7 +4,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import {
-  formatDateRangeLabelCompactEn,
+  bookedRangeLabel,
   MONTH_NAMES,
   weekdayDateLabel,
 } from "#shared/booking-date-labels.ts";
@@ -16,7 +16,6 @@ import {
   storedBookingSpan,
 } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { DAY_MS } from "#shared/time-constants.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -121,26 +120,15 @@ export const formatRecordBookingRange = (
     : first;
 };
 
-/**
- * Format a booking's stored `[start_at, end_at)` ISO range as a human label.
- * 1-day bookings collapse to `formatDateLabel`. Multi-day bookings use the
- * compact English range formatter, which is inclusive: it subtracts 1 day
- * from end_at, the first midnight after the booked window.
- */
+/** Stored bookings start and end at midnight UTC. */
 export const formatDateRangeLabel = (
   startIso: string | null,
   endIso: string | null,
-): string => {
-  if (!startIso) return "";
-  const startDate = startIso.slice(0, 10);
-  if (!endIso) return formatDateLabel(startDate);
-  const startMs = new Date(startIso).getTime();
-  const endMs = new Date(endIso).getTime();
-  const diffDays = Math.round((endMs - startMs) / DAY_MS);
-  if (diffDays <= 1) return formatDateLabel(startDate);
-  const lastDay = new Date(endMs - DAY_MS).toISOString().slice(0, 10);
-  return formatDateRangeLabelCompactEn(startDate, lastDay);
-};
+): string =>
+  bookedRangeLabel(
+    startIso?.slice(0, 10) ?? null,
+    endIso?.slice(0, 10) ?? null,
+  );
 
 /**
  * Format a UTC ISO datetime as a date-only label in the configured timezone,

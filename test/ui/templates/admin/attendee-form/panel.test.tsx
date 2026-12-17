@@ -231,7 +231,7 @@ describe("attendee form panel", () => {
     const html = render({ hasDailyListings: true, hasMixedTimings: true });
     assertStringIncludes(
       html,
-      '<output class="warning">These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.</output>',
+      '<output class="warning">The saved bookings have different start dates or lengths. Leave both boxes unchanged to keep those dates. Change either box to apply the same dates to all daily listings.</output>',
     );
   });
 

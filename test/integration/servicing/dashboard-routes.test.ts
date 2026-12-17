@@ -93,15 +93,60 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     expect(updated.bookings[0]!.quantity).toBe(1);
   });
 
+  it("uses only live daily holds for the shared range after a switch to standard", async () => {
+    const hall = await createDailyTestListing({ name: "Hall" });
+    const studio = await createDailyTestListing({ name: "Studio" });
+    const { id } = await createTestServicingEvent({
+      bookings: [
+        { date: "2099-07-01", durationDays: 5, listingId: hall.id },
+        { date: "2099-07-05", durationDays: 2, listingId: studio.id },
+      ],
+      name: "Repairs",
+    });
+    const switched = await adminFormPost(
+      `/admin/listing/${hall.id}/edit`,
+      dailySwitchForm(hall, { listingType: "standard" }),
+    );
+    expect(switched.response.status).toBe(302);
+    const path = `/admin/servicing/${id}`;
+    const html = await renderAdminPage(path);
+    expectIncludesAll(html, [
+      'name="startDate" type="date" value="2099-07-05"',
+      'name="dayCount" type="number" value="2"',
+    ]);
+    expect(html).not.toContain("different start dates or lengths");
+    const { response } = await adminFormPost(path, {
+      dayCount: "3",
+      name: "Repairs",
+      [`quantity${hall.id}`]: "1",
+      [`quantity${studio.id}`]: "1",
+      servicingRevision: servicingStateRevision((await getServicingEvent(id))!),
+      startDate: "2099-07-05",
+    });
+    expect(response.status).toBe(302);
+    expect((await getServicingEvent(id))?.bookings).toEqual([
+      { date: null, listingId: hall.id, quantity: 1 },
+      {
+        date: "2099-07-05",
+        durationDays: 3,
+        listingId: studio.id,
+        quantity: 1,
+      },
+    ]);
+  });
+
   it("keeps the day assigned by a listing switch until the shared range changes", async () => {
     const hall = await createTestListing({ maxAttendees: 8, name: "Hall" });
     const studio = await createDailyTestListing({ name: "Studio" });
+    const store = await createTestListing({ name: "Store" });
+    const yard = await createDailyTestListing({ name: "Yard" });
     const [day] = await bookableStartDates(hall.id);
     const date = "2020-01-01";
     const { id } = await createTestServicingEvent({
       bookings: [
         { date, durationDays: 2, listingId: studio.id, quantity: 1 },
         { listingId: hall.id, quantity: 2 },
+        { listingId: store.id, quantity: 1 },
       ],
       name: "Repairs",
     });
@@ -111,38 +156,43 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     );
     expect(switched.response.status).toBe(302);
     const path = `/admin/servicing/${id}`;
-    expect(await renderAdminPage(path)).toContain(
+    expectIncludesAll(await renderAdminPage(path), [
       "different start dates or lengths",
-    );
-    const save = async (startDate: string, dayCount: string) => {
+      'data-hold-range="1–2 January 2020"',
+      `data-mixed-start="${date}"`,
+      'data-mixed-days="2"',
+    ]);
+    const save = async (startDate: string, dayCount?: string) => {
       const event = await getServicingEvent(id);
       const { response } = await adminFormPost(path, {
-        dayCount,
+        ...(dayCount === undefined ? {} : { dayCount }),
         name: "Roof repairs",
         [`quantity${hall.id}`]: "3",
         [`quantity${studio.id}`]: "1",
+        [`quantity${store.id}`]: "1",
+        [`quantity${yard.id}`]: "1",
         servicingRevision: servicingStateRevision(event!),
         startDate,
       });
       expect(response.status).toBe(302);
       return (await getServicingEvent(id))?.bookings;
     };
-    expect(await save(date, "2")).toMatchObject([
+    const standard = { date: null, listingId: store.id, quantity: 1 };
+    const mixed = [
+      standard,
       { date, durationDays: 2, listingId: studio.id, quantity: 1 },
+      { date, durationDays: 2, listingId: yard.id, quantity: 1 },
       { date: day, durationDays: 1, listingId: hall.id, quantity: 3 },
+    ];
+    expect(await save(date)).toEqual(mixed);
+    expect(await save(date, "2")).toEqual(mixed);
+    const moved = "2099-06-01";
+    expect(await save(moved, "2")).toEqual([
+      standard,
+      { date: moved, durationDays: 2, listingId: hall.id, quantity: 3 },
+      { date: moved, durationDays: 2, listingId: studio.id, quantity: 1 },
+      { date: moved, durationDays: 2, listingId: yard.id, quantity: 1 },
     ]);
-    const changed = await save("2099-06-01", "3");
-    expect(changed).toEqual(
-      expect.arrayContaining(
-        [hall, studio].map(({ id: listingId }) =>
-          expect.objectContaining({
-            date: "2099-06-01",
-            durationDays: 3,
-            listingId,
-          }),
-        ),
-      ),
-    );
   });
 
   it("the servicing update route records costs when amount is present", async () => {

@@ -4,7 +4,7 @@ import { MAX_DURATION_DAYS } from "#types";
 
 export const BOOKING_DAY_LIMITS = { max: MAX_DURATION_DAYS, min: 1 } as const;
 
-/** An optional blank lasts one day. Invalid input must not become a shorter hold. */
+/** A blank means one day. Never shorten an invalid hold. */
 export const parseBookingDays = (raw: string): number | null => {
   const count = raw === "" ? 1 : parseSignedInt(raw);
   return count !== null &&

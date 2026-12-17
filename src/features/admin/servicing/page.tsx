@@ -7,7 +7,7 @@ import type {
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import { fieldById, map, mapBy, requiredMapValue } from "#fp";
+import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -67,7 +67,7 @@ const servicingListingsTable = defineTable<
   ListingWithCount,
   {
     quantities: ReadonlyMap<number, string>;
-    ranges: ReadonlyMap<number, string> | undefined;
+    timing: ReturnType<typeof serviceTimings>;
   }
 >([
   translatedTableColumn("servicing.column.listing", (listing) => (
@@ -84,22 +84,26 @@ const servicingListingsTable = defineTable<
   )),
   translatedTableColumn(
     "servicing.column.quantity",
-    (listing, { quantities, ranges }) => (
-      <input
-        aria-label={t("servicing.field.quantity_for", {
-          listing: listing.name,
-        })}
-        {...{
-          [HOLD_LISTING_ATTR]: listing.name,
-          [HOLD_DAILY_ATTR]: countsPerDate(listing.listingType),
-          [HOLD_RANGE_ATTR]: ranges?.get(listing.id),
-        }}
-        min="0"
-        name={quantityFieldName(listing.id)}
-        type="number"
-        value={requiredMapValue(quantities, listing.id)}
-      />
-    ),
+    (listing, { quantities, timing }) => {
+      const saved = timing.hasMixedTimings && timing.daily.get(listing.id);
+      return (
+        <input
+          aria-label={t("servicing.field.quantity_for", {
+            listing: listing.name,
+          })}
+          {...{
+            [HOLD_LISTING_ATTR]: listing.name,
+            [HOLD_DAILY_ATTR]: countsPerDate(listing.listingType),
+            [HOLD_RANGE_ATTR]:
+              saved && bookedRangeLabel(saved.startDate, null, saved.dayCount),
+          }}
+          min="0"
+          name={quantityFieldName(listing.id)}
+          type="number"
+          value={requiredMapValue(quantities, listing.id)}
+        />
+      );
+    },
   ),
 ]);
 
@@ -266,13 +270,7 @@ export const renderServicingPage = ({
 }): string => {
   const { action, icon, label, revision, route, title } =
     servicePageMode(event);
-  const timing = serviceTimings(event);
-  const ranges =
-    event && timing.hasMixedTimings
-      ? mapBy("listingId", (booking: ServicingEvent["bookings"][number]) =>
-          bookedRangeLabel(booking.date ?? null, null, booking.durationDays),
-        )(event.bookings)
-      : undefined;
+  const timing = serviceTimings(event, fieldById("listingType")(listings));
   const {
     conflict,
     cost,
@@ -306,7 +304,7 @@ export const renderServicingPage = ({
           <Raw
             html={renderFields(
               buildServicingFieldSchema(),
-              eventFormFieldValues(event, prefill, eventDraft, timing.dayCount),
+              eventFormFieldValues(event, prefill, eventDraft, timing),
             )}
           />
         </AdminFieldset>
@@ -323,7 +321,7 @@ export const renderServicingPage = ({
                 prefill.quantities,
                 eventDraft,
               ),
-              ranges,
+              timing,
             },
             empty: t("servicing.no_listings"),
           })}

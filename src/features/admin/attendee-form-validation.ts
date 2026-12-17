@@ -41,9 +41,7 @@ export type ValidationResult =
     };
 
 /** The attendee block's refusal message, or null when contact fields pass. */
-export const validateAttendeeBlock = (
-  parsed: ParsedAttendeeForm,
-): string | null => {
+const validateAttendeeBlock = (parsed: ParsedAttendeeForm): string | null => {
   if (!parsed.name.trim()) {
     return t("error.name_required");
   }
@@ -55,7 +53,7 @@ export const validateAttendeeBlock = (
 };
 
 /** True when a booked line targets a daily listing (needs the shared date). */
-export const isBookedDaily = (line: AttendeeFormLine): boolean =>
+const isBookedDaily = (line: AttendeeFormLine): boolean =>
   isBookedLine(line) && countsPerDate(line.listing.listingType);
 
 /** Validate one line. Date/duration/overbooking concerns are surfaced as

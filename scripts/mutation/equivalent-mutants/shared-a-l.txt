@@ -151,8 +151,8 @@ src/shared/crypto/der.ts::encodeLength~0ikcwcz  128 → -128 audited:1lmjq99 # D
 src/shared/dates.ts::DAYS_IN_MONTH~1fy1u1j  0 → 1 audited:1ol7wtj # Months run from 1 to 12. No month reads index zero.
 src/shared/dates.ts::getBookableStartDates~0y8kxlv 1→0  audited:1ol7wtj # getAvailableDates uses clampDurationDays. Both zero and one give a one-day span.
 src/shared/dates.ts::bookedSpanDays~1fp8k5o  1 → 0 audited:1ol7wtj # Math.round gives an integer. Only one changes the branch and both branches give one.
-src/shared/booking-date-labels.ts::bookedRangeLabel.fallbackDurationDays~166vpj8  1 → 0 audited:0lg99fv # The default matters only above one day. Both zero and one fail that guard.
-src/shared/booking-date-labels.ts::bookedRangeLabel.lastDay~0xqfu39  1 → 0 audited:0lg99fv # At one day the mutant adds zero days. The result equals first, so lastDay > first still selects the single-day label.
+src/shared/booking-date-labels.ts::bookedRangeLabel.fallbackDurationDays~166vpj8  1 → 0 audited:150ljgm # The default matters only above one day. Both zero and one fail that guard.
+src/shared/booking-date-labels.ts::bookedRangeLabel.lastDay~0xqfu39  1 → 0 audited:150ljgm # At one day the mutant adds zero days. The result equals first, so lastDay > first still selects the single-day label.
 
 # Logger (logger.ts) — a provably-equivalent survivor from the logger suites.
 src/shared/logger.ts::persistErrorToActivityLog~0kl9lpw  ?? → || audited:0mubjh6 # context.listingId is number|undefined and listing ids are positive autoincrement integers, so the LHS is never a falsy non-null value — ?? and || agree on every input

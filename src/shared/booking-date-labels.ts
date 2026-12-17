@@ -35,16 +35,8 @@ const compactRange = (start: Date, end: Date): string => {
   if (start.getUTCMonth() !== end.getUTCMonth()) {
     return `${dayMonth(start)} – ${last}`;
   }
-  return start.getUTCDate() === end.getUTCDate()
-    ? last
-    : `${start.getUTCDate()}–${last}`;
+  return `${start.getUTCDate()}–${last}`;
 };
-
-/** Both dates count towards the stay. */
-export const formatDateRangeLabelCompactEn = (
-  startDateStr: string,
-  endDateStr: string,
-): string => compactRange(utcDay(startDateStr), utcDay(endDateStr));
 
 /** Only rows without a stored end use the fixed duration. */
 export const bookedRangeLabel = (

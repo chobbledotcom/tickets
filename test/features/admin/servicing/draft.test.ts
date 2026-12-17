@@ -125,6 +125,7 @@ describe("servicing draft restoration and account schema", () => {
       name: "Maintenance",
       ticketToken: "tok",
     };
+    const undated = { dayCount: 1, startDate: "" };
     const draft = restoreServicingDraft(
       new FormParams({
         dayCount: "91",
@@ -141,7 +142,7 @@ describe("servicing draft restoration and account schema", () => {
         null,
         { quantities: new Map(), startDate: "2099-01-01" },
         null,
-        1,
+        undated,
       ),
     ).toEqual({
       dayCount: 1,
@@ -156,7 +157,7 @@ describe("servicing draft restoration and account schema", () => {
           new FormParams({ dayCount: "", servicingFormKind: "event" }),
           null,
         ).event,
-        1,
+        undated,
       ),
     ).toEqual({
       dayCount: "",
@@ -168,7 +169,7 @@ describe("servicing draft restoration and account schema", () => {
         event,
         { quantities: new Map(), startDate: "" },
         draft,
-        1,
+        undated,
       ),
     ).toEqual({
       dayCount: "91",
