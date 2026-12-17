@@ -30,6 +30,27 @@ describeWithEnv(
   "blackbox > stock custody calendar alignment",
   { db: true },
   () => {
+    it("counts a checkout without an order against future supply until check-in", async () => {
+      using _clock = new FakeTime(`${THU}T10:00:00Z`);
+      const room = await hire("Projector hire");
+      const unit = await room.unit("PROJECTOR");
+      await linkItemListing(room.api, unit.id, room.daily.id);
+      await room.book("Alice", SUN);
+      const sunday = async () => {
+        const forecast = await readForecast(room.api, `?from=${SUN}&to=${SUN}`);
+        return forecast.days[0]?.resources;
+      };
+
+      await room.itemEvent(unit, "check_out");
+      expect(await sunday()).toMatchObject([
+        { id: unit.id, needed: 1, shortage: 1, usable_supply: 0 },
+      ]);
+      await room.itemEvent(unit, "check_in");
+      expect(await sunday()).toMatchObject([
+        { id: unit.id, needed: 1, shortage: 0, usable_supply: 1 },
+      ]);
+    });
+
     it("refuses early checkout across direct, existing, kit, and driver paths and shows conflict day", async () => {
       using clock = new FakeTime(`${THU}T23:59:50.000Z`);
       const room = await deliveryRoom("Custody Sound", "Van One");

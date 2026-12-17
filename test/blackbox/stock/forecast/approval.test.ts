@@ -156,6 +156,10 @@ describeWithEnv("blackbox > approval of pooled stock", { db: true }, () => {
     const { changed, light, room } = await reviewedOrder();
     await room.itemEvent(light, "report_damaged");
     await changed("item_changed", /LAMP ×1.*Usable stock →.*Damaged/);
+    const refreshed = await readForecast(room.api, `?from=${SAT}&to=${SAT}`);
+    expect(refreshed.plan_groups).toMatchObject([
+      { result: { day: SAT, kind: "short", missing: 1 }, review: null },
+    ]);
   });
 
   it("reports a new required kit part rather than an invalid pick", async () => {
