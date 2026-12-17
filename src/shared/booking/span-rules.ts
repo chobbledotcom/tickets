@@ -14,6 +14,7 @@
 import * as v from "valibot";
 import type { Holiday } from "#db/holidays.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
 import {
   availableDayCounts,
   clampDurationDays,
@@ -40,6 +41,27 @@ export const childKindOf = (
 ): ChildKind => {
   if (listing.customisableDays) return "daily_customisable";
   return listing.listingType === "daily" ? "daily_fixed" : "standard";
+};
+
+export type ListingRangeState = Pick<
+  Listing,
+  "customisableDays" | "durationDays" | "listingType"
+>;
+
+/** A custom maximum does not change the days that customers chose.
+ * A switch to a fixed stay applies even if it matches the old maximum. */
+export const nextFixedDailyDuration = (
+  stored: ListingRangeState,
+  input: Pick<ListingInput, keyof ListingRangeState>,
+): number | null => {
+  if (stored.listingType !== "daily") return null;
+  const kind = childKindOf({
+    customisableDays: input.customisableDays ?? stored.customisableDays,
+    listingType: input.listingType ?? stored.listingType,
+  });
+  if (kind !== "daily_fixed") return null;
+  const days = input.durationDays ?? stored.durationDays;
+  return stored.customisableDays || days !== stored.durationDays ? days : null;
 };
 
 /** One kind's span rules. Each rule reads only the columns it needs. A

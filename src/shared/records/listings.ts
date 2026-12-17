@@ -4,12 +4,19 @@
  * supplies its own join writes as a per-call plan.
  */
 
+import {
+  type ListingRangeState,
+  nextFixedDailyDuration,
+} from "#booking/span-rules.ts";
+import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
 } from "#db/listings/records.ts";
+import { queryOneOn } from "#db/on-tx.ts";
+import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
@@ -47,9 +54,14 @@ const listingRule: RecordRule<ListingInput, Listing> = (input, stored) =>
   )(input, stored);
 
 export const listingRecord = defineNamedRowRecord<
-  RecordShapeOf<Listing, ListingInput, ListingWithCount>
+  RecordShapeOf<Listing, ListingInput, ListingWithCount, ListingRangeState>
 >()({
   afterCommit: syncListingPrices,
+  afterWrite: async (tx, id, input, previous) => {
+    if (previous === null) return;
+    const days = nextFixedDailyDuration(previous, input);
+    if (days !== null) await recomputeListingBookingRanges(id, days, tx);
+  },
   api: ADMIN_API_RESOURCES.listings,
   // The listing delete, deactivate, and reactivate routes are staff-only, the
   // same audience the dashboard's lifecycle controls declare.
@@ -67,6 +79,13 @@ export const listingRecord = defineNamedRowRecord<
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
+  readState: (tx, id) =>
+    queryOneOn(
+      records.listings
+        .byId(id)
+        .pick("customisableDays", "durationDays", "listingType"),
+      tx,
+    ),
   rule: listingRule,
   surface: { deleteDestination: "listingDelete", list: "listings" },
   table: tables.listings,
