@@ -25,8 +25,8 @@ export const logisticsAgentRecord = defineNamedRowRecord<
   nameLabel: "logistics.name_label",
   onDelete: async (id) => {
     await clearLogisticsAgentReferences(id);
-    await agentUsers.clear(id);
-    await records.logistics_agents.delete(id);
+    await agentUsers.removeAll(id);
+    await records.logistics_agents.remove(id);
   },
   surface: "settingsLogistics",
   table: tables.logistics_agents,

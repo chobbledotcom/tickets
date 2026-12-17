@@ -1,4 +1,5 @@
-/** Preflight names the lines that fail. The batch checks them again at write time. */
+/** A preflight catches common refusals. The batch guards close the race
+ * between that check and the write. Only a service event can lose all lines. */
 
 import type {
   AttendeePii,
@@ -24,16 +25,19 @@ import {
   unfitListingIds,
 } from "#db/attendees/capacity/checks.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import {
   executeBatchWithResults,
+  queryAll,
   queryAllPrimary,
   queryBatchPrimary,
   resultRows,
 } from "#db/client.ts";
-import { abortUnless, isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
+import { abortUnless } from "#db/guarded-writes.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
   among,
   type Condition,
@@ -56,15 +60,19 @@ import {
   isCancellable,
 } from "#payment/subscription-machine-spec.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import { objectMetadata } from "#shared/object-tag.ts";
 
-/** Aborts the whole write batch when the preceding capacity-checked write
- * affected zero rows by violating NOT NULL on listing_attendees. */
+/** A capacity check can affect no rows without an error. Break NOT NULL
+ * in that case so that the batch rolls back the other writes as well. */
 export const CAPACITY_GUARD: SqlStatement = abortUnless(
   sql`listing_attendees (listing_id, attendee_id, quantity)`,
   sql`NULL, NULL, 1`,
 )(sql`changes() != 0`);
 
-/** Clears logistics agents, times, and done flags on quantity-0 sentinel lines. */
+const editGuards = objectMetadata<SqlStatement, "changed" | "protected">();
+const changedGuard = editGuards.attach(sql`${CAPACITY_GUARD}`, "changed");
+
+/** A zero quantity hides a line from run sheets. Clear its old legs too. */
 const noQuantityResetColumns = (
   quantity: number,
 ): Changes<"listing_attendees"> =>
@@ -97,10 +105,9 @@ export type UpdateAttendeeAtomicResult =
       listingIds: number[];
     };
 
-/** A pre-fetched existing booking row plus its line key. */
-export type ExistingLine = {
+export type ExistingLine<Row extends BookingSlotColumns = StoredBooking> = {
   key: string;
-  booking: StoredBooking;
+  booking: Row;
 };
 
 /** Index pre-fetched booking lines by their slot key. */
@@ -117,24 +124,24 @@ export const existingListingIds = (
 export type AttendeeEditWork = {
   before: SqlStatement[];
   after: SqlStatement[];
+  /** Only the caller knows what its first guard protects. */
+  onGuardFailure?: (
+    guard: "capacity" | "protected" | "changed",
+  ) => Promise<never>;
 };
-/** Read all current listing_attendees rows for an attendee, with line keys. */
+
 export const loadExistingLines = async (
   attendeeId: number,
 ): Promise<ExistingLine[]> => {
-  const rows = await queryAllPrimary<StoredBooking>(
-    sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS}
+  const read = sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS}
      FROM listing_attendees WHERE attendee_id = ${attendeeId}
-     ORDER BY start_at, listing_id`,
-  );
-  return rows.map((booking) => ({
-    booking,
-    key: lineKeyFromBooking(booking),
-  }));
+     ORDER BY start_at, listing_id`;
+  const rows = await runWithPrimaryReads(() => queryAll<StoredBooking>(read));
+  return rows.map((booking) => ({ booking, key: lineKeyFromBooking(booking) }));
 };
 
 /** The form keeps the original slot key even when the date changes. */
-export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
+export const lineKeyFromBooking = (booking: BookingSlotColumns): string =>
   bookingSlotKey(...slotOfRow(booking));
 
 type PlannedLine = {
@@ -144,7 +151,7 @@ type PlannedLine = {
     booking: StoredBooking;
     moved: boolean;
     range: { startAt: string | null; endAt: string | null };
-    stockGuard: ListingAttendeeRow | null;
+    stockGuard: StoredBooking | null;
     unchanged: boolean;
   } | null;
 };
@@ -211,9 +218,7 @@ export const updateStatementFor = (
   { startAt, endAt } = dateToStartEnd(line.date, line.durationDays),
   writeDates = true,
 ): SqlStatement => {
-  // A smaller quantity also lowers the admitted count, so it never exceeds it.
-  // Always pin the reviewed end date and quantity even when overbooking: an
-  // overbooking choice bypasses capacity only, never stale state.
+  // Overbooking bypasses capacity, never the reviewed row or its dates.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
     ...(writeDates ? { endAt, startAt } : {}),
@@ -291,28 +296,22 @@ const removedRowGuard = (
 
 const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
-const destinationSlot = (
-  edit: PlannedLine,
-): { excludeRowId?: number; slot: BookingSlotColumns } | null => {
-  if (!edit.change) {
-    const { startAt } = dateToStartEnd(edit.line.date, edit.line.durationDays);
-    return {
-      slot: {
-        listing_id: edit.line.listingId,
-        package_group_id: edit.line.packageGroupId ?? 0,
-        parent_listing_id: 0,
-        start_at: startAt,
-      },
-    };
-  }
-  if (edit.change.booking.start_at === edit.change.range.startAt) return null;
-  return {
-    excludeRowId: edit.change.booking.id,
-    slot: {
-      ...edit.change.booking,
-      start_at: edit.change.range.startAt,
-    },
+const vacancyGuards = (
+  attendeeId: number,
+  { change, line }: PlannedLine,
+): SqlStatement[] => {
+  const { startAt } =
+    change?.range ?? dateToStartEnd(line.date, line.durationDays);
+  if (change?.booking.start_at === startAt) return [];
+  const slot = {
+    listing_id: line.listingId,
+    package_group_id:
+      change?.booking.package_group_id ?? line.packageGroupId ?? 0,
+    parent_listing_id: change?.booking.parent_listing_id ?? 0,
+    start_at: startAt,
   };
+  const guard = bookingSlotVacantGuard(attendeeId, slot, change?.booking.id);
+  return [editGuards.attach(guard, "changed")];
 };
 
 const writeEditStatements = (
@@ -320,16 +319,13 @@ const writeEditStatements = (
   edit: PlannedLine,
 ): SqlStatement[] => {
   if (edit.change?.unchanged) return [];
-  const target = destinationSlot(edit);
-  const slotGuard =
-    target === null
-      ? []
-      : [bookingSlotVacantGuard(attendeeId, target.slot, target.excludeRowId)];
-  return [...slotGuard, writeLine(attendeeId, edit), CAPACITY_GUARD];
+  return [
+    ...vacancyGuards(attendeeId, edit),
+    writeLine(attendeeId, edit),
+    edit.guarded ? CAPACITY_GUARD : changedGuard,
+  ];
 };
 
-/** Move existing rows before new lines take their slots. Every removed,
- *  changed, or added row must affect a row or abort the batch. */
 const editStatements = (
   attendeeId: number,
   removed: readonly StoredBooking[],
@@ -337,14 +333,20 @@ const editStatements = (
   answers: RemovedLineAnswers,
 ): SqlStatement[] => [
   ...stock.map((booking) =>
-    bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
+    editGuards.attach(
+      bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
+      "changed",
+    ),
   ),
   ...removed.flatMap((booking) => [
-    removedRowGuard(attendeeId, booking, answers),
+    editGuards.attach(
+      removedRowGuard(attendeeId, booking, answers),
+      "protected",
+    ),
     ...deleteBookingRowWithTerminalAllocations(
       inBookingSnapshot(attendeeId, booking),
     ),
-    CAPACITY_GUARD,
+    changedGuard,
   ]),
   ...existingAndNewLines(lines).flatMap((group) =>
     group.flatMap((edit) => writeEditStatements(attendeeId, edit)),
@@ -370,9 +372,9 @@ type EditRules = {
   removedLineAnswers: RemovedLineAnswers;
 };
 
-/** The choices of one edit. Each one has a safe default: no overbooking, a
- * refusal to delete answers, and no extra writes. */
+/** Only service events can release all their holds. */
 export type AttendeeEditOptions = Partial<EditRules> & {
+  allowEmptyLines?: boolean;
   existingLines?: readonly ExistingLine[] | undefined;
   work?: AttendeeEditWork;
 };
@@ -399,19 +401,18 @@ const readRefusalListingIds = async (
   attendeeId: number,
   stockTargets: readonly ListingAttendeeRow[],
   removed: readonly ListingAttendeeRow[],
+  answerRule: RemovedLineAnswers,
 ): Promise<readonly [number[], number[]]> => {
-  const [stockResult, answerResult] = await queryBatchPrimary([
+  if (answerRule !== "refuse" || removed.length === 0) {
+    return [await allocatedListingIdsForBookings(attendeeId, stockTargets), []];
+  }
+  const [stock, answers] = await queryBatchPrimary([
     matchingBookingListingIds(attendeeId, stockTargets, holdsActiveAllocations),
     matchingBookingListingIds(attendeeId, removed, holdsAnswers),
   ]);
-  return [
-    resultRows<{ listing_id: number }>(stockResult).map(
-      (row) => row.listing_id,
-    ),
-    resultRows<{ listing_id: number }>(answerResult).map(
-      (row) => row.listing_id,
-    ),
-  ];
+  const ids = (result: typeof stock) =>
+    resultRows<{ listing_id: number }>(result).map((row) => row.listing_id);
+  return [ids(stock), ids(answers)];
 };
 
 const refused = (
@@ -429,13 +430,24 @@ const livePlanIds = mapNotNullish((booking: ListingAttendeeRow) =>
 
 const commitAttendeeEdit = async (
   statements: SqlStatement[],
+  work: AttendeeEditWork,
 ): Promise<UpdateAttendeeAtomicResult> => {
-  // A race after preflight must abort the whole batch, including PII writes.
   try {
     await executeBatchWithResults(statements);
   } catch (error) {
-    if (isBookingWriteGuardFailure(error)) return refused("booking_changed");
-    throw error;
+    const index = bookingGuardIndex(error);
+    if (work.onGuardFailure && index === 0 && work.before.length > 0) {
+      return work.onGuardFailure("changed");
+    }
+    const failed = statements[index];
+    const guard =
+      failed === CAPACITY_GUARD
+        ? "capacity"
+        : failed && editGuards.read(failed);
+    if (!guard) throw error;
+    return work.onGuardFailure
+      ? work.onGuardFailure(guard)
+      : refused("booking_changed");
   }
   return { success: true };
 };
@@ -445,48 +457,44 @@ export const applyAttendeeAtomicEdit = async (
   pii: AttendeePii,
   desired: DesiredListingLine[],
   {
+    allowEmptyLines = false,
     allowOverbook = false,
     existingLines,
     removedLineAnswers = "refuse",
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
-  if (desired.length === 0) return refused("no_lines");
+  if (!allowEmptyLines && desired.length === 0) return refused("no_lines");
   if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
-
   const existing = existingLines ?? (await loadExistingLines(attendeeId));
   const existingByKey = existingByKeyMap(existing);
   if (desired.some((line) => line.exists && !existingByKey.has(line.key))) {
     return refused("booking_changed");
   }
-
   // A removed subscription takes precedence over other refusals.
   const removed = removedLines(desired, existingByKey);
   const lostPlans = livePlanIds(removed);
   if (lostPlans.length > 0) return refused("subscription_live", lostPlans);
-
   const plan = planLines(desired, existingByKey, allowOverbook);
-  const stockTargets = [...removed, ...plan.stock];
-  const [stockBlocked, answered] =
-    removedLineAnswers === "refuse" && removed.length > 0
-      ? await readRefusalListingIds(attendeeId, stockTargets, removed)
-      : [await allocatedListingIdsForBookings(attendeeId, stockTargets), []];
+  const [stockBlocked, answered] = await readRefusalListingIds(
+    attendeeId,
+    [...removed, ...plan.stock],
+    removed,
+    removedLineAnswers,
+  );
   if (stockBlocked.length > 0) return refused("stock_allocated", stockBlocked);
   if (answered.length > 0) return refused("answers_held", answered);
-
   if (!allowOverbook) {
     const unfit = await unfitListingIds(capacityLines(plan.lines), attendeeId);
     if (unfit.length > 0) return refused("capacity_exceeded", unfit);
   }
-
-  return commitAttendeeEdit([
+  const statements = [
     ...work.before,
     ...(await attendeePiiWriteStatements(attendeeId, pii)),
     ...editStatements(attendeeId, removed, plan, removedLineAnswers),
     ...work.after,
-  ]);
+  ];
+  return commitAttendeeEdit(statements, work);
 };
 
-/** Re-export so route handlers can build the input type without importing
- * the DB layer's internal module path. */
 export type { AttendeePii };

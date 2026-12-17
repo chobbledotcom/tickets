@@ -9,7 +9,7 @@ import {
   checkBookingRateLimit,
   readBookingBody,
   resolveCustomPrice,
-  toFormParams,
+  validateApiContact,
   withActiveListing,
   withApiBody,
 } from "#routes/api/helpers.ts";
@@ -23,10 +23,6 @@ import { getBaseUrl } from "#routes/url.ts";
 import { processBooking } from "#shared/booking.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { getAvailableDates } from "#shared/dates.ts";
-import {
-  extractContact,
-  tryValidateTicketFields,
-} from "#templates/fields/ticket.ts";
 import { isPaidListing, type ListingWithCount } from "#types";
 
 /** Check a booking's quantity against the listing and resolve its date.
@@ -95,24 +91,16 @@ export const handleBook = withActiveListing(async (request, listing) => {
       return apiError("This listing must be booked through the website.");
     }
 
-    const form = toFormParams(body);
-
-    // Validate fields using the same form validation as the web
-    const paid = isPaidListing(listing);
-    const valResult = tryValidateTicketFields(
-      form,
+    const contact = validateApiContact(
+      body,
       listing.fields,
-      (msg) => apiError(msg),
-      paid,
+      isPaidListing(listing),
     );
-    if (valResult instanceof Response) return valResult;
-    const values = valResult;
+    if (contact instanceof Response) return contact;
 
-    // Parse custom price for pay-more listings
-    const customUnitPrice = resolveCustomPrice(listing, form);
+    const customUnitPrice = resolveCustomPrice(listing, body.customPrice);
     if (customUnitPrice instanceof Response) return customUnitPrice;
 
-    const contact = extractContact(values);
     return bookingResultResponse(
       await processBooking(
         listing,

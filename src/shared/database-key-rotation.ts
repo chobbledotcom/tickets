@@ -11,6 +11,7 @@ import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getEnv } from "#shared/env.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { nowMs } from "#shared/now.ts";
 import type { DatabaseProviderApi } from "#shared/provider-types.ts";
 import {
@@ -129,12 +130,12 @@ const changeRotation = async (
   siteId: number,
   change: (current: number) => number | null,
 ): Promise<number | null> => {
-  let next: number | null = null;
+  const next = stateCell<number | null>(null);
   await updateBuiltSite(siteId, (site) => {
-    next = change(site.databaseKeyRotationStarted);
-    return next === null ? null : { databaseKeyRotationStarted: next };
+    const updated = next.write(change(site.databaseKeyRotationStarted));
+    return updated === null ? null : { databaseKeyRotationStarted: updated };
   });
-  return next;
+  return next.get();
 };
 
 /** The shared deadline check for both web and command-line completion. */
@@ -153,19 +154,22 @@ const withRotationClaim = async <Answer>(
   siteId: number,
   reserve: (current: number) => number | null,
   refusal: string,
-  run: (reserved: number, wait: (started: number) => void) => Promise<Answer>,
+  run: (reserved: number) => Promise<Answer>,
+  nextState: (answer: Answer) => number = () => 0,
 ): Promise<StepAnswer<Answer>> => {
   const reserved = await changeRotation(siteId, reserve);
   if (reserved === null) return errorResult(refusal);
-  let waiting = 0;
   try {
-    return await run(reserved, (started) => {
-      waiting = started;
-    });
-  } finally {
+    const answer = await run(reserved);
     await updateBuiltSite(siteId, () => ({
-      databaseKeyRotationStarted: waiting,
+      databaseKeyRotationStarted: nextState(answer),
     }));
+    return answer;
+  } catch (error) {
+    await updateBuiltSite(siteId, () => ({
+      databaseKeyRotationStarted: 0,
+    }));
+    throw error;
   }
 };
 
@@ -176,13 +180,12 @@ export const startDatabaseKeyRotation = stepFor((site, provider) =>
     site.id,
     (current) => (current < 0 ? null : -Math.max(nowMs(), current + 1)),
     t("built_sites.database_key_rotation_busy"),
-    async (reserved, wait): Promise<Result<number>> => {
+    async (reserved): Promise<Result<number>> => {
       const invalidated = await provider.invalidateDatabaseTokens(site.dbUrl);
       if (!invalidated.ok) return invalidated;
-      const started = Math.max(nowMs(), -reserved);
-      wait(started);
-      return okResult(started);
+      return okResult(Math.max(nowMs(), -reserved));
     },
+    (answer) => (answer.ok ? answer.value : 0),
   ),
 );
 

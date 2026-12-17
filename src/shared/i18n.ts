@@ -80,7 +80,9 @@ export const addMessageGroup = (
     }
   }
   for (const [key, message] of entries) {
+    // single-assignment-ignore: Adds loaded message to catalog map.
     messages.set(key, message);
+    // single-assignment-ignore: Records message group ownership in catalog map.
     owners.set(key, group);
   }
 };
@@ -91,6 +93,7 @@ const registerGroup = (
   extra: Messages,
 ): void => {
   addMessageGroup(state.messages, state.owners, group, extra);
+  // single-assignment-ignore: Marks message group loaded in isolate cache.
   state.loaded.add(group);
 };
 
@@ -106,10 +109,12 @@ const ensureMessageGroup = (
     try {
       registerGroup(state, group, await LOCALE_LOADERS.en[group]());
     } finally {
+      // single-assignment-ignore: Clears settled in-flight group loader promise.
       state.pending.delete(group);
     }
   };
   const pending = load();
+  // single-assignment-ignore: Deduplicates concurrent loads for same group.
   state.pending.set(group, pending);
   return pending;
 };
@@ -231,18 +236,17 @@ export const parseAcceptLanguage = (
 ): string => {
   if (!header) return "en";
 
-  const entries = header
-    .split(",")
-    .map((part) => {
-      const [lang = "", ...rest] = part.trim().split(";");
-      const qMatch = rest.join(";").match(/q\s*=\s*([\d.]+)/);
-      return {
-        lang: lang.trim().toLowerCase(),
-        q: qMatch ? Number(qMatch[1]) : 1,
-      };
-    })
+  const parsed = header.split(",").map((part) => {
+    const [lang = "", ...rest] = part.trim().split(";");
+    const qMatch = rest.join(";").match(/q\s*=\s*([\d.]+)/);
+    return {
+      lang: lang.trim().toLowerCase(),
+      q: qMatch ? Number(qMatch[1]) : 1,
+    };
+  });
+  const entries = parsed
     .filter((e) => e.lang && e.q > 0)
-    .sort((a, b) => b.q - a.q);
+    .toSorted((a, b) => b.q - a.q);
 
   for (const { lang } of entries) {
     if (registered.includes(lang)) return lang;

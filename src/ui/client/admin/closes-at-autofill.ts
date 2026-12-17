@@ -4,6 +4,7 @@
 /** Auto-populate the closing time from the listing date when it is empty. */
 
 import { datetimePartNames } from "#shared/forms/datetime-parts.ts";
+import { setValue } from "#src/ui/client/dom.ts";
 
 /** Fill one closing time part from its listing date part on change, while the
  *  closing part is still empty. */
@@ -17,7 +18,7 @@ const autofillPart = (listingPart: string, closingPart: string): void => {
   if (!source || !target) return;
   source.addEventListener("change", () => {
     if (source.value && !target.value) {
-      target.value = source.value;
+      setValue(target, source.value);
     }
   });
 };

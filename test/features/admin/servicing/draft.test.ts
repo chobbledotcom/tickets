@@ -16,6 +16,7 @@ import {
   planServiceCostAdjustment,
   ServiceCostInputError,
 } from "#db/attendees/service-cost-rules.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import {
   costAmountAriaLabel,
   costEditFeedback,
@@ -28,6 +29,7 @@ import {
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { serviceDateProblem } from "#shared/servicing-hold-preview.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("servicing draft restoration and account schema", () => {
@@ -208,6 +210,13 @@ describe("servicing draft restoration and account schema", () => {
     expect(costAmountAriaLabel("Main hall", "Boiler part")).toBe(
       "Amount for Main hall (Boiler part)",
     );
+    expect(
+      servicingStateRevision({
+        bookings: [{ listingId: 1 }],
+        date: null,
+        name: "Check",
+      }),
+    ).toBe('["Check","",["1::1:1"]]');
   });
 
   it("keeps corrections and reversals on the original cost account and date", () => {
@@ -346,5 +355,13 @@ describe("servicing draft restoration and account schema", () => {
     expect(restoreServicingDraft(staleForm, "new").conflict).toBe(true);
     expect(restoreServicingDraft(staleForm, "old").conflict).toBe(false);
     expect(restoreServicingDraft(staleForm, null).conflict).toBe(false);
+  });
+
+  it("reports bad browser date input before checking the string value", () => {
+    expect(serviceDateProblem("", false, true)).toBe("invalid-date");
+    expect(serviceDateProblem("", true)).toBe("missing-date");
+    expect(serviceDateProblem("", false)).toBeNull();
+    expect(serviceDateProblem("2099-07-01", true)).toBeNull();
+    expect(serviceDateProblem("2099-02-30", false)).toBe("invalid-date");
   });
 });

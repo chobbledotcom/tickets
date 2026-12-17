@@ -38,9 +38,10 @@ import {
 } from "#db/settings/setup.ts";
 import {
   clearTestOverrides,
-  getTestOverrides,
+  dropTestOverrides,
   type SettingsData,
   setSnapshotField,
+  setTestOverrides,
 } from "#db/settings/snapshot.ts";
 import { updateTaxPolicy } from "#db/settings/tax.ts";
 import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
@@ -71,10 +72,7 @@ export {
 const settingsIo = {
   /** Remove specific test override keys (falls back to data). */
   clearTestOverride(...keys: (keyof SettingsData)[]): void {
-    const current = getTestOverrides();
-    for (const key of keys) {
-      delete current[key];
-    }
+    dropTestOverrides(keys);
   },
 
   /** Clear all test overrides. */
@@ -85,12 +83,7 @@ const settingsIo = {
   /** Begin the per-request settings-version probe as early as possible. */
   prefetchVersion,
   /** Set test overrides (survive invalidateCache, cleared by clearTestOverrides). */
-  setForTest(overrides: Partial<SettingsData>): void {
-    const current = getTestOverrides();
-    for (const [k, v] of Object.entries(overrides)) {
-      current[k] = v;
-    }
-  },
+  setForTest: setTestOverrides,
 
   /** Write a raw value to the DB (low-level, prefer update.*). */
   setRaw: writeRaw,

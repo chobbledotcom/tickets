@@ -12,6 +12,7 @@
  */
 
 import { generateSecureToken } from "#crypto/utils.ts";
+import { partition } from "#fp";
 import { registerCache } from "#shared/cache-registry.ts";
 import {
   FORM_STASH_MAX_BYTES,
@@ -40,16 +41,17 @@ registerCache(() => ({
  */
 const evict = (): void => {
   const now = nowMs();
-  const survivors: string[] = [];
-  for (const [token, entry] of store) {
-    if (entry.expires <= now) store.delete(token);
-    else survivors.push(token);
-  }
-  let removable = survivors.length - (FORM_STASH_MAX_ENTRIES - 1);
-  for (const token of survivors) {
-    if (removable <= 0) break;
+  const [expired, survivors] = partition(
+    ([, entry]: [string, StashEntry]) => entry.expires <= now,
+  )([...store]);
+  for (const [token] of expired) {
+    // single-assignment-ignore: Removes expired entry from warm-isolate stash.
     store.delete(token);
-    removable--;
+  }
+  const excess = Math.max(0, survivors.length - (FORM_STASH_MAX_ENTRIES - 1));
+  for (const [token] of survivors.slice(0, excess)) {
+    // single-assignment-ignore: Evicts oldest entry at stash cap.
+    store.delete(token);
   }
 };
 
@@ -63,6 +65,7 @@ export const stashForm = (data: string): string | null => {
   if (!data || data.length > FORM_STASH_MAX_BYTES) return null;
   evict();
   const token = generateSecureToken();
+  // single-assignment-ignore: Stores serialized form in warm-isolate stash.
   store.set(token, { data, expires: nowMs() + FORM_STASH_TTL_MS });
   return token;
 };
@@ -70,6 +73,7 @@ export const stashForm = (data: string): string | null => {
 export const takeForm = (token: string): string | null => {
   const entry = store.get(token);
   if (!entry) return null;
+  // single-assignment-ignore: Removes redeemed entry from warm-isolate stash.
   store.delete(token);
   return entry.expires <= nowMs() ? null : entry.data;
 };

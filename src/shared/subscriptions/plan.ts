@@ -43,6 +43,7 @@ export const firstRecurringChargeAt = (
   nowSeconds: number,
   interval: RecurringInterval,
 ): number =>
+  // single-assignment-ignore: Temporal add returns a new immutable value
   Temporal.Instant.fromEpochMilliseconds(nowSeconds * 1000)
     .toZonedDateTimeISO("UTC")
     .add(PERIOD_OF[interval])

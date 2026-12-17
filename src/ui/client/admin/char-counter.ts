@@ -1,15 +1,15 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
+import { createElement, enhanceAll } from "#src/ui/client/dom.ts";
+
 /** Remaining chars counter for textareas with maxlength. */
-export const initCharCounters = (): void => {
-  for (const ta of document.querySelectorAll<HTMLTextAreaElement>(
-    "textarea[maxlength]",
-  )) {
+export const initCharCounters = enhanceAll<HTMLTextAreaElement>(
+  "textarea[maxlength]",
+  (ta) => {
     const max = Number(ta.getAttribute("maxlength"));
-    if (!max) continue;
-    const counter = document.createElement("small");
-    counter.className = "char-counter";
+    if (!max) return;
+    const counter = createElement("small", { className: "char-counter" });
     const update = () => {
       const remaining = max - ta.value.length;
       counter.textContent = `${remaining} / ${max}`;
@@ -18,5 +18,5 @@ export const initCharCounters = (): void => {
     update();
     ta.addEventListener("input", update);
     ta.after(counter);
-  }
-};
+  },
+);

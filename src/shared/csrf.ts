@@ -13,8 +13,8 @@ import { base64ToBase64Url, generateSecureToken } from "#crypto/utils.ts";
 import { t } from "#i18n";
 import { nowSeconds } from "#shared/now.ts";
 import {
-  currentRequestStore,
   getCurrentCsrfToken,
+  writeRequestField,
 } from "#shared/request-context.ts";
 
 const SIGNED_PREFIX = "s1.";
@@ -36,8 +36,7 @@ export const signCsrfToken = async (): Promise<string> => {
   const message = buildMessage(timestamp, nonce);
   const hmac = base64ToBase64Url(await hmacHash(message));
   const token = `${message}.${hmac}`;
-  const store = currentRequestStore();
-  if (store) store.csrfToken = token;
+  writeRequestField("csrfToken", token);
   return token;
 };
 

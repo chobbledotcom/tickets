@@ -36,7 +36,7 @@ import {
   sqlList,
   sqlLiteral,
 } from "#db/sql.ts";
-import { fieldById } from "#fp";
+import { fieldById, unique } from "#fp";
 import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
@@ -151,10 +151,7 @@ export const ATTENDEES_PAGE_SIZE = 100;
 const trimAttendeePage = <Row extends { id: number }>(
   rows: Row[],
 ): PagedRows<Row> => {
-  const ids: number[] = [];
-  for (const row of rows) {
-    if (ids[ids.length - 1] !== row.id) ids.push(row.id);
-  }
+  const ids = unique(rows.map((row) => row.id));
   if (ids.length <= ATTENDEES_PAGE_SIZE) return { hasNext: false, rows };
   const extraId = ids[ids.length - 1];
   return { hasNext: true, rows: rows.filter((row) => row.id !== extraId) };

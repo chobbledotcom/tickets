@@ -1,5 +1,8 @@
 // effects: pure
+import { sumOf } from "#fp";
+import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import { BUNNY_SUBREQUEST_LIMIT } from "#shared/subrequest-budget.ts";
+import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 
 export const MAINTENANCE_MIN_INTERVAL_MS = 60_000;
 const MAINTENANCE_REQUEST_CALL_RESERVE = 8;
@@ -101,20 +104,23 @@ export const maintenanceStartupCalls = (
   const database =
     2 +
     settingsRead +
-    tasks.reduce((sum, task) => sum + task.check.maxDatabaseCalls, 0);
-  const external = tasks.reduce(
-    (sum, task) => sum + task.check.maxExternalCalls,
-    0,
-  );
+    sumOf((task: MaintenanceTaskDeclaration) => task.check.maxDatabaseCalls)(
+      tasks,
+    );
+  const external = sumOf(
+    (task: MaintenanceTaskDeclaration) => task.check.maxExternalCalls,
+  )(tasks);
   return { database, external, total: database + external };
 };
+
+const isNonNegativeInteger = safeIntegerAtLeast(0);
 
 const assertNonNegativeInteger = (
   task: MaintenanceTaskDeclaration,
   value: number,
   label: string,
 ): void => {
-  if (!Number.isInteger(value) || value < 0) {
+  if (!isNonNegativeInteger(value)) {
     throw new Error(
       `${task.name} ${label} calls must be a non-negative integer`,
     );
@@ -171,14 +177,11 @@ export const defineMaintenanceTasks = <
 >(
   tasks: Tasks,
 ): Tasks => {
-  const names = new Set<string>();
-  for (const task of tasks) {
-    if (names.has(task.name)) {
-      throw new Error(`Duplicate maintenance task: ${task.name}`);
-    }
-    names.add(task.name);
-    validateTask(task);
+  const duplicate = firstDuplicateOrNull(tasks, (task) => task.name);
+  if (duplicate !== null) {
+    throw new Error(`Duplicate maintenance task: ${duplicate.item.name}`);
   }
+  for (const task of tasks) validateTask(task);
   const startup = maintenanceStartupCalls(tasks);
   if (
     startup.database > MAINTENANCE_REQUEST_DATABASE_CALL_LIMIT ||

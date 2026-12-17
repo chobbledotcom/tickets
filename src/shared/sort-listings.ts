@@ -82,13 +82,12 @@ export const sortListings = <T extends OrderedListing>(
   listings: T[],
   holidays: Holiday[],
 ): T[] => {
-  const nextDates = new Map<number, string | null>();
-  for (const listing of listings) {
-    if (listing.listingType === "daily") {
-      nextDates.set(listing.id, getNextBookableDate(listing, holidays));
-    }
-  }
-  return [...listings].sort(compareListings(nextDates));
+  const nextDates = new Map(
+    listings
+      .filter((listing) => listing.listingType === "daily")
+      .map((listing) => [listing.id, getNextBookableDate(listing, holidays)]),
+  );
+  return listings.toSorted(compareListings(nextDates));
 };
 
 /** Load all listings with holidays and return them sorted. With a filter,

@@ -7,6 +7,7 @@
 
 import * as v from "valibot";
 import { compact } from "#fp";
+import type { RecordCell } from "#shared/fp-cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { destinationChanged } from "#shared/stock/hierarchy.ts";
 import {
@@ -23,6 +24,7 @@ import {
   ScannerTransitionResponseSchema,
   StockLocationOverloadConflictSchema,
 } from "#shared/stock/wire.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import { jsonPostInit } from "#src/ui/client/dom.ts";
 import type { QrCameraLoop } from "#src/ui/client/qr-camera.ts";
@@ -64,11 +66,6 @@ export const requestJson = async (
 
 const ApiErrorBodySchema = v.object({ error: v.string() });
 
-const apiErrorText = (body: unknown, fallback: string): string => {
-  const parsed = v.safeParse(ApiErrorBodySchema, body);
-  return parsed.success ? parsed.output.error : fallback;
-};
-
 const newIdempotencyKey = (): string => crypto.randomUUID().replaceAll("-", "");
 
 export type ScannerState = {
@@ -79,7 +76,6 @@ export type ScannerState = {
   mode: StockScanMode;
   pendingRetry: (() => Promise<void>) | null;
   putawayTarget: { id: number; path: string } | null;
-  requestSeq: number;
 };
 
 export type ScannerContext = InspectViewOptions & {
@@ -103,7 +99,7 @@ export type ScannerContext = InspectViewOptions & {
   readonly putawayTargetEl: HTMLElement;
   readonly renderAudit: () => void;
   readonly say: Say;
-  readonly state: ScannerState;
+  readonly state: RecordCell<ScannerState>;
 };
 
 export const sendTracked = async (
@@ -129,12 +125,12 @@ export const parseOkOrSayError = <Schema extends v.GenericSchema>(
   retry: () => Promise<void>,
 ): v.InferOutput<Schema> | null => {
   if (res.status === 200) {
-    const parsed = v.safeParse(schema, res.body);
-    if (parsed.success) return parsed.output;
-    ctx.offerRetry(retry, "pageError");
-    return null;
+    const parsed = parseOrNull(schema, res.body);
+    if (parsed === null) ctx.offerRetry(retry, "pageError");
+    return parsed;
   }
-  ctx.say(apiErrorText(res.body, ctx.wording.word("pageError")), "error");
+  const error = parseOrNull(ApiErrorBodySchema, res.body)?.error;
+  ctx.say(error ?? ctx.wording.word("pageError"), "error");
   return null;
 };
 
@@ -246,10 +242,8 @@ const moveFeedback = (
 
 export const parseConflict =
   <Schema extends v.GenericSchema>(schema: Schema) =>
-  (res: HttpResult): v.InferOutput<Schema> | null => {
-    const parsed = res.status === 409 ? v.safeParse(schema, res.body) : null;
-    return parsed?.success ? parsed.output : null;
-  };
+  (res: HttpResult): v.InferOutput<Schema> | null =>
+    res.status === 409 ? parseOrNull(schema, res.body) : null;
 
 const parseOverloadConflict = parseConflict(
   StockLocationOverloadConflictSchema,

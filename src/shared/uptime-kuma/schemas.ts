@@ -1,4 +1,5 @@
 // effects: pure
+import { filterValues } from "@std/collections/filter-values";
 import * as v from "valibot";
 import {
   integerAtLeast,
@@ -181,20 +182,21 @@ export const parseKumaResponse = <TSchema extends v.GenericSchema>(
 
 /** Parse shared group rows and fully validate their HTTP child monitors. */
 export const parseMonitorList = (value: unknown): UptimeKumaListItem[] => {
-  const entries = Object.entries(
-    parseKumaResponse("monitorList", RawEntryListSchema, value),
+  const rawEntries = parseKumaResponse(
+    "monitorList",
+    RawEntryListSchema,
+    value,
   );
-  const groups: UptimeKumaGroup[] = entries.flatMap(([, entry]) =>
-    isSharedGroup(entry) ? [{ id: entry.id, type: "group" }] : [],
+  const groups: UptimeKumaGroup[] = Object.values(rawEntries).flatMap(
+    (entry) => (isSharedGroup(entry) ? [{ id: entry.id, type: "group" }] : []),
   );
   const groupIds = new Set(groups.map((group) => group.id));
-  const managed = Object.fromEntries(
-    entries.filter(
-      ([, entry]) =>
-        entry.type === "http" &&
-        entry.parent !== null &&
-        groupIds.has(entry.parent),
-    ),
+  const managed = filterValues(
+    rawEntries,
+    (entry) =>
+      entry.type === "http" &&
+      entry.parent !== null &&
+      groupIds.has(entry.parent),
   );
   const monitors = Object.values(
     parseKumaResponse("monitorList", HttpMonitorListSchema, managed),

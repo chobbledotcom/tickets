@@ -8,7 +8,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { parseJsonOrNull } from "#shared/read-json.ts";
+import { recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   isStockItemOnHand,
@@ -21,12 +21,16 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 import {
   clickDelegate,
+  metaCsrfToken,
   requiredAttribute,
   requiredById,
   requiredChild,
+  setValue,
 } from "#src/ui/client/dom.ts";
+import { createRequestGate } from "#src/ui/client/lifecycle.ts";
 import {
   bindCameraStart,
   startQrCamera,
@@ -64,11 +68,28 @@ const relabelBin = (
     row.location_id === locationId ? { ...row, location_path: path } : row,
   );
 
+const reconcileAuditMove = (
+  ctx: ScannerContext,
+  location: NonNullable<ScannerState["auditLocation"]>,
+  updated: AuditWireItem,
+): void => {
+  const inBin = updated.location_id === location.id;
+  const path = updated.location_path;
+  const renamed = inBin && path !== location.path;
+  const reconcile = (rows: AuditWireItem[]) =>
+    upsertById(renamed ? relabelBin(rows, location.id, path) : rows, updated);
+  ctx.state.patch(({ auditExpected, auditScanned }) => ({
+    auditExpected: inBin ? reconcile(auditExpected) : auditExpected,
+    auditLocation: renamed ? { ...location, path } : location,
+    auditScanned: reconcile(auditScanned),
+  }));
+  if (renamed) ctx.auditTargetEl.textContent = path;
+  ctx.renderAudit();
+};
+
 const lockButton = (btn: HTMLButtonElement, run: () => Promise<void>): void => {
-  // single-assignment-ignore: prevent double-click from minting a second key
   btn.disabled = true;
   void run().finally(() => {
-    // single-assignment-ignore: re-enable action button after write settles
     btn.disabled = false;
   });
 };
@@ -80,7 +101,6 @@ const syncModeTabs = (
   for (const [mode, tab] of modeTabs) {
     const active = mode === nextMode;
     tab.setAttribute("aria-selected", active ? "true" : "false");
-    // single-assignment-ignore: toggle tab active class
     tab.className = active ? "btn" : "btn outline";
   }
 };
@@ -119,7 +139,7 @@ const wireDelegatedActions = (
     }
     if (btn.hasAttribute("data-scanner-retry")) {
       void requireValue(
-        ctx.state.pendingRetry,
+        ctx.state.get().pendingRetry,
         "retry button clicked without pending retry",
       )();
       return;
@@ -147,7 +167,7 @@ const wireDelegatedActions = (
     }
     if (btn.hasAttribute("data-audit-move")) {
       const loc = requireValue(
-        ctx.state.auditLocation,
+        ctx.state.get().auditLocation,
         "audit move button clicked without active audit location",
       );
       const base = readButtonCommand(btn, "data-audit-move");
@@ -165,40 +185,7 @@ const wireDelegatedActions = (
               id: moved.item.location_id,
               path: moved.current_location_path,
             });
-            if (moved.item.location_id === loc.id) {
-              if (loc.path !== updated.location_path) {
-                // single-assignment-ignore: refresh the audit bin after a parent move
-                ctx.state.auditLocation = {
-                  ...loc,
-                  path: updated.location_path,
-                };
-                // single-assignment-ignore: display the current audit bin
-                ctx.auditTargetEl.textContent = updated.location_path;
-                // single-assignment-ignore: refresh sibling paths in the moved bin only
-                ctx.state.auditExpected = relabelBin(
-                  ctx.state.auditExpected,
-                  loc.id,
-                  updated.location_path,
-                );
-                // single-assignment-ignore: refresh scanned rows in the moved bin only
-                ctx.state.auditScanned = relabelBin(
-                  ctx.state.auditScanned,
-                  loc.id,
-                  updated.location_path,
-                );
-              }
-              // single-assignment-ignore: refresh audit expected list after move
-              ctx.state.auditExpected = upsertById(
-                ctx.state.auditExpected,
-                updated,
-              );
-            }
-            // single-assignment-ignore: reconcile audit scanned list after explicit move
-            ctx.state.auditScanned = upsertById(
-              ctx.state.auditScanned,
-              updated,
-            );
-            ctx.renderAudit();
+            reconcileAuditMove(ctx, loc, updated);
           },
         ),
       );
@@ -207,18 +194,14 @@ const wireDelegatedActions = (
     const base = readButtonCommand(btn, "data-audit-missing");
     lockButton(btn, () =>
       runTransition(ctx, { ...base, event: "report_missing" }, (moved) => {
-        // single-assignment-ignore: keep items that returned on hand before replay
-        ctx.state.auditExpected = isStockItemOnHand(moved.item)
-          ? ctx.state.auditExpected.map((item) =>
-              item.id === base.itemId
-                ? {
-                    ...item,
-                    revision: moved.item.revision,
-                    status: moved.item.status,
-                  }
-                : item,
-            )
-          : ctx.state.auditExpected.filter((item) => item.id !== base.itemId);
+        const { revision, status } = moved.item;
+        ctx.state.patch(({ auditExpected }) => ({
+          auditExpected: isStockItemOnHand(moved.item)
+            ? auditExpected.map((item) =>
+                item.id === base.itemId ? { ...item, revision, status } : item,
+              )
+            : auditExpected.filter((item) => item.id !== base.itemId),
+        }));
         ctx.renderAudit();
       }),
     );
@@ -286,12 +269,9 @@ export const initStockScanner = (): void => {
   } = readScannerDom();
 
   const wording = stockScannerWording(
-    v.parse(
-      StockScannerWordsSchema,
-      parseJsonOrNull(requiredAttribute(root, "data-words")),
-    ),
+    parseJson(StockScannerWordsSchema, requiredAttribute(root, "data-words")),
   );
-  const state: ScannerState = {
+  const state = recordCell<ScannerState>({
     auditExpected: [],
     auditLocation: null,
     auditScanned: [],
@@ -299,8 +279,8 @@ export const initStockScanner = (): void => {
     mode: "inspect",
     pendingRetry: null,
     putawayTarget: null,
-    requestSeq: 0,
-  };
+  });
+  const requestGate = createRequestGate();
 
   const say = (text: string, type: StatusType): void => {
     paintStatus(statusEl, "manual-checkin-status", text, type);
@@ -316,23 +296,15 @@ export const initStockScanner = (): void => {
       ambiguousEl.replaceChildren();
     },
     clearRetry: () => {
-      // single-assignment-ignore: clear pending retry action
-      state.pendingRetry = null;
+      state.patch({ pendingRetry: null });
       retryBar.classList.add("hidden");
       retryBar.replaceChildren();
     },
-    csrfToken: requiredChild<HTMLMetaElement>(
-      document,
-      'meta[name="csrf-token"]',
-    ).content,
+    csrfToken: metaCsrfToken(),
     eventSelect,
     includeAccessoriesEl,
-    isCurrent: (seq) => seq === state.requestSeq,
-    nextSeq: () => {
-      // single-assignment-ignore: monotonic async race-guard counter
-      state.requestSeq += 1;
-      return state.requestSeq;
-    },
+    isCurrent: requestGate.isCurrent,
+    nextSeq: requestGate.next,
     offerInspect: (itemId) => {
       retryBar.replaceChildren(
         actionButton(
@@ -344,8 +316,7 @@ export const initStockScanner = (): void => {
       retryBar.classList.remove("hidden");
     },
     offerRetry: (retry, banner) => {
-      // single-assignment-ignore: store retry action with stable idempotency key
-      state.pendingRetry = retry;
+      state.patch({ pendingRetry: retry });
       retryBar.replaceChildren(
         actionButton(
           wording.word("retryAction"),
@@ -377,12 +348,11 @@ export const initStockScanner = (): void => {
     ctx.nextSeq();
     ctx.clearRetry();
     ctx.clearAmbiguous();
-    state.cameraLoop?.resetLastCode();
+    state.get().cameraLoop?.resetLastCode();
   };
 
   const setMode = (nextMode: StockScanMode): void => {
-    // single-assignment-ignore: active UI mode switch
-    state.mode = nextMode;
+    state.patch({ mode: nextMode });
     resetPending();
     syncModeTabs(modeTabs, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
@@ -396,22 +366,18 @@ export const initStockScanner = (): void => {
 
   putawayClearBtn.addEventListener("click", () => {
     resetPending();
-    // single-assignment-ignore: clear locked putaway location
-    state.putawayTarget = null;
-    // single-assignment-ignore: reset putaway prompt text
+    state.patch({ putawayTarget: null });
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
   });
 
   auditClearBtn.addEventListener("click", () => {
     resetPending();
-    // single-assignment-ignore: clear audit session state
-    state.auditLocation = null;
-    // single-assignment-ignore: clear audit session state
-    state.auditExpected = [];
-    // single-assignment-ignore: clear audit session state
-    state.auditScanned = [];
-    // single-assignment-ignore: reset audit prompt text
+    state.patch({
+      auditExpected: [],
+      auditLocation: null,
+      auditScanned: [],
+    });
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();
@@ -420,15 +386,13 @@ export const initStockScanner = (): void => {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const raw = input.value;
-    // single-assignment-ignore: clear scan input for rapid USB scanning
-    input.value = "";
+    setValue(input, "");
     void scanRawInput(ctx, raw);
   });
 
   const stopCamera = (): void => {
-    state.cameraLoop?.stop();
-    // single-assignment-ignore: clear camera loop handle
-    state.cameraLoop = null;
+    state.get().cameraLoop?.stop();
+    state.patch({ cameraLoop: null });
     stopCameraStream(video);
     video.classList.add("hidden");
     stopBtn.classList.add("hidden");
@@ -445,9 +409,11 @@ export const initStockScanner = (): void => {
     onPageHide: stopCamera,
     onStarted: () => {
       stopBtn.classList.remove("hidden");
-      // single-assignment-ignore: store active camera loop handle
-      state.cameraLoop = startQrCamera(video, {
-        onCode: (code) => scanRawInput(ctx, code),
+      state.patch({
+        cameraLoop: startQrCamera(video, {
+          onCode: (code) => scanRawInput(ctx, code),
+          onError: say.bind(null, wording.word("pageError"), "error"),
+        }),
       });
     },
     say,

@@ -13,6 +13,8 @@ import type { KeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { publicPageValue } from "#db/public-page-reads.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
 import { DEFAULT_COUNTRY } from "#shared/countries.ts";
+import { recordCell } from "#shared/fp-cells.ts";
+import { withoutKeys } from "#shared/fp-records.ts";
 import { DEFAULT_ORPHAN_RETENTION } from "#shared/orphan-retention.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
@@ -107,6 +109,7 @@ export const setSnapshotField = <K extends keyof SettingsData>(
   key: K,
   value: SettingsData[K],
 ): void => {
+  // single-assignment-ignore: updates live settings snapshot field in place
   snapshot()[key] = value;
 };
 
@@ -115,28 +118,22 @@ export type BoolSettingKey = {
   [K in keyof SettingsData]: SettingsData[K] extends boolean ? K : never;
 }[keyof SettingsData];
 
-/** Test overrides — survive invalidateCache(), cleared by clearTestOverrides().
- *
- * Backed by a small mutable record held in this module. The namespace's
- * `setForTest`/`clearTestOverride` fetch the record through `getTestOverrides`
- * and mutate it directly. `clearTestOverrides` swaps it for a fresh empty
- * record. */
-const testOverrideStore = (() => {
-  let overrides: Record<string, unknown> = {};
-  return {
-    clear(): void {
-      overrides = {};
-    },
-    get(): Record<string, unknown> {
-      return overrides;
-    },
-  };
-})();
+/** Test overrides — survive invalidateCache(), cleared by clearTestOverrides(). */
+const testOverrides = recordCell<Record<string, unknown>>({});
 
-export const getTestOverrides = (): Record<string, unknown> =>
-  testOverrideStore.get();
+export const setTestOverrides = (overrides: Partial<SettingsData>): void => {
+  testOverrides.patch(overrides);
+};
 
-export const clearTestOverrides = testOverrideStore.clear;
+export const dropTestOverrides = (
+  keys: readonly (keyof SettingsData)[],
+): void => {
+  testOverrides.update(withoutKeys(new Set<string>(keys)));
+};
+
+export const clearTestOverrides = (): void => {
+  testOverrides.write({});
+};
 
 /**
  * Snapshot fields that derive from a different config key, for the read audit.
@@ -156,7 +153,7 @@ const auditKeyFor = (field: string): string =>
 
 /** Read a snapshot value, checking test overrides first. */
 export const snap = <K extends keyof SettingsData>(key: K): SettingsData[K] => {
-  const overrides = getTestOverrides();
+  const overrides = testOverrides.get();
   // A test override supplies the value directly, so the read does not depend on
   // a declared load. Skip the audit (production never has overrides).
   if (key in overrides) return overrides[key] as SettingsData[K];

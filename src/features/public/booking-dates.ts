@@ -18,7 +18,6 @@ import {
 import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -36,7 +35,7 @@ import type { ChildrenByParentId, ListingQty } from "./types.ts";
  */
 export const resolveDayCount = async (
   selected: ListingQty[],
-  form: FormParams,
+  dayCountRaw: string,
   date: string | null,
   standIns?: ReadonlyMap<number, string>,
 ): Promise<{ dayCount: number } | { error: string }> => {
@@ -47,7 +46,7 @@ export const resolveDayCount = async (
   );
   if (customisable.length === 0) return { dayCount: 1 };
 
-  const raw = parsePositiveInt(form.getString("dayCount"));
+  const raw = parsePositiveInt(dayCountRaw);
   if (raw === null) {
     return { error: "Please choose how many days to book" };
   }

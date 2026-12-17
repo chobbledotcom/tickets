@@ -4,21 +4,15 @@
 /** Share buttons on public-page rows. Hand the URL to the browser's share
  * sheet where one exists (mostly phones). Copy it to the clipboard otherwise.
  * Select the link's text when the browser offers neither. */
+import { enhanceAll, requiredAttribute } from "#src/ui/client/dom.ts";
+import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
+
 const COPIED_MS = 2000;
 
 /** How the share sheet answered: it took the URL, the visitor stopped it, or
  * the browser never offered one. A stopped sheet ends the click: the visitor
  * said no, so no copy follows. */
 type ShareAnswer = "shared" | "stopped" | "absent";
-
-/** The value, or a fallback when it is absent. */
-const valueOr = (
-  value: string | null | undefined,
-  fallback: string,
-): string => {
-  if (value === null || value === undefined) return fallback;
-  return value;
-};
 
 /** Run one share action when the browser offers the capability. A refusal or
  * a failed action reports as not done, so the click falls through to the next
@@ -70,40 +64,36 @@ const selectLink = (button: HTMLButtonElement): void => {
   selection.selectAllChildren(link);
 };
 
-/** Swap the button to its copied label for a moment, then back. The original
- * label is captured once, so a click during the flash restores it. */
-const flashCopied = (button: HTMLButtonElement): void => {
-  if (button.dataset.copiedTimer)
-    clearTimeout(Number(button.dataset.copiedTimer));
-  if (button.dataset.originalLabel === undefined) {
-    button.dataset.originalLabel = valueOr(button.textContent, "");
-  }
-  button.textContent = valueOr(button.dataset.copiedLabel, "Copied");
-  button.dataset.copiedTimer = String(
-    setTimeout(() => {
-      button.textContent = valueOr(button.dataset.originalLabel, "");
-      delete button.dataset.copiedTimer;
-    }, COPIED_MS),
-  );
-};
-
 /** One Share click: the share sheet first, the clipboard second, the link
  * selection when the browser offers neither. A cancelled share sheet ends
  * the click. The clipboard takes over only on a failed share attempt. The
  * wiring only hands over buttons that carry a share URL. */
-const shareOrCopy = async (button: HTMLButtonElement): Promise<void> => {
-  const url = valueOr(button.getAttribute("data-share-url"), "");
+const shareOrCopy = async (
+  button: HTMLButtonElement,
+  flashCopied: () => void,
+): Promise<void> => {
+  const url = requiredAttribute(button, "data-share-url");
   if ((await shareUrl(url)) !== "absent") return;
-  if (await copyUrl(url)) flashCopied(button);
+  if (await copyUrl(url)) flashCopied();
   else selectLink(button);
 };
 
-export const initShareButtons = (): void => {
-  for (const button of document.querySelectorAll<HTMLButtonElement>(
-    "button[data-share-url]",
-  )) {
-    button.addEventListener("click", () => {
-      void shareOrCopy(button);
-    });
-  }
+const wireShareButton = (button: HTMLButtonElement): void => {
+  const timer = createTimerSlot();
+  const originalLabel = button.textContent;
+  const copiedLabel = button.dataset.copiedLabel ?? "Copied";
+  const flashCopied = (): void => {
+    button.textContent = copiedLabel;
+    timer.schedule(() => {
+      button.textContent = originalLabel;
+    }, COPIED_MS);
+  };
+  button.addEventListener("click", () => {
+    void shareOrCopy(button, flashCopied);
+  });
 };
+
+export const initShareButtons = enhanceAll<HTMLButtonElement>(
+  "button[data-share-url]",
+  wireShareButton,
+);

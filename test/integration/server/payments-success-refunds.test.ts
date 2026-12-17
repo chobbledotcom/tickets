@@ -129,7 +129,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         unitPrice: 500,
       });
       await deactivateTestListing(vanished.id);
-      await records.groups.delete(group.id);
+      await records.groups.remove(group.id);
 
       using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(

@@ -17,11 +17,24 @@ import {
 } from "#db/square-link-ends.ts";
 import type { SquareLinkEndEventId } from "#payment/square-link-end-machine-spec.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger.ts";
 import { dueBatchRunner } from "#shared/maintenance/definition.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { SQUARE_LINK_EXPIRY_BATCH } from "#shared/square/limits.ts";
 import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
+
+const requestLinkEndEvent = (
+  row: DueSquareLinkEnd,
+): Promise<SquareLinkEndEventId | null> =>
+  tryOrLogError(
+    ErrorCode.SQUARE_CHECKOUT,
+    (error) =>
+      `Square link end failed for ${row.sessionIndex}: ${errorMessage(error)}`,
+    async () => {
+      const linkId = await decrypt(row.sealedHandle as EnvKeyEncrypted);
+      return squareLinkEndEventOf(await squareApi.endLink(linkId));
+    },
+  );
 
 /** End one link and record what the answer amounted to.
  *
@@ -46,15 +59,8 @@ const endOne = async (row: DueSquareLinkEnd): Promise<void> => {
     claimedAt: leaseUntil,
     state: "ending",
   };
-  let event: SquareLinkEndEventId;
-  try {
-    const linkId = await decrypt(row.sealedHandle as EnvKeyEncrypted);
-    event = squareLinkEndEventOf(await squareApi.endLink(linkId));
-  } catch (error) {
-    logError({
-      code: ErrorCode.SQUARE_CHECKOUT,
-      detail: `Square link end failed for ${row.sessionIndex}: ${errorMessage(error)}`,
-    });
+  const event = await requestLinkEndEvent(row);
+  if (event === null) {
     // The send failed or no answer arrived, so the row waits for the failure
     // retry. This is the documented outcome of an inconclusive delete.
     await applySquareLinkEndEvent(claimed, "delete_inconclusive");

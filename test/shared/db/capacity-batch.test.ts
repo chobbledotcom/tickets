@@ -3,11 +3,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { dateToRange } from "#db/capacity.ts";
 import {
-  addDemandToBucket,
   buildCartCapacitySql,
+  buildCartDemand,
   type CapacityBucket,
   type CartDemand,
-  getOrCreateBucket,
+  type CartDemandLine,
 } from "#db/capacity-batch.ts";
 import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates.ts";
@@ -44,7 +44,6 @@ describe("buildCartCapacitySql", () => {
     return {
       everyDay: undated,
       perDay: perDayMap,
-      runningTotal: datedTotal + undated,
       throughLastUndated: datedTotal + undated,
       undatedOnly: 0,
     };
@@ -95,14 +94,12 @@ describe("buildCartCapacitySql", () => {
       {
         everyDay: 1,
         perDay: new Map(),
-        runningTotal: 1,
         throughLastUndated: 1,
         undatedOnly: 0,
       },
       {
         everyDay: 0,
         perDay: new Map(),
-        runningTotal: 1,
         throughLastUndated: 1,
         undatedOnly: 1,
       },
@@ -129,7 +126,6 @@ describe("buildCartCapacitySql", () => {
                 [DAY, 2],
                 ["2026-05-02", 2],
               ]),
-              runningTotal: 3,
               throughLastUndated: 3,
               undatedOnly: 1,
             },
@@ -307,7 +303,6 @@ describe("buildCartCapacitySql", () => {
             {
               everyDay: 0,
               perDay: new Map(),
-              runningTotal: 2,
               throughLastUndated: 2,
               undatedOnly: 2,
             },
@@ -320,71 +315,82 @@ describe("buildCartCapacitySql", () => {
   });
 });
 
-/** One cart line as the demand fold feeds it. */
-const item = (quantity: number, durationDays?: number) => ({
-  ...(durationDays === undefined ? {} : { durationDays }),
+/** One cart line as `buildCartDemand` folds it. */
+const demandLine = (
+  overrides: Partial<CartDemandLine> & {
+    listingType: CartDemandLine["listingType"];
+    quantity: number;
+  },
+): CartDemandLine => ({
+  groupIds: [],
   listingId: LISTING,
-  quantity,
+  ...overrides,
 });
 
-describe("addDemandToBucket", () => {
-  const freshBucket = (): CapacityBucket =>
-    getOrCreateBucket(new Map<number, CapacityBucket>(), 5);
+describe("buildCartDemand", () => {
+  const singleListingBucket = (
+    lines: readonly CartDemandLine[],
+  ): CapacityBucket => {
+    const bucket = buildCartDemand(lines).listingDemand.get(LISTING);
+    assert(bucket !== undefined);
+    return bucket;
+  };
 
   it("the bucket's last date-less line replaces, not adds to, the snapshot it pins", () => {
     // Two date-less lines on a total-counted listing: the snapshot the write's
     // last undated statement reads is the running total AT that line (3),
     // never an accumulator of earlier snapshots (0 + 1 + 3).
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "standard" }, item(1), undefined);
-    addDemandToBucket(bucket, { listingType: "standard" }, item(2), undefined);
+    const bucket = singleListingBucket([
+      demandLine({ listingType: "standard", quantity: 1 }),
+      demandLine({ listingType: "standard", quantity: 2 }),
+    ]);
     expect(bucket).toEqual({
       everyDay: 3,
       perDay: new Map(),
-      runningTotal: 3,
       throughLastUndated: 3,
       undatedOnly: 0,
     });
   });
 
   it("a date-less line on a per-date listing pins the same snapshot on its own side", () => {
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "daily" }, item(2), null);
+    const bucket = singleListingBucket([
+      demandLine({ date: null, listingType: "daily", quantity: 2 }),
+    ]);
     expect(bucket).toEqual({
       everyDay: 0,
       perDay: new Map(),
-      runningTotal: 2,
       throughLastUndated: 2,
       undatedOnly: 2,
     });
   });
 
   it("a dated line booked after the last date-less line never raises the pinned snapshot", () => {
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "daily" }, item(1), null);
-    addDemandToBucket(bucket, { listingType: "daily" }, item(2), DAY);
-    expect(bucket.runningTotal).toBe(3);
+    const bucket = singleListingBucket([
+      demandLine({ date: null, listingType: "daily", quantity: 1 }),
+      demandLine({ date: DAY, listingType: "daily", quantity: 2 }),
+    ]);
     expect(bucket.throughLastUndated).toBe(1);
     expect([...bucket.perDay]).toEqual([[DAY, 2]]);
   });
 
   it("a zero-quantity line demands nothing", () => {
-    // getOrCreateBucket's fields stay untouched by the zero line — the
-    // initializer's zeros are visible to the demand fold's caller.
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "standard" }, item(0), undefined);
-    expect(bucket).toEqual({
-      everyDay: 0,
-      perDay: new Map(),
-      runningTotal: 0,
-      throughLastUndated: 0,
-      undatedOnly: 0,
+    expect(
+      buildCartDemand([demandLine({ listingType: "standard", quantity: 0 })]),
+    ).toEqual({
+      groupDemand: new Map(),
+      listingDemand: new Map(),
     });
   });
 
   it("a multi-day line occupies each of its days once", () => {
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "daily" }, item(1, 2), DAY);
+    const bucket = singleListingBucket([
+      demandLine({
+        date: DAY,
+        durationDays: 2,
+        listingType: "daily",
+        quantity: 1,
+      }),
+    ]);
     expect([...bucket.perDay]).toEqual([
       [DAY, 1],
       ["2026-05-02", 1],
@@ -395,21 +401,45 @@ describe("addDemandToBucket", () => {
     // The undated snapshot on a per-date listing is the same replace-not-add
     // rule: the write's last undated statement reads the running total AT
     // that line (3), not an accumulator of the earlier snapshot (1 + 3).
-    const bucket = freshBucket();
-    addDemandToBucket(bucket, { listingType: "daily" }, item(1), null);
-    addDemandToBucket(bucket, { listingType: "daily" }, item(2), null);
+    const bucket = singleListingBucket([
+      demandLine({ date: null, listingType: "daily", quantity: 1 }),
+      demandLine({ date: null, listingType: "daily", quantity: 2 }),
+    ]);
     expect(bucket.throughLastUndated).toBe(3);
     expect(bucket.undatedOnly).toBe(3);
   });
 
-  it("a bucket created for one key is stored and handed back on the next visit", () => {
-    const buckets = new Map<number, CapacityBucket>();
-    const first = getOrCreateBucket(buckets, 5);
-    first.everyDay = 9;
-    expect(getOrCreateBucket(buckets, 5)).toBe(first);
-    expect(getOrCreateBucket(buckets, 5).everyDay).toBe(9);
-    // Another key gets its own bucket, leaving the first untouched.
-    expect(getOrCreateBucket(buckets, 6).everyDay).toBe(0);
-    expect(getOrCreateBucket(buckets, 5).everyDay).toBe(9);
+  it("keeps distinct listings separate and folds shared group demand", () => {
+    const demand = buildCartDemand([
+      demandLine({
+        groupIds: [9],
+        listingId: 5,
+        listingType: "standard",
+        quantity: 2,
+      }),
+      demandLine({
+        date: DAY,
+        groupIds: [9, 10],
+        listingId: 6,
+        listingType: "daily",
+        quantity: 3,
+      }),
+    ]);
+    expect(demand.listingDemand.get(5)?.everyDay).toBe(2);
+    expect([...(demand.listingDemand.get(6)?.perDay ?? [])]).toEqual([
+      [DAY, 3],
+    ]);
+    expect(demand.groupDemand.get(9)).toEqual({
+      everyDay: 2,
+      perDay: new Map([[DAY, 3]]),
+      throughLastUndated: 2,
+      undatedOnly: 0,
+    });
+    expect(demand.groupDemand.get(10)).toEqual({
+      everyDay: 0,
+      perDay: new Map([[DAY, 3]]),
+      throughLastUndated: 0,
+      undatedOnly: 0,
+    });
   });
 });

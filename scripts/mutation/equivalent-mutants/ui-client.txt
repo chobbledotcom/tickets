@@ -7,14 +7,8 @@
 # --- External order widget (src/ui/client/order.ts, src/ui/client/cart-dom.ts) --
 # URL matches and catalog entries are either non-empty strings/objects or absent,
 # so these nullish and truthy fallbacks have the same result.
-src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:05zv5kn # RegExp match group is a non-empty slug or undefined
-src/ui/client/order.ts::resolveEntry~18potx4  ?? → || audited:05zv5kn # catalogRecord returns an entry object or undefined
-src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:05zv5kn # quantity 1 takes the fallback 1 instead of returning 1
-
-# reconcile runs once on a new controller whose notice starts empty. The only
-# production caller of add always passes parseAddQuantity's positive result.
-src/ui/client/order.ts::CartController.reconcile.this%2enotice~1kadcbh  = → += audited:05zv5kn # empty notice plus the message equals the message
-src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1 → 0 audited:05zv5kn # add's default is unused; its only caller always supplies quantity
+src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:0vp59na # RegExp match group is a non-empty slug or undefined
+src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:0vp59na # quantity 1 takes the fallback 1 instead of returning 1
 
 # Every `= → +=` below writes to a newly-created DOM element property whose DOM
 # default is "". Concatenating the assigned text onto "" is exactly assignment.
@@ -23,8 +17,8 @@ src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1 → 0 audited:05z
 
 # buildButton's initial values are overwritten by the constructor's render
 # before the button is exposed.
-src/ui/client/cart-dom.ts::buildButton.button%2ehidden~054o62q  true → false audited:17s1ba3 # constructor render immediately sets hidden from the cart count
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" audited:17s1ba3 # constructor render immediately writes the current numeric count
+src/ui/client/cart-dom.ts::buildButton.button.hidden~03kmjxj  true → false audited:0tfmaos # constructor render immediately sets hidden from the cart count
+src/ui/client/cart-dom.ts::buildButton~1qifrgi  0 → "" audited:0tfmaos # constructor render immediately writes the current numeric count
 
 # The widget owns this global registry: before init it is undefined, afterwards
 # it is an object. Both are mapped to the same object by these operators.
@@ -32,47 +26,21 @@ src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" aud
 # Dataset values are strings when present. At initial scan the selector requires
 # the attribute; after enhancement, an absent value and either fallback string
 # all fail both resolvers and preserve normal navigation.
-src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:05zv5kn # fallback is unreachable for the matching selector
-src/ui/client/order.ts::init.enhance.current~03ascww   → "mutated" audited:05zv5kn # absent fallback values resolve to neither listing nor package
+src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:0vp59na # fallback is unreachable for the matching selector
+src/ui/client/order.ts::init.enhance.entry~03ascww   → "mutated" audited:0vp59na # absent fallback values resolve to neither listing nor package
 
 # --- Rich markdown editor (src/ui/client/admin/markdown-editor*.ts) ------------
-# Browser DOM-construction code, same class of equivalents as order.ts above:
-# `= → +=` on a freshly created element's property whose value before the
-# assignment is "" (className, src), or a boolean IDL attribute whose setter
-# coerces the truthy `false + true === 1` to the same true.
-src/ui/client/admin/markdown-editor-toolbar.ts::createToolbarButton.button%2etitle~0xsx20k  = → += audited:02itrbr # button.title: fresh element, "" before
-# The shared picker builds each thumbnail button from fresh elements: every
-# property below is "" before the assignment, so `=` and `+=` finish identical.
-src/ui/client/admin/image-picker-template.ts::optionButton.item%2etitle~0ui2juv  = → += audited:0w9n4n2 # item.title: fresh button from createButton, "" before
-src/ui/client/dom.ts::createThumbnail.image%2ealt~0p3u8u4  = → += audited:0igeesx # image.alt: fresh element, "" before, and "" + "" is ""
-src/ui/client/dom.ts::createThumbnail.image%2esrc~07jew47  = → += audited:0igeesx # image.src: fresh element, "" before
 # The ordered-list input rule's `match[1]` vs `match[0]`: the regex is
 # /^(\d+)\.\s$/ so match[0] is always "N. " and Number("N. ") === Number("N")
 # (Number trims whitespace and "N." is the same decimal) — no typed input can
 # tell them apart.
-src/ui/client/admin/markdown-editor-setup.ts::editorInputRules.order~10i2z5p  1 → 0 audited:0s4lage # Number("N. ") === Number("N") for every ordered-list match
-
-# bundle-loader.ts assigns query/style/script values onto freshly-created URLs
-# and elements. Each left-hand value is empty (or false for defer), so `=` and
-# `+=` produce the same final URL/string/boolean after DOM coercion.
-src/ui/client/admin/bundle-loader.ts::bundleUrl.target%2esearch~04ik8af  = → += audited:19vrbgv # a sibling URL starts with an empty search
-src/ui/client/admin/bundle-loader.ts::loadBundleWhen.link%2erel~0yyqh8d  = → += audited:19vrbgv # fresh link.rel is empty
-src/ui/client/admin/bundle-loader.ts::loadBundleWhen.link%2ehref~05cuojs  = → += audited:19vrbgv # fresh link.href is empty
-src/ui/client/admin/bundle-loader.ts::loadBundleWhen.script%2esrc~0zshzaj  = → += audited:19vrbgv # fresh script.src is empty
-
-# address-lookup client: panelText's "" fallback matches the only falsy dataset
-# value, and freshly created options start with empty value/text.
-src/ui/client/admin/address-lookup.ts::addressOption.option%2evalue~1886fui  = → += audited:09c3dqm # a just-created <option>'s value is "", so append equals assign
-
-# Schema-atlas SVG builder: both texts are set on freshly created elements,
-# whose empty initial value makes assign and append identical.
-src/ui/client/quantity-select.ts::showQuantitySelect.option%2evalue~0vl4jmp =→+= audited:0m30ufc # a fresh option starts with an empty value, so appending writes the same string
+src/ui/client/admin/markdown-editor-setup.ts::editorInputRules.order~10i2z5p  1 → 0 audited:0d72fsc # Number("N. ") === Number("N") for every ordered-list match
 
 # One answer takes the overlay's handlers away through the abort signal. A
 # handler left behind can only answer a question already settled: the resolve
 # is a no-op and hiding the hidden overlay is idempotent, so the live dialog
 # still answers exactly as it does with the removal in place.
-src/ui/client/confirm-dialog.ts::askOverlay.finish~1vwbyrm listeners.abort();→(removed) audited:0j7s7sy # every answer already hid the overlay and resolved its own promise, so a surviving click or Escape handler reaches the next dialog as one more no-op beside the live handler
+src/ui/client/confirm-dialog.ts::askOverlay.finish~1vwbyrm listeners.abort();→(removed) audited:0787ayl # every answer already hid the overlay and resolved its own promise, so a surviving click or Escape handler reaches the next dialog as one more no-op beside the live handler
 
 # The camera page renders data-message-camera-denied with the same words as
 # the script's fallback, and server-rendered markup never sets an empty
@@ -110,56 +78,46 @@ src/ui/client/confirm-dialog.ts::askOverlay.finish~1vwbyrm listeners.abort();→
 
 
 # --- External order widget additions (2026-10 sessions) -------------------------
-src/ui/client/order.ts::CartController.reconcile~0sfsfu1  <=→< audited:05zv5kn # reconcile's only caller feeds it load()'s output, already filtered to integer quantities >= 1, so the quantity half of the drop condition is false for every reachable line
-src/ui/client/order.ts::CartController.reconcile~0sfsfu1  0→-1 audited:05zv5kn # every line arrived with quantity >= 1 (isCartLine), so the <= 0 arm is false either way
-src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1→-1 audited:05zv5kn # every call site passes parseAddQuantity()'s positive integer, so add()'s default parameter never applies
-src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1→2 audited:05zv5kn # the default is unreachable: the one call site always passes a positive integer
-src/ui/client/order.ts::CartController.continueUrl~0mcdhcj  0→-1 audited:05zv5kn # continueUrl is read only by buildContinue, which renderBody appends only when lines.length > 0
-src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:17s1ba3 # the remove button's setQuantity(slug, n) removes for any n <= 0
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0→"0 mutated"  audited:17s1ba3 # the constructor's render() rewrites the count text from the live total before anything reads it
+src/ui/client/order.ts::continueUrl~0mcdhcj  0→-1 audited:0vp59na # continueUrl is read only by continueButton, which renderCartBody appends only when lines.length > 0
+src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:0tfmaos # the remove button's setQuantity(slug, n) removes for any n <= 0
+src/ui/client/cart-dom.ts::buildButton~1qifrgi  0→"0 mutated"  audited:0tfmaos # the constructor's render() rewrites the count text from the live total before anything reads it
 
 # --- Embed loader additions -----------------------------------------------------
-src/ui/client/embed.ts::initEmbed.iframe%2esrc~0smhe0c  =→+= audited:12lmnd9 # fresh iframe has no src attribute; the getter returns ""
-src/ui/client/embed.ts::initEmbed.parentScript%2esrc~0fzfrm7  =→+= audited:12lmnd9 # fresh script has no src attribute; the getter returns ""
-src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audited:12lmnd9 # a fresh element's style declaration is empty, so "" + "none" === "none"
-src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:12lmnd9 # a fresh element's style declaration is empty, so "" + "100%" === "100%"
+src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "none" === "none"
+src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "100%" === "100%"
 
 # --- Admin attendee merge additions ---------------------------------------------
 src/features/admin/attendees-merge.ts::oneChoiceOf~16ss0cv  ??→|| audited:1w04616 # find returns a member of a non-empty known list or undefined; both fallbacks agree
 
 # --- Drag to reorder (src/ui/client/admin/sortable.ts) --------------------------
 # The sender and the listener both read SORTABLE_MOVED, so any name carries the event.
-src/ui/client/admin/sortable.ts::SORTABLE_MOVED~16v1pck  sortable-moved → ""  audited:1tn6vg4   # the dispatch and every listener read the same constant, so an empty name still reaches each listener
-src/ui/client/admin/sortable.ts::itemHoldingOrNull~1ygpav5  ?? → ||  audited:1tn6vg4   # find gives an element or undefined, and an element is never falsy, so both operators give the same value
+src/ui/client/admin/sortable.ts::SORTABLE_MOVED~16v1pck  sortable-moved → ""  audited:1233jp6   # the dispatch and every listener read the same constant, so an empty name still reaches each listener
+src/ui/client/admin/sortable.ts::itemHoldingOrNull~1ygpav5  ?? → ||  audited:1233jp6   # find gives an element or undefined, and an element is never falsy, so both operators give the same value
 # The server renders every handle of a list that posts with its anchor and path.
 # A drag starts only on a handle inside an item, and a moved item has a neighbour.
 # So these requireValue messages never show.
-src/ui/client/admin/sortable.ts::anchorOf~04aox09  sortable anchor → ""  audited:1tn6vg4   # ReorderArrows gives each handle of a posting list its anchor, so requireValue never throws
-src/ui/client/admin/sortable.ts::moveFor.anchor~0vqheqh  neighbour → ""  audited:1tn6vg4   # moveFor runs only after the item moved, so a list of one item never reaches it and the item always has a neighbour
-src/ui/client/admin/sortable.ts::postMove.path~1l7v88b  path → ""  audited:1tn6vg4   # ReorderArrows gives each handle of a posting list its path, so requireValue never throws
-src/ui/client/admin/sortable.ts::startDrag.item~1jcpfmq  sortable item → ""  audited:1tn6vg4   # the handle is found among the list's own handles, so a direct child of the list always holds it
+src/ui/client/admin/sortable.ts::anchorOf~04aox09  sortable anchor → ""  audited:1233jp6   # ReorderArrows gives each handle of a posting list its anchor, so requireValue never throws
+src/ui/client/admin/sortable.ts::moveFor.anchor~0vqheqh  neighbour → ""  audited:1233jp6   # moveFor runs only after the item moved, so a list of one item never reaches it and the item always has a neighbour
+src/ui/client/admin/sortable.ts::postMove.path~1l7v88b  path → ""  audited:1233jp6   # ReorderArrows gives each handle of a posting list its path, so requireValue never throws
+src/ui/client/admin/sortable.ts::startDrag.item~1jcpfmq  sortable item → ""  audited:1233jp6   # the handle is found among the list's own handles, so a direct child of the list always holds it
 
 # --- Listing images field (src/ui/client/admin/listing-images.ts) ---------------
-src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:0e4yrss   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
+src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:1mbobi2   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
 # A card is a newly created li and its remove control a newly created button. The
 # DOM default of className and textContent is "", and createButton sets neither text.
 # find gives an image object or undefined, and served.get gives an element or
 # undefined. An object is never falsy, so both operators give the same value.
-src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:0e4yrss   # find gives an option object or undefined, and an object is never falsy
-src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:0e4yrss   # served.get gives an element or undefined, and an element is never falsy
-src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0wyvero   # the schema reads error as undefined or a non-empty string, so ?? and || pick the same side
-
-# The dom helpers and the scanner service worker.
-src/ui/client/dom.ts::createHiddenInput.input%2ename~0c3eqyi =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
-src/ui/client/dom.ts::createHiddenInput.input%2evalue~1t6bjgm =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
+src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:1mbobi2   # find gives an option object or undefined, and an object is never falsy
+src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:1mbobi2   # served.get gives an element or undefined, and an element is never falsy
+src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0bkhmpq   # the schema reads error as undefined or a non-empty string, so ?? and || pick the same side
 
 # The offline queue and UI: the settled rows are bare list items, so their
 # class writes start from the empty string.
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:00gnc97 # split always answers at least one part, so the default for the kind never applies
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:00gnc97 # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
-src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:00gnc97 # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:0ag6xle # split always answers at least one part, so the default for the kind never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:0ag6xle # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:0ag6xle # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
 
 # The offline store: page start-up catches the unreadable queue by its type
 # and shows its own words, and a later read reaches the door as the page
 # error. The error's message never shows.
-src/ui/client/scanner-offline.ts::readQueue~1t8liby The stored check-in queue is not in this build's shape→"" audited:05qer7z # start-up catches UnreadableQueueError by type and shows offlineQueueUnreadable; any later read shows pageError, so the message is never read
+src/ui/client/scanner-offline.ts::readQueue~1w3701q The stored check-in queue is not in this build's shape→"" audited:08in6ts # start-up catches UnreadableQueueError by type and shows offlineQueueUnreadable; any later read shows pageError, so the message is never read

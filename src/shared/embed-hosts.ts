@@ -3,7 +3,7 @@
  * Embed host validation and parsing utilities
  */
 
-import { map } from "#fp";
+import { isNotNullish, map } from "#fp";
 import { commaParts } from "#shared/split.ts";
 
 /** Matches a valid hostname like "example.com" or "sub.example.com" */
@@ -44,14 +44,8 @@ export const parseEmbedHosts = (input: string): string[] =>
  * Validate a comma-separated list of host patterns.
  * Returns null if all valid, or the first error message.
  */
-export const validateEmbedHosts = (input: string): string | null => {
-  const hosts = parseEmbedHosts(input);
-  for (const host of hosts) {
-    const error = validateHostPattern(host);
-    if (error) return error;
-  }
-  return null;
-};
+export const validateEmbedHosts = (input: string): string | null =>
+  parseEmbedHosts(input).map(validateHostPattern).find(isNotNullish) ?? null;
 
 /**
  * Build a frame-ancestors CSP value from allowed embed hosts.

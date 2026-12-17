@@ -45,19 +45,20 @@ export const sealed: Codec<EnvKeyEncrypted, string> = {
 
 const TZ_SUFFIX = /(?:Z|[+-]\d{2}:\d{2})$/i;
 
+const withUtcOffset = (value: string, label: string): string => {
+  if (TZ_SUFFIX.test(value)) return value;
+  logError({
+    code: ErrorCode.DATA_INVALID,
+    detail: `${label} missing timezone offset (${value})`,
+  });
+  return `${value}Z`;
+};
+
 /** A stored datetime as a UTC ISO text. A value without an offset is read as
  *  UTC, and the gap is logged. */
 export const normalizeUtcDatetime = (value: string, label: string): string => {
   if (value === "") return "";
-  let normalized = value;
-  if (!TZ_SUFFIX.test(value)) {
-    logError({
-      code: ErrorCode.DATA_INVALID,
-      detail: `${label} missing timezone offset (${value})`,
-    });
-    normalized = `${value}Z`;
-  }
-  const date = new Date(normalized);
+  const date = new Date(withUtcOffset(value, label));
   if (Number.isNaN(date.getTime())) {
     throw new Error(`${label} has invalid datetime: ${value}`);
   }

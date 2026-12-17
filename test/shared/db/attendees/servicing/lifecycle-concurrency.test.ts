@@ -1,21 +1,8 @@
-/**
- * Servicing edge cases — lifecycle interactions & concurrency.
- *
- * The "deletable things getting deleted between operations" theme, plus the
- * concurrent-operation guards the atomic create/edit core is the only defence
- * for. Every test here exercises a window where the world changed under a
- * servicing event between two steps that a serial test assumes are adjacent.
- *
- * Implementation contract (implemented — this describes the shipped behavior):
- *   - The servicing create/edit/delete paths reuse the atomic attendee core,
- *     which holds a write lock for the duration of each transaction.
- *   - `deleteServicingEvent` is the same row-vanishes check the attendee edit
- *     core runs; a concurrent delete must not re-insert a phantom row.
- */
-import { assertArrayIncludes } from "@std/assert";
+/** Service events share capacity with bookings but keep their own lifetime. */
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -25,6 +12,7 @@ import {
   createServicingHold,
   deleteServicingEvent,
   expectRejects,
+  getServicingEvent,
   kindOf,
   servicingRowsForListing,
   updateServicingEvent,
@@ -54,21 +42,29 @@ describeWithEnv(
           quantity: 3,
         }),
       ]);
-      const successes = [a, b].filter((r) => r.status === "fulfilled").length;
-      expect(successes).toBe(1);
-      expect((await servicingRowsForListing(listing.id)).length).toBe(1);
+      const outcomes = [a, b];
+      expect(outcomes.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(
+        outcomes.find((r) => r.status === "rejected")?.reason,
+      ).toMatchObject({
+        message: "Not enough spots available for: L",
+        name: "ServicingInputError",
+      });
+      expect(await servicingRowsForListing(listing.id)).toMatchObject([
+        { quantity: 3 },
+      ]);
     });
 
     it("editing a servicing event that was concurrently deleted rejects without re-creating it", async () => {
       const { event, listing } = await createServicingHold();
       await deleteServicingEvent(event.id);
       // The edit core must find the row gone and reject — never re-insert.
-      await expectRejects(
+      await expect(
         updateServicingEvent(event.id, {
           bookings: [{ listingId: listing.id, quantity: 5 }],
           name: "Edited After Delete",
         }),
-      );
+      ).rejects.toMatchObject({ name: "ServicingNotFoundError" });
       expect(await kindOf(event.id)).toBeNull();
     });
 
@@ -84,22 +80,14 @@ describeWithEnv(
       await expectRejects(createServicingHold({ listing: { name: "L" } }));
     });
 
-    it("deleting a listing that holds a servicing event orphans the attendee (real deleteListing path)", async () => {
-      // The §15 test hand-fakes the orphan via `DELETE FROM listing_attendees`.
-      // This one exercises the real listing-deletion path: the listing row
-      // goes away, the servicing attendee loses its booking link, and the
-      // orphan purge later sweeps it.
+    it("deleting a listing releases the hold but keeps the service event", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Doomed",
       });
       const { id } = await createServicingHold({ listing: { name: "Doomed" } });
-      // Delete the listing through the production path — the same helper the
-      // admin delete route calls, which drops the listing and its
-      // listing_attendees bookings in one batch.
       await deleteListing(listing.id);
-      // The servicing attendee row survives — orphaned — until the purge sweeps
-      // it, but its booking on the deleted listing is gone.
+      expect((await getServicingEvent(id))?.bookings).toEqual([]);
       expect(await kindOf(id)).toBe(SERVICING_KIND);
       expect(await servicingRowsForListing(listing.id)).toHaveLength(0);
     });
@@ -112,33 +100,56 @@ describeWithEnv(
       const { duplicateServicingEvent } = await import(
         "#db/attendees/servicing.ts"
       );
-      await expectRejects(duplicateServicingEvent(event.id));
+      await expect(duplicateServicingEvent(event.id)).rejects.toMatchObject({
+        name: "ServicingNotFoundError",
+      });
     });
 
-    it("two concurrent edits to the same servicing event resolve to a single final state", async () => {
-      const { event, listing } = await createServicingHold({ quantity: 1 });
-      // Two edits land simultaneously; each changes quantity from 1. One wins
-      // and any stale concurrent loser rejects with ServiceBookingChanged
-      // instead of silently overwriting the winner.
-      const outcomes = await Promise.allSettled([
-        updateServicingEvent(event.id, {
-          bookings: [{ listingId: listing.id, quantity: 2 }],
-          name: "Edit A",
-        }),
-        updateServicingEvent(event.id, {
-          bookings: [{ listingId: listing.id, quantity: 3 }],
-          name: "Edit B",
-        }),
-      ]);
-      const fulfilled = outcomes.filter((r) => r.status === "fulfilled");
-      const rejected = outcomes.filter((r) => r.status === "rejected");
-      expect(fulfilled.length).toBeGreaterThanOrEqual(1);
-      for (const failure of rejected) {
-        expect(failure.reason).toMatchObject({ name: "ServiceBookingChanged" });
+    it("refuses to release a hold if only its parent or package changed", async () => {
+      const { event, id, listing } = await createServicingHold();
+      for (const path of [{ parentListingId: 2 }, { packageGroupId: 3 }]) {
+        const revision = servicingStateRevision({
+          ...event,
+          bookings: [{ listingId: listing.id, ...path }],
+        });
+        await expect(
+          updateServicingEvent(id, { bookings: [], name: "Release" }, revision),
+        ).rejects.toMatchObject({
+          current: event,
+          name: "StaleServicingEditError",
+        });
       }
-      const rows = await servicingRowsForListing(listing.id);
-      expect(rows.length).toBe(1);
-      assertArrayIncludes([2, 3], [rows[0]!.quantity]);
+      expect(await getServicingEvent(id)).toEqual(event);
+    });
+
+    it("concurrent edits without a revision leave the name and hold of one writer", async () => {
+      const { event, listing } = await createServicingHold();
+      const edits = [
+        { name: "Edit A", quantity: 2 },
+        { name: "Edit B", quantity: 3 },
+      ];
+      const outcomes = await Promise.allSettled(
+        edits.map(({ name, quantity }) =>
+          updateServicingEvent(event.id, {
+            bookings: [{ listingId: listing.id, quantity }],
+            name,
+          }),
+        ),
+      );
+      expect(outcomes.map((result) => result.status)).toContain("fulfilled");
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected") {
+          expect(outcome.reason).toMatchObject({
+            name: "ServiceBookingChanged",
+          });
+        }
+      }
+      const saved = await getServicingEvent(event.id);
+      expect(saved?.bookings).toHaveLength(1);
+      expect(edits).toContainEqual({
+        name: saved?.name,
+        quantity: saved?.bookings[0]?.quantity,
+      });
     });
 
     it("a real attendee booked on a listing alongside a servicing hold is unaffected by the hold's edit", async () => {

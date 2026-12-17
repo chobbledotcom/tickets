@@ -11,6 +11,7 @@ import {
 import { readPem } from "#crypto/pem.ts";
 import { sameOrder } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { tryOrNull } from "#shared/validation/succeeds.ts";
 
 // PKCS #1 rsaEncryption. PKCS #8 requires this OID followed by DER NULL.
 const RSA_ENCRYPTION_OID = "1.2.840.113549.1.1.1";
@@ -142,19 +143,16 @@ export const isValidRsaPublicKey = async (
 
 /** Whether PEM is an importable RSA key that can produce a SHA-256 signature. */
 export const isValidRsaPrivateKey = async (pem: string): Promise<boolean> => {
-  let bytes: Uint8Array;
-  try {
-    bytes = rsaPrivateKeyBytes(pem);
-  } catch {
-    return false;
-  }
-  return rsaCheckPasses(async () => {
-    const key = await importRsaKey("pkcs8", bytes, "sign");
-    // Import alone does not prove that the private RSA parameters agree.
-    await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      key,
-      new Uint8Array() as BufferSource,
-    );
-  });
+  const bytes = tryOrNull(() => rsaPrivateKeyBytes(pem));
+  return bytes === null
+    ? false
+    : await rsaCheckPasses(async () => {
+        const key = await importRsaKey("pkcs8", bytes, "sign");
+        // Import alone does not prove that the private RSA parameters agree.
+        await crypto.subtle.sign(
+          "RSASSA-PKCS1-v1_5",
+          key,
+          new Uint8Array() as BufferSource,
+        );
+      });
 };

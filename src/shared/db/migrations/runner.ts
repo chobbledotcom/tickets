@@ -4,6 +4,7 @@
  */
 
 import { errorMessage } from "#shared/error-message.ts";
+import { collectItemsAsync } from "#shared/fp-cells.ts";
 import { logDebug } from "#shared/logger.ts";
 import { retryWithBackoff } from "#shared/retry.ts";
 import {
@@ -125,29 +126,37 @@ export const applyMigrationWithRetry = async (
   }
 };
 
-/** Apply each pending migration in turn, appending the ones that finish to
- *  `completed`. Stops early — leaving the rest for the next request — once the
- *  reserved subrequest budget is reached. A real migration failure still
- *  throws. */
+/** Apply each pending migration in turn, returning the ones that finished and
+ *  any real failure. Stops early — leaving the rest for the next request — once
+ *  the reserved subrequest budget is reached. */
 const applyUntilBudgetSpent = async (
   pending: Migration[],
-  completed: Migration[],
-): Promise<void> => {
-  for (const migration of pending) {
-    logDebug("Migration", `Running ${migration.id}: ${migration.description}`);
-    try {
-      await applyMigrationWithRetry(migration);
-    } catch (error) {
-      // Out of budget: stop here so the caller records what finished and the
-      // next request continues. The half-applied migration is idempotent, so
-      // it re-runs cleanly from the top next time. Either refusal lands here:
-      // a statement blocked at the cap, and a migration that opens a
-      // transaction whose rollback reserve no longer fits.
-      if (error instanceof SubrequestBudgetError) return;
-      throw error;
+): Promise<{ completed: Migration[]; error?: { thrown: unknown } }> => {
+  const { items: completed, result: error } = await collectItemsAsync<
+    Migration,
+    { thrown: unknown } | undefined
+  >(async (emit) => {
+    for (const migration of pending) {
+      logDebug(
+        "Migration",
+        `Running ${migration.id}: ${migration.description}`,
+      );
+      try {
+        await applyMigrationWithRetry(migration);
+      } catch (thrown) {
+        // Out of budget: stop here so the caller records what finished and the
+        // next request continues. The half-applied migration is idempotent, so
+        // it re-runs cleanly from the top next time. Either refusal lands here:
+        // a statement blocked at the cap, and a migration that opens a
+        // transaction whose rollback reserve no longer fits.
+        if (thrown instanceof SubrequestBudgetError) return;
+        return { thrown };
+      }
+      emit(migration);
     }
-    completed.push(migration);
-  }
+    return;
+  });
+  return error === undefined ? { completed } : { completed, error };
 };
 
 /**
@@ -166,21 +175,21 @@ export const runPendingMigrations = async (
   pending: Migration[],
   lockToken: string,
 ): Promise<Migration[]> => {
-  const completed: Migration[] = [];
-  try {
+  const run = async () => {
     if (hasSubrequestBudget()) {
       const budget = Math.max(
         1,
         getSubrequestRemaining().database - MIGRATION_BOOKKEEPING_RESERVE,
       );
-      await withSubrequestAllowance(
+      return await withSubrequestAllowance(
         { database: budget, external: BUNNY_SUBREQUEST_LIMIT, total: budget },
-        () => applyUntilBudgetSpent(pending, completed),
+        () => applyUntilBudgetSpent(pending),
       );
-    } else {
-      await applyUntilBudgetSpent(pending, completed);
     }
-  } catch (error) {
+    return await applyUntilBudgetSpent(pending);
+  };
+  const { completed, error } = await run();
+  if (error !== undefined) {
     // Keep successful progress when a later migration fails. This records
     // outside the capped allowance above, so the reserve pays for it.
     if (completed.length > 0) {
@@ -189,12 +198,12 @@ export const runPendingMigrations = async (
       } catch (markerError) {
         throw combinedFailures(
           "Database migration failed and completed progress could not be recorded.",
-          error,
+          error.thrown,
           markerError,
         );
       }
     }
-    throw error;
+    throw error.thrown;
   }
   return completed;
 };

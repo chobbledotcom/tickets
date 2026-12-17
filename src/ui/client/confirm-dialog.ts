@@ -2,25 +2,26 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 
+import { stateCell } from "#shared/fp-cells.ts";
 import { requiredById } from "./dom.ts";
 
 /** The turn of the question now showing, or of the last one answered. One
  * queue serves every dialog on the door. A dialog that fails leaves the
  * turn failed, so every later ask on that broken page throws the same way
  * instead of hanging the door. The first question waits for nothing. */
-const turn: { last: Promise<unknown> } = { last: Promise.resolve() };
+const turn = stateCell<Promise<unknown>>(Promise.resolve());
 
 /** Open one door question once every earlier one is answered. The camera
  * loop and the manual form share the door's dialogs, so questions queue one
  * behind the other. A single click answers exactly the prompt the operator
  * sees. It never answers a hidden second question. */
 export const askInTurn = <T>(open: () => Promise<T>): Promise<T> => {
-  const waitFor = turn.last;
+  const waitFor = turn.get();
   const answer = (async () => {
     await waitFor;
     return open();
   })();
-  turn.last = answer;
+  turn.write(answer);
   return answer;
 };
 

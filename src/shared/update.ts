@@ -1,5 +1,6 @@
 /** Build markers for backups and the release asset for new sites. */
 
+import * as v from "valibot";
 import {
   executeBatchWithoutCacheInvalidation,
   queryAll,
@@ -15,6 +16,7 @@ import {
 } from "#shared/builder-dry-run.ts";
 import { logDebug } from "#shared/logger.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 
 const CURRENT_SCRIPT_VERSION_KEY = "current_script_version";
 
@@ -129,6 +131,15 @@ export const readRecordedScriptCommit = async (): Promise<string> =>
     )
   )?.value ?? "";
 
+const GithubReleaseAssetSchema = v.object({
+  browser_download_url: v.string(),
+  name: v.string(),
+});
+
+const GithubReleaseSchema = v.object({
+  assets: v.optional(v.array(GithubReleaseAssetSchema), []),
+});
+
 /** A release can lack the script that the site builder needs. */
 export const fetchLatestRelease = async (): Promise<string | null> => {
   countExternalSubrequest("GitHub release lookup");
@@ -139,9 +150,7 @@ export const fetchLatestRelease = async (): Promise<string | null> => {
   if (!response.ok) {
     throw new Error(`GitHub API returned ${response.status}`);
   }
-  const data = await response.json();
-  const asset = data.assets?.find(
-    (a: { name: string }) => a.name === "bunny-script.ts",
-  );
+  const data = parseJson(GithubReleaseSchema, await response.text());
+  const asset = data.assets.find((a) => a.name === "bunny-script.ts");
   return asset?.browser_download_url ?? null;
 };

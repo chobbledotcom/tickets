@@ -28,12 +28,18 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { identity, mapById, mapNotNullish, unique } from "#fp";
+import { byId, mapNotNullish, unique } from "#fp";
 import { allUnique } from "#shared/all-unique.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import { assertValidTransfer } from "#shared/ledger/validate.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 
 /** One independently postable set of event groups. */
 export type PostTransferBatchResult =
@@ -149,7 +155,7 @@ const loadBatchSnapshot = async (
   ]);
   return {
     existingByGroup: Map.groupBy(existing, (leg) => leg.eventGroup),
-    originalsById: mapById(identity<Transfer>)(originals),
+    originalsById: byId(originals),
     storedByReference: new Map(stored.map((leg) => [leg.reference, leg])),
   };
 };
@@ -252,19 +258,22 @@ const planTransferBatch = (
   snapshot: BatchSnapshot,
   recordedAt: string,
 ): PlannedGroup => {
-  const inserts: SqlStatement[] = [];
-  for (const inputs of groups) {
-    if (inputs.length === 0) continue;
-    const planned = planGroup(
-      inputs,
-      snapshot,
-      recordedAt,
-      insertIfNewStatement,
-    );
-    if (planned.kind === "conflict") return planned;
-    inserts.push(...planned.inserts);
-  }
-  return { inserts, kind: "posted" };
+  const planned = parseEach(
+    (inputs: TransferInput[]): Result<SqlStatement[], LedgerConflictError> => {
+      const group = planGroup(
+        inputs,
+        snapshot,
+        recordedAt,
+        insertIfNewStatement,
+      );
+      return group.kind === "conflict"
+        ? errorResult(group.error)
+        : okResult(group.inserts);
+    },
+  )(groups.filter((inputs) => inputs.length > 0));
+  return planned.ok
+    ? { inserts: planned.value.flat(), kind: "posted" }
+    : { error: planned.error, kind: "conflict" };
 };
 
 /** One outcome for each set posted, in the order the sets were given. A

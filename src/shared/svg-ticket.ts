@@ -5,6 +5,7 @@
  * PNG. The ticket contains no PII: only listing details and booking metadata.
  */
 
+import { compact } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { WalletPassData } from "#routes/tickets/token-utils.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -48,28 +49,30 @@ export const extractViewBox = (
 
 /** Build info lines from ticket data (non-PII listing and booking details) */
 export const buildInfoLines = (data: SvgTicketData): string[] => {
-  const lines: string[] = [];
-
-  if (data.listingDate) {
-    lines.push(formatDatetimeLabel(data.listingDate));
-  }
-
-  if (data.listingLocation) {
-    lines.push(data.listingLocation);
-  }
-
-  if (data.attendeeDate) {
-    lines.push(`Booking: ${formatDateLabel(data.attendeeDate)}`);
-  }
-
-  lines.push(`Qty: ${data.quantity}`);
-
   const price = Number(data.pricePaid);
-  if (price > 0) {
-    lines.push(`Price: ${formatCurrency(price)}`);
-  }
+  return compact([
+    data.listingDate ? formatDatetimeLabel(data.listingDate) : null,
+    data.listingLocation || null,
+    data.attendeeDate ? `Booking: ${formatDateLabel(data.attendeeDate)}` : null,
+    `Qty: ${data.quantity}`,
+    price > 0 ? `Price: ${formatCurrency(price)}` : null,
+  ]);
+};
 
-  return lines;
+const buildQrSection = async (
+  checkinUrl: string,
+  infoHeight: number,
+): Promise<{ qrSection: string; totalHeight: number }> => {
+  const qrSvg = await generateQrSvg(checkinUrl);
+  const qrViewBox = extractViewBox(qrSvg);
+  const qrContent = extractSvgContent(qrSvg);
+  const scale = QR_SIZE / qrViewBox.width;
+  const qrY = HEADER_Y + infoHeight + 16;
+  const qrX = (WIDTH - QR_SIZE) / 2;
+  return {
+    qrSection: `\n  <g transform="translate(${qrX}, ${qrY}) scale(${scale})">\n    ${qrContent}\n  </g>`,
+    totalHeight: qrY + QR_SIZE + MARGIN,
+  };
 };
 
 /**
@@ -93,19 +96,9 @@ export const generateSvgTicket = async (
     )
     .join("\n    ");
 
-  let qrSection = "";
-  let totalHeight = HEADER_Y + infoHeight + MARGIN;
-
-  if (!data.purchaseOnly) {
-    const qrSvg = await generateQrSvg(data.checkinUrl);
-    const qrViewBox = extractViewBox(qrSvg);
-    const qrContent = extractSvgContent(qrSvg);
-    const scale = QR_SIZE / qrViewBox.width;
-    const qrY = HEADER_Y + infoHeight + 16;
-    const qrX = (WIDTH - QR_SIZE) / 2;
-    totalHeight = qrY + QR_SIZE + MARGIN;
-    qrSection = `\n  <g transform="translate(${qrX}, ${qrY}) scale(${scale})">\n    ${qrContent}\n  </g>`;
-  }
+  const { qrSection, totalHeight } = data.purchaseOnly
+    ? { qrSection: "", totalHeight: HEADER_Y + infoHeight + MARGIN }
+    : await buildQrSection(data.checkinUrl, infoHeight);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${totalHeight}" viewBox="0 0 ${WIDTH} ${totalHeight}">

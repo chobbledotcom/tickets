@@ -8,7 +8,7 @@
  */
 
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { sumByKey } from "#fp";
+import { mapNotNullish, sumByKey } from "#fp";
 
 /** Collect the child ids whose parent list passes the test. Both the add-on
  * classifier and the package-fold check walk a child→parents map and keep the
@@ -16,13 +16,12 @@ import { sumByKey } from "#fp";
 export const childIdsMatching = <P>(
   parentsByChild: Iterable<readonly [number, P[]]>,
   keep: (parents: P[], childId: number) => boolean,
-): Set<number> => {
-  const ids = new Set<number>();
-  for (const [childId, parents] of parentsByChild) {
-    if (keep(parents, childId)) ids.add(childId);
-  }
-  return ids;
-};
+): Set<number> =>
+  new Set(
+    mapNotNullish(([childId, parents]: readonly [number, P[]]) =>
+      keep(parents, childId) ? childId : null,
+    )(parentsByChild),
+  );
 
 export const allocatedChildIds = (
   allocations: readonly ChildAllocation[],

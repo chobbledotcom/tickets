@@ -1,4 +1,5 @@
 import { type IterateStep, iterateUntil, mapNotNullish } from "#fp";
+import { parenDelta } from "#shared/top-level-commas.ts";
 import { lineColumnAt } from "./line-column.ts";
 import { blankSpans } from "./typescript-lex.ts";
 
@@ -35,9 +36,6 @@ const WEAK_ASSERTION_PATTERNS: { message: string; pattern: RegExp }[] = [
 const START_PATTERN = /\bDeno\.test\s*\(|(?<![.\w$])(?:test|it)\s*\(/g;
 
 type BlockScan = { depth: number; index: number; seenOpen: boolean };
-
-const parenDelta = (char: string): number =>
-  char === "(" ? 1 : char === ")" ? -1 : 0;
 
 const stepBlockEnd =
   (code: string) =>

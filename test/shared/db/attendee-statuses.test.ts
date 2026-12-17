@@ -184,7 +184,7 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
 
   it("deleteById removes a status", async () => {
     const created = await records.attendee_statuses.insert({ name: "Temp" });
-    await records.attendee_statuses.delete(created.id);
+    await records.attendee_statuses.remove(created.id);
     expect(await getAttendeeStatus(created.id)).toBeNull();
   });
 

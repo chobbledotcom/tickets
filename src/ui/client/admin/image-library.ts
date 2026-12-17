@@ -7,16 +7,12 @@ import {
   closeAdminModal,
   openAdminModal,
 } from "#src/ui/client/admin/modal.ts";
-import { forEachMatch, requiredChild } from "#src/ui/client/dom.ts";
-
-const dataValue = (
-  element: HTMLElement,
-  name: "imageEditId" | "imageEditName" | "modalLoading",
-): string => {
-  const value = element.dataset[name];
-  if (value === undefined) throw new Error(`Missing data attribute: ${name}`);
-  return value;
-};
+import {
+  forEachMatch,
+  requiredAttribute,
+  requiredChild,
+  textElement,
+} from "#src/ui/client/dom.ts";
 
 const isPlainClick = (event: MouseEvent): boolean =>
   event.button === 0 &&
@@ -57,15 +53,14 @@ const loadEdit = async (
 export const initImageLibrary = (): void => {
   const grid = document.querySelector<HTMLElement>("[data-image-library]");
   if (grid === null) return;
-  const loading = dataValue(grid, "modalLoading");
+  const loading = requiredAttribute(grid, "data-modal-loading");
   forEachMatch<HTMLAnchorElement>("a[data-image-edit-id]", (link) => {
     link.addEventListener("click", (event) => {
       if (!isPlainClick(event)) return;
       event.preventDefault();
-      const name = dataValue(link, "imageEditName");
-      const content = document.createElement("div");
-      content.textContent = loading;
-      const key = `image-edit:${dataValue(link, "imageEditId")}`;
+      const name = requiredAttribute(link, "data-image-edit-name");
+      const content = textElement("div", loading);
+      const key = `image-edit:${requiredAttribute(link, "data-image-edit-id")}`;
       const modal = openAdminModal(
         {
           collapsedTitle: name,

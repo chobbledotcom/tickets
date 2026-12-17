@@ -11,6 +11,7 @@
  * pair reveals it and creates the map. Clearing the inputs hides it again.
  */
 
+import { stateCell } from "#shared/fp-cells.ts";
 import { findPinInputs } from "./pin-inputs.ts";
 
 /** A live map showing one pin. */
@@ -44,7 +45,7 @@ export const initLogisticsMap = (library: MapLibrary): void => {
   if (!container || !inputs) return;
   const { latInput, lngInput } = inputs;
 
-  let map: LogisticsMap | null = null;
+  const map = stateCell<LogisticsMap | null>(null);
   const update = (): void => {
     const pin = readMapPin(latInput.value, lngInput.value);
     if (!pin) {
@@ -52,11 +53,12 @@ export const initLogisticsMap = (library: MapLibrary): void => {
       return;
     }
     container.hidden = false;
-    if (map) {
-      map.refreshSize();
-      map.moveTo(pin[0], pin[1]);
+    const current = map.get();
+    if (current) {
+      current.refreshSize();
+      current.moveTo(pin[0], pin[1]);
     } else {
-      map = library.createMap(container, pin[0], pin[1]);
+      map.write(library.createMap(container, pin[0], pin[1]));
     }
   };
   latInput.addEventListener("input", update);

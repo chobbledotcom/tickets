@@ -144,13 +144,13 @@ export const PackageBookingBodySchema = v.looseObject(
 );
 
 /**
- * @unread-fields dynamic-read: toFormParams converts each key to a form box
- *   that ticket validation and pay-more pricing read by name.
+ * @unread-fields dynamic-read: validateApiContact reads each required contact
+ *   key from the body by ContactInfoKey name.
  */
 export type ListingBookingBody = v.InferOutput<typeof ListingBookingBodySchema>;
 
 /**
- * @unread-fields dynamic-read: toFormParams converts each key to a form box
- *   that ticket validation and resolveDayCount read by name.
+ * @unread-fields dynamic-read: validateApiContact reads each required contact
+ *   key from the body by ContactInfoKey name.
  */
 export type PackageBookingBody = v.InferOutput<typeof PackageBookingBodySchema>;

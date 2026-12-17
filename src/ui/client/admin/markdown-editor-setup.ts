@@ -36,6 +36,7 @@ import {
   splitListItem,
 } from "prosemirror-schema-list";
 import { type Command, EditorState, type Transaction } from "prosemirror-state";
+import { range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Parse markdown text into an editing document. */
@@ -79,27 +80,23 @@ const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 const tightenFreshNestedList = (before: Node, tr: Transaction): Transaction => {
   const back = tr.mapping.invert();
   const $from = tr.selection.$from;
-  let fixed = tr;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const node = $from.node(depth);
-    if (
-      node.type !== schema.nodes.bullet_list &&
-      node.type !== schema.nodes.ordered_list
-    ) {
-      continue;
-    }
-    if (!node.attrs.tight) {
+  return range(1, $from.depth + 1)
+    .toReversed()
+    .reduce((fixed, depth) => {
+      const node = $from.node(depth);
+      if (
+        node.type !== schema.nodes.bullet_list &&
+        node.type !== schema.nodes.ordered_list
+      ) {
+        return fixed;
+      }
+      if (node.attrs.tight) return fixed;
       const start = $from.before(depth);
       const oldNode = before.nodeAt(back.map(start, -1));
-      if (oldNode?.type !== node.type) {
-        fixed = fixed.setNodeMarkup(start, undefined, {
-          ...node.attrs,
-          tight: true,
-        });
-      }
-    }
-  }
-  return fixed;
+      return oldNode?.type !== node.type
+        ? fixed.setNodeMarkup(start, undefined, { ...node.attrs, tight: true })
+        : fixed;
+    }, tr);
 };
 
 /**

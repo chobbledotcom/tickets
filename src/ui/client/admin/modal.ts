@@ -14,6 +14,8 @@ import {
   type ModalSettings,
   modalSettingsSchema,
 } from "#shared/admin-modal.ts";
+import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   dimmingFor,
@@ -28,7 +30,11 @@ import {
   type Point,
 } from "#src/ui/client/admin/modal-position.ts";
 import type { ModalState } from "#src/ui/client/admin/modal-state.ts";
-import { cloneContent, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  cloneContent,
+  requiredChild,
+  setDomProps,
+} from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";
 
 // The stylesheet uses the same query.
@@ -58,38 +64,45 @@ type Drag = {
   size: ModalSize;
 };
 
+type ShellState = {
+  drag: Drag | null;
+  dragMoved: boolean;
+  rendered: ModalState | null;
+};
+
 type Shell = {
   bar: HTMLElement;
   canClose: () => boolean;
   content: HTMLElement;
   controls: HTMLElement;
   dialog: HTMLDialogElement;
-  drag: Drag | null;
-  dragMoved: boolean;
   observer: ResizeObserver;
   onClose: () => void;
-  rendered: ModalState | null;
   settings: ModalSettings;
+  state: RecordCell<ShellState>;
   title: HTMLElement;
+};
+
+type AdminModalLifecycleState = {
+  allowLeave: boolean;
+  screen: ModalScreen;
+  shellCount: number;
+  shells: ReadonlyMap<string, Shell>;
 };
 
 /** The state that every window shares: the stack, the focus, and the shells.
  * It lives on the window, because the admin bundle and the markdown editor
  * bundle each carry a copy of this module. */
-export type AdminModalLifecycle = {
-  allowLeave: boolean;
-  screen: ModalScreen;
-  shellCount: number;
-  shells: Map<string, Shell>;
-};
+export type AdminModalLifecycle = RecordCell<AdminModalLifecycleState>;
 
 const getLifecycle = (): AdminModalLifecycle => {
-  window.adminModalLifecycle ??= {
+  // single-assignment-ignore: lazily initializes shared cross-bundle modal state
+  window.adminModalLifecycle ??= recordCell<AdminModalLifecycleState>({
     allowLeave: false,
     screen: EMPTY_SCREEN,
     shellCount: 0,
     shells: new Map(),
-  };
+  });
   return window.adminModalLifecycle;
 };
 
@@ -102,7 +115,7 @@ const measure = (dialog: HTMLDialogElement): ModalSize =>
   dialog.getBoundingClientRect();
 
 const stateFor = (shell: Shell): ModalState => {
-  const { windows } = getLifecycle().screen;
+  const { windows } = getLifecycle().get().screen;
   return requireValue(
     windows.find((state) => state.key === shell.settings.key),
     "The modal state is absent.",
@@ -112,7 +125,7 @@ const stateFor = (shell: Shell): ModalState => {
 /** Dims the page when a window has the focus, and every window but the one
  * that has it. The attribute is absent while no window is open. */
 const renderDimming = (): void => {
-  const { screen, shells } = getLifecycle();
+  const { screen, shells } = getLifecycle().get();
   const dimming = dimmingFor(screen);
   for (const [key, { dialog }] of shells) {
     dialog.classList.toggle("is-dim", dimming.windows.has(key));
@@ -128,14 +141,15 @@ const renderDimming = (): void => {
 
 const apply = (event: ScreenEvent): void => {
   const lifecycle = getLifecycle();
-  const { shells } = lifecycle;
-  const next = transitionScreen(lifecycle.screen, event);
-  if (next === lifecycle.screen) return;
-  lifecycle.screen = next;
+  const { screen, shells } = lifecycle.get();
+  const next = transitionScreen(screen, event);
+  if (next === screen) return;
+  lifecycle.patch({ screen: next });
   renderDimming();
   for (const [index, state] of next.windows.entries()) {
     const shell = requiredMapValue(shells, state.key);
-    const { dialog, rendered } = shell;
+    const { dialog } = shell;
+    const { rendered } = shell.state.get();
     const zIndex = String(Z_INDEX_BASE + index);
     if (dialog.style.zIndex !== zIndex) dialog.style.zIndex = zIndex;
     if (rendered?.point !== state.point) {
@@ -152,15 +166,15 @@ const apply = (event: ScreenEvent): void => {
         ? shell.settings.collapsedTitle
         : shell.settings.title;
     }
-    shell.rendered = state;
+    shell.state.patch({ rendered: state });
   }
 };
 
 // One listener serves every bundle's windows. It asks the shared state, so a
 // copy of this module that opened no window still answers for them.
 const warnBeforeLeave = (event: BeforeUnloadEvent): void => {
-  const lifecycle = getLifecycle();
-  if (lifecycle.allowLeave || lifecycle.shells.size === 0) return;
+  const { allowLeave, shells } = getLifecycle().get();
+  if (allowLeave || shells.size === 0) return;
   event.preventDefault();
   event.returnValue = "";
 };
@@ -168,17 +182,27 @@ const warnBeforeLeave = (event: BeforeUnloadEvent): void => {
 /** Lets the page leave without the unsaved-window warning, for a modal form
  *  that submits by navigating. */
 export const allowAdminModalLeave = (): void => {
-  // single-assignment-ignore: lets the form leave
-  getLifecycle().allowLeave = true;
+  getLifecycle().patch({ allowLeave: true });
+};
+
+const updateShells = (
+  lifecycle: AdminModalLifecycle,
+  transform: (entries: [string, Shell][]) => [string, Shell][],
+): void => {
+  lifecycle.patch((current) => ({
+    shells: new Map(transform([...current.shells])),
+  }));
 };
 
 const removeShell = (shell: Shell): void => {
-  const { shells } = getLifecycle();
+  const lifecycle = getLifecycle();
   const { key } = shell.settings;
   // A native close event can arrive after the same key opens a new window.
-  if (shells.get(key) !== shell) return;
+  if (lifecycle.get().shells.get(key) !== shell) return;
   shell.observer.disconnect();
-  shells.delete(key);
+  updateShells(lifecycle, (entries) =>
+    entries.filter(([entryKey]) => entryKey !== key),
+  );
   shell.dialog.remove();
   apply({ key, type: "close" });
   shell.onClose();
@@ -220,8 +244,8 @@ const beganOnBar = (shell: Shell, event: Event): boolean => {
 };
 
 const restoreOnBarClick = (shell: Shell, event: MouseEvent): void => {
-  if (shell.dragMoved) {
-    shell.dragMoved = false;
+  if (shell.state.get().dragMoved) {
+    shell.state.patch({ dragMoved: false });
     return;
   }
   if (beganOnBar(shell, event) && stateFor(shell).expandedPoint !== null) {
@@ -232,8 +256,8 @@ const restoreOnBarClick = (shell: Shell, event: MouseEvent): void => {
 type DragHandler = (shell: Shell, event: PointerEvent) => void;
 
 const startDrag: DragHandler = (shell, event) => {
-  if (shell.drag !== null || event.button !== 0) return;
-  shell.dragMoved = false;
+  if (shell.state.get().drag !== null || event.button !== 0) return;
+  shell.state.patch({ dragMoved: false });
   if (
     window.matchMedia(FULL_SCREEN_QUERY).matches ||
     !beganOnBar(shell, event)
@@ -241,21 +265,28 @@ const startDrag: DragHandler = (shell, event) => {
     return;
   }
   const { point } = stateFor(shell);
-  shell.drag = {
-    offset: {
-      left: event.clientX - point.left,
-      top: event.clientY - point.top,
+  shell.state.patch({
+    drag: {
+      offset: {
+        left: event.clientX - point.left,
+        top: event.clientY - point.top,
+      },
+      pointerId: event.pointerId,
+      size: measure(shell.dialog),
     },
-    pointerId: event.pointerId,
-    size: measure(shell.dialog),
-  };
+  });
   shell.dialog.classList.add("is-dragging");
   shell.bar.setPointerCapture(event.pointerId);
 };
 
+const activeDrag = (shell: Shell, event: PointerEvent): Drag | null => {
+  const { drag } = shell.state.get();
+  return drag !== null && event.pointerId === drag.pointerId ? drag : null;
+};
+
 const dragMove: DragHandler = (shell, event) => {
-  const { drag } = shell;
-  if (drag === null || event.pointerId !== drag.pointerId) return;
+  const drag = activeDrag(shell, event);
+  if (drag === null) return;
   const before = stateFor(shell).point;
   apply({
     key: shell.settings.key,
@@ -268,27 +299,32 @@ const dragMove: DragHandler = (shell, event) => {
     viewport: viewportSize(),
   });
   const after = stateFor(shell).point;
-  shell.dragMoved ||= before.left !== after.left || before.top !== after.top;
+  if (before.left !== after.left || before.top !== after.top) {
+    shell.state.patch({ dragMoved: true });
+  }
 };
 
 const clearDrag = (shell: Shell): void => {
-  shell.drag = null;
+  shell.state.patch({ drag: null });
   shell.dialog.classList.remove("is-dragging");
 };
 
 const endDrag: DragHandler = (shell, event) => {
-  if (shell.drag === null || event.pointerId !== shell.drag.pointerId) return;
+  if (activeDrag(shell, event) === null) return;
   shell.bar.releasePointerCapture(event.pointerId);
   clearDrag(shell);
 };
 
 const clampOpenShells = (): void => {
-  const { shells } = getLifecycle();
-  const sizes = new Map<string, ModalSize>();
+  const { shells } = getLifecycle().get();
+  const sizes = mapMapValues(shells, (shell) => measure(shell.dialog));
   for (const [key, shell] of shells) {
-    const size = measure(shell.dialog);
-    sizes.set(key, size);
-    if (shell.drag !== null) shell.drag.size = size;
+    const { drag } = shell.state.get();
+    if (drag !== null) {
+      shell.state.patch({
+        drag: { ...drag, size: requiredMapValue(sizes, key) },
+      });
+    }
   }
   apply({ sizes, type: "resize", viewport: viewportSize() });
 };
@@ -309,7 +345,7 @@ const wireEvents = (shell: Shell): void => {
   dialog.addEventListener("pointerup", (event) => endDrag(shell, event));
   dialog.addEventListener("pointercancel", (event) => endDrag(shell, event));
   bar.addEventListener("lostpointercapture", (event) => {
-    if (shell.drag?.pointerId === event.pointerId) clearDrag(shell);
+    if (shell.state.get().drag?.pointerId === event.pointerId) clearDrag(shell);
   });
   dialog.addEventListener("click", (event) => restoreOnBarClick(shell, event));
   dialog.addEventListener("focusin", () => focusWindow(shell));
@@ -343,7 +379,10 @@ const createShell = (
   dialog.dataset.modalKey = settings.key;
   const title = requiredChild<HTMLElement>(dialog, ".admin-modal-title");
   if (dialogClass !== undefined) dialog.classList.add(dialogClass);
-  title.id = `${ADMIN_MODAL_TEMPLATE_ID}-title-${++getLifecycle().shellCount}`;
+  const { shellCount } = getLifecycle().patch((current) => ({
+    shellCount: current.shellCount + 1,
+  }));
+  setDomProps(title, { id: `${ADMIN_MODAL_TEMPLATE_ID}-title-${shellCount}` });
   title.textContent = settings.title;
   dialog.setAttribute("aria-labelledby", title.id);
   requiredChild(dialog, ".admin-modal-body").append(content);
@@ -353,12 +392,14 @@ const createShell = (
     content,
     controls: requiredChild(dialog, ".admin-modal-controls"),
     dialog,
-    drag: null,
-    dragMoved: false,
     observer: new window.ResizeObserver(clampOpenShells),
     onClose,
-    rendered: null,
     settings,
+    state: recordCell<ShellState>({
+      drag: null,
+      dragMoved: false,
+      rendered: null,
+    }),
     title,
   };
   wireEvents(shell);
@@ -368,12 +409,12 @@ const createShell = (
 
 /** Whether the window with this key is open now. */
 export const isAdminModalOpen = (key: string): boolean =>
-  getLifecycle().shells.get(key)?.dialog.open === true;
+  getLifecycle().get().shells.get(key)?.dialog.open === true;
 
 /** Closes the window with this key without asking `canClose`. A key that is
  * not open is a window that already closed, so it does nothing. */
 export const closeAdminModal = (key: string): void => {
-  const shell = getLifecycle().shells.get(key);
+  const shell = getLifecycle().get().shells.get(key);
   if (shell !== undefined) closeShell(shell);
 };
 
@@ -387,11 +428,9 @@ export const openAdminModal = (
   }: ModalHooks = {},
 ): HTMLElement => {
   const lifecycle = getLifecycle();
-  // single-assignment-ignore: resets leave permission
-  lifecycle.allowLeave = false;
-  const { shells } = lifecycle;
+  lifecycle.patch({ allowLeave: false });
   const parsed = v.parse(modalSettingsSchema, settings);
-  const existing = shells.get(parsed.key);
+  const existing = lifecycle.get().shells.get(parsed.key);
   if (existing !== undefined) {
     if (existing.dialog.open) {
       focusWindow(existing);
@@ -405,7 +444,7 @@ export const openAdminModal = (
     dialogClass,
     onClose,
   });
-  shells.set(parsed.key, shell);
+  updateShells(lifecycle, (entries) => [...entries, [parsed.key, shell]]);
   shell.dialog.show();
   apply({
     key: parsed.key,
@@ -420,8 +459,8 @@ export const openAdminModal = (
 
 const focusPageOutsideWindows = (event: Event): void => {
   const path = event.composedPath();
-  const inWindow = [...getLifecycle().shells.values()].some(({ dialog }) =>
-    path.includes(dialog),
+  const inWindow = [...getLifecycle().get().shells.values()].some(
+    ({ dialog }) => path.includes(dialog),
   );
   if (!inWindow) apply({ type: "focus-page" });
 };

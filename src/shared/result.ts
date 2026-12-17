@@ -1,5 +1,5 @@
 // effects: pure
-import { reduce } from "#fp";
+import { collectItemsWith } from "#shared/fp-cells.ts";
 
 /** The shared success/error contract for operations that return one value. */
 export type Result<T, E = string> =
@@ -26,24 +26,64 @@ export const errorResult = <E = string>(error: E): { error: E; ok: false } => ({
   ok: false,
 });
 
+type AsyncTask<T> = () => Promise<T>;
+
+/** Run an async boundary call and return its value or thrown error as a Result. */
+export const tryResultAsync = async <T>(
+  action: AsyncTask<T>,
+): Promise<Result<T, unknown>> => {
+  try {
+    return okResult(await action());
+  } catch (error) {
+    return errorResult(error);
+  }
+};
+
+/** Run `work`, invoking `onError` when it throws before rethrowing. */
+export const withErrorHandler = async <T>(
+  work: () => T | Promise<T>,
+  onError: (error: unknown) => unknown | Promise<unknown>,
+): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    await onError(error);
+    throw error;
+  }
+};
+
+/** Run `run` on each item in order, stopping at the first failed result. */
+export const eachResult = async <T, E = string>(
+  items: readonly T[],
+  run: (item: T) => Promise<{ ok: true } | { ok: false; error: E }>,
+): Promise<Result<void, E>> => {
+  for (const item of items) {
+    const result = await run(item);
+    if (!result.ok) return result;
+  }
+  return okResult(undefined);
+};
+
 /** Parse every item with one shared first-error traversal. The parser sees the
  * item's index, so a refusal can name its place. */
 export const parseEach =
-  <Input, Output>(parseItem: (item: Input, index: number) => Result<Output>) =>
-  (items: readonly Input[]): Result<Output[]> =>
-    reduce(
-      (
-        result: Result<Output[]>,
-        [index, item]: readonly [number, Input],
-      ): Result<Output[]> => {
-        if (!result.ok) return result;
+  <Input, Output, E = string>(
+    parseItem: (item: Input, index: number) => Result<Output, E>,
+  ) =>
+  (items: readonly Input[]): Result<Output[], E> => {
+    const { items: values, result: failed } = collectItemsWith<
+      Output,
+      { ok: false; error: E } | null
+    >((emit) => {
+      for (const [index, item] of items.entries()) {
         const parsed = parseItem(item, index);
         if (!parsed.ok) return parsed;
-        result.value.push(parsed.value);
-        return result;
-      },
-      okResult<Output[]>([]),
-    )([...items.entries()]);
+        emit(parsed.value);
+      }
+      return null;
+    });
+    return failed === null ? okResult(values) : failed;
+  };
 
 const objectErrorMessage = (error: object): string | null => {
   const values = error as Record<string, unknown>;

@@ -197,10 +197,12 @@ const orderRecord = async (
     ...(modifiers !== undefined ? { modifiers } : {}),
     ...(siteTokenIndex !== undefined ? { siteTokenIndex } : {}),
   });
-  if (textAnswers !== undefined) {
-    record.checkout_text_answers = JSON.stringify(textAnswers);
-  }
-  return record;
+  return {
+    ...record,
+    ...(textAnswers !== undefined
+      ? { checkout_text_answers: JSON.stringify(textAnswers) }
+      : {}),
+  };
 };
 
 /**

@@ -212,6 +212,14 @@ describe("address lookup client", () => {
     });
   });
 
+  it("a malformed JSON response falls back to the panel's error copy", async () => {
+    using _fetch = stubFetch(Response.json({ addresses: "not-an-array" }));
+    expect(await searchStatus()).toEqual({
+      hidden: false,
+      text: "Lookup failed",
+    });
+  });
+
   it("a network failure falls back to the panel's error copy", async () => {
     using _fetch = stubFetch(new Error("offline"));
     expect(await searchStatus()).toEqual({

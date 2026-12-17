@@ -12,7 +12,6 @@ import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import {
   type AnswerInfo,
-  type extractContact,
   listingAnswerMaps,
   ticketFormErrorResponse,
 } from "#routes/public/ticket-form.ts";
@@ -36,10 +35,11 @@ import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { createFreeReservation } from "#shared/free-reservation.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
+import type { ContactInfo } from "#types";
 
 export type PathParams = OrderSpan & {
   ctx: TicketCtx;
-  contact: ReturnType<typeof extractContact>;
+  contact: ContactInfo;
   info: AnswerInfo;
 };
 

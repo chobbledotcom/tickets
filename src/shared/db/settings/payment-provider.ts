@@ -18,6 +18,7 @@ import {
   deleteRaw,
   encryptedUpdate,
   plaintextUpdate,
+  publishStoredSetting,
   syncStoredSetting,
   writeRawBatch,
 } from "#db/settings/raw-writes.ts";
@@ -42,17 +43,8 @@ const setPaymentProviderSnapshot = (active: PaymentProviderSetting): void => {
 };
 
 const syncReturnedPaymentProvider = (active: PaymentProviderSetting): void => {
-  syncStoredSetting(CONFIG_KEYS.PAYMENT_PROVIDER, (values) =>
-    values.set(CONFIG_KEYS.PAYMENT_PROVIDER, active),
-  );
+  syncStoredSetting(CONFIG_KEYS.PAYMENT_PROVIDER, active);
   setPaymentProviderSnapshot(active);
-};
-
-const syncLastActivePaymentProvider = (provider: string): void => {
-  syncStoredSetting(CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER, (values) =>
-    values.set(CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER, provider),
-  );
-  setSnapshotField("last_active_payment_provider", provider);
 };
 
 /** The credential key of every provider. */
@@ -193,7 +185,8 @@ const changePaymentProvider = async (
   syncReturnedPaymentProvider(
     v.parse(PaymentProviderSettingSchema, values[CONFIG_KEYS.PAYMENT_PROVIDER]),
   );
-  syncLastActivePaymentProvider(
+  publishStoredSetting(
+    CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER,
     v.parse(v.string(), values[CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER]),
   );
 };

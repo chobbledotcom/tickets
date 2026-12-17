@@ -21,7 +21,7 @@ export const existenceProbe = (
   return {
     exists: async () => (await cache.getAll()).length > 0,
     read: {
-      fill: (result) => cache.prime(resultRows<{ id: number }>(result)),
+      prime: (result) => cache.prime(resultRows<{ id: number }>(result)),
       statement,
     },
   };

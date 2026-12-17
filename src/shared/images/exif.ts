@@ -11,6 +11,7 @@
  * missing or malformed tag yields 1 (display as stored).
  */
 
+import { iterateUntil, range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import type { RawImage } from "./types.ts";
 
@@ -45,25 +46,25 @@ const isStandaloneMarker = (marker: number): boolean =>
 
 /** The APP1 payload that names Exif, or undefined when the segment chain
  * carries none ahead of the scan. */
-const exifApp1Payload = (data: Uint8Array): Uint8Array | undefined => {
-  let offset = 2;
-  while (offset + 4 <= data.length) {
-    if (data[offset] !== 0xff) return;
+const exifApp1Payload = (data: Uint8Array): Uint8Array | undefined =>
+  iterateUntil<number, Uint8Array | undefined>(2, (offset) => {
+    if (offset + 4 > data.length || data[offset] !== 0xff) {
+      return { done: true, value: undefined };
+    }
     const marker = requireValue(data[offset + 1], "JPEG marker missing");
     if (isStandaloneMarker(marker)) {
-      offset += 2;
-      continue;
+      return { done: false, next: offset + 2 };
     }
-    if (marker === 0xda) return; // start of scan: no EXIF ahead
+    if (marker === 0xda) {
+      return { done: true, value: undefined }; // start of scan: no EXIF ahead
+    }
     const length = readUint(data, offset + 2, false, 2);
     const payload = data.subarray(offset + 4, offset + 2 + length);
     if (marker === 0xe1 && namesExif(payload)) {
-      return payload.subarray(EXIF_HEADER.length);
+      return { done: true, value: payload.subarray(EXIF_HEADER.length) };
     }
-    offset += 2 + length;
-  }
-  return;
-};
+    return { done: false, next: offset + 2 + length };
+  });
 
 /** The IFD0 entry's inline SHORT value for the orientation tag, or undefined
  * when the table does not carry a usable one. */
@@ -72,20 +73,25 @@ const orientationEntryValue = (
   ifdOffset: number,
   littleEndian: boolean,
 ): number | undefined => {
-  const entryCount = readUint(tiff, ifdOffset, littleEndian, 2);
-  for (let entry = 0; entry < entryCount; entry += 1) {
-    const at = ifdOffset + 2 + entry * 12;
-    if (at + 12 > tiff.length) return;
-    if (readUint(tiff, at, littleEndian, 2) !== EXIF_ORIENTATION_TAG) continue;
-    if (readUint(tiff, at + 2, littleEndian, 2) !== 3) {
-      return; // SHORT is the only type cameras write
-    }
-    if (readUint(tiff, at + 4, littleEndian, 4) !== 1) {
-      return; // one value: only then does the inline field carry it
-    }
-    return readUint(tiff, at + 8, littleEndian, 2);
+  const maxEntries = Math.min(
+    readUint(tiff, ifdOffset, littleEndian, 2),
+    Math.max(0, Math.floor((tiff.length - ifdOffset - 2) / 12)),
+  );
+  const offsets = range(0, maxEntries).map(
+    (index) => ifdOffset + 2 + index * 12,
+  );
+  const at = offsets.find(
+    (offset) =>
+      readUint(tiff, offset, littleEndian, 2) === EXIF_ORIENTATION_TAG,
+  );
+  if (at === undefined) return;
+  if (readUint(tiff, at + 2, littleEndian, 2) !== 3) {
+    return; // SHORT is the only type cameras write
   }
-  return;
+  if (readUint(tiff, at + 4, littleEndian, 4) !== 1) {
+    return; // one value: only then does the inline field carry it
+  }
+  return readUint(tiff, at + 8, littleEndian, 2);
 };
 
 /** Read the TIFF structure from an APP1 payload and return the orientation
@@ -130,6 +136,7 @@ const copyPixel = (
 ): void => {
   const from = (sourceY * src.width + sourceX) * 4;
   const to = (destinationY * dst.width + destinationX) * 4;
+  // single-assignment-ignore: writes RGBA pixel bytes into output buffer
   dst.data.set(src.data.subarray(from, from + 4), to);
 };
 
@@ -167,8 +174,9 @@ export const applyExifOrientation = (
     width,
   };
   const map = MAPPINGS[orientation];
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
+  const xs = range(0, width);
+  for (const y of range(0, height)) {
+    for (const x of xs) {
       const [sourceX, sourceY] = map(image, x, y);
       copyPixel(image, mapped, sourceX, sourceY, x, y);
     }

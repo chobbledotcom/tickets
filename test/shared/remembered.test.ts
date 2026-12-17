@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { remembered } from "#shared/remembered.ts";
+import { memoizeLast, remembered } from "#shared/remembered.ts";
 
 describe("remembered", () => {
   it("answers each input once and repeats its first answer", () => {
@@ -35,5 +35,21 @@ describe("remembered", () => {
 
     expect(upper("ab")).toBe("AB");
     expect(upper("ba")).toBe("BA");
+  });
+});
+
+describe("memoizeLast", () => {
+  it("reuses the cached value while the input stays the same and recomputes on change", () => {
+    let calls = 0;
+    const format = memoizeLast((code: string) => {
+      calls++;
+      return `${code}#${calls}`;
+    });
+
+    expect(format("GBP")).toBe("GBP#1");
+    expect(format("GBP")).toBe("GBP#1");
+    expect(format("USD")).toBe("USD#2");
+    expect(format("GBP")).toBe("GBP#3");
+    expect(calls).toBe(3);
   });
 });

@@ -8,17 +8,20 @@
  * picture among the others, and the inputs follow, so Save stores the order.
  */
 
-import { requiredMapValue } from "#fp";
+import { byId, requiredMapValue } from "#fp";
+import { recordCell } from "#shared/fp-cells.ts";
 import type { ChosenImage, ImageOption } from "#shared/images/picker.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { closeAdminModal } from "#src/ui/client/admin/modal.ts";
 import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
 import {
   cloneContent,
-  createButton,
+  createElement,
   createHiddenInput,
   createThumbnail,
-  forEachMatch,
+  enhanceAll,
+  labeledButton,
   requiredChild,
 } from "#src/ui/client/dom.ts";
 import { createImageLibrary } from "./image-options.ts";
@@ -34,13 +37,8 @@ import {
 } from "./image-picker-template.ts";
 
 /** The stored image id, or a loud failure when the server value is wrong. */
-const storedId = (value: string): number => {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new Error(`invalid stored image id: ${value}`);
-  }
-  return id;
-};
+const storedId = (value: string): number =>
+  requireValue(parsePositiveInt(value), `invalid stored image id: ${value}`);
 
 /** The stored choice a re-rendered hidden input carries. The server renders
  *  both data attributes beside the value. */
@@ -93,15 +91,13 @@ const chosenItem = (
   remove: (id: number) => void,
   parts: CardParts,
 ): HTMLLIElement => {
-  const item = document.createElement("li");
-  item.className = "listing-images-item";
+  const item = createElement("li", { className: "listing-images-item" });
   item.dataset.imageId = String(choice.id);
   item.append(cloneContent(parts.handle.content));
   if (choice.thumb !== "") {
     item.append(createThumbnail(choice.thumb, "lazy"));
   }
-  const button = createButton("listing-images-remove");
-  button.textContent = parts.text;
+  const button = labeledButton(parts.text, "listing-images-remove");
   button.setAttribute("aria-label", parts.label(choice.name));
   item.append(button);
   wireRemove(item, choice.id, remove);
@@ -131,7 +127,17 @@ const setUpListingImages = (section: HTMLElement): void => {
   const stored = inputs.querySelectorAll<HTMLInputElement>(
     'input[name="imageIds"]',
   );
-  let chosen = [...stored].map(choiceFromInput);
+  // The window marks pictures in a draft. The form changes only when the
+  // operator confirms, so a close leaves the stored selection as it was.
+  const state = recordCell<{
+    chosen: ChosenImage[];
+    draft: ChosenImage[];
+    loaded: ImageOption[];
+  }>({
+    chosen: [...stored].map(choiceFromInput),
+    draft: [],
+    loaded: [],
+  });
   // The pictures the server rendered keep their card, with any drag handle
   // and arrows on it. A picture chosen here gets a plain card.
   const served = new Map(
@@ -168,15 +174,11 @@ const setUpListingImages = (section: HTMLElement): void => {
     text: removeText,
   };
 
-  // The window marks pictures in a draft. The form changes only when the
-  // operator confirms, so a close leaves the stored selection as it was.
-  let draft: ChosenImage[] = [];
-  let loaded: ImageOption[] = [];
-
   const isChosen = (id: number): boolean =>
-    draft.some((option) => option.id === id);
+    state.get().draft.some((option) => option.id === id);
 
   const renderGrid = (): void => {
+    const { draft, loaded } = state.get();
     fillGrid(
       grid,
       "ready",
@@ -188,24 +190,29 @@ const setUpListingImages = (section: HTMLElement): void => {
   };
 
   const toggle = (option: ImageOption): void => {
-    draft = isChosen(option.id)
-      ? draft.filter((carried) => carried.id !== option.id)
-      : [...draft, option];
+    state.patch((current) => ({
+      draft: isChosen(option.id)
+        ? current.draft.filter((carried) => carried.id !== option.id)
+        : [...current.draft, option],
+    }));
     renderGrid();
   };
 
   const reload = async (): Promise<boolean> => {
     fillGrid(grid, "loading", [noteFrom(template, "loading")]);
     try {
-      loaded = await library.load();
+      const loaded = await library.load();
+      state.patch((current) => ({
+        draft: current.draft.map(
+          (choice) => loaded.find((image) => image.id === choice.id) ?? choice,
+        ),
+        loaded,
+      }));
     } catch {
       fillGrid(grid, "ready", [noteFrom(template, "loadFailed")]);
-      confirm.disabled = draft.length === 0;
+      confirm.disabled = state.get().draft.length === 0;
       return false;
     }
-    draft = draft.map(
-      (choice) => loaded.find((image) => image.id === choice.id) ?? choice,
-    );
     renderGrid();
     return true;
   };
@@ -213,16 +220,19 @@ const setUpListingImages = (section: HTMLElement): void => {
   // A second press on the trigger raises the window and keeps its draft.
   const open = async (): Promise<void> => {
     if (!showPicker(picker, () => trigger.focus(), heading)) return;
-    draft = [...chosen];
+    state.patch((current) => ({ draft: [...current.chosen] }));
     await reload();
   };
 
   const remove = (id: number): void => {
-    chosen = chosen.filter((choice) => choice.id !== id);
+    state.patch((current) => ({
+      chosen: current.chosen.filter((choice) => choice.id !== id),
+    }));
     render();
   };
 
   const render = (): void => {
+    const { chosen } = state.get();
     inputs.replaceChildren(...chosen.map(choiceInput));
     list.replaceChildren(
       ...chosen.map(
@@ -235,24 +245,28 @@ const setUpListingImages = (section: HTMLElement): void => {
 
   wireUploadForm(picker, async (choice) => {
     const uploaded = { ...choice, thumb: "" };
-    draft = [...draft, uploaded];
+    state.patch((current) => ({ draft: [...current.draft, uploaded] }));
     if (!(await reload())) {
-      chosen = [...chosen, uploaded];
+      state.patch((current) => ({ chosen: [...current.chosen, uploaded] }));
       render();
     }
   });
 
   confirm.addEventListener("click", () => {
-    chosen = [...draft];
+    state.patch((current) => ({ chosen: [...current.draft] }));
     render();
     closeAdminModal(picker.key);
   });
   trigger.addEventListener("click", () => void open());
   list.addEventListener(SORTABLE_MOVED, () => {
-    const byId = new Map(chosen.map((choice) => [choice.id, choice]));
-    chosen = [...list.children].map((item) =>
-      requiredMapValue(byId, cardId(item as HTMLElement)),
-    );
+    state.patch((current) => {
+      const chosenById = byId(current.chosen);
+      return {
+        chosen: [...list.children].map((item) =>
+          requiredMapValue(chosenById, cardId(item as HTMLElement)),
+        ),
+      };
+    });
     render();
   });
   for (const [id, item] of served) wireRemove(item, id, remove);
@@ -260,6 +274,7 @@ const setUpListingImages = (section: HTMLElement): void => {
 };
 
 /** Enhance every Images field on the page. */
-export const initListingImages = (): void => {
-  forEachMatch<HTMLElement>("[data-listing-images]", setUpListingImages);
-};
+export const initListingImages = enhanceAll<HTMLElement>(
+  "[data-listing-images]",
+  setUpListingImages,
+);

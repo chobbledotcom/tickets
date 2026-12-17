@@ -12,9 +12,9 @@
  * Only JS-driven disabling is toggled. A SERVER-disabled child carries no
  * `data-child-qty` marker, so it is never touched. */
 import { requireValue } from "#shared/required-value.ts";
+import { setValueAndNotify } from "#src/ui/client/dom.ts";
 import {
   childQtyControls,
-  fireChange,
   initParentSelectors,
   onChangeOf,
   setControlDisabled,
@@ -42,16 +42,15 @@ const tokens = (raw: string): string[] => raw.split(",");
 /** Parse the span-keyed `data-child-dates` wire shape (`span:d,d|span:d,d`, from
  * `encodeChildDatesByDayCount`) into a span → dates map. An empty dates segment
  * (`span:`) yields an empty list — a span the child cannot serve on any date. */
-const parseChildDatesByDayCount = (raw: string): Map<string, string[]> => {
-  const bySpan = new Map<string, string[]>();
-  for (const segment of raw.split("|")) {
-    const sep = segment.indexOf(":");
-    const span = segment.slice(0, sep);
-    const dates = segment.slice(sep + 1);
-    bySpan.set(span, dates === "" ? [] : tokens(dates));
-  }
-  return bySpan;
-};
+const parseChildDatesByDayCount = (raw: string): Map<string, string[]> =>
+  new Map(
+    raw.split("|").map((segment) => {
+      const sep = segment.indexOf(":");
+      const span = segment.slice(0, sep);
+      const dates = segment.slice(sep + 1);
+      return [span, dates === "" ? [] : tokens(dates)];
+    }),
+  );
 
 /** The serveable dates for the current span selection. Uses the chosen
  * `dayCount` entry, or the sole entry when no span is chosen and only one
@@ -145,8 +144,7 @@ const applySoleCompat = (
   // to 1 so a compatible selection books the parent again. A visible select
   // keeps the buyer's choice instead.
   if (compatible && quantity.type === "hidden") {
-    quantity.value = "1";
-    fireChange(quantity);
+    setValueAndNotify(quantity, "1", "change");
   }
 };
 

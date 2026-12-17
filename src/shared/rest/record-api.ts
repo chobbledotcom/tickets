@@ -21,6 +21,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
+import { withoutKeys } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   CrudApiHandlers,
@@ -118,11 +119,9 @@ export const recordJsonPolicy = (
 export const recordWireRow = <Row extends object>(
   row: Row,
   keys: readonly string[],
-): SnakeCased<Row> & Record<string, unknown> => {
-  const stripped: Record<string, unknown> = snakeCaseKeys(row);
-  for (const key of keys) delete stripped[key];
-  return stripped as SnakeCased<Row> & Record<string, unknown>;
-};
+): SnakeCased<Row> & Record<string, unknown> =>
+  withoutKeys(new Set(keys))(snakeCaseKeys(row)) as SnakeCased<Row> &
+    Record<string, unknown>;
 
 /** The records a resource declares for one kind of route, keyed the way the
  * table declares them. */
@@ -148,18 +147,19 @@ const declaredWithHandlers = <
     requireValue(handlers, missingMessage)[key],
   ]);
 
-/** Add one declared child surface's three routes. */
-const addChildRoutes = (
-  routes: Record<string, RouteHandlerFn>,
+/** Build one declared child surface's three route entries. */
+const childRouteEntries = (
   name: string,
   paramName: string,
   child: AdminApiChild,
   childApi: CrudChildHandlers,
-): void => {
+): [string, RouteHandlerFn][] => {
   const base = `/api/admin/${name}/:${paramName}/${child.path}`;
-  routes[`POST ${base}`] = childApi.create;
-  routes[`PUT ${base}/:${child.idParam}`] = childApi.update;
-  routes[`DELETE ${base}/:${child.idParam}`] = childApi.delete;
+  return [
+    [`POST ${base}`, childApi.create],
+    [`PUT ${base}/:${child.idParam}`, childApi.update],
+    [`DELETE ${base}/:${child.idParam}`, childApi.delete],
+  ];
 };
 
 /** The API lists full rows: a record whose page list reads a narrower summary
@@ -418,36 +418,35 @@ export const recordApi = <
       session,
     );
 
-  const declaredRoutes = (): Record<string, RouteHandlerFn> => {
-    const routes: Record<string, RouteHandlerFn> = {};
-    for (const [child, source] of declaredWithHandlers<
-      NonNullable<Entry["children"]>,
-      NonNullable<typeof config.childHandlers>
-    >(
-      entry.children,
-      config.childHandlers,
-      `${singular} declares child routes without childHandlers`,
-    )) {
-      addChildRoutes(
-        routes,
-        name,
-        paramName,
-        child,
-        typeof source === "function" ? source(respondWithParent) : source,
-      );
-    }
-    for (const [custom, handler] of declaredWithHandlers<
-      NonNullable<Entry["custom"]>,
-      NonNullable<typeof config.customHandlers>
-    >(
-      entry.custom,
-      config.customHandlers,
-      `${singular} declares custom routes without customHandlers`,
-    )) {
-      routes[`${custom.method} /api/admin/${name}/${custom.subpath}`] = handler;
-    }
-    return routes;
-  };
+  const declaredRoutes = (): Record<string, RouteHandlerFn> =>
+    Object.fromEntries([
+      ...declaredWithHandlers<
+        NonNullable<Entry["children"]>,
+        NonNullable<typeof config.childHandlers>
+      >(
+        entry.children,
+        config.childHandlers,
+        `${singular} declares child routes without childHandlers`,
+      ).flatMap(([child, source]) =>
+        childRouteEntries(
+          name,
+          paramName,
+          child,
+          typeof source === "function" ? source(respondWithParent) : source,
+        ),
+      ),
+      ...declaredWithHandlers<
+        NonNullable<Entry["custom"]>,
+        NonNullable<typeof config.customHandlers>
+      >(
+        entry.custom,
+        config.customHandlers,
+        `${singular} declares custom routes without customHandlers`,
+      ).map(([custom, handler]): [string, RouteHandlerFn] => [
+        `${custom.method} /api/admin/${name}/${custom.subpath}`,
+        handler,
+      ]),
+    ]);
 
   const updateFromBody = config.updateFromBody;
   const updateHandler: RouteHandlerFn | undefined =

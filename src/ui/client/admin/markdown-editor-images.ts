@@ -14,8 +14,10 @@
 import { schema } from "prosemirror-markdown";
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import { stateCell } from "#shared/fp-cells.ts";
 import type { ImageChoice } from "#shared/images/picker.ts";
 import { shortFormImageAddress } from "#shared/images/short-form.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { imageNodeView } from "#src/ui/client/admin/markdown-editor-image-view.ts";
 import { createToolbarButton } from "#src/ui/client/admin/markdown-editor-toolbar.ts";
 import {
@@ -111,7 +113,7 @@ export const createImageToolbarItem = (): ImageToolbarItem => {
   const library = createImageLibrary();
   // The plugin's view callback sets this during the EditorView constructor,
   // before any click can reach the control.
-  let view: EditorView;
+  const view = stateCell<EditorView | null>(null);
   const template = pickerTemplateOrNull();
   // Without image storage the control hides, rather than offer a picker that
   // cannot store anything.
@@ -119,7 +121,7 @@ export const createImageToolbarItem = (): ImageToolbarItem => {
   if (template !== null) {
     const picker: Picker = {
       ...clonePicker(template),
-      editor: () => view,
+      editor: () => requireValue(view.get(), "editor view"),
       library,
     };
     wirePicker(picker, button);
@@ -131,7 +133,7 @@ export const createImageToolbarItem = (): ImageToolbarItem => {
   const plugin = new Plugin({
     props: { nodeViews: { image: imageNodeView(library) } },
     view: (editorView) => {
-      view = editorView;
+      view.write(editorView);
       return {};
     },
   });

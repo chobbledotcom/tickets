@@ -185,11 +185,6 @@ export const sameOn =
   (left, right) =>
     fields.every((field) => left[field] === right[field]);
 
-/** A Map holding an empty list for each key, ready to be filled. */
-export const emptyListsFor = <Key, Value>(
-  keys: readonly Key[],
-): Map<Key, Value[]> => new Map(keys.map((key) => [key, []]));
-
 /**
  * Whether two sequences hold the same values, in the same order. It stops at
  * the first difference, so how long it takes says how much matched: never
@@ -450,8 +445,8 @@ export type CollectionCache<T> = {
 /** TTL cache returned by ttlCache() */
 export type TtlCache<K, V> = {
   get: (key: K) => V | undefined;
-  set: (key: K, value: V) => void;
-  clear: () => void;
+  invalidate: () => void;
+  put: (key: K, value: V) => void;
   size: () => number;
 };
 
@@ -463,10 +458,6 @@ export const ttlCache = <K, V>(
 ): TtlCache<K, V> => {
   const cache = new Map<K, { value: V; cachedAt: number }>();
   return {
-    clear: (): void => {
-      // single-assignment-ignore: clears all entries from cache
-      cache.clear();
-    },
     get: (key: K): V | undefined => {
       const entry = cache.get(key);
       if (!entry) return;
@@ -477,7 +468,11 @@ export const ttlCache = <K, V>(
       }
       return entry.value;
     },
-    set: (key: K, value: V): void => {
+    invalidate: (): void => {
+      // single-assignment-ignore: clears all entries from cache
+      cache.clear();
+    },
+    put: (key: K, value: V): void => {
       // Deleting first keeps the Map's first key as the oldest entry.
       // single-assignment-ignore: moves refreshed key to newest position
       cache.delete(key);

@@ -23,6 +23,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import { namedError } from "#shared/named-error.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 
 /** What the server answered: the parsed body, and the status when the
  *  transport can see it (the curl bridge cannot — it throws on failure). */
@@ -45,13 +46,11 @@ export type AdminApiTransport = (
  *  server's own error text. `status` and `data` keep the raw answer for
  *  callers that map statuses or read error fields. */
 export class AdminApiError extends namedError("AdminApiError") {
-  readonly data: unknown;
-  readonly status: number | undefined;
-
-  constructor(data: unknown, status: number | undefined) {
+  constructor(
+    readonly data: unknown,
+    readonly status: number | undefined,
+  ) {
     super(AdminApiErrorMessage(data, status));
-    this.data = data;
-    this.status = status;
   }
 }
 
@@ -65,11 +64,11 @@ const AdminApiErrorMessage = (data: unknown, status: number | undefined) => {
  *  contract's envelope for the resource. `status` keeps the HTTP status the
  *  transport saw, so callers can report which answer was malformed. */
 export class AdminApiSchemaError extends namedError("AdminApiSchemaError") {
-  readonly status: number | undefined;
-
-  constructor(message: string, status: number | undefined) {
+  constructor(
+    message: string,
+    readonly status: number | undefined,
+  ) {
     super(message);
-    this.status = status;
   }
 }
 
@@ -79,24 +78,16 @@ const parseEnvelope = <T>(
   resource: string,
   schema: v.GenericSchema<T>,
   response: AdminApiResponse,
-): T => {
-  const result = v.safeParse(schema, response.data);
-  if (!result.success) {
-    const issues = result.issues
-      .map(
-        (issue) =>
-          `${issue.path
-            ?.map((item: { key: unknown }) => String(item.key))
-            .join(".")}: ${issue.message}`,
-      )
+): T =>
+  parseOrThrow(schema, response.data, (issues) => {
+    const details = issues
+      .map((issue) => `${v.getDotPath(issue) ?? ""}: ${issue.message}`)
       .join("; ");
-    throw new AdminApiSchemaError(
-      `admin api ${resource} response failed validation: ${issues}`,
+    return new AdminApiSchemaError(
+      `admin api ${resource} response failed validation: ${details}`,
       response.status,
     );
-  }
-  return result.output;
-};
+  });
 
 /** Fail any non-2xx answer before any envelope validation runs. */
 const refuseErrorStatus = (response: AdminApiResponse): void => {

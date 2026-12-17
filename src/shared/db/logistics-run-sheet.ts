@@ -35,7 +35,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
-import { itemAt } from "#shared/required-value.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 
 /** Which leg of a delivery a run-sheet entry represents. */
 export type DeliveryLegKind = "start" | "end";
@@ -126,23 +126,24 @@ const runSheetLegWhere = (
 };
 
 /** All paths to the same listing share a leg. A new path can reopen it. */
-const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] => {
-  const groups = Map.groupBy(legs, (leg) =>
-    JSON.stringify([
-      leg.attendeeId,
-      leg.listingId,
-      leg.kind,
-      leg.agentId,
-      leg.date,
-      leg.time,
-    ]),
+const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
+  mapGroupedRows(
+    legs,
+    (leg) =>
+      JSON.stringify([
+        leg.attendeeId,
+        leg.listingId,
+        leg.kind,
+        leg.agentId,
+        leg.date,
+        leg.time,
+      ]),
+    (_key, first, group) => ({
+      ...first,
+      done: group.every((leg) => leg.done),
+      listingAttendeeIds: group.flatMap((leg) => leg.listingAttendeeIds),
+    }),
   );
-  return Array.from(groups.values(), (paths) => ({
-    ...itemAt(paths, 0, "A delivery leg must have a path"),
-    done: paths.every((leg) => leg.done),
-    listingAttendeeIds: paths.flatMap((leg) => leg.listingAttendeeIds),
-  }));
-};
 
 /**
  * Load the run-sheet legs for a set of logistics agents on the given calendar
@@ -296,7 +297,7 @@ export const getAgentRunSheetDates = async (
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
-  return rows.map((row) => row.date).sort((a, b) => a.localeCompare(b));
+  return rows.map((row) => row.date).toSorted((a, b) => a.localeCompare(b));
 };
 
 /**

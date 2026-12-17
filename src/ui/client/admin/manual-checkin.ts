@@ -7,6 +7,7 @@
  * the page, so the camera keeps running. */
 
 import { requiredMapValue } from "#fp";
+import { recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
@@ -16,9 +17,11 @@ import {
   type Person,
 } from "#src/ui/client/admin/manual-search.ts";
 import {
+  createElement,
   requiredById,
   requiredChild,
   setButtonBusy,
+  setValue,
 } from "#src/ui/client/dom.ts";
 import { PICK_ASKS } from "#src/ui/client/scan-asks.ts";
 import {
@@ -75,10 +78,10 @@ export const initManualCheckin = ({
   /** The page's state: each shown option's person, the places each option
    * shows, and the person the door picked, or null while the next submit
    * searches. */
-  const state: {
-    personByOption: Map<Element, Person>;
+  const state = recordCell<{
+    personByOption: ReadonlyMap<Element, Person>;
     picked: Person | null;
-  } = { personByOption: new Map(), picked: null };
+  }>({ personByOption: new Map(), picked: null });
 
   /** One person's label: their name, the tickets they still owe, and the
    * details that tell two people with the same name apart. */
@@ -86,26 +89,26 @@ export const initManualCheckin = ({
     const detail = person.details.join(", ");
     const tickets = wording.ticketCount(remaining);
     return detail
-      ? wording.fill("ticketOptionDetail", {
+      ? wording.format("ticketOptionDetail", {
           detail,
           name: person.name,
           tickets,
         })
-      : wording.fill("ticketOption", { name: person.name, tickets });
+      : wording.format("ticketOption", { name: person.name, tickets });
   };
 
   /** Word the submit button for what the next submit does. */
   const setPicked = (person: Person | null) => {
-    state.picked = person;
+    state.patch({ picked: person });
     submitLabel.textContent = wording.word(
       person ? "checkInButton" : "searchButton",
     );
   };
 
   const selectOption = (opt: HTMLElement) => {
-    const person = requiredMapValue(state.personByOption, opt);
+    const person = requiredMapValue(state.get().personByOption, opt);
     setPicked(person);
-    input.value = personLabel(person, Number(opt.dataset.quantity));
+    setValue(input, personLabel(person, Number(opt.dataset.quantity)));
     setListOpen(false);
   };
 
@@ -169,37 +172,38 @@ export const initManualCheckin = ({
     if (opt) selectOption(opt);
   });
 
-  /** Relabel one option with the tickets its person still owes. */
-  const relabelOption = (opt: HTMLElement, remaining: number) => {
+  /** Paint one option with the tickets its person still owes. */
+  const paintOption = (opt: HTMLElement, person: Person, remaining: number) => {
     opt.dataset.quantity = String(remaining);
-    opt.textContent = personLabel(
-      requiredMapValue(state.personByOption, opt),
-      remaining,
-    );
+    opt.textContent = personLabel(person, remaining);
   };
 
   /** Show what one search found as the options the door picks from. */
   const showFound = (people: Person[]) => {
-    state.personByOption = new Map();
-    listbox.replaceChildren(
-      ...people.map((person) => {
-        const opt = document.createElement("div");
-        opt.setAttribute("role", "option");
-        opt.tabIndex = 0;
-        opt.dataset.key = person.key;
-        state.personByOption.set(opt, person);
-        relabelOption(opt, person.quantity);
-        return opt;
-      }),
-    );
+    const entries = people.map((person): [HTMLElement, Person] => {
+      const opt = createElement("div", { tabIndex: 0 });
+      opt.setAttribute("role", "option");
+      opt.dataset.key = person.key;
+      paintOption(opt, person, person.quantity);
+      return [opt, person];
+    });
+    state.patch({ personByOption: new Map(entries) });
+    listbox.replaceChildren(...entries.map(([opt]) => opt));
   };
 
   /** A person the door still owes tickets keeps their option. The option
    * shows what is left: part of a party, or listings a scan did not cover. */
   const showRemaining = (key: string, remaining: number) => {
     for (const opt of allOptions().filter((o) => o.dataset.key === key)) {
-      if (remaining > 0) relabelOption(opt, remaining);
-      else opt.remove();
+      if (remaining > 0) {
+        paintOption(
+          opt,
+          requiredMapValue(state.get().personByOption, opt),
+          remaining,
+        );
+      } else {
+        opt.remove();
+      }
     }
   };
 
@@ -251,14 +255,14 @@ export const initManualCheckin = ({
   const settlePick = async (person: Person) => {
     if (await person.checkIn(say)) {
       setPicked(null);
-      input.value = "";
+      setValue(input, "");
     }
   };
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     setButtonBusy(submitBtn, true);
-    const picked = state.picked;
+    const { picked } = state.get();
     await (picked === null ? search() : settlePick(picked)).catch(
       failLoudly(wording, say),
     );

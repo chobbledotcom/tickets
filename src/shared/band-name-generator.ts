@@ -45,6 +45,7 @@ import {
   VENUE_TYPES,
   WEIRD_VENUES,
 } from "#shared/band-name-generator/word-pools/venues.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 // Re-export every pool so existing call sites and tests can keep using
@@ -63,13 +64,13 @@ export type Rand = () => number;
  * Returns a function that yields a new float in [0, 1) on each call.
  */
 export const createRand = (seed: number): Rand => {
-  let state = seed >>> 0;
+  const state = stateCell(seed >>> 0);
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    const next = state.update((current) => (current + 0x6d2b79f5) >>> 0);
+    const mixed = Math.imul(next ^ (next >>> 15), next | 1);
+    const scrambled =
+      mixed ^ (mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61));
+    return ((scrambled ^ (scrambled >>> 14)) >>> 0) / 4_294_967_296;
   };
 };
 

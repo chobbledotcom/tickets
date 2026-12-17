@@ -1,120 +1,105 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { ChildChoice } from "#booking/child-choices.ts";
 import type { TicketListing } from "#booking/model.ts";
-import { applyChildSelectionsToForm } from "#routes/api/folded-booking.ts";
+import { resolveParentChildChoices } from "#routes/api/folded-booking.ts";
 import type { ApiChildSelection } from "#routes/api/request-schemas.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { FormParams } from "#shared/form-data.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 
 /** Direct, pure tests of the folded-booking API's child-selection layer —
- * `applyChildSelectionsToForm` (translate resolved selections onto the fold's
- * `childQty*` / `childPrice*` form fields, rejecting stranger slugs and
- * conflicting per-child prices). These reach the functions directly with a
- * hand-built ctx, so no database is needed and the suite runs fast. The DB
- * parent-flow tests live in `folded-booking/parent-booking.test.ts`. */
+ * `resolveParentChildChoices` (resolve submitted selections into structured
+ * child choices, rejecting stranger slugs and conflicting per-child prices). */
 
 const PARENT_ID = 1;
 
-/** A child {@link TicketListing} fixture carrying the given id and slug, built
- * from the shared `resolved()` factory so the shape stays the one the fold
- * tests already use. `applyChildSelectionsToForm` reads only
- * `ctx.childrenByParentId`, so a ctx carrying just that map is an honest
- * fixture for it. */
 const childFixture = (id: number, slug: string): TicketListing =>
   resolved({ id, slug });
 
-/** Build the minimal ctx `applyChildSelectionsToForm` reads: one parent's
- * resolved children. The rest of {@link TicketCtx} is unused by that function,
- * so the cast keeps the fixture to exactly the field under test. */
 const ctxWithChildren = (
   children: TicketListing[],
 ): Pick<TicketCtx, "childrenByParentId"> => ({
   childrenByParentId: new Map([[PARENT_ID, children]]),
 });
 
-/** Read a `Response | null` from {@link applyChildSelectionsToForm} as a 400
- * JSON error body, asserting it is a Response first so a `null` (success)
- * surfaces as a type failure rather than a silent pass. */
-const errorBody = async (
-  result: Response | null,
-): Promise<{ error: string }> => {
-  expect(result).toBeInstanceOf(Response);
-  return (await (result as Response).json()) as { error: string };
-};
-
-/** Run {@link applyChildSelectionsToForm} against one child (id 10,
- *  slug "child-a") under the parent, returning the form alongside the result
- *  so a test asserts both the written fields and the success/error outcome. */
-const applySelections = (
-  selections: ApiChildSelection[],
-): { form: FormParams; result: Response | null } => {
-  const form = new FormParams();
-  const result = applyChildSelectionsToForm(
-    form,
+const resolveSelections = (selections: ApiChildSelection[]) =>
+  resolveParentChildChoices(
     ctxWithChildren([childFixture(10, "child-a")]),
     PARENT_ID,
     selections,
   );
-  return { form, result };
+
+const expectResolved = (
+  selections: ApiChildSelection[],
+  expected: [number, ChildChoice][],
+): ReadonlyMap<number, ChildChoice> => {
+  const result = resolveSelections(selections);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error(result.error);
+  expect([...result.value]).toEqual(expected);
+  return result.value;
 };
 
-describe("applyChildSelectionsToForm", () => {
-  it("writes a per-child quantity field and returns null", () => {
-    const { form, result } = applySelections([
-      { quantity: 2, slug: "child-a" },
-    ]);
-    expect(result).toBe(null);
-    expect(form.get("childQty1_10")).toBe("2");
+const expectRefused = (
+  selections: ApiChildSelection[],
+  pattern: RegExp,
+): void => {
+  const result = resolveSelections(selections);
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("Expected selection error");
+  expect(result.error).toMatch(pattern);
+};
+
+describe("resolveParentChildChoices", () => {
+  it("records a per-child quantity without priceRaw when customPrice is omitted", () => {
+    const resolvedMap = expectResolved(
+      [{ quantity: 2, slug: "child-a" }],
+      [[10, { quantity: 2 }]],
+    );
+    expect("priceRaw" in (resolvedMap.get(10) ?? {})).toBe(false);
   });
 
   it("sums repeated slug entries into one child quantity", () => {
-    const { form, result } = applySelections([
-      { quantity: 1, slug: "child-a" },
-      { quantity: 2, slug: "child-a" },
-    ]);
-    expect(result).toBe(null);
-    expect(form.get("childQty1_10")).toBe("3");
+    expectResolved(
+      [
+        { quantity: 1, slug: "child-a" },
+        { quantity: 2, slug: "child-a" },
+      ],
+      [[10, { quantity: 3 }]],
+    );
   });
 
-  it("writes a per-child price field when a customPrice is given", () => {
-    const { form, result } = applySelections([
-      { customPrice: 30, quantity: 1, slug: "child-a" },
-    ]);
-    expect(result).toBe(null);
-    expect(form.get("childPrice1_10")).toBe("30");
+  it("records priceRaw when customPrice is given", () => {
+    expectResolved(
+      [{ customPrice: 30, quantity: 1, slug: "child-a" }],
+      [[10, { priceRaw: "30", quantity: 1 }]],
+    );
   });
 
-  it("omits the price field when no customPrice is given", () => {
-    const { form, result } = applySelections([
-      { quantity: 1, slug: "child-a" },
-    ]);
-    expect(result).toBe(null);
-    expect(form.has("childPrice1_10")).toBe(false);
+  it("rejects a slug that is not a child of this parent", () => {
+    expectRefused(
+      [{ quantity: 1, slug: "stranger" }],
+      /'stranger' is not a child/i,
+    );
   });
 
-  it("rejects a slug that is not a child of this parent with a 400", async () => {
-    const { result } = applySelections([{ quantity: 1, slug: "stranger" }]);
-    expect((result as Response).status).toBe(400);
-    expect((await errorBody(result)).error).toMatch(/is not a child/i);
-  });
-
-  it("rejects duplicate entries for one child with conflicting prices", async () => {
-    const { result } = applySelections([
-      { customPrice: 30, quantity: 1, slug: "child-a" },
-      { customPrice: 20, quantity: 1, slug: "child-a" },
-    ]);
-    expect((result as Response).status).toBe(400);
-    expect((await errorBody(result)).error).toMatch(/conflicting prices/i);
+  it("rejects duplicate entries for one child with conflicting prices", () => {
+    expectRefused(
+      [
+        { customPrice: 30, quantity: 1, slug: "child-a" },
+        { customPrice: 20, quantity: 1, slug: "child-a" },
+      ],
+      /Conflicting prices for 'child-a'/i,
+    );
   });
 
   it("accepts repeated entries that agree on the price", () => {
-    const { form, result } = applySelections([
-      { customPrice: 30, quantity: 1, slug: "child-a" },
-      { customPrice: 30, quantity: 1, slug: "child-a" },
-    ]);
-    expect(result).toBe(null);
-    expect(form.get("childQty1_10")).toBe("2");
-    expect(form.get("childPrice1_10")).toBe("30");
+    expectResolved(
+      [
+        { customPrice: 30, quantity: 1, slug: "child-a" },
+        { customPrice: 30, quantity: 1, slug: "child-a" },
+      ],
+      [[10, { priceRaw: "30", quantity: 2 }]],
+    );
   });
 });

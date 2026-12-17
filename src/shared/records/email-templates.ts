@@ -48,7 +48,7 @@ export const emailTemplateRecord = defineRecord<
       ),
     remove: (id) =>
       deleteIfPresent(id, {
-        destroy: () => records.email_templates.delete(id),
+        destroy: () => records.email_templates.remove(id),
         load: getTemplateSubjectOrNull,
       }),
     update: async (id, input) =>

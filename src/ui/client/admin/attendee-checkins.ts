@@ -3,7 +3,7 @@
  * counts into the delta the existing check-in route takes.
  */
 
-import { clickDelegate } from "#src/ui/client/dom.ts";
+import { clickDelegate, cloneContent } from "#src/ui/client/dom.ts";
 import {
   allowAdminModalLeave,
   closeAdminModal,
@@ -57,8 +57,9 @@ const wireForm = (form: HTMLFormElement, modalKey: string): void => {
 const openCheckins = (trigger: HTMLElement): void => {
   const template = document.getElementById(TEMPLATE_ID);
   if (!(template instanceof HTMLTemplateElement)) return;
-  const clone = template.content.firstElementChild?.cloneNode(true);
-  if (!(clone instanceof HTMLElement)) return;
+  const first = template.content.firstElementChild;
+  if (!(first instanceof HTMLElement)) return;
+  const clone = cloneContent(first);
   const key = `attendee-checkins:${trigger.dataset.attendeeCheckins ?? ""}`;
   const title =
     trigger.dataset.attendeeCheckinsTitle ?? trigger.textContent ?? "";

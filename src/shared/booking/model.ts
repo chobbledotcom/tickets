@@ -169,10 +169,9 @@ export const keepOptionsSomeChildSupports = <T>(
   canUseChild: (child: TicketListing) => boolean,
   optionsForChild: (child: TicketListing) => T[],
 ): T[] => {
-  const supported = new Set<T>();
-  for (const child of children.filter(canUseChild)) {
-    for (const value of optionsForChild(child)) supported.add(value);
-  }
+  const supported = new Set(
+    children.filter(canUseChild).flatMap(optionsForChild),
+  );
   return options.filter((value) => supported.has(value));
 };
 
@@ -254,7 +253,7 @@ export const customisableLengthItems = (
 const dayCountsEveryListingSupports = (listings: TicketListing[]): number[] => {
   const items = customisableLengthItems(listings);
   if (items.length === 0) return [];
-  return intersect(...items.map((item) => item.dayCounts)).sort(ascending);
+  return intersect(...items.map((item) => item.dayCounts)).toSorted(ascending);
 };
 
 /** Day counts a required child supports, or null when any count is fine. */

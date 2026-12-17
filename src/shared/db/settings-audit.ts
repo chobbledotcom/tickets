@@ -49,13 +49,17 @@ const withAuditState = (use: (state: AuditState) => void): void => {
 
 /** Record a settings read (no-op outside an audit). */
 export const recordSettingRead = (configKey: string): void => {
+  // single-assignment-ignore: records read setting key in audit slot
   auditState()?.read.add(configKey);
 };
 
 /** Record keys made available this request — loaded or written (no-op outside). */
 export const recordSettingsLoaded = (keys: Iterable<string>): void =>
   withAuditState((state) => {
-    for (const key of keys) state.loaded.add(key);
+    for (const key of keys) {
+      // single-assignment-ignore: records loaded setting key in audit slot
+      state.loaded.add(key);
+    }
   });
 
 /**

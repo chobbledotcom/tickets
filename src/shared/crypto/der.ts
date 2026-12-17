@@ -2,7 +2,10 @@
 /** Minimal DER TLV codec for the RSA, X.509, and CMS shapes used here. */
 
 import { concatBytes } from "#crypto/utils.ts";
+import { range } from "#fp";
+import { unfold } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 
 export interface DerValue {
   contents: Uint8Array;
@@ -51,7 +54,7 @@ export const encodeSequence = (parts: readonly Uint8Array[]): Uint8Array =>
 
 const compareBytes = (left: Uint8Array, right: Uint8Array): number => {
   const length = Math.min(left.length, right.length);
-  for (let index = 0; index < length; index++) {
+  for (const index of range(0, length)) {
     const difference =
       requireValue(left[index], "left byte missing") -
       requireValue(right[index], "right byte missing");
@@ -67,16 +70,19 @@ export const sortDerValues = (values: readonly Uint8Array[]): Uint8Array[] =>
 export const encodeSet = (values: readonly Uint8Array[]): Uint8Array =>
   encodeDer(0x31, sortDerValues(values));
 
+const isNonNegativeDerInteger = safeIntegerAtLeast(0);
+
 export const encodeInteger = (value: number): Uint8Array => {
-  if (!Number.isSafeInteger(value) || value < 0) {
+  if (!isNonNegativeDerInteger(value)) {
     throw new Error(`Invalid DER integer: ${value}`);
   }
   const bytes = unsignedBytes(value);
   const [firstByte] = bytes;
   // ASN.1 INTEGER is signed. Zero needs a byte, and a positive value whose
   // high bit is set needs a leading zero so it is not read as negative.
-  if (firstByte === undefined || firstByte >= 0x80) bytes.unshift(0);
-  return encodeDer(0x02, [new Uint8Array(bytes)]);
+  const padded =
+    firstByte === undefined || firstByte >= 0x80 ? [0, ...bytes] : bytes;
+  return encodeDer(0x02, [new Uint8Array(padded)]);
 };
 
 const encodeBase128 = (value: bigint): number[] => {
@@ -201,15 +207,12 @@ export const readDer = (bytes: Uint8Array): DerValue => {
   return result.value;
 };
 
-export const readDerChildren = (parent: DerValue): DerValue[] => {
-  const children: DerValue[] = [];
-  for (let offset = 0; offset < parent.contents.length; ) {
+export const readDerChildren = (parent: DerValue): DerValue[] =>
+  unfold(0, (offset) => {
+    if (offset >= parent.contents.length) return null;
     const result = readAt(parent.contents, offset);
-    children.push(result.value);
-    offset = result.end;
-  }
-  return children;
-};
+    return { next: result.end, value: result.value };
+  });
 
 export const readDerSequence = (bytes: Uint8Array, label: string): DerValue[] =>
   readDerChildren(requireDerTag(readDer(bytes), 0x30, label));

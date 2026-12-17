@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
@@ -17,6 +16,7 @@ import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import {
   type BooleanJsonField,
   booleanJsonField,
+  parseStoredValue,
 } from "#db/settings/json-field.ts";
 import {
   publishStoredSetting,
@@ -46,7 +46,6 @@ import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 
-const StoredValueSchema = v.object({ value: v.string() });
 const JSON_WRITE_ATTEMPTS = 8;
 
 const requireSettingCondition = abortUnless(
@@ -81,15 +80,14 @@ const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>
 
 /** Read every feature's usage in one database round trip. Money deliberately
  * has no usage rule: its switch only controls display and is always changeable. */
-export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> => {
-  const row = v.parse(
-    StoredValueSchema,
-    await queryOnePrimary<unknown>(
-      sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
+export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> =>
+  parseEnabledFeatures(
+    parseStoredValue(
+      await queryOnePrimary<unknown>(
+        sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
+      ),
     ),
   );
-  return parseEnabledFeatures(row.value);
-};
 
 const featureWriteStatement = (
   key: AdminFeatureKey,
@@ -126,15 +124,15 @@ const prepareLogisticsDefault = async (): Promise<PreparedLogisticsDefault> => {
   if (result === null) {
     return { current: null, nextEncrypted: null, nextPlain: null };
   }
-  const current = v.parse(StoredValueSchema, result).value;
+  const current = parseStoredValue(result);
   const defaults = parseListingDefaults(
     await decrypt(current as EnvKeyEncrypted),
   );
   if (defaults.usesLogistics === undefined) {
     return { current, nextEncrypted: null, nextPlain: null };
   }
-  delete defaults.usesLogistics;
-  const nextPlain = serializeListingDefaults(defaults);
+  const { usesLogistics: _removed, ...restDefaults } = defaults;
+  const nextPlain = serializeListingDefaults(restDefaults);
   return {
     current,
     nextEncrypted: await encrypt(nextPlain),
@@ -156,34 +154,34 @@ const logisticsDisableStatements = (
   prepared: PreparedLogisticsDefault,
 ): { featureResultIndex: number; statements: SqlStatement[] } => {
   const unchanged = listingDefaultsUnchanged(prepared.current);
-  const statements: SqlStatement[] = [requireSettingCondition(unchanged)];
-  if (prepared.nextEncrypted !== null) {
-    statements.push(
-      update(tables.settings, { value: prepared.nextEncrypted }).where({
-        key: CONFIG_KEYS.LISTING_DEFAULTS,
-        value: prepared.current,
-      }),
-    );
-  }
-  statements.push(
+  const beforeFeature: SqlStatement[] = [
+    requireSettingCondition(unchanged),
+    ...(prepared.nextEncrypted !== null
+      ? [
+          update(tables.settings, { value: prepared.nextEncrypted }).where({
+            key: CONFIG_KEYS.LISTING_DEFAULTS,
+            value: prepared.current,
+          }),
+        ]
+      : []),
     requireSettingCondition(
       sql`NOT (${ADMIN_FEATURES_BY_KEY.logistics.inUseSql})`,
     ),
-  );
-  statements.push(featureWriteStatement("logistics", false, sql`TRUE`));
-  statements.push(
+    featureWriteStatement("logistics", false, sql`TRUE`),
     requireSettingCondition(sql`EXISTS (
       SELECT 1 FROM settings
       WHERE key = ${sqlLiteral(CONFIG_KEYS.ENABLED_FEATURES)}
         AND ${enabledFeaturesAreValidSql(sql`value`)}
     )`),
-  );
-  const featureResultIndex = statements.length;
-  statements.push(
-    sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
-    settingsVersionIncrement(),
-  );
-  return { featureResultIndex, statements };
+  ];
+  return {
+    featureResultIndex: beforeFeature.length,
+    statements: [
+      ...beforeFeature,
+      sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+      settingsVersionIncrement(),
+    ],
+  };
 };
 
 const syncLogisticsDisable = (
@@ -191,10 +189,7 @@ const syncLogisticsDisable = (
   storedFeatures: string,
 ): void => {
   if (prepared.nextEncrypted !== null && prepared.nextPlain !== null) {
-    const nextEncrypted = prepared.nextEncrypted;
-    syncStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, (values) =>
-      values.set(CONFIG_KEYS.LISTING_DEFAULTS, nextEncrypted),
-    );
+    syncStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextEncrypted);
     setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextPlain);
     invalidateListingsCache();
   }
@@ -207,8 +202,7 @@ const saveLogisticsDisable = async (
   const { featureResultIndex, statements } =
     logisticsDisableStatements(prepared);
   const results = await executeBatchWithoutCacheInvalidation(statements);
-  const row = v.parse(
-    StoredValueSchema,
+  const stored = parseStoredValue(
     resultRows<unknown>(
       requireValue(
         results[featureResultIndex],
@@ -216,15 +210,14 @@ const saveLogisticsDisable = async (
       ),
     )[0],
   );
-  syncLogisticsDisable(prepared, row.value);
+  syncLogisticsDisable(prepared, stored);
 };
 
 const validateStoredFeatureSetting = async (): Promise<void> => {
   const stored = await requireOnePrimary<unknown>(
     sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
   );
-  const row = v.parse(StoredValueSchema, stored);
-  parseEnabledFeatures(row.value);
+  parseEnabledFeatures(parseStoredValue(stored));
 };
 
 const disableLogisticsFeature = async (): Promise<boolean> => {

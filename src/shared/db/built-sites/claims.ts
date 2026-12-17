@@ -12,6 +12,7 @@ import { type Expr, equal, plus, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { firstOf } from "#shared/required-value.ts";
 
 /** One statement over a buyer's site assignments: the select list and the
@@ -74,13 +75,9 @@ export const assignedSiteListings: BuyersPlanRead<
              AND assigned_listing_id IN (${sqlList(listingIds)})`,
         )
       : [];
-  return new Map(
-    [...Map.groupBy(rows, (row) => row.assigned_attendee_id)].map(
-      ([attendeeId, sites]) => [
-        attendeeId,
-        new Set(sites.map((site) => site.assigned_listing_id)),
-      ],
-    ),
+  return mapMapValues(
+    Map.groupBy(rows, (row) => row.assigned_attendee_id),
+    (sites) => new Set(sites.map((site) => site.assigned_listing_id)),
   );
 };
 
@@ -142,7 +139,7 @@ export const takePooledSiteForBuyer = async (
   listingIdToRecord: number,
 ): Promise<PooledSiteTake> => {
   // Pop order: the last entry of `available` is the first candidate.
-  const candidateIds = available.map((site) => site.id).reverse();
+  const candidateIds = available.map((site) => site.id).toReversed();
   const claim = await withTransaction(async (tx) => {
     /** The site the buyer holds on these listings, as this take's answer. */
     const heldSite = async <Kind extends "served" | "won">(
@@ -171,6 +168,7 @@ export const takePooledSiteForBuyer = async (
   const site = await requireBuiltSiteByIdPrimary(claim.siteId);
   if (claim.kind === "served") return { kind: "served", site };
   builtSites.invalidate();
+  // single-assignment-ignore: removes claimed site from caller pool
   available.splice(
     available.findIndex((site) => site.id === claim.siteId),
     1,

@@ -1,5 +1,6 @@
 import { toBase64 } from "#crypto/utils.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { compact } from "#fp";
 import {
   type FreeTextAnswers,
   loadOrderAnswerLines,
@@ -18,7 +19,6 @@ import {
   buildTemplateData,
   buyerEntryGroups,
   collapsedPackageSummary,
-  type RenderedEmailContent,
   renderEmailContent,
 } from "#shared/email-renderer.ts";
 import { qrPng } from "#shared/qr.ts";
@@ -174,6 +174,72 @@ const ticketsHtml = (tickets: readonly Ticket[]): string =>
     .map((ticket) => ticketBodyBlock(ticket.data, ticket.qr?.contentId ?? null))
     .join("\n");
 
+type RenderedDelivery = {
+  errors: readonly unknown[];
+  message: EmailMessage & { buyerCopy: boolean };
+};
+
+type RegistrationRenderContext = {
+  answerLines: Awaited<ReturnType<typeof loadOrderAnswerLines>>;
+  attendeeEmail: ValidEmail | null;
+  businessEmail: ValidEmail | null;
+  currency: string;
+  entries: EmailEntry[];
+  facts: RegistrationPackageFacts;
+  ticketUrl: string;
+};
+
+const templateDataFor = (
+  ctx: RegistrationRenderContext,
+  hidePackageMembers: boolean,
+) =>
+  buildTemplateData(ctx.entries, ctx.currency, ctx.ticketUrl, {
+    answerLines: ctx.answerLines,
+    hidePackageMembers,
+    packageDisplays: ctx.facts.displays,
+  });
+
+const renderBuyerMessage = async (
+  ctx: RegistrationRenderContext,
+  attendeeEmail: ValidEmail,
+): Promise<RenderedDelivery> => {
+  const groups = buyerEntryGroups(ctx.entries, ctx.facts.displays);
+  const data = await templateDataFor(ctx, true);
+  const [rendered, tickets] = await Promise.all([
+    renderEmailContent("confirmation", data),
+    buildTickets(groups),
+  ]);
+  const { errors, ...content } = rendered;
+  return {
+    errors,
+    message: {
+      ...content,
+      attachments: ticketAttachments(tickets),
+      buyerCopy: true,
+      html: appendEmailHtml(rendered.html, ticketsHtml(tickets)),
+      replyTo: ctx.businessEmail || undefined,
+      to: attendeeEmail,
+    },
+  };
+};
+
+const renderOwnerMessage = async (
+  ctx: RegistrationRenderContext,
+  businessEmail: ValidEmail,
+): Promise<RenderedDelivery> => {
+  const data = await templateDataFor(ctx, false);
+  const { errors, ...content } = await renderEmailContent("admin", data);
+  return {
+    errors,
+    message: {
+      ...content,
+      buyerCopy: false,
+      replyTo: ctx.attendeeEmail || undefined,
+      to: businessEmail,
+    },
+  };
+};
+
 export const sendRegistrationEmails = async (
   entries: EmailEntry[],
   currency: string,
@@ -189,60 +255,21 @@ export const sendRegistrationEmails = async (
     suppliedFacts === undefined
       ? await loadRegistrationPackageFacts(entries)
       : suppliedFacts;
-  const answerLines = await loadOrderAnswerLines(entries, freeTexts);
-  const ticketUrl = buildTicketUrl(entries);
-  const messages: (EmailMessage & { buyerCopy: boolean })[] = [];
-  const templateErrors: unknown[] = [];
-  const addRenderedMessage = (
-    rendered: RenderedEmailContent,
-    details: Pick<EmailMessage, "attachments" | "replyTo" | "to">,
-    buyerCopy: boolean,
-  ): void => {
-    const { errors, ...content } = rendered;
-    templateErrors.push(...errors);
-    messages.push({ ...content, ...details, buyerCopy });
+  const ctx: RegistrationRenderContext = {
+    answerLines: await loadOrderAnswerLines(entries, freeTexts),
+    attendeeEmail,
+    businessEmail,
+    currency,
+    entries,
+    facts,
+    ticketUrl: buildTicketUrl(entries),
   };
-
-  if (attendeeEmail) {
-    const groups = buyerEntryGroups(entries, facts.displays);
-    const data = await buildTemplateData(entries, currency, ticketUrl, {
-      answerLines,
-      hidePackageMembers: true,
-      packageDisplays: facts.displays,
-    });
-    const [rendered, tickets] = await Promise.all([
-      renderEmailContent("confirmation", data),
-      buildTickets(groups),
-    ]);
-    addRenderedMessage(
-      {
-        ...rendered,
-        html: appendEmailHtml(rendered.html, ticketsHtml(tickets)),
-      },
-      {
-        attachments: ticketAttachments(tickets),
-        replyTo: businessEmail || undefined,
-        to: attendeeEmail,
-      },
-      true,
-    );
-  }
-
-  if (businessEmail) {
-    const data = await buildTemplateData(entries, currency, ticketUrl, {
-      answerLines,
-      packageDisplays: facts.displays,
-    });
-    const rendered = await renderEmailContent("admin", data);
-    addRenderedMessage(
-      rendered,
-      {
-        replyTo: attendeeEmail || undefined,
-        to: businessEmail,
-      },
-      false,
-    );
-  }
+  const renderedDeliveries = compact([
+    attendeeEmail ? await renderBuyerMessage(ctx, attendeeEmail) : null,
+    businessEmail ? await renderOwnerMessage(ctx, businessEmail) : null,
+  ]);
+  const messages = renderedDeliveries.map((one) => one.message);
+  const templateErrors = renderedDeliveries.flatMap((one) => one.errors);
 
   // The template errors are not deliveries: a render can carry errors while
   // the message still goes out. They ride the combined result and throw

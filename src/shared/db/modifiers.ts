@@ -11,11 +11,9 @@ import { inOwnTx, ledgerTx } from "#accounting/ledger-tx.ts";
 import { accountBalanceSubquery } from "#accounting/projection-sql.ts";
 import {
   executeBatch,
-  queryAll,
   queryIdColumn,
   queryOne,
   requireOne,
-  resultRows,
   type TxScope,
 } from "#db/client.ts";
 import {
@@ -24,6 +22,7 @@ import {
   aggregateRepairs,
 } from "#db/common-schema.ts";
 import { linkTableSide } from "#db/link-table.ts";
+import { queryAllOn } from "#db/on-tx.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type { ListsByIds } from "#db/query.ts";
 import { readRows } from "#db/read.ts";
@@ -39,7 +38,7 @@ import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { emptyListsFor, requiredMapValue } from "#fp";
+import { groupToMapForKeys } from "#shared/fp-records.ts";
 import type {
   CalcKind,
   ModifierDirection,
@@ -113,8 +112,11 @@ type StoredModifier = ModifierRow & { totalRevenue: number | bigint };
 /** Read the modifiers the clauses select, decrypted, oldest first. */
 const queryModifiersWhere = async (
   parts: readonly Condition[],
+  tx?: TxScope,
 ): Promise<Modifier[]> =>
-  (await queryAll<StoredModifier>(modifierSelect(parts))).map(withRevenue);
+  (await queryAllOn<StoredModifier>(modifierSelect(parts), tx)).map(
+    withRevenue,
+  );
 
 /** Get all modifiers, decrypted, ordered by id. */
 export const getAllModifiers = (): Promise<Modifier[]> =>
@@ -126,14 +128,8 @@ export const getModifierNamesByIds = namesByIds(tables.modifiers);
 /** Get the active modifiers, decrypted, ordered by id. An optional transaction
  * reads the same rows through it, so a reachability guard inside a write
  * transaction sees that transaction's own earlier writes. */
-export const getActiveModifiers = async (tx?: TxScope): Promise<Modifier[]> => {
-  const parts = [equal(MODIFIER_ROW.active, 1)];
-  return tx === undefined
-    ? queryModifiersWhere(parts)
-    : resultRows<StoredModifier>(await tx.execute(modifierSelect(parts))).map(
-        withRevenue,
-      );
-};
+export const getActiveModifiers = (tx?: TxScope): Promise<Modifier[]> =>
+  queryModifiersWhere([equal(MODIFIER_ROW.active, 1)], tx);
 
 /** Get a single modifier by id, decrypted, with its ledger-projected
  * totalRevenue. Admin edit and recalculate pages use this single-row read
@@ -213,16 +209,6 @@ export const modifierGroups = linkTableSide(
 
 type ModifierListingLinkRow = { listing_id: number; modifier_id: number };
 
-const appendModifierListingLinks = (
-  links: Map<number, number[]>,
-  rows: ModifierListingLinkRow[],
-): Map<number, number[]> => {
-  for (const row of rows) {
-    requiredMapValue(links, row.modifier_id).push(row.listing_id);
-  }
-  return links;
-};
-
 /** Build a batched modifier->listing scope lookup: the returned function runs
  * `buildSql` (given the bound id list) and buckets the rows by
  * modifier id. */
@@ -233,15 +219,15 @@ const modifierScopeListingIdsLookup =
     tx?: TxScope,
   ): Promise<Map<number, number[]>> => {
     if (modifierIds.length === 0) return new Map();
-    const statement = buildSql(sqlList(modifierIds));
-    const rows =
-      tx === undefined
-        ? await queryAll<ModifierListingLinkRow>(statement)
-        : resultRows<ModifierListingLinkRow>(await tx.execute(statement));
-    return appendModifierListingLinks(
-      emptyListsFor<number, number>(modifierIds),
-      rows,
+    const rows = await queryAllOn<ModifierListingLinkRow>(
+      buildSql(sqlList(modifierIds)),
+      tx,
     );
+    return groupToMapForKeys(
+      modifierIds,
+      (row: ModifierListingLinkRow) => row.modifier_id,
+      (row) => row.listing_id,
+    )(rows);
   };
 
 /** Listing ids belonging to linked groups for each group-scoped modifier id. */

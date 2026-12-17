@@ -16,6 +16,7 @@ import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { getRequestId } from "#shared/request-context.ts";
 import { createScope, type ScopeRunner } from "#shared/request-scoped.ts";
+import { tryResultAsync } from "#shared/result.ts";
 
 /** Error fan-out held until a critical command has completely unwound. */
 const deferredErrorReports = createScope<ErrorContext[]>();
@@ -343,6 +344,7 @@ export const logError = (context: ErrorContext): void => {
   writeConsoleError(context, hasPendingWorkScope());
   const deferred = deferredErrorReports.current();
   if (deferred !== undefined) {
+    // single-assignment-ignore: Appends deferred error to request scope queue.
     deferred.push(context);
     return;
   }
@@ -384,6 +386,18 @@ export const bestEffort = async (
   } catch (error) {
     logDbError(`${detail}: ${error}`, error);
   }
+};
+
+/** Run an async call, logging any thrown error under `code` and returning null. */
+export const tryOrLogError = async <T>(
+  code: ErrorCodeType,
+  detailOf: (error: unknown) => string,
+  action: () => Promise<T>,
+): Promise<T | null> => {
+  const attempt = await tryResultAsync(action);
+  if (attempt.ok) return attempt.value;
+  logError({ code, detail: detailOf(attempt.error) });
+  return null;
 };
 
 /**

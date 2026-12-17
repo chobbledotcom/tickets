@@ -5,10 +5,19 @@
  * is gated behind CAN_BUILD_SITES.
  */
 
+import { partition } from "@std/collections/partition";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
+import type { BuiltSite } from "#db/built-sites/types.ts";
 import { getAssignableBuiltSites } from "#db/built-sites.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { sumOf, unique } from "#fp";
+import {
+  compact,
+  groupToMap,
+  mapNotNullish,
+  mapSequential,
+  sumOf,
+  unique,
+} from "#fp";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import {
@@ -94,92 +103,124 @@ type SiteAssignmentOutcome = {
   missedBuyers: MissedBuyer[];
 };
 
+type BuyerAssignmentOutcome =
+  | { assignment: SiteAssignment; email: string; kind: "assigned" }
+  | { buyer: MissedBuyer; kind: "missed" };
+
+const assignedOutcome = (
+  email: string,
+  listingName: string,
+  siteUrl: string,
+): BuyerAssignmentOutcome => ({
+  assignment: { listingName, siteUrl },
+  email,
+  kind: "assigned",
+});
+
+const assignSiteForBuyer = async (
+  buyerPlans: EmailEntry[],
+  available: BuiltSite[],
+): Promise<BuyerAssignmentOutcome | null> => {
+  // A no-quantity line books nothing. A refunded plan row bought nothing
+  // that lasts.
+  const booked = buyerPlans.filter(
+    (e: EmailEntry) => e.attendee.quantity >= 1 && !e.attendee.refunded,
+  );
+  const [first] = booked;
+  if (!first) return null;
+  // The term is whatever the plan states today. A buyer whose plan was
+  // edited after booking is corrected by hand from their payment record.
+  const months = sumOf(
+    (e: EmailEntry) => e.listing.initialSiteMonths * e.attendee.quantity,
+  )(booked);
+
+  // A claim can sit on a listing refunded later, and refunds do not unassign
+  // sites. The served check spans every plan row, including refunded ones.
+  // Months count only non-refunded rows.
+  const servedListingIds = unique(buyerPlans.map((e) => e.listing.id));
+  const listingName = unique(booked.map((e) => e.listing.name)).join(" + ");
+  const take = await takePooledSiteForBuyer(
+    available,
+    first.attendee.id,
+    servedListingIds,
+    first.listing.id,
+  );
+  if (take.kind === "served") {
+    // Keep the claim from an earlier run. Finish its renewal provisioning
+    // and re-send its setup link in case the first email never arrived.
+    await completeUnfinishedRenewal(take.site, months);
+    return assignedOutcome(
+      first.attendee.email,
+      listingName,
+      take.site.siteUrl,
+    );
+  }
+  if (take.kind === "empty") {
+    return {
+      buyer: { attendee: first.attendee, listingName },
+      kind: "missed",
+    };
+  }
+  const site = take.site;
+  await provisionSiteRenewal(
+    site,
+    months,
+    `Failed to push initial renewal secrets for site ${site.id}`,
+  );
+  return assignedOutcome(first.attendee.email, listingName, site.siteUrl);
+};
+
 const assignSitesForEntries = async (
   entries: EmailEntry[],
 ): Promise<SiteAssignmentOutcome> => {
-  const missedBuyers: MissedBuyer[] = [];
   const needsSite = entries.filter(
     (e: EmailEntry) => e.listing.assignBuiltSite,
   );
-  if (needsSite.length === 0) return { emails: [], missedBuyers };
+  if (needsSite.length === 0) return { emails: [], missedBuyers: [] };
 
   // Keep async assignment aligned with the pre-checkout validation gate.
   const config = await validateSiteAssignmentConfig(needsSite);
   if (!config.ok) {
     reportSiteAssignmentFailure(config, needsSite.length);
-    return { emails: [], missedBuyers };
+    return { emails: [], missedBuyers: [] };
   }
-
-  // One buyer's plans combine into one site and one email. Buyers sharing an
-  // address share that email.
-  const sitesByEmail = new Map<string, SiteAssignment[]>();
-  const addSite = (email: string, assignment: SiteAssignment): void => {
-    const sites = sitesByEmail.get(email) ?? [];
-    sites.push(assignment);
-    sitesByEmail.set(email, sites);
-  };
 
   // Reversed so pop() hands sites out in their original order without
   // reindexing the array on every take.
-  const available = [...(await getAssignableBuiltSites())].reverse();
+  const available = (await getAssignableBuiltSites()).toReversed();
 
   // One buyer's plan listings combine into one site: a 12-month listing plus
   // a 3-month listing buy one site with 15 months, never two sites.
   const plansByBuyer = Map.groupBy(needsSite, (e) => e.attendee.id);
-  for (const buyerPlans of plansByBuyer.values()) {
-    // A no-quantity line books nothing. A refunded plan row bought nothing
-    // that lasts.
-    const booked = buyerPlans.filter(
-      (e: EmailEntry) => e.attendee.quantity >= 1 && !e.attendee.refunded,
-    );
-    const [first] = booked;
-    if (!first) continue;
-    // The term is whatever the plan states today. A buyer whose plan was
-    // edited after booking is corrected by hand from their payment record.
-    const months = sumOf(
-      (e: EmailEntry) => e.listing.initialSiteMonths * e.attendee.quantity,
-    )(booked);
+  const outcomes = compact(
+    await mapSequential((buyerPlans: EmailEntry[]) =>
+      assignSiteForBuyer(buyerPlans, available),
+    )([...plansByBuyer.values()]),
+  );
 
-    // A claim can sit on a listing refunded later, and refunds do not unassign
-    // sites. The served check spans every plan row, including refunded ones.
-    // Months count only non-refunded rows.
-    const servedListingIds = unique(buyerPlans.map((e) => e.listing.id));
-    const listingName = unique(booked.map((e) => e.listing.name)).join(" + ");
-    const take = await takePooledSiteForBuyer(
-      available,
-      first.attendee.id,
-      servedListingIds,
-      first.listing.id,
-    );
-    if (take.kind === "served") {
-      // Keep the claim from an earlier run. Finish its renewal provisioning
-      // and re-send its setup link in case the first email never arrived.
-      await completeUnfinishedRenewal(take.site, months);
-      addSite(first.attendee.email, {
-        listingName,
-        siteUrl: take.site.siteUrl,
-      });
-      continue;
-    }
-    if (take.kind === "empty") {
-      missedBuyers.push({ attendee: first.attendee, listingName });
-      continue;
-    }
-    const site = take.site;
-    await provisionSiteRenewal(
-      site,
-      months,
-      `Failed to push initial renewal secrets for site ${site.id}`,
-    );
-    addSite(first.attendee.email, { listingName, siteUrl: site.siteUrl });
-  }
+  // One buyer's plans combine into one site and one email. Buyers sharing an
+  // address share that email.
+  const [assigned, missed] = partition(
+    outcomes,
+    (
+      outcome,
+    ): outcome is Extract<BuyerAssignmentOutcome, { kind: "assigned" }> =>
+      outcome.kind === "assigned",
+  );
+  const missedBuyers = missed.map((outcome) => outcome.buyer);
+  const sitesByEmail = groupToMap(
+    (outcome: (typeof assigned)[number]) => outcome.email,
+    (outcome) => outcome.assignment,
+  )(assigned);
 
-  const emails = [...sitesByEmail].flatMap(([email, assignments]) => {
-    const to = parseEmail(email);
-    // An unparseable address has no destination. The site stays assigned and
-    // only the email is skipped.
-    return to ? [{ assignments, to }] : [];
-  });
+  const emails = mapNotNullish(
+    ([email, assignments]: readonly [string, SiteAssignment[]]) => {
+      const to = parseEmail(email);
+      // An unparseable address has no destination. The site stays assigned and
+      // only the email is skipped.
+      return to ? { assignments, to } : null;
+    },
+  )(sitesByEmail);
   return { emails, missedBuyers };
 };
 

@@ -101,7 +101,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     expect(await heldAttendeeCount(busy.id)).toBe(2);
     expect(await heldAttendeeCount(landing.id)).toBe(0);
 
-    expect(await attendeeStatusWrites.delete(busy.id, landing.id)).toEqual({
+    expect(await attendeeStatusWrites.remove(busy.id, landing.id)).toEqual({
       ok: true,
       value: undefined,
     });
@@ -117,7 +117,7 @@ describeWithEnv("db > attendee status refusals", { db: true }, () => {
     const busy = await addStatus("Self target", 1);
     await createAttendeeWithStatus(busy.id);
 
-    expect(await attendeeStatusWrites.delete(busy.id, busy.id)).toEqual({
+    expect(await attendeeStatusWrites.remove(busy.id, busy.id)).toEqual({
       error: "status_in_use",
       ok: false,
     });

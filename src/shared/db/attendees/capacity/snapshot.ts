@@ -11,8 +11,9 @@ import { queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { partition, requiredMapValue } from "#fp";
+import { mapById, mapNotNullish, partition, requiredMapValue } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 import {
@@ -38,10 +39,11 @@ const loadsByListing = async (
       (line) => line.listingId,
     ),
   );
-  const byListing = Map.groupBy(rows, (row) => row.owner_id);
-  return new Map(
-    listingIds.map((id) => [id, perDayLoads(byListing.get(id) ?? [], days)]),
-  );
+  return foldGroupedForKeys(
+    listingIds,
+    (row: (typeof rows)[number]) => row.owner_id,
+    (listingRows) => perDayLoads(listingRows, days),
+  )(rows);
 };
 
 /**
@@ -123,11 +125,8 @@ export const groupRemainingForSpan = (
   snapshot: CapacitySnapshot,
   spanDays: number,
 ): ReadonlyMap<number, number> =>
-  new Map(
-    [...snapshot.groupByDay].map(([groupId, byDay]) => [
-      groupId,
-      lowestOverDays(byDay, daysOfSpan(snapshot, spanDays)),
-    ]),
+  mapMapValues(snapshot.groupByDay, (byDay) =>
+    lowestOverDays(byDay, daysOfSpan(snapshot, spanDays)),
   );
 
 /** One listing's booked units per day, from the snapshot's reading. */
@@ -144,10 +143,9 @@ const datelessRemainingOf = (
   listing: ListingCapacityRow,
   snapshot: CapacitySnapshot,
 ): number => {
-  const groupCaps = listingGroups
-    .idsFor(snapshot.membership, listing.id)
-    .map((groupId) => snapshot.datelessGroupRemaining.get(groupId))
-    .filter((remaining): remaining is number => remaining !== undefined);
+  const groupCaps = mapNotNullish((groupId: number) =>
+    snapshot.datelessGroupRemaining.get(groupId),
+  )(listingGroups.idsFor(snapshot.membership, listing.id));
   return Math.min(listing.maxAttendees - listing.attendeeCount, ...groupCaps);
 };
 
@@ -168,10 +166,10 @@ export const remainingFromSnapshot = <Listing extends ListingCapacityRow>(
         source: ReadonlyMap<number, ReadonlyMap<string, number>>,
         days: string[],
       ): number[] =>
-        groupsOf(listing)
-          .map((groupId) => source.get(groupId))
-          .filter((byDay): byDay is ReadonlyMap<string, number> => !!byDay)
-          .map((byDay) => lowestOverDays(byDay, days));
+        mapNotNullish((groupId: number) => {
+          const byDay = source.get(groupId);
+          return byDay ? lowestOverDays(byDay, days) : undefined;
+        })(groupsOf(listing));
       if (!judgedByDay(listing, snapshot)) {
         return [listing.id, datelessRemainingOf(listing, snapshot)];
       }
@@ -196,13 +194,10 @@ export const remainingFromSnapshot = <Listing extends ListingCapacityRow>(
 export const datelessRemainingFromSnapshot = (
   listings: readonly ListingCapacityRow[],
   snapshot: CapacitySnapshot,
-): Map<number, number> => {
-  const remaining = new Map<number, number>();
-  for (const listing of listings) {
-    remaining.set(listing.id, datelessRemainingOf(listing, snapshot));
-  }
-  return remaining;
-};
+): Map<number, number> =>
+  mapById((listing: ListingCapacityRow) =>
+    datelessRemainingOf(listing, snapshot),
+  )(listings);
 
 /** Each day-judged listing's remaining on every day of the snapshot's span:
  * the pool figures a dated caller judges demand over. Listings judged

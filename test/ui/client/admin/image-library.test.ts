@@ -108,7 +108,9 @@ describe("initImageLibrary", () => {
       requireElement(document, ".admin-modal-body form"),
       new window.Event("submit"),
     );
-    expect(Reflect.get(window, "adminModalLifecycle").allowLeave).toBe(true);
+    expect(Reflect.get(window, "adminModalLifecycle").get().allowLeave).toBe(
+      true,
+    );
     expect(assigned).toEqual([]);
   });
 
@@ -217,7 +219,7 @@ describe("initImageLibrary", () => {
   it("fails loudly when the grid carries no load label", () => {
     dom.installDom("<ul data-image-library></ul>");
     expect(() => initImageLibrary()).toThrow(
-      "Missing data attribute: modalLoading",
+      "Missing attribute: data-modal-loading",
     );
   });
 });

@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import {
   byId,
   compact,
-  emptyListsFor,
   fieldById,
   filter,
   firstProblem,
@@ -349,20 +348,5 @@ describe("byId", () => {
 
   it("gives an empty map for no items", () => {
     expect(byId([]).size).toBe(0);
-  });
-});
-
-describe("emptyListsFor", () => {
-  it("holds an empty list for every key", () => {
-    expect([...emptyListsFor([3, 1])]).toEqual([
-      [3, []],
-      [1, []],
-    ]);
-  });
-
-  it("gives each key a list of its own to fill", () => {
-    const lists = emptyListsFor<string, number>(["a", "b"]);
-    lists.get("a")?.push(1);
-    expect(lists.get("b")).toEqual([]);
   });
 });

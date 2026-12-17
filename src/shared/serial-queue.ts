@@ -1,4 +1,6 @@
 // effects: pure
+import { stateCell } from "#shared/fp-cells.ts";
+
 /** One job at a time, in the order the jobs were asked for. */
 export type SerialQueue = <T>(run: () => Promise<T>) => Promise<T>;
 
@@ -7,9 +9,9 @@ export type SerialQueue = <T>(run: () => Promise<T>) => Promise<T>;
  * jobs that share one resource then land one at a time.
  */
 export const serialQueue = (): SerialQueue => {
-  let tail: Promise<unknown> = Promise.resolve();
+  const tail = stateCell<Promise<unknown>>(Promise.resolve());
   return (run) => {
-    const previous = tail;
+    const previous = tail.get();
     const result = (async () => {
       try {
         await previous;
@@ -18,7 +20,7 @@ export const serialQueue = (): SerialQueue => {
       }
       return run();
     })();
-    tail = result;
+    tail.write(result);
     return result;
   };
 };

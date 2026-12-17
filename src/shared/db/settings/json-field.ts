@@ -9,10 +9,11 @@ import { publishStoredSetting } from "#db/settings/raw-writes.ts";
 import type { StringSettingKey } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 
-const StoredJsonSchema = v.object({ value: v.string() });
+const StoredValueSchema = v.object({ value: v.string() });
 
-const parseStoredJson = (row: unknown): string =>
-  v.parse(StoredJsonSchema, row).value;
+/** Validate a single `{ value: string }` settings row and return its value. */
+export const parseStoredValue = (row: unknown): string =>
+  v.parse(StoredValueSchema, row).value;
 
 export interface BooleanJsonField {
   statement: (when: SqlStatement) => SqlStatement;
@@ -65,11 +66,11 @@ export const booleanJsonField = (
                 WHERE key = ${key} AND json_type(value, ${path}) = ${jsonType}`);
           const [current] = resultRows<unknown>(currentResult);
           if (current === undefined) return null;
-          const unchanged = parseStoredJson(current);
+          const unchanged = parseStoredValue(current);
           validate(unchanged);
           return unchanged;
         }
-        const next = parseStoredJson(returned);
+        const next = parseStoredValue(returned);
         validate(next);
         await tx.execute(settingsVersionIncrement());
         return next;

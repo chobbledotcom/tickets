@@ -1,12 +1,12 @@
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { quantityFieldName } from "#booking/tree.ts";
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
-import {
-  type ServicingBookingSummary,
-  type ServicingEvent,
-  type ServicingEventSummary,
-  serviceBookingKey,
+import type {
+  ServicingBookingSummary,
+  ServicingEvent,
+  ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import {
   fieldById,
   filter,
@@ -57,6 +57,7 @@ import {
   SERVICING_FORM_KINDS,
   SERVICING_REVISION_FIELD,
   type ServicingCostDraft,
+  type ServicingEventDraft,
   type ServicingPrefill,
 } from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
@@ -212,71 +213,138 @@ const ServicingEditExtras = ({
   </>
 );
 
-const servicingDraftForPage = (retry: boolean) => {
-  const draft = restoreServicingDraft(getSavedFormData(), null);
-  if (!retry || !draft.event) return draft;
-  return {
-    ...draft,
-    event: { ...draft.event, dayCount: null, startDate: null },
-  };
-};
+const RevisionChoice = ({
+  conflict,
+  revision,
+}: {
+  conflict: boolean;
+  revision: string;
+}) =>
+  conflict ? (
+    <label>
+      <input
+        name={SERVICING_REVISION_FIELD}
+        required
+        type="checkbox"
+        value={revision}
+      />
+      {t("servicing.action.replace_saved")}
+    </label>
+  ) : (
+    <input name={SERVICING_REVISION_FIELD} type="hidden" value={revision} />
+  );
+
+const DraftDates = ({ draft }: { draft: ServicingEventDraft }) => (
+  <>
+    <p class="warning" role="alert">
+      {t("servicing.review_dates")}
+    </p>
+    {draft.startDate !== null && (
+      <AdminFieldset legend={t("servicing.draft_dates")}>
+        <label>
+          {t("servicing.field.start_date")}
+          <input
+            readonly
+            type="text"
+            value={draft.startDate || t("servicing.no_date")}
+          />
+        </label>
+        {draft.dayCount !== null && (
+          <label>
+            {t("servicing.field.days")}
+            <input readonly type="text" value={draft.dayCount} />
+          </label>
+        )}
+      </AdminFieldset>
+    )}
+  </>
+);
+
+const SavedEventNotice = ({
+  action,
+  event,
+  listings,
+}: {
+  action: string;
+  event: ServicingEvent;
+  listings: ListingWithCount[];
+}) => (
+  <p class="warning">
+    {t("servicing.saved_state_notice", {
+      date: servicingEventDateLabel(event.date) || t("servicing.no_date"),
+      holds: formatCurrentHoldsSummary(event, fieldById("name")(listings)),
+    })}{" "}
+    <a href={action}>{t("servicing.action.reload_saved")}</a>
+  </p>
+);
+
+const serviceForm = (event: ServicingEvent | null) =>
+  event
+    ? {
+        action: `/admin/servicing/${event.id}`,
+        active: navActiveOf("servicingEdit"),
+        revision: servicingStateRevision(event),
+        submit: (
+          <SubmitButton icon="save">
+            {t("servicing.action.save_event")}
+          </SubmitButton>
+        ),
+        title: event.name,
+      }
+    : {
+        action: "/admin/servicing/new",
+        active: navActiveOf("servicingNew"),
+        revision: null,
+        submit: (
+          <SubmitButton icon="plus">
+            {t("servicing.action.create_event")}
+          </SubmitButton>
+        ),
+        title: t("servicing.new_title"),
+      };
 
 export const renderServicingPage = ({
   costListingNames = new Map(),
   costs = [],
   deletedHolds = [],
   event,
+  guardConflict = false,
   listings,
   prefill = emptyServicingPrefill(),
-  retry = false,
   session,
 }: {
   costListingNames?: Map<number, string>;
   costs?: ServicingCostRecord[];
   deletedHolds?: number[];
   event: ServicingEvent | null;
+  guardConflict?: boolean;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
-  retry?: boolean;
   session: AuthSession;
 }): string => {
-  const title = event?.name ?? t("servicing.new_title");
-  const action = event
-    ? `/admin/servicing/${event.id}`
-    : "/admin/servicing/new";
-  const { cost, event: eventDraft } = servicingDraftForPage(retry);
+  const { action, active, revision, submit, title } = serviceForm(event);
+  const {
+    conflict,
+    cost,
+    event: eventDraft,
+  } = restoreServicingDraft(getSavedFormData(), revision);
+  const review = guardConflict && eventDraft;
+  const details = review
+    ? { ...review, dayCount: null, startDate: null }
+    : eventDraft;
   return String(
-    <AdminPage
-      active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
-      session={session}
-      title={title}
-    >
+    <AdminPage active={active} session={session} title={title}>
       <h1>{title}</h1>
-      {retry && (
-        <p class="warning" role="alert">
-          {t("servicing.review_dates")}
-        </p>
-      )}
+      {review && <DraftDates draft={review} />}
       {deletedHolds.length > 0 && (
         <p class="warning">
           {t("servicing.deleted_holds_warning", { count: deletedHolds.length })}
         </p>
       )}
       {event && eventDraft !== null && (
-        <p class="warning">
-          {t("servicing.saved_state_notice", {
-            date: servicingEventDateLabel(event.date) || t("servicing.no_date"),
-            holds: formatCurrentHoldsSummary(
-              event,
-              fieldById("name")(listings),
-            ),
-          })}{" "}
-          <a href={action}>{t("servicing.action.reload_saved")}</a>
-        </p>
+        <SavedEventNotice action={action} event={event} listings={listings} />
       )}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
-        {event &&
-          hiddenInputs([[SERVICING_REVISION_FIELD, serviceBookingKey(event)]])}
         {hiddenInputs([
           [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.event],
         ])}
@@ -284,7 +352,7 @@ export const renderServicingPage = ({
           <Raw
             html={renderFields(
               buildServicingFieldSchema(),
-              eventFormFieldValues(event, prefill, eventDraft),
+              eventFormFieldValues(event, prefill, details),
             )}
           />
         </AdminFieldset>
@@ -300,13 +368,13 @@ export const renderServicingPage = ({
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
-        <SubmitButton icon={event ? "save" : "plus"}>
-          {t(
-            event
-              ? "servicing.action.save_event"
-              : "servicing.action.create_event",
-          )}
-        </SubmitButton>
+        {revision && (
+          <RevisionChoice
+            conflict={guardConflict || conflict}
+            revision={revision}
+          />
+        )}
+        {submit}
       </AdminPostForm>
       {event && (
         <ServicingEditExtras

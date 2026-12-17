@@ -8,13 +8,25 @@
  * guaranteed to match the result.
  */
 
+import * as v from "valibot";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   buildDuplicatePreview,
   type DuplicateReplacements,
   formatIsoForPreview,
-  type PreviewableListing,
 } from "#shared/bulk-replace.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
+
+/* jscpd:ignore-start -- static data, not code */
+const PreviewableListingsSchema = v.array(
+  v.object({
+    date: v.string(),
+    id: v.number(),
+    name: v.string(),
+  }),
+);
+/* jscpd:ignore-end */
 
 export const initDuplicatePreview = (): void => {
   const container = document.querySelector<HTMLElement>(
@@ -26,7 +38,11 @@ export const initDuplicatePreview = (): void => {
   );
   if (!container || !dataEl || !tbody) return;
 
-  const listings: PreviewableListing[] = JSON.parse(dataEl.textContent ?? "[]");
+  const listings = parseOrNull(
+    PreviewableListingsSchema,
+    parseJsonOrNull(dataEl.textContent ?? "[]"),
+  );
+  if (listings === null) return;
   const tz = container.dataset.timezone ?? "UTC";
   const fieldVal = (name: string): string =>
     container.querySelector<HTMLInputElement>(

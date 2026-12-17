@@ -12,6 +12,7 @@ import { assert } from "@std/assert";
 import { Lexer, Marked, type Token, type Tokens } from "marked";
 import { once } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import { mapWithState } from "#shared/fp-cells.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
 import { getPageImageUrls } from "#shared/request-context.ts";
 
@@ -47,6 +48,7 @@ const resolveImageAddress = (
 ): void => {
   if (token.type !== "image" || typeof token.href !== "string") return;
   const id = shortFormImageId(token.href);
+  // single-assignment-ignore: Mutates marked token href in walkTokens hook.
   token.href = id === undefined ? token.href : (imageUrls.get(id) ?? "");
 };
 
@@ -62,8 +64,10 @@ const walkTokensFor =
   (imageUrls: ReadonlyMap<number, string>) =>
   (token: Token): void => {
     resolveImageAddress(token, imageUrls);
+    // single-assignment-ignore: Clears unsafe href in marked walkTokens hook.
     if (hasHref(token) && !isSafeUrl(token.href)) token.href = "";
     if (token.type === "image" && token.href === "") {
+      // single-assignment-ignore: Demotes empty image token in walkTokens hook.
       (token as Tokens.Generic).type = "text";
     }
   };
@@ -184,29 +188,27 @@ const locateSourceParts = <Part>(
   raw: string,
   parts: readonly Part[],
   sourceOf: (part: Part) => string,
-): LocatedSourcePart<Part>[] => {
-  let cursor = 0;
-  return parts.map((part) => {
+): LocatedSourcePart<Part>[] =>
+  mapWithState(parts, 0, (cursor, part) => {
     const source = sourceOf(part);
     const index = raw.indexOf(source, cursor);
-    if (index >= 0) cursor = index + source.length;
-    return { index, part, source };
+    const nextCursor = index >= 0 ? index + source.length : cursor;
+    return [nextCursor, { index, part, source }];
   });
-};
 
 const rewriteSourceParts = <Part>(
   raw: string,
   parts: readonly LocatedSourcePart<Part>[],
   rewrite: (part: Part) => string,
 ): string => {
-  let cursor = 0;
-  return (
-    parts.reduce((result, { index, part, source }) => {
-      const before = raw.slice(cursor, index);
-      cursor = index + source.length;
-      return result + before + rewrite(part);
-    }, "") + raw.slice(cursor)
+  const state = parts.reduce(
+    ({ cursor, out }, { index, part, source }) => ({
+      cursor: index + source.length,
+      out: out + raw.slice(cursor, index) + rewrite(part),
+    }),
+    { cursor: 0, out: "" },
   );
+  return state.out + raw.slice(state.cursor);
 };
 
 const rewriteChildren = (
@@ -388,25 +390,25 @@ const spliceDefinition: SourceSplice = (match, url, href) => {
 /** One source rule a token's own source resolves through, and the splice
  * that replaces the address a match holds. */
 type SourceRule = {
+  apply: SourceSplice;
   source: RegExp;
-  splice: SourceSplice;
 };
 
 /** The source rules each resolving token type resolves through, in marked's
  * own order. A picture takes its inline form, then its reference forms. A
  * definition resolves its own address. */
 const SOURCE_RULES: Record<"image" | "def", readonly SourceRule[]> = {
-  def: [{ source: IMAGE_DEFINITION_SOURCE, splice: spliceDefinition }],
+  def: [{ apply: spliceDefinition, source: IMAGE_DEFINITION_SOURCE }],
   image: [
-    { source: IMAGE_SOURCE, splice: spliceInlineImage },
-    { source: REFERENCE_IMAGE_SOURCE, splice: spliceReferenceImage },
-    { source: SHORTCUT_IMAGE_SOURCE, splice: spliceReferenceImage },
+    { apply: spliceInlineImage, source: IMAGE_SOURCE },
+    { apply: spliceReferenceImage, source: REFERENCE_IMAGE_SOURCE },
+    { apply: spliceReferenceImage, source: SHORTCUT_IMAGE_SOURCE },
   ],
 };
 
 /** The first source rule that read a token's own source, and the match it
  * read. */
-type FoundSource = { match: RegExpExecArray; splice: SourceSplice };
+type FoundSource = { apply: SourceSplice; match: RegExpExecArray };
 
 /** Replaces the address the first matching rule finds in a token's own
  * source, and keeps every other byte of that source. A source whose
@@ -420,10 +422,10 @@ const rewriteSource = (
   const url = toUrl(href);
   if (url === undefined) return raw;
   const found = rules.reduce<FoundSource | undefined>(
-    (read, { source, splice }) => {
+    (read, { apply, source }) => {
       if (read) return read;
       const match = source.exec(raw);
-      return match ? { match, splice } : undefined;
+      return match ? { apply, match } : undefined;
     },
     undefined,
   );
@@ -431,7 +433,7 @@ const rewriteSource = (
   // matches one rule. A miss means this copy of marked's rules drifted
   // from marked itself.
   assert(found?.match, "No source rule read this token's source");
-  return found.splice(found.match, url, href);
+  return found.apply(found.match, url, href);
 };
 
 const rewriteToken = (token: Token, rewrites: TokenRewrites): string => {

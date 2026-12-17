@@ -1,9 +1,10 @@
 // effects: pure
 import * as v from "valibot";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import { byId, filter, flatMap, map, pipe, reduce } from "#fp";
+import { byId, filter, flatMap, map, mapNotNullish, pipe } from "#fp";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
+import { mapGroupedRows } from "#shared/fp-records.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 
@@ -75,49 +76,37 @@ export const attributeFilterParams = (
       String(optionId),
     ]);
 
-type MutableFilterGroup = Omit<AttributeFilterGroup, "options"> & {
-  options: Map<number, AttributeFilterOption>;
-};
-
 // Order by sortOrder, then by id to break ties. Works for both attributes and
 // their options — anything that carries a sortOrder and an id.
 const bySortOrderThenId = <T extends SortableById>(left: T, right: T): number =>
   left.sortOrder - right.sortOrder || left.id - right.id;
 
-const addAttributeOptions = (
-  filters: Map<number, MutableFilterGroup>,
-  attribute: AttributeWithOptions,
-): Map<number, MutableFilterGroup> => {
-  const group = filters.get(attribute.id) ?? {
-    id: attribute.id,
-    name: attribute.name,
-    options: new Map<number, AttributeFilterOption>(),
-    sortOrder: attribute.sortOrder,
+const buildFilterGroup = (
+  first: AttributeWithOptions,
+  sameAttribute: AttributeWithOptions[],
+): AttributeFilterGroup => {
+  const optionsById = new Map(
+    sameAttribute.flatMap((attribute) =>
+      attribute.options.map(
+        (option) =>
+          [
+            option.id,
+            {
+              id: option.id,
+              sortOrder: option.sortOrder,
+              text: option.text,
+            },
+          ] as const,
+      ),
+    ),
+  );
+  return {
+    id: first.id,
+    name: first.name,
+    options: [...optionsById.values()].toSorted(bySortOrderThenId),
+    sortOrder: first.sortOrder,
   };
-  reduce(
-    (options, option: AttributeOption) =>
-      options.set(option.id, {
-        id: option.id,
-        sortOrder: option.sortOrder,
-        text: option.text,
-      }),
-    group.options,
-  )(attribute.options);
-  return filters.set(attribute.id, group);
 };
-
-const addRecordAttributes = (
-  filters: Map<number, MutableFilterGroup>,
-  attributes: AttributeWithOptions[],
-): Map<number, MutableFilterGroup> =>
-  reduce(addAttributeOptions, filters)(attributes);
-
-const freezeFilterGroup = (
-  group: MutableFilterGroup,
-): AttributeFilterGroup => ({
-  ...group,
-  options: [...group.options.values()].toSorted(bySortOrderThenId),
-});
 
 /** The filter groups for some records: each attribute that one of them
  *  selected, with the options that they selected. */
@@ -125,18 +114,16 @@ export const attributeFilterGroupsFor = (
   recordIds: number[],
   attributesByRecord: AttributesByRecord,
 ): AttributeFilterGroup[] => {
-  const groups = [
-    ...reduce(
-      (filters: Map<number, MutableFilterGroup>, recordId: number) =>
-        addRecordAttributes(filters, attributesByRecord.get(recordId) ?? []),
-      new Map<number, MutableFilterGroup>(),
-    )(recordIds).values(),
-  ];
-  return pipe(
-    map(freezeFilterGroup),
-    filter((group: AttributeFilterGroup) => group.options.length > 0),
-    (filtered: AttributeFilterGroup[]) => filtered.toSorted(bySortOrderThenId),
-  )(groups);
+  const attributes = recordIds.flatMap(
+    (recordId) => attributesByRecord.get(recordId) ?? [],
+  );
+  return mapGroupedRows(
+    attributes,
+    (attribute) => attribute.id,
+    (_id, first, sameAttribute) => buildFilterGroup(first, sameAttribute),
+  )
+    .filter((group) => group.options.length > 0)
+    .toSorted(bySortOrderThenId);
 };
 
 export const selectedAttributeFiltersFromRequest = (
@@ -144,14 +131,16 @@ export const selectedAttributeFiltersFromRequest = (
   filters: AttributeFilterGroup[],
 ): SelectedAttributeFilters => {
   const params = new URL(request.url).searchParams;
-  const selected = flatMap((group: AttributeFilterGroup) => {
-    const value = params.get(attributeFilterParam(group.id));
-    const optionId = value === null ? null : parsePositiveInt(value);
-    return optionId !== null &&
-      group.options.some((option) => option.id === optionId)
-      ? [[group.id, optionId] as const]
-      : [];
-  })(filters);
+  const selected = mapNotNullish(
+    (group: AttributeFilterGroup): readonly [number, number] | null => {
+      const value = params.get(attributeFilterParam(group.id));
+      const optionId = value === null ? null : parsePositiveInt(value);
+      return optionId !== null &&
+        group.options.some((option) => option.id === optionId)
+        ? [group.id, optionId]
+        : null;
+    },
+  )(filters);
   return new Map(selected);
 };
 
@@ -212,20 +201,22 @@ export const facetedAttributeFilterGroups = (
     ...baseGroups.map((group) => group.id),
     ...selected.keys(),
   ]);
-  const facets = [...groupIds].flatMap((groupId): AttributeFilterGroup[] => {
-    const matched = filterByAttributes(
-      toggleAttributeFilter(selected, groupId, null),
-      attributesByRecord,
-    )(records);
-    const matchedGroup = attributeFilterGroupsFor(
-      matched.map((row) => row.id),
-      attributesByRecord,
-    ).find((group) => group.id === groupId);
-    if (matchedGroup !== undefined) return [matchedGroup];
-    if (!selected.has(groupId)) return [];
-    const stored = catalogById.get(groupId);
-    return stored === undefined ? [] : [{ ...stored, options: [] }];
-  });
+  const facets = mapNotNullish(
+    (groupId: number): AttributeFilterGroup | null => {
+      const matched = filterByAttributes(
+        toggleAttributeFilter(selected, groupId, null),
+        attributesByRecord,
+      )(records);
+      const matchedGroup = attributeFilterGroupsFor(
+        matched.map((row) => row.id),
+        attributesByRecord,
+      ).find((group) => group.id === groupId);
+      if (matchedGroup !== undefined) return matchedGroup;
+      if (!selected.has(groupId)) return null;
+      const stored = catalogById.get(groupId);
+      return stored === undefined ? null : { ...stored, options: [] };
+    },
+  )(groupIds);
   return facets.toSorted(bySortOrderThenId);
 };
 

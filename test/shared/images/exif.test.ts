@@ -76,8 +76,8 @@ const jpegWithEntry = (entry: ExifEntry): Uint8Array =>
     0x00,
     0x00,
     0x00,
-    entry.declaredEntries ?? 1,
-    0x00,
+    (entry.declaredEntries ?? 1) & 0xff,
+    (entry.declaredEntries ?? 1) >> 8,
     entry.tag & 0xff,
     entry.tag >> 8,
     entry.type & 0xff,
@@ -200,6 +200,28 @@ describe("readJpegOrientation", () => {
         }),
       ),
     ).toBe(1);
+  });
+
+  it("clamps a huge declared entry count on a short payload", () => {
+    expect(
+      readJpegOrientation(
+        jpegWithEntry({
+          count: 1,
+          declaredEntries: 0xffff,
+          tag: 0x010e,
+          type: 3,
+          value: 6,
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it("returns 1 when the IFD offset runs past the TIFF payload", () => {
+    const badOffset = Uint8Array.from([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x10, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+      0x49, 0x49, 0x2a, 0x00, 0x64, 0x00, 0x00, 0x00, 0xff, 0xd9,
+    ]);
+    expect(readJpegOrientation(badOffset)).toBe(1);
   });
 
   it("returns 1 for an orientation entry whose type is not SHORT", () => {

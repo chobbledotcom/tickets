@@ -1,3 +1,4 @@
+import { LibsqlBatchError } from "@libsql/client";
 import { bookingLegBatchInsert } from "#accounting/rows.ts";
 import { assertPostable } from "#accounting/store.ts";
 import type {
@@ -71,14 +72,22 @@ export type BookingBatchPlan = {
 
 /** Abort the batch if the immediately preceding guarded booking did not insert
  * exactly one row. The deliberate NOT NULL failure rolls back every write. */
-const bookingWriteGuard = (): SqlStatement =>
-  abortUnless(
-    sql`listing_attendees (listing_id, attendee_id, quantity)`,
-    sql`NULL, NULL, 1`,
-  )(sql`changes() = ${1}`);
+const bookingWriteGuard = abortUnless(
+  sql`listing_attendees (listing_id, attendee_id, quantity)`,
+  sql`NULL, NULL, 1`,
+)(sql`changes() = ${1}`);
+
+/** A trigger on an ordinary write can fail the same constraint. The caller
+ * must also match the failed statement to the guard that it sent. */
+export const bookingGuardIndex = (error: unknown): number => {
+  if (error instanceof LibsqlBatchError && isBookingWriteGuardFailure(error)) {
+    return error.statementIndex;
+  }
+  throw error;
+};
 
 const guardedBookings = (statements: SqlStatement[]): SqlStatement[] =>
-  statements.flatMap((statement) => [statement, bookingWriteGuard()]);
+  statements.flatMap((statement) => [statement, bookingWriteGuard]);
 
 /** The id of the newly inserted attendee, as a value inside a statement. */
 export const attendeeByToken = (tokenIndex: string): Expr<number> =>
@@ -89,17 +98,18 @@ const runBookingBatch = async (
   prepared: PreparedWrite,
   trailing: SqlStatement[] = [],
 ): Promise<WriteOutcome | null> => {
-  try {
-    const [attendee] = await batch([
-      sql`${prepared.attendeeInsert} RETURNING id`,
-      ...guardedBookings(prepared.bookingStatements),
-      ...trailing,
-    ]);
-    return { insertId: insertedRowId(attendee) };
-  } catch (error) {
-    if (isBookingWriteGuardFailure(error)) return null;
+  const statements = [
+    sql`${prepared.attendeeInsert} RETURNING id`,
+    ...guardedBookings(prepared.bookingStatements),
+    ...trailing,
+  ] as const;
+  const results = await batch(statements).catch((error: unknown) => {
+    if (statements[bookingGuardIndex(error)] === bookingWriteGuard) return null;
     throw error;
-  }
+  });
+  if (!results) return null;
+  const [attendee] = results;
+  return { insertId: insertedRowId(attendee) };
 };
 
 class IncompleteBooking extends namedError("IncompleteBooking") {}

@@ -6,9 +6,10 @@ import {
   getUserByUsername,
   onUsersInvalidated,
 } from "#db/users.ts";
-import { lazyRef, range, ttlCache } from "#fp";
+import { iterateUntil, ttlCache } from "#fp";
 import { readAdminEmailEnv } from "#shared/admin-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { makeCounter } from "#shared/counter.ts";
 import type { EmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
 import { MAX_ADMIN_EMAIL_LOCAL_PART } from "#shared/limits.ts";
@@ -81,10 +82,10 @@ const superuserAccountCache = ttlCache<string, SuperuserAccount>(
 // Bumped on every users-cache invalidation. A lookup that began before an
 // invalidation captured the old generation, so it must not write stale data
 // back. This mirrors the keyed cache's own generation guard.
-const [getCacheGeneration, setCacheGeneration] = lazyRef<number>(() => 0);
+const cacheGeneration = makeCounter();
 onUsersInvalidated(() => {
-  superuserAccountCache.clear();
-  setCacheGeneration(getCacheGeneration() + 1);
+  superuserAccountCache.invalidate();
+  cacheGeneration.next();
 });
 
 /** Resolve the superuser account state, serving from cache when warm. */
@@ -96,14 +97,14 @@ const getSuperuserAccount = async (
   // Snapshot the generation before the await. If a user write invalidates the
   // cache while getUserByUsername runs, this result predates the write. Return
   // it to this caller without caching it.
-  const generation = getCacheGeneration();
+  const generation = cacheGeneration.current();
   const user = await getUserByUsername(username);
   const account: SuperuserAccount = {
     activated: user !== null && user.wrappedDataKey !== null,
     userExists: user !== null,
   };
-  if (generation === getCacheGeneration()) {
-    superuserAccountCache.set(username, account);
+  if (generation === cacheGeneration.current()) {
+    superuserAccountCache.put(username, account);
   }
   return account;
 };
@@ -142,21 +143,23 @@ const MAX_PASSWORD_DRAWS = 100;
 export const generateSuperuserPassword = (length = 12): string => {
   const alphabetLength = PASSWORD_ALPHABET.length;
   const maxValidByte = 256 - (256 % alphabetLength);
-  let result = "";
-
-  for (const _draw of range(0, MAX_PASSWORD_DRAWS)) {
+  return iterateUntil({ draw: 0, result: "" }, ({ draw, result }) => {
+    if (draw >= MAX_PASSWORD_DRAWS) {
+      throw new Error("Could not draw enough random characters for a password");
+    }
     // Rejection sampling: bytes past the last whole multiple of the alphabet
     // are dropped so every character stays equally likely.
     const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
-    result += Array.from(bytes)
-      .filter((byte) => byte < maxValidByte)
+    const valid = Array.from(bytes).filter((byte) => byte < maxValidByte);
+    const picked = valid
       .slice(0, length - result.length)
       .map((byte) => PASSWORD_ALPHABET[byte % alphabetLength])
       .join("");
-    if (result.length >= length) return result;
-  }
-
-  throw new Error("Could not draw enough random characters for a password");
+    const nextResult = result + picked;
+    return nextResult.length >= length
+      ? { done: true, value: nextResult }
+      : { done: false, next: { draw: draw + 1, result: nextResult } };
+  });
 };
 
 export const createActivatedSuperuser = async (opts: {

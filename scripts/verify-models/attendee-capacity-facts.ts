@@ -17,19 +17,50 @@ export const lineFieldsSchema = v.object({
 });
 export type LineFact = v.InferOutput<typeof lineFieldsSchema>;
 
-/** One batch's fact for the checker: its slot totals and line count after
- *  the batch, whether it commits, and whether it holds only preserves. */
+/** The database reads bracket the attempted write, not the first form read. */
 /* jscpd:ignore-start -- static TLA fact Valibot schemas, not code */
 export const batchFieldsSchema = v.object({
   batch: v.string(),
   commits: v.boolean(),
   lineCountAfter: v.number(),
+  lineCountBefore: v.number(),
   preserveOnly: v.boolean(),
+  service: v.boolean(),
   slot1AfterTotal: v.number(),
+  slot1BeforeTotal: v.number(),
   slot2AfterTotal: v.number(),
+  slot2BeforeTotal: v.number(),
 });
 export type BatchFact = v.InferOutput<typeof batchFieldsSchema>;
+
+/** Only equality crosses the checker boundary for the encrypted details. */
+const serviceFieldsSchema = v.object({
+  afterDate: v.string(),
+  afterExists: v.boolean(),
+  afterName: v.string(),
+  afterOne: v.number(),
+  afterTwo: v.number(),
+  batch: v.string(),
+  beforeDate: v.string(),
+  beforeExists: v.boolean(),
+  beforeName: v.string(),
+  beforeOne: v.number(),
+  beforeTwo: v.number(),
+  keptBlob: v.boolean(),
+  originalDate: v.string(),
+  originalOne: v.number(),
+  originalTwo: v.number(),
+  outcome: v.picklist(["saved", "stale", "deleted", "capacity"]),
+  requestDate: v.string(),
+  requestName: v.string(),
+  requestOne: v.number(),
+  requestTwo: v.number(),
+  sameBlobAtWrite: v.boolean(),
+  sameRevisionAtWrite: v.boolean(),
+});
+export type ServiceFact = v.InferOutput<typeof serviceFieldsSchema>;
 /* jscpd:ignore-end */
 
 export const lineTlaSchema = tlaSchemaOf(lineFieldsSchema);
 export const batchTlaSchema = tlaSchemaOf(batchFieldsSchema);
+export const serviceTlaSchema = tlaSchemaOf(serviceFieldsSchema);

@@ -152,7 +152,7 @@ describeWithEnv("db > record table", { db: true }, () => {
     const gone = await addAgent("Gone");
     const kept = await addAgent("Kept");
 
-    await records.logistics_agents.delete(gone.id);
+    await records.logistics_agents.remove(gone.id);
 
     expect(await openedAgents()).toEqual([{ id: kept.id, name: "Kept" }]);
   });

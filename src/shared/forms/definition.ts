@@ -1,5 +1,5 @@
 // effects: pure
-import { reduce, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   type Field,
@@ -114,15 +114,14 @@ export const defineForm = <
   ) => string | null;
 }): FormDefinition<TFields, TContext> => {
   const fields = config.fields;
-  const fieldMap = reduce((map: Map<string, Field>, field: Field) => {
+  for (const field of fields) {
     if (field.type === "select") {
       requireChoiceOptions(field.label, field.options);
     } else if (field.type === "checkbox-group") {
       requireCheckboxOptions(field.label, field.options);
     }
-    map.set(field.name, field);
-    return map;
-  }, new Map<string, Field>())([...fields]);
+  }
+  const fieldMap = new Map(fields.map((field) => [field.name, field]));
   const sectionIds = [
     ...new Set(
       fields.flatMap((field) =>

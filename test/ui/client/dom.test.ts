@@ -6,22 +6,35 @@ import {
   clickDelegate,
   cloneContent,
   createButton,
+  createElement,
   createHiddenInput,
   createThumbnail,
   csrfTokenFor,
+  enhanceAll,
   forEachMatch,
   labeledButton,
+  metaCsrfToken,
+  NetworkError,
+  navigateTo,
   postJson,
   requiredAttribute,
+  requiredById,
   requiredChild,
   setButtonBusy,
+  setDomProps,
+  setValue,
+  setValueAndNotify,
+  textElement,
   UnreadableAnswerError,
 } from "#src/ui/client/dom.ts";
 import { stubFetch, stubJsonPostFetch } from "#test-utils/fetch-stub.ts";
-import { createDomInstaller } from "#test-utils/happy-dom.ts";
+import {
+  createDomInstaller,
+  createGlobalStash,
+} from "#test-utils/happy-dom.ts";
 
 describe("client dom helpers", () => {
-  const dom = createDomInstaller(["Element"]);
+  const dom = createDomInstaller(["Element", "Event"]);
   afterEach(() => dom.cleanup());
 
   const eventWithTarget = (target: EventTarget): Event => {
@@ -136,12 +149,25 @@ describe("client dom helpers", () => {
     );
   });
 
+  it("postJson wraps a rejected fetch in NetworkError", async () => {
+    using _fetch = stubFetch(() => Promise.reject(new TypeError("offline")));
+
+    await expect(
+      postJson("/admin/scan", "csrf-token", { token: "abc" }),
+    ).rejects.toThrow(
+      new NetworkError("The request to /admin/scan never reached the server"),
+    );
+  });
+
   it("requiredChild answers the one element the selector names", () => {
-    dom.installDom('<form><input name="name" value="Harbour"></form>');
+    dom.installDom(
+      '<form><input id="name-box" name="name" value="Harbour"></form>',
+    );
     const form = requiredChild<HTMLFormElement>(document, "form");
     expect(requiredChild<HTMLInputElement>(form, "input").value).toBe(
       "Harbour",
     );
+    expect(requiredById<HTMLInputElement>("name-box").value).toBe("Harbour");
   });
 
   it("requiredChild names the selector that matched nothing", () => {
@@ -183,7 +209,37 @@ describe("client dom helpers", () => {
     expect(csrfTokenFor(requiredChild(document, "form"))).toBe("");
   });
 
-  it("forEachMatch runs fn for every matching element, and no others", () => {
+  it("metaCsrfToken reads the page meta tag content", () => {
+    dom.installDom('<meta name="csrf-token" content="meta-secret">');
+    expect(metaCsrfToken()).toBe("meta-secret");
+  });
+
+  it("textElement and setValueAndNotify set text, class, value, and bubbling events", () => {
+    dom.installDom('<form><input value="old"></form>');
+    const plain = textElement("span", "Hello");
+    const styled = textElement("p", "Notice", "notice");
+    expect([plain.tagName, plain.textContent, plain.className]).toEqual([
+      "SPAN",
+      "Hello",
+      "",
+    ]);
+    expect([styled.tagName, styled.textContent, styled.className]).toEqual([
+      "P",
+      "Notice",
+      "notice",
+    ]);
+
+    const form = requiredChild<HTMLFormElement>(document, "form");
+    const input = requiredChild<HTMLInputElement>(form, "input");
+    const seen: string[] = [];
+    form.addEventListener("input", () => seen.push(`input:${input.value}`));
+    form.addEventListener("change", () => seen.push(`change:${input.value}`));
+    setValueAndNotify(input, "typed");
+    setValueAndNotify(input, "committed", "change");
+    expect(seen).toEqual(["input:typed", "change:committed"]);
+  });
+
+  it("forEachMatch and enhanceAll run fn for every matching element, and no others", () => {
     dom.installDom(
       '<a class="x" href="/1"></a><a class="x" href="/2"></a>' +
         '<a class="y" href="/3"></a>',
@@ -193,5 +249,37 @@ describe("client dom helpers", () => {
       hrefs.push(link.getAttribute("href") ?? ""),
     );
     expect(hrefs).toEqual(["/1", "/2"]);
+
+    const enhanced: string[] = [];
+    enhanceAll<HTMLAnchorElement>("a.y", (link) =>
+      enhanced.push(link.getAttribute("href") ?? ""),
+    )();
+    expect(enhanced).toEqual(["/3"]);
+  });
+
+  it("createElement, setDomProps, setValue, and navigateTo update DOM targets", () => {
+    dom.installDom('<input value="old">');
+    const details = createElement("details", { open: true, title: "Info" });
+    expect([details.open, details.title]).toEqual([true, "Info"]);
+    setDomProps(details, { open: false });
+    expect(details.open).toBe(false);
+
+    const input = requiredChild<HTMLInputElement>(document, "input");
+    setValue(input, "new");
+    expect(input.value).toBe("new");
+
+    const stash = createGlobalStash();
+    const visited: string[] = [];
+    try {
+      stash.set("location", {
+        set href(url: string) {
+          visited.push(url);
+        },
+      });
+      navigateTo("/next");
+      expect(visited).toEqual(["/next"]);
+    } finally {
+      stash.restore();
+    }
   });
 });

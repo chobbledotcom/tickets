@@ -8,6 +8,7 @@ import {
   groupListingSettingsError,
 } from "#db/groups/homogeneity.ts";
 import {
+  type GroupMember,
   type GroupState,
   groupStatesTx,
   type ListingState,
@@ -31,7 +32,7 @@ import {
   TransactionValidationError,
 } from "#db/transaction.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { byId, compact, requiredMapValue } from "#fp";
+import { byId, compact, fieldById, firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { groupLeavingOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
@@ -57,13 +58,13 @@ const packageGroupMembersErrorTx = async (
   );
   if (judgeStoredQuantities) {
     const listingById = byId(listings);
-    for (const member of state.members) {
-      const quantityError = await memberCapErrorTx(
+    const quantityError = await firstProblem((member: GroupMember) =>
+      memberCapErrorTx(
         requiredMapValue(listingById, member.id),
         member.quantity,
-      );
-      if (quantityError) return quantityError;
-    }
+      ),
+    )(state.members);
+    if (quantityError) return quantityError;
   }
   return (
     (await sitePlanMemberErrorTx(listings)) ??
@@ -366,12 +367,12 @@ const addListingsBatchError = async (
   if (sitePlanError) return sitePlanError;
   const storedPlanError = await storedPlanMemberErrorTx(tx, [state]);
   if (storedPlanError) return storedPlanError;
-  const siblings: GroupListingSettings[] = [...state.members];
-  for (const checked of listings) {
-    const typeError = groupListingSettingsError(siblings, checked);
-    if (typeError) return typeError;
-    siblings.push(checked);
-  }
+  const reference: readonly GroupListingSettings[] =
+    state.members.length > 0 ? state.members : listings.slice(0, 1);
+  const typeError = await firstProblem((checked: ListingState) =>
+    groupListingSettingsError(reference, checked),
+  )(listings);
+  if (typeError) return typeError;
   const packageError = await packageMembersErrorTx(listings, state);
   if (packageError) return packageError;
   if (!state.isPackage) return null;
@@ -380,15 +381,8 @@ const addListingsBatchError = async (
   // join refuses it like any other pick-count refusal. A listing that is
   // already a member keeps its stored pick count, which the original write
   // already judged.
-  const storedQuantity = new Map(
-    state.members.map((member) => [member.id, member.quantity]),
-  );
-  for (const listing of listings) {
-    const joinError = await memberCapErrorTx(
-      listing,
-      storedQuantity.get(listing.id) ?? 1,
-    );
-    if (joinError) return joinError;
-  }
-  return null;
+  const storedQuantity = fieldById("quantity")(state.members);
+  return firstProblem((listing: ListingState) =>
+    memberCapErrorTx(listing, storedQuantity.get(listing.id) ?? 1),
+  )(listings);
 };

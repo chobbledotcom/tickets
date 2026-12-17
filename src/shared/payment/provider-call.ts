@@ -8,6 +8,8 @@
  * reading the answer differ per call. Only those two are therefore passed in.
  */
 
+import { errorResult, type Result, tryResultAsync } from "#shared/result.ts";
+
 /** What one provider call needs to know beyond the call itself. */
 export type ProviderCall<Account, Answer, Result> = {
   /** The account facts the call needs, or null when nothing is configured. */
@@ -23,24 +25,29 @@ export type ProviderCall<Account, Answer, Result> = {
   unconfigured: Result;
 };
 
+const callProvider = async <Account, Answer, ResultValue>(
+  account: Account,
+  ask: (account: Account) => Promise<Answer>,
+  failure: (error: unknown) => ResultValue | undefined,
+): Promise<Result<Answer, ResultValue>> => {
+  const response = await tryResultAsync(() => ask(account));
+  if (response.ok) return response;
+  const result = failure(response.error);
+  if (result === undefined) throw response.error;
+  return errorResult(result);
+};
+
 /** Ask one provider one thing. Only the call itself is caught: a bug in the
  * reading step stays an internal error rather than becoming a provider
  * answer. */
-export const askProvider = async <Account, Answer, Result>({
+export const askProvider = async <Account, Answer, ResultValue>({
   account,
   ask,
   failure,
   judge,
   unconfigured,
-}: ProviderCall<Account, Answer, Result>): Promise<Result> => {
+}: ProviderCall<Account, Answer, ResultValue>): Promise<ResultValue> => {
   if (account === null) return unconfigured;
-  let answer: Answer;
-  try {
-    answer = await ask(account);
-  } catch (error) {
-    const result = failure(error);
-    if (result === undefined) throw error;
-    return result;
-  }
-  return judge(answer, account);
+  const response = await callProvider(account, ask, failure);
+  return response.ok ? judge(response.value, account) : response.error;
 };

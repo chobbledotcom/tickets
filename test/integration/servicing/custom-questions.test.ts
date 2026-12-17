@@ -1,23 +1,11 @@
-/**
- * Servicing §11 — custom questions.
- *
- * A servicing event can be asked the same custom questions a customer is —
- * e.g. "which boiler model?". The create-mode loader (keyed by listing ids,
- * no attendee id) returns the listings' questions, answers entered at creation
- * are saved against the new servicing id, and editing loads + saves them.
- *
- * Implementation contract (test-first):
- *   - The servicing create/edit routes reuse `getQuestionsWithListingIds` for
- *     create-mode and `loadAttendeeQuestionData` for edit-mode (same loaders as
- *     the attendee form), and the shared answer-save step runs inside the
- *     servicing create/edit core.
- */
+/** Service events keep answers unless an edit supplies a replacement set. */
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
+import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
@@ -70,33 +58,41 @@ describeWithEnv("servicing §11 — custom questions", { db: true }, () => {
   });
 
   it("answers entered at creation are saved against the new servicing id", async () => {
-    const { id, questionId, answerId } = await listingWithAnsweredHold();
-    expect(await answersFor(id)).toContainEqual({
-      answer_id: answerId,
-      question_id: questionId,
-    });
+    const { id, listing, questionId, answerId } =
+      await listingWithAnsweredHold();
+    expect(await answersFor(id)).toEqual([
+      { answer_id: answerId, question_id: questionId },
+    ]);
+    expect(await getAttendeeActivityLog(id)).toMatchObject([
+      {
+        attendeeId: id,
+        listingId: listing.id,
+        message: "Service event 'Boiler Service' created",
+      },
+    ]);
   });
 
-  it("editing a servicing event saves its answers", async () => {
-    const { id, listing, answerId } = await listingWithAnsweredHold();
-    // Save an edit with the answer still selected: it persists (no answer drop).
+  it("an edit replaces the answers and an explicit empty set clears them", async () => {
+    const { id, listing } = await listingWithAnsweredHold();
+    const { answerId, questionId } = await attachQuestion(listing.id);
+    const input = {
+      bookings: [{ listingId: listing.id, quantity: 2 }],
+      name: "Two boilers",
+    };
     await updateServicingEvent(id, {
-      bookings: [{ listingId: listing.id, quantity: 1 }],
-      name: "Boiler Service",
+      ...input,
       questionAnswers: [{ answerId }],
     });
-    const rows = await answersFor(id);
-    expect(rows.length).toBe(1);
-    expect(rows[0]?.answer_id).toBe(answerId);
+    expect(await answersFor(id)).toEqual([
+      { answer_id: answerId, question_id: questionId },
+    ]);
+    await updateServicingEvent(id, { ...input, questionAnswers: [] });
+    expect(await answersFor(id)).toEqual([]);
   });
 
   it("saving a servicing event without questionAnswers preserves existing answers", async () => {
-    // Regression: the admin form no longer renders question fields, so
-    // updateServicingEvent receives no questionAnswers. Previously this wiped
-    // all stored answers because saveAttendeeAnswers deletes before re-inserting.
     const { id, listing, answerId, questionId } =
       await listingWithAnsweredHold();
-    // Omit questionAnswers entirely — simulates a form POST with no question fields.
     await updateServicingEvent(id, {
       bookings: [{ listingId: listing.id, quantity: 1 }],
       name: "Boiler Service Updated",

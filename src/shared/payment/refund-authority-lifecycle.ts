@@ -1,6 +1,7 @@
 // effects: pure
 /** The declared exit and destructive-write policy for every refund state. */
 
+import { minBy } from "@std/collections/min-by";
 import {
   type SqlStatement,
   sql,
@@ -242,6 +243,7 @@ export const refundLifecycleFor = (
   const recovery = rule.recovery(state);
   return {
     blocks: {
+      // single-assignment-ignore: invokes delete-move predicate on lifecycle rule
       delete: rule.stops.delete(state),
       merge: rule.stops.merge(state),
     },
@@ -258,10 +260,12 @@ export const refundMoveRefusalOrNull = (
   states: readonly RefundAuthorityState[],
   move: RowMove,
 ): string | null => {
-  const blocking = states
-    .map((state) => ({ rule: REFUND_LIFECYCLE[state.kind], state }))
-    .filter(({ rule, state }) => rule.stops[move](state))
-    .sort((one, other) => one.rule.saidFirst - other.rule.saidFirst)[0];
+  const blocking = minBy(
+    states
+      .map((state) => ({ rule: REFUND_LIFECYCLE[state.kind], state }))
+      .filter(({ rule, state }) => rule.stops[move](state)),
+    ({ rule }) => rule.saidFirst,
+  );
   return blocking === undefined
     ? null
     : blocking.rule.recovery(blocking.state).refusal;

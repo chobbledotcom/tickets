@@ -19,6 +19,9 @@ const STABLE_HOST_SUFFIXES: readonly (readonly [
  * a path segment. */
 const ZONE_HOST_SUFFIX = ".bunny.net";
 
+const hostWithPort = (url: URL, hostname: string): string =>
+  url.port === "" ? hostname : `${hostname}:${url.port}`;
+
 /** The absolute address a URL renders as: origin, path, query, and hash,
  * without the slash-only path. */
 const renderedUrl = (url: URL): string =>
@@ -56,8 +59,12 @@ export const visitSiteUrl = (siteUrl: string): string | undefined => {
   if (!hostname.endsWith(ZONE_HOST_SUFFIX)) {
     return bare ? renderedUrl(url) : siteUrl;
   }
-  url.hostname = `${hostname.slice(0, hostname.length - ZONE_HOST_SUFFIX.length)}.b-cdn.net`;
-  return renderedUrl(url);
+  const stableHost = `${hostname.slice(0, hostname.length - ZONE_HOST_SUFFIX.length)}.b-cdn.net`;
+  const rewritten = new URL(
+    `${url.pathname}${url.search}${url.hash}`,
+    `${url.protocol}//${hostWithPort(url, stableHost)}`,
+  );
+  return renderedUrl(rewritten);
 };
 
 export const toStableHostname = (hostname: string): string => {
@@ -81,12 +88,10 @@ const siteUrlObject = (siteUrl: string): URL =>
  * one entry. */
 export const siteFetchHosts = (siteUrl: string): readonly string[] => {
   const url = siteUrlObject(siteUrl);
-  const hostWithPort = (hostname: string): string =>
-    url.port === "" ? hostname : `${hostname}:${url.port}`;
   return [
     ...new Set([
-      hostWithPort(url.hostname),
-      hostWithPort(toStableHostname(url.hostname)),
+      hostWithPort(url, url.hostname),
+      hostWithPort(url, toStableHostname(url.hostname)),
     ]),
   ];
 };
@@ -97,6 +102,8 @@ export const siteFetchHosts = (siteUrl: string): readonly string[] => {
  * the host. */
 export const siteBaseUrl = (siteUrl: string): string => {
   const url = siteUrlObject(siteUrl);
-  url.hostname = toStableHostname(url.hostname);
-  return url.origin;
+  const stableHost = toStableHostname(url.hostname);
+  return stableHost === url.hostname
+    ? url.origin
+    : new URL(`${url.protocol}//${hostWithPort(url, stableHost)}`).origin;
 };

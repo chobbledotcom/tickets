@@ -16,6 +16,7 @@ import {
   createBooking,
   readPendingNotificationFlags,
   rosterAttendeeIds,
+  stubRefusedAtomicCreate,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withExpectedError, withMocks } from "#test-utils/mocks.ts";
@@ -455,5 +456,16 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
       400,
       (body) => expect(body.error).toBe("Two lines book the same slot"),
     );
+  });
+
+  it("answers 400 when the atomic create refuses", async () => {
+    const listing = await createTestListing({ name: "Refused Fair" });
+    await withMocks(stubRefusedAtomicCreate, async () => {
+      await assertJson(
+        createBooking(listing.id, { name: "Refused" }),
+        400,
+        (parsed) => expect(parsed.error).toBe("The order could not be created"),
+      );
+    });
   });
 });

@@ -35,6 +35,7 @@ import {
 } from "#payment/refund-authority-state.ts";
 import { namedError } from "#shared/named-error.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { tryResultAsync } from "#shared/result.ts";
 
 interface StoredMoveWork {
   readonly protected_state: string;
@@ -150,10 +151,10 @@ export const orRefusal = async <T>(
   work: () => Promise<T>,
   refused: (message: string) => T,
 ): Promise<T> => {
-  try {
-    return await work();
-  } catch (error) {
-    if (!(error instanceof PaymentRowsBusyError)) throw error;
-    return refused(error.message);
+  const attempt = await tryResultAsync(work);
+  if (attempt.ok) return attempt.value;
+  if (attempt.error instanceof PaymentRowsBusyError) {
+    return refused(attempt.error.message);
   }
+  throw attempt.error;
 };

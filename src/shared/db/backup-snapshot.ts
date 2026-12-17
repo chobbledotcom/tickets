@@ -10,7 +10,7 @@ import { LEGACY_LISTING_ATTRIBUTE_LINKS } from "#db/migrations/attribute-option-
 import { SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
-import { chunk, sumOf } from "#fp";
+import { chunk, collectPages, mapSequential, sumOf } from "#fp";
 import { readLimit } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -91,6 +91,36 @@ export const snapshotReader =
   async (statement) =>
     resultRows<BackupRow>(await snapshot.execute(statement));
 
+type ColumnSpec = { colList: string; cols: string[] };
+
+const columnSpec = (row: BackupRow): ColumnSpec => {
+  const cols = Object.keys(row).filter((c) => c !== ROWID_ALIAS);
+  return { colList: cols.map(quoteId).join(", "), cols };
+};
+
+type ExportCursor = {
+  columns: ColumnSpec | null;
+  cursor: number;
+  suppliedPage: BackupRow[] | undefined;
+};
+
+type InsertChunk = { count: number; sql: string };
+
+const pageInserts = (
+  quoted: string,
+  columns: ColumnSpec,
+  rows: BackupRow[],
+): InsertChunk[] => {
+  const tuple = (row: BackupRow): string =>
+    `(${columns.cols.map((c) => escapeSql(row[c])).join(", ")})`;
+  return chunk(ROWS_PER_INSERT)(rows).map((group) => ({
+    count: group.length,
+    sql: `INSERT INTO ${quoted} (${columns.colList}) VALUES ${group
+      .map(tuple)
+      .join(", ")};`,
+  }));
+};
+
 /** Export a single table as multi-row INSERT statements (deterministic order).
  *  Reads are keyset-paginated by rowid so no single response exceeds libsqld's
  *  payload cap. Every page comes from the caller's snapshot, so a dump mixes
@@ -103,41 +133,32 @@ export const exportTable = async (
   firstPage?: BackupRow[],
 ): Promise<{ sql: string; rowCount: number }> => {
   const quoted = quoteId(table);
-  const statements: string[] = [];
-  let rowCount = 0;
-  let cols: string[] = [];
-  let colList = "";
-  const tuple = (row: Record<string, unknown>): string =>
-    `(${cols.map((c) => escapeSql(row[c])).join(", ")})`;
   // App invariant: every table's rowids are positive autoincrement ids, so a
   // cursor starting below 1 reads the whole table.
-  let cursor = 0;
-  let suppliedPage = firstPage;
-
-  for (;;) {
-    const rows =
-      suppliedPage ?? (await read(tablePageStatement(table, cursor, pageSize)));
-    suppliedPage = undefined;
-    const [firstRow] = rows;
-    if (!firstRow) break;
-    if (rowCount === 0) {
-      cols = Object.keys(firstRow).filter((c) => c !== ROWID_ALIAS);
-      colList = cols.map(quoteId).join(", ");
-    }
-    for (const group of chunk(ROWS_PER_INSERT)(rows)) {
-      statements.push(
-        `INSERT INTO ${quoted} (${colList}) VALUES ${group
-          .map(tuple)
-          .join(", ")};`,
+  const inserts = await collectPages<ExportCursor, InsertChunk>(
+    { columns: null, cursor: 0, suppliedPage: firstPage },
+    async (state) => {
+      const rows =
+        state.suppliedPage ??
+        (await read(tablePageStatement(table, state.cursor, pageSize)));
+      const [firstRow] = rows;
+      if (!firstRow) return { items: [], next: null };
+      const columns = state.columns ?? columnSpec(firstRow);
+      const items = pageInserts(quoted, columns, rows);
+      if (rows.length < pageSize) return { items, next: null };
+      const nextCursor = Number(
+        requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
       );
-    }
-    rowCount += rows.length;
-    cursor = Number(
-      requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
-    );
-    if (rows.length < pageSize) break;
-  }
-  return { rowCount, sql: statements.join("\n") };
+      return {
+        items,
+        next: { columns, cursor: nextCursor, suppliedPage: undefined },
+      };
+    },
+  );
+  return {
+    rowCount: sumOf((entry: InsertChunk) => entry.count)(inserts),
+    sql: inserts.map((entry) => entry.sql).join("\n"),
+  };
 };
 
 /** Row counts for every schema table, in SCHEMA order, in one round trip. */
@@ -181,10 +202,12 @@ export const createBackup = async (): Promise<DatabaseBackup> =>
     ]);
     const sequences = resultRows<{ name: string; seq: number }>(sequenceResult);
     const read = snapshotReader(snapshot);
-    const backups: TableBackup[] = [];
     // The snapshot is one stream: its statements run one at a time.
-    for (const [index, table] of tables.entries()) {
-      backups.push({
+    const backups = await mapSequential(
+      async ([index, table]: readonly [
+        number,
+        string,
+      ]): Promise<TableBackup> => ({
         table,
         ...(await exportTable(
           table,
@@ -194,8 +217,8 @@ export const createBackup = async (): Promise<DatabaseBackup> =>
             requireValue(firstPages[index], "Backup first page result missing"),
           ),
         )),
-      });
-    }
+      }),
+    )([...tables.entries()]);
     return {
       sequences: Object.fromEntries(
         sequences.map(({ name, seq }) => [name, seq]),

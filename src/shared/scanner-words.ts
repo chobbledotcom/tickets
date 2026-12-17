@@ -217,7 +217,7 @@ export const ScannerWordsSchema = SCANNER_WORD_TABLE.Schema;
 /** The words one page shows, with each hole filled from typed values. A
  * word's holes are the keys its values must carry. */
 export type Wording = {
-  fill: <Name extends WordName>(
+  format: <Name extends WordName>(
     name: Name,
     values: Record<HoleOf<Name>, number | string>,
   ) => string;
@@ -229,7 +229,7 @@ export type Wording = {
 export const wordingOf = (words: ScannerWords): Wording => {
   const { format, word } = SCANNER_WORD_TABLE.of(words);
   return {
-    fill: format,
+    format,
     ticketCount: (count) =>
       format(count === 1 ? "ticketCountOne" : "ticketCountOther", { count }),
     word,

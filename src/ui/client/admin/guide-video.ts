@@ -3,22 +3,23 @@
  * are silent, so the player autoplays muted. Without this script, the link still
  * opens the MP4 in a new tab. */
 
-import { clickDelegate } from "#src/ui/client/dom.ts";
+import { clickDelegate, createElement } from "#src/ui/client/dom.ts";
 import { openAdminModal } from "./modal.ts";
 
 const GUIDE_VIDEO_SELECTOR = "a[data-guide-video]";
 
 const guideVideo = (src: string, title: string): HTMLVideoElement => {
-  const video = document.createElement("video");
-  video.autoplay = true;
-  video.className = "guide-video-player";
-  video.controls = true;
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = "metadata";
+  const video = createElement("video", {
+    autoplay: true,
+    className: "guide-video-player",
+    controls: true,
+    muted: true,
+    playsInline: true,
+    preload: "metadata",
+    src,
+    title,
+  });
   video.setAttribute("referrerpolicy", "no-referrer");
-  video.src = src;
-  video.title = title;
   return video;
 };
 

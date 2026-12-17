@@ -52,19 +52,24 @@ const CORE_ALIASES = [
   "attendee.pii_blob",
   "attendee.status_id",
   "attendee.split_logistics_agents",
-  "SUBSTR(listingAttendee.start_at, 1, 10) as date",
+  "COALESCE(SUBSTR(listingAttendee.start_at, 1, 10), attendee.service_date) as date",
 ];
 
 /** Each opt-in field and the SQL marker that proves it was projected. */
 const FIELD_MARKER: Record<AttendeeField, string> = {
   attachment_downloads: "attachment_downloads",
+  end_at: "listingAttendee.end_at AS end_at",
   end_date: "SUBSTR(listingAttendee.end_at, 1, 10) as end_date",
   package_group_id: "package_group_id",
   parent_listing_id: "parent_listing_id",
   price_paid: "AS price_paid",
   refunded: "AS refunded",
   remaining_balance: "AS remaining_balance",
+  service_date: "attendee.service_date AS service_date",
+  start_at: "listingAttendee.start_at AS start_at",
 };
+
+const rawDates = ["start_at", "end_at", "service_date"] as const;
 
 describe("attendeeColumns", () => {
   it("always emits every core column, for either join", () => {
@@ -82,7 +87,7 @@ describe("attendeeColumns", () => {
   });
 
   it("each field is projected only when requested", () => {
-    for (const field of ATTENDEE_FIELDS) {
+    for (const field of [...ATTENDEE_FIELDS, ...rawDates]) {
       const withField = attendeeColumns("inner", [field], "attendee").sql;
       const without = attendeeColumns("inner", [], "attendee").sql;
       assertStringIncludes(withField, FIELD_MARKER[field]);
@@ -90,10 +95,13 @@ describe("attendeeColumns", () => {
     }
   });
 
-  it("the full field set projects all six opt-in fields", () => {
+  it("the full attendee projection includes the standard fields but no raw dates", () => {
     const cols = attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql;
-    for (const marker of Object.values(FIELD_MARKER)) {
-      assertStringIncludes(cols, marker);
+    for (const field of ATTENDEE_FIELDS) {
+      assertStringIncludes(cols, FIELD_MARKER[field]);
+    }
+    for (const field of rawDates) {
+      assert(!cols.includes(FIELD_MARKER[field]));
     }
   });
 
@@ -224,10 +232,14 @@ describe("attendee filter and order SQL", () => {
     expect(listings.args).toEqual([7, 8]);
   });
 
-  it("realLinesOnly adds the quantity guard only when true", () => {
+  it("realLinesOnly adds the quantity guard only when true and keeps unlinked rows under LEFT join", () => {
     assertStringIncludes(
       attendeeFromWhere("inner", { realLinesOnly: true }).from,
       "listingAttendee.quantity > 0",
+    );
+    assertStringIncludes(
+      attendeeFromWhere("left", { realLinesOnly: true }).from,
+      "(listingAttendee.id IS NULL OR listingAttendee.quantity > 0)",
     );
     assert(
       !attendeeFromWhere("inner", { realLinesOnly: false }).from.includes(
@@ -242,7 +254,7 @@ describe("attendee filter and order SQL", () => {
     });
     assertStringIncludes(
       from,
-      "(listingAttendee.start_at IS NULL OR DATE(listingAttendee.start_at) >= ?1)",
+      "COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
     );
     expect(args).toEqual(["2026-07-12"]);
   });
@@ -298,7 +310,7 @@ describe("attendee filter and order SQL", () => {
       ],
       [
         "upcoming",
-        "ORDER BY COALESCE(listingAttendee.start_at, attendee.created), attendee.id",
+        "ORDER BY COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at",
       ],
     ];
     for (const [order, sql] of cases) {
@@ -328,14 +340,14 @@ describe("attendee SELECT — exact generated SQL", () => {
       "(SELECT COALESCE(SUM((CASE WHEN leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.dest_type = 'revenue' AND leg.dest_id = CAST(listingAttendee.listing_id AS TEXT) THEN leg.amount ELSE 0 END - CASE WHEN leg.dest_type = 'attendee' AND leg.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.source_type = 'revenue' AND leg.source_id = CAST(listingAttendee.listing_id AS TEXT) THEN leg.amount ELSE 0 END)), 0) FROM transfers AS leg WHERE ((leg.kind = 'sale' AND leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.dest_type = 'revenue' AND leg.dest_id = CAST(listingAttendee.listing_id AS TEXT) AND leg.event_group = listingAttendee.ledger_event_group) OR (leg.kind = 'tax_sale' AND leg.event_group IN (SELECT assessment.event_group FROM booking_tax_assessments AS assessment WHERE assessment.booking_group = listingAttendee.ledger_event_group) AND ((leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.dest_type = 'revenue' AND leg.dest_id = CAST(listingAttendee.listing_id AS TEXT)) OR (leg.dest_type = 'attendee' AND leg.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.source_type = 'revenue' AND leg.source_id = CAST(listingAttendee.listing_id AS TEXT))))))";
     expect(attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql).toBe(
       "attendee.id, attendee.created, attendee.kind, attendee.ticket_token_index, attendee.pii_blob, attendee.status_id, attendee.split_logistics_agents, attendee.email_pending, attendee.webhooks_pending, (CASE WHEN attendee.email_pending > 0 THEN EXISTS (\n  SELECT 1 FROM listing_attendees AS owed_line\n  JOIN listings AS owed_listing ON owed_listing.id = owed_line.listing_id\n  WHERE owed_line.attendee_id = attendee.id\n    AND owed_line.quantity > 0\n    AND EXISTS (\n      WITH RECURSIVE owed_field(rest, field) AS (\n        SELECT owed_listing.fields || ',', ''\n        UNION ALL\n        SELECT substr(rest, instr(rest, ',') + 1),\n               trim(substr(rest, 1, instr(rest, ',') - 1), ' ' || CHAR(160))\n        FROM owed_field\n        WHERE instr(rest, ',') > 0\n      )\n      SELECT 1 FROM owed_field WHERE field = 'email'\n    )\n) ELSE 0 END) as email_owed, " +
-        `listingAttendee.listing_id, SUBSTR(listingAttendee.start_at, 1, 10) as date, listingAttendee.quantity, listingAttendee.checked_in, -(SELECT COALESCE(SUM((CASE WHEN leg.dest_type = 'attendee' AND leg.dest_id = CAST(attendee.id AS TEXT) THEN leg.amount ELSE 0 END - CASE WHEN leg.source_type = 'attendee' AND leg.source_id = CAST(attendee.id AS TEXT) THEN leg.amount ELSE 0 END)), 0) FROM transfers AS leg WHERE ((leg.dest_type = 'attendee' AND leg.dest_id = CAST(attendee.id AS TEXT)) OR (leg.source_type = 'attendee' AND leg.source_id = CAST(attendee.id AS TEXT)))) AS remaining_balance, (SELECT CASE WHEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'sale' AND leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.dest_type = 'revenue' AND leg.dest_id = CAST(listingAttendee.listing_id AS TEXT) AND leg.event_group = listingAttendee.ledger_event_group) THEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'refund_sale' AND leg.source_type = 'revenue' AND leg.source_id = CAST(listingAttendee.listing_id AS TEXT) AND leg.dest_type = 'attendee' AND leg.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.reverses_group = listingAttendee.ledger_event_group) AND ${chainReturned} WHEN listingAttendee.quantity = 0 THEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'refund_cash' AND leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT)) WHEN listingAttendee.ledger_event_group = '' THEN 0 ELSE EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind GLOB 'refund_*' AND leg.reverses_group = listingAttendee.ledger_event_group) AND NOT EXISTS (SELECT 1 FROM transfers AS unreturned WHERE unreturned.kind = 'sale' AND unreturned.source_type = 'attendee' AND unreturned.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND unreturned.dest_type = 'revenue' AND unreturned.event_group = listingAttendee.ledger_event_group AND NOT EXISTS (SELECT 1 FROM transfers AS returned WHERE returned.kind = 'refund_sale' AND returned.source_type = 'revenue' AND returned.source_id = CAST(unreturned.dest_id AS TEXT) AND returned.dest_type = 'attendee' AND returned.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND returned.reverses_group = listingAttendee.ledger_event_group)) AND ${chainReturned} END) AS refunded, COALESCE(CAST(${saleTotal} * (SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group AND sibling.id <= listingAttendee.id) / NULLIF((SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group), 0) AS INTEGER) - CAST(${saleTotal} * (SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group AND sibling.id < listingAttendee.id) / NULLIF((SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group), 0) AS INTEGER), 0) AS price_paid, SUBSTR(listingAttendee.end_at, 1, 10) as end_date, listingAttendee.attachment_downloads, listingAttendee.package_group_id, listingAttendee.parent_listing_id`,
+        `listingAttendee.listing_id, COALESCE(SUBSTR(listingAttendee.start_at, 1, 10), attendee.service_date) as date, listingAttendee.quantity, listingAttendee.checked_in, -(SELECT COALESCE(SUM((CASE WHEN leg.dest_type = 'attendee' AND leg.dest_id = CAST(attendee.id AS TEXT) THEN leg.amount ELSE 0 END - CASE WHEN leg.source_type = 'attendee' AND leg.source_id = CAST(attendee.id AS TEXT) THEN leg.amount ELSE 0 END)), 0) FROM transfers AS leg WHERE ((leg.dest_type = 'attendee' AND leg.dest_id = CAST(attendee.id AS TEXT)) OR (leg.source_type = 'attendee' AND leg.source_id = CAST(attendee.id AS TEXT)))) AS remaining_balance, (SELECT CASE WHEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'sale' AND leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.dest_type = 'revenue' AND leg.dest_id = CAST(listingAttendee.listing_id AS TEXT) AND leg.event_group = listingAttendee.ledger_event_group) THEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'refund_sale' AND leg.source_type = 'revenue' AND leg.source_id = CAST(listingAttendee.listing_id AS TEXT) AND leg.dest_type = 'attendee' AND leg.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND leg.reverses_group = listingAttendee.ledger_event_group) AND ${chainReturned} WHEN listingAttendee.quantity = 0 THEN EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind = 'refund_cash' AND leg.source_type = 'attendee' AND leg.source_id = CAST(listingAttendee.attendee_id AS TEXT)) WHEN listingAttendee.ledger_event_group = '' THEN 0 ELSE EXISTS (SELECT 1 FROM transfers AS leg WHERE leg.kind GLOB 'refund_*' AND leg.reverses_group = listingAttendee.ledger_event_group) AND NOT EXISTS (SELECT 1 FROM transfers AS unreturned WHERE unreturned.kind = 'sale' AND unreturned.source_type = 'attendee' AND unreturned.source_id = CAST(listingAttendee.attendee_id AS TEXT) AND unreturned.dest_type = 'revenue' AND unreturned.event_group = listingAttendee.ledger_event_group AND NOT EXISTS (SELECT 1 FROM transfers AS returned WHERE returned.kind = 'refund_sale' AND returned.source_type = 'revenue' AND returned.source_id = CAST(unreturned.dest_id AS TEXT) AND returned.dest_type = 'attendee' AND returned.dest_id = CAST(listingAttendee.attendee_id AS TEXT) AND returned.reverses_group = listingAttendee.ledger_event_group)) AND ${chainReturned} END) AS refunded, COALESCE(CAST(${saleTotal} * (SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group AND sibling.id <= listingAttendee.id) / NULLIF((SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group), 0) AS INTEGER) - CAST(${saleTotal} * (SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group AND sibling.id < listingAttendee.id) / NULLIF((SELECT COALESCE(SUM(sibling.quantity), 0) FROM listing_attendees AS sibling WHERE sibling.attendee_id = listingAttendee.attendee_id AND sibling.listing_id = listingAttendee.listing_id AND sibling.ledger_event_group = listingAttendee.ledger_event_group), 0) AS INTEGER), 0) AS price_paid, SUBSTR(listingAttendee.end_at, 1, 10) as end_date, listingAttendee.attachment_downloads, listingAttendee.package_group_id, listingAttendee.parent_listing_id`,
     );
   });
 
   it("an empty field set under a LEFT join produces the exact core columns", () => {
     expect(attendeeColumns("left", [], "attendee").sql).toBe(
       "attendee.id, attendee.created, attendee.kind, attendee.ticket_token_index, attendee.pii_blob, attendee.status_id, attendee.split_logistics_agents, attendee.email_pending, attendee.webhooks_pending, (CASE WHEN attendee.email_pending > 0 THEN EXISTS (\n  SELECT 1 FROM listing_attendees AS owed_line\n  JOIN listings AS owed_listing ON owed_listing.id = owed_line.listing_id\n  WHERE owed_line.attendee_id = attendee.id\n    AND owed_line.quantity > 0\n    AND EXISTS (\n      WITH RECURSIVE owed_field(rest, field) AS (\n        SELECT owed_listing.fields || ',', ''\n        UNION ALL\n        SELECT substr(rest, instr(rest, ',') + 1),\n               trim(substr(rest, 1, instr(rest, ',') - 1), ' ' || CHAR(160))\n        FROM owed_field\n        WHERE instr(rest, ',') > 0\n      )\n      SELECT 1 FROM owed_field WHERE field = 'email'\n    )\n) ELSE 0 END) as email_owed, " +
-        "COALESCE(listingAttendee.listing_id, 0) as listing_id, SUBSTR(listingAttendee.start_at, 1, 10) as date, COALESCE(listingAttendee.quantity, 0) as quantity, COALESCE(listingAttendee.checked_in, 0) as checked_in",
+        "COALESCE(listingAttendee.listing_id, 0) as listing_id, COALESCE(SUBSTR(listingAttendee.start_at, 1, 10), attendee.service_date) as date, COALESCE(listingAttendee.quantity, 0) as quantity, COALESCE(listingAttendee.checked_in, 0) as checked_in",
     );
   });
   it("a multi-filter read builds the exact FROM/WHERE/ORDER, AND-joined", () => {
@@ -346,7 +358,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "created_desc",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND (listingAttendee.start_at IS NULL OR DATE(listingAttendee.start_at) >= ?3) ORDER BY attendee.created DESC",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
     );
   });
 
@@ -368,7 +380,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "upcoming",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id JOIN listings AS listing ON listingAttendee.listing_id = listing.id WHERE attendee.kind IN ('attendee', 'servicing') AND listingAttendee.quantity > 0 AND listing.listing_type = 'daily' AND listingAttendee.start_at < ?1 AND listingAttendee.end_at > ?2 ORDER BY COALESCE(listingAttendee.start_at, attendee.created), attendee.id",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id JOIN listings AS listing ON listingAttendee.listing_id = listing.id WHERE attendee.kind IN ('attendee', 'servicing') AND listingAttendee.quantity > 0 AND listing.listing_type = 'daily' AND listingAttendee.start_at < ?1 AND listingAttendee.end_at > ?2 ORDER BY COALESCE(DATE(MIN(listingAttendee.start_at) OVER (PARTITION BY attendee.id)), attendee.service_date, attendee.created), attendee.id, listingAttendee.start_at",
     );
   });
 });

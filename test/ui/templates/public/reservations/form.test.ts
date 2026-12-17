@@ -361,7 +361,9 @@ describe("ticketPage — fields & form", () => {
     const html = ticketPage({ listings, slugs: ["ab12c", "cd34e"] });
     expectIncludesAll(html, [
       "<select",
-      '<form action="/ticket/ab12c+cd34e" autocomplete="off" method="POST">',
+      'action="/ticket/ab12c+cd34e"',
+      'method="POST"',
+      "data-ticket-order",
       '<fieldset class="ticket-listings"><legend>Select items</legend>',
       'formaction="/calculate/ab12c+cd34e"',
     ]);

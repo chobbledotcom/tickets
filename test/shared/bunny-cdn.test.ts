@@ -84,5 +84,28 @@ describeWithEnv(
       ).toEqual({ error: "set failed", ok: false });
       expect(names).toEqual(["FIRST", "SECOND"]);
     });
+
+    it("labels a secret write failure during prepareSite", async () => {
+      stubs.push(
+        stub(bunnyCdnApi, "createEdgeScript", () =>
+          Promise.resolve({
+            defaultHostname: "child.b-cdn.net",
+            ok: true,
+            pullZoneId: 9,
+            scriptId: 42,
+          }),
+        ),
+        stub(bunnyCdnApi, "configurePullZoneCache", () =>
+          Promise.resolve({ ok: true }),
+        ),
+        stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+          Promise.resolve({ error: "secret boom", ok: false }),
+        ),
+      );
+
+      expect(
+        await bunnyHostingProvider.prepareSite("Child", "code", [["K", "V"]]),
+      ).toEqual({ error: "Failed to set secrets: secret boom", ok: false });
+    });
   },
 );

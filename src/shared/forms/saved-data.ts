@@ -2,6 +2,7 @@
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field, FieldType } from "#shared/forms/field.ts";
 import { readSubmittedFieldValue } from "#shared/forms/submitted-value.ts";
+import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import {
   currentRequestStore,
   requestSlot,
@@ -13,13 +14,14 @@ const SENSITIVE_FIELD_TYPES: ReadonlySet<FieldType> = new Set([
   "file",
 ]);
 
-export type SavedFormState = { form: FormParams | null };
+export type SavedFormState = StateCell<FormParams | null>;
 
-const SAVED_FORM_SLOT = storeSlot("savedForm", () => ({ form: null }));
+const SAVED_FORM_SLOT = storeSlot("savedForm", () =>
+  stateCell<FormParams | null>(null),
+);
 
 const stashForm = (form: FormParams | null): void => {
-  const slot = requestSlot(SAVED_FORM_SLOT);
-  if (slot) slot.form = form;
+  requestSlot(SAVED_FORM_SLOT)?.write(form);
 };
 
 export const setSavedFormData = (form: FormParams): void => stashForm(form);
@@ -27,10 +29,10 @@ export const setSavedFormData = (form: FormParams): void => stashForm(form);
 export const clearSavedFormData = (): void => stashForm(null);
 
 export const getSavedFormData = (): FormParams | null =>
-  currentRequestStore()?.savedForm?.form ?? null;
+  currentRequestStore()?.savedForm?.get() ?? null;
 
 export const savedFormValue = (name: string): string =>
-  currentRequestStore()?.savedForm?.form?.getString(name) ?? "";
+  getSavedFormData()?.getString(name) ?? "";
 
 /** The submitted value of one field exactly as the operator sent it, or null
  * when this form never carried the field. A pre-filled field needs this
@@ -38,13 +40,13 @@ export const savedFormValue = (name: string): string =>
  * field is not. Markdown fields keep their indentation because no trimming
  * happens here. */
 export const savedFormValueOrNull = (name: string): string | null => {
-  const form = currentRequestStore()?.savedForm?.form;
+  const form = getSavedFormData();
   return form?.has(name) ? form.get(name) : null;
 };
 
 /** Return a restorable field value without exposing passwords, secrets, or files. */
 export const getSavedFieldValue = (field: Field): string => {
-  const form = currentRequestStore()?.savedForm?.form;
+  const form = getSavedFormData();
   if (!form || SENSITIVE_FIELD_TYPES.has(field.type) || field.secret) return "";
   if (field.type === "checkbox-group") return form.getAll(field.name).join(",");
   return readSubmittedFieldValue(form, field) ?? "";
