@@ -22,7 +22,10 @@ import {
   type DailyDateFilter,
 } from "#templates/public/listing-cards.tsx";
 import type { GroupWithMembers, ListingWithCount } from "#types";
-import { applyParentSoldOut, classifyForDiscovery } from "./discovery.ts";
+import {
+  applyParentSoldOut,
+  type DiscoveryClassification,
+} from "./discovery.ts";
 import {
   addCatalogPageImageUrls,
   loadGroupCardImages,
@@ -31,20 +34,22 @@ import {
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 
-const buildPublicListingCards = async (listings: ListingWithCount[]) => {
-  const [classification, ticketListings, attributesByListing] =
-    await Promise.all([
-      classifyForDiscovery(listings),
-      buildTicketListingsWithGroupCapacity(listings),
-      getSelectedAttributesForListings(listings.map((listing) => listing.id)),
-    ]);
+const buildPublicListingCards = async (
+  listings: ListingWithCount[],
+  classification: Promise<DiscoveryClassification>,
+) => {
+  const [ticketListings, attributesByListing] = await Promise.all([
+    buildTicketListingsWithGroupCapacity(listings),
+    getSelectedAttributesForListings(listings.map((listing) => listing.id)),
+  ]);
+  // The capacity and attribute reads start before the classification. Only
+  // the card states wait for it, so the two read sets overlap.
+  const { addOnChildIds, nonStandaloneChildIds, soldOutParentIds } =
+    await classification;
   return {
     attributesByListing,
-    childStateOf: childCardState(
-      classification.nonStandaloneChildIds,
-      classification.addOnChildIds,
-    ),
-    listings: applyParentSoldOut(ticketListings, classification),
+    childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
+    listings: applyParentSoldOut(ticketListings, { soldOutParentIds }),
   };
 };
 
@@ -95,11 +100,12 @@ export const loadCatalogPageCards = async (
   holidays: Holiday[],
   intro: string | null,
   interleaveGroups: boolean,
+  classification: Promise<DiscoveryClassification>,
 ) => {
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
   const [cards, dates, images] = await Promise.all([
-    buildPublicListingCards(rows),
+    buildPublicListingCards(rows, classification),
     loadPublicDateFilter(request, rows, holidays, publicGroups),
     loadGroupCardImages(galleryView, groups),
     addCatalogPageImageUrls(rows, groups, intro),

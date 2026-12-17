@@ -206,7 +206,7 @@ const asSoldOut = (info: TicketListing): TicketListing => ({
  * sold-out state. */
 export const applyParentSoldOut = (
   listings: readonly TicketListing[],
-  { soldOutParentIds }: DiscoveryClassification,
+  { soldOutParentIds }: Pick<DiscoveryClassification, "soldOutParentIds">,
 ): TicketListing[] =>
   listings.map((info) =>
     soldOutParentIds.has(info.listing.id) ? asSoldOut(info) : info,

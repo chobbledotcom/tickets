@@ -18,9 +18,6 @@ describe("parent sold-out projections", () => {
   it("sets both sold-out fields on a classified parent", () => {
     const parent = ticketListing(1);
     const [result] = applyParentSoldOut([parent], {
-      addOnChildIds: new Set(),
-      childIds: new Set(),
-      nonStandaloneChildIds: new Set(),
       soldOutParentIds: new Set([parent.listing.id]),
     });
 
