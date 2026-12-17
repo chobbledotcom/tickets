@@ -5,6 +5,7 @@ import {
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
+  existingByKeyMap,
   loadExistingLines,
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
@@ -303,16 +304,11 @@ export const updateServicingEvent = async (
     loadExistingLines(id),
     prepareServicingAnswers(id, input.questionAnswers),
   ]);
-  const guard =
-    expectedRevision === undefined
-      ? []
-      : [
-          servicingRevisionGuardSql(id, {
-            holdsSignature: holdsSignatureFromRows(holds),
-            piiBlob,
-            serviceDate,
-          }),
-        ];
+  const guard = servicingRevisionGuardSql(id, {
+    holdsSignature: holdsSignatureFromRows(holds),
+    piiBlob,
+    serviceDate,
+  });
   const editResult = await attendeesApi.applyAttendeeAtomicEdit(
     id,
     servicingPii(name, current.ticketToken),
@@ -320,15 +316,15 @@ export const updateServicingEvent = async (
     {
       allowEmptyLines: true,
       allowOverbook: input.allowOverbook ?? false,
-      existing,
+      existingByKey: existingByKeyMap(existing),
       work: {
         after: [
           serviceDateUpdate(id, resolvedServiceDate(input, current.date)),
           ...(answers ? attendeeAnswerSaveStatements(answers) : []),
         ],
-        before: guard,
+        before: [guard],
         onGuardFailure: async (failed) => {
-          if (failed === "before") {
+          if (failed === "changed") {
             // A no-op save also replaces the sealed name. The guard proves
             // the conflict even if the visible revision matches again.
             const latest = await runWithPrimaryReads(() =>

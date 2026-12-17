@@ -124,6 +124,8 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
               stubResultSet([
                 {
                   attendeeId: 1,
+                  endAt: null,
+                  id: 1,
                   packageGroupId: 0,
                   parentListingId: 0,
                   quantity: 2,

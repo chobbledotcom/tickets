@@ -292,6 +292,7 @@
   "admin.attendee_table.column.status.label": "Status",
   "admin.attendee_table.column.status.description": "Shows the check-in action or current state.",
   "error.not_enough_spots": "Not enough spots available",
+  "error.booking_changed": "The booking changed. Nothing was saved. Check the dates and quantities before you try again.",
   "error.subscription_live": "This order has a subscription that still charges. Cancel the subscription first.",
   "error.no_payment_to_refund": "This customer has no payment to refund.",
   "error.payment_history_incomplete": "This customer has older payment history that cannot be refunded here. Refund it directly through the payment provider. No money was sent.",
