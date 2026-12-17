@@ -394,15 +394,20 @@ export const decidePublicGroupsAndClassification = async (
 };
 
 /** Every non-hidden bookable group, with the one discovery classification the
- *  calling page's cards and feeds share. `listings` is the page's own catalog
- *  load, so the classification starts when the load resolves. */
+ *  calling page's cards and feeds share. The page's own catalog load runs
+ *  beside the group read, and the classification starts when both resolve. */
 export const loadBookableGroupsAndClassification = async (
-  listings: Promise<{ listings: readonly ListingWithCount[] }>,
-): Promise<DecidedGroupsAndClassification> =>
-  decidePublicGroupsAndClassification(await groups.getAll(), {
+  listingsLoad: Promise<{ listings: readonly ListingWithCount[] }>,
+): Promise<DecidedGroupsAndClassification> => {
+  const [candidates, { listings }] = await Promise.all([
+    groups.getAll(),
+    listingsLoad,
+  ]);
+  return decidePublicGroupsAndClassification(candidates, {
     gate: "bookable",
-    listings: listings.then(({ listings }) => listings),
+    listings: Promise.resolve(listings),
   });
+};
 
 /** Packages a public surface can advertise as first-class products. */
 export const loadBookablePackages = async (): Promise<GroupWithMembers[]> =>
