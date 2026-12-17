@@ -17,6 +17,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import {
+  createAnnualInspectionEvent,
   createDailyListingPair,
   createServicingHold,
   decryptFirstServicingAttendee,
@@ -303,18 +304,27 @@ describeWithEnv(
       });
     });
 
-    it("a held listing that has been deleted shows a removal indicator", async () => {
-      // A booking row left pointing at a deleted listing (an orphaned hold, e.g.
-      // from a partial failure or direct DB edit) must not be silently hidden:
-      // the edit page surfaces a "will be removed on save" indicator so the
-      // operator sees the repair instead of a form that quietly drops it.
-      const { holdId, listing } = await createHeldListing("Doomed Room", 3);
-      // Delete the listing row directly, leaving the booking link in place —
-      // the inconsistent state the indicator is for.
-      await getDb().execute(sql`DELETE FROM listings WHERE id = ${listing.id}`);
-
-      const body = await renderAdminPage(`/admin/servicing/${holdId}`);
-      expectIncludesAll(body, ["no longer exist", "will be removed"]);
+    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+      const [hall, studio] = await createDailyListingPair("Hall", "Studio");
+      const event = await createAnnualInspectionEvent(hall, studio);
+      const revision = servicingStateRevision(event);
+      using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
+        const result = await read();
+        await getDb().execute(
+          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+        );
+        return result;
+      });
+      await expect(
+        updateServicingEvent(
+          event.id,
+          { bookings: event.bookings, name: "Renamed" },
+          revision,
+        ),
+      ).rejects.toBeInstanceOf(StaleServicingEditError);
+      expect((await getServicingEvent(event.id))?.name).toBe(
+        "Annual Inspection",
+      );
     });
   },
 );

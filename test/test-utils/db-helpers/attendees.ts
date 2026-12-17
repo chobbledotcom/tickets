@@ -287,8 +287,20 @@ export const buildAttendeeEditForm = async (
     "#routes/admin/attendee-form-dates.ts"
   );
   const { loadExistingLines } = await import("#db/attendees/atomic-update.ts");
-  const existing = await loadExistingLines(attendeeId);
-  const shared = resolveSharedDates(existing.map(({ booking }) => booking));
+  const [existing, { rows }] = await Promise.all([
+    loadExistingLines(attendeeId),
+    execute(sql`SELECT id, listing_type FROM listings`),
+  ]);
+  const listingTypes = new Map(
+    rows.map((row) => [
+      Number(row.id),
+      row.listing_type === "daily" ? ("daily" as const) : ("standard" as const),
+    ]),
+  );
+  const shared = resolveSharedDates(
+    existing.map(({ booking }) => booking),
+    listingTypes,
+  );
   const lines = overrides.lines ?? existing.map(attendeeLineInput);
   const form: Record<string, string> = {
     address: overrides.address ?? "",

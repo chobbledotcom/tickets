@@ -29,7 +29,7 @@ import { getAllListings } from "#db/listings/records.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { filter, identity, mapById, requiredMapValue } from "#fp";
+import { fieldById, filter, identity, mapById, requiredMapValue } from "#fp";
 import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
@@ -288,7 +288,10 @@ export const buildEditFormFromAttendee = (
   renderListings: ListingWithCount[],
   packagePaths: PackagePath[],
 ): { parsed: ParsedAttendeeForm; hasMixedTimings: boolean } => {
-  const shared = resolveSharedDates(existing.map((e) => e.booking));
+  const shared = resolveSharedDates(
+    existing.map((e) => e.booking),
+    fieldById("listingType")(renderListings),
+  );
   return {
     hasMixedTimings: shared.hasMixedTimings,
     parsed: {
@@ -319,6 +322,7 @@ interface BuildTemplateDataOpts {
   formError?: string | null | undefined;
   hasMixedTimings?: boolean | undefined;
   lineAnswerInput?: FormParams | undefined;
+  mixedTimingsReplacing?: boolean | undefined;
   questions?: QuestionWithAnswers[] | undefined;
   returnUrl?: string | undefined;
   saveError?: string | undefined;
@@ -384,6 +388,20 @@ interface TemplateDataInput {
   parsed: ParsedAttendeeForm;
 }
 
+const templateOptions = (opts: BuildTemplateDataOpts) => ({
+  atBooking: opts.atBooking ?? [],
+  attendeeError: opts.attendeeError ?? null,
+  dateError: opts.dateError ?? null,
+  formError: opts.formError ?? null,
+  hasMixedTimings: opts.hasMixedTimings ?? false,
+  mixedTimingsReplacing: opts.mixedTimingsReplacing ?? false,
+  questions: opts.questions ?? [],
+  returnUrl: opts.returnUrl,
+  saveError: opts.saveError,
+  selectedAnswerIds: opts.selectedAnswerIds ?? [],
+  selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
+});
+
 /** Assemble the form view model from already-loaded data. */
 const assembleTemplateData = (
   input: TemplateDataInput,
@@ -392,9 +410,8 @@ const assembleTemplateData = (
   const { attendee, mode, opts, parsed } = input;
   const { logistics, orderSummary, pathNames, statuses, warnings } = parts;
   return {
-    atBooking: opts.atBooking ?? [],
+    ...templateOptions(opts),
     attendee,
-    attendeeError: opts.attendeeError ?? null,
     balanceNotice: attendeeBalanceNotice(
       statuses.find((status) => status.id === parsed.statusId) ?? null,
       // The balance is ledger-projected (no form field). Create mode starts at 0.
@@ -403,15 +420,12 @@ const assembleTemplateData = (
       orderSummary?.depositPaid ?? 0,
     ),
     currency: settingsRead.currency,
-    dateError: opts.dateError ?? null,
-    formError: opts.formError ?? null,
     // The shared date range only affects daily listings. The form's rendered
     // lines cover every active listing plus any inactive one this attendee
     // already books. A daily line here is exactly when the dates matter.
     hasDailyListings: parsed.lines.some(
       (l) => l.listing?.listingType === "daily",
     ),
-    hasMixedTimings: opts.hasMixedTimings ?? false,
     holdsLineAnswers: false,
     lineAnswerFields: [],
     lineWarnings: warnings.byListing,
@@ -420,11 +434,6 @@ const assembleTemplateData = (
     packageNamesById: pathNames.packageNamesById,
     parentNamesById: pathNames.parentNamesById,
     parsed,
-    questions: opts.questions ?? [],
-    returnUrl: opts.returnUrl,
-    saveError: opts.saveError,
-    selectedAnswerIds: opts.selectedAnswerIds ?? [],
-    selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
     statuses,
     taxPolicy: settingsRead.tax,
     topWarnings: warnings.top,
