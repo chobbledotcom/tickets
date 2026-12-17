@@ -22,6 +22,22 @@ describe("service event hold preview", () => {
           ]
         : [],
     );
+    const initialDraft = {
+      daysValid: true,
+      daysValue: "2",
+      fields: [
+        {
+          daily: true,
+          name: "Studio",
+          rawQuantity: "2",
+          savedRange: "Wednesday 5 January 2028",
+        },
+        { daily: false, name: "Hall", rawQuantity: "1" },
+        { daily: true, name: "<b>Gym</b>", rawQuantity: "0" },
+      ],
+      mixed: timing.hasMixedTimings ? timing : null,
+      startDate: "2027-12-31",
+    };
     const window = dom.installDom(`
       <form id="servicing-form">
         <input name="startDate" value="2027-12-31">
@@ -29,7 +45,7 @@ describe("service event hold preview", () => {
         <input name="studio" data-hold-daily data-hold-listing="Studio" data-hold-range="Wednesday 5 January 2028" value="2">
         <input name="hall" data-hold-listing="Hall" value="1">
         <input name="extra" data-hold-daily data-hold-listing="&lt;b&gt;Gym&lt;/b&gt;" value="0">
-        ${HoldPreview({ timing })}
+        ${HoldPreview({ draft: initialDraft, timing })}
       </form>`);
     initHoldPreview();
     const output = requireElement(window.document, "output");
@@ -85,8 +101,15 @@ describe("service event hold preview", () => {
 
   it("keeps saved days, applies the shared range to new holds and dates an empty job", () => {
     const { edit } = draft(true);
-    expect(edit("extra", "1")).toContain(
-      "Studio (2) · Wednesday 5 January 2028, <b>Gym</b> (1) · 31 December 2027 – 1 January 2028",
+    expect(edit("extra", "1")).toBe(
+      `Places per day: Studio (2) · Wednesday 5 January 2028, <b>Gym</b> (1) · 31 December 2027 – 1 January 2028. ${standard} ${effect}`,
+    );
+    expect(edit("startDate", "2028-01-01")).toBe(
+      `Places per day: Studio (2), <b>Gym</b> (1). Days: 2 (1–2 January 2028). ${standard} ${effect}`,
+    );
+    edit("startDate", "2027-12-31");
+    expect(edit("dayCount", "")).toBe(
+      `Places per day: Studio (2), <b>Gym</b> (1). Days: 1 (Friday 31 December 2027). ${standard} ${effect}`,
     );
     expect(edit("dayCount", "1")).toBe(
       `Places per day: Studio (2), <b>Gym</b> (1). Days: 1 (Friday 31 December 2027). ${standard} ${effect}`,

@@ -47,7 +47,6 @@ src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8 
 # servicing pages (features/admin/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
 src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:133r581 # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
-src/features/admin/servicing/page.tsx::servicingEventsTable~0lj3tr9  ?? → || audited:1rzx9cm # A saved listing name is never empty. An absent listing gives undefined.
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

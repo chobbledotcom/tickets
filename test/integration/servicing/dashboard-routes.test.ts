@@ -1,19 +1,23 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import { getDb } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  expectFormErrorPage,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookableStartDates,
   createDailyTestListing,
   createTestListing,
   dailySwitchForm,
+  deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import {
+  createAnnualInspectionEvent,
+  createDailyListingPair,
   createServicingHold,
   createTestServicingEvent,
   getServicingEvent,
@@ -34,17 +38,10 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       bookings: [{ date: "2099-07-01", listingId: listing.id, quantity: 2 }],
       name: "Route Service",
     });
-    const deletedListing = await createTestListing({
-      maxAttendees: 5,
-      name: "Deleted Route Listing",
-    });
     await createTestServicingEvent({
-      bookings: [{ listingId: deletedListing.id, quantity: 1 }],
+      bookings: [],
       name: "Undated Route Service",
     });
-    await getDb().execute(
-      sql`DELETE FROM listings WHERE id = ${deletedListing.id}`,
-    );
 
     const html = await renderAdminPage("/admin/servicing");
 
@@ -55,8 +52,8 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       "Route Room",
       "<td>2</td>",
       "Undated Route Service",
+      "No places held",
     ]);
-    assert(!html.includes("Deleted Route Listing"));
   });
 
   it("the servicing update route updates name and booking quantity", async () => {
@@ -182,10 +179,31 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       standard,
       { date, durationDays: 2, listingId: studio.id, quantity: 1 },
       { date, durationDays: 2, listingId: yard.id, quantity: 1 },
-      { date: day, durationDays: 1, listingId: hall.id, quantity: 3 },
+      { date: day!, durationDays: 1, listingId: hall.id, quantity: 3 },
     ];
     expect(await save(date)).toEqual(mixed);
     expect(await save(date, "2")).toEqual(mixed);
+    expect(await save(date, "3")).toEqual([
+      standard,
+      { date, durationDays: 3, listingId: hall.id, quantity: 3 },
+      { date, durationDays: 3, listingId: studio.id, quantity: 1 },
+      { date, durationDays: 3, listingId: yard.id, quantity: 1 },
+    ]);
+    // Re-seed mixed dates, then verify explicit blank dayCount collapses onto 1 day.
+    await updateServicingEvent(id, {
+      bookings: mixed,
+      name: "Roof repairs",
+    });
+    expect(await save(date, "")).toEqual([
+      standard,
+      { date, durationDays: 1, listingId: hall.id, quantity: 3 },
+      { date, durationDays: 1, listingId: studio.id, quantity: 1 },
+      { date, durationDays: 1, listingId: yard.id, quantity: 1 },
+    ]);
+    await updateServicingEvent(id, {
+      bookings: mixed,
+      name: "Roof repairs",
+    });
     const moved = "2099-06-01";
     expect(await save(moved, "2")).toEqual([
       standard,
@@ -193,6 +211,78 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       { date: moved, durationDays: 2, listingId: studio.id, quantity: 1 },
       { date: moved, durationDays: 2, listingId: yard.id, quantity: 1 },
     ]);
+  });
+
+  it("refuses a stale edit with 409 after a concurrent daily-to-standard switch", async () => {
+    const [hall, studio] = await createDailyListingPair("Hall", "Studio");
+    const before = await createAnnualInspectionEvent(hall, studio);
+    const staleRevision = servicingStateRevision(before);
+    const switched = await adminFormPost(
+      `/admin/listing/${hall.id}/edit`,
+      dailySwitchForm(hall, { listingType: "standard" }),
+    );
+    expect(switched.response.status).toBe(302);
+    const { response } = await adminFormPost(`/admin/servicing/${before.id}`, {
+      dayCount: "1",
+      name: "Renamed repairs",
+      [`quantity${hall.id}`]: "2",
+      [`quantity${studio.id}`]: "1",
+      servicingRevision: staleRevision,
+      startDate: "2026-07-01",
+    });
+    await expectFormErrorPage(
+      response,
+      "This service event changed while you were editing it.",
+      409,
+    );
+    // Studio's hold must stay on 2026-07-02, not overwritten to 2026-07-01.
+    expect((await getServicingEvent(before.id))?.bookings).toContainEqual({
+      date: "2026-07-02",
+      durationDays: 1,
+      listingId: studio.id,
+      quantity: 1,
+    });
+  });
+
+  it("reports 409 on a stale inactive hold release and names a newly deactivated listing", async () => {
+    const active = await createTestListing({ maxAttendees: 5, name: "Stage" });
+    const inactive = await createTestListing({
+      maxAttendees: 5,
+      name: "Old Barn",
+    });
+    const before = await createTestServicingEvent({
+      bookings: [
+        { listingId: active.id, quantity: 1 },
+        { listingId: inactive.id, quantity: 2 },
+      ],
+      name: "Check",
+    });
+    await deactivateTestListing(inactive.id);
+    const staleRevision = servicingStateRevision(before);
+    await updateServicingEvent(before.id, {
+      bookings: [{ listingId: active.id, quantity: 1 }],
+      name: "Check",
+    });
+    const stalePost = await adminFormPost(`/admin/servicing/${before.id}`, {
+      name: "Renamed check",
+      [`quantity${active.id}`]: "1",
+      [`quantity${inactive.id}`]: "2",
+      servicingRevision: staleRevision,
+    });
+    await expectFormErrorPage(
+      stalePost.response,
+      "This service event changed while you were editing it.",
+      409,
+    );
+    const deactivatedCreate = await adminFormPost("/admin/servicing/new", {
+      name: "New job",
+      [`quantity${inactive.id}`]: "1",
+    });
+    await expectFormErrorPage(
+      deactivatedCreate.response,
+      "Not enough spots available for: Old Barn",
+      422,
+    );
   });
 
   it("the servicing update route records costs when amount is present", async () => {

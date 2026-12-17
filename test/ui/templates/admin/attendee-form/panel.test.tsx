@@ -227,11 +227,21 @@ describe("attendee form panel", () => {
     assertStringIncludes(html, '<option selected value="2">2 days</option>');
   });
 
-  it("warns when daily timings disagree", () => {
+  it("warns when daily timings disagree and reflects diverged drafts", () => {
     const html = render({ hasDailyListings: true, hasMixedTimings: true });
     assertStringIncludes(
       html,
-      '<output class="warning">The saved bookings have different start dates or lengths. Leave both boxes unchanged to keep those dates. Change either box to apply the same dates to all daily listings.</output>',
+      '<output class="warning">The saved bookings have different start dates or lengths. Leave Start date and Length unchanged above to keep those dates. Change either to apply the same dates to all daily listings.</output>',
+    );
+    const replacing = render({
+      hasDailyListings: true,
+      hasMixedTimings: true,
+      mixedTimingsReplacing: true,
+      parsed: parsed({ dayCount: null }),
+    });
+    assertStringIncludes(
+      replacing,
+      '<output class="warning">The saved bookings have different start dates or lengths. Saving these dates will apply them to all daily listings.</output>',
     );
   });
 

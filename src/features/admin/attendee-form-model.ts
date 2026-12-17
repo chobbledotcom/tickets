@@ -22,6 +22,7 @@ import {
   type PackagePricesByListingId,
   parseLines,
 } from "#routes/admin/attendee-form-lines.ts";
+import { parseBookingDays } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import {
@@ -34,11 +35,7 @@ import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
-import {
-  type ContactInfo,
-  clampDurationDays,
-  type ListingWithCount,
-} from "#types";
+import type { ContactInfo, ListingWithCount } from "#types";
 
 // ---------------------------------------------------------------------------
 // Field-name constants — single source of truth for template + parser
@@ -101,8 +98,8 @@ export type ParsedAttendeeForm = ContactInfo & {
   statusId: number | null;
   /** Shared start date (YYYY-MM-DD) for every daily listing, "" when unset. */
   startDate: string;
-  /** Shared range length in days (≥ 1) for every daily listing. */
-  dayCount: number;
+  /** Shared range length in days (≥ 1) for every daily listing, or null when invalid. */
+  dayCount: number | null;
   lines: AttendeeFormLine[];
   returnUrl: string;
 };
@@ -139,9 +136,6 @@ export const isRetainedLine = (
   line: AttendeeFormLine,
 ): line is ResolvedFormLine => isBookedLine(line) || isNoQuantityLine(line);
 
-const clampDayCount = (raw: number | null): number =>
-  clampDurationDays(raw ?? 1);
-
 /**
  * The status an attendee resolves to: their submitted choice, or the public
  * default (the status new bookings start in) when none was given. The form
@@ -158,11 +152,14 @@ export const parseAttendeeForm = (
   listingsById: Map<number, ListingWithCount>,
   existingByKey: Map<string, ListingAttendeeRow> = new Map(),
   packagesByListingId: PackagePricesByListingId = new Map(),
+  fallbackDayCount = 1,
 ): ParsedAttendeeForm => {
   const statusIdRaw = form.getOptionalInt(STATUS_FIELD);
   return {
     ...contactInfoFrom((key) => form.getString(CONTACT_INFO_FIELDS[key].form)),
-    dayCount: clampDayCount(form.getOptionalInt(DAY_COUNT_FIELD)),
+    dayCount: form.has(DAY_COUNT_FIELD)
+      ? parseBookingDays(form.getString(DAY_COUNT_FIELD))
+      : fallbackDayCount,
     lines: parseLines(
       form,
       (id, key) => {
@@ -188,7 +185,10 @@ export const parseAttendeeForm = (
  * for standard listings. */
 const lineDate = (line: ResolvedFormLine, parsed: ParsedAttendeeForm) =>
   countsPerDate(line.listing.listingType)
-    ? { date: parsed.startDate, durationDays: parsed.dayCount }
+    ? {
+        date: parsed.startDate,
+        durationDays: requireValue(parsed.dayCount, "Validated day count"),
+      }
     : { date: null, durationDays: 1 };
 
 /** The booking fields every persisted line carries — its date range, its own
@@ -275,7 +275,10 @@ export const toDesiredLines = (
   // persist (become/stay a quantity-0 row) rather than fall out and be
   // deleted.
   parsed.lines.filter(isRetainedLine).map((line): DesiredListingLine => {
-    const stored = preserveStoredDates ? line.existingBooking : null;
+    const stored =
+      preserveStoredDates && countsPerDate(line.listing.listingType)
+        ? line.existingBooking
+        : null;
     return {
       ...lineBookingFields(line, parsed),
       ...(stored?.start_at

@@ -758,7 +758,6 @@
   "test/integration/servicing/capacity-boundaries.test.ts": 1,
   "test/integration/servicing/cross-feature.test.ts": 2,
   "test/integration/servicing/custom-questions.test.ts": 2,
-  "test/integration/servicing/dashboard-routes.test.ts": 1,
   "test/integration/servicing/date-boundaries.test.ts": 2,
   "test/integration/servicing/deletion.test.ts": 3,
   "test/integration/servicing/exclusion.test.ts": 4,

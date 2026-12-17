@@ -8,6 +8,8 @@ import {
 } from "#routes/admin/servicing/page.tsx";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { FormParams } from "#shared/form-data.ts";
+import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { servicingEventDateLabel } from "#templates/admin/servicing-events.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,6 +18,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   createServicingEvent,
   recordServiceCost,
@@ -93,6 +96,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
         bookings: [],
         date: "2026-07-01",
         id: 1,
+        listingTypes: new Map(),
         name: "Finished service",
         ticketToken: "test-token",
       },
@@ -109,7 +113,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     ]);
   });
 
-  it("keeps only held inactive listings and reports deleted holds", () => {
+  it("keeps only held inactive listings", () => {
     const active = testListingWithCount({
       id: 1,
       name: "Main hall",
@@ -131,17 +135,19 @@ describeWithEnv("servicing cost page", { db: true }, () => {
         bookings: [
           { listingId: 1, quantity: 1 },
           { listingId: 3, quantity: 1 },
-          { listingId: 9, quantity: 1 },
         ],
         date: null,
         id: 7,
+        listingTypes: new Map([
+          [1, "standard"],
+          [3, "standard"],
+        ]),
         name: "Service",
         ticketToken: "tok",
       },
     );
 
-    expect(result.deletedHolds).toEqual([9]);
-    expect(result.listings.map((listing) => listing.id)).toEqual([1, 3]);
+    expect(result.map((listing) => listing.id)).toEqual([1, 3]);
   });
 
   it("renders the new event page with the create form", () => {
@@ -184,7 +190,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           revision: 44,
         },
       ],
-      deletedHolds: [12],
       event: {
         bookings: [
           {
@@ -196,6 +201,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
         ],
         date: "2026-07-01",
         id: 7,
+        listingTypes: new Map([[3, "standard"]]),
         name: "Annual service",
         ticketToken: "tok",
       },
@@ -214,7 +220,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     expectIncludesAll(body, [
       "<h1>Annual service</h1>",
       'action="/admin/servicing/7"',
-      '<p class="warning">1 held listing no longer exists.',
       'name="name" required type="text" value="Annual service"',
       'name="startDate" type="date" value="2026-07-01"',
       '<use href="/icons.svg#save">',
@@ -246,6 +251,54 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     ]);
   });
 
+  it("switches mixed-timings copy when a restored draft already diverges from saved dates", async () => {
+    const listings = [
+      testListingWithCount({ id: 3, listingType: "daily", name: "Hall" }),
+      testListingWithCount({ id: 4, listingType: "daily", name: "Studio" }),
+    ];
+    const event = {
+      bookings: [
+        { date: "2026-07-01", durationDays: 1, listingId: 3, quantity: 2 },
+        { date: "2026-07-02", durationDays: 1, listingId: 4, quantity: 1 },
+      ],
+      date: "2026-07-01",
+      id: 7,
+      listingTypes: new Map([
+        [3, "daily"],
+        [4, "daily"],
+      ] as const),
+      name: "Annual service",
+      ticketToken: "tok",
+    };
+    const unchanged = renderServicingPage({
+      event,
+      listings,
+      session: testSession(),
+    });
+    expectIncludesAll(unchanged, [
+      "Leave Start date and Days unchanged to keep each hold's dates.",
+      "Hall (2) · Wednesday 1 July 2026, Studio (1) · Thursday 2 July 2026.",
+    ]);
+    const diverged = await withRequestContext(() => {
+      setSavedFormData(
+        new FormParams({
+          dayCount: "3",
+          name: "Annual service",
+          quantity3: "2",
+          quantity4: "1",
+          servicingFormKind: "event",
+          startDate: "2026-07-01",
+        }),
+      );
+      return renderServicingPage({ event, listings, session: testSession() });
+    });
+    expectIncludesAll(diverged, [
+      "Saving these dates will apply them to all daily holds.",
+      "Days: 3 (1–3 July 2026).",
+    ]);
+    assert(!diverged.includes("Leave Start date and Days unchanged"));
+  });
+
   const renderCostsPage = (adminLevel: "owner" | "editor"): string =>
     renderServicingPage({
       costListingNames: new Map([[3, "Main hall"]]),
@@ -271,6 +324,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
         bookings: [{ listingId: 3, quantity: 1 }],
         date: null,
         id: 7,
+        listingTypes: new Map([[3, "standard"]]),
         name: "Annual service",
         ticketToken: "tok",
       },
@@ -310,7 +364,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     assert(!editorBody.includes("/admin/ledger/cost/99"));
   });
 
-  it("renders the servicing list's rows, deleted listings, and empty state", () => {
+  it("renders the servicing list's rows and empty state", () => {
     const list = renderServicingList(
       testSession(),
       [
@@ -318,12 +372,11 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           bookings: [
             { listingId: 3, quantity: 2 },
             { listingId: 4, quantity: 1 },
-            { listingId: 9, quantity: 1 },
           ],
           date: "2026-07-01",
           id: 7,
           name: "Annual service",
-          totalQuantity: 4,
+          totalQuantity: 3,
         },
         {
           bookings: [],
@@ -344,12 +397,12 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "Annual service",
       'href="/admin/servicing/7"',
       `<td>${servicingEventDateLabel("2026-07-01")}</td>`,
-      "<td>Main hall, Storage room, Deleted listing</td>",
+      "<td>Main hall, Storage room</td>",
       "Van MOT",
       'href="/admin/servicing/8"',
       "<td>No places held</td>",
       "<th>Name</th><th>Date</th><th>Listings</th><th>Quantity</th>",
-      "<td>4</td>",
+      "<td>3</td>",
       'href="/admin/guide#servicing"',
       "Servicing guide",
     ]);

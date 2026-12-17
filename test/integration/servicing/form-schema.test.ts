@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  buildServicingFieldSchema,
   parseCostTarget,
   parseServicingForm,
+  servicingDetailsForm,
 } from "#routes/admin/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 
@@ -11,20 +11,25 @@ describe("service event form", () => {
   const listings = new Map([
     [1, "daily"],
     [2, "standard"],
+    [4, "daily"],
   ] as const);
   const parse = (fields: Record<string, string>) =>
     parseServicingForm(new FormParams(fields), listings);
 
   it("offers only the job details, not customer or payment fields", () => {
-    expect(buildServicingFieldSchema().map(({ name }) => name)).toEqual([
+    expect(servicingDetailsForm().fields.map(({ name }) => name)).toEqual([
       "name",
       "startDate",
       "dayCount",
     ]);
   });
 
-  it("requires a name but no contact details or bookings", () => {
+  it("requires a name and distinguishes an omitted start date from an explicit blank", () => {
     expect(() => parse({ name: "  " })).toThrow("Name is required");
+    expect(parse({ name: "  Inspection  " })).toEqual({
+      bookings: [],
+      name: "Inspection",
+    });
     expect(parse({ name: "  Inspection  ", startDate: "" })).toEqual({
       bookings: [],
       date: null,
@@ -61,25 +66,42 @@ describe("service event form", () => {
     });
   });
 
-  it("keeps a saved duration when Days is absent but accepts an explicit blank as one day", () => {
+  it("keeps mixed hold dates when Days is absent or unchanged, and unifies them when Days changes or clears", () => {
     const saved = {
       bookings: [
         { date: "2099-07-01", durationDays: 4, listingId: 1, quantity: 1 },
+        { date: "2099-07-05", durationDays: 2, listingId: 4, quantity: 1 },
       ],
       date: "2099-07-01",
       id: 1,
+      listingTypes: new Map([
+        [1, "daily"],
+        [4, "daily"],
+      ] as const),
       name: "Job",
       ticketToken: "token",
     };
-    const fields = { name: "Repairs", quantity1: "2", startDate: saved.date };
+    const fields = {
+      name: "Repairs",
+      quantity1: "2",
+      quantity4: "1",
+      startDate: saved.date,
+    };
     const edit = (form: FormParams) =>
       parseServicingForm(form, listings, saved).bookings;
-    const hold = { date: saved.date, listingId: 1, quantity: 2 };
-    expect(edit(new FormParams(fields))).toEqual([
-      { ...hold, durationDays: 4 },
+    const kept = [
+      { date: "2099-07-01", durationDays: 4, listingId: 1, quantity: 2 },
+      { date: "2099-07-05", durationDays: 2, listingId: 4, quantity: 1 },
+    ];
+    expect(edit(new FormParams(fields))).toEqual(kept);
+    expect(edit(new FormParams({ ...fields, dayCount: "4" }))).toEqual(kept);
+    expect(edit(new FormParams({ ...fields, dayCount: "3" }))).toEqual([
+      { date: "2099-07-01", durationDays: 3, listingId: 1, quantity: 2 },
+      { date: "2099-07-01", durationDays: 3, listingId: 4, quantity: 1 },
     ]);
     expect(edit(new FormParams({ ...fields, dayCount: "" }))).toEqual([
-      { ...hold, durationDays: 1 },
+      { date: "2099-07-01", durationDays: 1, listingId: 1, quantity: 2 },
+      { date: "2099-07-01", durationDays: 1, listingId: 4, quantity: 1 },
     ]);
   });
 

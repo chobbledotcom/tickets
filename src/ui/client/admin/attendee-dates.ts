@@ -13,27 +13,8 @@
  *     the start date or length changes.
  */
 
-// Mirrors the server's `formatDateLabel` ("Sunday 15 March 2026") without
-// duplicating name tables. English parts come from Intl and reassemble in
-// the same order.
-const PARTS_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-  weekday: "long",
-  year: "numeric",
-});
-
-/** End-date label for an `n`-day booking starting on `iso` (UTC), matching the
- * server's `formatDateLabel(addDays(start, n - 1))`. */
-const endDateLabel = (iso: string, n: number): string => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + (n - 1));
-  const parts = new Map(
-    PARTS_FORMAT.formatToParts(d).map((p) => [p.type, p.value]),
-  );
-  return `${parts.get("weekday")} ${parts.get("day")} ${parts.get("month")} ${parts.get("year")}`;
-};
+import { weekdayDateLabel } from "#shared/booking-date-labels.ts";
+import { utcDay } from "#shared/booking-days.ts";
 
 export const initAttendeeDates = (): void => {
   const start = document.querySelector<HTMLInputElement>(
@@ -54,7 +35,7 @@ export const initAttendeeDates = (): void => {
     if (!dayCount || !start.value) return;
     for (const opt of Array.from(dayCount.options)) {
       const n = Number(opt.value);
-      opt.textContent = `${n} day${n === 1 ? "" : "s"}: ${endDateLabel(start.value, n)}`;
+      opt.textContent = `${n} day${n === 1 ? "" : "s"}: ${weekdayDateLabel(utcDay(start.value, n - 1))}`;
     }
   };
 

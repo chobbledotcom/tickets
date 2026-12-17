@@ -44,6 +44,7 @@ import type { ListingWithCount } from "#types";
 import { ServicingCosts } from "./cost-table.tsx";
 import {
   costFields,
+  draftKeepsDates,
   emptyServicingPrefill,
   eventFormFieldValues,
   eventFormQuantities,
@@ -60,8 +61,16 @@ import {
   type ServicingPrefill,
   serviceTimings,
 } from "./draft.ts";
-import { buildServicingFieldSchema } from "./form-model.ts";
+import { servicingDetailsForm } from "./form-model.ts";
 import { HoldPreview } from "./hold-preview.tsx";
+
+const savedHoldRange = (
+  listingId: number,
+  timing: ReturnType<typeof serviceTimings>,
+): string | null => {
+  const saved = timing.hasMixedTimings ? timing.daily.get(listingId) : null;
+  return saved ? bookedRangeLabel(saved.startDate, null, saved.dayCount) : null;
+};
 
 const servicingListingsTable = defineTable<
   ListingWithCount,
@@ -84,26 +93,22 @@ const servicingListingsTable = defineTable<
   )),
   translatedTableColumn(
     "servicing.column.quantity",
-    (listing, { quantities, timing }) => {
-      const saved = timing.hasMixedTimings && timing.daily.get(listing.id);
-      return (
-        <input
-          aria-label={t("servicing.field.quantity_for", {
-            listing: listing.name,
-          })}
-          {...{
-            [HOLD_LISTING_ATTR]: listing.name,
-            [HOLD_DAILY_ATTR]: countsPerDate(listing.listingType),
-            [HOLD_RANGE_ATTR]:
-              saved && bookedRangeLabel(saved.startDate, null, saved.dayCount),
-          }}
-          min="0"
-          name={quantityFieldName(listing.id)}
-          type="number"
-          value={requiredMapValue(quantities, listing.id)}
-        />
-      );
-    },
+    (listing, { quantities, timing }) => (
+      <input
+        aria-label={t("servicing.field.quantity_for", {
+          listing: listing.name,
+        })}
+        {...{
+          [HOLD_LISTING_ATTR]: listing.name,
+          [HOLD_DAILY_ATTR]: countsPerDate(listing.listingType),
+          [HOLD_RANGE_ATTR]: savedHoldRange(listing.id, timing),
+        }}
+        min="0"
+        name={quantityFieldName(listing.id)}
+        type="number"
+        value={requiredMapValue(quantities, listing.id)}
+      />
+    ),
   ),
 ]);
 
@@ -120,10 +125,8 @@ const servicingEventsTable = defineTable<
   translatedTableColumn("servicing.column.listings", (event, listingNames) =>
     event.bookings.length === 0
       ? t("servicing.no_places_held")
-      : map(
-          (booking: ServicingBookingSummary) =>
-            listingNames.get(booking.listingId) ??
-            t("servicing.deleted_listing"),
+      : map((booking: ServicingBookingSummary) =>
+          requiredMapValue(listingNames, booking.listingId),
         )(event.bookings).join(", "),
   ),
   translatedTableColumn(
@@ -252,7 +255,6 @@ const servicePageMode = (event: ServicingEvent | null) =>
 export const renderServicingPage = ({
   costListingNames = new Map(),
   costs = [],
-  deletedHolds = [],
   event,
   guardConflict = false,
   listings,
@@ -261,7 +263,6 @@ export const renderServicingPage = ({
 }: {
   costListingNames?: Map<number, string>;
   costs?: ServicingCostRecord[];
-  deletedHolds?: number[];
   event: ServicingEvent | null;
   guardConflict?: boolean;
   listings: ListingWithCount[];
@@ -270,20 +271,22 @@ export const renderServicingPage = ({
 }): string => {
   const { action, icon, label, revision, route, title } =
     servicePageMode(event);
-  const timing = serviceTimings(event, fieldById("listingType")(listings));
+  const timing = serviceTimings(event);
   const {
     conflict,
     cost,
     event: eventDraft,
   } = restoreServicingDraft(getSavedFormData(), revision);
+  const fieldValues = eventFormFieldValues(event, prefill, eventDraft, timing);
+  const quantities = eventFormQuantities(
+    listings,
+    event,
+    prefill.quantities,
+    eventDraft,
+  );
   return String(
     <AdminPage active={navActiveOf(route)} session={session} title={title}>
       <h1>{title}</h1>
-      {deletedHolds.length > 0 && (
-        <p class="warning">
-          {t("servicing.deleted_holds_warning", { count: deletedHolds.length })}
-        </p>
-      )}
       {event && eventDraft !== null && (
         <p class="warning">
           {t("servicing.saved_state_notice", {
@@ -301,32 +304,39 @@ export const renderServicingPage = ({
           [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.event],
         ])}
         <AdminFieldset legend={t("servicing.details_heading")}>
-          <Raw
-            html={renderFields(
-              buildServicingFieldSchema(),
-              eventFormFieldValues(event, prefill, eventDraft, timing),
-            )}
-          />
+          <Raw html={servicingDetailsForm().render(fieldValues)} />
         </AdminFieldset>
         {timing.hasMixedTimings && (
-          <p class="warning">{t("attendee_form.mixed_timings_warning")}</p>
+          <p class="warning">
+            {t(
+              draftKeepsDates(timing, fieldValues)
+                ? "servicing.mixed_timings_warning"
+                : "servicing.mixed_timings_replacing",
+            )}
+          </p>
         )}
         <AdminFieldset legend={t("servicing.column.listings")}>
           <p>{t("servicing.listings_hint")}</p>
           {renderTable(servicingListingsTable, listings, {
-            context: {
-              quantities: eventFormQuantities(
-                listings,
-                event,
-                prefill.quantities,
-                eventDraft,
-              ),
-              timing,
-            },
+            context: { quantities, timing },
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
-        <HoldPreview timing={timing} />
+        <HoldPreview
+          draft={{
+            daysValid: true,
+            daysValue: String(fieldValues.dayCount),
+            fields: listings.map((listing) => ({
+              daily: countsPerDate(listing.listingType),
+              name: listing.name,
+              rawQuantity: requiredMapValue(quantities, listing.id),
+              savedRange: savedHoldRange(listing.id, timing),
+            })),
+            mixed: timing.hasMixedTimings ? timing : null,
+            startDate: fieldValues.startDate,
+          }}
+          timing={timing}
+        />
         {revision && (
           <RevisionChoice
             conflict={guardConflict || conflict}

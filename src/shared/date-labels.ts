@@ -34,7 +34,7 @@ export const datetimeDayLabel = (datetime: string): string =>
  * Crosses year boundaries: shiftMonth("2026-12", 1) → "2027-01".
  */
 export const shiftMonth = (month: string, delta: number): string => {
-  const d = new Date(`${month}-01T00:00:00Z`);
+  const d = utcDay(`${month}-01`);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + delta, 1))
     .toISOString()
     .slice(0, 7);
@@ -44,14 +44,14 @@ export const shiftMonth = (month: string, delta: number): string => {
  * Format a YYYY-MM month string for display, for example "July 2026".
  */
 export const formatMonthLabel = (month: string): string => {
-  const d = new Date(`${month}-01T00:00:00Z`);
+  const d = utcDay(`${month}-01`);
   return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 
 /** Format a YYYY-MM-DD date as the short month and two-digit year a review
  *  card shows, for example "Nov '24". */
 export const formatMonthYearShortLabel = (dateStr: string): string => {
-  const d = new Date(`${dateStr.slice(0, 7)}-01T00:00:00Z`);
+  const d = utcDay(`${dateStr.slice(0, 7)}-01`);
   const month = monthName(d.getUTCMonth());
   const year = String(d.getUTCFullYear());
   return `${month.slice(0, 3)} '${year.slice(-2)}`;
@@ -66,7 +66,7 @@ export const monthsAround = (
   month: string,
   yearsEitherSide: number,
 ): string[] => {
-  const year = new Date(`${month}-01T00:00:00Z`).getUTCFullYear();
+  const year = utcDay(`${month}-01`).getUTCFullYear();
   const start = `${year - yearsEitherSide}-01`;
   const count = (yearsEitherSide * 2 + 1) * 12;
   return Array.from({ length: count }, (_, i) => shiftMonth(start, i));

@@ -12,12 +12,14 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import type { BookedListingMeta } from "#db/attendees/page-read.ts";
-import { mapNotNullish } from "#fp";
+import { mapNotNullish, requiredMapValue } from "#fp";
 import {
   resolveBookingTimings,
   type SharedDates,
 } from "#shared/booking-timing.ts";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import type { ListingType } from "#types";
 
 /**
  * A read-only summary of one listing the attendee currently books — quantity,
@@ -74,16 +76,19 @@ export const bookingsFromExisting = (
   })([...existing]);
 
 /**
- * Derive the shared date range from an attendee's existing bookings. Only dated
- * (daily) rows count. When they agree, that range is returned. When they
+ * Derive the shared date range from an attendee's existing bookings. Only live
+ * daily rows count. When they agree, that range is returned. When they
  * disagree, it seeds from the earliest start and longest duration. An edit
  * preserves each existing range unless the operator changes the shared one.
  */
 export const resolveSharedDates = (
   bookings: ListingAttendeeRow[],
+  listingTypes: ReadonlyMap<number, ListingType>,
 ): SharedDates => {
   const dated = mapNotNullish((b: ListingAttendeeRow) =>
-    b.start_at && b.end_at
+    b.start_at &&
+    b.end_at &&
+    countsPerDate(requiredMapValue(listingTypes, b.listing_id))
       ? {
           dayCount: bookingDurationDays(b),
           startDate: b.start_at.slice(0, 10),

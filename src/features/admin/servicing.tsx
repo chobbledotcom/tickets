@@ -90,7 +90,7 @@ const renderCreate = async (
 ): Promise<string> =>
   renderServicingPage({
     event: null,
-    listings: listingsForServicingEdit(await getAllListings()).listings,
+    listings: listingsForServicingEdit(await getAllListings()),
     prefill: createPrefillFromRequest(request),
     session,
   });
@@ -104,17 +104,13 @@ const renderEdit = async (
     getAllListings(),
     getServicingCosts(event.id),
   ]);
-  const { deletedHolds, listings } = listingsForServicingEdit(
-    allListings,
-    event,
-  );
+  const listings = listingsForServicingEdit(allListings, event);
   const costListingNames = await listingNamesByIds(
     unique(mapNotNullish((cost: ServicingCostRecord) => cost.listingId)(costs)),
   );
   return renderServicingPage({
     costListingNames,
     costs,
-    deletedHolds,
     event,
     guardConflict,
     listings,
@@ -270,10 +266,9 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
       return refusedEdit(event, session, t("servicing.error.invalid_cost"));
     }
     try {
-      const input = await parseServiceInput(form, event);
       const updated = await updateServicingEvent(
         id,
-        input,
+        (current) => parseServiceInput(form, current),
         form.getString(SERVICING_REVISION_FIELD),
       );
       return savedEvent(updated, "servicing.success.updated");

@@ -12,7 +12,6 @@ import {
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowIso } from "#shared/now.ts";
-import { listingsForServicingEdit } from "./draft.ts";
 import { parseServicingForm } from "./form-model.ts";
 
 export const parseServiceInput = async (
@@ -20,8 +19,11 @@ export const parseServiceInput = async (
   event?: ServicingEvent,
 ) => {
   applyDemoOverrides(form, SERVICING_DEMO_FIELDS);
-  const { listings } = listingsForServicingEdit(await getAllListings(), event);
-  return parseServicingForm(form, fieldById("listingType")(listings), event);
+  return parseServicingForm(
+    form,
+    fieldById("listingType")(await getAllListings()),
+    event,
+  );
 };
 
 export const recordEventCost = (

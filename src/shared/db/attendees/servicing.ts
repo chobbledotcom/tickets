@@ -52,7 +52,8 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
+import type { ListingType } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
@@ -73,6 +74,7 @@ export type ServicingEvent = {
   date: string | null;
   ticketToken: string;
   bookings: ListingBooking[];
+  listingTypes: ReadonlyMap<number, ListingType>;
 };
 
 /** One booking line of a service event. */
@@ -142,6 +144,7 @@ const SERVICING_SNAPSHOT_FIELDS = [
   "start_at",
   "end_at",
   "service_date",
+  "listing_type",
   "package_group_id",
   "parent_listing_id",
 ] as const;
@@ -163,6 +166,12 @@ const servicingSnapshotOrNull = async (id: number) => {
     bookings: holds.map(bookingFromRow),
     date: serviceDateFromRows(rows, first),
     id: attendee.id,
+    listingTypes: new Map(
+      holds.map((row) => [
+        row.listing_id,
+        requireValue(row.listing_type, "Held listing type"),
+      ]),
+    ),
     name: attendee.name,
     ticketToken: attendee.ticket_token,
   };
@@ -281,18 +290,28 @@ const serviceDateUpdate = (
   serviceDate: string | null,
 ): SqlStatement => update(tables.attendees, { serviceDate }).where({ id });
 
+type ServicingEditInput =
+  | ServicingEventInput
+  | ((
+      current: ServicingEvent,
+    ) => ServicingEventInput | Promise<ServicingEventInput>);
+
 export const updateServicingEvent = async (
   id: number,
-  input: ServicingEventInput,
+  inputOrBuilder: ServicingEditInput,
   expectedRevision?: string,
 ): Promise<ServicingEvent> => {
-  const name = assertServicingInput(input);
   const {
     event: current,
     holds,
     piiBlob,
     serviceDate,
-  } = await requireServicingSnapshot(id);
+  } = await runWithPrimaryReads(() => requireServicingSnapshot(id));
+  const input =
+    typeof inputOrBuilder === "function"
+      ? await inputOrBuilder(current)
+      : inputOrBuilder;
+  const name = assertServicingInput(input);
   if (
     expectedRevision !== undefined &&
     expectedRevision !== servicingStateRevision(current)

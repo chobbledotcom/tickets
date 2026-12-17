@@ -11,11 +11,20 @@ import {
   type ServiceCostReceipt,
 } from "#db/attendees/service-cost-rules.ts";
 import type { ServicingEvent } from "#db/attendees/servicing.ts";
-import { filter, mapBy, mapById, mapNotNullish, partition } from "#fp";
+import {
+  filter,
+  mapBy,
+  mapById,
+  mapNotNullish,
+  partition,
+  requiredMapValue,
+} from "#fp";
 import { t } from "#i18n";
 import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import {
   BOOKING_DAY_LIMITS,
+  keepIndividualDates,
+  parseBookingDays,
   resolveBookingTimings,
   type SharedDates,
 } from "#shared/booking-timing.ts";
@@ -29,7 +38,7 @@ import { itemAt, requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { idOptions } from "#templates/components/select-field.tsx";
-import type { ListingType, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 
 export const SERVICING_FORM_ID = "servicing-form";
 export const SERVICING_COST_FORM_ID = "servicing-cost-form";
@@ -216,17 +225,13 @@ const heldListingIds = (event: ServicingEvent) =>
 export const listingsForServicingEdit = (
   allListings: ListingWithCount[],
   event?: ServicingEvent,
-) => {
+): ListingWithCount[] => {
   const [active, inactive] = partition(
     (listing: ListingWithCount) => listing.active,
   )(allListings);
-  if (!event) return { deletedHolds: [], listings: active };
+  if (!event) return active;
   const heldIds = heldListingIds(event);
-  const liveIds = new Set(allListings.map((listing) => listing.id));
-  return {
-    deletedHolds: [...heldIds].filter((id) => !liveIds.has(id)),
-    listings: active.concat(inactive.filter(({ id }) => heldIds.has(id))),
-  };
+  return active.concat(inactive.filter(({ id }) => heldIds.has(id)));
 };
 
 export const invalidServiceDays = () =>
@@ -238,25 +243,35 @@ type HoldDates = Pick<SharedDates, "dayCount" | "startDate">;
 
 /** A former daily listing can still have dates on its stored rows. */
 export const serviceTimings = (
-  event: ServicingEvent | null | undefined,
-  listings: ReadonlyMap<number, ListingType>,
+  event: Pick<ServicingEvent, "bookings" | "listingTypes"> | null | undefined,
 ) => {
-  const dated = mapNotNullish((booking: ListingBooking) => {
-    if (!booking.date) return null;
-    const listing = listings.get(booking.listingId);
-    return listing && countsPerDate(listing)
-      ? {
-          dayCount: holdDays(booking),
-          listingId: booking.listingId,
-          startDate: booking.date,
-        }
-      : null;
-  })(event?.bookings ?? []);
+  const dated = event
+    ? mapNotNullish((booking: ListingBooking) =>
+        booking.date &&
+        countsPerDate(requiredMapValue(event.listingTypes, booking.listingId))
+          ? {
+              dayCount: holdDays(booking),
+              listingId: booking.listingId,
+              startDate: booking.date,
+            }
+          : null,
+      )(event.bookings)
+    : [];
   return {
     ...resolveBookingTimings(dated),
     daily: new Map(dated.map((hold) => [hold.listingId, hold] as const)),
   };
 };
+
+/** Whether the displayed form values keep each hold's own dates. */
+export const draftKeepsDates = (
+  timing: SharedDates,
+  fields: { readonly dayCount: string | number; readonly startDate: string },
+): boolean =>
+  keepIndividualDates(timing, {
+    dayCount: parseBookingDays(String(fields.dayCount)),
+    startDate: fields.startDate,
+  });
 
 /** Resolve event detail fields so a rejected draft overrides stored defaults. */
 export const eventFormFieldValues = (
@@ -269,7 +284,7 @@ export const eventFormFieldValues = (
   name: draft?.name ?? event?.name ?? "",
   startDate:
     draft?.startDate ??
-    (timing.startDate || (event ? event.date : prefill.startDate)),
+    (timing.startDate || (event ? (event.date ?? "") : prefill.startDate)),
 });
 
 export const holdQuantity = (booking: ListingBooking): number =>
@@ -299,8 +314,7 @@ export const formatCurrentHoldsSummary = (
   if (event.bookings.length === 0) return t("servicing.no_places_held");
   return event.bookings
     .map((booking) => {
-      const name =
-        listingNames.get(booking.listingId) ?? t("servicing.deleted_listing");
+      const name = requiredMapValue(listingNames, booking.listingId);
       const hold = `${name} (${holdQuantity(booking)})`;
       if (!booking.date) return hold;
       const days = holdDays(booking);

@@ -21,6 +21,7 @@ import {
   costAmountAriaLabel,
   costEditFeedback,
   costRefusalMessage,
+  draftKeepsDates,
   eventFormFieldValues,
   eventFormQuantities,
   formatCostConfirmation,
@@ -28,6 +29,7 @@ import {
   restoreServicingDraft,
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
+import { parseBookingDays } from "#shared/booking-timing.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
   formatHoldPreview,
@@ -122,6 +124,10 @@ describe("servicing draft restoration and account schema", () => {
       ],
       date: "2099-08-01",
       id: 5,
+      listingTypes: new Map([
+        [1, "standard"],
+        [2, "standard"],
+      ] as const),
       name: "Maintenance",
       ticketToken: "tok",
     };
@@ -209,12 +215,13 @@ describe("servicing draft restoration and account schema", () => {
         new Map([
           [1, "Studio"],
           [2, "Barn"],
+          [9, "Hall"],
         ]),
       ),
     ).toBe(
       "Studio (2) on Wednesday 1 July 2099 (1 day), " +
         "Barn (1) on 10–12 July 2099 (3 days), " +
-        "Deleted listing (1)",
+        "Hall (1)",
     );
     expect(costAmountAriaLabel("Main hall", "")).toBe("Amount for Main hall");
     expect(costAmountAriaLabel("Main hall", "Boiler part")).toBe(
@@ -224,9 +231,28 @@ describe("servicing draft restoration and account schema", () => {
       servicingStateRevision({
         bookings: [{ listingId: 1 }],
         date: null,
+        listingTypes: new Map([[1, "standard"]]),
         name: "Check",
       }),
-    ).toBe('["Check","",["1::1:1"]]');
+    ).toBe('["Check","",["1:standard::1:1"]]');
+    const mixed = {
+      dayCount: 2,
+      hasMixedTimings: true,
+      startDate: "2099-07-01",
+    };
+    expect(
+      draftKeepsDates(mixed, { dayCount: 2, startDate: "2099-07-01" }),
+    ).toBe(true);
+    expect(
+      draftKeepsDates(mixed, { dayCount: "3", startDate: "2099-07-01" }),
+    ).toBe(false);
+    expect(
+      draftKeepsDates(mixed, { dayCount: "91", startDate: "2099-07-01" }),
+    ).toBe(false);
+    expect(parseBookingDays("   ")).toBe(1);
+    expect(parseBookingDays(" 5 ")).toBe(5);
+    expect(parseBookingDays("0")).toBeNull();
+    expect(parseBookingDays("91")).toBeNull();
   });
 
   it("keeps corrections and reversals on the original cost account and date", () => {

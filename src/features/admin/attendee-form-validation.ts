@@ -15,6 +15,7 @@ import {
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
 import { quantityOverCap } from "#shared/booking-inputs.ts";
+import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -98,10 +99,13 @@ export const validateParsedForm = (
 ): ValidationResult => {
   const attendeeError = validateAttendeeBlock(parsed);
   const hasDailyBooking = parsed.lines.some(isBookedDaily);
-  const dateError =
-    hasDailyBooking && !isIsoDate(parsed.startDate)
+  const dateError = !hasDailyBooking
+    ? null
+    : !isIsoDate(parsed.startDate)
       ? t("attendee_form.date_required")
-      : null;
+      : parsed.dayCount === null
+        ? t("attendee_form.invalid_length", BOOKING_DAY_LIMITS)
+        : null;
   const formError = validatePaidNoQuantity(parsed);
 
   const lines = parsed.lines.map((line) => ({

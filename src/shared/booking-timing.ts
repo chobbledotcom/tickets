@@ -1,17 +1,20 @@
 // effects: pure
-import { parseSignedInt } from "#shared/validation/number.ts";
+import * as v from "valibot";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { MAX_DURATION_DAYS } from "#types";
 
 export const BOOKING_DAY_LIMITS = { max: MAX_DURATION_DAYS, min: 1 } as const;
 
+const BookingDaysSchema = v.pipe(
+  PositiveIntSchema,
+  v.maxValue(BOOKING_DAY_LIMITS.max),
+);
+
 /** A blank means one day. Never shorten an invalid hold. */
 export const parseBookingDays = (raw: string): number | null => {
-  const count = raw === "" ? 1 : parseSignedInt(raw);
-  return count !== null &&
-    count >= BOOKING_DAY_LIMITS.min &&
-    count <= BOOKING_DAY_LIMITS.max
-    ? count
-    : null;
+  const trimmed = raw.trim();
+  return trimmed === "" ? 1 : parseOrNull(BookingDaysSchema, trimmed);
 };
 
 type Timing = { readonly startDate: string; readonly dayCount: number };
@@ -39,7 +42,7 @@ export const resolveBookingTimings = (
 /** A change to either box applies the shared dates to all daily lines. */
 export const keepIndividualDates = (
   saved: SharedDates,
-  draft: Timing,
+  draft: { readonly dayCount: number | null; readonly startDate: string },
 ): boolean =>
   saved.hasMixedTimings &&
   saved.startDate === draft.startDate &&

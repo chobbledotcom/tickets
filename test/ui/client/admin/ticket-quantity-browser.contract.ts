@@ -58,22 +58,26 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       const form = page.locator("#servicing-form");
       const preview = form.getByRole("status");
       const before = await preview.innerText();
-      expect(before).toContain("Hall (2) · Wednesday 1 July 2026");
-      expect(before).toContain("Studio (1) · Thursday 2 July 2026");
+      expect(before).toBe(
+        "Places per day: Studio (1) · Thursday 2 July 2026, Hall (2) · Wednesday 1 July 2026. Customers cannot book these places after you save.",
+      );
       const days = form.locator('[name="dayCount"]');
       // single-assignment-ignore: Playwright edits the shared duration.
       await days.fill("2");
       const shared = await preview.innerText();
-      expect(shared).toContain("Days: 2 (1–2 July 2026)");
-      expect(shared).not.toContain("Thursday 2 July 2026");
-      expect(shared).not.toContain("Wednesday 1 July 2026");
+      expect(shared).toBe(
+        "Places per day: Studio (1), Hall (2). Days: 2 (1–2 July 2026). Customers cannot book these places after you save.",
+      );
       // single-assignment-ignore: Playwright restores the original duration.
       await days.fill("1");
       expect(await preview.innerText()).toBe(before);
       // single-assignment-ignore: Playwright fills the service name.
       await form.locator('[name="name"]').fill("Roof inspection");
-      await form.getByRole("button", { name: "Save service event" }).click();
-      await page.getByRole("heading", { name: "Roof inspection" }).waitFor();
+      const saveButton = form.getByRole("button", {
+        name: "Save service event",
+      });
+      await Promise.all([page.waitForNavigation(), saveButton.click()]);
+      expect(await page.locator("h1").innerText()).toBe("Roof inspection");
       expect((await getServicingEvent(event.id))?.bookings).toEqual(
         event.bookings,
       );
@@ -82,10 +86,11 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       expect(await preview.innerText()).toBe(before);
       // single-assignment-ignore: Playwright changes only the duration.
       await days.fill("2");
-      await form.getByRole("button", { name: "Save service event" }).click();
-      await form
-        .getByText("different start dates or lengths")
-        .waitFor({ state: "detached" });
+      await Promise.all([page.waitForNavigation(), saveButton.click()]);
+      expect(
+        await form.getByText("different start dates or lengths").count(),
+      ).toBe(0);
+      expect(await preview.innerText()).toBe(shared);
       expect((await getServicingEvent(event.id))?.bookings).toEqual([
         {
           date: "2026-07-01",

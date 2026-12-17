@@ -15,7 +15,7 @@ import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { identity, mapById } from "#fp";
+import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
 import { parseEditLineAnswers } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
@@ -250,8 +250,11 @@ const handleSubmitInner = async (
     selectedTextAnswers,
   } = edit;
 
-  const listingsById = mapById(identity<ListingWithCount>)(
-    await getAllListings(),
+  const allListings = await getAllListings();
+  const listingsById = mapById(identity<ListingWithCount>)(allListings);
+  const sharedDates = resolveSharedDates(
+    [...existingByKey.values()],
+    fieldById("listingType")(allListings),
   );
   // Coerce a missing/blank status back to the public default (the form offers
   // no "no status" choice) — the same resolver the template pre-selects with.
@@ -261,16 +264,18 @@ const handleSubmitInner = async (
     listingsById,
     existingByKey,
     packagesByListingIdFrom(await loadPackagePaths()),
+    sharedDates.dayCount,
   );
   const parsed: ParsedAttendeeForm = {
     ...rawParsed,
     statusId: resolveStatusId(rawParsed.statusId, statuses),
   };
-  const sharedDates = resolveSharedDates([...existingByKey.values()]);
   const renderOpts = {
     atBooking,
     hasMixedTimings: sharedDates.hasMixedTimings,
     lineAnswerInput: form,
+    mixedTimingsReplacing:
+      sharedDates.hasMixedTimings && !keepIndividualDates(sharedDates, parsed),
     questions,
     returnUrl: parsed.returnUrl,
     selectedAnswerIds,

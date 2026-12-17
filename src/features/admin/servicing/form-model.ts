@@ -25,9 +25,10 @@ import {
 } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { validateForm } from "#shared/forms/validation.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   SERVICE_DATE_ERRORS,
   serviceDateProblem,
@@ -38,31 +39,32 @@ import {
 } from "#shared/validation/number.ts";
 import type { ListingType } from "#types";
 
-export const buildServicingFieldSchema = (): Field[] => [
-  {
-    autocomplete: "off",
-    label: t("servicing.field.name"),
-    name: SERVICING_FIELDS.name,
-    required: true,
-    type: "text",
-  },
-  {
-    label: t("servicing.field.start_date"),
-    name: START_DATE_BOX,
-    type: "date",
-  },
-  {
-    hint: t("servicing.field.days_hint", BOOKING_DAY_LIMITS),
-    label: t("servicing.field.days"),
-    ...BOOKING_DAY_LIMITS,
-    invalidMessage: invalidServiceDays(),
-    name: DAY_COUNT_FIELD,
-    parse: parseBookingDays,
-    type: "number",
-  },
-];
-
-type ServiceDetails = { name: string; startDate: string; dayCount: number };
+export const servicingDetailsForm = defineFieldsForm(
+  () =>
+    [
+      {
+        autocomplete: "off",
+        label: t("servicing.field.name"),
+        name: SERVICING_FIELDS.name,
+        required: true,
+        type: "text",
+      },
+      {
+        label: t("servicing.field.start_date"),
+        name: START_DATE_BOX,
+        type: "date",
+      },
+      {
+        hint: t("servicing.field.days_hint", BOOKING_DAY_LIMITS),
+        label: t("servicing.field.days"),
+        ...BOOKING_DAY_LIMITS,
+        invalidMessage: invalidServiceDays(),
+        name: DAY_COUNT_FIELD,
+        parse: parseBookingDays,
+        type: "number",
+      },
+    ] as const satisfies readonly Field[],
+);
 
 const quantityOf = (entries: readonly [string, string][]): number => {
   const raw = singleQuantity(entries);
@@ -82,25 +84,20 @@ export const parseServicingForm = (
   listings: ReadonlyMap<number, ListingType>,
   event?: ServicingEvent,
 ): ServicingEventInput => {
-  const checked = validateForm<ServiceDetails>(
-    form,
-    buildServicingFieldSchema(),
-  );
+  const checked = servicingDetailsForm().validate(form);
   if (!checked.valid) throw new ServicingInputError(checked.error);
   const quantities = submittedQuantities(form);
   // A stale form can predate a new hold. Report the revision conflict first.
   const incomplete =
-    event?.bookings.some(
-      ({ listingId }) => listings.has(listingId) && !quantities.has(listingId),
-    ) &&
+    event?.bookings.some(({ listingId }) => !quantities.has(listingId)) &&
     form.getString(SERVICING_REVISION_FIELD) === servicingStateRevision(event);
   if (incomplete) {
     throw new ServicingInputError(t("servicing.error.quantity_fields"));
   }
   const { name, startDate } = checked.values;
-  const saved = serviceTimings(event, listings);
+  const saved = serviceTimings(event);
   const dayCount = form.has(DAY_COUNT_FIELD)
-    ? checked.values.dayCount
+    ? requireValue(checked.values.dayCount, "Validated day count")
     : saved.dayCount;
   const shared = { dayCount, startDate };
   const keep = keepIndividualDates(saved, shared);
@@ -114,7 +111,8 @@ export const parseServicingForm = (
       }
       const quantity = quantityOf(entries);
       if (quantity === 0) return null;
-      const listing = listings.get(listingId);
+      const listing =
+        event?.listingTypes.get(listingId) ?? listings.get(listingId);
       if (!listing)
         throw new ServicingInputError(t("servicing.error.listing_gone"));
       if (!countsPerDate(listing)) return { date: null, listingId, quantity };
