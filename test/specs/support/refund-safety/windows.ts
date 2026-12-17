@@ -5,9 +5,8 @@ import type { RefundRequest } from "#payment/refund-attempt.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
 import type { PutsThingsBack } from "#test/specs/support/memory.ts";
-import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
 import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { TestBrowser } from "#test-utils/test-browser.ts";
 import type { PausedProviderRefund } from "./provider-script.ts";
 
 type OwnerAction = "delete" | "refund";
@@ -63,8 +62,8 @@ export type OwnerWindows = Pick<RefundWindows, "first" | "second">;
 
 /** Sign the seeded owner in through two separate real login forms. */
 export const logInOwnerWindows = async (): Promise<RefundWindows> => {
-  const first = await loggedInAdminBrowser();
-  const second = await loggedInAdminBrowser();
+  const first = await new TestBrowser().logIn();
+  const second = await new TestBrowser().logIn();
   if (first === second) throw new Error("The owner was given only one browser");
   return { first, second };
 };

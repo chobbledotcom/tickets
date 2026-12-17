@@ -39,14 +39,13 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
 import {
   enablePublicSite,
   setupStripe,
   stubWebhookVerify,
 } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { TestBrowser } from "#test-utils/test-browser.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 import type { Group, Listing } from "#types";
 
@@ -289,7 +288,7 @@ export const runOrderJourney = async (spec: {
   await enablePublicSite();
   await settings.update.orderEnabled(true);
   if (spec.paid) await setupStripe();
-  const browser = await loggedInAdminBrowser();
+  const browser = await new TestBrowser().logIn();
   const catalog = await mintCatalog(spec.catalog);
 
   // The gallery offers every picked card, and the selection redirects to the

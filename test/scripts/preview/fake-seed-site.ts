@@ -1,5 +1,5 @@
 import { requiredMapValue } from "#fp";
-import type { Send } from "#scripts/preview/site-client.ts";
+import type { Send } from "#scripts/http-session.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   type FakeFormOptions,

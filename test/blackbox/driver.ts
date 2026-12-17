@@ -10,6 +10,7 @@
  */
 
 import { handleRequest } from "#routes";
+import { applyFormFields, createHttpSession } from "#scripts/http-session.ts";
 import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
@@ -75,75 +76,15 @@ export const overHttp =
     });
   };
 
-/** Keep each cookie that a response sets, and drop each that it expires. */
-const rememberCookies = (
-  jar: Map<string, string>,
-  response: Response,
-): void => {
-  for (const line of response.headers.getSetCookie()) {
-    const [pair = "", ...attributes] = line.split(";");
-    const at = pair.indexOf("=");
-    const name = pair.slice(0, at);
-    if (attributes.some((part) => /^\s*max-age=0\s*$/i.test(part))) {
-      jar.delete(name);
-    } else {
-      jar.set(name, pair.slice(at + 1));
-    }
-  }
-};
-
-/** Expand one field override into the entries a browser sends for it. */
-const fieldEntries = (
-  name: string,
-  value: string | readonly string[] | null,
-): [string, string][] =>
-  value === null
-    ? []
-    : Array.isArray(value)
-      ? value.map((item): [string, string] => [name, item])
-      : [[name, value as string]];
-
-/** The entries of a form with each named field replaced, in browser order. */
-const withFields = (
-  entries: [string, string][],
-  fields: Fields,
-): [string, string][] => {
-  const known = new Set(entries.map(([name]) => name));
-  const replaced = entries.flatMap(
-    ([name, value], index): [string, string][] => {
-      const field = fields[name];
-      if (field === undefined) return [[name, value]];
-      const firstAt = entries.findIndex(([entryName]) => entryName === name);
-      return firstAt === index ? fieldEntries(name, field) : [];
-    },
-  );
-  const added = Object.entries(fields).flatMap(([name, value]) =>
-    known.has(name) ? [] : fieldEntries(name, value),
-  );
-  return [...replaced, ...added];
-};
-
 /** A visitor with no cookies, or with the cookie header `cookie`. */
 export const createApp = (target: Target, cookie = ""): App => {
-  const jar = new Map<string, string>(
-    cookie === ""
-      ? []
-      : cookie.split("; ").map((pair): [string, string] => {
-          const at = pair.indexOf("=");
-          return [pair.slice(0, at), pair.slice(at + 1)];
-        }),
-  );
-  const cookieHeader = (): string =>
-    [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+  const session = createHttpSession("http://localhost", target, {
+    cookie,
+    defaultHeaders: { host: "localhost" },
+  });
 
   const send = async (path: string, init: RequestInit = {}): Promise<Page> => {
-    const headers = new Headers(init.headers);
-    headers.set("host", "localhost");
-    if (jar.size > 0) headers.set("cookie", cookieHeader());
-    const response = await target(
-      new Request(`http://localhost${path}`, { ...init, headers }),
-    );
-    rememberCookies(jar, response);
+    const response = await session.send(path, init);
     return {
       headers: response.headers,
       html: await response.text(),
@@ -161,19 +102,15 @@ export const createApp = (target: Target, cookie = ""): App => {
       method: "POST",
     });
 
-  const postRaw = (path: string, fields: Fields = {}): Promise<Page> => {
-    const entries = Object.entries(fields).flatMap(([name, value]) =>
-      fieldEntries(name, value),
-    );
-    return send(path, {
-      body: new URLSearchParams(entries).toString(),
+  const postRaw = (path: string, fields: Fields = {}): Promise<Page> =>
+    send(path, {
+      body: new URLSearchParams(applyFormFields([], fields)).toString(),
       headers: {
         "content-type": "application/x-www-form-urlencoded",
         origin: "http://localhost",
       },
       method: "POST",
     });
-  };
 
   const submitPage = async (
     page: Page,
@@ -182,7 +119,7 @@ export const createApp = (target: Target, cookie = ""): App => {
   ): Promise<Page> => {
     const selected = selectForRequest(page, action);
     const params = new URLSearchParams(
-      withFields(selectedEntries(selected), fields),
+      applyFormFields(selectedEntries(selected), fields),
     );
     return await send(selected.action, postForm(selected, params));
   };
@@ -191,7 +128,7 @@ export const createApp = (target: Target, cookie = ""): App => {
     submitPage(await get(path), action, fields);
 
   return {
-    cookieHeader,
+    cookieHeader: session.cookieHeader,
     get,
     logIn: (username = TEST_ADMIN_USERNAME, password = TEST_ADMIN_PASSWORD) =>
       submit("/admin/", { password, username }, "/admin/login"),
