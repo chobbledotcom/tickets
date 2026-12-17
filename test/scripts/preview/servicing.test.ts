@@ -94,7 +94,15 @@ describe("preview servicing plan", () => {
     });
     expect(servicingCreateFields(unlinked, listingIds)).toEqual({
       name: unlinked.name,
-      startDate: unlinked.startDate,
+    });
+    expect(
+      servicingCreateFields(
+        { ...unlinked, startDate: "2026-12-20" },
+        listingIds,
+      ),
+    ).toEqual({
+      name: unlinked.name,
+      startDate: "2026-12-20",
     });
     expect(servicingCostFields(4, linked.costs[0], listingIds)).toEqual({
       amount: linked.costs[0].amount,

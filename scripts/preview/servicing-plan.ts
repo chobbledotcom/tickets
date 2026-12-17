@@ -93,7 +93,7 @@ export const PREVIEW_SERVICING_EVENTS = [
     ],
     holds: [],
     name: "Venue insurance",
-    startDate: "2026-11-24",
+    startDate: null,
   },
 ] as const satisfies readonly PreviewServicingEvent[];
 

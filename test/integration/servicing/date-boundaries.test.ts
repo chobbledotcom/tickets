@@ -148,6 +148,13 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
       name: "Floor repairs",
     });
     await deleteTestListing(first);
+    expect(
+      (
+        await getDb().execute(
+          sql`SELECT service_date FROM attendees WHERE id = ${id}`,
+        )
+      ).rows[0]?.service_date,
+    ).toBe(date);
     expect((await getServicingEvent(id))?.date).toBe(date);
     const list = await renderAdminPage("/admin/servicing");
     expect(list).toContain("2099");

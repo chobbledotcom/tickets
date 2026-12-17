@@ -247,8 +247,14 @@ describeWithEnv(
       expect(
         servicingRows.map(([name, , listings, qty]) => [name, listings, qty]),
       ).toEqual([
-        [PREVIEW_SERVICING_EVENTS[1].name, t("servicing.no_places_held"), "0"],
         [PREVIEW_SERVICING_EVENTS[0].name, "Acoustic Night", "1"],
+        [PREVIEW_SERVICING_EVENTS[1].name, t("servicing.no_places_held"), "0"],
+      ]);
+      const dashboardHtml = (await owner.get("/admin/")).html;
+      expectIncludesAll(dashboardHtml, [
+        PREVIEW_SERVICING_EVENTS[0].name,
+        PREVIEW_SERVICING_EVENTS[1].name,
+        t("servicing.no_places_held"),
       ]);
       const listingCostLedger = (await owner.get("/admin/ledger?scope=cost"))
         .html;

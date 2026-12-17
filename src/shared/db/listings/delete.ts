@@ -21,11 +21,16 @@ export const deleteListing = async (
 ): Promise<void> => {
   const ofListing = { listingId };
   const statements: SqlStatement[] = [
-    // Keep the last visible job date even if an earlier hold left first.
+    // Move to the earliest surviving dated hold, or keep the deleted hold's date.
     sql`UPDATE attendees AS attendee
-           SET service_date = (
-             SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold
-              WHERE hold.attendee_id = attendee.id AND hold.quantity > 0
+           SET service_date = COALESCE(
+             (SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold
+               WHERE hold.attendee_id = attendee.id
+                 AND hold.listing_id != ${listingId}
+                 AND hold.quantity > 0),
+             (SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold
+               WHERE hold.attendee_id = attendee.id
+                 AND hold.quantity > 0)
            )
          WHERE attendee.kind = ${SERVICING_KIND}
            AND attendee.id IN (
