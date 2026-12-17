@@ -22,6 +22,11 @@ import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
+import {
+  HOLD_LISTING_ATTR,
+  HOLD_LISTING_TYPE_DAILY,
+  HOLD_TYPE_ATTR,
+} from "#shared/servicing-hold-preview.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
@@ -60,6 +65,7 @@ import {
   type ServicingPrefill,
 } from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
+import { HoldPreview } from "./hold-preview.tsx";
 
 export const activeServicingListings = (
   listings: ListingWithCount[],
@@ -90,7 +96,7 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.listing", (listing) => (
     <>
       {listing.name}
-      {listing.listingType === "daily" && (
+      {listing.listingType === HOLD_LISTING_TYPE_DAILY && (
         <>
           {" "}
           <span class="muted">{t("servicing.daily_requires_date")}</span>
@@ -102,6 +108,10 @@ const servicingListingsTable = defineTable<
   translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
     <input
       aria-label={t("servicing.field.quantity_for", { listing: listing.name })}
+      {...{
+        [HOLD_LISTING_ATTR]: listing.name,
+        [HOLD_TYPE_ATTR]: listing.listingType,
+      }}
       min="0"
       name={quantityFieldName(listing.id)}
       type="number"
@@ -310,6 +320,7 @@ export const renderServicingPage = ({
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
+        <HoldPreview />
         {revision && (
           <RevisionChoice
             conflict={guardConflict || conflict}

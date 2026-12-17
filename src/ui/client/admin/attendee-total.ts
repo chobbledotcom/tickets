@@ -23,7 +23,11 @@ import {
   parseNonNegativeInt,
 } from "#shared/validation/number.ts";
 import { parseJson } from "#shared/validation/parse.ts";
-import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  onFormEdit,
+  requiredAttribute,
+  requiredChild,
+} from "#src/ui/client/dom.ts";
 
 /** The controls of one listing row that the total reads. */
 type RowControls = {
@@ -94,6 +98,5 @@ export const initAttendeeTotal = (): void => {
 
   update();
   total.hidden = false;
-  form.addEventListener("input", update);
-  form.addEventListener("change", update);
+  onFormEdit(form, update);
 };

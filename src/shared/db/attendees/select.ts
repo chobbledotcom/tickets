@@ -361,7 +361,7 @@ export type AttendeeWhere = {
   listingIds?: number[];
   /** Drop no-quantity sentinel lines (`quantity > 0`). */
   realLinesOnly?: boolean;
-  /** Keep all lines for undated events and events that start on or after this day. */
+  /** Keep all lines until the last day of work. Undated jobs stay visible. */
   upcomingFrom?: string;
   /** Daily-listing lines overlapping `[after, before)`, `before` exclusive. */
   dailyRange?: { after: string; before: string };
@@ -396,8 +396,8 @@ const realLinesCondition = (join: AttendeeJoin): Condition =>
       )
     : greaterThan(BOOKING_ROW.quantity, literal(0));
 
-// The filter must not discard individual lines from a service event.
-const eventDate = sql`COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
+// Hold end times are exclusive. Keep the whole event, not just its last line.
+const lastServiceDay = sql`COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
 
 const whereConditions = (
   where: AttendeeWhere,
@@ -411,7 +411,7 @@ const whereConditions = (
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
-    wholeCondition(sql`COALESCE(${eventDate} >= ${day}, 1)`),
+    wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),
   ),
   given(where.dailyRange, ({ after, before }) =>
     and(

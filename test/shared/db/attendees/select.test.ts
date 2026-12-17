@@ -254,7 +254,7 @@ describe("attendee filter and order SQL", () => {
     });
     assertStringIncludes(
       from,
-      "COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
+      "COALESCE(COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
     );
     expect(args).toEqual(["2026-07-12"]);
   });
@@ -358,7 +358,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "created_desc",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
     );
   });
 

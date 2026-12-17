@@ -39,7 +39,12 @@ export interface SiteClient {
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
   /** Find the form with `action` in already-fetched `html`, and send it. */
-  submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
+  submitHtml(
+    html: string,
+    fields: Fields,
+    action: string,
+    formId?: string,
+  ): Promise<Page>;
 }
 
 const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
@@ -60,13 +65,26 @@ const actionOf = (form: string): string | undefined =>
 const formsIn = (html: string): string[] => html.match(FORM_PATTERN) ?? [];
 
 /** The form of the page that posts to `action`, or null when the page has none. */
-const findFormOrNull = (html: string, action: string): string | null =>
-  formsIn(html).find((form) => actionOf(form) === action) ?? null;
+const findFormOrNull = (
+  html: string,
+  action: string,
+  formId?: string,
+): string | null =>
+  formsIn(html).find(
+    (form) =>
+      actionOf(form) === action &&
+      (formId === undefined ||
+        attributeOf(form.slice(0, form.indexOf(">")), "id") === formId),
+  ) ?? null;
 
 /** The form of the page that posts to `action`. A miss lists the actions that
  * the page does offer. */
-const formWithAction = (html: string, action: string): string => {
-  const found = findFormOrNull(html, action);
+const formWithAction = (
+  html: string,
+  action: string,
+  formId?: string,
+): string => {
+  const found = findFormOrNull(html, action, formId);
   if (found !== null) return found;
   const offered = formsIn(html)
     .map((form) => actionOf(form) ?? "(none)")
@@ -120,12 +138,13 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
-  const submitHtml = (
-    html: string,
-    fields: Fields,
-    action: string,
-  ): Promise<Page> => {
-    const form = formWithAction(html, action);
+  const submitHtml: SiteClient["submitHtml"] = (
+    html,
+    fields,
+    action,
+    formId,
+  ) => {
+    const form = formWithAction(html, action, formId);
     if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }

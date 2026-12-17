@@ -2,6 +2,10 @@ import { requiredMapValue } from "#fp";
 import type { Send } from "#scripts/http-session.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
+  type FakeFormOptions,
+  fakeAdminFormRoutes,
+} from "./fake-seed-forms.ts";
+import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
   EMPTY_STOCK_SUMMARY,
@@ -12,7 +16,7 @@ import {
 } from "./fake-seed-rows.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
-export type FakeSeedOptions = {
+export type FakeSeedOptions = FakeFormOptions & {
   /** The status of each setup page request, in order. The last one repeats. */
   setupAnswers?: number[];
   loginRefused?: boolean;
@@ -36,8 +40,6 @@ export type FakeSeedOptions = {
   refuseUpdate?: "category" | "image" | "listing" | "page";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
-  /** Refuse the page item form. */
-  refusePageItem?: boolean;
   /** Refuse the home page read. */
   refuseHomeRead?: boolean;
   /** Refuse the home page write. */
@@ -88,7 +90,6 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     quantity_required: number;
     stock_item_id: number;
   }[] = [];
-  const pageItems: { listingId: number; pageId: number }[] = [];
   const listingsPage = {
     content: "",
     listing_mode: "text",
@@ -110,6 +111,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const buildRow = seedRowBuilders(options.dropReviewGroupLink);
+  const forms = fakeAdminFormRoutes(takeId, options);
 
   const API_ROUTES: Record<
     string,
@@ -428,29 +430,6 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       : await create(route.kind, request);
   };
 
-  const pageItemRoute = async (
-    request: Request,
-    pathname: string,
-  ): Promise<Response> => {
-    const pageId = Number(pathname.split("/")[4]);
-    if (request.method === "GET") {
-      const itemForms = pageItems
-        .filter((item) => item.pageId === pageId)
-        .map(
-          (item) =>
-            `<form method="post" action="/admin/site/pages/${pageId}/items/listing/${item.listingId}/remove">${FORM_TOKEN}</form>`,
-        )
-        .join("");
-      const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"></form>`;
-      return htmlPage(itemForms + addForm);
-    }
-    if (options.refusePageItem === true) return htmlPage("refused", 400);
-    const body = new URLSearchParams(await request.text());
-    // single-assignment-ignore: test fake records the new page item
-    pageItems.push({ listingId: Number(body.get("itemId")), pageId });
-    return redirect(`/admin/site/pages/${pageId}/items`);
-  };
-
   const send: Send = async (request) => {
     const { pathname } = new URL(request.url);
     // single-assignment-ignore: test fake keeps its request log
@@ -462,9 +441,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         ? redirect("/admin/login?flash=x")
         : redirect("/admin?flash=y");
     }
-    if (pathname.endsWith("/items")) {
-      return await pageItemRoute(request, pathname);
-    }
+    const formResponse = await forms.handle(request, pathname);
+    if (formResponse !== null) return formResponse;
     return pathname.startsWith("/admin/features/")
       ? await featureRoute(request, pathname)
       : await apiRoute(request, pathname);
@@ -487,10 +465,12 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     listings: rows.listing,
     listingsPage,
     locations: rows.location,
-    pageItems,
+    pageItems: forms.pageItems,
     pages: rows.page,
     reviews: rows.review,
     send,
+    servicingCosts: forms.costs,
+    servicingEvents: forms.events,
     transitions,
   };
 };

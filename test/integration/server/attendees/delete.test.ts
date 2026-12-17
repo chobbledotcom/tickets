@@ -6,6 +6,7 @@ import { deleteListing } from "#db/listings/delete.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {
   adminAttendeeAction,
   adminListingPage,
@@ -13,7 +14,10 @@ import {
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
-import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
+import {
+  setupListingAndAttendee,
+  submitDeleteIncomplete,
+} from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -25,6 +29,8 @@ import {
   putRowState,
 } from "#test-utils/payment-claim.ts";
 import { bookedWithPayment } from "#test-utils/processed-payments.ts";
+import { runWriteBatch } from "#test-utils/raw-db.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
@@ -133,6 +139,48 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       );
     });
   });
+
+  for (const action of ["delete", "delete-incomplete"]) {
+    it(`returns 404 without a false log entry when ${action} loses a race`, async () => {
+      const { listing, cookie, csrfToken } = await setupListingAndLogin({
+        maxAttendees: 10,
+        unitPrice: 1000,
+      });
+      const { id } = await createPaidTestAttendee(
+        listing.id,
+        "Ada",
+        "ada@example.com",
+        "",
+        1000,
+      );
+      const before = await getAttendeeActivityLog(id);
+      const submit = () =>
+        action === "delete-incomplete"
+          ? submitDeleteIncomplete(listing.id, id, cookie, csrfToken)
+          : handleRequest(
+              mockFormRequest(
+                `/admin/attendees/${id}/delete`,
+                { confirmIdentifier: "Ada", csrfToken },
+                cookie,
+              ),
+            );
+      const response = await racedBy(
+        () =>
+          runWriteBatch([
+            sql`DELETE FROM listing_attendees WHERE attendee_id = ${id}`,
+            sql`DELETE FROM attendees WHERE id = ${id}`,
+          ]),
+        submit,
+      );
+
+      expect(response.status).toBe(404);
+      expect(await getAttendeeActivityLog(id)).toEqual(before);
+      expect(await getListingWithCount(listing.id)).toMatchObject({
+        attendeeCount: 0,
+        ticketsCount: 0,
+      });
+    });
+  }
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
     it("returns 404 for non-existent listing", async () => {

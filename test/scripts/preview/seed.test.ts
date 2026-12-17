@@ -18,6 +18,10 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
+import {
+  PREVIEW_SERVICING_EVENTS,
+  type PreviewServicingEvent,
+} from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
@@ -190,6 +194,14 @@ describe("seedSite", () => {
         events.map((event) => ["location", event]),
       ),
     ]);
+    expect(site.servicingEvents.map((event) => event.name)).toEqual(
+      PREVIEW_SERVICING_EVENTS.map((event) => event.name),
+    );
+    expect(site.servicingCosts.map((cost) => cost.memo)).toEqual(
+      PREVIEW_SERVICING_EVENTS.flatMap((event) =>
+        event.costs.map((cost) => cost.memo),
+      ),
+    );
   });
 
   it("keeps unchanged records on a later run without repeating writes", async () => {
@@ -207,6 +219,9 @@ describe("seedSite", () => {
     expect(
       secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
     ).toEqual([]);
+    expect(
+      secondRunCalls.filter((call) => call.startsWith("POST /admin/servicing")),
+    ).toEqual([]);
     expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
       [],
     );
@@ -222,6 +237,12 @@ describe("seedSite", () => {
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
     expect(site.locations).toHaveLength(PREVIEW_STOCK_LOCATIONS.length);
     expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
+    expect(site.servicingEvents).toHaveLength(PREVIEW_SERVICING_EVENTS.length);
+    expect(site.servicingCosts).toHaveLength(
+      PREVIEW_SERVICING_EVENTS.flatMap(
+        (event: PreviewServicingEvent) => event.costs,
+      ).length,
+    );
   });
 
   it("updates existing listing text, categories, page text, and image links when they drifted", async () => {

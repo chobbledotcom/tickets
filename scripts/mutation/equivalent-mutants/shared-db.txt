@@ -83,9 +83,9 @@ src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → ||
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never
 # include "".
-src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:1i72cse # where.kind: AttendeeKindFilter|undefined — every member ("attendee"/"servicing"/"attendee-or-servicing") is truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
-src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:1i72cse # query.join: AttendeeJoin|undefined — "inner"/"left" are both truthy, so `?? "inner"` and `|| "inner"` agree on every input
-src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:1i72cse # query.owedScope: AttendeeOwedScope|undefined — "attendee" and "booking" are both truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
+src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:0unvoy7 # All three AttendeeKindFilter values are non-empty strings. Both operators use the default only for undefined.
+src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:0unvoy7 # Both "inner" and "left" are non-empty. Only undefined selects the default.
+src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:0unvoy7 # Both "attendee" and "booking" are non-empty. Only undefined selects the default.
 
 src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
@@ -196,7 +196,7 @@ src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:0h09omp #
 # undated row and hands it to updateStatementFor, which targets the row by its
 # slot pin (attendee, listing, old start, parent, package group) and never
 # reads the line's exists flag.
-src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true→false audited:0c2maua # updateStatementFor builds its UPDATE from the line's range and the caller's slot pin; nothing in the move path reads exists, so no input distinguishes the flag
+src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true→false audited:0mnsjas # updateStatementFor builds its UPDATE from the line's range and the caller's slot pin; nothing in the move path reads exists, so no input distinguishes the flag
 
 # Ordered collection (ordered-collection.ts): a collection without a scope
 # opens each where clause with "1 = 1 AND ". The text after it is always one

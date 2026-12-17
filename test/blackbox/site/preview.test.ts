@@ -16,9 +16,11 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
+import { PREVIEW_SERVICING_EVENTS } from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -241,9 +243,64 @@ describeWithEnv(
         t("stock.listing_stock.attach"),
       ]);
 
+      const servicingRows = await listRows(owner, "/admin/servicing");
+      expect(
+        servicingRows.map(([name, , listings, qty]) => [name, listings, qty]),
+      ).toEqual([
+        [PREVIEW_SERVICING_EVENTS[0].name, "Acoustic Night", "1"],
+        [PREVIEW_SERVICING_EVENTS[1].name, t("servicing.no_places_held"), "0"],
+      ]);
+      const dashboardHtml = (await owner.get("/admin/")).html;
+      expectIncludesAll(dashboardHtml, [
+        PREVIEW_SERVICING_EVENTS[0].name,
+        PREVIEW_SERVICING_EVENTS[1].name,
+        t("servicing.no_places_held"),
+      ]);
+      const listingCostLedger = (await owner.get("/admin/ledger?scope=cost"))
+        .html;
+      expectIncludesAll(listingCostLedger, ["Acoustic Night", "−£45"]);
+      const businessCostLedger = (
+        await owner.get("/admin/ledger?scope=business_cost")
+      ).html;
+      expectIncludesAll(businessCostLedger, [
+        PREVIEW_SERVICING_EVENTS[1].name,
+        "−£120",
+      ]);
+
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
+
+      // Deleting an example service event and reseeding creates a fresh event
+      // and records its cost without colliding on the deleted transfer key.
+      const listHtml = (await owner.get("/admin/servicing")).html;
+      const venueHref = requireValue(
+        listHtml.match(/href="(\/admin\/servicing\/\d+)">Venue insurance/)?.[1],
+        "Missing Venue insurance link",
+      );
+      const venuePage = await owner.get(venueHref);
+      await owner.submitPage(venuePage, `${venueHref}/delete`);
+
+      const thirdPass = await seedSite(
+        createSiteClient(ORIGIN, inProcess),
+        PLAN.owner,
+        PACE,
+      );
+      expect(thirdPass.ok).toBe(true);
+      const thirdLines = thirdPass.ok ? thirdPass.value : [];
+      expect(thirdLines).toContain("Service event Venue insurance created.");
+      expect(thirdLines).toContain(
+        "Service cost Public liability renewal recorded.",
+      );
+      const recreatedHref = requireValue(
+        (await owner.get("/admin/servicing")).html.match(
+          /href="(\/admin\/servicing\/\d+)">Venue insurance/,
+        )?.[1],
+        "Missing recreated Venue insurance link",
+      );
+      expect(recreatedHref).not.toBe(venueHref);
+      const recreatedPage = (await owner.get(recreatedHref)).html;
+      expectIncludesAll(recreatedPage, ["Public liability renewal", "£120"]);
     });
 
     it("skips links for retired stock items with warnings on a second pass", async () => {

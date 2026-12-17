@@ -16,10 +16,12 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
   createTestListing,
+  deleteTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import {
   createServicingHold,
   createTestServicingEvent,
+  getServicingEvent,
   renderAdminPage,
 } from "#test-utils/servicing.ts";
 
@@ -92,6 +94,76 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
     assert(!body.includes("Ancient Service"));
   });
 
+  it("keeps a past job off the dashboard after its last dated listing goes", async () => {
+    const room = await createDailyTestListing({ name: "Room" });
+    const hall = await createTestListing({ name: "Hall" });
+    const day = "2020-02-29";
+    const daily = { date: day, listingId: room.id, quantity: 1 };
+    const standard = { listingId: hall.id, quantity: 1 };
+    const past = await createTestServicingEvent({
+      bookings: [daily],
+      name: "Past work",
+    });
+    const mixed = await createTestServicingEvent({
+      bookings: [standard, daily],
+      name: "Past mixed work",
+    });
+    const db = getDb();
+    expect(
+      (
+        await db.execute(
+          sql`SELECT service_date FROM attendees WHERE id = ${mixed.id}`,
+        )
+      ).rows[0]?.service_date,
+    ).toBe(day);
+    // A backup from before job dates has only the hold date.
+    await db.execute(
+      sql`UPDATE attendees SET service_date = NULL WHERE id = ${past.id}`,
+    );
+    await deleteTestListing(room);
+    expect(await getServicingEvent(past.id)).toMatchObject({
+      bookings: [],
+      date: day,
+    });
+    expect(await getServicingEvent(mixed.id)).toMatchObject({
+      bookings: [{ ...standard, date: null }],
+      date: day,
+    });
+    const dashboard = await renderAdminPage("/admin/");
+    expect(dashboard).not.toContain("Past work");
+    expect(dashboard).not.toContain("Past mixed work");
+  });
+
+  it("uses the remaining daily hold before the saved date on a standard hold", async () => {
+    const first = await createDailyTestListing({ name: "First room" });
+    const last = await createDailyTestListing({ name: "Last room" });
+    const hall = await createTestListing({ name: "Hall" });
+    const date = "2099-06-12";
+    const { id } = await createTestServicingEvent({
+      bookings: [
+        { listingId: hall.id, quantity: 1 },
+        { date: "2020-01-01", listingId: first.id, quantity: 1 },
+        { date, listingId: last.id, quantity: 1 },
+      ],
+      name: "Floor repairs",
+    });
+    await deleteTestListing(first);
+    expect(
+      (
+        await getDb().execute(
+          sql`SELECT service_date FROM attendees WHERE id = ${id}`,
+        )
+      ).rows[0]?.service_date,
+    ).toBe(date);
+    expect((await getServicingEvent(id))?.date).toBe(date);
+    const list = await renderAdminPage("/admin/servicing");
+    expect(list).toContain("2099");
+    expect(list).not.toContain("2020");
+    await deleteTestListing(last);
+    expect((await getServicingEvent(id))?.date).toBe(date);
+    expect(await renderAdminPage("/admin/")).toContain("Floor repairs");
+  });
+
   it("orders whole events by their earliest dated hold and keeps all their quantities", async () => {
     const daily = await createDailyTestListing({
       maxAttendees: 20,
@@ -126,12 +198,14 @@ describeWithEnv("servicing edge cases — date boundaries", { db: true }, () => 
       /(?:Past|Today|Same day|Future) mixed|Unlinked first/g,
     );
     expect(events).toEqual([
+      "Past mixed",
       "Today mixed",
       "Unlinked first",
       "Same day mixed",
       "Future mixed",
     ]);
     expect(dashboard.match(/3 listings · 6/g)).toEqual([
+      "3 listings · 6",
       "3 listings · 6",
       "3 listings · 6",
       "3 listings · 6",

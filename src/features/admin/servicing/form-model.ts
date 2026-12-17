@@ -1,8 +1,12 @@
 /** Form model for admin servicing events. */
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
-import type { ServicingEventInput } from "#db/attendees/servicing.ts";
+import type {
+  ServicingEvent,
+  ServicingEventInput,
+} from "#db/attendees/servicing.ts";
 import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { t } from "#i18n";
 import {
   LINE_LISTING_PREFIX,
@@ -17,6 +21,8 @@ import {
 import {
   holdQuantity,
   SERVICING_FIELDS,
+  SERVICING_REVISION_FIELD,
+  singleQuantity,
   submittedQuantities,
 } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -61,11 +67,26 @@ export const buildServicingFieldSchema = (): Field[] => [
 
 /** Only the service form can supply lines. Attendee controls such as
  * noqty must not override a requested hold. */
-const servicingFields = (form: FormParams): FormParams => {
-  const lines = submittedQuantities(form).flatMap<[string, string]>(
-    ({ listingId, value }, index) => {
+const servicingFields = (
+  form: FormParams,
+  event?: ServicingEvent,
+): FormParams => {
+  const quantities = submittedQuantities(form);
+  // A stale form can predate a new hold. Let the revision check report that conflict.
+  const incomplete =
+    event?.bookings.some(({ listingId }) => !quantities.has(listingId)) &&
+    form.getString(SERVICING_REVISION_FIELD) === servicingStateRevision(event);
+  if (incomplete) {
+    throw new ServicingInputError(t("servicing.error.quantity_fields"));
+  }
+  const lines = [...quantities].flatMap<[string, string]>(
+    ([listingId, entries], index) => {
+      const value = singleQuantity(entries);
       if (listingId === null) {
         throw new ServicingInputError(t("servicing.error.listing_gone"));
+      }
+      if (value === null) {
+        throw new ServicingInputError(t("servicing.error.quantity_fields"));
       }
       return [
         [`${LINE_LISTING_PREFIX}${index}`, String(listingId)],
@@ -84,9 +105,10 @@ const servicingFields = (form: FormParams): FormParams => {
 export const parseServicingForm = (
   form: FormParams,
   listingsById: Map<number, ServicingListingForForm>,
+  event?: ServicingEvent,
 ): ParsedAttendeeForm =>
   parseAttendeeForm(
-    servicingFields(form),
+    servicingFields(form, event),
     listingsById as Map<number, ListingWithCount>,
   );
 
@@ -116,6 +138,7 @@ const lineValidationError = ({
 
 export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
+  dateSubmitted = true,
 ): ServicingEventInput => {
   // An empty set releases all holds. Reject invalid lines before the
   // attendee parser can omit them from that set.
@@ -140,7 +163,7 @@ export const normalizeServicingForSave = (
   }
   return {
     bookings: toCreateInput(parsed).bookings.filter((b) => holdQuantity(b) > 0),
-    date: parsed.startDate || null,
+    ...(dateSubmitted ? { date: parsed.startDate || null } : {}),
     name: parsed.name.trim(),
   };
 };

@@ -29,7 +29,14 @@ import {
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { serviceDateProblem } from "#shared/servicing-hold-preview.ts";
+import {
+  formatHoldPreview,
+  HOLD_PREVIEW_ATTR,
+  type HoldPreviewCopy,
+  holdPreviewDataset,
+  holdPreviewDateSpan,
+  serviceDateProblem,
+} from "#shared/servicing-hold-preview.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("servicing draft restoration and account schema", () => {
@@ -355,6 +362,59 @@ describe("servicing draft restoration and account schema", () => {
     expect(restoreServicingDraft(staleForm, "new").conflict).toBe(true);
     expect(restoreServicingDraft(staleForm, "old").conflict).toBe(false);
     expect(restoreServicingDraft(staleForm, null).conflict).toBe(false);
+  });
+
+  it("builds hold-preview datasets and enforces the pure 90-day bound without DOM validity", () => {
+    const copy: HoldPreviewCopy = {
+      daily: "Places per day",
+      days: "Days",
+      effect: "Blocked.",
+      empty: "None.",
+      "invalid-date": "Bad date.",
+      "invalid-days": "Bad days.",
+      "invalid-quantity": "Bad qty.",
+      "missing-date": "Need date.",
+      standard: "Standard",
+    };
+    expect(holdPreviewDataset(copy)).toEqual({
+      "data-daily": "Places per day",
+      "data-days": "Days",
+      "data-effect": "Blocked.",
+      "data-empty": "None.",
+      [HOLD_PREVIEW_ATTR]: true,
+      "data-invalid-date": "Bad date.",
+      "data-invalid-days": "Bad days.",
+      "data-invalid-quantity": "Bad qty.",
+      "data-missing-date": "Need date.",
+      "data-standard": "Standard",
+    });
+    expect(
+      formatHoldPreview(
+        {
+          badDateInput: true,
+          daysValid: true,
+          daysValue: "1",
+          fields: [],
+          startDate: "",
+        },
+        copy,
+      ),
+    ).toBe("Bad date.");
+    expect(holdPreviewDateSpan("2028-02-28", 1)).toBe("28 February 2028");
+    expect(holdPreviewDateSpan("2028-02-28", 3)).toBe(
+      "28 February 2028 – 1 March 2028",
+    );
+    expect(
+      formatHoldPreview(
+        {
+          daysValid: true,
+          daysValue: "91",
+          fields: [{ daily: true, name: "Studio", rawQuantity: "2" }],
+          startDate: "2028-01-01",
+        },
+        copy,
+      ),
+    ).toBe("Places per day: Studio (2). Bad days.");
   });
 
   it("reports bad browser date input before checking the string value", () => {

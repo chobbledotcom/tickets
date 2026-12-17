@@ -30,6 +30,16 @@ Feature: The organiser keeps only the personal details the site still needs
       Then the organiser is told 1 record was deleted
       And the site says no records are left behind
 
+    @case:privacy.keep-service-event-without-holds
+    Scenario: A service event with no holds is not a record left behind
+      Given the organiser creates a Van MOT service event with no listing
+      And the organiser records £55 for Van MOT without a choice of listing
+      And Ada has booked the Pottery Class
+      And the organiser deletes the Pottery Class
+      When the organiser deletes the records left behind, choosing "any age (delete straight away)"
+      Then the organiser is told 1 record was deleted
+      And the service event page shows the other business cost
+
     @case:privacy.saving-the-choice-deletes-nothing
     Scenario: Saving the choice deletes nothing
       Given Ada has booked the Pottery Class

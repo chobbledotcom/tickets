@@ -96,6 +96,85 @@ describeWithEnv("service event quantities", { db: true }, () => {
     expect(saved.html).toContain('value="2099-07-20"');
   });
 
+  it("keeps the date on an unlinked job unless the edit clears it", async () => {
+    const { app } = await openShop();
+    const startDate = "2099-05-01";
+    const { page } = await createServiceEvent(app, { name: "Roof", startDate });
+    const button = "Save service event";
+    const saved = await followed(
+      app,
+      await submitFormByButton(app, page, button, {
+        name: "Roof repairs",
+        startDate: null,
+      }),
+    );
+    const dateField = 'input[name="startDate"]';
+    expect(
+      pageRoot(saved).querySelector(dateField)?.getAttribute("value"),
+    ).toBe(startDate);
+    const cleared = await followed(
+      app,
+      await submitFormByButton(app, saved, button, {
+        startDate: "",
+      }),
+    );
+    expect(await listRows(app, SERVICING_PATH)).toEqual([
+      ["Roof repairs", "", "No places held", "0"],
+    ]);
+    expect(cleared.status).toBe(200);
+  });
+
+  it("treats a hold added on a new listing as a conflict, not a missing quantity", async () => {
+    const { app, api } = await openShop();
+    const { id, page } = await createServiceEvent(app, { name: "Roof work" });
+    const room = await addListing(api, { max_attendees: 3, name: "Loft" });
+    const current = await app.get(`${SERVICING_PATH}/${id}`);
+    const button = "Save service event";
+    const save = await submitFormByButton(app, current, button, {
+      [`quantity${room.id}`]: "2",
+    });
+    expect(save.status).toBe(302);
+    const stale = await submitFormByButton(app, page, button, {
+      name: "Repairs",
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.html).toContain("Saved holds right now: Loft (2).");
+    expect(stale.html).toContain('value="Repairs"');
+  });
+
+  it("requires exactly one quantity to change or release a saved hold", async () => {
+    const { app, api } = await openShop();
+    const room = await addListing(api, { max_attendees: 5, name: "Studio" });
+    const field = `quantity${room.id}`;
+    const { page } = await createServiceEvent(app, {
+      name: "Inspection",
+      [field]: "3",
+    });
+    for (const submitted of [
+      { [field]: null },
+      { [field]: ["2", "0"] },
+      { [field]: "0", [`quantity0${room.id}`]: "2" },
+    ]) {
+      const result = await submitFormByButton(app, page, "Save service event", {
+        ...submitted,
+        name: "Draft",
+      });
+      expect(result.status).toBe(422);
+      expect(result.html).toContain(
+        "Enter one quantity for each held listing.",
+      );
+      expect(result.html).toContain('value="Draft"');
+      expect(
+        pageRoot(result)
+          .querySelector(`input[name="${field}"]`)
+          ?.getAttribute("value"),
+      ).toBe("3");
+      expect(await listRows(app, SERVICING_PATH)).toEqual([
+        ["Inspection", "", "Studio", "3"],
+      ]);
+    }
+  });
+
   it("does not treat an invalid quantity as a release of the last hold", async () => {
     const { app, api } = await openShop();
     const room = await addListing(api, { max_attendees: 10, name: "Gallery" });

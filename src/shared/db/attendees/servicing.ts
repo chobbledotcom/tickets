@@ -132,9 +132,11 @@ const requestKey = async (): Promise<CryptoKey> => {
 const linkedRows = <Row extends { listing_id: number }>(rows: Row[]): Row[] =>
   rows.filter((row) => row.listing_id > 0);
 
-const firstRowDate = <Row extends { date: string | null }>(
-  rows: readonly Row[],
-): string | null => rows.find((row) => row.date !== null)?.date ?? null;
+/** Standard holds carry the fallback job date. A live dated hold takes priority. */
+const serviceDateFromRows = (
+  rows: readonly AttendeeRowFor<"start_at">[],
+  first: AttendeeRowFor<"start_at">,
+): string | null => (rows.find((row) => row.start_at !== null) ?? first).date;
 
 const SERVICING_SNAPSHOT_FIELDS = [
   "start_at",
@@ -159,7 +161,7 @@ const servicingSnapshotOrNull = async (id: number) => {
   const holds = linkedRows(rows);
   const event: ServicingEvent = {
     bookings: holds.map(bookingFromRow),
-    date: firstRowDate(rows),
+    date: serviceDateFromRows(rows, first),
     id: attendee.id,
     name: attendee.name,
     ticketToken: attendee.ticket_token,
@@ -218,7 +220,7 @@ export const createServicingEvent = async (
 };
 
 const servicingEventRowsToSummaries = async (
-  rows: AttendeeRowFor[],
+  rows: AttendeeRowFor<"start_at">[],
   privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
   const byAttendee = Map.groupBy(rows, (row) => row.id);
@@ -234,7 +236,7 @@ const servicingEventRowsToSummaries = async (
       );
       return {
         bookings,
-        date: firstRowDate(group),
+        date: serviceDateFromRows(group, first),
         id: attendee.id,
         name: attendee.name,
         totalQuantity: sumOf(
@@ -245,9 +247,11 @@ const servicingEventRowsToSummaries = async (
   );
 };
 
-const getServicingEventRows = (today?: string): Promise<AttendeeRowFor[]> =>
+const getServicingEventRows = (
+  today?: string,
+): Promise<AttendeeRowFor<"start_at">[]> =>
   getAttendees({
-    fields: [],
+    fields: ["start_at"],
     join: "left",
     order: "upcoming",
     where: {
@@ -319,7 +323,7 @@ export const updateServicingEvent = async (
       existing,
       work: {
         after: [
-          serviceDateUpdate(id, resolvedServiceDate(input)),
+          serviceDateUpdate(id, resolvedServiceDate(input, current.date)),
           ...(answers ? attendeeAnswerSaveStatements(answers) : []),
         ],
         before: guard,
@@ -347,7 +351,9 @@ export const updateServicingEvent = async (
 
 export const deleteServicingEvent = async (id: number): Promise<void> => {
   await requireServicingEvent(id);
-  await deleteAttendee(id);
+  if (!(await deleteAttendee(id))) {
+    throw new ServicingNotFoundError(SERVICING_NOT_FOUND);
+  }
 };
 
 export const duplicateServicingEvent = async (
