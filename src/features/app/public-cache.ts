@@ -1,5 +1,8 @@
 import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
-import { canWakeOnRevalidation } from "#routes/app/rules.ts";
+import {
+  canCheckPublicMaintenance,
+  claimOrganicMaintenanceWake,
+} from "#routes/app/rules.ts";
 import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
@@ -61,7 +64,7 @@ export const servePublicPage = async (
   render: () => Promise<PipelineResult>,
 ): Promise<PipelineResult> => {
   const state = await readPublicPageRevisionOrNull(
-    condition !== null && canWakeOnRevalidation(path),
+    condition !== null && canCheckPublicMaintenance(path),
   );
   if (state === null) return render();
   const context = publicPageTagContext(variant, getLocale(), state.revision);
@@ -76,12 +79,19 @@ export const servePublicPage = async (
     getCurrentCsrfToken()
   )
     return result;
+  // A task can become due while the page renders.
+  const checkMaintenance = result.maintain && canCheckPublicMaintenance(path);
+  const after = await readPublicPageRevisionOrNull(checkMaintenance);
   // A concurrent write can mix two revisions in one page.
-  const after = await readPublicPageRevisionOrNull();
   if (state.revision !== after?.revision) return result;
+
+  const idle = checkMaintenance && after.maintain === 0;
+  // An idle check consumes the same throttle interval as a full wake.
+  if (idle) claimOrganicMaintenanceWake();
+  const maintain = result.maintain && !idle;
   const deadline = clock.until;
   const validator = { deadline, tag: publicPageTag(context, deadline) };
   return condition?.trim() === "*"
-    ? notModified(validator, result.maintain)
-    : { ...result, validator };
+    ? notModified(validator, maintain)
+    : { maintain, response, validator };
 };

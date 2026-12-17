@@ -165,6 +165,25 @@ describeWithEnv("booking warnings", { db: true }, () => {
     ]);
   });
 
+  it("skips daily duration and capacity warnings when dayCount is invalid", async () => {
+    const listing = await createDailyTestListing({
+      durationDays: 1,
+      maxAttendees: 1,
+      name: "Invalid span",
+    });
+    await bookPlaces(listing.id, [{ date: "2026-07-01", quantity: 1 }]);
+
+    const warnings = await warningsForBooking([listing], {
+      edit: (parsed) => {
+        // single-assignment-ignore: Test fixture mutates parsed dayCount to null.
+        parsed.dayCount = null;
+      },
+      startDate: "2026-07-01",
+    });
+
+    expect(warnings.top).toEqual([]);
+  });
+
   it("counts one booked line once when checking capacity", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,

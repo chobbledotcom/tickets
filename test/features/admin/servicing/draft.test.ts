@@ -21,6 +21,7 @@ import {
   costAmountAriaLabel,
   costEditFeedback,
   costRefusalMessage,
+  draftKeepsDates,
   eventFormFieldValues,
   eventFormQuantities,
   formatCostConfirmation,
@@ -28,13 +29,13 @@ import {
   restoreServicingDraft,
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
+import { parseBookingDays } from "#shared/booking-timing.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
   formatHoldPreview,
   HOLD_PREVIEW_ATTR,
   type HoldPreviewCopy,
   holdPreviewDataset,
-  holdPreviewDateSpan,
   serviceDateProblem,
 } from "#shared/servicing-hold-preview.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -123,9 +124,14 @@ describe("servicing draft restoration and account schema", () => {
       ],
       date: "2099-08-01",
       id: 5,
+      listingTypes: new Map([
+        [1, "standard"],
+        [2, "standard"],
+      ] as const),
       name: "Maintenance",
       ticketToken: "tok",
     };
+    const undated = { dayCount: 1, startDate: "" };
     const draft = restoreServicingDraft(
       new FormParams({
         dayCount: "91",
@@ -142,6 +148,7 @@ describe("servicing draft restoration and account schema", () => {
         null,
         { quantities: new Map(), startDate: "2099-01-01" },
         null,
+        undated,
       ),
     ).toEqual({
       dayCount: 1,
@@ -156,6 +163,7 @@ describe("servicing draft restoration and account schema", () => {
           new FormParams({ dayCount: "", servicingFormKind: "event" }),
           null,
         ).event,
+        undated,
       ),
     ).toEqual({
       dayCount: "",
@@ -167,6 +175,7 @@ describe("servicing draft restoration and account schema", () => {
         event,
         { quantities: new Map(), startDate: "" },
         draft,
+        undated,
       ),
     ).toEqual({
       dayCount: "91",
@@ -206,12 +215,13 @@ describe("servicing draft restoration and account schema", () => {
         new Map([
           [1, "Studio"],
           [2, "Barn"],
+          [9, "Hall"],
         ]),
       ),
     ).toBe(
       "Studio (2) on Wednesday 1 July 2099 (1 day), " +
         "Barn (1) on 10–12 July 2099 (3 days), " +
-        "Deleted listing (1)",
+        "Hall (1)",
     );
     expect(costAmountAriaLabel("Main hall", "")).toBe("Amount for Main hall");
     expect(costAmountAriaLabel("Main hall", "Boiler part")).toBe(
@@ -221,9 +231,28 @@ describe("servicing draft restoration and account schema", () => {
       servicingStateRevision({
         bookings: [{ listingId: 1 }],
         date: null,
+        listingTypes: new Map([[1, "standard"]]),
         name: "Check",
       }),
-    ).toBe('["Check","",["1::1:1"]]');
+    ).toBe('["Check","",["1:standard::1:1"]]');
+    const mixed = {
+      dayCount: 2,
+      hasMixedTimings: true,
+      startDate: "2099-07-01",
+    };
+    expect(
+      draftKeepsDates(mixed, { dayCount: 2, startDate: "2099-07-01" }),
+    ).toBe(true);
+    expect(
+      draftKeepsDates(mixed, { dayCount: "3", startDate: "2099-07-01" }),
+    ).toBe(false);
+    expect(
+      draftKeepsDates(mixed, { dayCount: "91", startDate: "2099-07-01" }),
+    ).toBe(false);
+    expect(parseBookingDays("   ")).toBe(1);
+    expect(parseBookingDays(" 5 ")).toBe(5);
+    expect(parseBookingDays("0")).toBeNull();
+    expect(parseBookingDays("91")).toBeNull();
   });
 
   it("keeps corrections and reversals on the original cost account and date", () => {
@@ -375,6 +404,7 @@ describe("servicing draft restoration and account schema", () => {
       "invalid-quantity": "Bad qty.",
       "missing-date": "Need date.",
       standard: "Standard",
+      start: "Start date",
     };
     expect(holdPreviewDataset(copy)).toEqual({
       "data-daily": "Places per day",
@@ -387,6 +417,7 @@ describe("servicing draft restoration and account schema", () => {
       "data-invalid-quantity": "Bad qty.",
       "data-missing-date": "Need date.",
       "data-standard": "Standard",
+      "data-start": "Start date",
     });
     expect(
       formatHoldPreview(
@@ -400,10 +431,6 @@ describe("servicing draft restoration and account schema", () => {
         copy,
       ),
     ).toBe("Bad date.");
-    expect(holdPreviewDateSpan("2028-02-28", 1)).toBe("28 February 2028");
-    expect(holdPreviewDateSpan("2028-02-28", 3)).toBe(
-      "28 February 2028 – 1 March 2028",
-    );
     expect(
       formatHoldPreview(
         {

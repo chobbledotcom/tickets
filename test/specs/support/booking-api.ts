@@ -6,6 +6,7 @@
  */
 
 import { expect } from "@std/expect";
+import * as v from "valibot";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { emailFor } from "#test/specs/support/emails.ts";
@@ -64,6 +65,12 @@ type ReadsAvailability<Answer> = (
 export const openTheApi = (): Promise<void> =>
   settings.update.showPublicApi(true);
 
+const ListingDatesSchema = v.looseObject({
+  listing: v.looseObject({ availableDates: v.array(v.string()) }),
+});
+
+const AvailabilitySchema = v.looseObject({ available: v.boolean() });
+
 /** The days the API says a listing can be booked from. */
 export const daysTheApiOffers: ReadAboutOneThing<string[]> = async (
   world,
@@ -72,16 +79,9 @@ export const daysTheApiOffers: ReadAboutOneThing<string[]> = async (
   const body = await askListingsApi(
     `/api/listings/${listingNamed(world, name).slug}`,
   );
-  const { availableDates } = (body.listing ?? {}) as Record<string, unknown>;
   // Every day has to be a day. A list carrying anything else is a broken
   // promise to the systems that read it, even when the first day is fine.
-  if (
-    !Array.isArray(availableDates) ||
-    availableDates.some((day) => typeof day !== "string")
-  ) {
-    throw new Error(`The API did not list the days the ${name} offers`);
-  }
-  return availableDates;
+  return v.parse(ListingDatesSchema, body).listing.availableDates;
 };
 
 /** Whether the API says a stay starting on this day can still be booked. */
@@ -96,11 +96,7 @@ export const apiSaysThereIsRoom: ReadsAvailability<boolean> = async (
   );
   // The answer has to be the yes-or-no the API documents. A missing or renamed
   // field would otherwise read as "no room" and pass a refusal story silently.
-  const { available } = body;
-  if (typeof available !== "boolean") {
-    throw new Error(`The API did not say whether there is room: ${available}`);
-  }
-  return available;
+  return v.parse(AvailabilitySchema, body).available;
 };
 
 /** Book a stay through the API, keeping whatever it answered — a story can

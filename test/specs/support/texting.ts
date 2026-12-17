@@ -4,6 +4,7 @@
  * that gateway up or deliberately leaves it out.
  */
 
+import { assert } from "@std/assert";
 import { countRows } from "#db/client.ts";
 import { getContactRecord, hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
@@ -143,7 +144,7 @@ export const organiserTexts = (
 export const historyShownTo = async (world: TicketsWorld, who: string) => {
   const page = await adminPageHtmlAt(world, textsPathFor(world, who));
   const start = page.indexOf(await textingCopy("sms.contact.history_heading"));
-  if (start < 0) throw new Error(`${who}'s page shows no message history`);
+  assert(start >= 0, `${who}'s page shows no message history`);
   return page.slice(start);
 };
 

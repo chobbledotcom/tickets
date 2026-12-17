@@ -12,6 +12,7 @@ import { records } from "#db/record-table.ts";
 import { map } from "#fp";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   openAdminPage,
   openAsNewcomer,
@@ -77,10 +78,10 @@ const bundleNamed = (world: TicketsWorld, name: string): Group =>
 /** Put the site's public pages up and make a group, the shape every
  * bundle-building step starts from. */
 export const publicSiteGroup = async (
-  group: Parameters<typeof createTestGroup>[0] = {},
+  group: Parameters<typeof createTestGroup>[0],
 ): Promise<Group> => {
   await enablePublicSite();
-  return createTestGroup(group ?? {});
+  return createTestGroup(group);
 };
 
 /** Things that exist and belong together, before the organiser has decided
@@ -245,8 +246,10 @@ export const bundleChargeForOrNull = async (
 ): Promise<number | null> => {
   const wanted = listingIdNamed(world, part);
   const rows = await getGroupPackagePrices(bundleNamed(world, name).id);
-  const inBundle = rows.find((row: GroupListing) => row.listingId === wanted);
-  if (!inBundle) throw new Error(`The ${part} is not in the ${name} at all`);
+  const inBundle = requireValue(
+    rows.find((row: GroupListing) => row.listingId === wanted),
+    `The ${part} is not in the ${name} at all`,
+  );
   return inBundle.packagePrice;
 };
 

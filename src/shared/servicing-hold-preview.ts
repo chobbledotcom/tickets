@@ -4,19 +4,29 @@
  * event hold preview rendered on the server and updated in the admin client.
  */
 
-import { compact, mapNotNullish, once, partition } from "#fp";
-import { DAY_MS } from "#shared/time-constants.ts";
-import { isIsoDate } from "#shared/validation/date-string.ts";
+import { compact, mapNotNullish, partition } from "#fp";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import {
-  parseNonNegativeInt,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
-import { MAX_DURATION_DAYS } from "#types";
+  keepIndividualDates,
+  parseBookingDays,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
+import { isIsoDate } from "#shared/validation/date-string.ts";
+import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 export const HOLD_PREVIEW_ATTR = "data-hold-preview";
-export const HOLD_TYPE_ATTR = "data-hold-type";
+export const HOLD_DAILY_ATTR = "data-hold-daily";
 export const HOLD_LISTING_ATTR = "data-hold-listing";
-export const HOLD_LISTING_TYPE_DAILY = "daily";
+export const HOLD_RANGE_ATTR = "data-hold-range";
+export const MIXED_START_ATTR = "data-mixed-start";
+export const MIXED_DAYS_ATTR = "data-mixed-days";
+/* jscpd:ignore-end */
+
+export const SERVICE_DATE_ERRORS = {
+  "invalid-date": "servicing.error.invalid_date",
+  "missing-date": "servicing.error.daily_start_date",
+} as const;
 
 export const HOLD_PREVIEW_KEYS = [
   "daily",
@@ -28,6 +38,7 @@ export const HOLD_PREVIEW_KEYS = [
   "invalid-quantity",
   "missing-date",
   "standard",
+  "start",
 ] as const;
 
 type HoldPreviewKey = (typeof HOLD_PREVIEW_KEYS)[number];
@@ -37,6 +48,7 @@ export type HoldPreviewField = {
   readonly daily: boolean;
   readonly name: string;
   readonly rawQuantity: string;
+  readonly savedRange?: string | null;
 };
 
 export type HoldPreviewDraft = {
@@ -44,18 +56,9 @@ export type HoldPreviewDraft = {
   readonly daysValid: boolean;
   readonly daysValue: string;
   readonly fields: readonly HoldPreviewField[];
+  readonly mixed?: SharedDates | null;
   readonly startDate: string;
 };
-
-const HOLD_PREVIEW_LOCALE = "en-GB";
-
-const calendar = once(
-  () =>
-    new Intl.DateTimeFormat(HOLD_PREVIEW_LOCALE, {
-      dateStyle: "long",
-      timeZone: "UTC",
-    }),
-);
 
 /** Build the `data-*` attribute name for one preview copy key. */
 export const holdPreviewDataAttr = (key: HoldPreviewKey): string =>
@@ -72,18 +75,11 @@ export const holdPreviewDataset = (
     ),
   ]);
 
-/** Count calendar days in UTC so a clock change cannot move the last day. */
-export const holdPreviewDateSpan = (start: string, days: number): string => {
-  const first = Date.parse(`${start}T00:00:00Z`);
-  const label = calendar().format(first);
-  if (days === 1) return label;
-  return `${label} – ${calendar().format(first + (days - 1) * DAY_MS)}`;
-};
-
 type SelectedHold = {
   readonly daily: boolean;
   readonly name: string;
   readonly quantity: number | null;
+  readonly savedRange: string | null;
 };
 
 const selectedHolds = mapNotNullish(
@@ -94,6 +90,7 @@ const selectedHolds = mapNotNullish(
       daily: field.daily,
       name: field.name,
       quantity,
+      savedRange: field.savedRange ?? null,
     };
   },
 );
@@ -103,9 +100,15 @@ const byDay = partition((hold: SelectedHold) => hold.daily);
 const places = (
   label: string,
   rows: readonly SelectedHold[],
+  individualRange?: string,
 ): string | null => {
   if (rows.length === 0) return null;
-  const names = rows.map((row) => `${row.name} (${row.quantity})`);
+  const names = rows.map((row) => {
+    const label = `${row.name} (${row.quantity})`;
+    return individualRange
+      ? `${label} · ${row.savedRange ?? individualRange}`
+      : label;
+  });
   return `${label}: ${names.join(", ")}.`;
 };
 
@@ -114,10 +117,25 @@ export const serviceDateProblem = (
   start: string,
   hasDaily: boolean,
   badInput = false,
-): "invalid-date" | "missing-date" | null => {
+): keyof typeof SERVICE_DATE_ERRORS | null => {
   if (badInput) return "invalid-date";
   if (start === "") return hasDaily ? "missing-date" : null;
   return isIsoDate(start) ? null : "invalid-date";
+};
+
+const previewDates = (
+  { mixed, startDate }: HoldPreviewDraft,
+  copy: HoldPreviewCopy,
+  daily: boolean,
+  dayCount: number,
+) => {
+  if (!startDate) return { label: null };
+  const range = bookedRangeLabel(startDate, null, daily ? dayCount : 1);
+  if (!daily) return { label: `${copy.start}: ${range}.` };
+  if (mixed && keepIndividualDates(mixed, { dayCount, startDate })) {
+    return { individualRange: range, label: null };
+  }
+  return { label: `${copy.days}: ${dayCount} (${range}).` };
 };
 
 /** Format the live hold summary for one draft service event state. */
@@ -130,27 +148,24 @@ export const formatHoldPreview = (
     return copy["invalid-quantity"];
   }
   const [daily, standard] = byDay(holds);
-  const count = parsePositiveInt(draft.daysValue || "1");
+  const count = parseBookingDays(draft.daysValue);
   const issue = serviceDateProblem(
     draft.startDate,
     daily.length > 0,
     draft.badDateInput,
   );
-  const dateIssue = issue === null ? null : copy[issue];
-  const invalidDays =
-    count === null || count > MAX_DURATION_DAYS || !draft.daysValid;
-  const valid = !dateIssue && !invalidDays;
-  const range =
-    valid && daily.length > 0
-      ? `${copy.days}: ${count} (${holdPreviewDateSpan(draft.startDate, count)}).`
+  const invalidDays = count === null || !draft.daysValid;
+  const dates =
+    issue === null && !invalidDays
+      ? previewDates(draft, copy, daily.length > 0, count)
       : null;
   const effect = holds.length === 0 ? copy.empty : copy.effect;
   return compact([
-    places(copy.daily, daily),
-    dateIssue,
+    places(copy.daily, daily, dates?.individualRange),
+    issue === null ? null : copy[issue],
     invalidDays ? copy["invalid-days"] : null,
-    range,
+    dates?.label,
     places(copy.standard, standard),
-    valid ? effect : null,
+    dates ? effect : null,
   ]).join(" ");
 };

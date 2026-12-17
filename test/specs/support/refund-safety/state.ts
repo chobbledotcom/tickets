@@ -62,10 +62,3 @@ export const safetyBooking = (
     refundSafety(world).bookings.get(who),
     `The story has no paid booking for ${who}`,
   );
-
-/** The provider script installed for this story. */
-export const safetyProvider = (world: TicketsWorld): RefundProviderScript =>
-  requireValue(
-    refundSafety(world).provider,
-    "The story has no refund provider script",
-  );

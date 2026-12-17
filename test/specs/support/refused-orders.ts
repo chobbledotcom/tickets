@@ -5,6 +5,7 @@
  * `test/specs/steps/refused-orders.ts` stay thin over these.
  */
 
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { boxFor } from "#test/specs/support/form-controls/reading.ts";
 import {
   listingNamed,
@@ -53,13 +54,11 @@ export const choiceCalled = (asked: QuestionAsked, label: string): string =>
 export const choiceUnlikeTheirs = (
   asked: QuestionAsked,
   theirs?: string,
-): string => {
-  const other = Object.values(asked.byLabel).find(
-    (choice) => choice !== theirs,
+): string =>
+  requireValue(
+    Object.values(asked.byLabel).find((choice) => choice !== theirs),
+    "The question offers no second answer to pick",
   );
-  if (!other) throw new Error("The question offers no second answer to pick");
-  return other;
-};
 
 /** Fill a served page in and keep the unsent order, with what was typed into
  * it, so the story can race somebody past it and read the refill back. */
@@ -84,12 +83,12 @@ export const refillPage = (world: TicketsWorld) =>
 
 /** What a box on the refused page still holds, or a loud failure when the
  * page stopped rendering the box at all. */
-export const wordsInBox = (page: PageScope, field: string): string => {
-  const box = stillThere(boxFor(page, field), `${field} box`);
-  return box.localName === "textarea"
-    ? box.textContent
-    : (box.getAttribute("value") ?? "");
-};
+export const wordsInBox = (page: PageScope, field: string): string =>
+  (
+    stillThere(boxFor(page, field), `${field} box`) as
+      | HTMLInputElement
+      | HTMLTextAreaElement
+  ).value;
 
 /** A thing booked by the day, remembered by name, with the extras a story's
  * own listing needs — a chosen price, a bigger order. */
@@ -109,11 +108,11 @@ export const sellDayBookedThing = async (
 
 /** The first day a listing's own page offers, or a loud failure — "a day
  * soon" in a story is a day the site really offers. */
-export const firstDayOffered: ReadAboutOneThing = async (world, name) => {
-  const [day] = await daysOfferedFor(listingNamed(world, name));
-  if (!day) throw new Error(`The ${name} offers no day to book`);
-  return day;
-};
+export const firstDayOffered: ReadAboutOneThing = async (world, name) =>
+  firstOf(
+    await daysOfferedFor(listingNamed(world, name)),
+    `The ${name} offers no day to book`,
+  )[0];
 
 /** Fill one listing's own page in for the customer: the line for that
  * listing, plus whatever extra choices the scenario adds on top of the

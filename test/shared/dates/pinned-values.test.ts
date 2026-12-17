@@ -9,11 +9,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  bookedRangeLabel,
-  calendarGridDates,
-  formatDateLabel,
-} from "#shared/date-labels.ts";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
+import { calendarGridDates, formatDateLabel } from "#shared/date-labels.ts";
 import {
   addMonthsIso,
   bookedSpanDays,

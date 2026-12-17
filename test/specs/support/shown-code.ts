@@ -5,10 +5,11 @@
  * always using a code the site itself would hand out.
  */
 
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import type { CheckoutIntent } from "#shared/payments.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   definedFields,
   openAdminPage,
@@ -25,9 +26,8 @@ import { mockRequest } from "#test-utils/request.ts";
  * left as the page had it, the way it would be for a person who fills in one
  * field and presses the button. */
 interface CodeWanted {
-  places?: number;
   /** In pounds and pence, as the organiser types it on the page. */
-  price?: number;
+  price: number;
   who?: string;
 }
 
@@ -45,7 +45,7 @@ export interface CodeOnScreen {
 export const organiserShowsCode = async (
   world: TicketsWorld,
   name: string,
-  wanted: CodeWanted = {},
+  wanted: CodeWanted,
 ): Promise<CodeOnScreen> => {
   const browser = await openAdminPage(
     world,
@@ -54,17 +54,16 @@ export const organiserShowsCode = async (
   await browser.submitForm(
     definedFields({
       customerName: wanted.who,
-      quantity: wanted.places === undefined ? undefined : String(wanted.places),
-      value: wanted.price === undefined ? undefined : wanted.price.toFixed(2),
+      value: wanted.price.toFixed(2),
     }),
     "Generate",
   );
-  const link = browser.currentHtml.match(
-    /\/ticket\/[^"\s]*\/qr-book\?t=[^"\s]+/,
+  const link = requireGroup(
+    browser.currentHtml.match(/(\/ticket\/[^"\s]*\/qr-book\?t=[^"\s]+)/),
+    `The page gave the organiser no code for ${name}`,
   );
-  if (!link) throw new Error(`The page gave the organiser no code for ${name}`);
   return {
-    link: link[0].replaceAll("&amp;", "&"),
+    link: link.replaceAll("&amp;", "&"),
     page: browser.currentHtml,
   };
 };
@@ -94,11 +93,10 @@ const withPayingStubbed = async <Answer>(
   const { withStripeAsProvider } = await import(
     "#test/specs/support/money-drivers.ts"
   );
-  let answer: Answer | undefined;
-  await withStripeAsProvider(async () => {
+  return await withStripeAsProvider(async () => {
     const checkout = stubCheckout();
     try {
-      answer = await body({
+      return await body({
         timesReached: checkout.calls,
         whatWasCharged: checkout.getCaptured,
       });
@@ -106,8 +104,6 @@ const withPayingStubbed = async <Answer>(
       checkout.checkout.restore();
     }
   });
-  if (answer === undefined) throw new Error("Nothing came of that");
-  return answer;
 };
 
 /** What the customer is being asked to pay for. */
@@ -126,14 +122,21 @@ const whatIsBeingCharged = (
   charged: CheckoutIntent | undefined,
   timesReached: number,
 ): WhatIsBeingCharged => {
-  const line = charged?.items[0];
-  if (!line) throw new Error("Paying was reached with nothing to charge for");
-  if (timesReached !== 1) {
-    throw new Error(`Paying was set up ${timesReached} times, not once`);
-  }
+  const intent = requireValue(
+    charged,
+    "Paying was reached with nothing to charge for",
+  );
+  const line = firstOf(
+    intent.items,
+    "Paying was reached with nothing to charge for",
+  )[0];
+  assert(
+    timesReached === 1,
+    `Paying was set up ${timesReached} times, not once`,
+  );
   return {
     forWhat: line.slug,
-    nameOnIt: charged.name,
+    nameOnIt: intent.name,
     places: line.quantity,
     priceEach: line.unitPrice,
   };
@@ -161,16 +164,15 @@ export const customerScans = (link: string): Promise<WhereTheCodeLed> =>
     const sentToPay =
       response.status === 302 &&
       response.headers.get("location") === STUB_CHECKOUT_URL;
-    if (sentToPay) response.body?.cancel();
+    const bodyText = await response.text();
     // A page that quietly set up a payment and then showed a form or an error
     // is not "not sent to pay" — the customer has an order they never made.
-    if (!sentToPay && timesReached() !== 0) {
-      throw new Error(
-        "Paying was set up for a customer who was not sent there",
-      );
-    }
+    assert(
+      sentToPay || timesReached() === 0,
+      "Paying was set up for a customer who was not sent there",
+    );
     return {
-      page: sentToPay ? "" : await response.text(),
+      page: sentToPay ? "" : bodyText,
       paying: sentToPay
         ? whatIsBeingCharged(whatWasCharged(), timesReached())
         : null,
@@ -181,11 +183,11 @@ export const customerScans = (link: string): Promise<WhereTheCodeLed> =>
 /** The box the page offers for choosing what to pay. Its name carries the
  * listing it belongs to, so it is read off the page rather than guessed — a
  * page that stopped offering one fails the story here. */
-const priceBoxOn = (html: string): string => {
-  const box = html.match(/name="(customPrice[^"]*)"/);
-  if (!box?.[1]) throw new Error("The page offers no box for paying more");
-  return box[1];
-};
+const priceBoxOn = (html: string): string =>
+  requireGroup(
+    html.match(/name="(customPrice[^"]*)"/),
+    "The page offers no box for paying more",
+  );
 
 /** The customer decides to pay more than the code says. They fill it in on the
  * very page the code opened and press the button on it, so a form whose action,
@@ -214,6 +216,9 @@ export const customerPaysMore = (
     return whatIsBeingCharged(whatWasCharged(), timesReached());
   });
 
+const BASE64URL_CHARS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
 /** The same code with its signed part meddled with, as anyone reading the link
  * off a poster could do. */
 export const meddledWith = (link: string): string => {
@@ -224,7 +229,9 @@ export const meddledWith = (link: string): string => {
   // Change one character in the middle, leaving the shape of the code intact —
   // a link that still looks right but is not the one the site handed out.
   const at = Math.floor(code.length / 2);
-  const swapped = code[at] === "A" ? "B" : "A";
+  const swapped = BASE64URL_CHARS.charAt(
+    (BASE64URL_CHARS.indexOf(code.charAt(at)) + 1) % BASE64URL_CHARS.length,
+  );
   return link.replace(code, code.slice(0, at) + swapped + code.slice(at + 1));
 };
 

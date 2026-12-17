@@ -18,7 +18,7 @@ import {
   getCacheState,
   setCacheState,
 } from "#db/settings/cache-state.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { isSqlStatement, type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
@@ -30,6 +30,19 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 export const settingsReadRefill = createPrimaryCacheRefill();
 
 export { type CacheState, getCacheState, setCacheState };
+
+export const settingsQuery = (
+  keys: readonly string[] | SqlStatement,
+): SqlStatement =>
+  sql`SELECT key, value FROM settings WHERE key IN (${isSqlStatement(keys) ? keys : sqlList(keys)})`;
+
+export const readSettingEntries = async (query: SqlStatement) => {
+  const rows = await queryAll<{ key: string; value: string }>(query);
+  return rows.map(({ key, value }) => [key, value] as const);
+};
+
+const versionNumber = (value: string | undefined): number =>
+  Number.parseInt(value ?? "0", 10);
 
 /**
  * Read the current `settings_version` counter straight from the DB (bypassing
@@ -43,7 +56,7 @@ export const getCurrentSettingsVersion = async (): Promise<number> => {
       sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
     ),
   );
-  return Number.parseInt(rows[0]?.value ?? "0", 10);
+  return versionNumber(rows[0]?.value);
 };
 
 /**
@@ -55,6 +68,13 @@ export const getCurrentSettingsVersion = async (): Promise<number> => {
 const versionProbe = requestCache<number>(async () => [
   await getCurrentSettingsVersion(),
 ]);
+
+/** A public page reads its version and its settings in one statement. */
+export const primeSettingsVersion = (values: ReadonlyMap<string, string>) => {
+  const version = versionNumber(values.get(CONFIG_KEYS.SETTINGS_VERSION));
+  versionProbe.prime([version]);
+  return version;
+};
 
 export const currentVersion = async (): Promise<number> =>
   firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];

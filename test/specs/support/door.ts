@@ -11,6 +11,7 @@ import * as v from "valibot";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { handleRequest } from "#routes";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type RosterOption,
   SearchAnswerSchema,
@@ -167,8 +168,11 @@ export const refundTicket: ActsOnPersonsBooking = async (
   who,
   listing,
 ) => {
-  const [attendee] = await getAttendeesByTokens([ticketOf(world, who)]);
-  if (!attendee) throw new Error(`${who}'s ticket is not on any booking`);
+  const [firstAttendee] = await getAttendeesByTokens([ticketOf(world, who)]);
+  const attendee = requireValue(
+    firstAttendee,
+    `${who}'s ticket is not on any booking`,
+  );
   await postAttendeeRefund({
     attendeeId: attendee.id,
     listingId: listingIdNamed(world, listing),
@@ -327,10 +331,12 @@ export const ticketsOfferedAtDoor = async (
   listing: string,
   who: string,
 ): Promise<number> => {
-  const found = (await peopleOfferedAtDoor(world, listing, who)).find(
-    (person) => person.name === who,
+  const found = requireValue(
+    (await peopleOfferedAtDoor(world, listing, who)).find(
+      (person) => person.name === who,
+    ),
+    `The door does not offer ${who}`,
   );
-  if (!found) throw new Error(`The door does not offer ${who}`);
   return found.quantity;
 };
 

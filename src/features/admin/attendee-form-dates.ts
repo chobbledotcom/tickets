@@ -12,9 +12,14 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import type { BookedListingMeta } from "#db/attendees/page-read.ts";
-import { mapNotNullish } from "#fp";
-import { requireValue } from "#shared/required-value.ts";
+import { mapNotNullish, requiredMapValue } from "#fp";
+import {
+  resolveBookingTimings,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import type { ListingType } from "#types";
 
 /**
  * A read-only summary of one listing the attendee currently books — quantity,
@@ -35,17 +40,8 @@ export type AttendeeBooking = {
   parentListingId: number;
 };
 
-/** The shared date range implied by an attendee's existing daily bookings. */
-export type SharedDates = {
-  /** Shared start date (YYYY-MM-DD), or "" when there are no daily bookings. */
-  startDate: string;
-  /** Shared day count (≥ 1). */
-  dayCount: number;
-  /** True when the existing daily bookings disagree on start date or duration. */
-  hasMixedTimings: boolean;
-};
-
-type BookingDates = Pick<ListingAttendeeRow, "start_at" | "end_at">;
+/** The row fields a stored booking's day span comes from. */
+export type BookingDates = Pick<ListingAttendeeRow, "start_at" | "end_at">;
 
 /** Whole-day span of a stored booking row. A row with no range, or a range
  * shorter than one day, spans one day. */
@@ -83,42 +79,24 @@ export const bookingsFromExisting = (
   })([...existing]);
 
 /**
- * Derive the shared date range from an attendee's existing bookings. Only dated
- * (daily) rows count. When they agree, that range is returned. When they
+ * Derive the shared date range from an attendee's existing bookings. Only live
+ * daily rows count. When they agree, that range is returned. When they
  * disagree, it seeds from the earliest start and longest duration. An edit
  * preserves each existing range unless the operator changes the shared one.
  */
 export const resolveSharedDates = (
-  bookings: readonly BookingDates[],
+  bookings: ListingAttendeeRow[],
+  listingTypes: ReadonlyMap<number, ListingType>,
 ): SharedDates => {
-  const dated = mapNotNullish((b: BookingDates) =>
-    b.start_at && b.end_at
+  const dated = mapNotNullish((b: ListingAttendeeRow) =>
+    b.start_at &&
+    b.end_at &&
+    countsPerDate(requiredMapValue(listingTypes, b.listing_id))
       ? {
-          duration: bookingDurationDays(b),
+          dayCount: bookingDurationDays(b),
           startDate: b.start_at.slice(0, 10),
         }
       : null,
   )(bookings);
-  const [first] = dated;
-  if (first === undefined) {
-    return { dayCount: 1, hasMixedTimings: false, startDate: "" };
-  }
-  const allSame = dated.every(
-    (d) => d.startDate === first.startDate && d.duration === first.duration,
-  );
-  if (allSame) {
-    return {
-      dayCount: first.duration,
-      hasMixedTimings: false,
-      startDate: first.startDate,
-    };
-  }
-  return {
-    dayCount: Math.max(...dated.map((d) => d.duration)),
-    hasMixedTimings: true,
-    startDate: requireValue(
-      dated.map((d) => d.startDate).toSorted()[0],
-      "Dated bookings are non-empty",
-    ),
-  };
+  return resolveBookingTimings(dated);
 };
