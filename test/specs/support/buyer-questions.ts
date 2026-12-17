@@ -4,8 +4,9 @@
  * asking if it renders where a buyer would answer it.
  */
 
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { parse } from "@std/csv/parse";
+import { requireValue } from "#shared/required-value.ts";
 import {
   bookingIdOnListing,
   editAttendeeForm,
@@ -141,14 +142,13 @@ export const questionFieldOn = (
 ): string => {
   const name = `question${askedQuestion(world).id}`;
   const { form } = browser.selectForm("Continue", [name]);
-  if (
-    !controlsIn(form).some(
+  assert(
+    controlsIn(form).some(
       (control) =>
         control.getAttribute("name") === name && !isDisabled(control),
-    )
-  ) {
-    throw new Error(`The booking form offers no ${name} question`);
-  }
+    ),
+    `The booking form offers no ${name} question`,
+  );
   return name;
 };
 
@@ -283,9 +283,10 @@ export const questionCellsInListDownload = async (
   const matching = columns.flatMap((column, index) =>
     column.includes(question.text) ? [index] : [],
   );
-  if (matching.length === 0) {
-    throw new Error(`The list download has no column for "${question.text}"`);
-  }
+  assert(
+    matching.length > 0,
+    `The list download has no column for "${question.text}"`,
+  );
   const values = requiredWorldValue(rows[1], "list download row");
   return matching.map((index) =>
     requiredWorldValue(values[index], `the answer to "${question.text}"`),
@@ -354,6 +355,9 @@ export const ownerTakesQuestionDown = takesDownFromOwnPage(
   "Delete question",
 );
 
+const extraBuyerQuestions = (world: TicketsWorld) =>
+  world.otherBuyerQuestions ?? [];
+
 /** Run a question-asking step and keep the question the story was acting on
  * in place, recording the one just asked as another asked question. */
 const askingAnother =
@@ -365,7 +369,7 @@ const askingAnother =
     );
     await ask(world, listingName, text, answers);
     world.otherBuyerQuestions = [
-      ...(world.otherBuyerQuestions ?? []),
+      ...extraBuyerQuestions(world),
       requiredWorldValue(world.buyerQuestion, `the question "${text}"`),
     ];
     world.buyerQuestion = asked;
@@ -379,7 +383,7 @@ export const ownerAsksAnotherChoiceQuestion: SetUpWithList = askingAnother(
 
 /** The id of the question the story named by its text. */
 const questionIdFor = (world: TicketsWorld, text: string): number => {
-  const asked = [world.buyerQuestion, ...(world.otherBuyerQuestions ?? [])]
+  const asked = [world.buyerQuestion, ...extraBuyerQuestions(world)]
     .filter((question) => question !== undefined)
     .find((question) => question.text === text);
   return requiredWorldValue(
@@ -394,10 +398,10 @@ const openAtAnswer: OpensAtOneRow = async (world, name) => {
   const browser = await openQuestionPage(world);
   const path = `/admin/questions/${askedQuestion(world).id}/answers`;
   const rows = rowsOnList(browser.page, new RegExp(`^${path}/(\\d+)/edit$`));
-  const row = rows.find((item) => item.name === name);
-  if (!row) {
-    throw new Error(`The question's page shows no answer named "${name}"`);
-  }
+  const row = requireValue(
+    rows.find((item) => item.name === name),
+    `The question's page shows no answer named "${name}"`,
+  );
   return { ...row, browser };
 };
 
@@ -439,8 +443,7 @@ export const offeredAnswersInOrder = async (
   const answers = usableInputsOfKind(form, "radio").filter(
     (input) => input.name === field,
   );
-  if (answers.length === 0)
-    throw new Error(`The page offers no ${field} answers`);
+  assert(answers.length > 0, `The page offers no ${field} answers`);
   return answers.map((input) =>
     requiredWorldValue(
       input.labels?.[0],

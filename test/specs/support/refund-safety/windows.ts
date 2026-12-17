@@ -1,5 +1,6 @@
 /** Two real owner browsers acting while one provider refund is paused. */
 
+import { assert } from "@std/assert";
 import { t } from "#i18n";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -64,7 +65,7 @@ export type OwnerWindows = Pick<RefundWindows, "first" | "second">;
 export const logInOwnerWindows = async (): Promise<RefundWindows> => {
   const first = await new TestBrowser().logIn();
   const second = await new TestBrowser().logIn();
-  if (first === second) throw new Error("The owner was given only one browser");
+  assert(first !== second, "The owner was given only one browser");
   return { first, second };
 };
 
@@ -187,9 +188,10 @@ const runningRefund = (windows: RefundWindows): RunningRefund =>
 const submitRenderedForm = async (
   rendered: RenderedActionForm,
 ): Promise<void> => {
-  if (rendered.browser.page !== rendered.page) {
-    throw new Error(`The ${rendered.action} window left its confirmation page`);
-  }
+  assert(
+    rendered.browser.page === rendered.page,
+    `The ${rendered.action} window left its confirmation page`,
+  );
   await fillSelectedAndSend(
     rendered.browser,
     rendered.selected,
@@ -197,27 +199,10 @@ const submitRenderedForm = async (
   );
 };
 
-type SubmissionOutcome =
-  | { readonly kind: "finished" }
-  | { readonly error: unknown; readonly kind: "failed" };
-
-const outcomeOf = async (
-  submission: Promise<void>,
-): Promise<SubmissionOutcome> => {
-  try {
-    await submission;
-    return { kind: "finished" };
-  } catch (error) {
-    return { error, kind: "failed" };
-  }
+const awaitEarlyFinish = async (submission: Promise<void>): Promise<null> => {
+  await submission;
+  return null;
 };
-
-const providerStartOf = async (
-  started: Promise<RefundRequest>,
-): Promise<{ readonly kind: "started"; readonly request: RefundRequest }> => ({
-  kind: "started",
-  request: await started,
-});
 
 /**
  * Start the first rendered refund, register its emergency release immediately,
@@ -229,22 +214,22 @@ export const startRefundAndWait = async (
   pause: PausedProviderRefund,
   cleanup: Pick<PutsThingsBack, "add">,
 ): Promise<RunningRefund> => {
-  if (windows.running !== undefined) {
-    throw new Error("The first refund window was already submitted");
-  }
+  assert(
+    windows.running === undefined,
+    "The first refund window was already submitted",
+  );
   const submission = submitRenderedForm(preparedForms(windows).first);
-  const outcome = outcomeOf(submission);
+  const finishedEarly = awaitEarlyFinish(submission);
   cleanup.add(async () => {
     pause.release();
     await submission;
   });
 
-  const reached = await Promise.race([providerStartOf(pause.started), outcome]);
-  if (reached.kind === "failed") throw reached.error;
-  if (reached.kind === "finished") {
-    throw new Error("The refund form finished before reaching the provider");
-  }
-  const running = { pause, request: reached.request, submission };
+  const request = requireValue(
+    await Promise.race([pause.started, finishedEarly]),
+    "The refund form finished before reaching the provider",
+  );
+  const running = { pause, request, submission };
   windows.running = running;
   return running;
 };

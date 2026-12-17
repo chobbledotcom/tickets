@@ -79,7 +79,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         try {
           let settled = false;
           const inFlight = (async () => {
-            const response = await handleRequest(mockRequest("/"));
+            const response = await handleRequest(mockRequest("/admin"));
             settled = true;
             return response;
           })();

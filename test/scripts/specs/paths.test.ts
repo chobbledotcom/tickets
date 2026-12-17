@@ -59,4 +59,10 @@ describe("where a spec run reads and writes", () => {
     assertStringIncludes(world ?? "", "support");
     assertStringIncludes(steps ?? "", "steps");
   });
+
+  it("excludes unit test files from the Cucumber support globs", () => {
+    for (const glob of SPEC_SUPPORT_GLOBS) {
+      assertStringIncludes(glob, "!(*.test).ts");
+    }
+  });
 });

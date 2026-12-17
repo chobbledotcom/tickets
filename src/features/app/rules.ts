@@ -59,12 +59,12 @@ registerCacheReset(() => {
   setNextOrganicWake(null);
 });
 
-export const canWakeOnRevalidation = (path: string): boolean =>
+export const canCheckPublicMaintenance = (path: string): boolean =>
   path !== PUBLIC_PAGES.sitemap.path &&
   Date.now() >= getNextOrganicWake() &&
   shouldRunOrganicMaintenance("GET", path, 304);
 
-const claimOrganicMaintenanceWake = (time = Date.now()): boolean => {
+export const claimOrganicMaintenanceWake = (time = Date.now()): boolean => {
   if (time < getNextOrganicWake()) return false;
   setNextOrganicWake(time + ORGANIC_MAINTENANCE_THROTTLE_MS);
   return true;

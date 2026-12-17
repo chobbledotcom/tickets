@@ -4,10 +4,13 @@
  * rows and merge sections those notices belong to.
  */
 
+import { assert } from "@std/assert";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import { personBookedOnListing } from "#test/specs/support/booked-person.ts";
+import { requireGroup } from "#test/specs/support/browser.ts";
 import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
 import {
@@ -82,26 +85,24 @@ export const attendeeRowOnList = (
   html: string,
   who: string,
 ): { row: string; wayIn: string } => {
-  const found = rowsOnList(html, /\/admin\/attendees\/(\d+)$/).find(
-    ({ name }) => name === who,
+  const found = requireValue(
+    rowsOnList(html, /\/admin\/attendees\/(\d+)$/).find(
+      ({ name }) => name === who,
+    ),
+    `The attendee list holds nobody called "${who}"`,
   );
-  if (!found) {
-    throw new Error(`The attendee list holds nobody called "${who}"`);
-  }
   return { row: found.row, wayIn: found.wayIn };
 };
 
 /** The attendee-list link the dashboard count carries, read off the rendered
  * count so the story follows what the page really offers. */
-export const countLinkOnDashboard = (html: string): string => {
-  const href = html.match(
-    /<a href="([^"]+)">[^<]*emails or webhooks that were not sent<\/a>/,
-  )?.[1];
-  if (!href) {
-    throw new Error("The dashboard count carries no link to the attendee list");
-  }
-  return href;
-};
+export const countLinkOnDashboard = (html: string): string =>
+  requireGroup(
+    html.match(
+      /<a href="([^"]+)">[^<]*emails or webhooks that were not sent<\/a>/,
+    ),
+    "The dashboard count carries no link to the attendee list",
+  );
 
 /** The two sections of the merge screen, so a notice reads beside the
  * booking it belongs to: the kept booking's section ends where the
@@ -110,8 +111,6 @@ export const mergeSections = (
   html: string,
 ): { kept: string; duplicate: string } => {
   const at = html.indexOf(t("admin.attendees.merge_preview"));
-  if (at === -1) {
-    throw new Error("The merge screen shows no merge preview");
-  }
+  assert(at !== -1, "The merge screen shows no merge preview");
   return { duplicate: html.slice(at), kept: html.slice(0, at) };
 };

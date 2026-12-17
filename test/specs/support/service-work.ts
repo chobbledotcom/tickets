@@ -3,6 +3,7 @@
  * and what their dashboard carries a short version of.
  */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { SERVICING_PATH } from "#test/blackbox/servicing/cost-forms.ts";
 import {
@@ -102,9 +103,9 @@ export const workComingUpOn = async (page: string): Promise<string> => {
     "admin.dashboard.upcoming_service_events",
   );
   const start = page.indexOf(heading);
-  if (start < 0) throw new Error("The dashboard shows no work coming up");
+  assert(start >= 0, "The dashboard shows no work coming up");
   const end = page.indexOf("</details>", start);
-  if (end < 0) throw new Error("The work coming up never closes");
+  assert(end >= 0, "The work coming up never closes");
   return page.slice(start, end);
 };
 

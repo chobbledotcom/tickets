@@ -4,11 +4,13 @@
  * a story reads as the owner's own screen does.
  */
 
+import { assert } from "@std/assert";
 import { t } from "#i18n";
 import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
 } from "#shared/admin-features.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   adminPageHtmlAt,
   articleOutOf,
@@ -42,11 +44,10 @@ export const featureNamed = async (
   printed: string,
 ): Promise<AdminFeatureDefinition> => {
   await featureCopy();
-  const found = ADMIN_FEATURES.find(
-    (feature) => t(feature.labelKey) === printed,
+  return requireValue(
+    ADMIN_FEATURES.find((feature) => t(feature.labelKey) === printed),
+    `The site has no feature called "${printed}"`,
   );
-  if (!found) throw new Error(`The site has no feature called "${printed}"`);
-  return found;
 };
 
 /** Every feature's printed name, in the order the settings page lists them. */
@@ -173,13 +174,11 @@ export const statusIn = (row: string, printed: string): string => {
   // Exactly one, or the row is broken rather than disabled. Falling back to
   // "Disabled" whenever "Enabled" is absent would let an empty status cell
   // answer for every feature at once.
-  const only = said[0];
-  if (said.length !== 1 || !only) {
-    throw new Error(
-      `The row for "${printed}" says ${said.length} statuses, not one`,
-    );
-  }
-  return only;
+  assert(
+    said.length === 1,
+    `The row for "${printed}" says ${said.length} statuses, not one`,
+  );
+  return firstOf(said, `The row for "${printed}" says no status`)[0];
 };
 
 /** A site state set for one scenario and put back at the end. */

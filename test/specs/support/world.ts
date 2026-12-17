@@ -271,6 +271,18 @@ export const addDatabaseCleanup = (
   world.cleanup.add(clearEncryptionKey, cleanupDb);
 };
 
+export const setupWorldDatabase = async (
+  world: Pick<TicketsWorld, "cleanup">,
+  setupDb: () => Promise<CleanupTask>,
+  clearEncryptionKey: () => void,
+): Promise<void> => {
+  const cleanupDb = await setupDb().catch((error) => {
+    clearEncryptionKey();
+    throw error;
+  });
+  addDatabaseCleanup(world, cleanupDb, clearEncryptionKey);
+};
+
 /** Something a story does to the site: told the world it works in and
  * whatever else that journey needs, answering with words — a price summary,
  * what the site said — or with nothing at all. */

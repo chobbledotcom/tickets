@@ -14,6 +14,7 @@ import { updateListing } from "#db/listings/records.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { t } from "#i18n";
 import { nowMs } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   newcomerReading,
   newcomerSends,
@@ -52,11 +53,11 @@ import type { Listing } from "#types";
 /** The code the site gave somebody, read off the link on the page their
  * booking landed on. A booking whose page offers no way back to a ticket is a
  * booking its holder can never look at again, so it stops the story here. */
-export const codeOnTheLinkTheyWereGiven = (browser: TestBrowser): string => {
-  const toTicket = browser.links.find(({ href }) => href.startsWith("/t/"));
-  if (!toTicket) throw new Error("The booking gave them no link to a ticket");
-  return toTicket.href.slice("/t/".length);
-};
+export const codeOnTheLinkTheyWereGiven = (browser: TestBrowser): string =>
+  requireValue(
+    browser.links.find(({ href }) => href.startsWith("/t/")),
+    "The booking gave them no link to a ticket",
+  ).href.slice("/t/".length);
 
 /** Keep the code somebody was given for each thing that order bought, and point
  * the link they are holding at it. The two happen together every time: the link
@@ -142,9 +143,9 @@ export const customerBooksTheirDay: ActsOnPersonsBooking = (world, who, name) =>
 const FilledInSchema = v.strictObject({
   "file to hand out": v.optional(v.string()),
   "may be passed on": v.optional(v.picklist(["yes", "no"])),
-  "what it is": v.optional(v.string()),
-  "when it is": v.optional(v.string()),
-  "where it is": v.optional(v.string()),
+  "what it is": v.optional(v.string(), ""),
+  "when it is": v.optional(v.string(), ""),
+  "where it is": v.optional(v.string(), ""),
 });
 
 /** Something on sale with the details the organiser filled in about it. */
@@ -155,9 +156,9 @@ export const sellsSomethingFilledIn = async (
 ): Promise<Listing> => {
   const filledIn = v.parse(FilledInSchema, rows);
   const listing = await putsPlainThingOnSale(world, name, {
-    date: filledIn["when it is"] ?? "",
-    description: filledIn["what it is"] ?? "",
-    location: filledIn["where it is"] ?? "",
+    date: filledIn["when it is"],
+    description: filledIn["what it is"],
+    location: filledIn["where it is"],
     nonTransferable: filledIn["may be passed on"] === "no",
   });
   const handsOut = filledIn["file to hand out"];

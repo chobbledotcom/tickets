@@ -11,6 +11,7 @@ import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   EDITOR,
   type OpensAPage,
@@ -147,10 +148,10 @@ export const saveNewListingForGuide = async (
       return typed;
     },
   );
-  const made = await listingSoldAsOrNull(name);
-  if (made === null) {
-    throw new Error(`The site sells no listing called ${name}`);
-  }
+  const made = requireValue(
+    await listingSoldAsOrNull(name),
+    `The site sells no listing called ${name}`,
+  );
   leaveEvidencePage(
     world,
     [formCapture],

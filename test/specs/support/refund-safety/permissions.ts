@@ -1,7 +1,9 @@
 /** Browser journeys that prove manager accounts cannot use owner money forms. */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { sessionCookie } from "#test/specs/support/evidence.ts";
 import { choicesForQuestion } from "#test/specs/support/form-controls/reading.ts";
 import { managerBrowser } from "#test/specs/support/staff-accounts.ts";
@@ -31,13 +33,11 @@ type ActOnSavedOwnerForm = (
 const savedForm = (
   world: TicketsWorld,
   kind: SavedOwnerFormKind,
-): SavedOwnerForm => {
-  const saved = refundSafety(world).savedOwnerForms.get(kind);
-  if (saved === undefined) {
-    throw new Error(`The owner has not saved a ${kind} form`);
-  }
-  return saved;
-};
+): SavedOwnerForm =>
+  requireValue(
+    refundSafety(world).savedOwnerForms.get(kind),
+    `The owner has not saved a ${kind} form`,
+  );
 
 const keepSavedForm = (
   world: TicketsWorld,
@@ -48,10 +48,8 @@ const keepSavedForm = (
 };
 
 const hiddenValue = (form: HTMLFormElement, name: string): string => {
-  const value = extractFormEntries(form).find(([field]) => field === name)?.[1];
-  if (value === undefined || value === "") {
-    throw new Error(`The form omitted ${name}`);
-  }
+  const value = new URLSearchParams(extractFormEntries(form)).get(name);
+  assert(value, `The form omitted ${name}`);
   return value;
 };
 
@@ -68,17 +66,16 @@ const SIMPLE_FORM_BUTTON = {
   review: "Mark payment reviewed",
 } as const satisfies Record<SimpleOwnerForm, string>;
 
-const recoveryChoice = (form: HTMLFormElement): string => {
-  const hidden = extractFormEntries(form).find(
-    ([name]) => name === "choice",
-  )?.[1];
-  if (hidden !== undefined && hidden !== "") return hidden;
-  const offered = choicesForQuestion(form, "choice");
-  if (offered.length === 0) {
-    throw new Error("The refund recovery form offered no choice");
-  }
-  return offered[0]!;
-};
+const recoveryChoice = (form: HTMLFormElement): string =>
+  firstOf(
+    [
+      ...new URLSearchParams(extractFormEntries(form))
+        .getAll("choice")
+        .filter(Boolean),
+      ...choicesForQuestion(form, "choice"),
+    ],
+    "The refund recovery form offered no choice",
+  )[0];
 
 const recoveryFormOn = (browser: TestBrowser) => {
   const forms = [...pageRoot(browser.page).querySelectorAll("form")].filter(
@@ -86,9 +83,10 @@ const recoveryFormOn = (browser: TestBrowser) => {
       form.getAttribute("action") === browser.currentUrl &&
       extractFormEntries(form).some(([name]) => name === "revision"),
   );
-  if (forms.length !== 1) {
-    throw new Error("The refund recovery page did not have one recovery form");
-  }
+  assert(
+    forms.length === 1,
+    "The refund recovery page did not have one recovery form",
+  );
   const selected = browser.selectFormAt(browser.currentUrl);
   expect(selected.form).toBe(forms[0]);
   expect(submittersOf(selected.form).length).toBe(1);
