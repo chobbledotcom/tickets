@@ -1,6 +1,7 @@
 // effects: pure
 /** The booking rows of an attendee: on one listing, and in one slot. */
 
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
 import { type Condition, equal } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -24,6 +25,19 @@ export const inBookingSlot =
     equal(row.packageGroupId, booking.package_group_id),
     equal(row.parentListingId, booking.parent_listing_id),
     equal(row.startAt, booking.start_at),
+  ];
+
+export type BookingRowPin = BookingSlotColumns &
+  Pick<StoredBooking, "id" | "end_at" | "quantity">;
+
+/** A slot can hold a different row after a delete and a new sale. */
+export const inBookingSnapshot =
+  (attendeeId: number, booking: BookingRowPin): BookingTest =>
+  (row) => [
+    ...inBookingSlot(attendeeId, booking)(row),
+    equal(row.id, booking.id),
+    equal(row.endAt, booking.end_at),
+    equal(row.quantity, booking.quantity),
   ];
 
 /** The delete of the attendee's row in the slot of `booking`, and of no other

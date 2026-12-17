@@ -110,7 +110,7 @@ describeWithEnv(
         { name: "Edit A", quantity: 2 },
         { name: "Edit B", quantity: 3 },
       ];
-      await Promise.all(
+      const outcomes = await Promise.allSettled(
         edits.map(({ name, quantity }) =>
           updateServicingEvent(event.id, {
             bookings: [{ listingId: listing.id, quantity }],
@@ -118,6 +118,14 @@ describeWithEnv(
           }),
         ),
       );
+      expect(outcomes.map((result) => result.status)).toContain("fulfilled");
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected") {
+          expect(outcome.reason).toMatchObject({
+            name: "StaleServicingEditError",
+          });
+        }
+      }
       const saved = await getServicingEvent(event.id);
       expect(saved?.bookings).toHaveLength(1);
       expect(edits).toContainEqual({

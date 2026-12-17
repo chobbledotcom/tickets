@@ -131,7 +131,7 @@ describeWithEnv(
       });
     }
 
-    it("keeps an already removed ordinary line a no-op in a stale edit", async () => {
+    it("rolls back a stale edit that removes an already-removed line", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { attendee, replacement, statements } = await attendeeWithStaleEdit(
         [{ listingId: listing.id, quantity: 1 }],
@@ -140,20 +140,17 @@ describeWithEnv(
         sql`DELETE FROM listing_attendees WHERE attendee_id = ${attendee.id} AND listing_id = ${listing.id}`,
       );
 
-      await executeBatchWithResults(statements);
+      await expect(executeBatchWithResults(statements)).rejects.toThrow();
 
+      expect(await loadExistingLines(attendee.id)).toEqual([]);
       expect(
-        (await loadExistingLines(attendee.id)).map(({ booking }) => ({
-          listingId: booking.listing_id,
-          quantity: booking.quantity,
-          subscriptionId: booking.subscription_id,
-        })),
-      ).toEqual([
-        { listingId: replacement.id, quantity: 1, subscriptionId: "" },
-      ]);
+        await queryOne(
+          sql`SELECT attendee_id FROM listing_attendees WHERE listing_id = ${replacement.id}`,
+        ),
+      ).toBeNull();
       expect(
         await getAttendeeOrNull(attendee.id, await getTestPrivateKey()),
-      ).toMatchObject({ email: "after@example.com", name: "Edited" });
+      ).toMatchObject({ email: "before@example.com", name: "Alice" });
     });
 
     /** A stale edit that removes a line, after the line gained an answer. */
