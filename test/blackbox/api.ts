@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import * as v from "valibot";
+import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import type { Target } from "#test/blackbox/driver.ts";
 
 /** What the API answered: the status, and the JSON body (null when empty). */
@@ -23,6 +24,8 @@ export interface Api {
   /** The status of one request, whatever the body. A path that no route
    * serves answers with a page, not JSON. */
   statusOf(method: string, path: string, body?: unknown): Promise<number>;
+  /** Shared contract transport for `adminApi*` helpers. */
+  readonly transport: AdminApiTransport;
 }
 
 /** The body of a response as JSON. The API always answers with JSON, so text
@@ -83,6 +86,16 @@ const apiClient = (
   put: (path, body) => send(target, authHeaders, "PUT", path, body),
   statusOf: async (method, path, body) =>
     (await exchange(target, authHeaders, method, path, body)).status,
+  transport: async ({ body, method, path }) => {
+    const { body: data, status } = await send(
+      target,
+      authHeaders,
+      method,
+      path,
+      body,
+    );
+    return { data, status };
+  },
 });
 
 /** A client that sends `key` with every request. */

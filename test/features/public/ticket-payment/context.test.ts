@@ -21,19 +21,9 @@ import {
   createHiddenPackageGroup,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { withSetting } from "#test-utils/settings.ts";
-
-const allDays = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
 
 const ticketListing = async (listingId: number) =>
   buildTicketListing((await getListingWithCount(listingId))!, false, undefined);

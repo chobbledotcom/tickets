@@ -30,7 +30,7 @@ const listingWithImages = async (): Promise<{
   await app.logIn();
   const api = await openApi(app);
   const { id } = await addListing(api, { max_attendees: 10, name: "Pottery" });
-  const item = { item_id: id, item_type: "listing" };
+  const item = { item_id: id, item_type: "listing" as const };
   const images = [
     await addImage(api, "A", item),
     await addImage(api, "B", item),

@@ -12,13 +12,11 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
-  signMeta,
-  singleItem,
-  type TestListingOverrides,
-  webhookMeta,
-} from "#test-utils/factories.ts";
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
+import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeIntentWithCharge } from "#test-utils/stripe/responses.ts";
@@ -105,25 +103,13 @@ export const stubRefundOk = (
   amount = 1000,
 ): ReturnType<typeof stubRefundPayment> => stubRefundPayment("re_ok", amount);
 
-/** setupStripe + a 50-seat listing priced at 1000. */
-export const setupWithListing = async (
-  overrides: TestListingOverrides = {},
-) => {
-  await setupStripe();
-  return createTestListing({
-    maxAttendees: 50,
-    unitPrice: 1000,
-    ...overrides,
-  });
-};
-
 /** A renewal-tier listing on a provisioned built site, with the Edge
  * Scripting secret write stubbed out. Restores the stub with `.restore()`. */
 export const setupRenewalSite = async (siteName: string, host: string) => {
   const edgeSecretCalls = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
     Promise.resolve({ ok: true as const }),
   );
-  const listing = await setupWithListing({
+  const listing = await createStripeTestListing({
     hidden: true,
     monthsPerUnit: 1,
     purchaseOnly: true,

@@ -3,6 +3,7 @@ import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -20,19 +21,11 @@ import {
   defaultsSwitchShown,
 } from "./listing-forms.ts";
 import {
-  doAuthenticatedFormRequest,
+  confirmNamedRecord,
   doAuthenticatedMultipartFormRequest,
 } from "./request.ts";
 
-export const allDays: string[] = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+export const allDays: string[] = [...VALID_DAY_NAMES];
 
 /** A minute-precision ISO timestamp one minute in the past — always already
  * closed. The reference `closesAt` value for "registration closed" tests. */
@@ -131,11 +124,22 @@ export const createTestListing = async (
 
 /** Take payments through Stripe and create a paid listing with 50 places at
  * 1000 pence: the setup that most webhook tests share. */
-export const createStripeTestListing = async (): Promise<ListingWithCount> => {
+export const createStripeTestListing = async (
+  overrides: TestListingOverrides = {},
+): Promise<ListingWithCount> => {
   const { setupStripe } = await import("#test-utils/settings.ts");
   await setupStripe();
-  return createTestListing({ maxAttendees: 50, unitPrice: 1000 });
+  return createTestListing({ maxAttendees: 50, unitPrice: 1000, ...overrides });
 };
+
+/** A standard listing priced at 500 with room for ten — the fixture behind the
+ *  QR-token mint cases and every stats case that needs a priced listing.
+ *  `overrides` carry what a case varies besides those two: a capacity, a free
+ *  price, or a quantity cap. */
+export const createPricedListing = (
+  overrides: TestListingOverrides = {},
+): Promise<ListingWithCount> =>
+  createTestListing({ maxAttendees: 10, unitPrice: 500, ...overrides });
 
 /**
  * Duplicate a listing the way the admin duplicate form does: POST a valid create
@@ -200,10 +204,9 @@ const changeListingStatus =
       await getListingWithCount(listingId),
       `Listing not found: ${listingId}`,
     );
-    return doAuthenticatedFormRequest(
+    return confirmNamedRecord(
       `/admin/listing/${listingId}/${action}`,
-      { confirmIdentifier: listing.name },
-      async () => {},
+      listing.name,
       `${action} listing`,
     );
   };
@@ -221,13 +224,12 @@ export const createDeactivatedTestListing = async (
 };
 
 /** Delete a listing the way the admin's confirmed delete form does. */
-export const deleteTestListing = async (
+export const deleteTestListing = (
   listing: Pick<ListingWithCount, "id" | "name">,
 ): Promise<void> =>
-  doAuthenticatedFormRequest(
+  confirmNamedRecord(
     `/admin/listing/${listing.id}/delete`,
-    { confirmIdentifier: listing.name },
-    async () => {},
+    listing.name,
     "delete listing",
   );
 

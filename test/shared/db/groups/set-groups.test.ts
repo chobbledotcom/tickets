@@ -31,10 +31,8 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithMember,
-  createHiddenPackagePair,
-} from "#test-utils/db-helpers/group-members.ts";
-import {
   createHiddenPackageGroup,
+  createHiddenPackagePair,
   createTestGroup,
   getTestPackagePrices,
   listingGroupIdsOf,

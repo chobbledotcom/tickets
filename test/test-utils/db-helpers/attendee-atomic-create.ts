@@ -6,7 +6,7 @@
  */
 
 import { stub } from "@std/testing/mock";
-import type { AttendeeInput } from "#db/attendee-types.ts";
+import type { AttendeeInput, ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { Attendee } from "#types";
 import { bookedAttendee } from "./attendee-payments.ts";
@@ -16,6 +16,16 @@ export const createAttendeeOrThrow = async (
   input: AttendeeInput,
 ): Promise<Attendee> =>
   bookedAttendee(await attendeesApi.createAttendeeAtomic(input));
+
+/** Book one attendee onto `bookings` and return its id, with the email derived
+ *  from the name. Callers book onto listings with room, so a failed create is a
+ *  broken test rather than a case to handle. */
+export const bookTestAttendeeId = async (
+  bookings: ListingBooking[],
+  name: string,
+  email = `${name.toLowerCase()}@test.com`,
+): Promise<number> =>
+  (await createAttendeeOrThrow({ bookings, email, name })).id;
 
 /** Both requests see a free external id. The winner commits before the loser writes. */
 export const raceAttendeeCreates = async (

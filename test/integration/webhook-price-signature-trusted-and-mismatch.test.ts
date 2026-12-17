@@ -17,14 +17,16 @@ import {
   packageMetadata,
   runWebhook,
   setupPackage,
-  setupWithListing,
   signedMeta,
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { setupStripe } from "#test-utils/settings.ts";
@@ -53,7 +55,7 @@ describeWithEnv(
   { db: true },
   () => {
     it("a faithfully signed session is processed and creates the attendee", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       await runWebhook(
         {
           id: "cs_signed_ok",
@@ -66,7 +68,7 @@ describeWithEnv(
     });
 
     it("a signed session whose _origin was stripped is still processed", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // _origin is unsigned, so stripping it after signing leaves a valid proof.
       // The proof alone proves the session is ours, regardless of the origin.
       const metadata = {
@@ -79,7 +81,7 @@ describeWithEnv(
     });
 
     it("a replay whose idempotency row was pruned recovers the booking instead of refunding the live ticket", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       const session = {
         id: "cs_replay_after_prune",
         metadata: signedMeta(1000, { items: singleItem(listing.id, 1, 1000) }),
@@ -120,7 +122,7 @@ describeWithEnv(
     });
 
     it("a pruned replay whose listing price changed is recovered, not refunded", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       const session = {
         id: "cs_replay_price_changed",
         metadata: signedMeta(1000, { items: singleItem(listing.id, 1, 1000) }),
@@ -143,7 +145,7 @@ describeWithEnv(
     });
 
     it("a pruned replay whose listing was deleted is acknowledged, not refunded", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       const session = {
         id: "cs_replay_listing_deleted",
         metadata: signedMeta(1000, { items: singleItem(listing.id, 1, 1000) }),
@@ -172,7 +174,7 @@ describeWithEnv(
     // ---- mismatch / divergence: store a quantity-0 placeholder, refund, flag ---
 
     it("a charge that differs from the signed total is stored and refunded", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Signed at 1000 but the provider reports a 1200 charge — a mismatch. The
       // payment is ours (signed), so the booking is kept (not dropped into limbo).
       await expectReplayOutcome(
@@ -189,7 +191,7 @@ describeWithEnv(
     });
 
     it("a re-derivation that diverges from the signed total is stored and refunded", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Signed and charged at 999, but the item re-prices to 1000 — a price edit
       // between checkout and webhook. The booking is kept, refunded, and flagged.
       await expectReplayOutcome(
@@ -204,7 +206,7 @@ describeWithEnv(
     });
 
     it("a divergence from a dropped modifier ref is stored and refunded", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Signed at 1100 as if a +100 modifier applied, but the referenced modifier
       // no longer resolves, so re-derivation lands at 1000 — stored and refunded.
       const metadata = signedMeta(1100, {

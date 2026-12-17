@@ -17,7 +17,7 @@ import type { RefundState } from "#payment/refund-state.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAnchoredAttendee } from "#test-utils/db-helpers/attendee-anchor.ts";
-import { bookedAttendeeId } from "#test-utils/db-helpers/booked-attendee.ts";
+import { bookedAttendeeId } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
   markProviderRefundsReturned,
   requireCompleteRefundReferences,

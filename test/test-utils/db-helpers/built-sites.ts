@@ -1,8 +1,13 @@
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
+import {
+  builtSites,
+  findBuiltSiteById,
+  updateBuiltSiteRenewalState,
+} from "#db/built-sites.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
   checkboxFlags,
-  deleteNamedRecord,
+  createRecordFormActions,
   doAuthenticatedFormRequest,
   lastRecordOf,
 } from "./request.ts";
@@ -26,7 +31,6 @@ export const provisionTestBuiltSite = async (
   opts: { readOnlyFrom?: string } = {},
 ): Promise<{ token: string; tokenIndex: string }> => {
   const { generateRenewalToken } = await import("#shared/renewal-token.ts");
-  const { updateBuiltSiteRenewalState } = await import("#db/built-sites.ts");
   const { index, token } = await generateRenewalToken();
   const readOnlyFrom = opts.readOnlyFrom ?? "2099-01-01T00:00:00.000Z";
   await updateBuiltSiteRenewalState(siteId, {
@@ -68,52 +72,18 @@ export const createTestBuiltSite = (
         ...checkboxFlags({ assignable: input.assignable }),
         ...(input.updates ? { updates: input.updates } : {}),
       },
-      lastRecordOf(async () => {
-        const { builtSites } = await import("#db/built-sites.ts");
-        return builtSites.getAll();
-      }),
+      lastRecordOf(() => builtSites.getAll()),
       "create built site",
     ),
   );
 };
 
-/* jscpd:ignore-start -- form-field update/delete helpers matching groups/listings shape */
-export const updateTestBuiltSite = async (
-  siteId: number,
-  updates: Partial<BuiltSiteFormInput>,
-): Promise<BuiltSite> => {
-  const { findBuiltSiteById } = await import("#db/built-sites.ts");
-  const existing = (await findBuiltSiteById(siteId)) as BuiltSite;
-
-  const assignable = updates.assignable ?? existing.assignable;
-  return withBuilderEnabled(() =>
-    doAuthenticatedFormRequest(
-      `/admin/built-sites/${siteId}/edit`,
-      {
-        dbToken: updates.dbToken ?? existing.dbToken,
-        dbUrl: updates.dbUrl ?? existing.dbUrl,
-        hostingId: updates.hostingId ?? existing.hostingId,
-        name: updates.name ?? existing.name,
-        siteUrl: updates.siteUrl ?? existing.siteUrl,
-        updates: updates.updates ?? existing.updates,
-        ...checkboxFlags({ assignable }),
-      },
-      async () => (await findBuiltSiteById(siteId)) as BuiltSite,
-      "update built site",
-    ),
-  );
-};
-
-export const deleteTestBuiltSite = async (siteId: number): Promise<void> => {
-  const { findBuiltSiteById } = await import("#db/built-sites.ts");
-  const existing = (await findBuiltSiteById(siteId)) as BuiltSite;
-
-  return withBuilderEnabled(() =>
-    deleteNamedRecord(
-      `/admin/built-sites/${siteId}/delete`,
-      existing.name,
-      "delete built site",
-    ),
-  );
-};
-/* jscpd:ignore-end */
+export const { remove: deleteTestBuiltSite, update: updateTestBuiltSite } =
+  createRecordFormActions<BuiltSite, Partial<BuiltSiteFormInput>>({
+    basePath: "/admin/built-sites",
+    flags: ["assignable"],
+    label: "built site",
+    load: findBuiltSiteById,
+    text: ["dbToken", "dbUrl", "hostingId", "name", "siteUrl", "updates"],
+    wrap: withBuilderEnabled,
+  });
