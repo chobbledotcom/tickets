@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
-  compareCatalogSortKeys,
   groupSortKey,
   listingSortKey,
   sortByCatalogKey,
@@ -247,16 +246,22 @@ describe("catalog-order", () => {
       [],
     );
 
-    expect(compareCatalogSortKeys(dupGroupLow, dupListingLow)).toBeLessThan(0);
-    expect(compareCatalogSortKeys(dupListingLow, dupGroupLow)).toBeGreaterThan(
-      0,
-    );
     expect(
       sortByCatalogKey(
         [dupListingHigh, dupGroupHigh, dupListingLow, dupGroupLow],
         (key) => key,
       ).map((key) => `${key.kind}:${key.id}`),
     ).toEqual(["group:2", "group:5", "listing:1", "listing:9"]);
+    expect(
+      sortByCatalogKey([dupGroupLow, dupListingLow], (key) => key).map(
+        (key) => key.kind,
+      ),
+    ).toEqual(["group", "listing"]);
+    expect(
+      sortByCatalogKey([dupListingLow, dupGroupLow], (key) => key).map(
+        (key) => key.kind,
+      ),
+    ).toEqual(["group", "listing"]);
   });
 
   it("sorts groups via sortGroups using member dates and names", () => {

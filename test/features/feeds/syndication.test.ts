@@ -284,12 +284,21 @@ describe("buildFeedItems", () => {
       location: "Hidden lounge",
       name: "Hidden VIP",
     });
+    const publicBareEarlier = testListingWithCount({
+      created: "2026-05-01T00:00:00.000Z",
+      date: "2026-07-01T18:00:00.000Z",
+      description: "",
+      hidden: false,
+      id: 2,
+      location: "",
+      name: "A Bare",
+    });
     const publicLater = testListingWithCount({
       created: "2026-05-01T00:00:00.000Z",
       date: "2026-07-01T19:00:00.000Z",
       description: "Public doors",
       hidden: false,
-      id: 2,
+      id: 3,
       location: "Public hall",
       name: "General",
     });
@@ -300,15 +309,15 @@ describe("buildFeedItems", () => {
         candidateGroups: [
           {
             group,
-            members: [hiddenEarlier, publicLater],
-            openMembers: [hiddenEarlier, publicLater],
+            members: [hiddenEarlier, publicBareEarlier, publicLater],
+            openMembers: [hiddenEarlier, publicBareEarlier, publicLater],
           },
         ],
       }),
     );
 
     expect(item).toEqual({
-      date: "2026-07-01T19:00:00.000Z",
+      date: "2026-07-01T18:00:00.000Z",
       description: "Public doors",
       location: "Public hall",
       name: "Mixed",

@@ -23,7 +23,7 @@ export type OrderedListing = SortableListing & Pick<Listing, "sortOrder">;
 type GroupSortMember = OrderedListing & Pick<Listing, "hidden">;
 
 /** Precomputed deterministic sort key shared by listings and groups. */
-export type CatalogSortKey = {
+type CatalogSortKey = {
   readonly dateKey: string | null;
   readonly id: number;
   readonly kind: "group" | "listing";
@@ -44,8 +44,10 @@ export const visibleGroupMembers = <T extends Pick<Listing, "hidden">>(
   return publicMembers.length > 0 ? publicMembers : [...members];
 };
 
-const earliestDate = (dates: readonly string[]): string | null =>
-  minWith(dates, (a, b) => a.localeCompare(b)) ?? null;
+const earliestDate = (dates: readonly string[]): string | null => {
+  const earliest = minWith(dates, (a, b) => a.localeCompare(b));
+  return earliest === undefined ? null : earliest;
+};
 
 const listingTierAndDate = (
   listing: OrderedListing,
@@ -115,16 +117,19 @@ export const groupSortKey = (
   };
 };
 
+const KIND_RANK: Record<CatalogSortKey["kind"], number> = {
+  group: 0,
+  listing: 1,
+};
+
 /** Total comparator over precomputed catalog sort keys. */
-export const compareCatalogSortKeys = (
-  a: CatalogSortKey,
-  b: CatalogSortKey,
-): number =>
+const compareCatalogSortKeys = (a: CatalogSortKey, b: CatalogSortKey): number =>
   a.sortOrder - b.sortOrder ||
   a.tier - b.tier ||
   compareOptionalDates(a.dateKey, b.dateKey) ||
   a.name.localeCompare(b.name) ||
-  (a.kind === b.kind ? a.id - b.id : a.kind === "group" ? -1 : 1);
+  KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
+  a.id - b.id;
 
 /** Sort heterogeneous items paired with precomputed catalog sort keys. */
 export const sortWithCatalogKeys = <T>(
