@@ -16,6 +16,7 @@
 
 import { withAccessKey, withParsedArgs } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
+import type { Send } from "#scripts/http-session.ts";
 import { type PreviewApi, previewApi } from "#scripts/preview/bunny-api.ts";
 import { configureSite } from "#scripts/preview/configure.ts";
 import { readCopiedSecrets } from "#scripts/preview/copied-secrets.ts";
@@ -24,7 +25,6 @@ import { type PreviewNames, previewNames } from "#scripts/preview/names.ts";
 import { removePreview } from "#scripts/preview/remove.ts";
 import {
   createSiteClient,
-  type Send,
   type SiteClient,
 } from "#scripts/preview/site-client.ts";
 import {

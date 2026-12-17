@@ -12,7 +12,6 @@ import {
   sendFromButton,
   takeDownFromActions,
 } from "#test/specs/support/form-controls.ts";
-import { logInAsTestAdmin } from "#test-utils/e2e.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
 import {
@@ -219,14 +218,8 @@ export const resetScenarioBrowser = (world: TicketsWorld): void => {
   world.things.forget("browser", ORGANISER);
 };
 
-export const adminBrowser = async (
-  world: TicketsWorld,
-): Promise<TestBrowser> => {
-  const browser = scenarioBrowser(world);
-  await browser.visit("/admin/");
-  if (browser.containsText("Login")) await logInAsTestAdmin(browser);
-  return browser;
-};
+export const adminBrowser = (world: TicketsWorld): Promise<TestBrowser> =>
+  scenarioBrowser(world).logIn();
 
 /** Somebody who has not been here before opens a page — a customer following a
  * link, or a person opening an invite they were sent. */

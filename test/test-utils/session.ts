@@ -10,6 +10,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
+import { sessionCookieOf } from "#test-utils/assertions/redirect.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
@@ -20,11 +21,11 @@ import {
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
 import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
+import { mockMultipartRequest, mockRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   createKeyedRoleSession,
-  createUserWithSession,
+  createRoleSession,
 } from "#test-utils/role-sessions.ts";
 import { getSetupState } from "#test-utils/test-state.ts";
 import type { Listing } from "#types";
@@ -45,9 +46,7 @@ export const loginAsAdmin = async (
     await mockAdminLoginRequest({ password, username }, loginCsrfToken),
   );
   const cookie = requireValue(
-    loginResponse.headers
-      .getSetCookie()
-      .find((c) => c.startsWith(`${getSessionCookieName()}=`)),
+    sessionCookieOf(loginResponse),
     "No session cookie in login response",
   );
   const csrfToken = await signCsrfToken();
@@ -133,23 +132,18 @@ export const createTestManagerSession = async (
   token = "mgr-session",
   rawUsername = "testmanager",
 ): Promise<string> => {
-  // Production stores usernames lower-cased (buildUserInsert), and the login
-  // lookup hashes them lower-cased to match, so the row this writes has to be
-  // indexed the same way or nothing can find it again.
   const { cookie } = await createKeyedRoleSession("manager", {
     csrfToken: "mgr-csrf",
     token,
-    username: rawUsername.toLowerCase(),
+    username: rawUsername,
   });
   return cookie;
 };
 
 /**
  * Create a delivery-agent user that shares the test data key, plus a live
- * session for it. Returns the session cookie and the new user's id. When a
- * password is given the user's wrapped key is derived from it (so the real
- * login flow works); otherwise a placeholder wrapping is used. Optionally links
- * the user to logistics agents.
+ * session for it. Returns the session cookie and the new user's id. Optionally
+ * links the user to logistics agents.
  */
 export const createTestAgentSession = async (
   opts: {
@@ -159,90 +153,36 @@ export const createTestAgentSession = async (
     agentIds?: number[];
   } = {},
 ): Promise<{ cookie: string; userId: number }> => {
-  const token = opts.token ?? "agent-session";
-  // Lower-cased for the same reason as the manager and editor helpers: the
-  // login lookup hashes lower-cased, so the stored index must match.
-  const username = (opts.username ?? "testagent").toLowerCase();
-  const { encrypt: enc } = await import("#crypto/encryption.ts");
-  const { hashPassword, hmacHash } = await import("#crypto/hashing.ts");
-  const { deriveKEK, wrapKey, wrapKeyWithToken } = await import(
-    "#crypto/keys.ts"
-  );
-  const { getOwnerDataKey } = await import("#test-utils/owner-key.ts");
-
-  const dataKey = await getOwnerDataKey();
-
-  // When given a password the agent is wrapped at the legacy v1 scheme with
-  // kek_version defaulting to 1, so logging in as the agent exercises the
-  // login-time v1→v2 migration.
-  let passwordHashEnc = "";
-  let userWrappedKey: string;
-  if (opts.password) {
-    const passwordHash = await hashPassword(opts.password);
-    passwordHashEnc = await enc(passwordHash);
-    userWrappedKey = await wrapKey(dataKey, await deriveKEK(passwordHash));
-  } else {
-    userWrappedKey = await wrapKeyWithToken(dataKey, "user-key-placeholder");
-  }
-
-  const userId = await createUserWithSession(
-    username,
-    {
-      adminLevel: await enc("agent"),
-      passwordHash: passwordHashEnc,
-      usernameHash: await enc(username),
-      usernameIndex: await hmacHash(username),
-      wrappedDataKey: userWrappedKey,
-    },
-    {
-      csrfToken: "agent-csrf",
-      token,
-      wrappedKey: await wrapKeyWithToken(dataKey, token),
-    },
-  );
-
+  const session = await createRoleSession({
+    csrfToken: "agent-csrf",
+    keyed: true,
+    password: opts.password,
+    role: "agent",
+    token: opts.token ?? "agent-session",
+    username: opts.username ?? "testagent",
+  });
   if (opts.agentIds && opts.agentIds.length > 0) {
     const { userAgents } = await import("#db/user-agents.ts");
-    await userAgents.setIds(userId, opts.agentIds);
+    await userAgents.setIds(session.userId, opts.agentIds);
   }
-
-  return { cookie: `${getSessionCookieName()}=${token}`, userId };
+  return session;
 };
 
 /**
  * Create an activated **editor** user plus a live session for it. Editors hold
- * no DATA_KEY, so — unlike every other role helper — both the user row's
- * `wrapped_data_key` and the session's wrapped key are null. The user has a
- * password set (so it counts as activated) but it protects no key. Mirrors the
- * real keyless editor a /join activation produces.
+ * no DATA_KEY, mirroring the real keyless editor a /join activation produces.
  */
-/* jscpd:ignore-start -- role session setup preamble matching createTestAgentSession */
-export const createTestEditorSession = async (
+export const createTestEditorSession = (
   opts: { token?: string; username?: string; password?: string } = {},
-): Promise<{ cookie: string; userId: number }> => {
-  const token = opts.token ?? "editor-session";
-  // Production stores usernames lower-cased (buildUserInsert), so the login
-  // blind-index lookup is case-insensitive; mirror that here.
-  const username = (opts.username ?? "testeditor").toLowerCase();
-  const password = opts.password ?? "editorpass123";
-  const { encrypt: enc } = await import("#crypto/encryption.ts");
-  const { hashPassword, hmacHash } = await import("#crypto/hashing.ts");
-  /* jscpd:ignore-end */
-
-  const userId = await createUserWithSession(
-    username,
-    {
-      adminLevel: await enc("editor"),
-      kekVersion: 2,
-      passwordHash: await enc(await hashPassword(password)),
-      usernameHash: await enc(username),
-      usernameIndex: await hmacHash(username),
-      wrappedDataKey: null,
-    },
-    { csrfToken: "editor-csrf", token, wrappedKey: null },
-  );
-  return { cookie: `${getSessionCookieName()}=${token}`, userId };
-};
+): Promise<{ cookie: string; userId: number }> =>
+  createRoleSession({
+    csrfToken: "editor-csrf",
+    keyed: false,
+    password: opts.password ?? "editorpass123",
+    role: "editor",
+    token: opts.token ?? "editor-session",
+    username: opts.username ?? "testeditor",
+  });
 
 /** The status a signed-in editor gets for a GET of `path`. */
 export const editorGetStatus = async (path: string): Promise<number> => {
@@ -250,16 +190,8 @@ export const editorGetStatus = async (path: string): Promise<number> => {
   return (await awaitTestRequest(path, { cookie })).status;
 };
 
-export const createTestApiKeyToken = async (): Promise<string> => {
-  const dataKey = await getTestDataKeyForApiKey();
-  const { apiKey } = await createApiKey(
-    1,
-    "Test API Key",
-    dataKey,
-    generateSecureToken,
-  );
-  return apiKey;
-};
+export const createTestApiKeyToken = async (): Promise<string> =>
+  (await createTestApiKeyFull("Test API Key")).apiKey;
 
 export const createTestApiKeyFull = async (
   name = "Test Key",
@@ -280,8 +212,7 @@ export const getTestDataKeyForApiKey = async (): Promise<CryptoKey> => {
   return getTestDataKey();
 };
 
-/** A request to `path` carrying the headers that say who is asking, plus the
- * host header the app needs. */
+/** A request to `path` carrying the headers that say who is asking. */
 const requestWithProof = (
   proof: Record<string, string>,
   path: string,
@@ -289,8 +220,7 @@ const requestWithProof = (
 ): Request => {
   const headers = new Headers(opts.headers);
   for (const [name, value] of Object.entries(proof)) headers.set(name, value);
-  if (!headers.has("host")) headers.set("host", "localhost");
-  return new Request(`http://localhost${path}`, { ...opts, headers });
+  return mockRequest(path, { ...opts, headers });
 };
 
 export const requestAsApiKey = (

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stateCell } from "#scripts/fp.ts";
+import type { Send } from "#scripts/http-session.ts";
 import {
   createSiteClient,
   csrfTokenOrNull,
   formEntriesOrNull,
-  type Send,
 } from "#scripts/preview/site-client.ts";
 
 const FORM = `<form method="post" action="/save">

@@ -15,6 +15,7 @@ import {
 import {
   assertJson,
   expectAdminRedirect,
+  expectApiError,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { mockRequest } from "#test-utils/request.ts";
@@ -83,12 +84,10 @@ export const fetchListingExportCsv = async (
  *  behaviour specific to that resource. */
 export const expectRejectsEmptyName = async (path: string): Promise<void> => {
   const { apiRequest } = await import("#test-utils/session.ts");
-  await assertJson(
+  await expectApiError(
     apiRequest(path, { body: { name: "" }, method: "PUT" }),
     400,
-    (body) => {
-      expect(body.error).toBe("name cannot be empty");
-    },
+    "name cannot be empty",
   );
 };
 

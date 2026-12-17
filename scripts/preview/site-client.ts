@@ -5,11 +5,13 @@
  * redirect: the caller reads the address that the site names.
  */
 
-import { hasOwnKey, stateCell } from "#scripts/fp.ts";
+import {
+  applyFormFields,
+  createHttpSession,
+  type Send,
+} from "#scripts/http-session.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 import { requireValue } from "#shared/required-value.ts";
-
-export type Send = (request: Request) => Promise<Response>;
 
 /** What one request gave back. `location` is null when the answer names no
  * address. */
@@ -127,73 +129,11 @@ export const csrfTokenOrNull = (html: string): string | null => {
   return value === undefined ? null : decodeHtmlEntities(value);
 };
 
-/** The entries with each named field replaced, and the new names added. */
-const withFields = (
-  entries: [string, string][],
-  fields: Fields,
-  extra: [string, string][],
-): [string, string][] => {
-  const known = new Set(entries.map(([name]) => name));
-  const replaced = entries.map(([name, value]): [string, string | null] => [
-    name,
-    hasOwnKey(fields, name) ? fields[name]! : value,
-  ]);
-  const added = Object.entries(fields).filter(([name]) => !known.has(name));
-  return [...replaced, ...added, ...extra].filter(
-    (entry): entry is [string, string] => entry[1] !== null,
-  );
-};
-
-/** Keep each cookie that a response sets, and drop each that it expires. */
-const updatedCookies = (
-  jar: ReadonlyMap<string, string>,
-  response: Response,
-): Map<string, string> => {
-  const changes = new Map<string, string | null>(
-    response.headers
-      .getSetCookie()
-      .flatMap((line): [string, string | null][] => {
-        const [pair = "", ...attributes] = line.split(";");
-        const at = pair.indexOf("=");
-        if (at <= 0) return [];
-        const name = pair.slice(0, at);
-        const expired = attributes.some((part) =>
-          /^\s*max-age=0\s*$/i.test(part),
-        );
-        return [[name, expired ? null : pair.slice(at + 1)]];
-      }),
-  );
-  return new Map(
-    [...new Map<string, string | null>([...jar, ...changes])].flatMap(
-      ([name, value]) => (value === null ? [] : [[name, value] as const]),
-    ),
-  );
-};
-
 export const createSiteClient = (origin: string, send: Send): SiteClient => {
-  const jar = stateCell<ReadonlyMap<string, string>>(new Map());
-
-  const perform = async (
-    path: string,
-    init: RequestInit,
-  ): Promise<Response> => {
-    const currentJar = jar.get();
-    const headers = new Headers(init.headers);
-    if (currentJar.size > 0) {
-      headers.set(
-        "cookie",
-        [...currentJar].map(([name, value]) => `${name}=${value}`).join("; "),
-      );
-    }
-    const response = await send(
-      new Request(`${origin}${path}`, { ...init, headers }),
-    );
-    jar.update((latest) => updatedCookies(latest, response));
-    return response;
-  };
+  const session = createHttpSession(origin, send);
 
   const request = async (path: string, init: RequestInit): Promise<Page> => {
-    const response = await perform(path, init);
+    const response = await session.send(path, init);
     return {
       html: await response.text(),
       location: response.headers.get("location"),
@@ -212,9 +152,10 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }
     return request(action, {
-      body: new URLSearchParams(
-        withFields(inputEntries(form), fields, extra),
-      ).toString(),
+      body: new URLSearchParams([
+        ...applyFormFields(inputEntries(form), fields),
+        ...extra,
+      ]).toString(),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       method: "POST",
     });
@@ -232,7 +173,7 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     json: async (method, path, body, csrfToken) => {
       const tokenHeader =
         csrfToken === undefined ? {} : { "x-csrf-token": csrfToken };
-      const response = await perform(
+      const response = await session.send(
         path,
         body === undefined
           ? { headers: tokenHeader, method }
