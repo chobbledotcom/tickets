@@ -277,7 +277,10 @@ their medians and call the result an end-to-end production observation.
 - `test/features/public/site-nav.test.ts` and
   `specs/pages/the-menu-above-a-booking.feature` lock the menu marking that
   the booking-nav scenario measures.
-- `test/lib/cold-boot-queries.test.ts` continues to lock the four-query general
-  boot chain before route business work.
+- `test/integration/cold-boot-queries.test.ts` checks that a cold public page
+  needs one boot read on a current database. That read checks the schema,
+  migration history and build markers. It also gets the settings for the
+  route and their version. After a migration or history repair, the page
+  reads the settings again. The two page revision checks stay separate.
 - Production startup logs still report runtime/bundle load, request wait, boot
   setup, and Sentry separately.

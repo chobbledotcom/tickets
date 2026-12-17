@@ -8,7 +8,10 @@ import {
   MigrationInProgressError,
   MissingSettingsTableError,
 } from "#db/migrations/errors.ts";
-import { runWithPublicPageReads } from "#db/public-page-reads.ts";
+import {
+  publicPageCache,
+  runWithPublicPageReads,
+} from "#db/public-page-reads.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { settings } from "#db/settings.ts";
 import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
@@ -128,11 +131,17 @@ const migrationPage = async (): Promise<Response> => {
 
 const initializeDatabaseForPath = async (
   path: string,
-): Promise<Response | null> => {
+  keys: readonly string[],
+): Promise<Response | ReadonlyMap<string, string> | undefined> => {
+  const publicRender = publicPageCache() !== undefined;
+  if (!publicRender && shouldPrefetchSettings(path)) settings.prefetchVersion();
   try {
+    // Static routes do not need the migration modules.
     const { initDb } = await import("#db/migrations.ts");
-    await initDb({ allowMissingSettings: isSetupPath(path) });
-    return null;
+    return await initDb({
+      allowMissingSettings: isSetupPath(path),
+      ...(publicRender ? { pageKeys: keys } : {}),
+    });
   } catch (error) {
     if (error instanceof MissingSettingsTableError) {
       return await siteNotActivatedResponse();
@@ -172,18 +181,6 @@ const applyFlashFromCookie = (request: Request, url: URL): string | null => {
     if (stashed) setSavedFormData(new FormParams(stashed));
   }
   return flash ? flashId : null;
-};
-
-const prepareRequestEnvironment = async (
-  url: URL,
-  path: string,
-  method: string,
-): Promise<void> => {
-  if (shouldLogQueries(method, getPrefix(path))) enableQueryLog();
-
-  await settings.loadKeys(settingsForPath(path));
-
-  loadEffectiveDomain(url);
 };
 
 const runOrganicMaintenanceAfterResponse = (
@@ -305,12 +302,12 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
     };
   }
 
-  if (shouldPrefetchSettings(path)) settings.prefetchVersion();
-
-  const unavailable = await initializeDatabaseForPath(path);
-  if (unavailable) return { maintain: false, response: unavailable };
-
-  await prepareRequestEnvironment(url, path, method);
+  const keys = settingsForPath(path);
+  const boot = await initializeDatabaseForPath(path, keys);
+  if (boot instanceof Response) return { maintain: false, response: boot };
+  if (shouldLogQueries(method, getPrefix(path))) enableQueryLog();
+  await settings.loadKeys(keys, boot);
+  loadEffectiveDomain(url);
 
   if (!isValidContentType(bufferedRequest, path)) {
     return {
