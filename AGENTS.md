@@ -406,7 +406,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   records up later" as a design smell.
 - **Trust application invariants**: Do not design normal paths around database
   states the application says are impossible. If an impossible state is
-  observed, raise it and repair the data explicitly.
+  observed, raise it and repair the data explicitly. Delete existing guards,
+  fallbacks, copy, and tests that only cover impossible states, including tests
+  that create them with raw SQL.
 - **Do not defend against the impossible**: No fallbacks or catches for failures
   that need the whole app to be down. Let them throw. Reserve resilience for
   failures that occur in normal operation.

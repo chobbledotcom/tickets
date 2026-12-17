@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookedRangeLabel } from "#shared/date-labels.ts";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import {
   addDays,
   bookedSpanDays,
@@ -71,6 +71,18 @@ describe("dates formatting and ranges", () => {
     it("a legacy row without a stored end falls back to the fixed duration", () => {
       expect(bookedRangeLabel("2027-02-02", null, 3)).toBe(
         "2\u20134 February 2027",
+      );
+    });
+
+    it("the chosen duration includes leap day and stops before March", () => {
+      expect(bookedRangeLabel("2028-02-28", null, 2)).toBe(
+        "28–29 February 2028",
+      );
+    });
+
+    it("a stay across New Year shows both years and the last booked day", () => {
+      expect(bookedRangeLabel("2027-12-31", "2028-01-02")).toBe(
+        "31 December 2027 – 1 January 2028",
       );
     });
 

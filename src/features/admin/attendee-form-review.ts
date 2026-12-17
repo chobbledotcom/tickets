@@ -15,17 +15,17 @@ import {
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { sameOn } from "#fp";
 import { t } from "#i18n";
-import {
-  bookingDurationDays,
-  resolveSharedDates,
-  type SharedDates,
-} from "#routes/admin/attendee-form-dates.ts";
+import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
   type AttendeeFormLine,
   desiredLineFor,
   isRetainedLine,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
+import {
+  resolveBookingTimings,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -65,10 +65,25 @@ const sameSharedDates = sameOn<SharedDates>(
 export const hasReviewedLines = (form: ParsedAttendeeForm): boolean =>
   form.lines.some((line) => Boolean(line.reviewed));
 
+/** The shared dates of the reviewed lines. Only daily listings count, the
+ * same rule the live shared dates follow. */
 export const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
-  resolveSharedDates(
-    form.lines.flatMap(({ reviewed }) =>
-      reviewed ? [{ end_at: reviewed.endAt, start_at: reviewed.startAt }] : [],
+  resolveBookingTimings(
+    form.lines.flatMap(({ listing, reviewed }) =>
+      listing &&
+      countsPerDate(listing.listingType) &&
+      reviewed?.startAt &&
+      reviewed.endAt
+        ? [
+            {
+              dayCount: bookingDurationDays({
+                end_at: reviewed.endAt,
+                start_at: reviewed.startAt,
+              }),
+              startDate: reviewed.startAt.slice(0, 10),
+            },
+          ]
+        : [],
     ),
   );
 

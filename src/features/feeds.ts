@@ -14,7 +14,7 @@ import {
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { identity, mapById, uniqueBy } from "#fp";
+import { identity, mapById } from "#fp";
 import { t } from "#i18n";
 import { withAuth } from "#routes/auth.ts";
 import {
@@ -26,8 +26,7 @@ import {
   formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
-import { classifyForDiscovery } from "#routes/public/discovery.ts";
-import { loadDecidedGroups } from "#routes/public/group-liveness.ts";
+import { loadBookableGroupsAndClassification } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
@@ -59,12 +58,14 @@ import type { Attendee } from "#types";
  *  a booking. Embedded `img#N` references in descriptions resolve to absolute
  *  site URLs so external feed readers can load them. */
 const loadFeedData = async () => {
-  const [{ listings, holidays }, publicGroups] = await Promise.all([
-    loadSortedListings(
-      (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
-    ),
-    loadDecidedGroups("bookable"),
+  const listingsLoad = loadSortedListings(
+    (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
+  );
+  const [{ listings, holidays }, loaded] = await Promise.all([
+    listingsLoad,
+    loadBookableGroupsAndClassification(listingsLoad),
   ]);
+  const publicGroups = loaded.groups;
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,
     members,
@@ -72,16 +73,8 @@ const loadFeedData = async () => {
       (member) => !member.purchaseOnly && !isRegistrationClosed(member),
     ),
   }));
-  const regularOpenMembers = candidateGroups.flatMap(
-    ({ group, openMembers }) => (group.isPackage ? [] : openMembers),
-  );
   const { childIds, nonStandaloneChildIds, soldOutParentIds } =
-    await classifyForDiscovery(
-      uniqueBy((listing: ListingWithCount) => listing.id)([
-        ...listings,
-        ...regularOpenMembers,
-      ]),
-    );
+    await loaded.classification;
   const domain = getEffectiveDomain();
   const rawItems = buildFeedItems({
     candidateGroups,

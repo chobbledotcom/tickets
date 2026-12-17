@@ -15,12 +15,8 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { formatDateRangeLabelCompactEn } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -169,7 +165,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         { name: "Trip Kayak" },
       ]);
       const [oneDay, twoDay, oneDayB] = made;
-      const date = addDays(testDate(todayInTz("UTC")), 2);
+      const date = "2099-07-01";
 
       const body = await ticketBodyForBooking(
         [
@@ -197,10 +193,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         ],
         "tripper",
       );
-      assertStringIncludes(
-        body,
-        formatDateRangeLabelCompactEn(date, addDays(date, 1)),
-      );
+      assertStringIncludes(body, "1–2 July 2099");
     });
 
     it("shows the stay that was booked, not the longest one on offer", async () => {
@@ -223,7 +216,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         minimumDaysBefore: 0,
         name: "Flex Firepit",
       });
-      const date = addDays(testDate(todayInTz("UTC")), 2);
+      const date = "2099-07-01";
 
       const body = await ticketBodyForBooking(
         [
@@ -238,13 +231,8 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         ],
         "flexer",
       );
-      assertStringIncludes(
-        body,
-        formatDateRangeLabelCompactEn(date, addDays(date, 2)),
-      );
-      assert(
-        !body.includes(formatDateRangeLabelCompactEn(date, addDays(date, 6))),
-      );
+      assertStringIncludes(body, "1–3 July 2099");
+      assert(!body.includes("1–7 July 2099"));
     });
   });
 

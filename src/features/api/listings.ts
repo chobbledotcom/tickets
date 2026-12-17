@@ -11,6 +11,7 @@ import {
 } from "#routes/api/public-listing.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
+import { classifyForDiscovery } from "#routes/public/discovery.ts";
 import {
   loadBookablePackages,
   publicGroupListItem,
@@ -31,7 +32,10 @@ export const handleListListings = async (): Promise<Response> => {
     filter<ListingWithCount>(isPublicListing),
     (active) => sortListings(active, holidays),
   )(allListings);
-  const listings = await toPublicDiscoveryListings(visibleListings);
+  const listings = await toPublicDiscoveryListings(
+    visibleListings,
+    classifyForDiscovery(visibleListings),
+  );
   // Packages are first-class products: a bookable package bundle is listed by
   // name/slug and is booked whole at /ticket/<group-slug>.
   const packages = sortGroups(await loadBookablePackages(), holidays).map(

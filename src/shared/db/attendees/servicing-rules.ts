@@ -20,19 +20,26 @@ import type {
 } from "#db/attendees/servicing.ts";
 import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { requiredMapValue } from "#fp";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
 import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import { namedError } from "#shared/named-error.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import { clampDurationDays } from "#types";
+import { clampDurationDays, type ListingType } from "#types";
 
 const NAME_REQUIRED = "name is required";
 const INVALID_BOOKINGS = "servicing event must hold at least one capacity slot";
+const DUPLICATE_LISTINGS = "servicing event can hold each listing only once";
 const INVALID_DATE = "service date must be YYYY-MM-DD";
 
 const hasNonPositiveQuantity = (booking: ListingBooking): boolean =>
   (booking.quantity ?? 1) <= 0;
+
+const hasDuplicateListing = (bookings: readonly ListingBooking[]): boolean =>
+  new Set(bookings.map((booking) => booking.listingId)).size !==
+  bookings.length;
 
 const validatedServicingName = (name: string): string => {
   const trimmed = name.trim();
@@ -42,11 +49,14 @@ const validatedServicingName = (name: string): string => {
 
 /** Validate a service event create or edit input and return its trimmed name.
  *  Empty bookings are allowed for unlinked service events, while every listed
- *  booking must request a positive quantity. */
+ *  booking must request a positive quantity on a distinct listing. */
 export const assertServicingInput = (input: ServicingEventInput): string => {
   const name = validatedServicingName(input.name);
   if (input.bookings.some(hasNonPositiveQuantity)) {
     throw new ServicingInputError(INVALID_BOOKINGS);
+  }
+  if (hasDuplicateListing(input.bookings)) {
+    throw new ServicingInputError(DUPLICATE_LISTINGS);
   }
   if (
     input.date !== undefined &&
@@ -208,38 +218,46 @@ export class StaleServicingEditError extends namedError(
   }
 }
 
-const canonicalBookingKey = (booking: ListingBooking): string =>
-  [
-    booking.listingId,
-    booking.date ?? "",
-    booking.durationDays ?? 1,
-    booking.quantity ?? 1,
-  ].join(":");
+const canonicalBookingKey =
+  (listingTypes: ReadonlyMap<number, ListingType>) =>
+  (booking: ListingBooking): string =>
+    [
+      booking.listingId,
+      requiredMapValue(listingTypes, booking.listingId),
+      booking.date ?? "",
+      booking.durationDays ?? 1,
+      booking.quantity ?? 1,
+    ].join(":");
 
 /** Deterministic fingerprint of a service event's editable details and holds. */
 export const servicingStateRevision = (
-  event: Pick<ServicingEvent, "bookings" | "date" | "name">,
+  event: Pick<ServicingEvent, "bookings" | "date" | "listingTypes" | "name">,
 ): string =>
   JSON.stringify([
     event.name,
     event.date ?? "",
-    event.bookings.map(canonicalBookingKey).toSorted(),
+    event.bookings.map(canonicalBookingKey(event.listingTypes)).toSorted(),
   ]);
+
+/** One stored hold row with its listing's current scheduling type. */
+export type GuardedHoldRow = BookingSpanRow & {
+  readonly listing_type: ListingType | null;
+};
 
 /** Canonical signature of stored `listing_attendees` rows for one service event. */
 export const holdsSignatureFromRows = (
-  rows: readonly BookingSpanRow[],
+  rows: readonly GuardedHoldRow[],
 ): string =>
   rows
     .map(
       (row) =>
-        `${row.listing_id}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}`,
+        `${row.listing_id}:${requireValue(row.listing_type, "Held listing type")}:${row.start_at ?? ""}:${row.end_at ?? ""}:${row.quantity}`,
     )
     .toSorted()
     .join(",");
 
-/** SQLite guard that aborts an edit batch if the service event or its holds
- * changed after the revision check. */
+/** SQLite guard that aborts an edit batch if the service event, its holds, or
+ * a held listing's type changed after the revision check. */
 export const servicingRevisionGuardSql = (
   attendeeId: number,
   snapshot: {
@@ -249,9 +267,10 @@ export const servicingRevisionGuardSql = (
   },
 ): SqlStatement => {
   const holdsSql = sql`(SELECT COALESCE(GROUP_CONCAT(entry, ',' ORDER BY entry), '') FROM (
-    SELECT listing_id || ':' || COALESCE(start_at, '') || ':' || COALESCE(end_at, '') || ':' || quantity AS entry
-      FROM listing_attendees
-     WHERE attendee_id = ${attendeeId}
+    SELECT hold.listing_id || ':' || listing.listing_type || ':' || COALESCE(hold.start_at, '') || ':' || COALESCE(hold.end_at, '') || ':' || hold.quantity AS entry
+      FROM listing_attendees AS hold
+      JOIN listings AS listing ON listing.id = hold.listing_id
+     WHERE hold.attendee_id = ${attendeeId}
   ))`;
   return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
     SELECT NULL, NULL, 1
