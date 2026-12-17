@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
+import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
@@ -26,6 +27,18 @@ import {
  * confirm_identifier by key off the raw JSON body record.
  */
 export type DeleteBody = { confirm_identifier: string };
+
+/** Bind the access policy once for routes that need no session data. */
+export const apiBodyRoute =
+  (policy: AuthPolicy<"json">) =>
+  (
+    run: (
+      body: Record<string, unknown>,
+      params: RouteParams,
+    ) => Promise<Response>,
+  ): RouteHandlerFn =>
+  (request, params) =>
+    withAuth(request, policy, (_session, body) => run(body, params));
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(

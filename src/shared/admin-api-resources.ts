@@ -36,6 +36,7 @@ import {
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#shared/admin-api-reviews.ts";
+import { servicingApiResources } from "#shared/admin-api-servicing.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import {
   CreateSitePageBodySchema,
@@ -486,6 +487,7 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
     updateBodySchema: UpdateReviewBodySchema,
   },
+  ...servicingApiResources,
   settings: settingsApiResource,
   "site-pages": {
     createBodySchema: CreateSitePageBodySchema,

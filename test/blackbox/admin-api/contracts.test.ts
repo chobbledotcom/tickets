@@ -11,6 +11,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
@@ -25,7 +26,7 @@ import {
   expectApiDeleteOk,
   expectJson,
 } from "#test/blackbox/api.ts";
-import { openShop, uploadImage } from "#test/blackbox/seed.ts";
+import { createdId, openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { openSessionApi } from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -178,6 +179,7 @@ describeWithEnv(
 
       const s = await seedAllSubjects(shop);
       const img = await uploadImage(api, "Contract Pic");
+      const [linked] = serviceExamples(s.listing.id);
       const seededIds: Record<GettableResourceName, number> = {
         "attendee-statuses": s.statusId,
         attributes: s.attributeId,
@@ -189,6 +191,12 @@ describeWithEnv(
         listings: s.listing.id,
         questions: s.questionId,
         reviews: s.reviewId,
+        "service-events": await createdId(
+          api,
+          "/api/admin/service-events",
+          "event",
+          linked.event,
+        ),
         "site-pages": s.pageId,
         "stock-items": s.stockItemId,
         "stock-locations": s.stockLocationId,

@@ -70,6 +70,7 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "questions",
   "redirects",
   "reviews",
+  "servicing",
   "site-pages",
   "statuses",
   "stock",

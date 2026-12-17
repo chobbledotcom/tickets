@@ -1,120 +1,78 @@
-/**
- * Seed the preview's example service events and service costs through the
- * admin servicing pages. A later run keeps each existing event by name and
- * skips each cost already listed in its recorded-costs section.
- */
+/** Seed service events and replay each cost against its original ledger key. */
 
 import { mapSequential } from "#fp";
-import { SERVICING_COST_FORM_ID } from "#routes/admin/servicing/draft.ts";
+import { ensureRecords } from "#scripts/preview/records.ts";
+import { planServiceEvents } from "#scripts/preview/servicing-plan.ts";
+import { namedStep } from "#scripts/preview/steps.ts";
 import {
-  createdServicingIdOrNull,
-  hasRecordedCost,
-  PREVIEW_SERVICING_EVENTS,
-  type PreviewServicingCost,
-  type PreviewServicingEvent,
-  SERVICING_LIST_PATH,
-  SERVICING_NEW_PATH,
-  servicingCostFields,
-  servicingCreateFields,
-  servicingEditPath,
-  servicingIdsByName,
-  servicingLine,
-} from "#scripts/preview/servicing-plan.ts";
-import type { Page, SiteClient } from "#scripts/preview/site-client.ts";
+  type AdminApiTransport,
+  adminApiList,
+  adminApiWrite,
+} from "#shared/admin-api-client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { firstOf } from "#shared/required-value.ts";
+import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 
-const FORM_ACCEPTED = 302;
-const PAGE_OK = 200;
+const events = ADMIN_API_RESOURCES["service-events"];
+const costs = ADMIN_API_RESOURCES["service-costs"];
 
-const requirePageOk = (page: Page, label: string): Page => {
-  if (page.status !== PAGE_OK) {
-    throw new Error(`${label} answered ${page.status}.`);
-  }
-  return page;
-};
-
-const ensureServicingEvent = async (
-  client: SiteClient,
-  existingIds: ReadonlyMap<string, number>,
-  listingIdByName: ReadonlyMap<string, number>,
-  spec: PreviewServicingEvent,
-): Promise<{ readonly id: number; readonly line: string }> => {
-  const existingId = existingIds.get(spec.name);
-  if (existingId !== undefined) {
-    return { id: existingId, line: servicingLine("event", spec.name, false) };
-  }
-  const created = await client.submit(
-    SERVICING_NEW_PATH,
-    servicingCreateFields(spec, listingIdByName),
-  );
-  const id = createdServicingIdOrNull(created);
-  if (id === null) {
-    throw new Error(
-      `Creating service event ${spec.name} answered ${created.status}.`,
+const recordCost = (
+  transport: AdminApiTransport,
+  body: ApiBody<typeof costs.createBodySchema>,
+) =>
+  namedStep(body.memo, async () => {
+    const receipt = await adminApiWrite(
+      transport,
+      costs,
+      "create",
+      undefined,
+      body,
     );
-  }
-  return { id, line: servicingLine("event", spec.name, true) };
-};
+    if (receipt.kind === "saved") {
+      throw new Error("The site returned a cost edit instead of a receipt.");
+    }
+    const action = receipt.kind === "recorded" ? "recorded" : "kept";
+    return `Service cost ${body.memo} ${action}.`;
+  });
 
-const ensureServicingCosts = async (
-  client: SiteClient,
-  listingIdByName: ReadonlyMap<string, number>,
-  eventId: number,
-  costs: readonly PreviewServicingCost[],
-): Promise<string[]> => {
-  const path = servicingEditPath(eventId);
-  const readEventPage = async (): Promise<Page> =>
-    requirePageOk(await client.get(path), `Reading service event ${eventId}`);
-  const page = await readEventPage();
-  return mapSequential(async (cost: PreviewServicingCost) => {
-    if (hasRecordedCost(page.html, cost.memo)) {
-      return servicingLine("cost", cost.memo, false);
-    }
-    const sent = await client.submitHtml(
-      page.html,
-      servicingCostFields(eventId, cost, listingIdByName),
-      path,
-      SERVICING_COST_FORM_ID,
-    );
-    if (sent.status !== FORM_ACCEPTED) {
-      throw new Error(
-        `Recording service cost ${cost.memo} answered ${sent.status}.`,
-      );
-    }
-    const verified = await readEventPage();
-    if (!hasRecordedCost(verified.html, cost.memo)) {
-      throw new Error(`Recording service cost ${cost.memo} was refused.`);
-    }
-    return servicingLine("cost", cost.memo, true);
-  })(costs);
-};
-
-/** Ensure every preview service event and its example costs exist. */
 export const ensureServicing = async ({
-  client,
   listingIdByName,
+  transport,
 }: {
-  client: SiteClient;
   listingIdByName: ReadonlyMap<string, number>;
+  transport: AdminApiTransport;
 }): Promise<string[]> => {
-  const listPage = requirePageOk(
-    await client.get(SERVICING_LIST_PATH),
-    "Reading service events",
-  );
-  const existingIds = servicingIdsByName(listPage.html);
-  const groups = await mapSequential(async (spec: PreviewServicingEvent) => {
-    const ensured = await ensureServicingEvent(
-      client,
-      existingIds,
-      listingIdByName,
-      spec,
+  const list = await adminApiList(transport, events);
+  const plan = planServiceEvents(list["service-events"], listingIdByName);
+  const groups = await mapSequential(async (item: (typeof plan)[number]) => {
+    if (item.warning !== undefined) return [item.warning];
+    const { event, lines, matches } = item;
+    const ensured = await ensureRecords(
+      "name",
+      () => Promise.resolve(matches),
+      [
+        {
+          create: async () => {
+            const answer = await adminApiWrite(
+              transport,
+              events,
+              "create",
+              undefined,
+              event,
+            );
+            return answer.event;
+          },
+          key: event.name,
+          lines,
+        },
+      ],
     );
-    const costLines = await ensureServicingCosts(
-      client,
-      listingIdByName,
-      ensured.id,
-      spec.costs,
-    );
-    return [ensured.line, ...costLines];
-  })(PREVIEW_SERVICING_EVENTS);
+    const [found] = firstOf(ensured, `Missing service event ${event.name}`);
+    const charges = item.costs(found.id);
+    const reports = await mapSequential((body: (typeof charges)[number]) =>
+      recordCost(transport, body),
+    )(charges);
+    return [found.line, ...reports];
+  })(plan);
   return groups.flat();
 };
