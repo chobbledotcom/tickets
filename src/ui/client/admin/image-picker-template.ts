@@ -56,9 +56,13 @@ export interface PickerParts {
 /** Counts the pickers, so that each one has its own window name. */
 const pickerCount = makeCounter(1);
 
+/** Look up an inert `<template>` by id, or null when the page omitted it. */
+export const templateById = (id: string): HTMLTemplateElement | null =>
+  document.querySelector<HTMLTemplateElement>(`template#${id}`);
+
 /** The page's picker template. Null on a page without image storage. */
 export const pickerTemplateOrNull = (): HTMLTemplateElement | null =>
-  document.querySelector<HTMLTemplateElement>(`template#${IMAGE_PICKER_ID}`);
+  templateById(IMAGE_PICKER_ID);
 
 /** A fresh copy of one of the template's notes. */
 export const noteFrom = (

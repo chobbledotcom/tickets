@@ -107,3 +107,61 @@
     }
   }
 }
+
+/* Embedded booking iframe rendered on public site pages from [booking:slug]. */
+.booking-embed {
+  display: block;
+  width: 100%;
+  min-height: 600px;
+  border: none;
+}
+
+/* Visual block card inside the ProseMirror editor for a [booking:slug] node. */
+.md-booking-embed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin: var(--space-s) 0;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: var(--border-radius);
+  background: var(--color-bg-secondary);
+}
+
+/* Booking picker modal list. */
+.md-booking-picker {
+  .md-booking-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    max-height: 50dvh;
+    overflow-y: auto;
+  }
+
+  .md-booking-option {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: var(--space-s);
+    border: 1px solid var(--color-bg-secondary);
+    border-radius: var(--border-radius);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-secondary);
+    }
+  }
+
+  .md-booking-option-meta,
+  .md-booking-note {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+  }
+}

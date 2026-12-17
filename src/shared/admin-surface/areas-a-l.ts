@@ -132,6 +132,12 @@ export const AREAS_A_L = {
       backupCreate: openInReadOnly("/admin/backup/create"),
     },
   },
+  bookingOptions: {
+    audience: CONTENT_ADMIN_LEVELS,
+    view: {
+      bookingOptions: "/admin/bookings/options",
+    },
+  },
   builtSites: recordArea({
     audience: OWNER_AUDIENCE,
     basePath: "/admin/built-sites",

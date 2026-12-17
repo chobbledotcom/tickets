@@ -5,5 +5,11 @@
   "modal.preview.failed": "Preview failed.",
   "modal.preview.heading": "Markdown preview",
   "modal.preview.loading": "Loading preview…",
-  "modal.preview.open": "Preview"
+  "modal.preview.open": "Preview",
+  "modal.booking.empty": "No active listings or groups yet.",
+  "modal.booking.group": "Group",
+  "modal.booking.heading": "Choose a booking form",
+  "modal.booking.listing": "Listing",
+  "modal.booking.load_failed": "Could not load booking options. Please try again.",
+  "modal.booking.loading": "Loading…"
 }

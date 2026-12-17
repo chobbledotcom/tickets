@@ -13,6 +13,7 @@ import { initAttendeeCheckins } from "./admin/attendee-checkins.ts";
 import { initAttendeeDates } from "./admin/attendee-dates.ts";
 import { initAttendeeTotal } from "./admin/attendee-total.ts";
 import { initAvailabilityChecker } from "./admin/availability-checker.ts";
+import { initBookingEmbeds } from "./admin/booking-embeds.ts";
 import { initCharCounters } from "./admin/char-counter.ts";
 import { initCheckoutPopup } from "./admin/checkout-popup.ts";
 import { initChildCompat } from "./admin/child-compat.ts";
@@ -69,6 +70,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initFillDefaultTemplate,
   initClosesAtAutofill,
   initIframeScrollIntoView,
+  initBookingEmbeds,
   initCheckoutPopup,
   initPaymentResultNotifier,
   initPaymentTestButtons,

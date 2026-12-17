@@ -6,7 +6,7 @@ import { getContactEmailForm } from "#shared/forms/contact.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderPageMarkdown } from "#shared/markdown.ts";
 import {
   feedDiscoveryTags,
   MarkdownProse,
@@ -46,7 +46,7 @@ export const publicSitePage = (
   )(
     <div class="prose">
       {content ? (
-        <Raw html={renderMarkdown(content)} />
+        <Raw html={renderPageMarkdown(content)} />
       ) : (
         <p>
           <em>{t("public.no_content")}</em>
