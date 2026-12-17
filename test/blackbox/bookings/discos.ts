@@ -57,6 +57,9 @@ export const addQuestion = async (
   answerLevel: AnswerLevel,
   askedOn?: SeededListing,
 ): Promise<number> => {
+  if ((await owner.get("/admin/questions/new")).status === 404) {
+    await owner.submit("/admin/features/questions", { enabled: "true" });
+  }
   const added = await owner.submit(
     "/admin/questions/new",
     { answerLevel, displayType: "free_text", text },

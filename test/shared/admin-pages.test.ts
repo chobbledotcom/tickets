@@ -3,7 +3,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   parseEnabledFeatures,
-  setFeatureEnabled,
+  type SiteFeature,
+  type SiteFeatures,
 } from "#shared/admin-features.ts";
 import {
   adminLandingPath,
@@ -22,16 +23,23 @@ import { normalizePath } from "#shared/path.ts";
 import type { NavNode } from "#shared/site-pages/types.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
-const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
-
-const baseContext = {
-  adminLevel: "owner" as const,
+const DEFAULT_FEATURES: SiteFeatures = {
+  ...parseEnabledFeatures(""),
   builder: false,
   domains: false,
-  enabledFeatures: DEFAULT_ENABLED_FEATURES,
-  isReadOnly: false,
   storage: false,
   support: false,
+};
+
+const withFeatures = (...on: readonly SiteFeature[]): SiteFeatures => ({
+  ...DEFAULT_FEATURES,
+  ...Object.fromEntries(on.map((key) => [key, true])),
+});
+
+const baseContext: AdminSurfaceContext = {
+  adminLevel: "owner",
+  features: DEFAULT_FEATURES,
+  isReadOnly: false,
 };
 
 const navigation = (active: NavActive, context: AdminSurfaceContext) =>
@@ -56,53 +64,41 @@ const activePaths = (
 
 describe("admin navigation", () => {
   it("shows the Site section to editors only when Site is enabled", () => {
-    const context = {
+    const context: AdminSurfaceContext = {
       ...baseContext,
-      adminLevel: "editor" as const,
+      adminLevel: "editor",
     };
     expect(rootPaths(context)).not.toContain("/admin/site");
-    const enabledFeatures = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "site",
-      true,
+    expect(rootPaths({ ...context, features: withFeatures("site") })).toContain(
+      "/admin/site",
     );
-    expect(rootPaths({ ...context, enabledFeatures })).toContain("/admin/site");
   });
 
   it("applies per-link feature visibility", () => {
     expect(rootPaths(baseContext)).not.toContain("/admin/built-sites");
-    const context = { ...baseContext, builder: true, support: true };
+    const context: AdminSurfaceContext = {
+      ...baseContext,
+      features: withFeatures("builder", "support"),
+    };
     expect(rootPaths(context)).toContain("/admin/built-sites");
     expect(submenuPaths("/admin/settings", context)).not.toContain(
       "/admin/built-sites",
     );
     expect(submenuPaths("/admin/guide", context)).toContain("/admin/support");
-    const attributesEnabled = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "attributes",
-      true,
-    );
-    const enabledFeatures = setFeatureEnabled(
-      attributesEnabled,
-      "questions",
-      true,
-    );
     assertArrayIncludes(
-      submenuPaths("/admin/settings", { ...context, enabledFeatures }),
+      submenuPaths("/admin/settings", {
+        ...context,
+        features: withFeatures("attributes", "builder", "questions", "support"),
+      }),
       ["/admin/attributes", "/admin/questions"],
     );
   });
 
   it("shows the Invoices section only when Invoices is enabled", () => {
     expect(rootPaths(baseContext)).not.toContain("/admin/invoices");
-    const enabledFeatures = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "invoices",
-      true,
-    );
-    expect(rootPaths({ ...baseContext, enabledFeatures })).toContain(
-      "/admin/invoices",
-    );
+    expect(
+      rootPaths({ ...baseContext, features: withFeatures("invoices") }),
+    ).toContain("/admin/invoices");
   });
 
   it("derives read-only blocks from destination intent", () => {
@@ -139,9 +135,9 @@ describe("entityReturnPath", () => {
 });
 
 describe("links a section hides", () => {
-  const ownerContext = {
+  const ownerContext: AdminSurfaceContext = {
     ...baseContext,
-    enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
+    features: withFeatures("money"),
   };
 
   it("shows Money without an empty submenu", () => {
@@ -176,13 +172,9 @@ describe("links a section hides", () => {
 describe("Settings collections", () => {
   const list = "/admin/questions";
   const add = "/admin/questions/new";
-  const context = {
+  const context: AdminSurfaceContext = {
     ...baseContext,
-    enabledFeatures: setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "questions",
-      true,
-    ),
+    features: withFeatures("questions"),
   };
 
   it("opens the Add submenu only on its collection and Add pages", () => {
@@ -208,13 +200,9 @@ describe("Settings collections", () => {
   });
 
   it("hides the collection and its Add submenu when the feature is off", () => {
-    const disabled = {
+    const disabled: AdminSurfaceContext = {
       ...context,
-      enabledFeatures: setFeatureEnabled(
-        context.enabledFeatures,
-        "questions",
-        false,
-      ),
+      features: DEFAULT_FEATURES,
     };
     expect(submenuPaths("/admin/settings", disabled)).not.toContain(list);
     expect(navigation(add, disabled).levels).toEqual([]);

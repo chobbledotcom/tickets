@@ -16,6 +16,7 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import { ALL_CHECKBOXES } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
@@ -66,6 +67,7 @@ const askSizeQuestion = async (
   browser: TestBrowser,
   id: number,
 ): Promise<void> => {
+  await enableFeature("questions");
   await browser.visit("/admin/questions/new");
   await browser.submitForm({ text: QUESTION }, "Create question");
   expect(browser.containsText(QUESTION)).toBe(true);

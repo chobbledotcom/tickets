@@ -19,8 +19,10 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { tx } from "#test-utils/ledger.ts";
 import { renderAdminPage } from "#test-utils/servicing.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("the admin ledger page", { db: true }, () => {
+  useFeatures("money");
   it("offers every group's name as a scope option", async () => {
     await createTestGroup({ name: "Weekend runs" });
 

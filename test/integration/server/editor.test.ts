@@ -17,10 +17,11 @@ import {
   getTestSession,
   postFormAs,
 } from "#test-utils/session.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { bookedQuantity, getAs, postMultipartAs } from "./editor/helpers.ts";
 
 describeWithEnv("server (editor role)", { db: true }, () => {
+  useFeatures("site");
   describe("allowed pages", () => {
     it("editor can open the content pages they own", async () => {
       const { cookie } = await createTestEditorSession();
@@ -318,7 +319,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
     });
 
     it("nav shows only the editor's reachable sections", async () => {
-      await enablePublicSite();
       const { cookie } = await createTestEditorSession();
       const html = await (await getAs("/admin/listings", cookie)).text();
 

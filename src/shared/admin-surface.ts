@@ -8,6 +8,7 @@
 import { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
 import {
   type AdminDestinationDef,
+  type AdminSurfaceContext,
   foldAdminAreas,
 } from "#shared/admin-surface/definitions.ts";
 import type {
@@ -156,13 +157,14 @@ export const oneServedPath = (pattern: string): string =>
 
 export const adminDestinationAllowed = (
   id: AdminDestinationId,
-  adminLevel: AdminLevel,
-  isReadOnly: boolean,
+  ctx: AdminSurfaceContext,
 ): boolean => {
   const route = adminDestination(id);
   return (
-    route.audience.some((level) => level === adminLevel) &&
-    !(isReadOnly && route.intent === "write-form")
+    route.audience.some((level) => level === ctx.adminLevel) &&
+    !(ctx.isReadOnly && route.intent === "write-form") &&
+    (route.features === undefined ||
+      route.features.every((feature) => ctx.features[feature]))
   );
 };
 

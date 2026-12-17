@@ -20,6 +20,7 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
@@ -33,6 +34,7 @@ import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type SettingsEndpointName,
+  settingsEndpointPath,
   settingsEndpointReturnPath,
   settingsFormId,
 } from "#shared/settings/endpoints.ts";
@@ -156,7 +158,14 @@ const afterValidation = async <T>(
 const asRoute = (
   opts: RedirectOpts,
   handler: SettingsFormHandler,
-): RequestRoute => wrapRoute(pathFor(opts), opts.auth)(handler);
+): RequestRoute =>
+  wrapRoute(
+    pathFor(opts),
+    opts.auth ??
+      (opts.endpoint
+        ? formPolicyAt(settingsEndpointPath(opts.endpoint))
+        : OWNER_FORM),
+  )(handler);
 
 /** Wrap a "config → handler" builder into its convenience route form: the one
  * config drives both the handler and the auth + redirect wiring. */

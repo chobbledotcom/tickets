@@ -10,7 +10,7 @@ import { handleRequest } from "#routes";
 import { askedAsKey } from "#test/specs/support/api-request.ts";
 import {
   findsTheWayInFrom,
-  opensAdminPageAt,
+  openAdminPage,
   opensListAtRow,
   requireGroup,
   type TakesOneThingDown,
@@ -25,6 +25,7 @@ import {
 } from "#test/specs/support/world.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { requestAsApiKey } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The owner's own page listing the keys they have handed out. */
@@ -40,7 +41,10 @@ const WHAT_THE_SITE_SELLS = "/api/admin/listings";
 /** The owner's own page listing the keys they have handed out, open in front
  * of them. Everything the owner does with a key starts here, the way it would
  * for a real person. */
-const openKeysPage = opensAdminPageAt(KEYS_PAGE);
+const openKeysPage = async (world: TicketsWorld): Promise<TestBrowser> => {
+  await enableFeature("apiKeys");
+  return openAdminPage(world, KEYS_PAGE);
+};
 
 /** The owner opens their keys page, and it is theirs to read. */
 export const ownerOpensKeys: ActOnTheStory = async (world) => {

@@ -30,8 +30,12 @@ export interface SeededListing {
 const KEY_SHOWN_ONCE = /<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/;
 
 /** The owner makes an API key on the keys page and keeps the one copy that the
- * page shows. The owner must be logged in on `app`. */
+ * page shows. Enables `apiKeys` first so the page serves on a bare site. The
+ * owner must be logged in on `app`. */
 export const openApiKey = async (app: App, name = "seed"): Promise<string> => {
+  if ((await app.get("/admin/api-keys")).status === 404) {
+    await app.submit("/admin/features/api-keys", { enabled: "true" });
+  }
   const made = await app.submit("/admin/api-keys", { name });
   if (made.status !== 302 || made.location === null) {
     throw new Error(

@@ -9,6 +9,7 @@
  */
 
 import { requiredMapValue } from "#fp";
+import type { SiteFeature } from "#shared/admin-features.ts";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
 import type { StoredValue } from "#shared/rest/field-kinds.ts";
@@ -43,12 +44,15 @@ export type FieldKind =
 
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
-export type Feature =
-  | "attributes"
-  | "builder"
-  | "categories"
-  | "logistics"
-  | "subscriptions";
+export const FIELD_FEATURES = [
+  "attributes",
+  "builder",
+  "categories",
+  "logistics",
+  "subscriptions",
+] as const satisfies readonly SiteFeature[];
+
+export type Feature = (typeof FIELD_FEATURES)[number];
 
 /** The writers that a field can be locked against. `nonOwner` is every
  *  writer below the owner. */

@@ -8,7 +8,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { enabledFeaturesWithUsage } from "#shared/admin-features.ts";
@@ -17,7 +17,6 @@ import {
   getBunnyDnsSubdomainSuffix,
   isBunnyCdnEnabled,
   isBunnyDnsEnabled,
-  isDomainsEnabled,
 } from "#shared/config.ts";
 import { EMAIL_PROVIDER_LABELS, hostEmail } from "#shared/email.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
@@ -181,12 +180,6 @@ const renderSettingsSubpage = async (
   page: SettingsPageKey,
   emailTab?: SettingsEmailTab,
 ): Promise<Response> => {
-  if (
-    (page === "domains" && !isDomainsEnabled()) ||
-    (page === "warehouse" && !settingsRead.features.warehouse)
-  ) {
-    return notFoundResponse();
-  }
   const flash = applyFlash(request);
   const [subdomainPreview = "", subdomainPreviewFullDomain = ""] = flash.result
     ? flash.result.split("\n")

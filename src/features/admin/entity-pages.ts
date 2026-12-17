@@ -16,11 +16,7 @@ import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestination,
-  adminDestinationAllowed,
-  adminRecordPath,
-} from "#shared/admin-surface.ts";
+import { adminDestination, adminRecordPath } from "#shared/admin-surface.ts";
 import {
   type DangerTagged,
   type FlankingNav,
@@ -29,6 +25,7 @@ import {
   tabPath,
 } from "#shared/entity-pages/core.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -198,11 +195,8 @@ const resolveActions = <E>(
   actions
     .filter(
       (action) =>
-        adminDestinationAllowed(
-          action.destination,
-          ctx.session.adminLevel,
-          isReadOnly(),
-        ) && action.visible?.(entity, ctx.session) !== false,
+        isDestinationAllowed(action.destination, ctx.session.adminLevel) &&
+        action.visible?.(entity, ctx.session) !== false,
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,

@@ -25,6 +25,7 @@ import {
   SETTINGS_PAGE_DESTINATIONS,
 } from "#shared/settings/pages.ts";
 import { STOCK_SCAN_PATH_PREFIX } from "#shared/stock/labels-and-scans.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -54,7 +55,10 @@ const stockArea = <
     deleteAudience: OWNER_AUDIENCE,
     // The computed keys hold the literal names that the cast states.
     extraWrites: {
-      [`${singular}Attributes`]: `${itemPath}/attributes`,
+      [`${singular}Attributes`]: {
+        feature: "attributes",
+        pattern: `${itemPath}/attributes`,
+      },
       [`${singular}Note`]: `${itemPath}/note`,
       [`${singular}NoteDelete`]: {
         audience: OWNER_AUDIENCE,
@@ -64,7 +68,13 @@ const stockArea = <
       ...imageWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
       ...((extra ?? {}) as Extra),
-    } as Record<`${Singular}Attributes`, `${typeof itemPath}/attributes`> &
+    } as Record<
+      `${Singular}Attributes`,
+      {
+        feature: "attributes";
+        pattern: `${typeof itemPath}/attributes`;
+      }
+    > &
       Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
@@ -77,6 +87,7 @@ const stockArea = <
       ReturnType<typeof imageWrites<Singular, typeof itemPath>> &
       (typeof ORDERED_LISTS)[`${Singular}Image`]["writes"] &
       Extra,
+    feature: STOCK_SYSTEM.feature,
     name,
     saveToRecord: true,
     singular,
@@ -108,6 +119,7 @@ export const AREAS_M_Z = {
         pattern: "/admin/modifiers/:id/revenue",
       },
     },
+    feature: "modifiers",
     name: "modifiers",
     singular: "modifier",
   }),
@@ -118,6 +130,7 @@ export const AREAS_M_Z = {
       ...contentWrites("news", "/admin/site/news/:id"),
       ...ORDERED_LISTS.newsImage.writes,
     },
+    feature: "site",
     name: "news",
     prefix: "news",
     singular: "newsPost",
@@ -141,6 +154,7 @@ export const AREAS_M_Z = {
       questionListings: "/admin/questions/:id/listings",
       ...ORDERED_LISTS.question.writes,
     },
+    feature: "questions",
     name: "questions",
     segments: ["listing"],
     singular: "question",
@@ -172,6 +186,7 @@ export const AREAS_M_Z = {
   },
   servicing: {
     audience: STAFF_ADMIN_LEVELS,
+    feature: "servicing",
     view: {
       servicing: "/admin/servicing",
     },
@@ -201,6 +216,7 @@ export const AREAS_M_Z = {
     extraViews: {
       logisticsRunSheet: LOGISTICS_RUN_SHEET_PATH,
     },
+    feature: "logistics",
     name: "logistics",
     newPage: false,
     prefix: "logistics",
@@ -221,6 +237,7 @@ export const AREAS_M_Z = {
   }),
   site: {
     audience: SITE_ADMIN_LEVELS,
+    feature: "site",
     view: {
       site: "/admin/site",
       siteContact: "/admin/site/contact",
@@ -247,6 +264,7 @@ export const AREAS_M_Z = {
       sitePageItems: "/admin/site/pages/:id/items",
       ...ORDERED_LISTS.sitePage.writes,
     },
+    feature: "site",
     name: "sitePages",
     prefix: "sitePage",
     singular: "sitePage",
@@ -255,6 +273,7 @@ export const AREAS_M_Z = {
     audience: SITE_ADMIN_LEVELS,
     basePath: "/admin/site/reviews",
     detailPage: false,
+    feature: "site",
     name: "siteReviews",
     prefix: "review",
     singular: "review",
@@ -275,6 +294,7 @@ export const AREAS_M_Z = {
   // Staff print QR label sheets.
   stockLabels: {
     audience: STAFF_ADMIN_LEVELS,
+    feature: STOCK_SYSTEM.feature,
     view: {
       stockLabels: "/admin/stock/labels",
     },
@@ -288,6 +308,7 @@ export const AREAS_M_Z = {
   // Door staff run the warehouse QR scanner and open scan links.
   stockScanner: {
     audience: DOOR_ADMIN_LEVELS,
+    feature: STOCK_SYSTEM.feature,
     view: {
       stockScanItem: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_item.scanCode}/:token`,
       stockScanLocation: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_location.scanCode}/:token`,
@@ -296,6 +317,7 @@ export const AREAS_M_Z = {
   },
   support: {
     audience: OWNER_AUDIENCE,
+    feature: "support",
     view: {
       support: openInReadOnly("/admin/support"),
     },
@@ -315,6 +337,7 @@ export const AREAS_M_Z = {
   // Staff see who subscribed. Only an owner can cancel a subscription.
   subscriptions: {
     audience: STAFF_ADMIN_LEVELS,
+    feature: "subscriptions",
     view: { subscriptions: "/admin/subscriptions" },
     write: {
       subscriptionCancel: {

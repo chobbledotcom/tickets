@@ -1,21 +1,19 @@
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { existsOn, records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { IdRouteHandler } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { countLabel } from "#shared/format-units.ts";
 import { listingWithCountHandler } from "./listing-entity.ts";
 
 type ListingChoicePostConfig = {
-  feature: AdminFeatureKey;
   fieldName: string;
   label: string;
   noun: string;
-  /** The route this post serves, whose declaration names the audience. */
+  /** The route this post serves, whose declaration names its audience and
+   *  required feature. */
   pattern: string;
   selectIds?: (tx: TxScope, ids: number[]) => Promise<number[]>;
   saveIds: (tx: TxScope, listingId: number, ids: number[]) => Promise<void>;
@@ -23,7 +21,6 @@ type ListingChoicePostConfig = {
 };
 
 export const createListingChoicePost = ({
-  feature,
   fieldName,
   label,
   noun,
@@ -33,13 +30,14 @@ export const createListingChoicePost = ({
   tab,
 }: ListingChoicePostConfig): IdRouteHandler =>
   listingWithCountHandler(formGuardAt(pattern))(
-    async (listing, _session, form, _request, { id }) => {
-      if (!settingsRead.features[feature]) return notFoundResponse();
+    async (listing, _session, form) => {
       const submitted = form.getNumberArray(fieldName);
       const saved = await withTransaction(async (tx) => {
-        if (!(await existsOn(tx, records.listings.byId(id)))) return false;
+        if (!(await existsOn(tx, records.listings.byId(listing.id)))) {
+          return false;
+        }
         const ids = selectIds ? await selectIds(tx, submitted) : submitted;
-        await saveIds(tx, id, ids);
+        await saveIds(tx, listing.id, ids);
         const count = countLabel(ids.length, noun);
         await logActivity(
           `${label} updated for '${listing.name}' (${count})`,
@@ -51,7 +49,7 @@ export const createListingChoicePost = ({
       });
       if (!saved) return notFoundResponse();
       return redirect(
-        `/admin/listing/${id}/${tab}`,
+        `/admin/listing/${listing.id}/${tab}`,
         t("listings_table.choices_updated", { label }),
         true,
       );

@@ -13,6 +13,7 @@ import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createServicingHold, renderAdminPage } from "#test-utils/servicing.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const XSS_NAME = "<script>alert(1)</script>";
 const ESCAPED_NAME = "&lt;script&gt;alert(1)&lt;/script&gt;";
@@ -21,6 +22,7 @@ describeWithEnv(
   "servicing §0 — listing names are escaped on the servicing form",
   { db: true },
   () => {
+    useFeatures("servicing");
     it("the create page escapes the listing name in the booking table", async () => {
       await createDailyTestListing({ maxAttendees: 5, name: XSS_NAME });
       const body = await renderAdminPage("/admin/servicing/new");

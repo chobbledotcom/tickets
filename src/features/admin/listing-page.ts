@@ -5,7 +5,6 @@
  * this file owns only the GET surface.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActionDef,
   defineEntityPage,
@@ -13,11 +12,13 @@ import {
   overviewTab,
   prepareOwnerFields,
   type SlotLoader,
-  type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import {
+  destinationWriteTab,
+  panelTab,
+  writeFormTab,
+} from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ListingBanner } from "#templates/admin/listings/overview.tsx";
@@ -129,20 +130,6 @@ const overview = {
   visible: staffOnly,
 };
 
-const ownerFeatureWriteTab = (
-  feature: AdminFeatureKey,
-  slug: string,
-  labelKey: string,
-  load: (entity: LoadedListing) => Promise<JSX.Element>,
-): TabDef<LoadedListing> =>
-  writeFormTab(
-    slug,
-    labelKey,
-    load,
-    (_entity, session) =>
-      isOwnerRole(session.adminLevel) && settingsRead.features[feature],
-  );
-
 /** The listing's banner wiring comes from its note feature. The loader below
  * composes the deactivated alert above the shared notes section, so it cannot
  * use the feature's whole-banner helper. */
@@ -196,23 +183,20 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     writeFormTab("images", "entity.tab.images", loadListingImagesPanel, () =>
       isStorageEnabled(),
     ),
-    ownerFeatureWriteTab(
-      "attributes",
-      "attributes",
+    destinationWriteTab(
+      "listingAttributes",
       "entity.tab.attributes",
       loadListingAttributesPanel,
     ),
-    ownerFeatureWriteTab(
-      "questions",
-      "questions",
+    destinationWriteTab(
+      "listingQuestions",
       "entity.tab.questions",
       loadListingQuestionsPanel,
     ),
-    writeFormTab(
-      "stock",
+    destinationWriteTab(
+      "listingStock",
       "entity.tab.stock",
       loadListingStockPanel,
-      staffAnd(() => settingsRead.features.warehouse),
     ),
     // Staff-only, and only while the listing's public page serves. A child
     // has no standalone page at all, and an inactive listing's page is off.
@@ -220,11 +204,11 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     // QR form posts to POST /admin/listing/:id/qr, which the read-only
     // guard default-denies. A followable tab then carries an unsubmittable
     // form.
-    writeFormTab(
-      "qr",
+    destinationWriteTab(
+      "listingQr",
       "entity.tab.qr",
       (entity) => loadListingQrPanel(entity),
-      staffAnd((entity) => entity.publicPage === "available"),
+      (entity) => entity.publicPage === "available",
     ),
     {
       labelKey: "entity.tab.activity",

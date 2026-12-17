@@ -1,4 +1,3 @@
-import { mapValues } from "@std/collections/map-values";
 import { logActivity } from "#db/activity-log.ts";
 import {
   type BuiltSiteFormInput,
@@ -7,13 +6,10 @@ import {
 } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { notFoundResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,
 } from "#shared/built-sites-list.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
@@ -186,20 +182,6 @@ const handleAddSecrets = builtSiteFormPost(
   },
 );
 
-/** The whole built-sites section is hidden from the nav when CAN_BUILD_SITES
- * is off, so its routes must not be reachable either. We never serve a page
- * for a disabled feature. Wrapping the route map keeps that gate in one place
- * instead of a repeated check at the top of every handler. */
-const builderOnly =
-  (handler: RouteHandlerFn): RouteHandlerFn =>
-  (request, params) =>
-    isBuilderEnabled() ? handler(request, params) : notFoundResponse();
-
-const gateOnBuilder = <Key extends string>(
-  routes: Record<Key, (...args: never[]) => unknown>,
-): Record<Key, RouteHandlerFn> =>
-  mapValues(routes, (handler) => builderOnly(handler as RouteHandlerFn));
-
 /** The Renewal tab writes: the deadline and the renewal token. */
 const renewalRoutes = {
   "POST /admin/built-sites/:id/bump-deadline": handleBumpDeadline,
@@ -209,16 +191,14 @@ const renewalRoutes = {
   "POST /admin/built-sites/:id/rotate-renewal-token": handleRotateToken,
 };
 
-/** Built site routes (all gated on CAN_BUILD_SITES via gateOnBuilder). */
-export const adminHandlers = gateOnBuilder(
-  defineAdminRoutes({
-    ...recordRoutes(builtSiteRecord, pages, builtSitePage),
-    "POST /admin/built-sites/:id/add-secrets": handleAddSecrets,
-    "POST /admin/built-sites/:id/add-uptime-monitor": handleAddUptimeMonitor,
-    "POST /admin/built-sites/:id/provision-scheduler":
-      handleProvisionSiteScheduler,
-    ...renewalRoutes,
-    "POST /admin/built-sites/:id/support-message": handleSaveSiteSupportMessage,
-    ...databaseKeyRoutes,
-  }),
-);
+/** Built site routes. */
+export const adminHandlers = defineAdminRoutes({
+  ...recordRoutes(builtSiteRecord, pages, builtSitePage),
+  "POST /admin/built-sites/:id/add-secrets": handleAddSecrets,
+  "POST /admin/built-sites/:id/add-uptime-monitor": handleAddUptimeMonitor,
+  "POST /admin/built-sites/:id/provision-scheduler":
+    handleProvisionSiteScheduler,
+  ...renewalRoutes,
+  "POST /admin/built-sites/:id/support-message": handleSaveSiteSupportMessage,
+  ...databaseKeyRoutes,
+});

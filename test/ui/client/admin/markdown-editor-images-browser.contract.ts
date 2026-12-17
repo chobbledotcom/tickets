@@ -35,6 +35,7 @@ import {
   typeIntoEditorBody,
   waitForDialogClosed,
 } from "#test-utils/markdown-image-contract.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
 
 // The page editor renders catalog copy, so the contract needs the full
@@ -47,6 +48,7 @@ describeWithBrowser(
   // and the test zone's fake credentials would fail every upload.
   { db: true, storage: "local" },
   (contract) => {
+    useFeatures("site");
     /** The shared signed-in page, bound to the contract's browser and
      * address. */
     const { withPage } = contract;

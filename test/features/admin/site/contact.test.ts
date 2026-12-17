@@ -19,8 +19,10 @@ import {
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin site contact)", { db: true }, () => {
+  useFeatures("site");
   describe("GET /admin/site/contact", () => {
     it("shows contact editor when authenticated", async () => {
       const response = await adminGet("/admin/site/contact");
@@ -129,6 +131,7 @@ describeWithEnv(
     },
   },
   () => {
+    useFeatures("site");
     describe("GET /admin/site/contact with Botpoison configured", () => {
       it("shows the contact form toggle", async () => {
         const response = await adminGet("/admin/site/contact");

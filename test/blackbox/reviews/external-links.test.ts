@@ -3,10 +3,10 @@ import { it } from "@std/testing/bdd";
 import { addReview, withReviews } from "#test/blackbox/reviews/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLink, createSource } from "#test-utils/external-sources.ts";
-import { featureSetting, useSetting } from "#test-utils/settings.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("external review links", { db: true }, () => {
-  useSetting(featureSetting("externalSources"));
+  useFeatures("externalSources");
 
   it("opens the linked review's edit page", () =>
     withReviews(async (app) => {

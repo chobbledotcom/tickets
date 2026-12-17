@@ -15,12 +15,14 @@ describeWithEnv("AdminNav", {}, () => {
     featureSetting(
       "apiKeys",
       "attributes",
+      "categories",
       "logistics",
       "modifiers",
       "money",
       "questions",
       "servicing",
       "site",
+      "warehouse",
     ),
   );
   const navHtml = (active: string, adminLevel: AdminLevel): string =>

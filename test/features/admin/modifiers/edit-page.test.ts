@@ -13,9 +13,11 @@ import {
   adminGet,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("GET /admin/modifiers/:id/edit", () => {
     it("shows the edit form with current values", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Editable" }));

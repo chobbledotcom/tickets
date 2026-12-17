@@ -82,6 +82,7 @@ describe("the A-L record areas", () => {
   it("declare attributes with moves, options, and a new page", () => {
     expect(AREAS_A_L.attributes).toStrictEqual({
       audience: ["owner"],
+      feature: "attributes",
       record: recordOf("attribute", "attributes", "attributeDelete"),
       segments: ["listing"],
       view: {
@@ -172,6 +173,7 @@ describe("the A-L record areas", () => {
   it("declare invoices with no edit form", () => {
     expect(AREAS_A_L.invoices).toStrictEqual({
       audience: STAFF_ADMIN_LEVELS,
+      feature: "invoices",
       record: recordOf("invoice", "invoices", "invoiceDelete"),
       view: { invoice: "/admin/invoices/:id", invoices: "/admin/invoices" },
       write: {

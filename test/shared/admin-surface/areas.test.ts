@@ -62,8 +62,7 @@ describe("the admin areas table", () => {
   });
 
   it("keeps the run sheet reachable by delivery agents", () => {
-    // The handler is gated by deliveryPage, which admits agents; the surface
-    // has to say the same or every link to it answers the wrong question.
+    // The handler reads its audience from the surface, so agents stay admitted.
     expect([...adminDestination("deliveries").audience].toSorted()).toEqual([
       "agent",
       "manager",

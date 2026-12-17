@@ -3,8 +3,8 @@
 src/features/admin/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1pyhghi # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
 src/features/admin/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1pyhghi # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
 
-src/features/admin/entity-pages.ts::defineEntityPage.renderPage~0r9wwy4  ?? → || audited:1i6yq97 # titleNav is undefined or a Promise from its declared type; every Promise is truthy, and both operators send undefined to null
-src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
+src/features/admin/entity-pages.ts::defineEntityPage.renderPage~0r9wwy4  ?? → || audited:14qyhxq # titleNav is undefined or a Promise from its declared type; every Promise is truthy, and both operators send undefined to null
+src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0iyi3m9 # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
 
 src/features/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:1ajtx8a # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
 src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:1ajtx8a # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
@@ -72,7 +72,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:059cjnm # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:01s82ug # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
@@ -95,7 +95,7 @@ src/features/public/cart.ts::cartPackagesBySlug.packageSlugs~10kkd9l  ?? → || 
 
 # Payment provider setup and the balance notice (main #2020): a paid amount that
 # cannot reach any branch, and a recovery count that is never exactly one.
-src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
+src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:059cjnm # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
 
 # Public listing page (listing-date-availability.ts): downstream duration
 # normalization makes zero and one the same one-day span.
@@ -118,7 +118,7 @@ src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || a
 src/features/admin/listings-switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
 src/features/admin/listings-switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
 src/features/admin/listings-switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
-src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0szx1ok # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
+src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0iyi3m9 # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
 src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
@@ -221,14 +221,13 @@ src/features/admin/calendar.ts::handleAdminCalendarGet.agentFilter~1oxpbil  all 
 
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
-src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:11ruv19 # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:11ruv19 # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1xmp44j # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
 src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1xmp44j # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:0r0mp6t # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:0r0mp6t # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
-src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:143b7rb # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
-src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:052km2h # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
+src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:1s7qbyq # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
+src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:0rgno1n # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
+src/features/admin/stock-labels.ts::EMPTY_SHEET.total~1qdsgd9  0 → 1 audited:02s0r8b # EMPTY_SHEET is passed to stockLabelSheetPage only when fault is non-null, and labels.tsx reads sheet.total only when fault is null
 
 # Sealed checkout orders (payment-processing).
 src/features/api/payment-processing/metadata.ts::businessTime~1e2tdds  ?? → || audited:147hlk6 # createdAt is absent or an ISO time that a provider adapter builds with isoFromUnixSeconds or toCanonicalIso, and neither gives the empty string

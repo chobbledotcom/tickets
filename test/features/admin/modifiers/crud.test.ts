@@ -16,8 +16,10 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import {
+  disableFeature,
   enableFeature,
   storedFeatureEnabled,
+  useFeatures,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
 import {
@@ -29,6 +31,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("GET /admin/modifiers", () => {
     it("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/modifiers", {
@@ -62,7 +65,16 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("POST /admin/modifiers", () => {
-    it("creates a percentage discount modifier", async () => {
+    it("returns 404 while the feature is off and creates a percentage discount modifier once enabled", async () => {
+      await disableFeature("modifiers");
+      const { response } = await adminFormPost(
+        "/admin/modifiers",
+        createData(),
+      );
+      expectStatus(404)(response);
+      expect(await getAllModifiers()).toEqual([]);
+
+      await enableFeature("modifiers");
       await expectCreated(createData());
       const modifier = await lastModifier();
       expect(modifier.name).toBe("Early bird");
@@ -73,7 +85,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     });
 
     it("does not create a modifier when enabling the feature fails", async () => {
-      await enableFeature("modifiers");
       await expect(
         withFeatureWriteFailure(async () => {
           await adminFormPost("/admin/modifiers", createData());

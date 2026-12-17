@@ -18,7 +18,9 @@ import {
 } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminDestination } from "#shared/admin-surface.ts";
 import type { FormParams, SubmittedValueProps } from "#shared/form-data.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 
 export interface RejectedEdit {
   error: string;
@@ -99,6 +101,26 @@ export const panelTab: PanelTab = panelTabWithIntent();
 
 /** A write-form tab with a single custom section, optionally gated. */
 export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
+
+/** A write-form tab whose slug, audience, and required features come from
+ *  the admin surface destination its form posts to. */
+export const destinationWriteTab = <Entity>(
+  destination: AdminDestinationId,
+  labelKey: string,
+  load: SlotLoader<Entity>,
+  extraVisible?: (entity: Entity, session: AuthSession) => boolean,
+): TabDef<Entity> => {
+  const { pattern } = adminDestination(destination);
+  const slug = pattern.slice(pattern.lastIndexOf("/") + 1);
+  return writeFormTab(
+    slug,
+    labelKey,
+    load,
+    (entity, session) =>
+      isDestinationAllowed(destination, session.adminLevel) &&
+      (extraVisible === undefined || extraVisible(entity, session)),
+  );
+};
 
 /** A record can open on an Overview before its Edit and Actions tabs. */
 export interface EditEntityPageDef<Entity extends { id: number; name: string }>

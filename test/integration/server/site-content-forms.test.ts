@@ -9,6 +9,7 @@ import {
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const expectInvalidCreate = async (
   path: string,
@@ -28,6 +29,7 @@ const expectInvalidCreate = async (
 };
 
 describeWithEnv("server (Site content forms)", { db: true }, () => {
+  useFeatures("site");
   it("News create shows its validation error above the new form", async () => {
     await expectInvalidCreate(
       "/admin/site/news",

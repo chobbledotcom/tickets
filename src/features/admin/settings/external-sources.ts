@@ -10,12 +10,10 @@ import {
   getAllExternalSources,
   listExternalSourceLinks,
 } from "#db/external-sources/queries.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { authResponsePage, pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import {
   adminExternalSourcesPage,
   type ExternalSourceEntry,
@@ -37,18 +35,13 @@ const loadDirectory = async (): Promise<ExternalSourceEntry[]> => {
 };
 
 const handleExternalSourcesGet: TypedRouteHandler<"GET /admin/external-sources"> =
-  authResponsePage(pageGuardFor(adminDestinationAt(LIST_PATH)))(
-    async (session, _request, flash) =>
-      settingsRead.features.externalSources
-        ? htmlResponse(
-            adminExternalSourcesPage(
-              session,
-              await loadDirectory(),
-              flash.error,
-              flash.success,
-            ),
-          )
-        : notFoundResponse(),
+  authPageAt(LIST_PATH)(async (session, _request, flash) =>
+    adminExternalSourcesPage(
+      session,
+      await loadDirectory(),
+      flash.error,
+      flash.success,
+    ),
   );
 
 export const adminHandlers = defineAdminRoutes({

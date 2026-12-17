@@ -12,13 +12,12 @@ import { settings } from "#db/settings.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { formPolicyFor } from "#routes/auth.ts";
-import { adminRedirect, notFoundResponse } from "#routes/response.ts";
+import { adminRedirect } from "#routes/response.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { builderApi } from "#shared/builder.ts";
 import {
-  isBuilderEnabled,
   isBunnyDbEnabled,
   isDenoDeployEnabled,
   isTursoEnabled,
@@ -45,7 +44,8 @@ const toDisplay = (
     siteUrl: s.siteUrl,
   }));
 
-const renderBuilderPage = authPageAt("/admin/builder")(
+/** GET /admin/builder — show builder form and built sites list */
+const handleBuilderGet = authPageAt("/admin/builder")(
   async (session, _request, flash) =>
     adminBuilderPage(
       session,
@@ -54,12 +54,6 @@ const renderBuilderPage = authPageAt("/admin/builder")(
       flash.success,
     ),
 );
-
-/** GET /admin/builder — show builder form and built sites list */
-const handleBuilderGet = (request: Request): Promise<Response> =>
-  isBuilderEnabled()
-    ? renderBuilderPage(request)
-    : Promise.resolve(notFoundResponse());
 
 const dbProviderConfigError = (
   providerVal: string | null | undefined,
@@ -161,6 +155,5 @@ const builderPost = createAuthedFormRoute({
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/builder": handleBuilderGet,
-  "POST /admin/builder": (r: Request) =>
-    isBuilderEnabled() ? builderPost(r, {}) : notFoundResponse(),
+  "POST /admin/builder": (r: Request) => builderPost(r, {}),
 });

@@ -22,12 +22,14 @@ import {
 } from "#test-utils/modifiers.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv(
   "server (admin modifiers) > child-only add-on guard",
   { db: true },
   () => {
+    useFeatures("modifiers");
     /** An active opt-in, listings-scoped add-on with no links yet. */
     const optInAddOn = (name: string) => activeOptInAddOn(name);
 

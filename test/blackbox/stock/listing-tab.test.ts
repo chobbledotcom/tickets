@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import { followTo, formToken, loggedIn } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -99,10 +99,12 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1",
       stockItemId: "",
     });
-    expect(blank.status).toBe(302);
-    expect(blank.location).toContain(stockTabUrl);
-    expect((await room.app.get(blank.location ?? "")).html).toContain(
+    await followTo(
+      room.app,
+      blank,
+      stockTabUrl,
       t("stock.listing_stock.item_missing"),
+      "error",
     );
 
     // Invalid quantity redirects back with quantity error.
@@ -132,11 +134,14 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "3",
       stockItemId: String(cables.id),
     });
-    expect(linkedFirst.status).toBe(302);
-    expect(linkedFirst.location).toContain(stockTabUrl);
-    const afterFirst = await room.app.get(linkedFirst.location ?? "");
-    expectIncludesAll(afterFirst.html, [
+    const afterFirst = await followTo(
+      room.app,
+      linkedFirst,
+      stockTabUrl,
       t("stock.listing_stock.attached"),
+      "success",
+    );
+    expectIncludesAll(afterFirst.html, [
       "CBL-01",
       `${LIST}/${cables.id}`,
       "Stage Cables",

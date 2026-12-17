@@ -8,14 +8,13 @@ import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
   type AdminDestinationId,
-  adminDestinationAllowed,
   adminPath,
   adminRecordPath,
 } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,
@@ -126,7 +125,7 @@ export const adminSubscriptionsPage = ({
   subscribers: SubscriberRow[];
 }): string => {
   const allowed = (destination: AdminDestinationId) =>
-    adminDestinationAllowed(destination, session.adminLevel, isReadOnly());
+    isDestinationAllowed(destination, session.adminLevel);
   const canCancel = allowed("subscriptionCancel");
   const columns = [
     ...subscriberTable.columns,

@@ -37,7 +37,7 @@ const hrefOf = (entry: AdminNavEntry): string =>
   adminDestination(entry.id).pattern;
 
 const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
-  adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
+  adminDestinationAllowed(entry.id, ctx) &&
   (entry.visible === undefined || entry.visible(ctx));
 
 /** Show the links on the active path and their siblings. A detail page marks

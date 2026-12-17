@@ -109,6 +109,15 @@ export type AdminFeatureDefinition = (typeof ADMIN_FEATURES)[number];
 export type AdminFeatureKey = AdminFeatureDefinition["key"];
 export type EnabledFeatures = { [Key in AdminFeatureKey]: boolean };
 
+/** Host-level capabilities enabled by deployment config rather than site settings. */
+type HostCapability = "builder" | "domains" | "storage" | "support";
+
+/** Every switch a route, nav entry, tab, or field can require. */
+export type SiteFeature = AdminFeatureKey | HostCapability;
+
+/** Live on/off state of every admin feature and host capability. */
+export type SiteFeatures = Readonly<Record<SiteFeature, boolean>>;
+
 type AdminFeaturesByKey = {
   [Feature in AdminFeatureDefinition as Feature["key"]]: Feature;
 };

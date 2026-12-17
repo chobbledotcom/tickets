@@ -13,8 +13,10 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger list views)", { db: true }, () => {
+  useFeatures("money");
   it("renders recent transfers with the listing name resolved as a link", async () => {
     await seededSale("Summer Concert", 2500);
     const html = await ledgerPageHtml("/admin/ledger?view=dual");

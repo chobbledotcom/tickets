@@ -9,6 +9,7 @@ import {
 } from "#test/blackbox/servicing/cost-forms.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 import { testCookie } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const expectFocus = async (control: Locator) => {
   expect(
@@ -17,6 +18,7 @@ const expectFocus = async (control: Locator) => {
 };
 
 describeWithBrowser("service event costs", { db: true }, (contract) => {
+  useFeatures("servicing");
   it("edits one of two identical costs, cancels a reversal and then confirms it by keyboard", async () => {
     const app = createApp(inProcess, await testCookie());
     const { id } = await createServiceEvent(app, {

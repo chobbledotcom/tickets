@@ -10,8 +10,9 @@
  * Three kinds of route are asked in the three ways they can answer:
  *
  * - A page taking no parameter answers about the role alone, so both rules are
- *   written about being served (200) and being forbidden (403). A page whose
- *   feature is switched off answers 404 to everybody, which is still a refusal.
+ *   written about being served (200) and being forbidden (403). Role checks
+ *   run before feature checks, so an excluded role always meets 403 while an
+ *   admitted role meets 404 when the route's feature is off.
  * - A page for one record needs no record to exist: the gate runs before the
  *   lookup, so a role it excludes meets a 403 whether or not the record is
  *   there. The pages that answer 404 instead are named below, with why.
@@ -24,12 +25,13 @@
 
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
-import { requiredMapValue } from "#fp";
+import { compact, mapSequential, requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
   createTestAgentSession,
@@ -40,7 +42,7 @@ import {
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const FORBIDDEN = 403;
-const GONE = 404;
+const NOT_FOUND = 404;
 const REDIRECTED = 302;
 
 const declared = Object.values(ADMIN_SURFACE.destinations);
@@ -61,19 +63,13 @@ const recordPages = pages.filter((destination) =>
   destination.pattern.includes(":"),
 );
 
-/** Building sites needs `CAN_BUILD_SITES`, which is off here, so these two
- * areas are absent for every role and refuse nobody in particular. */
-const FEATURE_OFF_AREAS = new Set(["builder", "builtSites"]);
-
 /** The dashboard sends every role it keeps out to that role's own home. */
 const REDIRECTED_IDS = new Set(["home"]);
 
-/** What a route answers a role it excludes: forbidden, absent when the page is
- * switched off here, or a redirect from the dashboard. */
-const refusalFor = (destination: AdminDestinationDef): number => {
-  if (FEATURE_OFF_AREAS.has(destination.area)) return GONE;
-  return REDIRECTED_IDS.has(destination.id) ? REDIRECTED : FORBIDDEN;
-};
+/** What a route answers a role it excludes: forbidden, or a redirect from the
+ * dashboard. */
+const refusalFor = (destination: AdminDestinationDef): number =>
+  REDIRECTED_IDS.has(destination.id) ? REDIRECTED : FORBIDDEN;
 
 /** Every method the admin serves at each path, GET included. A write (a
  * settings sub-form, a reorder move, an image upload, a scan) is its own
@@ -114,6 +110,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     path: string,
     adminLevel: AdminLevel,
     method = "GET",
+    multipart = false,
   ): Promise<number> => {
     const { handleRequest } = await import("#routes");
     const headers: Record<string, string> = {
@@ -124,11 +121,19 @@ describeWithEnv("admin role matrix", { db: true }, () => {
       const read = new Request(`http://localhost${path}`, { headers });
       return (await handleRequest(read)).status;
     }
-    headers["content-type"] = "application/x-www-form-urlencoded";
+    const csrfToken = await signCsrfToken();
+    const body = multipart
+      ? (() => {
+          const form = new FormData();
+          form.append("csrfToken", csrfToken);
+          return form;
+        })()
+      : new URLSearchParams({ csrfToken }).toString();
+    if (!multipart) {
+      headers["content-type"] = "application/x-www-form-urlencoded";
+    }
     const write = new Request(`http://localhost${path}`, {
-      body: new URLSearchParams({
-        csrfToken: await signCsrfToken(),
-      }).toString(),
+      body,
       headers,
       method,
     });
@@ -295,6 +300,50 @@ describeWithEnv("admin role matrix", { db: true }, () => {
       .filter((one) => !inside.has(one.pattern))
       .map((one) => one.id);
     expect(excluded.toSorted()).toEqual(["groupScan", "listingScan", "logout"]);
+  });
+
+  it("answers 404 on every served method of every feature-gated route when all features are off", async () => {
+    using _env = withEnv({
+      ADMIN_EMAIL_ADDRESS: undefined,
+      BUNNY_API_KEY: undefined,
+      BUNNY_DNS_SUBDOMAIN_SUFFIX: undefined,
+      BUNNY_DNS_ZONE_ID: undefined,
+      BUNNY_SCRIPT_ID: undefined,
+      CAN_BUILD_SITES: undefined,
+    });
+    const gated = declared.filter(
+      (destination) => destination.features !== undefined,
+    );
+    expect(gated.length).toBeGreaterThan(0);
+    const checks = gated.flatMap((destination) => {
+      const path = oneServedPath(destination.pattern);
+      const multipart = destination.pattern.endsWith("/images/upload");
+      const admitted = destination.audience[0]!;
+      return methodsOf(destination).map((method) => ({
+        admitted,
+        destination,
+        method,
+        multipart,
+        path,
+      }));
+    });
+    const leaked = compact(
+      await mapSequential(
+        async ({
+          admitted,
+          destination,
+          method,
+          multipart,
+          path,
+        }: (typeof checks)[number]) => {
+          const status = await askAs(path, admitted, method, multipart);
+          return status === NOT_FOUND
+            ? null
+            : `${method} ${destination.pattern} (${destination.features?.join("+")}) answered ${status}, wanted ${NOT_FOUND}`;
+        },
+      )(checks),
+    );
+    expect(leaked).toEqual([]);
   });
 });
 

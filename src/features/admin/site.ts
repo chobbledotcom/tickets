@@ -13,14 +13,10 @@ import {
   settingsHandler,
   settingsToggle,
 } from "#routes/admin/settings/helpers.ts";
-import {
-  type AuthSession,
-  requireSiteOr,
-  SITE_FORM,
-  sitePage,
-} from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { authFlashPage } from "#routes/auth-flash-page.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
+import { authPageAt, formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {
@@ -66,8 +62,8 @@ type PageRenderer = (
 ) => string;
 
 /** Site-editing GET route that renders a site editor page */
-const siteGetRoute = (render: PageRenderer): RequestRoute =>
-  authFlashPage(requireSiteOr, render);
+const siteGetRoute = (route: string, render: PageRenderer): RequestRoute =>
+  authFlashPage(pageGuardAt(route), render);
 
 /** Render homepage editor with current state */
 const renderHomePage: PageRenderer = (session, error, success) =>
@@ -102,12 +98,10 @@ const renderListingsPage: PageRenderer = (session, error, success) =>
       categoriesEnabled: settings.features.categories,
       listingMode: settings.listingMode,
       publicListingsMode: settings.publicListingsMode,
-      publicUrlEnabled:
-        settings.features.site &&
-        publicListingsPageServes(
-          settings.features.categories,
-          settings.publicListingsMode,
-        ),
+      publicUrlEnabled: publicListingsPageServes(
+        settings.features.categories,
+        settings.publicListingsMode,
+      ),
     },
     error,
     success,
@@ -115,7 +109,7 @@ const renderListingsPage: PageRenderer = (session, error, success) =>
 
 /** Handle POST /admin/site - save homepage */
 const handleSiteHomePost = createAuthedFormRoute({
-  auth: SITE_FORM,
+  auth: formPolicyAt("site"),
   form: {
     validate: (form) => {
       applyDemoOverrides(form, SITE_HOME_DEMO_FIELDS);
@@ -173,7 +167,7 @@ const siteTextHandler = (name: SiteTextRoutePageName): RequestRoute => {
   const { page, text } = SITE_PAGE_FORMS[name];
   const words = SITE_TEXT_WORDS[name];
   return settingsHandler({
-    auth: SITE_FORM,
+    auth: formPolicyAt(text.action),
     extract: (form) => {
       if (words.demo) applyDemoOverrides(form, words.demo);
       return readSubmittedMarkdown(form, text.field);
@@ -189,7 +183,7 @@ const siteTextHandler = (name: SiteTextRoutePageName): RequestRoute => {
 const siteToggleHandler = (name: SiteTogglePageName): RequestRoute => {
   const { page, toggle } = SITE_PAGE_FORMS[name];
   return settingsToggle({
-    auth: SITE_FORM,
+    auth: formPolicyAt(toggle.action),
     field: toggle.field,
     label: SITE_TOGGLE_LABELS[name],
     redirectTo: page,
@@ -219,7 +213,7 @@ const handleSiteListingsPost = settingsHandler<{
   listingsIntroText: string;
   publicListingsMode: string | null;
 }>({
-  auth: SITE_FORM,
+  auth: formPolicyAt("siteListings"),
   extract: (form) => ({
     listingMode: form.getString(SITE_LISTINGS_CHOICES.listingMode.field),
     listingsIntroText: readSubmittedMarkdown(
@@ -289,23 +283,25 @@ const sitePageRoutes = Object.fromEntries([
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
  * show, then renders the toggle + intro-text forms. */
-const handleSiteOrderGet = sitePage(async (session, _request, flash) => {
-  const listingCount = await countOrderListings();
-  return adminSiteOrderPage(
-    session,
-    settings.orderIntroText,
-    { enabled: settings.orderEnabled, listingCount },
-    flash.error,
-    flash.success,
-  );
-});
+const handleSiteOrderGet = authPageAt("siteOrder")(
+  async (session, _request, flash) => {
+    const listingCount = await countOrderListings();
+    return adminSiteOrderPage(
+      session,
+      settings.orderIntroText,
+      { enabled: settings.orderEnabled, listingCount },
+      flash.error,
+      flash.success,
+    );
+  },
+);
 
 /** Site editor routes */
 export const adminHandlers = defineAdminRoutes({
   ...sitePageRoutes,
-  "GET /admin/site": siteGetRoute(renderHomePage),
-  "GET /admin/site/contact": siteGetRoute(renderContactPage),
-  "GET /admin/site/listings": siteGetRoute(renderListingsPage),
+  "GET /admin/site": siteGetRoute("site", renderHomePage),
+  "GET /admin/site/contact": siteGetRoute("siteContact", renderContactPage),
+  "GET /admin/site/listings": siteGetRoute("siteListings", renderListingsPage),
   "GET /admin/site/order": handleSiteOrderGet,
   "POST /admin/site": handleSiteHomePost,
   "POST /admin/site/listings": handleSiteListingsPost,

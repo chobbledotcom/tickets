@@ -39,11 +39,35 @@ const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
-  it("runs HTML list, create with auto-enable, detail, edit, read-only filtering, and delete", async () => {
+  it("runs HTML feature gate, list, create, detail, edit, read-only filtering, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
 
-    // Empty list before feature is turned on: guide link, no <h1>, no inline create form.
+    // Feature starts off: list, create form, POST, and listing tab all answer 404.
+    const listingForGate = await addListing(api, {
+      max_attendees: 5,
+      name: "Spring Gig",
+    });
+    const listingTab = `/admin/listing/${listingForGate.id}/questions`;
+    const csrfToken = await formToken(app);
+    expect((await app.get(ADMIN_QUESTIONS)).status).toBe(404);
+    expect((await app.get(`${ADMIN_QUESTIONS}/new`)).status).toBe(404);
+    expect(
+      (
+        await app.postRaw(ADMIN_QUESTIONS, {
+          csrfToken,
+          displayType: "radio",
+          text: "Blocked?",
+        })
+      ).status,
+    ).toBe(404);
+    expect((await app.get(listingTab)).status).toBe(404);
+    expect(
+      (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
+    ).toBe(404);
+
+    // Enable Questions: empty list renders guide link, no <h1>, no inline create form.
+    await app.submit("/admin/features/questions", { enabled: "true" });
     const emptyList = await app.get(ADMIN_QUESTIONS);
     expect(emptyList.status).toBe(200);
     expectIncludesAll(emptyList.html, [
@@ -54,18 +78,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
     expect(emptyList.html).not.toContain("<h1");
     expect(emptyList.html).not.toContain('<form action="/admin/questions"');
 
-    // Invalid creates refuse with flash errors and keep the Questions feature OFF.
-    const listingForGate = await addListing(api, {
-      max_attendees: 5,
-      name: "Spring Gig",
-    });
-    const listingTab = `/admin/listing/${listingForGate.id}/questions`;
-    expect((await app.get(listingTab)).status).toBe(404);
-    const csrfToken = await formToken(app);
-    expect(
-      (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
-    ).toBe(404);
-
+    // Invalid creates refuse with flash errors.
     await expectFlashRefusals(
       app,
       `${ADMIN_QUESTIONS}/new`,
@@ -82,9 +95,8 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       ],
       ADMIN_QUESTIONS,
     );
-    expect((await app.get(listingTab)).status).toBe(404);
 
-    // Valid create omitting answerLevel auto-enables Questions, defaults to "booking", and lands on detail page.
+    // Valid create omitting answerLevel defaults to "booking" and lands on detail page.
     const firstSent = await app.submit(
       `${ADMIN_QUESTIONS}/new`,
       { answerLevel: null, displayType: "radio", text: "T-shirt size?" },

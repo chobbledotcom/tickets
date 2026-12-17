@@ -17,8 +17,10 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { tx } from "#test-utils/ledger.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
+  useFeatures("money");
   it("shows the headline stats, both date pickers and the listing filter", async () => {
     await seededSale("Summer Concert", 2500);
     const response = await adminGet("/admin/ledger?view=dual");

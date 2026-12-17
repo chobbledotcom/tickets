@@ -65,8 +65,12 @@ describeWithEnv(
         "stock-scanner-root",
         "stock-scanner.js",
         'data-can-edit="true"',
+        'data-initial-query=""',
         "Retire",
       ]);
+      const prefilledScanner = await room.app.get(`${SCANNER_HTML}?q=SPK-01`);
+      expect(prefilledScanner.status).toBe(200);
+      expect(prefilledScanner.html).toContain('data-initial-query="SPK-01"');
 
       const scannerPage = await scanner.get(SCANNER_HTML);
       expect(scannerPage.status).toBe(200);

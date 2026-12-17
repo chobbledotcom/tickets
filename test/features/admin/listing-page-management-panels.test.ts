@@ -31,6 +31,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -161,6 +162,7 @@ describeWithEnv(
     });
 
     describe("the questions tab", () => {
+      useFeatures("questions");
       /** One assigned question and one unassigned, as the tab renders them. */
       const questionsHtml = async (): Promise<{
         assigned: number;

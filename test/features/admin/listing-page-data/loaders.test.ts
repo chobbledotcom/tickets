@@ -25,6 +25,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -336,6 +337,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the answers summary", () => {
+    useFeatures("questions");
     /** A question every listing asks, with one answer to count. */
     const askEveryone = async (text: string): Promise<void> => {
       const { addAnswer, createQuestion } = await import(

@@ -24,9 +24,10 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
-import { withSetting } from "#test-utils/settings.ts";
+import { useFeatures, withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
+  useFeatures("money");
   it("account statements link to the add-entry page with the current statement as return URL", async () => {
     const { attendeeId } = await seededAttendee();
     const response = await adminGet(`/admin/ledger/attendee/${attendeeId}`);

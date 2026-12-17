@@ -3,29 +3,24 @@
  * Shared admin navigation.
  *
  * The schema supplies the top links and the sub-nav for each active level.
- * This module reads the feature flags and passes the menu to `leveledNav`.
+ * This module reads the live surface context and passes the menu to `leveledNav`.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminNavigation } from "#shared/admin-pages.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
-import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
-  isReadOnly,
   isReadOnlyWarning,
   isUpdateInProgress,
 } from "#shared/read-only-mode.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
-import type { AdminLevel, AdminSession } from "#types";
+import type { AdminSession } from "#types";
 
 /** The " — Renew" link appended to a read-only/warning banner, or an empty
  *  string when there is no renewal URL to point at. */
@@ -70,19 +65,6 @@ const renderReadOnlyBanner = (
   return null;
 };
 
-/** Evaluate all feature flags once per nav render, producing the pure context
- * the schema folds consume. This is the thin IO shell around
- * `admin-pages.ts` — the schema knows nothing about settings, env, or storage. */
-export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
-  adminLevel,
-  builder: isBuilderEnabled(),
-  domains: isDomainsEnabled(),
-  enabledFeatures: settingsRead.features,
-  isReadOnly: isReadOnly(),
-  storage: isStorageEnabled(),
-  support: isSupportEnabled(),
-});
-
 interface AdminNavProps {
   active: NavActive;
   session: AdminSession;
@@ -95,7 +77,7 @@ export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);
-  const ctx = navCtx(session.adminLevel);
+  const ctx = adminSurfaceContext(session.adminLevel);
   const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>

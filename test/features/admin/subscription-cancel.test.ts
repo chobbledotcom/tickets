@@ -32,6 +32,7 @@ import {
   createTestManagerSession,
   postFormAs,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import {
   stripePaidInvoice,
   stripeSubscription,
@@ -116,6 +117,7 @@ const askedAbout = (mock: Stub): unknown[][] =>
   mock.calls.map((call) => call.args);
 
 describeWithEnv("server (cancel a subscription)", { db: true }, () => {
+  useFeatures("subscriptions");
   for (const start of CANCELLABLE_STATUSES) {
     it(`an owner cancels a subscription that is ${start}, and keeps its last payments`, async () => {
       const ada = await subscribe("Ada", { ...MONTHLY, status: start });

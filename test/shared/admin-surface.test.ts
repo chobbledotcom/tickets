@@ -1,5 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  parseEnabledFeatures,
+  type SiteFeature,
+  type SiteFeatures,
+} from "#shared/admin-features.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   ADMIN_SURFACE,
@@ -13,6 +19,24 @@ import {
   afterSavePath,
   oneServedPath,
 } from "#shared/admin-surface.ts";
+import type { AdminLevel } from "#types";
+
+const surfaceCtx = (
+  adminLevel: AdminLevel,
+  isReadOnly: boolean,
+  ...on: readonly SiteFeature[]
+): AdminSurfaceContext => ({
+  adminLevel,
+  features: {
+    ...parseEnabledFeatures(""),
+    builder: false,
+    domains: false,
+    storage: false,
+    support: false,
+    ...Object.fromEntries(on.map((key) => [key, true])),
+  } as SiteFeatures,
+  isReadOnly,
+});
 
 describe("the pattern a route declares", () => {
   it("is the one the surface holds, for every route", () => {
@@ -77,18 +101,55 @@ describe("admin surface paths", () => {
     );
   });
 
-  it("allows write forms only for their audience while writable", () => {
-    expect(adminDestinationAllowed("modifierEdit", "manager", false)).toBe(
-      true,
-    );
-    expect(adminDestinationAllowed("modifierEdit", "editor", false)).toBe(
-      false,
-    );
-    expect(adminDestinationAllowed("modifierEdit", "owner", true)).toBe(false);
+  it("allows write forms only for their audience while writable and feature-enabled", () => {
+    expect(
+      adminDestinationAllowed(
+        "modifierEdit",
+        surfaceCtx("manager", false, "modifiers"),
+      ),
+    ).toBe(true);
+    expect(
+      adminDestinationAllowed("modifierEdit", surfaceCtx("manager", false)),
+    ).toBe(false);
+    expect(
+      adminDestinationAllowed(
+        "modifierEdit",
+        surfaceCtx("editor", false, "modifiers"),
+      ),
+    ).toBe(false);
+    expect(
+      adminDestinationAllowed(
+        "modifierEdit",
+        surfaceCtx("owner", true, "modifiers"),
+      ),
+    ).toBe(false);
   });
 
-  it("allows view routes in read-only mode", () => {
-    expect(adminDestinationAllowed("modifiers", "manager", true)).toBe(true);
+  it("allows view routes in read-only mode when their features are enabled", () => {
+    expect(
+      adminDestinationAllowed(
+        "modifiers",
+        surfaceCtx("manager", true, "modifiers"),
+      ),
+    ).toBe(true);
+    expect(
+      adminDestinationAllowed("modifiers", surfaceCtx("manager", true)),
+    ).toBe(false);
+  });
+
+  it("requires every composed feature on a multi-feature destination", () => {
+    expect(
+      adminDestinationAllowed(
+        "stockItemAttributes",
+        surfaceCtx("manager", false, "warehouse"),
+      ),
+    ).toBe(false);
+    expect(
+      adminDestinationAllowed(
+        "stockItemAttributes",
+        surfaceCtx("manager", false, "warehouse", "attributes"),
+      ),
+    ).toBe(true);
   });
 
   it("takes each route's intent from the group it is declared in", () => {

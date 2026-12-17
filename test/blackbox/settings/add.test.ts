@@ -58,16 +58,14 @@ describeWithEnv("Settings collection Add pages", { db: true }, () => {
     }
   });
 
-  it("does not show Add when the feature hides its collection", async () => {
+  it("refuses the collection and Add pages when the feature is off", async () => {
     const app = createApp(inProcess);
     await app.logIn();
     for (const feature of ["attributes", "questions"]) {
       await app.submit(`/admin/features/${feature}`, { enabled: "false" });
       const list = `/admin/${feature}`;
-      const page = await app.get(list);
-      expect(page.status, list).toBe(200);
-      expect(page.html, list).not.toContain(`href="${list}"`);
-      expect(page.html, list).not.toContain(`href="${list}/new"`);
+      expect((await app.get(list)).status, list).toBe(404);
+      expect((await app.get(`${list}/new`)).status, `${list}/new`).toBe(404);
     }
   });
 });

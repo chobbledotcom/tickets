@@ -15,6 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { withStorageEnabled } from "#test-utils/mocks.ts";
 import { getTestAuthSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 type Leaflet = { id: number; name: string };
 
@@ -36,6 +37,7 @@ const page = defineSiteContentPage<Leaflet>({
 });
 
 describeWithEnv("a site content page", { db: true }, () => {
+  useFeatures("site");
   it("opens on the edit tab and titles itself with the record", async () => {
     setupTestEncryptionKey();
     const session = await getTestAuthSession();

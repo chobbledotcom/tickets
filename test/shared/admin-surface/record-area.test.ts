@@ -160,6 +160,22 @@ describe("recordArea", () => {
     expect(area.view.noteHistory).toBe("/admin/notes/:id/history");
     expect(area.write.noteCopy).toBe("/admin/notes/:id/copy");
   });
+
+  it("carries a declared feature and omits it when absent", () => {
+    const gated = recordArea({
+      audience: STAFF,
+      feature: "warehouse",
+      name: "crates",
+      singular: "crate",
+    });
+    const plain = recordArea({
+      audience: STAFF,
+      name: "crates",
+      singular: "crate",
+    });
+    expect(gated.feature).toBe("warehouse");
+    expect("feature" in plain).toBe(false);
+  });
 });
 
 describe("the shared write sets", () => {

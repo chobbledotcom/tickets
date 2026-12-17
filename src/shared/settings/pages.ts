@@ -1,15 +1,27 @@
 // effects: pure
 /**
  * The settings pages served below `/admin/settings/`.
- * One table gives each page its slug, route destination id, and menu label.
+ * One table gives each page its slug, route destination id, optional feature
+ * gate, and menu label.
  */
+
+import type { SiteFeature } from "#shared/admin-features.ts";
+
+type SettingsSlugSpec = {
+  readonly feature?: SiteFeature;
+  readonly slug: string;
+};
+
+type SettingsPageSpec = SettingsSlugSpec & {
+  readonly labelKey: string;
+};
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_PAGES = {
   account: { labelKey: "nav.sub.account", slug: "account" },
   advanced: { labelKey: "nav.sub.advanced", slug: "advanced" },
   appearance: { labelKey: "nav.sub.appearance", slug: "appearance" },
-  domains: { labelKey: "nav.sub.domains", slug: "domains" },
+  domains: { feature: "domains", labelKey: "nav.sub.domains", slug: "domains" },
   emails: { labelKey: "nav.sub.emails", slug: "emails" },
   embeds: { labelKey: "nav.sub.embeds", slug: "embeds" },
   features: { labelKey: "nav.sub.features", slug: "features" },
@@ -19,20 +31,40 @@ export const SETTINGS_PAGES = {
     slug: "promote-chobble-tickets",
   },
   terms: { labelKey: "nav.sub.terms", slug: "terms" },
-  warehouse: { labelKey: "nav.warehouse", slug: "warehouse" },
-} as const;
+  warehouse: {
+    feature: "warehouse",
+    labelKey: "nav.warehouse",
+    slug: "warehouse",
+  },
+} as const satisfies Record<string, SettingsPageSpec>;
 /* jscpd:ignore-end */
 
 export type SettingsPageKey = keyof typeof SETTINGS_PAGES;
 
 export type SettingsSubPath<Slug extends string> = `/admin/settings/${Slug}`;
 
-export type SettingsDestinationKey<Name extends string> =
+type SettingsDestinationKey<Name extends string> =
   `settings${Capitalize<Name>}`;
 
 export type SettingsPagePath<Key extends SettingsPageKey> = SettingsSubPath<
   (typeof SETTINGS_PAGES)[Key]["slug"]
 >;
+
+type SettingsDestinationEntry<Pattern extends string, Spec> = Spec extends {
+  readonly feature: infer Feature extends SiteFeature;
+}
+  ? { readonly feature: Feature; readonly pattern: Pattern }
+  : Pattern;
+
+type SettingsDestinationsFor<
+  Table extends Readonly<Record<Names, SettingsSlugSpec>>,
+  Names extends string,
+> = {
+  readonly [Name in Names as SettingsDestinationKey<Name>]: SettingsDestinationEntry<
+    SettingsSubPath<Table[Name]["slug"]>,
+    Table[Name]
+  >;
+};
 
 export const SETTINGS_PAGE_KEYS = Object.keys(
   SETTINGS_PAGES,
@@ -57,24 +89,32 @@ export const settingsDestinationId = <Name extends string>(
 /** The URL path of one settings page. */
 export const settingsPagePath = settingsSlugPath(SETTINGS_PAGES);
 
-type SettingsPageDestinations = {
-  readonly [Key in SettingsPageKey as SettingsDestinationKey<Key>]: SettingsPagePath<Key>;
-};
-
-/** Map settings keys to their admin destination id and path entries. */
-export const settingsDestinationMap = <Name extends string>(
-  names: readonly Name[],
-  pathOf: (name: Name) => string,
-): Record<string, string> =>
+/** Map settings keys to their admin destination id and destination spec. */
+export const settingsDestinationMap = <
+  Table extends { readonly [Key in keyof Table]: SettingsSlugSpec },
+  Names extends keyof Table & string,
+>(
+  table: Table,
+  names: readonly Names[],
+): SettingsDestinationsFor<Table, Names> =>
   Object.fromEntries(
-    names.map((name) => [settingsDestinationId(name), pathOf(name)]),
-  );
+    names.map((name) => {
+      const entry = table[name];
+      const pattern = `/admin/settings/${entry.slug}`;
+      return [
+        settingsDestinationId(name),
+        entry.feature === undefined
+          ? pattern
+          : { feature: entry.feature, pattern },
+      ];
+    }),
+  ) as SettingsDestinationsFor<Table, Names>;
 
 /** The view destinations declared by the flat settings pages. */
 export const SETTINGS_PAGE_DESTINATIONS = settingsDestinationMap(
+  SETTINGS_PAGES,
   SETTINGS_PAGE_KEYS,
-  settingsPagePath,
-) as SettingsPageDestinations;
+);
 
 /** The sub-route for the confirmation email template tab. */
 export const EMAILS_CONFIRMATION_PATH = "/admin/settings/emails/confirmation";

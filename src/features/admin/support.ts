@@ -18,7 +18,6 @@ import {
   notFoundResponse,
 } from "#routes/response.ts";
 import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
-import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
@@ -36,7 +35,6 @@ const SUPPORT_PATH = adminPattern("support");
 /** GET /admin/support — the page answers 404 when support is off. */
 const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(
   async (session, _request, flash) => {
-    if (!isSupportEnabled()) return notFoundResponse();
     const supportText = getSupportPageText();
     await addPageImageUrls([supportText]);
     return htmlResponse(

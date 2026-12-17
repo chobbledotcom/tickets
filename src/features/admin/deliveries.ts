@@ -27,13 +27,9 @@ import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import {
-  type AuthSession,
-  DELIVERY_FORM,
-  deliveryPage,
-  withAuth,
-} from "#routes/auth.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { adminRedirect } from "#routes/response.ts";
+import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -139,9 +135,7 @@ const buildGroups = (
 /** Where the owner edits the run-sheet templates. Null for every viewer who
  * cannot open advanced settings, so no forbidden link renders. */
 const editTemplateHref = (session: AuthSession): string | null =>
-  session.adminLevel === "owner" && settingsRead.features.logistics
-    ? "/admin/logistics/run-sheet"
-    : null;
+  session.adminLevel === "owner" ? "/admin/logistics/run-sheet" : null;
 
 const loadLegLookups = async (
   legs: AgentRunLeg[],
@@ -180,64 +174,66 @@ const buildDateNav = async (
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
-const handleDeliveriesGet = deliveryPage(async (session, request) => {
-  const flash = getFlash();
-  const staff = isStaffRole(session.adminLevel);
-  const agentIds = await userAgents.getIds(session.userId);
-  if (agentIds.length === 0) {
+const handleDeliveriesGet = authPageAt("deliveries")(
+  async (session, request) => {
+    const flash = getFlash();
+    const staff = isStaffRole(session.adminLevel);
+    const agentIds = await userAgents.getIds(session.userId);
+    if (agentIds.length === 0) {
+      return agentDeliveriesPage(
+        [],
+        {
+          editTemplateHref: editTemplateHref(session),
+          error: flash.error,
+          noAgents: true,
+          success: flash.success,
+        },
+        session,
+        null,
+      );
+    }
+
+    const today = parseDateStringOrThrow(
+      todayInTz(settingsRead.timezone),
+      "the configured timezone's clock",
+    );
+    // Only staff can open a different date. An agent's date and month params
+    // are ignored, so a driver always sees just today and tomorrow.
+    const selected = staff ? getDateFilter(request) : null;
+    const viewMonth = staff ? getMonthFilter(request) : null;
+    // The date filter validated its param, so a staff-selected value only
+    // needs the brand. An agent's base is the clock's parsed today.
+    const baseDate = selected
+      ? parseDateStringOrThrow(selected, "the deliveries date filter")
+      : today;
+    const tomorrow = addDays(baseDate, 1);
+    const legs = await getAgentRunSheet(agentIds, [baseDate, tomorrow]);
+
+    const privateKey = await requireRequestPrivateKey();
+    const lookups = await loadLegLookups(legs, privateKey);
+    const groups = buildGroups(legs, baseDate, tomorrow, lookups);
+    const days = await renderRunSheetDays(groups, {
+      bodyTemplate: settingsRead.logisticsRunSheetBody,
+      headingTemplate: settingsRead.logisticsRunSheetHeading,
+      phonePrefix: settingsRead.phonePrefix,
+      today,
+    });
+    const dateNav = staff
+      ? await buildDateNav(agentIds, today, selected, viewMonth)
+      : null;
     return agentDeliveriesPage(
-      [],
+      days,
       {
         editTemplateHref: editTemplateHref(session),
         error: flash.error,
-        noAgents: true,
+        noAgents: false,
         success: flash.success,
       },
       session,
-      null,
+      dateNav,
     );
-  }
-
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
-  // Only staff can open a different date. An agent's date and month params
-  // are ignored, so a driver always sees just today and tomorrow.
-  const selected = staff ? getDateFilter(request) : null;
-  const viewMonth = staff ? getMonthFilter(request) : null;
-  // The date filter validated its param, so a staff-selected value only
-  // needs the brand. An agent's base is the clock's parsed today.
-  const baseDate = selected
-    ? parseDateStringOrThrow(selected, "the deliveries date filter")
-    : today;
-  const tomorrow = addDays(baseDate, 1);
-  const legs = await getAgentRunSheet(agentIds, [baseDate, tomorrow]);
-
-  const privateKey = await requireRequestPrivateKey();
-  const lookups = await loadLegLookups(legs, privateKey);
-  const groups = buildGroups(legs, baseDate, tomorrow, lookups);
-  const days = await renderRunSheetDays(groups, {
-    bodyTemplate: settingsRead.logisticsRunSheetBody,
-    headingTemplate: settingsRead.logisticsRunSheetHeading,
-    phonePrefix: settingsRead.phonePrefix,
-    today,
-  });
-  const dateNav = staff
-    ? await buildDateNav(agentIds, today, selected, viewMonth)
-    : null;
-  return agentDeliveriesPage(
-    days,
-    {
-      editTemplateHref: editTemplateHref(session),
-      error: flash.error,
-      noAgents: false,
-      success: flash.success,
-    },
-    session,
-    dateNav,
-  );
-});
+  },
+);
 
 /** Whether a mark for `date` is allowed for the marking user. An agent only
  * ever sees today and tomorrow, so a mark from one can name only those two
@@ -255,7 +251,7 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
 const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, DELIVERY_FORM, async (session, form) => {
+  withAuth(request, formPolicyAt("deliveriesMark"), async (session, form) => {
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");

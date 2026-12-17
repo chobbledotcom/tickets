@@ -13,6 +13,8 @@ import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AuthPolicy,
   type AuthSession,
+  formPolicyFor,
+  multipartPolicyFor,
   pageGuardFor,
   withAuth,
 } from "#routes/auth.ts";
@@ -211,10 +213,10 @@ export const createActionHandler = <TSession = AuthSession, TResult = void>(
   config: ActionHandlerConfig<TSession, TResult>,
 ): ((request: Request) => Promise<Response>) => {
   const route = adminDestinationAt(config.pattern);
-  const policy: AuthPolicy<"form" | "multipart"> = {
-    body: config.bodyMode ?? "form",
-    roles: route.audience,
-  };
+  const policy: AuthPolicy<"form" | "multipart"> =
+    config.bodyMode === "multipart"
+      ? multipartPolicyFor(route)
+      : formPolicyFor(route);
 
   const resolveListingId = (form: FormParams): number | undefined => {
     if (config.listingId === undefined) return;

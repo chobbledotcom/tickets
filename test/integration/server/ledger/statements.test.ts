@@ -19,12 +19,14 @@ import { withEnv } from "#test-utils/env.ts";
 import { postAttendeeRefund, postModifierLeg, tx } from "#test-utils/ledger.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv(
   "server (admin ledger account statements)",
   { db: true },
   () => {
+    useFeatures("money");
     it("renders an account statement with a running balance", async () => {
       const { attendeeId, listingId } = await seededSale("Gala", 2500);
       const html = await ledgerPageHtml(`/admin/ledger/attendee/${attendeeId}`);

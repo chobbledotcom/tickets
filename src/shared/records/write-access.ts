@@ -3,33 +3,29 @@
  *  and the writer's role. Every write and every page form reads this one
  *  answer. */
 
-import { settingsRead } from "#db/settings/read.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
+import { pick } from "@std/collections/pick";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import {
   type ClosedFields,
   closedFields,
+  FIELD_FEATURES,
   featureClosedKeys,
   type KeyAccess,
   type WriteAccess,
 } from "#shared/rest/field-specs.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import type { AdminLevel } from "#types";
 
 /** The features of this site that a field can need. */
-export const siteFeatures = (): WriteAccess["features"] => ({
-  attributes: settingsRead.features.attributes,
-  builder: isBuilderEnabled(),
-  categories: settingsRead.features.categories,
-  logistics: settingsRead.features.logistics,
-  subscriptions: settingsRead.features.subscriptions,
-});
+export const fieldFeatures = (): WriteAccess["features"] =>
+  pick(siteFeatures(), FIELD_FEATURES);
 
 /** What a writer of this level can set on this site now. */
 export const writeAccessFor = (
   adminLevel: AdminLevel | undefined,
 ): WriteAccess => ({
-  features: siteFeatures(),
+  features: fieldFeatures(),
   locks: {
     demo: isDemoMode(),
     editor: adminLevel === "editor",
@@ -48,4 +44,4 @@ export const withoutHiddenKeys = (
   fields: readonly KeyAccess[],
   row: object,
 ): Record<string, unknown> =>
-  withoutKeys(new Set(featureClosedKeys(fields, siteFeatures())))(row);
+  withoutKeys(new Set(featureClosedKeys(fields, fieldFeatures())))(row);

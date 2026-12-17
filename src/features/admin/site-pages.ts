@@ -3,7 +3,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 /**
  * Admin CRUD for user-created content Pages, under Site → Pages. Owner +
- * editor (SITE_FORM / requireSiteOr). The routes are hand-wired: create must
+ * editor (declared on `sitePages`). The routes are hand-wired: create must
  * assign a root sort_order, and root reordering is bounded to roots. The
  * edit page carries an item manager the CRUD factory does not model. All the
  * tree logic (forest, eligibility, reorder neighbour) flows through the pure
@@ -24,13 +24,13 @@ import {
 } from "#db/site-page-items.ts";
 import { sitePageOrder } from "#db/site-pages.ts";
 import { t } from "#i18n";
-import { formGuard, SITE_FORM } from "#routes/auth.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
   throughParent,
 } from "#routes/entity.ts";
 import { errorRedirect } from "#routes/response.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -96,7 +96,7 @@ const itemSaved = (page: SitePage, flashKey: string, logMessage: string) => ({
 
 const pageFormHandler = createIdEntityHandler<SitePage>(
   records.site_pages.find,
-)(formGuard(SITE_FORM));
+)(formGuardAt("sitePageItems"));
 
 // ─── Root reorder ───────────────────────────────────────────────
 
@@ -175,7 +175,7 @@ const loadPageItem = ({ id, itemId, itemType }: ItemRouteParams) =>
   );
 const pageItemHandler = createEntityHandler<ItemRouteParams, PageItem>(
   loadPageItem,
-)(formGuard(SITE_FORM));
+)(formGuardAt("sitePageItemRemove"));
 
 const handleRemoveItem = pageItemHandler(async ({ page, ref }) =>
   saveContent(

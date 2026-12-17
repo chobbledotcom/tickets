@@ -16,6 +16,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import {
   createAcceptanceTests,
   createModifier,
@@ -23,6 +24,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("delete", () => {
     it("shows the delete confirmation page", async () => {
       const { id } = await createModifier({ name: "Doomed" });

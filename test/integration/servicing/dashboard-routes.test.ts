@@ -25,9 +25,11 @@ import {
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("admin servicing routes", { db: true }, () => {
   beforeAll(setupAdminPageTest);
+  useFeatures("servicing");
 
   it("the servicing list route renders service-event row details", async () => {
     const listing = await createDailyTestListing({

@@ -24,7 +24,7 @@ import {
   createTestManagerSession,
   postFormAs,
 } from "#test-utils/session.ts";
-import { settingsAsStored } from "#test-utils/settings.ts";
+import { settingsAsStored, useFeatures } from "#test-utils/settings.ts";
 import {
   createOwing,
   pageText,
@@ -74,6 +74,7 @@ const createInvoiceAndLand = async (
 };
 
 describeWithEnv("server (admin invoices)", { db: true }, () => {
+  useFeatures("invoices");
   it("GET /admin/invoices starts empty", async () => {
     const html = await pageText(await adminGet("/admin/invoices"));
     expectIncludesAll(html, ["No invoices yet.", "Create invoice"]);

@@ -46,7 +46,7 @@ import {
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import {
-  siteFeatures,
+  fieldFeatures,
   withoutHiddenKeys,
 } from "#shared/records/write-access.ts";
 import type {
@@ -206,7 +206,7 @@ const listingApiRoutes = recordApi(listingRecord, {
   listExtras: (session) => ({
     admin_level: session.adminLevel,
     currency: settingsRead.currency,
-    features: siteFeatures(),
+    features: fieldFeatures(),
   }),
   /** The dashboard's editor table is money-free (listing-table.tsx), so the
    *  editor's API answers hide the staff-only money totals too. The editor
