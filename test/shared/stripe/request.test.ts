@@ -12,7 +12,7 @@ import {
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import type { FetchReply } from "#test-utils/fetch-stub.ts";
-import { stripeCheckoutSession } from "#test-utils/stripe/fixtures.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 import {
   refundKeySentWith,
   unreadableResponse,

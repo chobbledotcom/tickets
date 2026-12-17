@@ -2,8 +2,9 @@ import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import type { SessionMetadata } from "#shared/payments.ts";
 import { expectSessionFailed } from "#test-utils/processed-payments.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 import type { Attendee } from "#types";
-import { assertJson } from "./assertions.ts";
+import { assertJson, expectSingle } from "./assertions.ts";
 import { mockWebhookRequest } from "./request.ts";
 import { stubWebhookVerify } from "./settings.ts";
 
@@ -38,30 +39,32 @@ export const checkoutSessionEvent = (opts: {
   type:
     | "checkout.session.completed"
     | "checkout.session.async_payment_succeeded";
-} => ({
-  data: {
-    object: {
-      amount_total: opts.amountTotal,
-      created: opts.created ?? 1_700_000_000,
-      currency: "gbp",
-      expires_at: (opts.created ?? 1_700_000_000) + 3_600,
-      id: opts.sessionId,
-      invoice: null,
-      metadata: opts.metadata,
-      mode: "payment",
-      payment_intent:
-        opts.paymentIntent === undefined
-          ? `pi_${opts.sessionId}`
-          : opts.paymentIntent,
-      payment_status: opts.paymentStatus ?? "paid",
-      status: "complete",
-      subscription: null,
-      url: null,
+} => {
+  const created = opts.created ?? 1_700_000_000;
+  return {
+    data: {
+      object: {
+        ...stripeCheckoutSession({
+          amount_total: opts.amountTotal,
+          created,
+          id: opts.sessionId,
+          metadata: opts.metadata,
+          payment_intent:
+            opts.paymentIntent === undefined
+              ? `pi_${opts.sessionId}`
+              : opts.paymentIntent,
+          url: null,
+        }),
+        expires_at: created + 3_600,
+        ...(opts.paymentStatus === undefined
+          ? {}
+          : { payment_status: opts.paymentStatus }),
+      },
     },
-  },
-  id: opts.eventId,
-  type: opts.type ?? "checkout.session.completed",
-});
+    id: opts.eventId,
+    type: opts.type ?? "checkout.session.completed",
+  };
+};
 
 /**
  * POST the standard signed webhook request and assert its JSON response,
@@ -148,17 +151,10 @@ const getKeptPlaceholders = async (listingId: number): Promise<Attendee[]> => {
   return (await getAttendeesRaw(listingId)).filter((a) => a.quantity === 0);
 };
 
-/* jscpd:ignore-start -- single-element assertion matching expectOnlyAttendee */
 export const findKeptPlaceholder = async (
   listingId: number,
-): Promise<{ id: number }> => {
-  const placeholders = await getKeptPlaceholders(listingId);
-  // The invariant this helper documents: exactly one kept placeholder, so a
-  // duplicate-placeholder regression fails here rather than silently passing.
-  expect(placeholders.length).toBe(1);
-  return placeholders[0]!;
-};
-/* jscpd:ignore-end */
+): Promise<{ id: number }> =>
+  expectSingle(await getKeptPlaceholders(listingId));
 
 /**
  * Assert the refund fired exactly once and a system note recorded the reason

@@ -18,9 +18,10 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/request.ts";
-import { setupStripe } from "#test-utils/settings.ts";
-import { stripeIntentWithCharge } from "#test-utils/stripe/responses.ts";
+import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
+import { stripeIntentWithCharge } from "#test-utils/stripe/payloads.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
+import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 
 /**
  * The three-verdict trust model. A paid session's price proof is the ONLY signal
@@ -60,37 +61,19 @@ export const signedMeta = (
   );
 
 /** Stub the Stripe provider to return a completed (paid) checkout session. */
-export const stubCompletedSession = async (object: {
+export const stubCompletedSession = (object: {
   amount_total: number;
   id: string;
   metadata: Record<string, string>;
-}) => {
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
-  return stub(stripePaymentProvider, "verifyWebhookSignature", () =>
-    Promise.resolve({
-      listing: {
-        data: {
-          object: {
-            ...object,
-            created: 1_700_000_000,
-            currency: "gbp",
-            expires_at: 456,
-            invoice: null,
-            mode: "payment",
-            payment_intent: `pi_${object.id}`,
-            payment_status: "paid",
-            status: "complete",
-            subscription: null,
-            url: null,
-          },
-        },
-        id: `evt_${object.id}`,
-        type: "checkout.session.completed",
-      },
-      valid: true as const,
+}) =>
+  stubWebhookVerify(
+    checkoutSessionEvent({
+      amountTotal: object.amount_total,
+      eventId: `evt_${object.id}`,
+      metadata: object.metadata,
+      sessionId: object.id,
     }),
   );
-};
 
 export const webhookRequest = () =>
   handleRequest(mockWebhookRequest({}, { "stripe-signature": "sig_valid" }));
@@ -167,10 +150,11 @@ export const runFailedRefund = async (
   // state it: a refunded one has every penny back, an unrefunded one none.
   using _intent = stub(stripeApi, "readPaymentIntent", () =>
     Promise.resolve({
-      resource: {
-        ...stripeIntentWithCharge(intentRefunded ? 1200 : 0, 1200),
-        id: `pi_${id}`,
-      },
+      resource: stripeIntentWithCharge(
+        intentRefunded ? 1200 : 0,
+        1200,
+        `pi_${id}`,
+      ),
       status: "found",
     } as const),
   );

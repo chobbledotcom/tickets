@@ -14,7 +14,7 @@ import {
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { expectHtmlResponse, expectSingle } from "#test-utils/assertions.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendee,
@@ -281,11 +281,8 @@ export const submitAddAttendee = async (
 /** Return the listing's sole attendee, asserting there is exactly one. */
 export const expectOnlyAttendee = async (
   listingId: number,
-): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> => {
-  const attendees = await getAttendeesRaw(listingId);
-  expect(attendees.length).toBe(1);
-  return attendees[0]!;
-};
+): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> =>
+  expectSingle(await getAttendeesRaw(listingId));
 
 export const expectAttendeeAdded = async (
   response: Response,

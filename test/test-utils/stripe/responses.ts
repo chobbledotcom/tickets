@@ -6,10 +6,11 @@ import type {
 import {
   stripeCheckoutSession,
   stripeFirstInvoice,
+  stripeIntentWithCharge,
   stripePaidInvoice,
   stripeRefund,
   stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 
 const checkout = stripeCheckoutSession({
   id: "cs_1",
@@ -27,42 +28,12 @@ export const stubCheckoutSession = (
   fields: Partial<StripeCheckoutSession>,
 ): StripeCheckoutSession => ({ ...fields }) as StripeCheckoutSession;
 
-/** A Stripe payment intent whose charge states its money, as the refund guard
- *  reads it. `returned` says how much has already gone back. */
-export const stripeIntentWithCharge = (
-  returned = 0,
-  captured = 1000,
-): {
-  id: string;
-  latest_charge: {
-    amount_captured: number;
-    amount_refunded: number;
-    captured: boolean;
-    currency: string;
-    paid: boolean;
-    status: "succeeded";
-  };
-} => ({
-  id: "pi_1",
-  latest_charge: {
-    amount_captured: captured,
-    amount_refunded: returned,
-    captured: true,
-    currency: "gbp",
-    paid: true,
-    status: "succeeded",
-  },
-});
-
 /** A provider read of one Stripe intent before any money has come back. */
 export const foundStripeIntent = (
   paymentReference: string,
   capturedAmount: number,
 ): ProviderRead<StripeExpandedPaymentIntent> => ({
-  resource: {
-    ...stripeIntentWithCharge(0, capturedAmount),
-    id: paymentReference,
-  },
+  resource: stripeIntentWithCharge(0, capturedAmount, paymentReference),
   status: "found",
 });
 

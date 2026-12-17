@@ -32,13 +32,13 @@ import {
   visitorTriesToOrder,
 } from "#test/specs/support/public-booking.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import {
   stripeCheckoutSession,
-  stripeClient,
   stripePaidInvoice,
   stripeSubscription,
   subscriptionItems,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 import {
   type StartedSubscription,
   stubStripeRenewals,

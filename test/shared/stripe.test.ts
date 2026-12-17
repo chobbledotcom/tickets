@@ -13,11 +13,9 @@ import {
 } from "#shared/stripe.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { withMocks } from "#test-utils/mocks.ts";
-import {
-  stripeCheckoutSession,
-  stripeClient,
-} from "#test-utils/stripe/fixtures.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 
 describe("Stripe payment operations", () => {
   it("detects test and live secret keys", () => {
