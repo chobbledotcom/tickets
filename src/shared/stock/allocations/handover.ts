@@ -102,11 +102,16 @@ export type HandoverView = Pick<LineHandover, "blockers" | "reservations"> & {
 };
 
 /** Two lines can each fit alone but need the same stock on an early checkout. */
-export const handoverFor = (lines: readonly LineHandover[]): HandoverView => {
+export const checkoutFor = (lines: readonly LineHandover[]) => {
   const only = lines.length === 1 ? lines[0] : undefined;
   const reservations =
     only?.reservations ?? lines.flatMap((line) => line.reservations);
   const blockers = only?.blockers ?? checkoutBlockers(reservations);
+  return { blockers, reservations };
+};
+
+export const handoverFor = (lines: readonly LineHandover[]): HandoverView => {
+  const { blockers, reservations } = checkoutFor(lines);
   const unassigned = lines.some((line) => line.outstanding.size > 0);
   const out = lines.some((line) => line.checkedOut);
   const incomplete =

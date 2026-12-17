@@ -20,7 +20,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
-import { checkoutBlockers } from "#shared/stock/allocations/handover.ts";
+import { checkoutFor } from "#shared/stock/allocations/handover.ts";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations/rules.ts";
 import { isStockItemUsable } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
@@ -252,11 +252,7 @@ const bookingData = (
   const dropOffs = lines.filter((line) =>
     line.allowedEvents.includes("check_out"),
   );
-  const blocked =
-    dropOffs.some((line) => line.bulkBlocked) ||
-    (dropOffs.length > 1 &&
-      checkoutBlockers(dropOffs.flatMap((line) => line.reservations)).length >
-        0);
+  const blocked = checkoutFor(dropOffs).blockers.length > 0;
   const bulk = blocked
     ? allocations.filter((row) => row.status === "checked_out")
     : allocations;

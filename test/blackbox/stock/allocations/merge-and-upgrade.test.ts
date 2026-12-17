@@ -2,6 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -9,6 +10,7 @@ import { boxText, followed, redirectOf } from "#test/blackbox/settings.ts";
 import {
   addPool,
   allocationConflict,
+  deliveryRoom,
   FORECAST_PAGE,
   hire,
   linkItemListing,
@@ -16,6 +18,7 @@ import {
   POOLS_LIST,
   POOLS_PATH,
   SAT,
+  SHEET,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import { LIST, PATH } from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -168,7 +171,8 @@ describeWithEnv(
     });
 
     it("refuses an unsafe nested kit and leaves its links available for repair", async () => {
-      const room = await hire("Old kit");
+      using _clock = new FakeTime(`${SAT}T10:00:00Z`);
+      const room = await deliveryRoom("Old kit", "Repair van");
       const parent = await room.unit("OLD-KIT");
       await linkItemListing(room.api, parent.id, room.daily.id, 1);
       const a = await room.bulk("OLD-A", 5);
@@ -180,6 +184,7 @@ describeWithEnv(
       await room.requireAccessory(b, c);
       await room.requireAccessory(c, d);
       const customer = await room.book("Repair", SAT);
+      await room.assign(customer);
       await runWrite(
         sql`UPDATE stock_item_accessories SET quantity_required = 9999`,
       );
@@ -205,6 +210,9 @@ describeWithEnv(
       const booking = await room.app.get(`${customer.path}/stock`);
       expect(booking.status).toBe(200);
       expect(booking.html).toContain(overflowCopy);
+      const sheet = await room.driver.get(SHEET);
+      expect(sheet.status).toBe(200);
+      expect(sheet.html).toContain(overflowCopy);
       const forecast = await room.app.get(
         `${FORECAST_PAGE}?from=${SAT}&to=${SAT}`,
       );

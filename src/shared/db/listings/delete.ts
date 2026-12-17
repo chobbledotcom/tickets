@@ -1,9 +1,10 @@
 /** Listing deletion and owned-row cleanup. */
 
 import { clearAttributeLinksStatement } from "#db/attributes.ts";
-import { executeBatchOn, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
+import { executeBatchOn } from "#db/on-tx.ts";
 import { equal, or } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";

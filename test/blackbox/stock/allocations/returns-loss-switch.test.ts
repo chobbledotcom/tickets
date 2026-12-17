@@ -4,7 +4,7 @@ import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import { stockAllocationApi } from "#shared/admin-api-stock-allocations.ts";
 import { expectJson } from "#test/blackbox/api.ts";
-import type { App, Page } from "#test/blackbox/driver.ts";
+import { type App, createApp, type Page } from "#test/blackbox/driver.ts";
 import { boxText, followTo } from "#test/blackbox/settings.ts";
 import {
   deliveryRoom,
@@ -270,6 +270,24 @@ describeWithEnv(
         t("stock.location.move_stock"),
       ]);
       expect(outAlloc.id).toBeGreaterThan(0);
+    });
+
+    it("keeps the return message but omits links for invalid locations", async () => {
+      const room = await hire("Return locations");
+      const item = await room.unit("RETURN-01");
+      const payload = JSON.stringify({
+        m: "Return recorded",
+        r: JSON.stringify([[0, "Invalid shelf"]]),
+        t: "s",
+      });
+      const visitor = createApp(
+        room.app.target,
+        `${room.app.cookieHeader()}; flash_return=${encodeURIComponent(payload)}`,
+      );
+      const page = await visitor.get(`${LIST}/${item.id}?flash=return`);
+      expect(page.html).toContain("Return recorded");
+      expect(page.html).not.toContain("Invalid shelf");
+      expect(page.html).not.toContain("/admin/stock/locations/0");
     });
 
     it("computes mark-lost impact from today onwards, separates past from future, and refreshes stale preview", async () => {

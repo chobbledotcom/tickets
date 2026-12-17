@@ -7,8 +7,9 @@
 import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import * as v from "valibot";
-import { lazyRef } from "#fp";
 import { t } from "#i18n";
+import { stateCell } from "#shared/fp-cells.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
@@ -36,16 +37,14 @@ export const readsItem = (statement: string): boolean =>
   statement.includes("sku_index");
 
 export const itemSnapshot = async (api: Api, id: number) => {
-  const [snapshot, capture] = lazyRef<ResultSet>(() => {
-    throw new Error("Expected a stock item read");
-  });
+  const snapshot = stateCell<ResultSet | null>(null);
   using _capture = aroundDbRead(readsItem, async (read) => {
     const rows = await read();
-    capture(rows);
+    snapshot.write(rows);
     return rows;
   });
   expect(await api.statusOf("GET", `${PATH}/${id}`)).toBe(200);
-  return snapshot();
+  return requireValue(snapshot.get(), "Expected a stock item read");
 };
 
 const Measure = v.nullable(v.number());

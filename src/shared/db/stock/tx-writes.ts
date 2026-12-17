@@ -96,7 +96,6 @@ export const writtenBatchOn = async <Row>(
     ...extraGuards.map((entry) => entry.statement),
     ...trailing,
   ];
-  if (statements.length === 0) return [];
   const results = await tx.batch(statements);
   extraGuards.forEach((entry, index) => {
     requireBatchRow(results, entry, entries.length + index);

@@ -272,25 +272,3 @@ export const writtenPatch = <Command, Fields extends TlaRecordSchema>(
   command,
   { ...change, outcome: "written" },
 ];
-
-/** Build a trail model whose negative controls patch observed facts (no DB faults). */
-export const patchedTrailModel = <
-  Command,
-  Fields extends TlaRecordSchema,
-  Patched extends string,
->(
-  moduleName: string,
-  factSet: string,
-  spec: Omit<
-    LinkTrailSpec<Command, never, Fields, Patched>,
-    "factSet" | "moduleName" | "patches" | "victims"
-  > & {
-    readonly patches: TrailPatches<Command, Fields, Patched>;
-  },
-) =>
-  linkTrailModel<Command, never, Fields, Patched>({
-    ...spec,
-    factSet,
-    moduleName,
-    victims: {},
-  });

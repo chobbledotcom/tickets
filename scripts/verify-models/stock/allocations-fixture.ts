@@ -13,7 +13,6 @@ import { attachStockItemAccessory } from "#db/stock/accessories.ts";
 import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
 import { poolListingLinks, stockPoolWrites } from "#db/stock/pools.ts";
-import { lazyRef } from "#fp";
 import {
   type HoldAction,
   holdEvidence,
@@ -35,6 +34,7 @@ import {
 import { seedDailyStockRoom } from "#scripts/verify-models/stock/booking-setup.ts";
 import { addItem } from "#scripts/verify-models/stock/fixtures.ts";
 import { findLinkPair } from "#scripts/verify-models/stock/link-model.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { isAllocationActive } from "#shared/stock/machines.ts";
@@ -126,29 +126,26 @@ export const prepareAllocationsFixture = async (advanceDay: () => void) => {
     quantity: 2,
     trackingMode: "bulk",
   });
-  const [getB1State, setB1State] = lazyRef<readonly [number, number]>(() => [
-    0, 0,
-  ]);
-  const [getTransfer, setTransfer] = lazyRef<{
+  const b1 = stateCell<readonly [number, number]>([0, 0]);
+  const transfer = stateCell<{
     holdId: number;
     holdRevision: number;
     revision: number;
-  } | null>(() => null);
-  const [getPlanCommand, setPlanCommand] =
-    lazyRef<ApproveStockPlanCommand | null>(() => null);
+  } | null>(null);
+  const plan = stateCell<ApproveStockPlanCommand | null>(null);
   return {
     ...bins,
     ...(await bookOrderSlots(listingId)),
     advanceDay,
     bulkId: bulk.id,
-    getB1State,
-    getPlanCommand,
-    getTransfer,
+    getB1State: b1.get,
+    getPlanCommand: plan.get,
+    getTransfer: transfer.get,
     loss: lossReview(),
     pegId: missingPeg.id,
-    setB1State,
-    setPlanCommand,
-    setTransfer,
+    setB1State: b1.write,
+    setPlanCommand: plan.write,
+    setTransfer: transfer.write,
     unitId,
   };
 };
