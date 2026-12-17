@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { listingsForServicingEdit } from "#routes/admin/servicing/draft.ts";
 import {
-  listingsForServicingEdit,
   renderServicingList,
   renderServicingPage,
 } from "#routes/admin/servicing/page.tsx";

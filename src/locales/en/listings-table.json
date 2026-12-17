@@ -1,4 +1,5 @@
 {
+  "attendee_form.mixed_timings_warning": "These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.",
   "listings_table.details_heading": "Listing details",
   "listings_table.sharing_heading": "Sharing and links",
   "listings_table.open_scanner": "Open scanner",

@@ -84,7 +84,6 @@
   "attendee_form.enter_ticket_token_placeholder": "Enter order token…",
   "attendee_form.search_button": "Search",
   "attendee_form.status_heading": "Status: {value}",
-  "attendee_form.mixed_timings_warning": "These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.",
   "attendees_list.all_listings": "All listings",
   "attendees_list.all_groups": "All groups",
   "attendees_list.deactivated": "(deactivated)",

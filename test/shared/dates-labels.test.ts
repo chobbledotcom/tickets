@@ -1,11 +1,11 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { formatDateRangeLabelCompactEn } from "#shared/booking-date-labels.ts";
 import {
   calendarGridDates,
   formatDateLabel,
   formatDateRangeLabel,
-  formatDateRangeLabelCompactEn,
   formatMonthLabel,
   formatMonthYearShortLabel,
   monthsAround,

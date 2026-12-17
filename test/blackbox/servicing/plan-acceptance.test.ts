@@ -129,7 +129,9 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
         startDate: "2099-01-01",
       });
       expect(overLimit.status).toBe(422);
-      expect(overLimit.html).toContain("Days must be 90 or fewer");
+      expect(overLimit.html).toContain(
+        "Enter a whole number from 1 to 90 for Days.",
+      );
       expect(inputValue(overLimit, "name")).toBe("Quarter refit");
       expect(inputValue(overLimit, "dayCount")).toBe("91");
       expect(inputValue(overLimit, `quantity${studio.id}`)).toBe("2");

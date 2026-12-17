@@ -34,7 +34,6 @@ import {
   HOLD_PREVIEW_ATTR,
   type HoldPreviewCopy,
   holdPreviewDataset,
-  holdPreviewDateSpan,
   serviceDateProblem,
 } from "#shared/servicing-hold-preview.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -142,6 +141,7 @@ describe("servicing draft restoration and account schema", () => {
         null,
         { quantities: new Map(), startDate: "2099-01-01" },
         null,
+        1,
       ),
     ).toEqual({
       dayCount: 1,
@@ -156,6 +156,7 @@ describe("servicing draft restoration and account schema", () => {
           new FormParams({ dayCount: "", servicingFormKind: "event" }),
           null,
         ).event,
+        1,
       ),
     ).toEqual({
       dayCount: "",
@@ -167,6 +168,7 @@ describe("servicing draft restoration and account schema", () => {
         event,
         { quantities: new Map(), startDate: "" },
         draft,
+        1,
       ),
     ).toEqual({
       dayCount: "91",
@@ -375,6 +377,7 @@ describe("servicing draft restoration and account schema", () => {
       "invalid-quantity": "Bad qty.",
       "missing-date": "Need date.",
       standard: "Standard",
+      start: "Start date",
     };
     expect(holdPreviewDataset(copy)).toEqual({
       "data-daily": "Places per day",
@@ -387,6 +390,7 @@ describe("servicing draft restoration and account schema", () => {
       "data-invalid-quantity": "Bad qty.",
       "data-missing-date": "Need date.",
       "data-standard": "Standard",
+      "data-start": "Start date",
     });
     expect(
       formatHoldPreview(
@@ -400,10 +404,6 @@ describe("servicing draft restoration and account schema", () => {
         copy,
       ),
     ).toBe("Bad date.");
-    expect(holdPreviewDateSpan("2028-02-28", 1)).toBe("28 February 2028");
-    expect(holdPreviewDateSpan("2028-02-28", 3)).toBe(
-      "28 February 2028 – 1 March 2028",
-    );
     expect(
       formatHoldPreview(
         {

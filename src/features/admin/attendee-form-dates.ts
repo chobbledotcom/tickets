@@ -13,7 +13,10 @@ import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import type { BookedListingMeta } from "#db/attendees/page-read.ts";
 import { mapNotNullish } from "#fp";
-import { requireValue } from "#shared/required-value.ts";
+import {
+  resolveBookingTimings,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 
 /**
@@ -33,16 +36,6 @@ export type AttendeeBooking = {
   /** The parent listing this booking was chosen under as an add-on (a folded
    * child), or 0 when it is an ordinary standalone booking. */
   parentListingId: number;
-};
-
-/** The shared date range implied by an attendee's existing daily bookings. */
-export type SharedDates = {
-  /** Shared start date (YYYY-MM-DD), or "" when there are no daily bookings. */
-  startDate: string;
-  /** Shared day count (≥ 1). */
-  dayCount: number;
-  /** True when the existing daily bookings disagree on start date or duration. */
-  hasMixedTimings: boolean;
 };
 
 /** Whole-day span of a stored booking row. A row with no range, or a range
@@ -92,31 +85,10 @@ export const resolveSharedDates = (
   const dated = mapNotNullish((b: ListingAttendeeRow) =>
     b.start_at && b.end_at
       ? {
-          duration: bookingDurationDays(b),
+          dayCount: bookingDurationDays(b),
           startDate: b.start_at.slice(0, 10),
         }
       : null,
   )(bookings);
-  const [first] = dated;
-  if (first === undefined) {
-    return { dayCount: 1, hasMixedTimings: false, startDate: "" };
-  }
-  const allSame = dated.every(
-    (d) => d.startDate === first.startDate && d.duration === first.duration,
-  );
-  if (allSame) {
-    return {
-      dayCount: first.duration,
-      hasMixedTimings: false,
-      startDate: first.startDate,
-    };
-  }
-  return {
-    dayCount: Math.max(...dated.map((d) => d.duration)),
-    hasMixedTimings: true,
-    startDate: requireValue(
-      dated.map((d) => d.startDate).toSorted()[0],
-      "Dated bookings are non-empty",
-    ),
-  };
+  return resolveBookingTimings(dated);
 };

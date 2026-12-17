@@ -18,10 +18,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { identity, mapById } from "#fp";
 import { t } from "#i18n";
 import { parseEditLineAnswers } from "#routes/admin/attendee-form-answers.ts";
-import {
-  resolveSharedDates,
-  type SharedDates,
-} from "#routes/admin/attendee-form-dates.ts";
+import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import {
   type ParsedAttendeeForm,
   parseAttendeeForm,
@@ -55,6 +52,10 @@ import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
+import {
+  keepIndividualDates,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   loadAfterDemoOverrides,
@@ -178,11 +179,10 @@ const submitEdit = async (
   );
   if (!bookingAnswers.ok)
     return showErrors({ formError: bookingAnswers.error });
-  const preserveStoredDates =
-    sharedDates.hasMixedTimings &&
-    sharedDates.startDate === parsed.startDate &&
-    sharedDates.dayCount === parsed.dayCount;
-  const desired = toDesiredLines(parsed, preserveStoredDates);
+  const desired = toDesiredLines(
+    parsed,
+    keepIndividualDates(sharedDates, parsed),
+  );
   const lineAnswers = await parseEditLineAnswers(
     form,
     attendee.id,

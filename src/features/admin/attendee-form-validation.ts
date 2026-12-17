@@ -55,7 +55,7 @@ export const validateAttendeeBlock = (
 };
 
 /** True when a booked line targets a daily listing (needs the shared date). */
-const isBookedDaily = (line: AttendeeFormLine): boolean =>
+export const isBookedDaily = (line: AttendeeFormLine): boolean =>
   isBookedLine(line) && countsPerDate(line.listing.listingType);
 
 /** Validate one line. Date/duration/overbooking concerns are surfaced as

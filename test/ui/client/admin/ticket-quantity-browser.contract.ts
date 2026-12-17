@@ -5,6 +5,11 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import {
+  createAnnualInspectionEvent,
+  createDailyListingPair,
+  getServicingEvent,
+} from "#test-utils/servicing.ts";
 
 describeWithBrowser("ticket quantities", { db: true }, (contract) => {
   it("creates and renames an unlinked service event and removes its last hold", async () => {
@@ -42,6 +47,33 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       await page.goto("/admin/");
       const job = page.locator("li").filter({ hasText: "Annual inspection" });
       expect(await job.innerText()).toContain("No places held");
+    });
+  });
+
+  it("previews individual days and keeps both bookings on a rename", async () => {
+    const [first, second] = await createDailyListingPair("Hall", "Studio");
+    const event = await createAnnualInspectionEvent(first, second);
+    await contract.withPage(async (page) => {
+      await page.goto(`/admin/servicing/${event.id}`);
+      const form = page.locator("#servicing-form");
+      const preview = form.getByRole("status");
+      const before = await preview.innerText();
+      expect(before).toContain("Hall (2) · Wednesday 1 July 2026");
+      expect(before).toContain("Studio (1) · Thursday 2 July 2026");
+      const days = form.locator('[name="dayCount"]');
+      // single-assignment-ignore: Playwright edits the shared duration.
+      await days.fill("2");
+      expect(await preview.innerText()).toContain("Days: 2 (1–2 July 2026)");
+      // single-assignment-ignore: Playwright restores the original duration.
+      await days.fill("1");
+      expect(await preview.innerText()).toBe(before);
+      // single-assignment-ignore: Playwright fills the service name.
+      await form.locator('[name="name"]').fill("Roof inspection");
+      await form.getByRole("button", { name: "Save service event" }).click();
+      await page.getByRole("heading", { name: "Roof inspection" }).waitFor();
+      expect((await getServicingEvent(event.id))?.bookings).toEqual(
+        event.bookings,
+      );
     });
   });
 
@@ -118,10 +150,10 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       await form.locator('[name="startDate"]').fill("2028-02-28");
       // single-assignment-ignore: Playwright fills the daily duration.
       await days.fill("3");
-      const standard = "Standard places (no date): Main hall (1).";
+      const standard = "Standard places: Main hall (1).";
       const effect = "Customers cannot book these places after you save.";
       expect(await preview.innerText()).toBe(
-        `Places per day: Workshop (2). Days: 3 (28 February 2028 – 1 March 2028). ${standard} ${effect}`,
+        `Places per day: Workshop (2). Days: 3 (28 February – 1 March 2028). ${standard} ${effect}`,
       );
       // single-assignment-ignore: Playwright fills the daily duration.
       await days.fill("91");
@@ -132,7 +164,14 @@ describeWithBrowser("ticket quantities", { db: true }, (contract) => {
       await days.fill("1");
       // single-assignment-ignore: Playwright clears the daily hold.
       await places("Workshop").fill("0");
-      expect(await preview.innerText()).toBe(`${standard} ${effect}`);
+      expect(await preview.innerText()).toBe(
+        `Start date: Monday 28 February 2028. ${standard} ${effect}`,
+      );
+      // single-assignment-ignore: Playwright clears the standard hold.
+      await places("Main hall").fill("0");
+      expect(await preview.innerText()).toBe(
+        "Start date: Monday 28 February 2028. You will hold no places.",
+      );
     });
   });
 

@@ -15,7 +15,7 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { formatDateRangeLabelCompactEn } from "#shared/date-labels.ts";
+import { formatDateRangeLabelCompactEn } from "#shared/booking-date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

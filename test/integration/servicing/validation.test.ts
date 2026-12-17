@@ -91,7 +91,11 @@ describeWithEnv(
         startDate: "2026-07-01",
         [`quantity${listingId}`]: "1",
       });
-      await expectFormErrorPage(response, "Days must be 1 or greater", 422);
+      await expectFormErrorPage(
+        response,
+        "Enter a whole number from 1 to 90 for Days.",
+        422,
+      );
     };
 
     it("a day count below the declared minimum is refused on create, not clamped", async () => {

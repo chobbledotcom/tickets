@@ -7,25 +7,20 @@ import type {
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import {
-  fieldById,
-  filter,
-  identity,
-  map,
-  mapById,
-  requiredMapValue,
-} from "#fp";
+import { fieldById, map, mapBy, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
+  HOLD_DAILY_ATTR,
   HOLD_LISTING_ATTR,
-  HOLD_LISTING_TYPE_DAILY,
-  HOLD_TYPE_ATTR,
+  HOLD_RANGE_ATTR,
 } from "#shared/servicing-hold-preview.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
@@ -63,40 +58,22 @@ import {
   SERVICING_REVISION_FIELD,
   type ServicingCostDraft,
   type ServicingPrefill,
+  serviceTimings,
 } from "./draft.ts";
 import { buildServicingFieldSchema } from "./form-model.ts";
 import { HoldPreview } from "./hold-preview.tsx";
 
-export const activeServicingListings = (
-  listings: ListingWithCount[],
-): ListingWithCount[] =>
-  filter((listing: ListingWithCount) => listing.active)(listings);
-
-/** Keep inactive listings while an event still holds them, and report holds
- * whose listing row is deleted. */
-export const listingsForServicingEdit = (
-  allListings: ListingWithCount[],
-  event: ServicingEvent,
-): { deletedHolds: number[]; listings: ListingWithCount[] } => {
-  const listingById = mapById(identity<ListingWithCount>)(allListings);
-  const heldIds = new Set(event.bookings.map((booking) => booking.listingId));
-  const inactiveHolds = filter(
-    (listing: ListingWithCount) => !listing.active && heldIds.has(listing.id),
-  )(allListings);
-  return {
-    deletedHolds: filter((id: number) => !listingById.has(id))([...heldIds]),
-    listings: [...activeServicingListings(allListings), ...inactiveHolds],
-  };
-};
-
 const servicingListingsTable = defineTable<
   ListingWithCount,
-  ReadonlyMap<number, string>
+  {
+    quantities: ReadonlyMap<number, string>;
+    ranges: ReadonlyMap<number, string> | undefined;
+  }
 >([
   translatedTableColumn("servicing.column.listing", (listing) => (
     <>
       {listing.name}
-      {listing.listingType === HOLD_LISTING_TYPE_DAILY && (
+      {countsPerDate(listing.listingType) && (
         <>
           {" "}
           <span class="muted">{t("servicing.daily_requires_date")}</span>
@@ -105,19 +82,25 @@ const servicingListingsTable = defineTable<
       {listing.active ? "" : <em> {t("servicing.inactive")}</em>}
     </>
   )),
-  translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
-    <input
-      aria-label={t("servicing.field.quantity_for", { listing: listing.name })}
-      {...{
-        [HOLD_LISTING_ATTR]: listing.name,
-        [HOLD_TYPE_ATTR]: listing.listingType,
-      }}
-      min="0"
-      name={quantityFieldName(listing.id)}
-      type="number"
-      value={requiredMapValue(quantities, listing.id)}
-    />
-  )),
+  translatedTableColumn(
+    "servicing.column.quantity",
+    (listing, { quantities, ranges }) => (
+      <input
+        aria-label={t("servicing.field.quantity_for", {
+          listing: listing.name,
+        })}
+        {...{
+          [HOLD_LISTING_ATTR]: listing.name,
+          [HOLD_DAILY_ATTR]: countsPerDate(listing.listingType),
+          [HOLD_RANGE_ATTR]: ranges?.get(listing.id),
+        }}
+        min="0"
+        name={quantityFieldName(listing.id)}
+        type="number"
+        value={requiredMapValue(quantities, listing.id)}
+      />
+    ),
+  ),
 ]);
 
 const servicingEventsTable = defineTable<
@@ -243,6 +226,25 @@ const RevisionChoice = ({
     <input name={SERVICING_REVISION_FIELD} type="hidden" value={revision} />
   );
 
+const servicePageMode = (event: ServicingEvent | null) =>
+  event
+    ? ({
+        action: `/admin/servicing/${event.id}`,
+        icon: "save",
+        label: t("servicing.action.save_event"),
+        revision: servicingStateRevision(event),
+        route: "servicingEdit",
+        title: event.name,
+      } as const)
+    : ({
+        action: "/admin/servicing/new",
+        icon: "plus",
+        label: t("servicing.action.create_event"),
+        revision: null,
+        route: "servicingNew",
+        title: t("servicing.new_title"),
+      } as const);
+
 export const renderServicingPage = ({
   costListingNames = new Map(),
   costs = [],
@@ -262,22 +264,22 @@ export const renderServicingPage = ({
   prefill?: ServicingPrefill;
   session: AuthSession;
 }): string => {
-  const title = event?.name ?? t("servicing.new_title");
-  const action = event
-    ? `/admin/servicing/${event.id}`
-    : "/admin/servicing/new";
-  const revision = event ? servicingStateRevision(event) : null;
+  const { action, icon, label, revision, route, title } =
+    servicePageMode(event);
+  const timing = serviceTimings(event);
+  const ranges =
+    event && timing.hasMixedTimings
+      ? mapBy("listingId", (booking: ServicingEvent["bookings"][number]) =>
+          bookedRangeLabel(booking.date ?? null, null, booking.durationDays),
+        )(event.bookings)
+      : undefined;
   const {
     conflict,
     cost,
     event: eventDraft,
   } = restoreServicingDraft(getSavedFormData(), revision);
   return String(
-    <AdminPage
-      active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
-      session={session}
-      title={title}
-    >
+    <AdminPage active={navActiveOf(route)} session={session} title={title}>
       <h1>{title}</h1>
       {deletedHolds.length > 0 && (
         <p class="warning">
@@ -304,36 +306,36 @@ export const renderServicingPage = ({
           <Raw
             html={renderFields(
               buildServicingFieldSchema(),
-              eventFormFieldValues(event, prefill, eventDraft),
+              eventFormFieldValues(event, prefill, eventDraft, timing.dayCount),
             )}
           />
         </AdminFieldset>
+        {timing.hasMixedTimings && (
+          <p class="warning">{t("attendee_form.mixed_timings_warning")}</p>
+        )}
         <AdminFieldset legend={t("servicing.column.listings")}>
           <p>{t("servicing.listings_hint")}</p>
           {renderTable(servicingListingsTable, listings, {
-            context: eventFormQuantities(
-              listings,
-              event,
-              prefill.quantities,
-              eventDraft,
-            ),
+            context: {
+              quantities: eventFormQuantities(
+                listings,
+                event,
+                prefill.quantities,
+                eventDraft,
+              ),
+              ranges,
+            },
             empty: t("servicing.no_listings"),
           })}
         </AdminFieldset>
-        <HoldPreview />
+        <HoldPreview timing={timing} />
         {revision && (
           <RevisionChoice
             conflict={guardConflict || conflict}
             revision={revision}
           />
         )}
-        <SubmitButton icon={event ? "save" : "plus"}>
-          {t(
-            event
-              ? "servicing.action.save_event"
-              : "servicing.action.create_event",
-          )}
-        </SubmitButton>
+        <SubmitButton icon={icon}>{label}</SubmitButton>
       </AdminPostForm>
       {event && (
         <ServicingEditExtras

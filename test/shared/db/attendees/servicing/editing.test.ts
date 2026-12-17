@@ -303,7 +303,7 @@ describeWithEnv(
       });
     });
 
-    it("a held listing that has been deleted shows a removal indicator", async () => {
+    it("removes a lost listing when the organiser saves the warned event", async () => {
       // A booking row left pointing at a deleted listing (an orphaned hold, e.g.
       // from a partial failure or direct DB edit) must not be silently hidden:
       // the edit page surfaces a "will be removed on save" indicator so the
@@ -315,6 +315,17 @@ describeWithEnv(
 
       const body = await renderAdminPage(`/admin/servicing/${holdId}`);
       expectIncludesAll(body, ["no longer exist", "will be removed"]);
+      const { response } = await adminFormPost(`/admin/servicing/${holdId}`, {
+        name: "Repaired job",
+        servicingRevision: servicingStateRevision(
+          (await getServicingEvent(holdId))!,
+        ),
+      });
+      expect(response.status).toBe(302);
+      expect(await getServicingEvent(holdId)).toMatchObject({
+        bookings: [],
+        name: "Repaired job",
+      });
     });
   },
 );
