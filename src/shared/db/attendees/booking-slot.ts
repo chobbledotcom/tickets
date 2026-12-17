@@ -12,8 +12,31 @@
  * it without dragging in the rest of the DB layer.
  */
 
+import * as v from "valibot";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { seenBefore } from "#shared/seen-before.ts";
+import { isUtcInstantOfRealDay } from "#shared/validation/date-string.ts";
+import {
+  NonNegativeIntSchema,
+  PositiveIntSchema,
+} from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
+import { blankOr } from "#shared/validation/string.ts";
+
+/** Nullable UTC instant used in booking slot keys and hidden review fields. */
+export const NullableUtcInstantSchema: v.GenericSchema<string, string | null> =
+  blankOr(v.pipe(v.string(), v.check(isUtcInstantOfRealDay)), null);
+
+const BookingSlotSchema = v.object({
+  listingId: PositiveIntSchema,
+  packageGroupId: NonNegativeIntSchema,
+  parentListingId: NonNegativeIntSchema,
+  startAt: NullableUtcInstantSchema,
+});
+
+export type ParsedBookingSlot = Readonly<
+  v.InferOutput<typeof BookingSlotSchema>
+>;
 
 /** The columns that name the booking slot of a row. */
 export type BookingSlotColumns = Pick<
@@ -50,6 +73,19 @@ export const bookingSlotKey = (
   packageGroupId = 0,
 ): BookingSlotKey =>
   `${listingId}|${date ?? ""}|${parentListingId}|${packageGroupId}`;
+
+/** Parse a slot key produced by `bookingSlotKey` from a stored booking row. */
+export const parseBookingSlotKey = (key: string): ParsedBookingSlot | null => {
+  const parts = key.split("|");
+  if (parts.length !== 4) return null;
+  const [listingId, startAt, parentListingId, packageGroupId] = parts;
+  return parseOrNull(BookingSlotSchema, {
+    listingId,
+    packageGroupId,
+    parentListingId,
+    startAt,
+  });
+};
 /** True when any two of the given lines target the same booking slot — the
  * unique index rejects such a pair. Shared by the create and edit paths so
  * the slot identity is defined once. */

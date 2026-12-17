@@ -28,7 +28,7 @@ import type { Attendee, ListingWithCount } from "#types";
 /** Outcome of an atomic create/edit attempt. */
 export type SaveOutcome =
   | { ok: true; response: Response }
-  | { ok: false; saveError: string };
+  | { ok: false; reason?: SaveErrorKey; saveError: string };
 
 /** The Edit tab for an attendee, carrying the return_url through. */
 const attendeeEditPath = (id: number, returnUrl: string): string => {
@@ -84,7 +84,8 @@ const finishFormSave = async <Saved extends Record<string, unknown>>(
   describe: (saved: Saved) => { attendeeId: number; message: string },
 ): Promise<SaveOutcome> => {
   if (!outcome.ok) {
-    return { ok: false, saveError: t(SAVE_ERRORS[outcome.reason]) };
+    const { reason } = outcome;
+    return { ok: false, reason, saveError: t(SAVE_ERRORS[reason]) };
   }
   const { attendeeId, message } = describe(outcome);
   await applyLogisticsPlan(attendeeId, logisticsPlan);

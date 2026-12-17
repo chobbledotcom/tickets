@@ -11,6 +11,7 @@
 import * as v from "valibot";
 import { t } from "#i18n";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
 export type ParamFault<Code extends string> = {
@@ -95,17 +96,7 @@ export const singleOr = <Value, Blank>(
   schema: v.GenericSchema<string, Value>,
   apiRule: string,
   blank: Blank,
-): ParamSpec<Value | Blank> =>
-  requiredSingle(
-    v.union([
-      v.pipe(
-        v.literal(""),
-        v.transform(() => blank),
-      ),
-      schema,
-    ]),
-    apiRule,
-  );
+): ParamSpec<Value | Blank> => requiredSingle(blankOr(schema, blank), apiRule);
 
 type StringPicklist<Option extends string = string> = v.PicklistSchema<
   readonly Option[],

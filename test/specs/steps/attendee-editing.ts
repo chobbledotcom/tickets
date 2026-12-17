@@ -1,4 +1,5 @@
 import { expect } from "@std/expect";
+import { t } from "#i18n";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   addAttendee,
@@ -154,6 +155,44 @@ Given(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await addToArtClass(this, BOB);
     expect(browser.containsText("Check out")).toBe(false);
+  },
+);
+
+Given(
+  "the organiser saves two places in one tab but leaves the name blank in the other",
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = scenarioBrowser(this);
+    await openAttendeeEditor(browser);
+    const first = browser.selectForm("Save Customer");
+    const listing = listingIdNamed(this, ART_CLASS);
+    const field = `qty${lineIndexOnPage(browser, listing)}`;
+    await browser.visit(browser.currentUrl);
+    const second = browser.selectForm("Save Customer");
+    await browser.sendSelectedForm(first, { [field]: "2" });
+    expect(linePlacesOnPage(browser, listing)).toBe("2");
+    await browser.sendSelectedForm(second, { name: "   " });
+    expect(browser.containsText(t("error.name_required"))).toBe(true);
+    expect(linePlacesOnPage(browser, listing)).toBe("1");
+  },
+);
+
+When(
+  "the organiser corrects the name to Robert Jones on the form with the error",
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = scenarioBrowser(this);
+    await browser.submitForm({ name: BOB.newName }, "Save Customer");
+    expect(browser.containsText(`Updated ${BOB.newName}`)).toBe(true);
+  },
+);
+
+Then(
+  "Robert Jones has two Art Class places",
+  function (this: TicketsWorld): void {
+    const browser = scenarioBrowser(this);
+    expect(fieldValueOnPage(browser, "name")).toBe(BOB.newName);
+    expect(linePlacesOnPage(browser, listingIdNamed(this, ART_CLASS))).toBe(
+      "2",
+    );
   },
 );
 

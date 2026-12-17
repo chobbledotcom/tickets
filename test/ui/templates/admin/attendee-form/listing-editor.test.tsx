@@ -257,4 +257,57 @@ describe("ListingEditor", () => {
       '<input name="lineKey0" type="hidden" value="1|2026-07-01">',
     ]);
   });
+
+  it("keeps zero-quantity conflicted rows visible and shows reviewed dates without a live booking", () => {
+    const html = String(
+      ListingEditor({
+        data: data(
+          [
+            attendeeFormLine({
+              error: "This listing was removed on another tab.",
+              existingBooking: null,
+              key: "",
+              listingId: 1,
+              quantity: 0,
+            }),
+            attendeeFormLine({
+              error: "This package listing was removed.",
+              existingBooking: null,
+              key: "",
+              listingId: 2,
+              packageGroupId: 4,
+              quantity: 0,
+            }),
+            attendeeFormLine({
+              existingBooking: null,
+              key: "3|2026-07-01T00:00:00Z|0|0",
+              listing: testListingWithCount({
+                id: 3,
+                listingType: "daily",
+                name: "Moved daily",
+              }),
+              listingId: 3,
+              quantity: 1,
+              reviewed: {
+                endAt: "2026-07-03T00:00:00.000Z",
+                id: 9,
+                quantity: 1,
+                startAt: "2026-07-01T00:00:00Z",
+              },
+            }),
+          ],
+          { hasDailyListings: true, mode: "edit" },
+        ),
+      }),
+    );
+
+    expect(html.match(/class="attendee-line"/g)).toHaveLength(3);
+    assert(!html.includes("attendee-line-empty"));
+    assert(!html.includes("attendee-line-package-blank"));
+    assert(!html.includes("package-paths-toggle"));
+    assertStringIncludes(
+      html,
+      `<div class="muted small">${formatDateRangeLabel("2026-07-01T00:00:00Z", "2026-07-03T00:00:00.000Z")}</div>`,
+    );
+  });
 });

@@ -343,5 +343,11 @@
   "attendee_warnings.summary_page": "{count, plural, one {# customer on this page has warnings about their whole order} other {# customers on this page have warnings about their whole order}}",
   "attendee_warnings.tag": "Warning",
   "attendee_form.delete_removed_answers": "Delete the answers for removed listings",
-  "attendee_form.error_answers_held": "A listing that you removed has answers. To remove it and delete its answers, tick \"Delete the answers for removed listings\"."
+  "attendee_form.error_answers_held": "A listing that you removed has answers. To remove it and delete its answers, tick \"Delete the answers for removed listings\".",
+  "attendee_form.line_added_elsewhere": "Someone added this listing in another tab. The current quantity is {current}. Review your change and save again.",
+  "attendee_form.line_added_elsewhere_dated": "Someone added this listing in another tab for {dates} (quantity {current}). Review your change and save again.",
+  "attendee_form.line_changed_quantity": "Changed on another tab to quantity {current} (was {reviewed}). Review your change and save again.",
+  "attendee_form.line_changed_dates": "Changed on another tab to {dates} (quantity {current}). Review your change and save again.",
+  "attendee_form.line_replaced": "Someone replaced this booking. The new quantity is {current}. Check this line before you save again.",
+  "attendee_form.line_removed_elsewhere": "This listing was removed on another tab. Review your change and save again."
 }
