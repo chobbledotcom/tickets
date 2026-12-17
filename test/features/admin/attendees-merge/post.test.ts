@@ -20,7 +20,7 @@ import {
   createMultiBookingAttendee,
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
-import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair-named.ts";
+import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 

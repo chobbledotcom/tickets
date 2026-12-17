@@ -14,7 +14,6 @@ import {
 import {
   redirectRequest,
   runWebhook,
-  setupWithListing,
   signedMeta,
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
@@ -22,13 +21,14 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { singleItem } from "#test-utils/factories.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("paid webhook create boundary", { db: true }, () => {
   it("a concurrent redirect and webhook converge on one stable ticket without refund", async () => {
-    const listing = await setupWithListing();
+    const listing = await createStripeTestListing();
     const sessionId = "cs_redirect_webhook_race";
     const metadata = signedMeta(1000, {
       items: singleItem(listing.id, 1, 1000),
@@ -108,7 +108,7 @@ describeWithEnv("paid webhook create boundary", { db: true }, () => {
   });
 
   it("rethrows an ambiguous create without refunding", async () => {
-    const listing = await setupWithListing();
+    const listing = await createStripeTestListing();
     const sessionId = "cs_ambiguous_create";
     using _ambiguous = stub(attendeesApi, "createBookingAtomic", async () => {
       await releaseReservation(sessionId);

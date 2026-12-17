@@ -13,7 +13,7 @@ import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
-import { attendeeWithoutPayment } from "#test-utils/db-helpers/attendee-without-payment.ts";
+import { attendeeWithoutPayment } from "#test-utils/db-helpers/listing-attendee.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
 import { chargeMoney, fullyRefundedMoney } from "#test-utils/payment-state.ts";

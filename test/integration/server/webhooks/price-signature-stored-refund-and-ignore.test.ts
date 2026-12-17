@@ -15,7 +15,6 @@ import {
   redirectRequest,
   runFailedRefund,
   runWebhook,
-  setupWithListing,
   signedMeta,
   stubRefundOk,
   webhookRequest,
@@ -24,6 +23,7 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
     };
 
     it("stores the booking, reverses the ledger with the reason code, and flags it", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Signed and charged at 999, but the live price is 1000 — a mid-checkout edit.
       await expectReplayOutcome(
         {
@@ -97,7 +97,7 @@ describeWithEnv(
     // typecheck does NOT catch a regression here — only these assertions do.
 
     it("a stored-refunded booking leaves the session unfinalized with a terminal refund", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       await expectReplayOutcome(
         {
           amount_total: 999,
@@ -117,7 +117,7 @@ describeWithEnv(
     });
 
     it("a redelivery of a stored-refunded booking replays the refund — no re-create, no re-refund, no ticket", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       await runWebhook(
         {
           amount_total: 999,
@@ -137,7 +137,7 @@ describeWithEnv(
     });
 
     it("a successful booking DOES finalize the session atomically (the contrast)", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       await runWebhook(
         {
           id: "cs_finalized",
@@ -160,7 +160,7 @@ describeWithEnv(
     });
 
     it("an unexpected error after the charge answers 503 for the provider to redeliver", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Make the real-quantity happy-path create (the batch booking write) throw
       // while nothing else breaks: the batch carries the booking's whole
       // completion, so nothing is committed, the reservation is released, and
@@ -216,7 +216,7 @@ describeWithEnv(
     // ---- ignore: acknowledge, never refund ------------------------------------
 
     it("a tampered proof is ignored without refunding", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // A valid-looking total but a wrong digest — the proof no longer verifies.
       const metadata = {
         ...signedMeta(1000, { items: singleItem(listing.id, 1, 1000) }),
@@ -230,7 +230,7 @@ describeWithEnv(
     });
 
     it("a malformed price proof is ignored without refunding", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       const metadata = {
         ...webhookMeta({
           email: "badtotal@example.com",
@@ -247,7 +247,7 @@ describeWithEnv(
     });
 
     it("an unsigned session is ignored without refunding", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Plain webhookMeta carries no proof — there is no longer a re-derived
       // fallback, so without a proof we cannot prove the session is ours.
       const metadata = webhookMeta({
@@ -263,7 +263,7 @@ describeWithEnv(
     });
 
     it("a session with corrupt items is ignored without parsing or refunding", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // Signed, then items replaced with junk: the proof no longer verifies, so the
       // session is ignored before the items are ever parsed (no throw, no refund).
       const metadata = {
@@ -278,7 +278,7 @@ describeWithEnv(
     });
 
     it("an unsigned foreign-origin webhook is ignored without refunding", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // No proof and a foreign _origin: a different instance sharing the provider.
       const metadata = {
         ...webhookMeta({
@@ -325,7 +325,7 @@ describeWithEnv(
     // ---- failed-refund behaviour for a stored booking -------------------------
 
     it("a stored booking whose refund fails is kept, flagged, and recorded as terminal", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // The provider refund keeps failing and the payment is not yet refunded. The
       // booking is already stored (signed by us → never dropped), so a retry must
       // NOT re-create it: the outcome is recorded as terminal and the system note

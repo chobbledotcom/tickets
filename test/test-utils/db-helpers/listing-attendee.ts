@@ -15,3 +15,7 @@ export const listingWithAttendee = (
     listing: { maxAttendees: seats, ...listing },
     name,
   });
+
+/** An attendee booked on a fresh 100-seat listing, with no payment row. */
+export const attendeeWithoutPayment = async (): Promise<Attendee> =>
+  (await listingWithAttendee(100, "John Doe", "john@example.com")).attendee;

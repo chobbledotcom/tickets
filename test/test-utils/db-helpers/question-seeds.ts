@@ -90,3 +90,16 @@ export const seedListingLevelQuestion = (
     listingIds,
     text,
   });
+
+/** A radio question with two answers, in the order given — the setup both the
+ *  batch-retrieval and swap-order tests start from. */
+export const createQuestionWithAnswerPair = async (
+  text: string,
+  answers: readonly [first: string, second: string],
+): Promise<{ a1: Answer; a2: Answer; q: Question }> => {
+  const {
+    answers: [a1, a2],
+    question: q,
+  } = await seedQuestion({ answers, text });
+  return { a1, a2, q };
+};

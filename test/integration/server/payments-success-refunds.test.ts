@@ -13,7 +13,7 @@ import {
   createHiddenPackageGroup,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
-import { createSoldOutListingPair } from "#test-utils/db-helpers/listing-pairs.ts";
+import { createSoldOutListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import {
   createTestListing,
   deactivateTestListing,
