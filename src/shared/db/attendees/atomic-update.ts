@@ -253,26 +253,52 @@ const HOLDS_ANSWERS = valued<boolean>(
     WHERE answer.booking_row_id = listingAttendee.id)`,
 );
 
-/** Stop a removal if a subscription or an answer now protects this slot. */
-const removedRowGuard = (
+/** SQLite treats two null dates as distinct in a unique index. */
+export const bookingSlotVacantGuard = (
   attendeeId: number,
-  booking: ListingAttendeeRow,
-  answers: RemovedLineAnswers,
+  slot: BookingSlotColumns,
+): SqlStatement =>
+  editGuards.attach(slotGuard(attendeeId, slot, null), "changed");
+
+/** A removal checks protected data. A move or insert requires a vacant slot. */
+const slotGuard = (
+  attendeeId: number,
+  booking: BookingSlotColumns,
+  answers: RemovedLineAnswers | null,
 ): SqlStatement => {
   const row = tableNode(tables.listing_attendees, "listingAttendee");
   return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
     SELECT NULL, NULL, 1 FROM listing_attendees AS listingAttendee${whereTail([
       ...inBookingSlot(attendeeId, booking)(row),
-      or(
-        among(row.subscriptionStatus, CANCELLABLE_STATUSES),
-        answers === "refuse" && HOLDS_ANSWERS,
-      ),
+      answers === null ||
+        or(
+          among(row.subscriptionStatus, CANCELLABLE_STATUSES),
+          answers === "refuse" && HOLDS_ANSWERS,
+        ),
     ])}`;
 };
 
 const existingAndNewLines = partition(
   (line: DesiredListingLine) => line.exists,
 );
+
+const vacancyGuards = (
+  attendeeId: number,
+  line: DesiredListingLine,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+): SqlStatement[] => {
+  const source = line.exists ? requiredMapValue(existingByKey, line.key) : null;
+  const { startAt } = lineRange(line);
+  if (source?.start_at === startAt) return [];
+  return [
+    bookingSlotVacantGuard(attendeeId, {
+      listing_id: line.listingId,
+      package_group_id: source?.package_group_id ?? line.packageGroupId ?? 0,
+      parent_listing_id: source?.parent_listing_id ?? 0,
+      start_at: startAt,
+    }),
+  ];
+};
 
 /** Every change must affect a row, even if the caller allows overbooking. */
 export const buildAttendeeEditBatch = (
@@ -289,12 +315,16 @@ export const buildAttendeeEditBatch = (
       existingByKey,
       allowOverbook,
     );
-    return [statement, guarded ? CAPACITY_GUARD : changedGuard];
+    return [
+      ...vacancyGuards(attendeeId, line, existingByKey),
+      statement,
+      guarded ? CAPACITY_GUARD : changedGuard,
+    ];
   };
   return [
     ...removedLines(desired, existingByKey).flatMap((booking) => [
       editGuards.attach(
-        removedRowGuard(attendeeId, booking, removedLineAnswers),
+        slotGuard(attendeeId, booking, removedLineAnswers),
         "protected",
       ),
       deleteFrom(tables.listing_attendees).where(
@@ -343,6 +373,9 @@ export const answeredListingIds = async (
   return rows.map((found) => found.listing_id);
 };
 
+export const bookingGuardKind = (failed: SqlStatement | undefined) =>
+  failed === CAPACITY_GUARD ? "capacity" : failed && editGuards.read(failed);
+
 const commitAttendeeEdit = async (
   statements: SqlStatement[],
   work: AttendeeEditWork,
@@ -354,11 +387,7 @@ const commitAttendeeEdit = async (
     if (work.onGuardFailure && index === 0 && work.before.length > 0) {
       return work.onGuardFailure("changed");
     }
-    const failed = statements[index];
-    const guard =
-      failed === CAPACITY_GUARD
-        ? "capacity"
-        : failed && editGuards.read(failed);
+    const guard = bookingGuardKind(statements[index]);
     if (!guard) throw error;
     return work.onGuardFailure
       ? work.onGuardFailure(guard)

@@ -13,9 +13,13 @@
 import { logActivity } from "#db/activity-log.ts";
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
+  bookingGuardKind,
+  bookingSlotVacantGuard,
   CAPACITY_GUARD,
   updateStatementFor,
 } from "#db/attendees/atomic-update.ts";
+import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { queryAllPrimary, resultRows, type TxScope } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
@@ -132,7 +136,12 @@ const moveStatement = (
     date,
     durationDays,
     exists: true,
-    key: `${listingId}||${row.parentListingId}|${row.packageGroupId}`,
+    key: bookingSlotKey(
+      listingId,
+      null,
+      row.parentListingId,
+      row.packageGroupId,
+    ),
     listingId,
     packageGroupId: row.packageGroupId,
     parentListingId: row.parentListingId,
@@ -171,14 +180,21 @@ export const moveUndatedBookingsToDayTx = async (
   const [result] = await tx.batch([undatedRowsSql(listingId)]);
   const rows = resultRows<UndatedBooking>(result);
   if (rows.length === 0) return 0;
+  const { startAt } = dateToStartEnd(date, durationDays);
   const statements = rows.flatMap((row) => [
+    bookingSlotVacantGuard(row.attendeeId, {
+      listing_id: listingId,
+      package_group_id: row.packageGroupId,
+      parent_listing_id: row.parentListingId,
+      start_at: startAt,
+    }),
     moveStatement(row, listingId, date, durationDays),
     CAPACITY_GUARD,
   ]);
   try {
     await tx.batch(statements);
   } catch (error) {
-    if (statements[bookingGuardIndex(error)] !== CAPACITY_GUARD) throw error;
+    if (!bookingGuardKind(statements[bookingGuardIndex(error)])) throw error;
     throw new TransactionValidationError(
       t("listings_table.switch_daily_undated_refused", {
         count: rows.reduce((total, row) => total + row.quantity, 0),
