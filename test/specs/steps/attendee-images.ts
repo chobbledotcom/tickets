@@ -110,12 +110,7 @@ Then(
     // The notes block sits in the page's top block, above the tab strip, and
     // the note shows once: a copy moved below the tabs, or a second copy
     // anywhere on the page, fails here.
-    regionShowsPicture(
-      regionFrom(html, BANNER_BLOCK, "div"),
-      NOTES_BLOCK,
-      "section",
-      this,
-    );
+    regionShowsPicture(regionFrom(html, BANNER_BLOCK), NOTES_BLOCK, this);
     expect(pictureCount(html, this)).toBe(1);
   },
 );
@@ -123,12 +118,7 @@ Then(
 Then(
   "the notes summary shows the {string} picture",
   function (this: TicketsWorld, _name: string): void {
-    regionShowsPicture(
-      scenarioBrowser(this).currentHtml,
-      NOTES_SUMMARY,
-      "details",
-      this,
-    );
+    regionShowsPicture(scenarioBrowser(this).currentHtml, NOTES_SUMMARY, this);
   },
 );
 

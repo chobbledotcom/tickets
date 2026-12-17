@@ -27,6 +27,7 @@ export const MESSAGE_GROUPS = [
   "detail-rows",
   "entity-pages",
   "features",
+  "feeds",
   "group-actions",
   "groups",
   "guide",

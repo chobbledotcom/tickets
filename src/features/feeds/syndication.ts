@@ -4,11 +4,21 @@
  * `/feeds/listings.rss`, `/feeds/news.rss`, and `/caldav/events.ics`.
  */
 
+import type { Holiday } from "#db/holidays.ts";
 import { compact, mapNotNullish } from "#fp";
+import { t } from "#i18n";
 import type { CoreListingFields } from "#routes/api/public-listing.ts";
 import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
+import {
+  groupSortKey,
+  listingSortKey,
+  sortWithCatalogKeys,
+  visibleGroupMembers,
+} from "#shared/catalog-order.ts";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
+import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { replacing } from "#shared/replacements.ts";
+import { formatDatetimeInTz } from "#shared/timezone.ts";
 import { escapeXml } from "#shared/xml.ts";
 import type {
   Group,
@@ -32,7 +42,7 @@ const formatIcsDate = (dateStr: string): string =>
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
 
-/** Format a date string as RFC 822 (for RSS `pubDate` and descriptions). */
+/** Format a date string as RFC 822 UTC (required for RSS `<pubDate>`). */
 const formatRfc822 = (dateStr: string): string =>
   new Date(dateStr).toUTCString();
 
@@ -87,17 +97,22 @@ export const formatVEvent = (event: {
 /** One syndicated item — a standalone listing or a public bookable group/package
  *  linking to its `/ticket/<slug>` page. */
 type FeedItem = CoreListingFields & {
-  dtstamp: string;
   location: string;
-  pubDate: string | null;
+  published: string;
   uid: string;
 };
 
-/** Feed context: syndicated items, effective domain, and site title. */
-type FeedData = {
+/** Shared feed context: syndicated items, effective domain, and site title. */
+type IcsFeedData = {
   domain: string;
   items: FeedItem[];
   title: string;
+};
+
+/** Listings RSS context: shared feed data plus channel link mode and site timezone. */
+type RssFeedData = IcsFeedData & {
+  listingsPageServes: boolean;
+  timezone: string;
 };
 
 /** One public group alongside its pre-filtered open, non-purchase-only members. */
@@ -109,6 +124,7 @@ type FeedGroupCandidate = GroupWithMembers & {
 interface FeedInputs {
   candidateGroups: readonly FeedGroupCandidate[];
   childIds: ReadonlySet<number>;
+  holidays: Holiday[];
   listings: readonly ListingWithCount[];
   nonStandaloneChildIds: ReadonlySet<number>;
   soldOutParentIds: ReadonlySet<number>;
@@ -117,10 +133,9 @@ interface FeedInputs {
 const listingFeedItem = (listing: ListingWithCount): FeedItem => ({
   date: listing.date || null,
   description: listing.description,
-  dtstamp: listing.created,
   location: listing.location,
   name: listing.name,
-  pubDate: listing.created,
+  published: listing.created,
   slug: listing.slug,
   uid: `listing-${listing.id}`,
 });
@@ -139,13 +154,11 @@ const groupMetadata = (
   group: Group,
   eligible: ListingWithCount[],
 ): Pick<FeedItem, "date" | "description" | "location"> => {
-  if (group.isPackage && group.hidePackageListings) {
+  const considered = visibleGroupMembers(group, eligible);
+  if (considered.length === 0) {
     return { date: null, description: group.description, location: "" };
   }
-  const publicMembers = eligible.filter((member) => !member.hidden);
-  const ordered = inDateAndNameOrder(
-    publicMembers.length > 0 ? publicMembers : eligible,
-  );
+  const ordered = inDateAndNameOrder(considered);
   const firstDated = ordered.find((member) => member.date !== "");
   const firstLocated = ordered.find((member) => member.location !== "");
   const firstDescribed = ordered.find((member) => member.description !== "");
@@ -161,9 +174,8 @@ const groupFeedItem = (
   eligible: ListingWithCount[],
 ): FeedItem => ({
   ...groupMetadata(group, eligible),
-  dtstamp: newestCreated(eligible),
   name: group.name,
-  pubDate: null,
+  published: newestCreated(eligible),
   slug: group.slug,
   uid: `${group.isPackage ? "package" : "group"}-${group.id}`,
 });
@@ -181,10 +193,12 @@ const eligibleGroupMembers = (
       );
 
 /** Build syndicated feed items: standalone open listings not covered by a
- *  syndicated public group, followed by each syndicated public group. */
+ *  syndicated public group alongside each syndicated public group, interleaved
+ *  in the unified catalog order. */
 export const buildFeedItems = ({
   candidateGroups,
   childIds,
+  holidays,
   listings,
   nonStandaloneChildIds,
   soldOutParentIds,
@@ -206,27 +220,31 @@ export const buildFeedItems = ({
     nonStandaloneChildIds,
     soldOutParentIds,
   );
-  const standaloneItems = listings
+  const standaloneEntries = listings
     .filter(
       (listing) =>
         bookableStandalone(listing) && !syndicatedMemberIds.has(listing.id),
     )
-    .map(listingFeedItem);
-  const groupItems = syndicatedGroups.map(({ candidate, eligible }) =>
-    groupFeedItem(candidate.group, eligible),
-  );
-  return [...standaloneItems, ...groupItems];
+    .map((listing) => ({
+      item: listingFeedItem(listing),
+      key: listingSortKey(listing, holidays),
+    }));
+  const groupEntries = syndicatedGroups.map(({ candidate, eligible }) => ({
+    item: groupFeedItem(candidate.group, eligible),
+    key: groupSortKey(candidate.group, eligible, holidays),
+  }));
+  return sortWithCatalogKeys([...standaloneEntries, ...groupEntries]);
 };
 
 /** Build the full ICS calendar document for public listings and groups. */
-export const buildIcs = ({ items, domain, title }: FeedData): string =>
+export const buildIcs = ({ items, domain, title }: IcsFeedData): string =>
   buildIcsCalendar(
     title,
     items.map((item) =>
       formatVEvent({
         date: item.date,
         description: item.description,
-        dtstamp: item.dtstamp,
+        dtstamp: item.published,
         location: item.location,
         summary: item.name,
         uid: `${item.uid}@${domain}`,
@@ -235,48 +253,59 @@ export const buildIcs = ({ items, domain, title }: FeedData): string =>
     ),
   );
 
-/** Build a rich description for RSS items, including date and location. */
-const buildRssDescription = (item: FeedItem): string =>
+/** Build a plain-text description for RSS items, including date in site
+ *  timezone and location when present. */
+const buildRssDescription = (item: FeedItem, timezone: string): string =>
   compact([
     item.description || null,
-    item.date ? `Date: ${formatRfc822(item.date)}` : null,
-    item.location ? `Location: ${item.location}` : null,
+    item.date
+      ? t("feeds.item_date", { date: formatDatetimeInTz(item.date, timezone) })
+      : null,
+    item.location
+      ? t("feeds.item_location", { location: item.location })
+      : null,
   ]).join("\n");
 
 /** One `<item>` of any RSS channel — listings and news share this shape. */
 type RssItem = {
-  title: string;
-  link: string;
   description: string;
-  pubDate: string | null;
+  link: string;
+  pubDate: string;
+  title: string;
 };
 
 /** Build a single RSS item. */
-const buildRssItem = (item: RssItem): string =>
-  [
+const buildRssItem = (item: RssItem): string => {
+  const escapedLink = escapeXml(item.link);
+  return [
     "    <item>",
     `      <title>${escapeXml(item.title)}</title>`,
-    `      <link>${item.link}</link>`,
-    `      <guid isPermaLink="true">${item.link}</guid>`,
+    `      <link>${escapedLink}</link>`,
+    `      <guid isPermaLink="true">${escapedLink}</guid>`,
     `      <description>${escapeXml(item.description)}</description>`,
-    ...(item.pubDate
-      ? [`      <pubDate>${formatRfc822(item.pubDate)}</pubDate>`]
-      : []),
+    `      <pubDate>${formatRfc822(item.pubDate)}</pubDate>`,
     "    </item>",
   ].join("\n");
+};
 
-/** Build a full RSS document from its channel header and items. */
+/** Build a full RSS 2.0 document with Atom self-link and XML-escaped fields. */
 const buildRssDocument = (
-  channel: { title: string; link: string; description: string },
+  channel: {
+    description: string;
+    link: string;
+    selfLink: string;
+    title: string;
+  },
   items: RssItem[],
 ): string =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0">',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     "  <channel>",
     `    <title>${escapeXml(channel.title)}</title>`,
-    `    <link>${channel.link}</link>`,
+    `    <link>${escapeXml(channel.link)}</link>`,
     `    <description>${escapeXml(channel.description)}</description>`,
+    `    <atom:link href="${escapeXml(channel.selfLink)}" rel="self" type="application/rss+xml" />`,
     ...items.map(buildRssItem),
     "  </channel>",
     "</rss>",
@@ -284,20 +313,23 @@ const buildRssDocument = (
 
 /** The listings RSS document: every syndicated listing or group as an item. */
 export const buildRss = ({
-  items: feedItems,
   domain,
+  items: feedItems,
+  listingsPageServes,
+  timezone,
   title,
-}: FeedData): string =>
+}: RssFeedData): string =>
   buildRssDocument(
     {
-      description: `Listings from ${title}`,
-      link: `https://${domain}/listings`,
+      description: t("feeds.listings_description", { title }),
+      link: `https://${domain}${listingsPageServes ? PUBLIC_PAGES.listings.path : PUBLIC_PAGES.home.path}`,
+      selfLink: `https://${domain}${PUBLIC_PAGES.listingsRss.path}`,
       title,
     },
     feedItems.map((item) => ({
-      description: buildRssDescription(item),
+      description: buildRssDescription(item, timezone),
       link: `https://${domain}/ticket/${item.slug}`,
-      pubDate: item.pubDate,
+      pubDate: item.published,
       title: item.name,
     })),
   );
@@ -311,8 +343,9 @@ export const buildNewsRss = (
 ): string =>
   buildRssDocument(
     {
-      description: `News from ${title}`,
-      link: `https://${domain}/news`,
+      description: t("feeds.news_description", { title }),
+      link: `https://${domain}${PUBLIC_PAGES.news.path}`,
+      selfLink: `https://${domain}${PUBLIC_PAGES.newsRss.path}`,
       title,
     },
     posts.map((post) => ({

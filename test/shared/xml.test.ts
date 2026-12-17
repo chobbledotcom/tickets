@@ -10,6 +10,12 @@ describe("escapeXml", () => {
   it("leaves text that holds nothing to escape alone", () => {
     expect(escapeXml("plans-pricing_1+2")).toBe("plans-pricing_1+2");
   });
+
+  it("strips XML 1.0 illegal control characters while keeping tab, newline, and carriage return", () => {
+    const withControls =
+      "a\u0000b\u0007c\u0008d\te\nf\u000Bg\u000Ch\ri\u000Ej\u001Fk l";
+    expect(escapeXml(withControls)).toBe("abcd\te\nfgh\rijk l");
+  });
 });
 
 describe("escapeHtmlApostrophes", () => {

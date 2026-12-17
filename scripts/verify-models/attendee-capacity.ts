@@ -6,16 +6,14 @@
  *  shows up as a corrupted fact the checker rejects. The model does not
  *  encode SQL text. */
 
-import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-} from "#db/attendee-types.ts";
+import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
   buildAttendeeEditBatch,
   isUnchangedLine,
   lineKeyFromBooking,
   lineStatementFor,
 } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { notNullGuardFailureAt } from "#db/query.ts";
 import { withCleanup } from "#scripts/cleanup.ts";
 import {
@@ -91,7 +89,7 @@ const line = (
  *  line updates. */
 const kindOf = (
   row: DesiredListingLine,
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
 ): LineFact["kind"] => {
   if (!row.exists) return "insert";
   return isUnchangedLine(row, existingByKey) ? "preserve" : "update";

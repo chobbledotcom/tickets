@@ -24,11 +24,15 @@ export type CaptureScenario = (
   hook: EvidenceHookCase,
 ) => Promise<void>;
 
+export const loadDefaultEvidenceCapture = async (): Promise<CaptureScenario> =>
+  (await import("#scripts/specs/evidence/capture.ts"))
+    .captureCurrentScenarioEvidence;
+
 export const captureScenarioEvidence = async (
   world: EvidenceWorld,
   hook: EvidenceHookCase,
   mode: string | undefined,
-  loadCapture: () => Promise<CaptureScenario>,
+  loadCapture: () => Promise<CaptureScenario> = loadDefaultEvidenceCapture,
 ): Promise<void> => {
   if (mode !== "1") return;
   // initialize() enables notify-only when the first page is served, but it is

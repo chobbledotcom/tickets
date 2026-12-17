@@ -42,12 +42,13 @@ const answering = (answer: Answer) => {
   const api: Api = {
     del: () => Promise.resolve(answer),
     get: () => Promise.resolve(answer),
-    post: (path, body) => {
-      posted.push({ body, path });
-      return Promise.resolve(answer);
-    },
+    post: () => Promise.resolve(answer),
     put: () => Promise.resolve(answer),
     statusOf: () => Promise.resolve(answer.status),
+    transport: ({ body, path }) => {
+      posted.push({ body, path });
+      return Promise.resolve({ data: answer.body, status: answer.status });
+    },
   };
   return { api, posted };
 };
@@ -93,7 +94,10 @@ const postedBy = async <Result>(
 };
 
 describe("addListing", () => {
-  const made = { body: { listing: { id: 7, slug: "abc12" } }, status: 201 };
+  const made = {
+    body: { listing: { id: 7, name: "Quiz", slug: "abc12" } },
+    status: 201,
+  };
 
   it("sends a standard listing, and gives back its number and address", async () => {
     const { posted, result } = await postedBy(made, (api) =>
@@ -128,15 +132,16 @@ describe("addListing", () => {
     });
     await expect(
       addListing(api, { max_attendees: 5, name: "" }),
-    ).rejects.toThrow(
-      'Adding the listing answered 400: {"error":"name is required"}',
-    );
+    ).rejects.toThrow("name is required (status 400)");
   });
 });
 
 describe("addBooking", () => {
   const listing = { id: 7, slug: "abc12" };
-  const booked = { body: { attendee: { id: 41 } }, status: 201 };
+  const booked = {
+    body: { attendee: { id: 41, listing_id: 7, name: "Ada", quantity: 2 } },
+    status: 201,
+  };
 
   it("books the places for one person and gives back the booking number", async () => {
     const { posted, result } = await postedBy(booked, (api) =>
@@ -175,6 +180,8 @@ describe("addBooking", () => {
     });
     await expect(
       addBooking(api, listing, { name: "Ada", quantity: 9 }),
-    ).rejects.toThrow("Adding the booking answered 400");
+    ).rejects.toThrow(
+      "lines[0].quantity is more than the listing allows (status 400)",
+    );
   });
 });

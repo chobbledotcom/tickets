@@ -10,8 +10,8 @@ import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import {
   bookableStartDates,
   createDailyTestListing,
+  createPricedListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { createPricedListing } from "#test-utils/db-helpers/priced-listing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { extractAndVerifyToken, extractToken, postQr } from "./shared.ts";
 

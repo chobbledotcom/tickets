@@ -1,5 +1,8 @@
+// test-groups: run-alone
+// A clock in another suite can extend the primary read window.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { execute, getDb } from "#db/client.ts";
 import { setCacheState } from "#db/settings/cache.ts";
 import { writeRawBatch } from "#db/settings/raw-writes.ts";
@@ -12,7 +15,11 @@ import {
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { enableFeature, settingValue } from "#test-utils/settings.ts";
 
 describeWithEnv("db > settings > cache", { db: true }, () => {
   describe("the cached state itself", () => {
@@ -21,10 +28,16 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
       expect(settings.version).toBe(-1);
     });
 
-    it("registers its stats under the settings name", () => {
+    it("drops only the deleted value from the settings cache", async () => {
+      setCacheState(null);
+      await settings.setRaw("keep", "saved");
+      await settings.update.bookingFee("100");
+      await settings.update.bookingFee("");
+      expect(settings.getCachedRaw(CONFIG_KEYS.BOOKING_FEE)).toBeNull();
+      expect(settings.getCachedRaw("keep")).toBe("saved");
       expect(
-        getAllCacheStats().some((stats) => stats.name === "settings"),
-      ).toBe(true);
+        getAllCacheStats().find((s) => s.name === "settings")?.entries,
+      ).toBe(1);
     });
 
     it("a stored empty string reads back as an empty string", async () => {
@@ -161,6 +174,37 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
         sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
       );
       expect(await getCurrentSettingsVersion()).toBe(0);
+      await bumpSettingsVersion();
+      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe("1");
+    });
+
+    it("reads multi-digit versions in decimal", async () => {
+      await getDb().execute(
+        sql`UPDATE settings SET value = ${"19"} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
+      );
+      expect(await getCurrentSettingsVersion()).toBe(19);
+    });
+
+    it("does not bump the version for a repeated feature choice", async () => {
+      await enableFeature("money");
+      const version = await getCurrentSettingsVersion();
+      await enableFeature("money");
+      expect(await getCurrentSettingsVersion()).toBe(version);
+    });
+
+    it("reads the new version from the primary after a local write", async () => {
+      using clock = new FakeTime();
+      clock.tick(60_000);
+      const before = await getCurrentSettingsVersion();
+      await execute(
+        sql`UPDATE settings SET value = ${String(before + 1)} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
+      );
+      using _remote = withEnv({ DB_URL: "libsql://replica.test" });
+      using _lag = aroundDbRead(
+        (query) => query.startsWith("SELECT value FROM settings"),
+        () => Promise.resolve(stubResultSet([{ value: String(before) }])),
+      );
+      expect(await getCurrentSettingsVersion()).toBe(before + 1);
     });
 
     it("increments the version on each settings write", async () => {

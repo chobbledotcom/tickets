@@ -167,12 +167,11 @@ type CompetingWrite = () => Promise<unknown>;
 const competingWrites = (
   original: ServicingEvent,
 ): Record<Overlap, CompetingWrite> => {
-  const saveWinner = () =>
-    updateServicingEvent(ATTENDEE_ID, {
-      bookings: [{ listingId: SLOT_IDS.two, quantity: 2 }],
-      date: "2026-04-02",
-      name: "Winner",
-    });
+  const winner = {
+    bookings: [{ listingId: SLOT_IDS.two, quantity: 2 }],
+    date: "2026-04-02",
+    name: "Winner",
+  };
   const saveOriginal = () => updateServicingEvent(ATTENDEE_ID, original);
   const takePlaces = () =>
     executeBatch([
@@ -182,11 +181,18 @@ const competingWrites = (
     ]);
   return {
     aba: async () => {
-      await saveWinner();
+      // Keep the row ids so only the new ciphertext exposes the two saves.
+      await updateServicingEvent(ATTENDEE_ID, {
+        ...winner,
+        bookings: [
+          { listingId: SLOT_IDS.one, quantity: 1 },
+          ...winner.bookings,
+        ],
+      });
       await saveOriginal();
     },
     capacity: takePlaces,
-    changed: saveWinner,
+    changed: () => updateServicingEvent(ATTENDEE_ID, winner),
     date: () =>
       execute(sql`UPDATE attendees SET service_date = '2026-04-02'
       WHERE id = ${ATTENDEE_ID}`),
@@ -212,10 +218,7 @@ const observeWrite = async (
   const client = getDb();
   const before = stateCell<EventRead | null>(null);
   const batch: StatementClient["batch"] = async (statements, mode) => {
-    assert(
-      statements.some(writesRows),
-      "The first batch must contain the edit.",
-    );
+    if (!statements.some(writesRows)) return client.batch(statements, mode);
     setDb(client);
     const pending = earlyGuard
       ? await splitGuard(client, statements)

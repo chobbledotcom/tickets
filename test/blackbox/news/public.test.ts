@@ -15,6 +15,10 @@ import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
+const LISTINGS_RSS_LINK =
+  '<link rel="alternate" type="application/rss+xml" title="Listings" href="/feeds/listings.rss" />';
+const LISTINGS_ICS_LINK =
+  '<link rel="alternate" type="text/calendar" title="Listings" href="/feeds/listings.ics" />';
 const NEWS_FEED_LINK =
   '<link rel="alternate" type="application/rss+xml" title="News" href="/feeds/news.rss" />';
 
@@ -65,10 +69,7 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
     for (const path of headPages) {
       const page = await visit(path);
       expect(page.status).toBe(200);
-      expectIncludesAll(page.html, [
-        'href="/feeds/listings.rss"',
-        'href="/feeds/listings.ics"',
-      ]);
+      expectIncludesAll(page.html, [LISTINGS_RSS_LINK, LISTINGS_ICS_LINK]);
       expect(page.html).not.toContain('href="/feeds/news.rss"');
     }
 
@@ -146,6 +147,8 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
     const titledRss = await visit("/feeds/news.rss");
     const link = `https://localhost/news/${newer.slug}`;
     expectIncludesAll(titledRss.html, [
+      '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+      '    <atom:link href="https://localhost/feeds/news.rss" rel="self" type="application/rss+xml" />',
       "<title>Acme &amp; Co</title>",
       "<description>News from Acme &amp; Co</description>",
       "<title>Tom &amp; Jerry &lt;launch&gt;</title>",

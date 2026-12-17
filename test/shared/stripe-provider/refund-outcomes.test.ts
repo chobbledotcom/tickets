@@ -17,10 +17,10 @@ import {
   stripeApiError,
   stripeChargeMoney,
   stripeClient,
-  stripeRefund,
   stripeRefundRequest,
 } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeRefund } from "#test-utils/stripe/payloads.ts";
 
 describeStripe("Stripe refund outcomes", () => {
   it("names an unconfigured provider without sending", async () => {

@@ -2,8 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
-import { createSoldOutListingPair } from "#test-utils/db-helpers/listing-pairs.ts";
+import {
+  createListingPair,
+  createSoldOutListingPair,
+} from "#test-utils/db-helpers/listing-pair.ts";
 import {
   createTestListing,
   deactivateTestListing,

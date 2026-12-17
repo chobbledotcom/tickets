@@ -1,8 +1,6 @@
-import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-} from "#db/attendee-types.ts";
+import type { DesiredListingLine } from "#db/attendee-types.ts";
 import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
@@ -68,6 +66,7 @@ const applyLogisticsPlan = (
 
 const SAVE_ERRORS = {
   answers_held: "attendee_form.error_answers_held",
+  booking_changed: "error.booking_changed",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
   subscription_live: "error.subscription_live",
@@ -132,7 +131,7 @@ export const applyEdit = async (
   desired: DesiredListingLine[],
   answers: AttendeeAnswerSet | null,
   logisticsPlan: LogisticsPlan,
-  existingByKey: Map<string, ListingAttendeeRow>,
+  existingByKey: Map<string, StoredBooking>,
   taxPlan: TaxSavePlan,
   removedLineAnswers: RemovedLineAnswers,
 ): Promise<SaveOutcome> => {

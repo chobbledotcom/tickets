@@ -8,6 +8,7 @@
 
 import { stub } from "@std/testing/mock";
 import { formatCurrency } from "#shared/currency.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import {
   keepsWhatTheOrganiserSaw,
@@ -144,13 +145,11 @@ export const priceSummary = (world: TicketsWorld): string =>
   whatTheyWereTold(world, "price summary");
 
 /** The one figure on the summary's total row. */
-export const summaryTotal = (world: TicketsWorld): string => {
-  const total = priceSummary(world).match(
-    /order-summary-total[\s\S]*?<\/tr>/,
-  )?.[0];
-  if (!total) throw new Error("The summary shows no total row");
-  return total;
-};
+export const summaryTotal = (world: TicketsWorld): string =>
+  requireValue(
+    priceSummary(world).match(/order-summary-total[\s\S]*?<\/tr>/)?.[0],
+    "The summary shows no total row",
+  );
 
 /** The customer books with a code and pays. The booking page's own form
  * builds the checkout, and the payment completes through the provider — so
@@ -173,11 +172,12 @@ export const customerPaysWithCode: StoryJourney<APlaceAndACode, void> =
       );
       await sendWithTheCode(browser, code, "Continue");
     }
-    if (captured.intent === null) {
-      throw new Error("Pressing Continue never reached the payment provider");
-    }
+    const intent = requireValue(
+      captured.intent,
+      "Pressing Continue never reached the payment provider",
+    );
     await completePaidCheckout(
-      captured.intent as Parameters<typeof completePaidCheckout>[0],
+      intent as Parameters<typeof completePaidCheckout>[0],
       sessionId,
     );
   });

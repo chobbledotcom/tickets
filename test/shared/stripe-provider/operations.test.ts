@@ -11,12 +11,9 @@ import { withEnv } from "#test-utils/env.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { asSession } from "#test-utils/payment-session.ts";
 import { activateStripe } from "#test-utils/settings.ts";
-import {
-  signedWebhook,
-  stripeCheckoutSession,
-  stripeClient,
-} from "#test-utils/stripe/fixtures.ts";
+import { signedWebhook, stripeClient } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 
 describeStripe("stripe-provider", () => {

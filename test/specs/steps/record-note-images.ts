@@ -26,7 +26,7 @@ import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The region a rendered note shows in, on the record page and the person's
  * page alike. */
-const RENDERED_NOTE = '<div class="contact-notes">';
+const RENDERED_NOTE = "div.contact-notes";
 
 Given(
   "the site has a note about {word} with a picture called {string} in it",
@@ -61,7 +61,6 @@ Then(
     regionShowsPicture(
       browserSeenBy(this, CUSTOMER).currentHtml,
       RENDERED_NOTE,
-      "div",
       this,
     );
   },
@@ -70,12 +69,7 @@ Then(
 Then(
   "the stats \\/ notes panel shows the {string} picture",
   function (this: TicketsWorld, _name: string): void {
-    regionShowsPicture(
-      scenarioBrowser(this).currentHtml,
-      RENDERED_NOTE,
-      "div",
-      this,
-    );
+    regionShowsPicture(scenarioBrowser(this).currentHtml, RENDERED_NOTE, this);
   },
 );
 
@@ -85,7 +79,6 @@ Then(
     regionShowsPicture(
       browserSeenBy(this, CUSTOMER).currentHtml,
       RENDERED_NOTE,
-      "div",
       this,
     );
   },

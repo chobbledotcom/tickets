@@ -7,11 +7,9 @@ import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
 import { withSetting } from "#test-utils/settings.ts";
-import {
-  stripeCheckoutSession,
-  stripeClient,
-} from "#test-utils/stripe/fixtures.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 
 describeStripe("Stripe VAT charges", () => {
   for (const [mode, reservationAmount, expected] of [

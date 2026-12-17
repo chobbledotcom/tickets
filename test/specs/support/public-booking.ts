@@ -11,14 +11,16 @@
  * a single listing is a list of one.
  */
 
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { bookingError } from "#booking/form.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   CUSTOMER,
   definedFields,
   openAsNewcomer,
   rememberBrowser,
+  requireGroup,
 } from "#test/specs/support/browser.ts";
 import {
   checkboxValueOffered,
@@ -74,11 +76,11 @@ export const THANK_YOU = "Thank you for your order";
 /** The ticket code the site hands the visitor on the page their booking lands
  * on: the one "View your order" link they leave with. A page without one is
  * a broken hand-over, not an empty answer. */
-export const ticketTheirBookingHandsOver = (booking: TestBrowser): string => {
-  const link = booking.currentHtml.match(/href="\/t\/([^"]+)"/);
-  if (!link?.[1]) throw new Error("The booking page hands over no ticket");
-  return link[1];
-};
+export const ticketTheirBookingHandsOver = (booking: TestBrowser): string =>
+  requireGroup(
+    booking.currentHtml.match(/href="\/t\/([^"]+)"/),
+    "The booking page hands over no ticket",
+  );
 
 /** An order filled in and waiting on the visitor to press Continue. Splitting
  * the two lets a story hold several visitors at the form and release them
@@ -245,11 +247,8 @@ export const daysOfferedFor = async (listing: Listing): Promise<string[]> =>
  * story that carried on against an arbitrary row would report the site's
  * behaviour when its own setup is what went wrong. */
 const theOnly = (ids: number[], counting: string): number => {
-  const only = ids[0];
-  if (ids.length !== 1 || !only) {
-    throw new Error(`Expected one ${counting}, found ${ids.length}`);
-  }
-  return only;
+  assert(ids.length === 1, `Expected one ${counting}, found ${ids.length}`);
+  return firstOf(ids, `No ${counting} found`)[0];
 };
 
 const bookingIdsOn = async (listingId: number): Promise<number[]> =>

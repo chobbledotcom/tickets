@@ -22,8 +22,8 @@ import {
 /**
  * JSON body for confirmed delete endpoints
  *
- * @unread-fields dynamic-read: record-api.ts, child-surface.ts, and
- * api-external-sources.ts read confirm_identifier by key off the raw JSON body record.
+ * @unread-fields dynamic-read: record-api.ts and child-surface.ts read
+ * confirm_identifier by key off the raw JSON body record.
  */
 export type DeleteBody = { confirm_identifier: string };
 
@@ -130,20 +130,6 @@ export const requireDateString = (
   key: string,
 ): Result<DateString> => readDateField(body, key, requiredDateAbsent(key));
 
-/** Read one required text field from a JSON body: refuse a non-string with
- *  the field-named message, and require non-empty trimmed text. */
-export const requireTextField = (
-  body: Record<string, unknown>,
-  field: string,
-): Result<string> => {
-  const raw = body[field];
-  if (raw !== undefined && typeof raw !== "string") {
-    return errorResult(`${field} must be a string`);
-  }
-  const value = requireString(body, field);
-  return value ? okResult(value) : errorResult(`${field} is required`);
-};
-
 /** Read one required text that a create or an update stores: the supplied
  *  text, else the stored text, cleaned. The clean trims by default. An empty
  *  text answers the key's own message. */
@@ -170,20 +156,6 @@ export const optionalDateString = (
   fallback: string,
 ): Result<DateString> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
-
-/** The shape the required-text readers share: the raw body in, one run with
- *  the cleaned text. */
-export type RequiredTextReader = (
-  body: Record<string, unknown>,
-  run: (text: string) => Promise<Response>,
-) => Promise<Response>;
-
-/**
- * Read one child write's required `text` field, or answer the standard 400.
- * `run` receives the text.
- */
-export const withRequiredText: RequiredTextReader = (body, run) =>
-  answerParsed(requireStrings(body, ["text"]), ({ text }) => run(text));
 
 /**
  * Read a required JSON-array field. A non-array answers `label must be an

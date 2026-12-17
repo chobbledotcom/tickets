@@ -25,7 +25,7 @@ import {
   createPaidTestAttendee,
 } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
-import { createPricedListing } from "#test-utils/db-helpers/priced-listing.ts";
+import { createPricedListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, postWriteoffAdjustment } from "#test-utils/ledger.ts";
 import {
   finalizeReservedPayment,

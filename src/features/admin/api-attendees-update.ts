@@ -11,7 +11,10 @@
  */
 
 import { insertIfNewStatements } from "#accounting/rows.ts";
-import { loadExistingLines } from "#db/attendees/atomic-update.ts";
+import {
+  existingByKeyMap,
+  loadExistingLines,
+} from "#db/attendees/atomic-update.ts";
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API } from "#routes/auth.ts";
@@ -37,6 +40,8 @@ import {
 const REFUSALS: Record<AttendeeEditFailure, string> = {
   answers_held:
     "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
+  booking_changed:
+    "The booking changed. Read the current dates and quantities before you try again.",
   capacity_exceeded: "Two lines book the same slot",
   no_lines: "Add at least one booking line",
   subscription_live:
@@ -73,7 +78,7 @@ const updateFromParsed = async (
     attendee,
     contact: parsed.contact,
     desired: parsed.desired,
-    existingByKey: new Map(existing.map((line) => [line.key, line.booking])),
+    existingByKey: existingByKeyMap(existing),
     extraWork: insertIfNewStatements(receipts.value, nowIso()),
     removedLineAnswers: parsed.removedLineAnswers,
     statusId: parsed.statusId,

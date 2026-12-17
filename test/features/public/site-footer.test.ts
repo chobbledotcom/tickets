@@ -345,7 +345,8 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
 
   const failLayoutRead = (error: Error) =>
     aroundDbRead(
-      (query) => query.includes("FROM settings WHERE key IN (?"),
+      (query) =>
+        query.startsWith("SELECT key, value FROM settings WHERE key IN (?"),
       () => {
         throw error;
       },

@@ -1,9 +1,11 @@
 /** A real merge form kept open while another owner window starts a refund. */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   fillInAndSend,
   fillSelectedAndSend,
@@ -32,19 +34,17 @@ interface KeptMergeForm {
 
 const keptForms = new WeakMap<TicketsWorld, KeptMergeForm>();
 
-const requiredFreeAttendeeId = (world: TicketsWorld): number => {
-  if (world.duplicateId === undefined) {
-    throw new Error("The second Alice has not booked a free place");
-  }
-  return world.duplicateId;
-};
+const requiredFreeAttendeeId = (world: TicketsWorld): number =>
+  requireValue(
+    world.duplicateId,
+    "The second Alice has not booked a free place",
+  );
 
-const requiredPaidToken = (world: TicketsWorld): string => {
-  if (world.duplicateToken === undefined) {
-    throw new Error("The paid Alice has no ticket token for the merge search");
-  }
-  return world.duplicateToken;
-};
+const requiredPaidToken = (world: TicketsWorld): string =>
+  requireValue(
+    world.duplicateToken,
+    "The paid Alice has no ticket token for the merge search",
+  );
 
 /** An attendee record, or nothing when the id no longer resolves. */
 type AttendeeOrNull = Attendee | null;
@@ -88,13 +88,10 @@ export const buyDuplicateFreePlace: ActsOnPaidBooking<
   [listingName: string],
   void
 > = withPaidBooking(async (world, paid, listingName) => {
-  const paidAttendee = await getAttendeeOrNull(
-    paid.attendeeId,
-    await getTestPrivateKey(),
+  const paidAttendee = requireValue(
+    await getAttendeeOrNull(paid.attendeeId, await getTestPrivateKey()),
+    `The paid booking for ${paid.who} disappeared`,
   );
-  if (paidAttendee === null) {
-    throw new Error(`The paid booking for ${paid.who} disappeared`);
-  }
   world.duplicateToken = paidAttendee.ticket_token;
   world.duplicateId = await buyFreePlaceThroughPublicPage(
     world,
@@ -115,14 +112,16 @@ export const openMergeChoicesInSecondWindow = async (
   expect(browser.containsText("Merge Preview")).toBe(true);
 };
 
-const sourceChoices = (form: HTMLFormElement): Record<string, string> =>
-  Object.fromEntries(
-    usableInputsOfKind(form, "radio")
-      .filter(
-        (input) => input.name.startsWith("pii_") && input.value === "source",
-      )
-      .map((input) => [input.name, input.value]),
+const sourceChoices = (form: HTMLFormElement): Record<string, string> => {
+  const choices = usableInputsOfKind(form, "radio")
+    .filter((input) => input.matches('[name^="pii"][value="source"]'))
+    .map((input) => [input.name, input.value] as const);
+  assert(
+    choices.length > 0,
+    "The merge form offered no paid-source detail choices",
   );
+  return Object.fromEntries(choices);
+};
 
 /** Keep every paid-source detail the rendered form lets the owner choose. */
 export const choosePaidDetails = (
@@ -146,14 +145,15 @@ type SubmitsKeptMerge = (
 
 /** Submit exactly the merge form and source choices the owner kept open. */
 export const submitKeptMerge: SubmitsKeptMerge = async (world, windows) => {
-  const kept = keptForms.get(world);
-  if (kept === undefined) {
-    throw new Error("The owner has not chosen what the merge should keep");
-  }
+  const kept = requireValue(
+    keptForms.get(world),
+    "The owner has not chosen what the merge should keep",
+  );
   const browser = windows.second;
-  if (browser.page !== kept.page) {
-    throw new Error("The merge form changed before the owner pressed it");
-  }
+  assert(
+    browser.page === kept.page,
+    "The merge form changed before the owner pressed it",
+  );
   await fillSelectedAndSend(browser, kept.selected, kept.values);
   return browser;
 };
@@ -193,8 +193,8 @@ const rememberMovedPayment: OnPaidAndFreeAttendees<void> = async (
       WHERE payment_session_id = ${paid.sessionId}`,
   );
   expect(source).toBeNull();
-  if (target === null) throw new Error("The free merge target disappeared");
-  expect(target.payment_id).toBe("");
+  const keptTarget = requireValue(target, "The free merge target disappeared");
+  expect(keptTarget.payment_id).toBe("");
   expect(paymentRows).toEqual([
     { attendee_id: targetId, protected_state: "unrecorded" },
   ]);
@@ -218,10 +218,10 @@ const expectBothPresent: OnPaidAndFreeAttendees<void> = async (
   paidAttendee,
   freeAttendee,
 ) => {
-  const freeListingId = world.listingId;
-  if (freeListingId === undefined) {
-    throw new Error("The free Workshop listing was not remembered");
-  }
+  const freeListingId = requireValue(
+    world.listingId,
+    "The free Workshop listing was not remembered",
+  );
   const rows = await queryAll<BookingRow>(
     sql`SELECT attendee_id, listing_id FROM listing_attendees
    WHERE (attendee_id = ${paid.attendeeId} AND listing_id = ${paid.listingId})

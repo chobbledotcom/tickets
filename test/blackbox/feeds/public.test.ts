@@ -43,11 +43,12 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
     expect(emptyRss).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<rss version="2.0">',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
         "  <channel>",
         "    <title>Listings</title>",
         "    <link>https://localhost/listings</link>",
         "    <description>Listings from Listings</description>",
+        '    <atom:link href="https://localhost/feeds/listings.rss" rel="self" type="application/rss+xml" />',
         "  </channel>",
         "</rss>",
       ].join("\n"),
@@ -114,12 +115,14 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
 
     const rss = await fetchFeed("/feeds/listings.rss");
     expect(rss.match(/<item>/g)).toHaveLength(2);
+    expect(rss.match(/<pubDate>/g)).toHaveLength(2);
     expectIncludesAll(rss, [
       "<title>My &amp; Co, Shows</title>",
       "<description>Listings from My &amp; Co, Shows</description>",
+      '    <atom:link href="https://localhost/feeds/listings.rss" rel="self" type="application/rss+xml" />',
       "<title>Rock &amp; Roll &lt;Live&gt;; Night</title>",
       `<guid isPermaLink="true">https://localhost/ticket/${special.slug}</guid>`,
-      "Fun, games; &quot;hello&quot; &amp; goodbye\nDate: Mon, 15 Jun 2026 14:00:00 GMT\nLocation: Hall A, Floor 2",
+      "Fun, games; &quot;hello&quot; &amp; goodbye\nDate: Monday 15 June 2026 at 14:00 UTC\nLocation: Hall A, Floor 2",
       "<pubDate>",
     ]);
 
@@ -203,15 +206,23 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
 
     const rss = await fetchFeed("/feeds/listings.rss");
     expect(rss.match(/<item>/g)).toHaveLength(2);
+    expect(rss.match(/<pubDate>/g)).toHaveLength(2);
     expectIncludesAll(rss, [
       "<title>Underground Folk Collective</title>",
       `<link>https://localhost/ticket/${folk.slug}</link>`,
       "Monthly folk night",
-      "Date: Fri, 18 Sep 2026 19:30:00 GMT",
+      "Date: Friday 18 September 2026 at 19:30 UTC",
       "Location: Crumpsall Hall",
       "<title>Solo Acoustic</title>",
       `<link>https://localhost/ticket/${solo.slug}</link>`,
     ]);
+    // Folk Night (Sep 18) sorts chronologically before Solo Acoustic (Sep 20).
+    expect(rss.indexOf("Underground Folk Collective")).toBeLessThan(
+      rss.indexOf("Solo Acoustic"),
+    );
+    expect(ics.indexOf("Underground Folk Collective")).toBeLessThan(
+      ics.indexOf("Solo Acoustic"),
+    );
     for (const member of [normal, solidarity, concession, raffle]) {
       expect(rss).not.toContain(`/ticket/${member.slug}`);
     }

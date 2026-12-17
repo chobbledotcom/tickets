@@ -13,7 +13,7 @@ import {
   createHiddenPackageGroup,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
-import { createSoldOutListingPair } from "#test-utils/db-helpers/listing-pairs.ts";
+import { createSoldOutListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import {
   createTestListing,
   deactivateTestListing,
@@ -22,10 +22,8 @@ import { signMeta, singleItem } from "#test-utils/factories.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
-import {
-  stripeIntentWithCharge,
-  stubCheckoutSession,
-} from "#test-utils/stripe/responses.ts";
+import { stripeIntentWithCharge } from "#test-utils/stripe/payloads.ts";
+import { stubCheckoutSession } from "#test-utils/stripe/responses.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {

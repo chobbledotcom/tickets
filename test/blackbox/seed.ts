@@ -11,8 +11,13 @@ import {
   PREVIEW_GROUP,
   PREVIEW_LISTING,
 } from "#scripts/preview/fixtures.ts";
+import { adminApiWrite } from "#shared/admin-api-client.ts";
+import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import { type Answer, type Api, createApi } from "#test/blackbox/api.ts";
+import type { CreateListingBody } from "#shared/records/listing-body.ts";
+import { type Api, createApi, expectJson } from "#test/blackbox/api.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 
 /** A listing as the API names it: the number in its address, and the name
@@ -42,76 +47,32 @@ export const openApiKey = async (app: App, name = "seed"): Promise<string> => {
 export const openApi = async (app: App, name = "seed"): Promise<Api> =>
   createApi(app.target, await openApiKey(app, name));
 
-/** The body of an answer with the `expected` status. Any other answer fails
- * and shows what the API said. */
-const answered = <Schema extends v.GenericSchema>(
-  what: string,
-  answer: Answer,
-  expected: number,
-  schema: Schema,
-): v.InferOutput<Schema> => {
-  if (answer.status !== expected) {
-    throw new Error(
-      `${what} answered ${answer.status}: ${JSON.stringify(answer.body)}`,
-    );
-  }
-  return v.parse(schema, answer.body);
-};
-
-/** The record of a create that answered 201. */
-const created = <Schema extends v.GenericSchema>(
-  what: string,
-  answer: Answer,
-  schema: Schema,
-): v.InferOutput<Schema> => answered(`Adding the ${what}`, answer, 201, schema);
-
-const ListingAnswer = v.object({
-  listing: v.looseObject({ id: v.number(), slug: v.string() }),
-});
-
-const AttendeeAnswer = v.object({
-  attendee: v.looseObject({ id: v.number() }),
-});
-
-/** The fields of a new listing, as the API reads them. */
-export type ListingFields = { max_attendees: number; name: string } & Record<
-  string,
-  unknown
->;
-
 /** Add a standard listing. A field in `fields` replaces the default. */
 export const addListing = async (
   api: Api,
-  fields: ListingFields,
+  fields: CreateListingBody,
 ): Promise<SeededListing> => {
-  const { listing } = created(
-    "listing",
-    await api.post("/api/admin/listings", {
-      listing_type: "standard",
-      ...fields,
-    }),
-    ListingAnswer,
+  const { listing } = await adminApiWrite(
+    api.transport,
+    ADMIN_API_RESOURCES.listings,
+    "create",
+    undefined,
+    { listing_type: "standard", ...fields },
   );
   return { id: listing.id, slug: listing.slug };
 };
 
-const GroupAnswer = v.object({ group: v.looseObject({ id: v.number() }) });
-
 /** Add a group and give back its number. */
 export const addGroup = async (api: Api, name: string): Promise<number> =>
-  created(
-    "group",
-    await api.post("/api/admin/groups", { max_attendees: 10, name }),
-    GroupAnswer,
+  (
+    await adminApiWrite(
+      api.transport,
+      ADMIN_API_RESOURCES.groups,
+      "create",
+      undefined,
+      { max_attendees: 10, name },
+    )
   ).group.id;
-
-const ImageAnswer = v.object({
-  image: v.looseObject({
-    id: v.number(),
-    thumb_url: v.string(),
-    url: v.string(),
-  }),
-});
 
 /** An image as the admin API answers after an upload. */
 export interface SeededImage {
@@ -128,17 +89,19 @@ const ONE_PIXEL_PNG =
 export const uploadImage = async (
   api: Api,
   name: string,
-  extra: Record<string, unknown> = {},
+  extra: Partial<v.InferOutput<typeof CreateImageBodySchema>> = {},
 ): Promise<SeededImage> => {
-  const { image } = created(
-    "image",
-    await api.post("/api/admin/images", {
+  const { image } = await adminApiWrite(
+    api.transport,
+    ADMIN_API_RESOURCES.images,
+    "create",
+    undefined,
+    {
       content_type: "image/png",
       file: ONE_PIXEL_PNG,
       name,
       ...extra,
-    }),
-    ImageAnswer,
+    },
   );
   return { id: image.id, thumb_url: image.thumb_url, url: image.url };
 };
@@ -148,15 +111,12 @@ export const uploadImage = async (
 export const addImage = async (
   api: Api,
   name: string,
-  item: { item_id: number; item_type: string },
+  item: v.InferOutput<typeof ItemRefSchema>,
 ): Promise<number> => {
   const { id } = await uploadImage(api, name);
-  answered(
-    `Showing image ${id}`,
-    await api.put(`/api/admin/images/${id}`, { items: [item] }),
-    200,
-    v.unknown(),
-  );
+  await adminApiWrite(api.transport, ADMIN_API_RESOURCES.images, "update", id, {
+    items: [item],
+  });
   return id;
 };
 
@@ -178,15 +138,19 @@ export const addBooking = async (
   listing: SeededListing,
   { email = "buyer@example.com", name, quantity = 1, ...money }: BookingFields,
 ): Promise<number> =>
-  created(
-    "booking",
-    await api.post("/api/admin/attendees", {
-      email,
-      lines: [{ listingId: listing.id, quantity }],
-      name,
-      ...money,
-    }),
-    AttendeeAnswer,
+  (
+    await adminApiWrite(
+      api.transport,
+      ADMIN_API_RESOURCES.attendees,
+      "create",
+      undefined,
+      {
+        email,
+        lines: [{ listingId: listing.id, quantity }],
+        name,
+        ...money,
+      },
+    )
   ).attendee.id;
 
 /** Sign in as the owner with every feature open, so that each section shows. */
@@ -233,7 +197,8 @@ export const createdId = async (
   key: string,
   body: unknown,
 ): Promise<number> =>
-  created(key, await api.post(path, body), v.object({ [key]: IdRow }))[key]!.id;
+  expectJson(await api.post(path, body), 201, v.object({ [key]: IdRow }))[key]!
+    .id;
 
 /** The id of the newest child that a create of a child answered with. */
 export const childId = async (
@@ -243,9 +208,9 @@ export const childId = async (
   childrenKey: string,
   body: unknown,
 ): Promise<number> => {
-  const parent = created(
-    childrenKey,
+  const parent = expectJson(
     await api.post(path, body),
+    201,
     v.object({
       [parentKey]: v.looseObject({
         [childrenKey]: v.pipe(v.array(IdRow), v.minLength(1)),

@@ -6,7 +6,12 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { openAdminPage, withAdminPage } from "#test/specs/support/browser.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  openAdminPage,
+  requireGroup,
+  withAdminPage,
+} from "#test/specs/support/browser.ts";
 import { rosterPath } from "#test/specs/support/by-hand.ts";
 import { sessionCookie } from "#test/specs/support/evidence.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
@@ -20,10 +25,10 @@ export const addCustomerByHand: StoryJourney<
 > = async (world, customer, listingName) => {
   const listing = listingNamed(world, listingName);
   await withAdminPage(world, "/admin/attendees/new", async (browser) => {
-    const index = attendeeLineIndex(browser.currentHtml, listing.id);
-    if (index === null) {
-      throw new Error(`The new customer form does not offer ${listingName}`);
-    }
+    const index = requireValue(
+      attendeeLineIndex(browser.currentHtml, listing.id),
+      `The new customer form does not offer ${listingName}`,
+    );
     leaveEvidencePage(
       world,
       ["attendee-form"],
@@ -38,10 +43,10 @@ export const addCustomerByHand: StoryJourney<
       },
       "Create Customer",
     );
-    const id = browser.currentUrl.match(/\/admin\/attendees\/(\d+)/)?.[1];
-    if (id === undefined) {
-      throw new Error("The new customer did not open its record");
-    }
+    const id = requireGroup(
+      browser.currentUrl.match(/\/admin\/attendees\/(\d+)/),
+      "The new customer did not open its record",
+    );
     leaveEvidencePage(
       world,
       ["attendee-record"],

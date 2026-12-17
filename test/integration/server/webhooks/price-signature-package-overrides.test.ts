@@ -12,7 +12,6 @@ import {
   runFailedRefund,
   runWebhook,
   setupPackage,
-  setupWithListing,
   signedMeta,
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
@@ -20,7 +19,10 @@ import { assertJson } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { signMeta, webhookMeta } from "#test-utils/factories.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
@@ -31,7 +33,7 @@ describeWithEnv(
   { db: true },
   () => {
     it("a mismatch whose refund reports failure but already settled is acknowledged", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       // The payment IS already fully refunded, so no refund is sent at all —
       // the money is back, which is success rather than a 503 retry loop:
       // acknowledge and record the terminal outcome.

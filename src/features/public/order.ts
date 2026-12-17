@@ -17,7 +17,6 @@ import {
 } from "#db/attendees/capacity/snapshot.ts";
 import { getSelectedAttributesForListings } from "#db/attributes.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
@@ -118,7 +117,7 @@ const evaluateRequest = async (
   const selectedKeys = orderedSelectionKeys(params);
   // The judge reads holidays only when a date is chosen. Without one it
   // answers in the form's render phase, which is date-less.
-  const holidays = date === null ? [] : await getActiveHolidays();
+  const holidays = date === null ? [] : catalog.holidays;
   const options = judgeOrderOptions(catalog, date, holidays);
   const pools = await loadOrderPools(catalog, options, date);
   const states = evaluateOrder(options, pools, selectedKeys, date !== null);
@@ -256,6 +255,7 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
       settingsRead.websiteTitle,
       settingsRead.orderIntroText || null,
       attributesByListing,
+      catalog.holidays,
     ),
   );
 });

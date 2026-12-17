@@ -15,7 +15,10 @@ import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
-import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+import {
+  bookAttendee,
+  bookedAttendee,
+} from "#test-utils/db-helpers/attendee-payments.ts";
 import {
   createTestListing,
   listingWithTwoUndatedBookings,
@@ -48,6 +51,29 @@ const rawRows = async (
   const { queryAll } = await import("#db/client.ts");
   return queryAll(
     sql`SELECT attendee_id, end_at, start_at FROM listing_attendees WHERE listing_id = ${listingId} ORDER BY attendee_id`,
+  );
+};
+
+const expectMoveRefused = async (
+  listing: Pick<ListingWithCount, "id" | "name">,
+  count: number,
+  date: string,
+): Promise<void> => {
+  const refusal = await withTransaction(async (tx) => {
+    try {
+      await moveUndatedBookingsToDayTx(tx, listing.id, listing.name, date, 1);
+      return null;
+    } catch (error) {
+      if (error instanceof TransactionValidationError) return error.message;
+      throw error;
+    }
+  });
+  expect(refusal).toBe(
+    t("listings_table.switch_daily_undated_refused", {
+      count,
+      date,
+      name: listing.name,
+    }),
   );
 };
 
@@ -124,6 +150,8 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
               stubResultSet([
                 {
                   attendeeId: 1,
+                  endAt: null,
+                  id: 1,
                   packageGroupId: 0,
                   parentListingId: 0,
                   quantity: 2,
@@ -241,28 +269,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
       sql`UPDATE listings SET max_attendees = 2 WHERE id = ${listing.id}`,
     );
 
-    const refusal = await withTransaction(async (tx) => {
-      try {
-        await moveUndatedBookingsToDayTx(
-          tx,
-          listing.id,
-          listing.name,
-          "2026-11-05",
-          1,
-        );
-        return null;
-      } catch (error) {
-        if (error instanceof TransactionValidationError) return error.message;
-        throw error;
-      }
-    });
-    expect(refusal).toBe(
-      t("listings_table.switch_daily_undated_refused", {
-        count: 2,
-        date: "2026-11-05",
-        name: listing.name,
-      }),
-    );
+    await expectMoveRefused(listing, 2, "2026-11-05");
     const rows = await rawRows(listing.id);
     // The refused move left the one undated booking alone: still no day, and
     // the dated booking still holds the day it held.
@@ -314,5 +321,22 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
       listing.id,
       "moved 1 booking to 2026-11-05",
     );
+  });
+
+  it("refuses moving an undated row onto a date the same attendee already occupies", async () => {
+    const listing = await createTestListing({ maxAttendees: 10 });
+    const attendee = bookedAttendee(
+      await bookAttendee(listing, {
+        date: "2026-11-05",
+        quantity: 1,
+      }),
+    );
+    const { execute } = await import("#db/client.ts");
+    await execute(
+      sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+          VALUES (${listing.id}, ${attendee.id}, 2)`,
+    );
+    await expectMoveRefused(listing, 2, "2026-11-05");
+    expect(await rawRows(listing.id)).toHaveLength(2);
   });
 });

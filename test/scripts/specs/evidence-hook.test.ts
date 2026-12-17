@@ -9,6 +9,7 @@ import {
 import {
   captureScenarioEvidence,
   EVIDENCE_HOOK_TIMEOUT_MS,
+  loadDefaultEvidenceCapture,
 } from "#scripts/specs/evidence/hook.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -44,6 +45,13 @@ describe("Cucumber evidence hook", () => {
     });
 
     expect(loads).toBe(0);
+  });
+
+  it("loads the real evidence capture function by default", async () => {
+    expect(await captureScenarioEvidence(world, hook, undefined)).toBe(
+      undefined,
+    );
+    expect(typeof (await loadDefaultEvidenceCapture())).toBe("function");
   });
 
   it("loads and runs capture in evidence mode", async () => {

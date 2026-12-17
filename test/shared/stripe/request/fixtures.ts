@@ -9,7 +9,7 @@ import {
   type FetchResponder,
   stubFetch,
 } from "#test-utils/fetch-stub.ts";
-import { stripeRefund } from "#test-utils/stripe/fixtures.ts";
+import { stripeRefund } from "#test-utils/stripe/payloads.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /** The key every wired client authenticates with. */

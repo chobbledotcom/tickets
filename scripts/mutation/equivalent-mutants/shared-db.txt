@@ -183,11 +183,14 @@ src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:07
 # settingsVersionIncrement inserts '1' or updates to CAST(value AS INTEGER)+1,
 # so the empty string — the only value where ?? and || differ — never reaches
 # this operand.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~07k086m  ?? → || audited:0uf8pf3 # the version row holds whole-number text or is absent, so undefined is the only empty value here
+src/shared/db/settings/cache.ts::versionNumber~04iuxyc  ?? → || audited:0ko3zyr # The stored counter is decimal text or absent. Only undefined selects the fallback.
+src/shared/db/settings/cache.ts::versionNumber~1goky7l  10 → 0 audited:0ko3zyr # The counter and its fallback contain decimal digits only. Radix 0 and radix 10 agree for all such inputs.
+src/shared/db/settings/cache.ts::versionNumber~04iuxyc  0 → "0 mutated" audited:0ko3zyr # parseInt stops at the space after the zero. Both fallbacks give version zero.
 
-# parseInt treats radix 0 exactly like radix 10, by the ECMAScript spec, so
-# no input distinguishes the two literals.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~18tvevh  10 → 0 audited:0uf8pf3 # spec: radix 0 and 10 parse identically
+# The version probe always returns a single number or rejects. The only
+# prime call also supplies a single number. No empty array reaches firstOf.
+src/shared/db/settings/cache.ts::currentVersion~0yhe5lx  settings version probe is empty → "" audited:0ko3zyr # No caller can observe this message.
+src/shared/db/settings/cache.ts::currentVersion~0yhe5lx  settings version probe is empty → "settings version probe is empty mutated" audited:0ko3zyr # No caller can observe this message.
 
 # Contact token split (contact-tokens.ts) — the legacy (markerless) branch.
 src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:0h09omp # separatorAt === -1 distinguishes a legacy line with no tab; the mutant only relabels such lines to carry `raw.slice(0, -1)` as their marker while keeping the encrypted value identical (slice(0)). Every marker consumer (removeBookingToken, ensureBookingToken) compares that label against an HMAC blind marker computed from the token, which a ciphertext-derived prefix string can never equal through a production write — legacy rows store an AEAD ciphertext and marked rows name their marker behind a tab, and no writer emits the hybrid a distinguishing input would need

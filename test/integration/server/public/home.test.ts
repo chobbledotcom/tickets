@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { feedDiscoveryTag } from "#templates/public/shared.tsx";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -90,23 +89,6 @@ describeWithEnv("server public > home", { db: true, triggers: true }, () => {
       await enablePublicSite();
       await settings.update.homepageText("Line one\n\nLine two");
       await assertPublicHtml("/", "<p>Line one</p>", "<p>Line two</p>");
-    });
-
-    it("includes RSS and ICS feed discovery tags", async () => {
-      await enablePublicSite();
-      await assertPublicHtml(
-        "/",
-        feedDiscoveryTag(
-          "application/rss+xml",
-          "terms.listings",
-          "/feeds/listings.rss",
-        ),
-        feedDiscoveryTag(
-          "text/calendar",
-          "terms.listings",
-          "/feeds/listings.ics",
-        ),
-      );
     });
   });
 });

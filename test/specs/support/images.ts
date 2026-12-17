@@ -5,6 +5,7 @@
  * own session.
  */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAllImages } from "#db/images.ts";
 import { openAdminPage } from "#test/specs/support/browser.ts";
@@ -43,9 +44,10 @@ export const ownerHasNoImagesInLibrary = async (
 ): Promise<void> => {
   configureLibrary(world);
   const images = await getAllImages();
-  if (images.length > 0) {
-    throw new Error(`the library already holds ${images.length} images`);
-  }
+  assert(
+    images.length === 0,
+    `the library already holds ${images.length} images`,
+  );
 };
 
 /** The image the library filed under one name, or a loud failure when it

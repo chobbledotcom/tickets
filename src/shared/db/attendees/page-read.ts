@@ -5,11 +5,11 @@
  * payment references, and invoices. A second helper checks child-listing links.
  */
 
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
   type ExistingLine,
   lineKeyFromBooking,
 } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
@@ -68,7 +68,7 @@ type CoreAttendeeRow = Pick<
   remaining_balance: number;
 };
 
-type ExistingLineWithListingRow = ListingAttendeeRow & {
+type ExistingLineWithListingRow = StoredBooking & {
   listing_active: number;
   listing_assign_built_site: number;
   listing_date: string;
@@ -142,7 +142,7 @@ const bookingRowOf = ({
   listing_date: _date,
   listing_name: _name,
   ...booking
-}: ExistingLineWithListingRow): ListingAttendeeRow => ({
+}: ExistingLineWithListingRow): StoredBooking => ({
   ...booking,
   price_paid: Number(booking.price_paid),
 });
@@ -207,7 +207,7 @@ export const loadAttendeeCoreBatch = async (
     ),
     typedSql<RowsStatement<ExistingLineWithListingRow>>(
       BOOKED_LISTING_META.decoded(
-        sql`SELECT ${listingAttendeeRowColumnsFrom("listingAttendee")},
+        sql`SELECT listingAttendee.id, ${listingAttendeeRowColumnsFrom("listingAttendee")},
                    ${BOOKED_LISTING_META.list},
                    listing.active AS listing_active,
                    listing.assign_built_site AS listing_assign_built_site

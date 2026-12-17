@@ -19,6 +19,7 @@ export const AttendeeUpdateFailureReasonSchema = v.union([
   NoLinesFailureReasonSchema,
   SubscriptionLiveFailureReasonSchema,
   AnswersHeldFailureReasonSchema,
+  v.literal("booking_changed"),
 ]);
 export type AttendeeUpdateFailureReason = v.InferOutput<
   typeof AttendeeUpdateFailureReasonSchema
@@ -53,6 +54,7 @@ const FAILURE_MESSAGE_BUILDERS: Record<
   FailureMessageBuilder
 > = {
   answers_held: fallbackMessage,
+  booking_changed: () => t("error.booking_changed"),
   capacity_exceeded: capacityMessage,
   no_lines: fallbackMessage,
   subscription_live: () => t("error.subscription_live"),

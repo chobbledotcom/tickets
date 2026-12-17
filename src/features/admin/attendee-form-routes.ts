@@ -8,10 +8,14 @@
  */
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { removedLineAnswersFor } from "#db/attendees/atomic-update.ts";
+import {
+  existingByKeyMap,
+  removedLineAnswersFor,
+} from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -112,7 +116,7 @@ export const handleAttendeeNewGet: TypedRouteHandler<
 /** Everything the submit handler needs about an attendee being edited. */
 type EditContext = SelectedQuestionAnswers & {
   attendee: Attendee | null;
-  existingByKey: Map<string, ListingAttendeeRow>;
+  existingByKey: Map<string, StoredBooking>;
 };
 
 const EMPTY_EDIT_CONTEXT: EditContext = {
@@ -130,9 +134,7 @@ const loadEditContext = async (
   if (!loaded) return null;
   return {
     attendee: loaded.attendee,
-    existingByKey: new Map(
-      loaded.existing.map(({ key, booking }) => [key, booking]),
-    ),
+    existingByKey: existingByKeyMap(loaded.existing),
     ...(await loadQuestionsForExisting(attendeeId, loaded.existing)),
   };
 };
@@ -237,7 +239,7 @@ const handleSubmitInner = async (
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
     mode === "edit" && attendeeId !== null
-      ? loadEditContext(attendeeId)
+      ? runWithPrimaryReads(() => loadEditContext(attendeeId))
       : Promise.resolve(EMPTY_EDIT_CONTEXT),
   );
   if (edit === null) return notFoundResponse();

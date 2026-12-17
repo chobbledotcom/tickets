@@ -32,7 +32,7 @@ import { withMocks } from "#test-utils/mocks.ts";
 import {
   stripePaidInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 import {
   stubSubscriptionRead,
   withStripeRenewals,

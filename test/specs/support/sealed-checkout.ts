@@ -8,9 +8,13 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
-  type FakeCheckout,
-  type FakeStripe,
-  startFakeStripe,
+  deliverFakePayment,
+  enableFakeStripe,
+  returnPage,
+} from "#test/blackbox/bookings/card-shop.ts";
+import type {
+  FakeCheckout,
+  FakeStripe,
 } from "#test/blackbox/bookings/fake-stripe.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
@@ -71,24 +75,11 @@ export const configureCardShopWithListing = async (
   listingName: string,
   price: string,
 ): Promise<void> => {
-  const fake = await startFakeStripe();
+  await enablePublicSite();
+  const { fake } = await enableFakeStripe();
   // single-assignment-ignore: cleanup registry appends undo task
   world.cleanup.add(() => fake.close());
   world.things.remember("sealedCheckout", SEALED_CHECKOUT_KEY, { fake });
-  await enablePublicSite();
-  const owner = createApp(inProcess);
-  await owner.logIn();
-  await owner.submit(
-    "/admin/settings/payment",
-    { paymentProvider: "stripe" },
-    "/admin/settings/payment-provider",
-  );
-  const saved = await owner.submit(
-    "/admin/settings/payment",
-    { stripeSecretKey: "sk_test_blackbox" },
-    "/admin/settings/stripe",
-  );
-  expect(saved.location).toContain("form=settings-stripe");
   await putsOnSale(world, listingName, {
     maxAttendees: 10,
     maxQuantity: 5,
@@ -146,18 +137,7 @@ export const expectProviderHoldsOnlyToken = onOpenedCheckout(
  * checkout session. */
 export const deliverStripeConfirmation = onOpenedCheckout(
   async (_world, state, checkout) => {
-    const { body, signature } = await state.fake.completedEvent(checkout);
-    const response = await inProcess(
-      new Request("http://localhost/payment/webhook", {
-        body,
-        headers: {
-          "content-type": "application/json",
-          host: "localhost",
-          "stripe-signature": signature,
-        },
-        method: "POST",
-      }),
-    );
+    const response = await deliverFakePayment(state.fake, checkout);
     expect(response.status).toBe(200);
   },
 );
@@ -167,7 +147,7 @@ export const deliverStripeConfirmation = onOpenedCheckout(
 export const openPaymentReturnPage = onOpenedCheckout(
   async (world, _state, checkout) => {
     const app = createApp(inProcess);
-    const reply = await app.get(`/payment/success?session_id=${checkout.id}`);
+    const reply = await returnPage(checkout, app);
     expect(reply.status).toBe(302);
     const destination = requiredWorldValue(
       reply.location,

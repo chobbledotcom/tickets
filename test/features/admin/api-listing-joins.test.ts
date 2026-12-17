@@ -35,10 +35,8 @@ import {
 } from "#test-utils/db-helpers/attributes.ts";
 import {
   createGroupWithMember,
-  createHiddenPackagePair,
-} from "#test-utils/db-helpers/group-members.ts";
-import {
   createHiddenPackageGroup,
+  createHiddenPackagePair,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

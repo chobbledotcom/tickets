@@ -4,7 +4,7 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import {
   bufferRequestIfNeeded,
-  canWakeOnRevalidation,
+  canCheckPublicMaintenance,
   ensureCustomCssResponse,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
@@ -102,12 +102,12 @@ describe("request rules", () => {
     expect(calls).toEqual(["/"]);
   });
 
-  it("checks whether a revalidation path can wake organic maintenance", async () => {
-    expect(canWakeOnRevalidation("/sitemap.xml")).toBe(false);
-    expect(canWakeOnRevalidation("/order")).toBe(false);
-    expect(canWakeOnRevalidation("/listings")).toBe(true);
+  it("checks whether a public page can wake organic maintenance", async () => {
+    expect(canCheckPublicMaintenance("/sitemap.xml")).toBe(false);
+    expect(canCheckPublicMaintenance("/order")).toBe(false);
+    expect(canCheckPublicMaintenance("/listings")).toBe(true);
     await runOrganicMaintenanceWhenDue("GET", "/listings", 200, () => {});
-    expect(canWakeOnRevalidation("/listings")).toBe(false);
+    expect(canCheckPublicMaintenance("/listings")).toBe(false);
   });
 
   it("throttles repeated organic wakes in one warm isolate", async () => {
