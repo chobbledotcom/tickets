@@ -15,9 +15,8 @@ import {
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** Drive TestBrowser through the controls selectProvider uses. */
 const browserSession = (browser: TestBrowser): SelectProviderSession => {
@@ -43,7 +42,7 @@ describeWithEnv("selectProvider", { db: true }, () => {
   for (const provider of PAYMENT_PROVIDER_IDS) {
     it(`opens the Payment settings page and saves ${provider}`, async () => {
       using _logs = stub(console, "log");
-      const browser = await loggedInAdminBrowser();
+      const browser = await new TestBrowser().logIn();
 
       await selectProvider(browserSession(browser), provider);
 

@@ -1,7 +1,7 @@
 /**
- * The user-row and session mechanics the restricted-role session helpers
- * share: insert a user and open a live session for it, the keyed-role factory
- * that wraps the shared data key, and the door-only `scanner` helper.
+ * Shared user-row and session setup for restricted roles: keyed roles that
+ * carry the shared data key (manager, agent, scanner) and keyless roles
+ * (editor).
  */
 
 import type { WrappedKey } from "#crypto/sealed.ts";
@@ -10,9 +10,8 @@ import { insertInto, type NewValues } from "#db/write.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import type { AdminLevel } from "#types";
 
-/** Insert a user row and open a live session for it. The role helpers differ
- * only in the row they store and the key the session carries. */
-export const createUserWithSession = async (
+/** Insert a user row and open a live session for it. */
+const createUserWithSession = async (
   username: string,
   row: NewValues<"users">,
   session: {
@@ -38,51 +37,90 @@ export const createUserWithSession = async (
   return userId;
 };
 
-/** The keyed-role session the manager and scanner helpers share: a user row
- * and a live session that both carry the shared data key, with no password
- * set (the stored shape of an account whose login flow is not being
- * exercised). The agent helper keeps its own row builder because it derives a
- * password-bound key. */
-export const createKeyedRoleSession = async (
-  role: AdminLevel,
-  named: { csrfToken: string; token: string; username: string },
+/** Options for creating a restricted-role user and live session. */
+export interface RoleSessionSpec {
+  csrfToken: string;
+  keyed: boolean;
+  password?: string | undefined;
+  role: AdminLevel;
+  token: string;
+  username: string;
+}
+
+/**
+ * Create a restricted-role user and open a live session for it.
+ *
+ * Production stores and indexes usernames lower-cased, so this normalises
+ * `spec.username` the same way. When `keyed` is true, both the user row and
+ * the session wrap the shared owner data key (derived from `password` when
+ * given so the real login flow exercises v1→v2 migration, otherwise a
+ * placeholder wrapping). Keyless roles (editors) hold `kekVersion: 2` and
+ * null wrapped keys.
+ */
+export const createRoleSession = async (
+  spec: RoleSessionSpec,
 ): Promise<{ cookie: string; userId: number }> => {
   const { encrypt: enc } = await import("#crypto/encryption.ts");
-  const { hmacHash } = await import("#crypto/hashing.ts");
-  const { wrapKeyWithToken } = await import("#crypto/keys.ts");
-  const { getOwnerDataKey } = await import("#test-utils/owner-key.ts");
+  const { hashPassword, hmacHash } = await import("#crypto/hashing.ts");
+  const username = spec.username.toLowerCase();
+  const passwordHash = spec.password ? await hashPassword(spec.password) : "";
+  const passwordHashEnc = passwordHash ? await enc(passwordHash) : "";
 
-  const dataKey = await getOwnerDataKey();
+  const keys = spec.keyed
+    ? await (async () => {
+        const { deriveKEK, wrapKey, wrapKeyWithToken } = await import(
+          "#crypto/keys.ts"
+        );
+        const { getOwnerDataKey } = await import("#test-utils/owner-key.ts");
+        const dataKey = await getOwnerDataKey();
+        return {
+          sessionKey: await wrapKeyWithToken(dataKey, spec.token),
+          userRow: {
+            wrappedDataKey: passwordHash
+              ? await wrapKey(dataKey, await deriveKEK(passwordHash))
+              : await wrapKeyWithToken(dataKey, "user-key-placeholder"),
+          },
+        };
+      })()
+    : {
+        sessionKey: null,
+        userRow: { kekVersion: 2 as const, wrappedDataKey: null },
+      };
+
   const userId = await createUserWithSession(
-    named.username,
+    username,
     {
-      adminLevel: await enc(role),
-      passwordHash: "",
-      usernameHash: await enc(named.username),
-      usernameIndex: await hmacHash(named.username),
-      wrappedDataKey: await wrapKeyWithToken(dataKey, "user-key-placeholder"),
+      adminLevel: await enc(spec.role),
+      passwordHash: passwordHashEnc,
+      usernameHash: await enc(username),
+      usernameIndex: await hmacHash(username),
+      ...keys.userRow,
     },
     {
-      csrfToken: named.csrfToken,
-      token: named.token,
-      wrappedKey: await wrapKeyWithToken(dataKey, named.token),
+      csrfToken: spec.csrfToken,
+      token: spec.token,
+      wrappedKey: keys.sessionKey,
     },
   );
-  return { cookie: `${getSessionCookieName()}=${named.token}`, userId };
+  return { cookie: `${getSessionCookieName()}=${spec.token}`, userId };
 };
+
+/** Create a keyed role user with no password set and a live session for it. */
+export const createKeyedRoleSession = (
+  role: AdminLevel,
+  named: { csrfToken: string; token: string; username: string },
+): Promise<{ cookie: string; userId: number }> =>
+  createRoleSession({ ...named, keyed: true, role });
 
 /**
  * Create a scanner-class user that shares the test data key, plus a live
- * session for it. A scanner decrypts attendee names at the door, so — like
- * staff and agents — both the user row and the session carry a wrapped key.
+ * session for it.
  */
-export const createTestScannerSession = async (
+export const createTestScannerSession = (
   opts: { token?: string; username?: string } = {},
 ): Promise<{ cookie: string; userId: number }> =>
   createKeyedRoleSession("scanner", {
     csrfToken: "scanner-csrf",
     token: opts.token ?? "scanner-session",
-    // Lower-cased for the same reason as the manager and agent helpers: the
-    // login lookup hashes lower-cased, so the stored index must match.
-    username: (opts.username ?? "testscanner").toLowerCase(),
+    username: opts.username ?? "testscanner",
   });
