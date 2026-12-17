@@ -52,9 +52,9 @@ defaults:
 # for each model, and `model-plan` lists the models from the registry. The
 # `checks` job is the required status check. It runs last and fails unless the
 # static checks and every model job passed, so the name that the ruleset knows
-# still gates the merge. The specs job runs the Cucumber journeys, which no
-# precommit step runs, so the journeys pass or fail as hosted evidence too
-# (issue #2761). The lockfile job checks the action pins.
+# still gates the merge. The specs job runs the Cucumber journeys with coverage
+# and uploads its V8 profiles for the `test` gate job to merge with the direct
+# shards (issues #2761 and #3424). The lockfile job checks the action pins.
 jobs:
   static:
     runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
@@ -311,10 +311,10 @@ jobs:
       - name: Test with coverage
         env:
           DB_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-        # The parallel `specs` job already runs every Cucumber journey as a
-        # required check, and Cucumber runs do not contribute to coverage.
-        # Each shard collects raw V8 coverage profiles for the `test` gate job
-        # to merge with `deno coverage`.
+        # The parallel `specs` job runs every Cucumber journey with coverage
+        # and uploads its profiles separately. Each shard collects raw V8
+        # coverage profiles for the `test` gate job to merge with
+        # `deno coverage`.
         run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/4"
 
       - name: Pack shard coverage
@@ -327,11 +327,11 @@ jobs:
           path: coverage-shard-${{ matrix.shard }}.tar.gz
           retention-days: 1
 
-  # The required status check. Merges every shard's raw V8 coverage profiles
-  # through `deno coverage` and enforces 100% line and branch coverage across
-  # the whole suite.
+  # The required status check. Merges every direct shard's and the Cucumber
+  # spec run's raw V8 coverage profiles through `deno coverage` and enforces
+  # 100% line and branch coverage across the whole suite.
   test:
-    needs: [test-shards]
+    needs: [test-shards, specs]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -340,14 +340,16 @@ jobs:
         shell: bash
 
     steps:
-      - name: Require every test shard to pass
+      - name: Require every test shard and spec run to pass
         env:
-          RESULT: ${{ needs.test-shards.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::A test shard finished with the result $RESULT."
-            exit 1
-          fi
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "::error::A test or spec job finished with the result $result."
+              exit 1
+            fi
+          done
 
       - name: Checkout repository
         uses: actions/checkout@v4.4.0
@@ -363,12 +365,19 @@ jobs:
           pattern: coverage-shard-*
           path: coverage-shards
 
-      - name: Unpack shard coverage
+      - name: Download spec coverage
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: coverage-specs
+          path: coverage-specs
+
+      - name: Unpack shard and spec coverage
         run: |
           for shard in 1 2 3 4; do
             mkdir -p "coverage/shard-$shard"
             tar -xzf "coverage-shards/coverage-shard-$shard/coverage-shard-$shard.tar.gz" -C "coverage/shard-$shard"
           done
+          tar -xzf coverage-specs/coverage-specs.tar.gz -C coverage
 
       - name: Prime Deno transpile cache for coverage
         run: find src cli scripts test e2e-payments/src -type f \( -name '*.ts' -o -name '*.tsx' \) -print0 | xargs -0 deno cache
@@ -377,11 +386,11 @@ jobs:
         run: deno task check:coverage
 
       - name: Generate HTML coverage report
-        if: ${{ !cancelled() && needs.test-shards.result == 'success' }}
+        if: ${{ !cancelled() && needs.test-shards.result == 'success' && needs.specs.result == 'success' }}
         run: deno coverage coverage --html
 
       - name: Upload coverage report
-        if: ${{ !cancelled() && needs.test-shards.result == 'success' }}
+        if: ${{ !cancelled() && needs.test-shards.result == 'success' && needs.specs.result == 'success' }}
         uses: actions/upload-artifact@v4.6.2
         with:
           name: coverage-report
@@ -451,8 +460,18 @@ jobs:
           path: .bin
           key: stripe-mock-${{ env.STRIPE_MOCK_VERSION }}-linux-amd64
 
-      - name: Run the Cucumber journeys
-        run: deno task specs
+      - name: Run the Cucumber journeys with coverage
+        run: deno task specs --coverage
+
+      - name: Pack spec coverage
+        run: tar -czf coverage-specs.tar.gz -C coverage .
+
+      - name: Upload spec coverage
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: coverage-specs
+          path: coverage-specs.tar.gz
+          retention-days: 1
 
       # The progress output names the failed scenario; the message, JUnit, and
       # HTML reports under reports/ hold the step-level detail.

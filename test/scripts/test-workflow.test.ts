@@ -1,5 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const TEST_WORKFLOW_PATH = ".github/workflows/test.yml";
 
@@ -36,5 +37,15 @@ describe("Test workflow triggers", () => {
 
   it("still runs on every branch a person pushes", async () => {
     assertStringIncludes(triggers(await readWorkflow()), "push:");
+  });
+
+  it("merges Cucumber spec coverage into the test gate job", async () => {
+    const workflow = await readWorkflow();
+    expectIncludesAll(workflow, [
+      "run: deno task specs --coverage",
+      "name: coverage-specs",
+      "needs: [test-shards, specs]",
+      "tar -xzf coverage-specs/coverage-specs.tar.gz -C coverage",
+    ]);
   });
 });

@@ -3,8 +3,12 @@
  * so a test can drive a real Cucumber run without touching the real specs.
  */
 
+import { stub } from "@std/testing/mock";
 import type { SpecRunEnvironment } from "#scripts/specs/run.ts";
 import { SPEC_RUNS_PATH_ENV } from "#test/scripts/specs/fixtures/record-step.ts";
+
+export const WORKING_OUTLINE_STEPS =
+  "test/scripts/specs/fixtures/selected.steps.ts";
 
 export interface OutlineFixture {
   directory: string;
@@ -57,4 +61,30 @@ export const removeOutlineFixture = async (
   fixture: OutlineFixture,
 ): Promise<void> => {
   await Deno.remove(fixture.directory, { recursive: true });
+};
+
+/** Run `body` against a temporary Outline fixture, cleaning it up afterwards. */
+export const withOutline = async (
+  body: (fixture: OutlineFixture) => Promise<void>,
+  support = WORKING_OUTLINE_STEPS,
+): Promise<void> => {
+  const fixture = await createOutlineFixture(support);
+  try {
+    await body(fixture);
+  } finally {
+    await removeOutlineFixture(fixture);
+  }
+};
+
+/** Run `task` while capturing everything written to `console.error`. */
+export const collectComplaints = async <Result>(
+  task: () => Promise<Result>,
+): Promise<{ complaints: string[]; result: Result }> => {
+  const complaints: string[] = [];
+  using _error = stub(console, "error", (...parts: unknown[]) => {
+    // single-assignment-ignore: records console.error lines emitted during run
+    complaints.push(parts.map(String).join(" "));
+  });
+  const result = await task();
+  return { complaints, result };
 };

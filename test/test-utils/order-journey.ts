@@ -2,16 +2,14 @@
  * The order-journey e2e harness: mint a catalog of listing shapes, walk the
  * REAL buyer journey — /order gallery → card selection → combined booking
  * page → submit (free books at once; paid completes through the provider's
- * webhook with the exact intent the form produced) — run the caller's
- * post-booking innards (admin edits, nothing at all, …), then verify the
- * stored order row-for-row.
+ * webhook with the exact intent the form produced) — then verify the stored
+ * order row-for-row.
  *
  *   await runOrderJourney({
  *     catalog: { packages: [...], listings: [...], parents: [...] },
  *     select: { packages: ["Kit"], listings: ["Tent"], date },
  *     form: (c) => ({ [`packageQuantity${c.group("Kit").id}`]: "1", ... }),
  *     rows: (c) => [[c.listing("Tent").id, c.group("Kit").id, 0, 2, ""]],
- *     through: async (ctx) => { ...innards... },
  *   });
  */
 
@@ -49,18 +47,21 @@ import { TestBrowser } from "#test-utils/test-browser.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 import type { Group, Listing } from "#types";
 
+type JourneyPackageMember = {
+  name: string;
+  quantity?: number;
+} & (
+  | { ownPrice: number; price?: number }
+  | { ownPrice?: undefined; price: number }
+);
+
 /** One package in a journey's catalog: its members sell inside the bundle at
  * the given price (each `quantity` per package unit, default 1). A member
  * with no `price` has a blank bundle price and sells inside the bundle at its
  * own price; `ownPrice` is then the price printed on the member itself. */
 export type JourneyPackage = {
   name: string;
-  members: {
-    name: string;
-    ownPrice?: number;
-    price?: number;
-    quantity?: number;
-  }[];
+  members: JourneyPackageMember[];
 };
 
 /** One standalone listing: free unless priced, dateless unless `daily`. */
@@ -132,11 +133,9 @@ export const expectStoredOrder = async (
 };
 
 /** What a package member's own listing sells for outside the bundle: its
- * printed price, defaulting to its bundle price, then to free. */
-const memberUnitPrice = ({
-  ownPrice,
-  price,
-}: JourneyPackage["members"][number]): number => ownPrice ?? price ?? 0;
+ * printed price, defaulting to its bundle price. */
+const memberUnitPrice = (member: JourneyPackageMember): number =>
+  member.ownPrice ?? member.price;
 
 /** Mint the spec's catalog: packages with priced members, plain/daily
  * listings, and parents with a sole bookable-alone child each. */
@@ -280,10 +279,8 @@ export const runOrderJourney = async (spec: {
   form: (catalog: JourneyCatalog) => Record<string, string>;
   /** Complete the checkout through the payment provider. */
   paid?: boolean;
-  /** The rows the stored order must hold after the innards ran. */
+  /** The rows the stored order must hold after booking. */
   rows: (catalog: JourneyCatalog) => StoredOrderRow[];
-  /** Post-booking innards, run before the rows are verified. */
-  through?: (ctx: OrderJourneyCtx) => Promise<void>;
 }): Promise<OrderJourneyCtx> => {
   await enablePublicSite();
   await settings.update.orderEnabled(true);
@@ -343,7 +340,6 @@ export const runOrderJourney = async (spec: {
     browser,
     catalog,
   };
-  await spec.through?.(ctx);
   await expectStoredOrder(ctx.attendeeId, expectedRows);
   return ctx;
 };

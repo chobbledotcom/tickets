@@ -4,6 +4,7 @@ import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
 
 export interface SpecCliOptions {
+  coverage?: boolean;
   paths: string[];
   tags?: string;
 }
@@ -19,6 +20,15 @@ export interface FocusedTargets {
 export const shouldRunFocusedSpecs = (targets: FocusedTargets): boolean =>
   (targets.specPaths.length > 0 || targets.tags !== undefined) &&
   extractNameFilter(targets.testArgs).nameFilter === undefined;
+
+/** Build RunSpecsOptions fields from parsed paths and an optional tag expression. */
+export const specRunOptions = (
+  paths: string[],
+  tags?: string,
+): { paths?: string[]; tags?: string } => ({
+  ...(paths.length > 0 ? { paths } : {}),
+  ...(tags === undefined ? {} : { tags }),
+});
 
 interface SpecSelection {
   paths?: readonly string[];
@@ -62,55 +72,65 @@ type TaggedPiece<Kind extends string> = {
 };
 
 /** Scan args left-to-right, validating every `--tags` option where it appears. */
-const scanTaggedArgs = <Kind extends string>(
-  args: string[],
-  readOther: (
-    args: string[],
-    index: number,
-    arg: string,
-  ) => { next: number; value: TaggedPiece<Kind> },
-): {
-  tagFields: { tags?: string };
-  valuesOf: (kind: Kind) => string[];
-} => {
-  const pieces = unfold<number, TaggedPiece<Kind>>(0, (index) => {
-    const arg = args[index];
-    if (arg === undefined) return null;
-    if (arg === "--tags") {
-      return {
-        next: index + 2,
-        value: {
-          kind: "tags",
-          values: [validateFlagValue(args[index + 1], TAGS_ERROR)],
-        },
-      };
-    }
-    return readOther(args, index, arg);
-  });
-  const valuesOf = (kind: Kind | "tags"): string[] =>
-    pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
-  // Like repeated flags anywhere, the last --tags value wins.
-  const tags = valuesOf("tags").at(-1);
-  return {
-    tagFields: tags === undefined ? {} : { tags },
-    valuesOf: (kind) => valuesOf(kind),
+const parseTaggedArgs =
+  <Kind extends string, Result>(
+    readOther: (
+      args: string[],
+      index: number,
+      arg: string,
+    ) => { next: number; value: TaggedPiece<Kind> },
+    build: (
+      tagFields: { tags?: string },
+      valuesOf: (kind: Kind) => string[],
+    ) => Result,
+  ) =>
+  (args: string[]): Result => {
+    const pieces = unfold<number, TaggedPiece<Kind>>(0, (index) => {
+      const arg = args[index];
+      if (arg === undefined) return null;
+      if (arg === "--tags") {
+        return {
+          next: index + 2,
+          value: {
+            kind: "tags",
+            values: [validateFlagValue(args[index + 1], TAGS_ERROR)],
+          },
+        };
+      }
+      return readOther(args, index, arg);
+    });
+    const valuesOf = (kind: Kind | "tags"): string[] =>
+      pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
+    // Like repeated flags anywhere, the last --tags value wins.
+    const tags = valuesOf("tags").at(-1);
+    return build(tags === undefined ? {} : { tags }, (kind) => valuesOf(kind));
   };
-};
 
-export const parseSpecArgs = (args: string[]): SpecCliOptions => {
-  const { tagFields, valuesOf } = scanTaggedArgs<"path">(
-    args,
+const singlePiece = <Kind extends string>(
+  index: number,
+  kind: Kind,
+  value: string,
+): { next: number; value: TaggedPiece<Kind> } => ({
+  next: index + 1,
+  value: { kind, values: [value] },
+});
+
+export const parseSpecArgs: (args: string[]) => SpecCliOptions =
+  parseTaggedArgs<"coverage" | "path", SpecCliOptions>(
     (_all, index, arg) => {
+      if (arg === "--coverage") return singlePiece(index, "coverage", "1");
       if (arg.startsWith("--")) throw new Error(`Unknown specs option ${arg}`);
-      return { next: index + 1, value: { kind: "path", values: [arg] } };
+      return singlePiece(index, "path", arg);
     },
+    (tagFields, valuesOf) => ({
+      ...(valuesOf("coverage").length > 0 ? { coverage: true } : {}),
+      ...tagFields,
+      paths: valuesOf("path"),
+    }),
   );
-  return { ...tagFields, paths: valuesOf("path") };
-};
 
-export const focusedTargets = (args: string[]): FocusedTargets => {
-  const { tagFields, valuesOf } = scanTaggedArgs<"spec" | "test">(
-    args,
+export const focusedTargets: (args: string[]) => FocusedTargets =
+  parseTaggedArgs<"spec" | "test", FocusedTargets>(
     (all, index, arg) => {
       const directCount = directArgumentCount(all, index);
       if (directCount > 0) {
@@ -122,18 +142,15 @@ export const focusedTargets = (args: string[]): FocusedTargets => {
           },
         };
       }
-      return {
-        next: index + 1,
-        value: {
-          kind: isFeaturePath(arg) || isSpecPath(arg) ? "spec" : "test",
-          values: [arg],
-        },
-      };
+      return singlePiece(
+        index,
+        isFeaturePath(arg) || isSpecPath(arg) ? "spec" : "test",
+        arg,
+      );
     },
+    (tagFields, valuesOf) => ({
+      ...tagFields,
+      specPaths: valuesOf("spec"),
+      testArgs: valuesOf("test"),
+    }),
   );
-  return {
-    ...tagFields,
-    specPaths: valuesOf("spec"),
-    testArgs: valuesOf("test"),
-  };
-};

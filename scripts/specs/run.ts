@@ -58,7 +58,7 @@ interface SpecRunControls {
 /** A tag no Feature carries, so asking for it selects nothing at all. */
 const NO_MATCHING_CASE_TAG = "@__tickets_no_matching_case__";
 
-const DEFAULT_ENVIRONMENT: SpecRunEnvironment = {
+export const DEFAULT_SPEC_ENVIRONMENT: SpecRunEnvironment = {
   reportDir: SPEC_REPORT_DIR,
   support: SPEC_SUPPORT_GLOBS,
 };
@@ -110,24 +110,81 @@ const runEnvironment = (
   return { ...environment.env, ...controls.env };
 };
 
-export const runSpecs = async (
-  options: RunSpecsOptions = {},
-  environment: SpecRunEnvironment = DEFAULT_ENVIRONMENT,
-  controls: SpecRunControls = {},
-): Promise<SpecRunSummary> => {
+const executeCucumber = async (
+  options: CompleteRunSpecsOptions,
+  environment: SpecRunEnvironment,
+  env: Record<string, string> | undefined,
+): Promise<{ messages: Envelope[]; success: boolean }> => {
+  const { items: messages, result } = await collectItemsAsync(
+    (emit: (message: Envelope) => void) =>
+      withProcessEnvironment(env, async () =>
+        runCucumber(
+          await cucumberConfiguration(options, environment),
+          { cwd: projectRoot },
+          emit,
+        ),
+      ),
+  );
+  return { messages, success: result.success };
+};
+
+export interface SpecBatchOptions {
+  paths: string[];
+  reports: boolean;
+  tags: string;
+}
+
+/** Run one in-process Cucumber batch (parallel: 0) and return its messages. */
+export const runSpecBatch = async (
+  options: SpecBatchOptions,
+  environment: SpecRunEnvironment,
+): Promise<{ messages: Envelope[]; success: boolean }> => {
+  if (options.reports) {
+    await Deno.mkdir(environment.reportDir, { recursive: true });
+  }
+  return await executeCucumber(
+    { ...options, enforceUnused: false, parallel: 0 },
+    environment,
+    environment.env,
+  );
+};
+
+export interface PreparedSpecSelection {
+  catalog: SpecCatalog;
+  defaultWorkers: number;
+  paths: string[];
+  reports: boolean;
+  selectedPaths: string[];
+}
+
+/** Prepare reports, load the catalog, select cases, and compute worker count. */
+export const prepareSpecSelection = async (
+  options: RunSpecsOptions,
+  environment: SpecRunEnvironment,
+  beforeRun?: (catalog: SpecCatalog) => void | Promise<void>,
+): Promise<PreparedSpecSelection> => {
   // Only a missing value takes the default, so an explicit one always wins.
   const { paths = ["specs"], reports = true, tags = "" } = options;
   if (reports) await prepareReports(environment.reportDir);
   const catalog = await readSpecCatalog(paths);
-  await controls.beforeRun?.(catalog);
+  await beforeRun?.(catalog);
   const selectedPaths = selectSpecCases(catalog, tags);
-  const {
-    parallel = specWorkerCount(
-      selectedPaths.length,
-      Deno.env.get("DENO_JOBS"),
-      navigator.hardwareConcurrency,
-    ),
-  } = controls;
+  const defaultWorkers = specWorkerCount(
+    selectedPaths.length,
+    Deno.env.get("DENO_JOBS"),
+    navigator.hardwareConcurrency,
+  );
+  return { catalog, defaultWorkers, paths, reports, selectedPaths };
+};
+
+export const runSpecs = async (
+  options: RunSpecsOptions = {},
+  environment: SpecRunEnvironment = DEFAULT_SPEC_ENVIRONMENT,
+  controls: SpecRunControls = {},
+): Promise<SpecRunSummary> => {
+  const { catalog, defaultWorkers, paths, reports, selectedPaths } =
+    await prepareSpecSelection(options, environment, controls.beforeRun);
+  const { parallel = defaultWorkers } = controls;
   const complete: CompleteRunSpecsOptions = {
     enforceUnused: shouldCheckUnusedSteps(options),
     parallel,
@@ -138,19 +195,14 @@ export const runSpecs = async (
         ? NO_MATCHING_CASE_TAG
         : "",
   };
-  const { items: messages, result } = await collectItemsAsync(
-    (emit: (message: Envelope) => void) =>
-      withProcessEnvironment(runEnvironment(environment, controls), async () =>
-        runCucumber(
-          await cucumberConfiguration(complete, environment),
-          { cwd: projectRoot },
-          emit,
-        ),
-      ),
+  const { messages, success: cucumberSuccess } = await executeCucumber(
+    complete,
+    environment,
+    runEnvironment(environment, controls),
   );
   const issues = messageIssues(messages, complete.enforceUnused);
   for (const issue of issues) console.error(issue);
-  const success = result.success && issues.length === 0;
+  const success = cucumberSuccess && issues.length === 0;
   if (success) await controls.onSuccess?.(messages, catalog);
   return {
     failures: success ? [] : [...failureSummaries(messages), ...issues],

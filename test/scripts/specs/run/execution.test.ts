@@ -1,7 +1,6 @@
 import type { Envelope } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
 import { runSpecs } from "#scripts/specs/run.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
 import { CONCURRENT_ROWS } from "#test/scripts/specs/fixtures/concurrent.steps.ts";
@@ -11,9 +10,12 @@ import {
 } from "#test/scripts/specs/fixtures/record-step.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
+  collectComplaints,
   createOutlineFixture,
   type OutlineFixture,
   removeOutlineFixture,
+  WORKING_OUTLINE_STEPS,
+  withOutline,
 } from "./outline-fixture.ts";
 
 const readMessages = async (reportDir: string): Promise<Envelope[]> =>
@@ -22,42 +24,17 @@ const readMessages = async (reportDir: string): Promise<Envelope[]> =>
     .split("\n")
     .map((line) => JSON.parse(line));
 
-const WORKING_STEPS = "test/scripts/specs/fixtures/selected.steps.ts";
-
 /** Run the throwaway Feature, with whatever is passed layered on top. */
 const runOutline = async (
   fixture: OutlineFixture,
   options: Parameters<typeof runSpecs>[0],
-  support: string[] = [WORKING_STEPS],
+  support: string[] = [WORKING_OUTLINE_STEPS],
 ): Promise<{ success: boolean }> =>
   await runSpecs(
     { paths: [fixture.featurePath], ...options },
     { reportDir: fixture.environment.reportDir, support },
     { env: { [SPEC_RUNS_PATH_ENV]: fixture.runsPath }, parallel: 0 },
   );
-
-const withOutline = async (
-  body: (fixture: OutlineFixture) => Promise<void>,
-): Promise<void> => {
-  const fixture = await createOutlineFixture(WORKING_STEPS);
-  try {
-    await body(fixture);
-  } finally {
-    await removeOutlineFixture(fixture);
-  }
-};
-
-/** Everything the run complained about while it ran. */
-const complaintsFrom = async (
-  run: () => Promise<unknown>,
-): Promise<string[]> => {
-  const complaints: string[] = [];
-  using _error = stub(console, "error", (...parts: unknown[]) => {
-    complaints.push(parts.map(String).join(" "));
-  });
-  await run();
-  return complaints;
-};
 
 describe("Cucumber execution", () => {
   it("requires the path used to record selected examples", () => {
@@ -239,7 +216,7 @@ describe("Cucumber execution", () => {
 
   it("runs a failing case once instead of trying it again", async () => {
     await withOutline(async (fixture) => {
-      const complaints = await complaintsFrom(() =>
+      const { complaints } = await collectComplaints(() =>
         runOutline(fixture, { tags: "@case:payment.selection-first" }, [
           "test/scripts/specs/fixtures/failing.steps.ts",
         ]),

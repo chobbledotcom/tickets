@@ -5,12 +5,18 @@ import {
 } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { failureSummaries, messageIssues } from "#scripts/specs/messages.ts";
+import {
+  failureSummaries,
+  mergeWorkerSummaries,
+  messageIssues,
+  summarizeWorkerMessages,
+} from "#scripts/specs/messages.ts";
 import {
   focusedTargets,
   parseSpecArgs,
   shouldCheckUnusedSteps,
   shouldRunFocusedSpecs,
+  specRunOptions,
 } from "#scripts/specs/options.ts";
 import { putsThingsBack } from "#test/specs/support/memory.ts";
 import {
@@ -226,12 +232,132 @@ describe("Cucumber runner", () => {
     );
   });
 
-  it("parses focused paths and a tag expression", () => {
+  it("parses focused paths, coverage, and a tag expression", () => {
     expect(parseSpecArgs(["specs/a.feature", "--tags", "@risk:high"])).toEqual({
       paths: ["specs/a.feature"],
       tags: "@risk:high",
     });
+    expect(parseSpecArgs(["--coverage"])).toEqual({
+      coverage: true,
+      paths: [],
+    });
+    expect(
+      parseSpecArgs(["--coverage", "specs/a.feature", "--tags", "@risk:high"]),
+    ).toEqual({
+      coverage: true,
+      paths: ["specs/a.feature"],
+      tags: "@risk:high",
+    });
     expect(parseSpecArgs([])).toEqual({ paths: [] });
+  });
+
+  it("builds spec run options from parsed paths and tags", () => {
+    expect(specRunOptions(["specs/a.feature"], "@risk:high")).toEqual({
+      paths: ["specs/a.feature"],
+      tags: "@risk:high",
+    });
+    expect(specRunOptions([])).toEqual({});
+  });
+
+  it("merges worker message summaries across parallel coverage workers", () => {
+    const stepWithLocation = (
+      id: string,
+      pattern: string,
+      line: number,
+    ): Envelope => ({
+      stepDefinition: {
+        id,
+        pattern: {
+          source: pattern,
+          type: StepDefinitionPatternType.CUCUMBER_EXPRESSION,
+        },
+        sourceReference: { location: { line }, uri: "steps.ts" },
+      },
+    });
+    const anonymousStep: Envelope = {
+      stepDefinition: {
+        id: "anon-id",
+        pattern: {
+          source: "orphan step",
+          type: StepDefinitionPatternType.CUCUMBER_EXPRESSION,
+        },
+        sourceReference: {},
+      },
+    };
+    const workerA = summarizeWorkerMessages(
+      [
+        startedCase,
+        stepWithLocation("uuid-a1", "step one", 10),
+        stepWithLocation("uuid-a2", "step two", 20),
+        anonymousStep,
+        {
+          testCase: {
+            id: "case-a",
+            pickleId: "pickle-a",
+            testSteps: [{ id: "ts-a", stepDefinitionIds: ["uuid-a1"] }],
+          },
+        },
+      ],
+      true,
+    );
+    const workerB = summarizeWorkerMessages(
+      [
+        startedCase,
+        stepWithLocation("uuid-b1", "step one", 10),
+        stepWithLocation("uuid-b2", "step two", 20),
+        anonymousStep,
+        {
+          testCase: {
+            id: "case-b",
+            pickleId: "pickle-b",
+            testSteps: [{ id: "ts-b", stepDefinitionIds: ["uuid-b2"] }],
+          },
+        },
+      ],
+      true,
+    );
+
+    expect(mergeWorkerSummaries([workerA, workerB], true)).toEqual({
+      failures: ["Unused Cucumber step definition unknown:0:orphan step"],
+      issues: ["Unused Cucumber step definition unknown:0:orphan step"],
+      success: false,
+    });
+    expect(mergeWorkerSummaries([workerA, workerB], false)).toEqual({
+      failures: [],
+      issues: [],
+      success: true,
+    });
+
+    const emptyWorker = summarizeWorkerMessages([], true);
+    expect(mergeWorkerSummaries([emptyWorker], false)).toEqual({
+      failures: ["Cucumber selected no scenarios"],
+      issues: ["Cucumber selected no scenarios"],
+      success: false,
+    });
+
+    const failedWorker = summarizeWorkerMessages(
+      [
+        startedCase,
+        {
+          testStepFinished: {
+            testCaseStartedId: "started",
+            testStepId: "step",
+            testStepResult: {
+              duration: timestamp,
+              message: "AssertionError: wrong total",
+              status: TestStepResultStatus.FAILED,
+            },
+            timestamp,
+          },
+        },
+      ],
+      false,
+    );
+    expect(mergeWorkerSummaries([workerA, failedWorker], false)).toEqual({
+      failures: ["Scenario: AssertionError: wrong total"],
+      issues: [],
+      success: false,
+    });
   });
 
   it("rejects missing and unknown command options", () => {

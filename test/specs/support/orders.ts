@@ -34,7 +34,6 @@ export const orderJourney = async (
     paid?: boolean;
     rows: (catalog: JourneyCatalog) => StoredOrderRow[];
     select: { packages: string[]; listings: string[]; date?: string };
-    through?: (ctx: OrderJourneyCtx) => Promise<void>;
   },
 ): Promise<OrderJourneyCtx> => {
   const ctx = await runOrderJourney({

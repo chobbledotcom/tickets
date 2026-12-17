@@ -1,9 +1,19 @@
 import {
   type Envelope,
+  type StepDefinition,
   type TestStep,
   TestStepResultStatus,
 } from "@cucumber/messages";
 import { filter, flatMap, map, mapNotNullish } from "#fp";
+
+export interface WorkerMessageSummary {
+  definedSteps: string[];
+  failures: string[];
+  issues: string[];
+  resultSuccess: boolean;
+  startedCases: number;
+  usedSteps: string[];
+}
 
 const REJECTED_STATUSES = new Set([
   TestStepResultStatus.AMBIGUOUS,
@@ -99,4 +109,70 @@ export const failureSummaries = (messages: readonly Envelope[]): string[] => {
     }
     return;
   })(messages);
+};
+
+/** Stable cross-worker key for a step definition (raw ids are random UUIDs). */
+const stableStepKey = (step: StepDefinition): string => {
+  const uri = step.sourceReference.uri ?? "unknown";
+  const line = step.sourceReference.location?.line ?? 0;
+  return `${uri}:${line}:${step.pattern.source}`;
+};
+
+/** Summarize one worker's Cucumber messages for cross-worker merging. */
+export const summarizeWorkerMessages = (
+  messages: Envelope[],
+  resultSuccess: boolean,
+): WorkerMessageSummary => {
+  const keyById = envelopeMap(messages, (message) =>
+    message.stepDefinition
+      ? ([
+          message.stepDefinition.id,
+          stableStepKey(message.stepDefinition),
+        ] as const)
+      : undefined,
+  );
+  const usedIds = new Set(flatMap(usedDefinitionIds)(messages));
+  const usedSteps = [
+    ...new Set(mapNotNullish((id: string) => keyById.get(id))([...usedIds])),
+  ];
+  const startedCases = filter(
+    (message: Envelope) => message.testCaseStarted !== undefined,
+  )(messages).length;
+  return {
+    definedSteps: [...new Set(keyById.values())],
+    failures: failureSummaries(messages),
+    issues: [...new Set(flatMap(executionIssues)(messages))].toSorted(),
+    resultSuccess,
+    startedCases,
+    usedSteps,
+  };
+};
+
+/** Merge summaries from parallel coverage workers into one run outcome. */
+export const mergeWorkerSummaries = (
+  summaries: readonly WorkerMessageSummary[],
+  enforceUnused: boolean,
+): { failures: string[]; issues: string[]; success: boolean } => {
+  const startedCases = summaries.reduce(
+    (sum, summary) => sum + summary.startedCases,
+    0,
+  );
+  const defined = [...new Set(summaries.flatMap((s) => s.definedSteps))];
+  const used = new Set(summaries.flatMap((s) => s.usedSteps));
+  const issues = [
+    ...new Set([
+      ...(startedCases > 0 ? [] : ["Cucumber selected no scenarios"]),
+      ...summaries.flatMap((s) => s.issues),
+      ...(enforceUnused ? unusedIssues(defined, used) : []),
+    ]),
+  ].toSorted();
+  const success =
+    summaries.every((s) => s.resultSuccess) && issues.length === 0;
+  return {
+    failures: success
+      ? []
+      : [...summaries.flatMap((s) => s.failures), ...issues],
+    issues,
+    success,
+  };
 };
