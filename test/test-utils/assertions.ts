@@ -303,3 +303,9 @@ export const expectCheckoutRedirect = (response: Response): string =>
 
 export const getHeader = (response: Response, name: string): string =>
   response.headers.get(name)!;
+
+/** Assert `items` holds exactly one element and return it. */
+export const expectSingle = <T>(items: readonly T[]): T => {
+  expect(items).toHaveLength(1);
+  return items[0]!;
+};

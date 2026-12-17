@@ -35,7 +35,7 @@ import {
 import {
   stripePaidInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 
 type SubscriptionRead = ProviderRead<StripeSubscription>;
 

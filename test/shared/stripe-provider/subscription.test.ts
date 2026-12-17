@@ -14,13 +14,13 @@ import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { asSession } from "#test-utils/payment-session.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
+import { describeStripe } from "#test-utils/stripe/harness.ts";
 import {
   stripeCheckoutSession,
-  stripeClient,
   stripeFirstInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
-import { describeStripe } from "#test-utils/stripe/harness.ts";
+} from "#test-utils/stripe/payloads.ts";
 
 const NOW_MS = Date.parse("2026-11-10T09:00:00Z");
 const ADDED = { mode: "add_to_total", rateBasisPoints: 2000 } as const;

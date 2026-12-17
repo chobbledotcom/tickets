@@ -5,7 +5,7 @@ import {
   stripeFirstInvoice,
   stripeSubscription,
   subscriptionItems,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 
 const invoicePaidBy = (
   entries: { intent: string | null; status: string; type: string }[],

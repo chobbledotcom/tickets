@@ -20,7 +20,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   stripePaidInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 import { stubSubscriptionRead } from "#test-utils/stripe/subscription-checkout.ts";
 
 const withoutRenewals: readonly (readonly [string, StripePaidInvoice[]])[] = [

@@ -13,10 +13,10 @@ import {
 import {
   lineFor,
   stripeApiError,
-  stripeCheckoutSession,
   stripeClient,
 } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 
 describeStripe("stripe-provider", () => {
   it("identifies itself as Stripe", () => {

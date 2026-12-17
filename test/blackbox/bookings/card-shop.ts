@@ -32,10 +32,12 @@ export interface CardShop {
   readonly owner: App;
 }
 
-/** Open a shop with one 1000 listing that takes Stripe payments. A buyer who
- * books it is sent on to `THANK_YOU_URL`. Close the fake with
- * `shop.fake.close()` when the test ends. */
-export const openCardShop = async (): Promise<CardShop> => {
+/** Start the fake Stripe server and configure Stripe payments through the admin
+ * settings form. Close `fake` when the test ends. */
+export const enableFakeStripe = async (): Promise<{
+  readonly fake: FakeStripe;
+  readonly owner: App;
+}> => {
   const fake = await startFakeStripe();
   const owner = createApp(inProcess);
   await owner.logIn();
@@ -50,6 +52,14 @@ export const openCardShop = async (): Promise<CardShop> => {
     "/admin/settings/stripe",
   );
   expect(saved.location).toContain("form=settings-stripe");
+  return { fake, owner };
+};
+
+/** Open a shop with one 1000 listing that takes Stripe payments. A buyer who
+ * books it is sent on to `THANK_YOU_URL`. Close the fake with
+ * `shop.fake.close()` when the test ends. */
+export const openCardShop = async (): Promise<CardShop> => {
+  const { fake, owner } = await enableFakeStripe();
   const api = await openApi(owner);
   const listing = await addListing(api, {
     max_attendees: 10,
@@ -120,12 +130,12 @@ export const checkOutBalance = async (
 };
 
 /** Send Stripe's signed "checkout completed" callback for a checkout. */
-export const deliverPayment = async (
-  shop: CardShop,
+export const deliverFakePayment = async (
+  fake: FakeStripe,
   checkout: FakeCheckout,
   changes?: Parameters<FakeStripe["completedEvent"]>[1],
 ): Promise<Response> => {
-  const { body, signature } = await shop.fake.completedEvent(checkout, changes);
+  const { body, signature } = await fake.completedEvent(checkout, changes);
   return await inProcess(
     new Request("http://localhost/payment/webhook", {
       body,
@@ -138,6 +148,13 @@ export const deliverPayment = async (
     }),
   );
 };
+
+/** Send Stripe's signed "checkout completed" callback for a shop checkout. */
+export const deliverPayment = (
+  shop: CardShop,
+  checkout: FakeCheckout,
+  changes?: Parameters<FakeStripe["completedEvent"]>[1],
+): Promise<Response> => deliverFakePayment(shop.fake, checkout, changes);
 
 const Roster = v.object({
   attendees: v.array(v.looseObject({ name: v.string(), quantity: v.number() })),
@@ -160,5 +177,7 @@ export const cancelPage = (checkout: FakeCheckout) =>
   createApp(inProcess).get(`/payment/cancel?session_id=${checkout.id}`);
 
 /** The page that a buyer who comes back from Stripe sees. */
-export const returnPage = (checkout: FakeCheckout) =>
-  createApp(inProcess).get(`/payment/success?session_id=${checkout.id}`);
+export const returnPage = (
+  checkout: FakeCheckout,
+  app: App = createApp(inProcess),
+) => app.get(`/payment/success?session_id=${checkout.id}`);

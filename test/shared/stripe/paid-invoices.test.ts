@@ -4,10 +4,8 @@ import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  stripeClient,
-  stripePaidInvoice,
-} from "#test-utils/stripe/fixtures.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
+import { stripePaidInvoice } from "#test-utils/stripe/payloads.ts";
 
 /** Read the paid invoices while Stripe answers `invoices`. */
 const readAnswering = async (

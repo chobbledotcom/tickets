@@ -8,7 +8,6 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
 import { paymentsApi } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { followRedirect } from "#test-utils/assertions/redirect.ts";
@@ -19,8 +18,8 @@ import { chargeMoney } from "#test-utils/payment-state.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withRefundMock } from "#test-utils/refund-routes.ts";
 import { mockRequest } from "#test-utils/request.ts";
-import { stubCheckoutSession } from "#test-utils/stripe/responses.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 // -- Public-payment driver (mirrors server-payments-success.test.ts) ------ //
 
@@ -69,18 +68,12 @@ export const withStripeSuccess = async (
     },
     order.total,
   );
-  using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
-    Promise.resolve(
-      stubCheckoutSession({
-        amount_total: order.total,
-        currency: "gbp",
-        id: sessionId,
-        metadata,
-        payment_intent: order.paymentIntent,
-        payment_status: "paid",
-      }),
-    ),
-  );
+  using _mockRetrieve = stubRetrieveCheckoutSession({
+    amountTotal: order.total,
+    metadata,
+    paymentIntent: order.paymentIntent,
+    sessionId,
+  });
   await body(
     await handleRequest(
       mockRequest(`/payment/success?session_id=${sessionId}`),

@@ -35,7 +35,7 @@ import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 import { expectOnePairOfLegs } from "#test-utils/rejected-charge.ts";
 import { setupStripe } from "#test-utils/settings.ts";
-import { stripeFirstInvoice } from "#test-utils/stripe/fixtures.ts";
+import { stripeFirstInvoice } from "#test-utils/stripe/payloads.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 const processed = async () =>

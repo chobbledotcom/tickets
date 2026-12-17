@@ -11,10 +11,8 @@ import {
   setupStripe,
   setupSumUp,
 } from "#test-utils/settings.ts";
-import {
-  stripeCheckoutSession,
-  stripeClient,
-} from "#test-utils/stripe/fixtures.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 import { scanRequest } from "./helpers.ts";
 
 describeWithEnv("subscription QR checkout", { db: true }, () => {
