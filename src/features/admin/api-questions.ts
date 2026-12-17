@@ -18,11 +18,7 @@ import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
 import { recordTextChild } from "#shared/rest/child-surface.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import {
-  type RequiredTextReader,
-  withApiEntity,
-  withRequiredText,
-} from "#shared/rest/crud-parsers.ts";
+import { withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -33,17 +29,11 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 // DELETE /api/admin/questions/:questionId/answers/:answerId take the shared
 // DeleteBody the crud-parsers module exports.
 
-/** The answer write's text read: the shared required-text rule, then the
- *  form's input cap with the form's own words. */
-const withAnswerText: RequiredTextReader = (body, run) =>
-  withRequiredText(body, (text) => {
-    const tooLong = tooLongErrorOrNull([
-      { label: t("questions.answer_label"), max: MAX_INPUT_LENGTH, text },
-    ]);
-    return tooLong === null
-      ? run(text)
-      : Promise.resolve(apiErrorResponse(tooLong));
-  });
+/** The answer write's text cap, with the form's own words. */
+const answerTextError = (text: string): string | null =>
+  tooLongErrorOrNull([
+    { label: t("questions.answer_label"), max: MAX_INPUT_LENGTH, text },
+  ]);
 
 /** Every answer row the API answers with carries its selection total, the
  *  "Times selected" count the question page shows. The JSON API sends each
@@ -103,13 +93,13 @@ export const questionApiRoutes = recordApi(questionRecord, {
     answers: recordTextChild(questionRecord, "answers", {
       childLabel: "Answer",
       confirmLabel: "Answer text",
-      reader: withAnswerText,
       // Free-text questions collect a typed value, never an answer id, so
       // the request is refused with the same message the HTML form answers.
       refuseAdd: (question) =>
         question.displayType === "free_text"
           ? apiErrorResponse(t("questions.answers.free_text_no_options"))
           : null,
+      validateText: answerTextError,
       writes: answerWrites,
     }),
   },

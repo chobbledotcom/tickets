@@ -10,7 +10,6 @@
  * refuses every route while that feature is off.
  */
 
-import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import {
   createExternalSourceLink,
@@ -29,7 +28,6 @@ import {
   externalLinkTargets,
 } from "#db/external-sources/target.ts";
 import {
-  EXTERNAL_LINK_KINDS,
   type ExternalLinkFilter,
   type ExternalLinkKind,
   ExternalLinkKindSchema,
@@ -38,115 +36,50 @@ import {
   type ExternalSourceLink,
 } from "#db/external-sources/types.ts";
 import { externalLinkUrl } from "#db/external-sources/url.ts";
-import { records } from "#db/record-table.ts";
 import { requiredMapValue } from "#fp";
-import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import { ExclusiveExternalTargetSchema } from "#shared/admin-api-external-sources.ts";
+import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { withinCaps } from "#shared/forms/text-cap.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import {
+  apiFaultText,
+  oneOfRule,
+  readParam,
+  requiredSingle,
+} from "#shared/param-faults.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
-import { apiEntityGate, requireTextField } from "#shared/rest/crud-parsers.ts";
+import { recordChild } from "#shared/rest/child-surface.ts";
+import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import {
-  isPositiveSafeInteger,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
-/** The refused link kind message names the values the picklist accepts, so the
- *  two cannot drift apart. */
-const LINK_KIND_VALUES = EXTERNAL_LINK_KINDS.join(", ");
-
-/** One link kind, from a body field or a query value. */
-const parseLinkKind = (value: unknown): Result<ExternalLinkKind> => {
-  const parsed = v.safeParse(ExternalLinkKindSchema, value);
-  return parsed.success
-    ? okResult(parsed.output)
-    : errorResult(`link_type must be one of: ${LINK_KIND_VALUES}`);
-};
-
-/** The external id a body carries: non-empty text of a bounded length. */
-export const requiredExternalId = (
-  body: Record<string, unknown>,
-): Result<string> => {
-  const externalId = requireTextField(body, "external_id");
-  if (!externalId.ok) return externalId;
-  return withinCaps(
-    [{ label: "external_id", max: MAX_INPUT_LENGTH, text: externalId.value }],
-    externalId.value,
-  );
-};
-
-/** The external id and source id that one body names, or none. */
-export const externalLinkReference = (body: {
-  readonly external_id?: unknown;
-  readonly external_source_id?: unknown;
-}) => {
-  const { external_id: externalId, external_source_id: sourceId } = body;
-  if (externalId === undefined && sourceId === undefined) {
-    return okResult(undefined);
-  }
-  if (externalId === undefined || sourceId === undefined) {
-    return errorResult("external_source_id and external_id go together");
-  }
-  if (typeof sourceId !== "number" || !isPositiveSafeInteger(sourceId)) {
-    return errorResult(
-      "external_source_id must be a whole number of 1 or more",
-    );
-  }
-  const checked = requiredExternalId({ external_id: externalId });
-  return checked.ok
-    ? okResult({ externalId: checked.value, sourceId })
-    : checked;
-};
-
-/** One link write: the record's kind, which one, and its id at the source. An
- *  absent external id means the other system has not named the record yet. */
-const parseLinkWrite = (
-  body: Record<string, unknown>,
-): Result<ExternalLinkWrite> => {
-  const supplied = body.external_id;
-  const externalId: Result<string | null> =
-    supplied === undefined || supplied === null
-      ? okResult(null)
-      : requiredExternalId(body);
-  if (!externalId.ok) return externalId;
-  const linkType = parseLinkKind(body.link_type);
-  if (!linkType.ok) return linkType;
-  const { link_id: linkId } = body;
-  if (typeof linkId !== "number" || !isPositiveSafeInteger(linkId)) {
-    return errorResult("link_id must be a whole number of 1 or more");
-  }
-  return okResult({
-    externalId: externalId.value,
-    linkId,
-    linkType: linkType.value,
-  });
-};
+const LINK_TYPE_PARAM = requiredSingle(
+  ExternalLinkKindSchema,
+  oneOfRule(ExternalLinkKindSchema),
+);
+const LINK_ID_PARAM = requiredSingle(
+  PositiveIntSchema,
+  "must be a whole number of 1 or more",
+);
+const EXTERNAL_ID_PARAM = requiredSingle(NonEmptyTextSchema, "is required");
 
 /** The one record a links read asks for. Both parts are required. */
 const parseRecordSearch = (
   params: URLSearchParams,
 ): Result<ExternalLinkTarget> => {
-  const rawType = params.get("link_type");
-  const rawId = params.get("link_id");
-  if (rawType === null || rawId === null) {
+  if (params.get("link_type") === null || params.get("link_id") === null) {
     return errorResult("link_type and link_id go together");
   }
-  const linkType = parseLinkKind(rawType);
-  if (!linkType.ok) return linkType;
-  const linkId = parsePositiveInt(rawId);
-  if (linkId === null) {
-    return errorResult("link_id must be a whole number of 1 or more");
-  }
-  return okResult(externalLinkTargets.of(linkType.value)(linkId));
+  const linkType = readParam(params, "link_type", LINK_TYPE_PARAM);
+  if (!linkType.ok) return errorResult(apiFaultText(linkType.error));
+  const linkId = readParam(params, "link_id", LINK_ID_PARAM);
+  if (!linkId.ok) return errorResult(apiFaultText(linkId.error));
+  return okResult(externalLinkTargets.of(linkType.value)(linkId.value));
 };
 
 /** The filter a links read keeps: by external id, by the record a link points
@@ -166,7 +99,7 @@ const parseLinkFilter = (
         linkId: target.value.id,
         linkType: target.value.kind,
       })
-    : errorResult(target.error);
+    : target;
 };
 
 /** One link as a response carries it, under its column names. Its sealed
@@ -180,68 +113,6 @@ const toLinkResponse = (
     url: externalLinkUrl(pattern, link.externalId),
   });
 
-const sourcePolicy = recordJsonPolicy(externalSourceRecord.list);
-
-/** The parent gate every link route runs. The read pins to the primary, so a
- *  link created right after its source can always see the source. */
-const sourceGate = apiEntityGate(
-  records.external_sources.findPrimary,
-  "Source",
-  sourcePolicy,
-);
-
-/** Everything one link route receives: its request, the route parameters, the
- *  source the route names, and the raw body. */
-type LinkRouteInputs = {
-  body: Record<string, unknown>;
-  params: RouteParams;
-  request: Request;
-  source: ExternalSource;
-};
-
-/** One link route under the source it names. The source read pins to the
- *  primary, so a link created right after its source can see the source. */
-const underSource =
-  (run: (inputs: LinkRouteInputs) => Promise<Response>): RouteHandlerFn =>
-  (request, params) =>
-    sourceGate(request, Number(params.sourceId), (source, body) =>
-      run({ body, params, request, source }),
-    );
-
-/** One route that changes or deletes the link it names under the source. */
-const withExistingLink = (
-  run: (
-    inputs: LinkRouteInputs & { link: ExternalSourceLink },
-  ) => Promise<Response>,
-): RouteHandlerFn =>
-  underSource(async (inputs) => {
-    const link = await getExternalSourceLink(
-      inputs.source.id,
-      Number(inputs.params.linkId),
-    );
-    if (link === null) return apiErrorResponse("Link not found", 404);
-    return run({ ...inputs, link });
-  });
-
-/** One source's links, oldest first. A query narrows them to one external id
- *  or to the links of one record. */
-const handleLinkList = underSource(async ({ request, source }) => {
-  const filter = parseLinkFilter(new URL(request.url).searchParams);
-  if (!filter.ok) return apiErrorResponse(filter.error);
-  const links = await listExternalSourceLinks(source.id, filter.value);
-  return jsonResponse({
-    links: links.map((link) => toLinkResponse(link, source.urlPattern)),
-  });
-});
-
-/** One read the owner's tools ask for, addressed by the query string. */
-const ownerRead =
-  (run: (params: URLSearchParams) => Promise<Response>): RouteHandlerFn =>
-  (request) =>
-    withAuth(request, sourcePolicy, async () =>
-      run(new URL(request.url).searchParams),
-    );
-
 /** One link as a cross-source answer carries it: the row, the address the
  *  source's pattern gives it, and the source's name. */
 const toSourceLinkResponse = (
@@ -252,37 +123,15 @@ const toSourceLinkResponse = (
   source_name: source.name,
 });
 
-/** Every source's links that name one record, with the source that holds
- *  each. This is the read an admin record page needs: one request answers
- *  "where else does this appear?", whatever the number of sources. */
-const handleLinkSearch = ownerRead(async (params) => {
-  const target = parseRecordSearch(params);
-  if (!target.ok) return apiErrorResponse(target.error);
-  const [links, sources] = await Promise.all([
-    listExternalLinksForTarget(target.value),
-    getAllExternalSources(),
-  ]);
-  const byId = sourcesById(sources);
-  return jsonResponse({
-    links: links.map((link) =>
-      toSourceLinkResponse(link, requiredMapValue(byId, link.sourceId)),
-    ),
-  });
-});
-
-/** The record one external id names, in every source that holds it. The id is
- *  hashed once per source, so nothing is decrypted to find it. */
-const handleLinkLookup: RouteHandlerFn = ownerRead(async (params) => {
-  const externalId = params.get("external_id");
-  if (externalId === null || externalId.trim() === "") {
-    return apiErrorResponse("external_id is required");
-  }
-  const matches = await lookupExternalLinks(externalId.trim());
-  return jsonResponse({
-    links: matches.map(({ link, source }) =>
-      toSourceLinkResponse(link, source),
-    ),
-  });
+/** Convert one validated link body into the database write shape. */
+const toLinkWrite = (body: {
+  readonly external_id?: string | null | undefined;
+  readonly link_id: number;
+  readonly link_type: ExternalLinkKind;
+}): ExternalLinkWrite => ({
+  externalId: body.external_id === undefined ? null : body.external_id,
+  linkId: body.link_id,
+  linkType: body.link_type,
 });
 
 /** The text an admin types to confirm one link's delete: its external id, or
@@ -307,28 +156,77 @@ const logLink = (
   source: ExternalSource,
 ): Promise<unknown> => logLinkActivity(action, linkConfirmText(link), source);
 
-/** Run one link write with its parsed input, or answer the parse refusal. */
-const withLinkWrite = async (
-  body: Record<string, unknown>,
-  run: (write: ExternalLinkWrite) => Promise<Response>,
-): Promise<Response> => {
-  const write = parseLinkWrite(body);
-  return write.ok ? run(write.value) : apiErrorResponse(write.error);
-};
+const sourcePolicy = recordJsonPolicy(externalSourceRecord.list);
 
-const handleLinkCreate = underSource(({ body, source }) =>
-  withLinkWrite(body, async (write) => {
-    const exclusive = v.safeParse(
-      ExclusiveExternalTargetSchema,
-      body.exclusive_target,
+/** One read the owner's tools ask for, addressed by the query string. */
+const ownerRead =
+  (run: (params: URLSearchParams) => Promise<Response>): RouteHandlerFn =>
+  (request) =>
+    withAuth(request, sourcePolicy, () =>
+      run(new URL(request.url).searchParams),
     );
-    if (!exclusive.success) {
-      return apiErrorResponse(exclusive.issues[0].message);
-    }
+
+/** One source's links, oldest first. A query narrows them to one external id
+ *  or to the links of one record. */
+const handleLinkList: RouteHandlerFn = (request, { sourceId }) =>
+  withApiEntity(
+    request,
+    externalSourceRecord.loadAfterWrite,
+    sourceId as number,
+    externalSourceRecord.api.label,
+    (source) =>
+      answerParsed(
+        parseLinkFilter(new URL(request.url).searchParams),
+        async (filter) => {
+          const links = await listExternalSourceLinks(source.id, filter);
+          return jsonResponse({
+            links: links.map((link) => toLinkResponse(link, source.urlPattern)),
+          });
+        },
+      ),
+    sourcePolicy,
+  );
+
+/** Every source's links that name one record, with the source that holds
+ *  each. This is the read an admin record page needs: one request answers
+ *  "where else does this appear?", whatever the number of sources. */
+const handleLinkSearch = ownerRead((params) =>
+  answerParsed(parseRecordSearch(params), async (target) => {
+    const [links, sources] = await Promise.all([
+      listExternalLinksForTarget(target),
+      getAllExternalSources(),
+    ]);
+    const byId = sourcesById(sources);
+    return jsonResponse({
+      links: links.map((link) =>
+        toSourceLinkResponse(link, requiredMapValue(byId, link.sourceId)),
+      ),
+    });
+  }),
+);
+
+/** The record one external id names, in every source that holds it. The id is
+ *  hashed once per source, so nothing is decrypted to find it. */
+const handleLinkLookup = ownerRead(async (params) => {
+  const externalId = readParam(params, "external_id", EXTERNAL_ID_PARAM);
+  if (!externalId.ok) return apiErrorResponse(apiFaultText(externalId.error));
+  const matches = await lookupExternalLinks(externalId.value);
+  return jsonResponse({
+    links: matches.map(({ link, source }) =>
+      toSourceLinkResponse(link, source),
+    ),
+  });
+});
+
+const linkChildHandlers = recordChild(externalSourceRecord, "links", {
+  childLabel: "Link",
+  confirmLabel: "Link reference",
+  confirmText: linkConfirmText,
+  create: async (source, body) => {
     const created = await createExternalSourceLink(
       source.id,
-      write,
-      exclusive.output ? source.name : undefined,
+      toLinkWrite(body),
+      body.exclusive_target ? source.name : undefined,
     );
     if (!created.ok) {
       return apiErrorResponse(created.error.message, created.error.status);
@@ -338,41 +236,25 @@ const handleLinkCreate = underSource(({ body, source }) =>
       { link: toLinkResponse(created.value, source.urlPattern) },
       201,
     );
-  }),
-);
-
-const handleLinkUpdate = withExistingLink(({ body, link, source }) =>
-  withLinkWrite(body, async (write) => {
-    const updated = await updateExternalSourceLink(link, write);
+  },
+  loadChild: (source, linkId) => getExternalSourceLink(source.id, linkId),
+  remove: async (source, link) => {
+    await deleteExternalSourceLink(link);
+    await logLink("deleted from", link, source);
+  },
+  update: async (source, link, body) => {
+    const updated = await updateExternalSourceLink(link, toLinkWrite(body));
     if (!updated.ok) {
       return apiErrorResponse(updated.error.message, updated.error.status);
     }
     const stored = await requireExternalSourceLink(source.id, link.id);
     await logLink("updated in", stored, source);
     return jsonResponse({ link: toLinkResponse(stored, source.urlPattern) });
-  }),
-);
-
-const handleLinkDelete = withExistingLink(async ({ body, link, source }) => {
-  const error = verifyIdentifierOrJsonError(
-    linkConfirmText(link),
-    body.confirm_identifier,
-    "Link reference",
-  );
-  if (error) return apiErrorResponse(error);
-  await deleteExternalSourceLink(link);
-  await logLink("deleted from", link, source);
-  return jsonResponse({ status: "ok" });
+  },
 });
 
 export const externalSourceApiRoutes = recordApi(externalSourceRecord, {
-  childHandlers: {
-    links: {
-      create: handleLinkCreate,
-      delete: handleLinkDelete,
-      update: handleLinkUpdate,
-    },
-  },
+  childHandlers: { links: linkChildHandlers },
   customHandlers: {
     linkLookup: handleLinkLookup,
     linkSearch: handleLinkSearch,

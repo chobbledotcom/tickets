@@ -12,10 +12,14 @@
 
 import * as v from "valibot";
 import {
+  EXTERNAL_LINK_KINDS,
   ExternalLinkKindSchema,
   ExternalUrlPatternSchema,
 } from "#db/external-sources/types.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { oneOfRule } from "#shared/param-faults.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
 /** The writable fields of one source as an answer carries them. They are the
  *  name an admin reads and the URL pattern the source uses for one external
@@ -56,20 +60,75 @@ export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
 >;
 
-export const ExclusiveExternalTargetSchema = v.optional(
+/** One external id: trimmed non-empty text within the short-input cap. */
+const RequiredExternalIdSchema = v.pipe(
+  v.string("external_id must be a string"),
+  v.trim(),
+  v.nonEmpty("external_id is required"),
+  v.maxLength(
+    MAX_INPUT_LENGTH,
+    `external_id must be ${MAX_INPUT_LENGTH} characters or fewer`,
+  ),
+);
+
+/** The source id and external id pair another resource's create body carries. */
+const ExternalLinkReferenceSchema = v.object({
+  external_id: RequiredExternalIdSchema,
+  external_source_id: positiveIntegerSchema(
+    "external_source_id must be a whole number of 1 or more",
+  ),
+});
+
+/** The external id and source id that one body names, or none. */
+export const externalLinkReference = (body: {
+  readonly external_id?: unknown;
+  readonly external_source_id?: unknown;
+}): Result<{ externalId: string; sourceId: number } | undefined> => {
+  const { external_id: externalId, external_source_id: sourceId } = body;
+  if (externalId === undefined && sourceId === undefined) {
+    return okResult(undefined);
+  }
+  if (externalId === undefined || sourceId === undefined) {
+    return errorResult("external_source_id and external_id go together");
+  }
+  const parsed = v.safeParse(ExternalLinkReferenceSchema, {
+    external_id: externalId,
+    external_source_id: sourceId,
+  });
+  return parsed.success
+    ? okResult({
+        externalId: parsed.output.external_id,
+        sourceId: parsed.output.external_source_id,
+      })
+    : errorResult(parsed.issues[0].message);
+};
+
+const ExclusiveExternalTargetSchema = v.optional(
   v.boolean("exclusive_target must be true or false"),
 );
 
-/** The body a link write carries: the kind of record, which one, and its id at
- *  the source. The same shape serves the link's create and its update. Leave
- *  external_id out when the other system has not named the record yet. */
+/** The record and optional external id every link write carries. */
+const ExternalLinkWriteFields = {
+  external_id: v.optional(v.nullable(RequiredExternalIdSchema)),
+  link_id: positiveIntegerSchema("link_id must be a whole number of 1 or more"),
+  link_type: v.picklist(
+    EXTERNAL_LINK_KINDS,
+    `link_type ${oneOfRule(ExternalLinkKindSchema)}`,
+  ),
+};
+
+/** The body a link update carries: the kind of record, which one, and its id
+ *  at the source. Leave external_id out or null when the other system has not
+ *  named the record yet. */
+export const UpdateExternalLinkBodySchema = v.object(ExternalLinkWriteFields);
+
+/** The body a link create carries: the record, an optional external id, and
+ *  the optional exclusive-target switch. */
 export const CreateExternalLinkBodySchema = v.object({
   exclusive_target: ExclusiveExternalTargetSchema,
-  external_id: v.optional(v.string()),
-  link_id: integerAtLeast(1),
-  link_type: ExternalLinkKindSchema,
+  ...ExternalLinkWriteFields,
 });
-/** @unread-fields dynamic-read: Route reads fields by key off the JSON body record. */
+/** @unread-fields schema-driven: parsed by recordChild. */
 export type AdminApiCreateExternalLinkBody = v.InferOutput<
   typeof CreateExternalLinkBodySchema
 >;
