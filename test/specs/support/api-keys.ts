@@ -12,6 +12,7 @@ import {
   findsTheWayInFrom,
   opensAdminPageAt,
   opensListAtRow,
+  requireGroup,
   type TakesOneThingDown,
   takesDownFromList,
 } from "#test/specs/support/browser.ts";
@@ -55,11 +56,14 @@ export const ownerMakesKey: ActOnOneThing = async (world, name) => {
   // The code block the page hands the key back in. Taking the first long word
   // on the page instead would pick up any other token rendered above it, and
   // the story would carry on with something that is not a key at all.
-  const shown = browser.currentHtml.match(
-    /<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/,
+  world.things.remember(
+    "key",
+    name,
+    requireGroup(
+      browser.currentHtml.match(/<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/),
+      `The owner was shown no ${name} key to copy`,
+    ),
   );
-  if (!shown) throw new Error(`The owner was shown no ${name} key to copy`);
-  world.things.remember("key", name, shown[1]!);
 };
 
 /** The key the story handed to one system. */

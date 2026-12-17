@@ -11,6 +11,7 @@ import { hmacHex } from "#shared/sha256.ts";
 import {
   type OpensAPage,
   opensPagesAs,
+  requireGroup,
   SCANNER,
 } from "#test/specs/support/browser.ts";
 import {
@@ -80,8 +81,10 @@ export const queuedCheckInAtDoor = async (
   pick: number,
 ): Promise<QueuedDelivery> => {
   const browser = await openScannerDoor(world, listing);
-  const key = browser.currentHtml.match(/data-door-cache-key="([^"]*)"/)?.[1];
-  if (!key) throw new Error("The scanner page carries no door cache key");
+  const key = requireGroup(
+    browser.currentHtml.match(/data-door-cache-key="([^"]*)"/),
+    "The scanner page carries no door cache key",
+  );
   return {
     body: {
       operation_id: crypto.randomUUID(),

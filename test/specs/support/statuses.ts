@@ -10,6 +10,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import {
   findsTheWayInFrom,
   keepsWhatTheOrganiserSaw,
@@ -54,11 +55,8 @@ const JOBS: Record<StateJob, { badge: string; box: string }> = {
 /** A job named by a story, checked against the ones the site really has. The
  * words come out of a Feature file, so they are only a `StateJob` once this
  * has looked. */
-const theJob = (job: string): { badge: string; box: string } => {
-  const known = JOBS[job as StateJob];
-  if (!known) throw new Error(`No state can be "${job}"`);
-  return known;
-};
+const theJob = (job: string): { badge: string; box: string } =>
+  requireValue(JOBS[job as StateJob], `No state can be "${job}"`);
 
 /** The organiser's own list of states, open in front of them. */
 const openList = opensAdminPageAt(THE_LIST);

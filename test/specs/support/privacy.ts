@@ -17,6 +17,7 @@ import {
   getVisits,
 } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
 import {
   opensAdminPageAt,
@@ -129,13 +130,13 @@ const AGE_CHOOSER = "retention";
  * screen. Both halves are read off the served page, so a form that put the
  * wrong words beside an age fails the story: the organiser could not have
  * chosen the age the story names. */
-const ageOffered = (html: string, label: string): string => {
-  const choice = choicesOffered(html, AGE_CHOOSER).find(
-    (offered) => offered.label === label,
-  );
-  if (!choice) throw new Error(`The page offers no age called "${label}"`);
-  return choice.value;
-};
+const ageOffered = (html: string, label: string): string =>
+  requireValue(
+    choicesOffered(html, AGE_CHOOSER).find(
+      (offered) => offered.label === label,
+    ),
+    `The page offers no age called "${label}"`,
+  ).value;
 
 /** What the page's forms would send if the organiser pressed a button without
  * changing anything — the values the site has filled in for them. */
@@ -196,10 +197,10 @@ export const whatTheFormOffers = async (
 ): Promise<{ age: string; byItself: boolean }> => {
   const html = (await openPrivacyPage(world)).currentHtml;
   const set = alreadyFilledIn(html, AGE_CHOOSER);
-  const age = choicesOffered(html, AGE_CHOOSER).find(({ value }) =>
-    set.includes(value),
+  const age = requireValue(
+    choicesOffered(html, AGE_CHOOSER).find(({ value }) => set.includes(value)),
+    "The form is set to no age at all",
   );
-  if (!age) throw new Error("The form is set to no age at all");
   return {
     age: age.label,
     byItself: tickedCheckboxes(html, BY_ITSELF).length > 0,

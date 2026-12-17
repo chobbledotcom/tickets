@@ -8,9 +8,12 @@
  * around.
  */
 
+import { assert } from "@std/assert";
+import * as v from "valibot";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   keepsWhatTheOrganiserSaw,
   openAdminPage,
@@ -25,7 +28,8 @@ import {
 } from "#test/specs/support/listings.ts";
 import {
   answersTheEmailProviderWith,
-  outgoingWatch,
+  callsTo,
+  ensureOutgoingWatch,
   type PutsAWatchInPlace,
 } from "#test/specs/support/outgoing.ts";
 import { dayFromToday, openStayListing } from "#test/specs/support/stays.ts";
@@ -84,10 +88,7 @@ export const watchWhatIsSent: PutsAWatchInPlace =
   answersTheEmailProviderWith(200);
 
 /** Every send the site really made to the email provider. */
-const sendsMade = (world: TicketsWorld) =>
-  outgoingWatch(world).calls.filter(({ url }) =>
-    url.includes("api.resend.com"),
-  );
+const sendsMade = (world: TicketsWorld) => callsTo(world, "api.resend.com");
 
 /** How many times the site went to the provider at all. A story proving a send
  * was refused asks this rather than reading the addresses: a send that went out
@@ -98,26 +99,21 @@ export const timesTheProviderWasAsked = (world: TicketsWorld): number =>
 /** Every payload entry the provider was handed, across every send — one
  * person's copy each for providers that send per recipient. */
 const copiesHanded = (world: TicketsWorld): unknown[] =>
-  sendsMade(world).flatMap(({ body }) => (Array.isArray(body) ? body : [body]));
+  sendsMade(world).flatMap(({ body }) => [body].flat());
 
-/** The `to` list one payload entry carries, or nothing when it has none. */
-const addressesOn = (one: unknown): unknown =>
-  (one as { to?: unknown } | null)?.to;
+const AddressedEmailSchema = v.looseObject({ to: v.array(v.string()) });
+
+const SentEmailSchema = v.looseObject({
+  html: v.pipe(v.string(), v.nonEmpty()),
+  text: v.pipe(v.string(), v.nonEmpty()),
+});
 
 /** Every address the site really handed the provider, across every send. A send
  * carrying nothing readable is a broken watch or a broken payload rather than
  * an answer, so it fails loudly instead of reading as "nobody was written
  * to". */
 export const addressesWrittenTo = (world: TicketsWorld): string[] =>
-  copiesHanded(world).flatMap((one) => {
-    const to = addressesOn(one);
-    if (!Array.isArray(to) || to.some((who) => typeof who !== "string")) {
-      throw new Error(
-        `The site sent to the provider with no readable addresses: ${JSON.stringify(one)}`,
-      );
-    }
-    return to as string[];
-  });
+  copiesHanded(world).flatMap((one) => v.parse(AddressedEmailSchema, one).to);
 
 /** One person's copy of what was really sent: the payload entry the provider
  * was handed for that address. A story reading a link out of an email fails
@@ -127,20 +123,10 @@ export const whatWasSentTo = (
   world: TicketsWorld,
   email: string,
 ): { html: string; text: string } => {
-  const copy = copiesHanded(world).find((one) => {
-    const to = addressesOn(one);
-    return Array.isArray(to) && to.includes(email);
-  });
-  const html = (copy as { html?: unknown } | undefined)?.html;
-  const text = (copy as { text?: unknown } | undefined)?.text;
-  if (
-    typeof html !== "string" ||
-    html === "" ||
-    typeof text !== "string" ||
-    text === ""
-  ) {
-    throw new Error(`Nothing readable was sent to ${email}`);
-  }
+  const copy = copiesHanded(world).find((one) =>
+    v.parse(AddressedEmailSchema, one).to.includes(email),
+  );
+  const { html, text } = v.parse(SentEmailSchema, copy);
   return { html, text };
 };
 
@@ -186,7 +172,7 @@ export const personBooksDays: StoryJourney<
   [who: string, listingName: string, firstDay: number, dayCount: number],
   void
 > = async (world, who, listingName, firstDay, dayCount) => {
-  if (!world.messagesOut) watchWhatIsSent(world);
+  ensureOutgoingWatch(world, watchWhatIsSent);
   await dailyListingNamed(world, listingName);
   await organiserAddsBooking(world, listingName, {
     day: dayFromToday(world, firstDay),
@@ -211,9 +197,10 @@ export const opensEmailForListingDay = async (
     `/admin/listing/${listingId}/attendees?date=${date}`,
   );
   const wayIn = `${COMPOSE_PATH}?listing=${listingId}&day=${date}`;
-  if (!browser.links.some(({ href }) => href === wayIn)) {
-    throw new Error(`${listingName} offers no way to write to ${date}`);
-  }
+  assert(
+    browser.links.some(({ href }) => href === wayIn),
+    `${listingName} offers no way to write to ${date}`,
+  );
   await browser.visit(wayIn);
   // The compose page names the one day it is aimed at, which is the whole
   // claim: a term booked date by date can be addressed a date at a time.
@@ -256,11 +243,10 @@ export const BOOKERS = ["first@example.com", "second@example.com"];
 export const bookersFor = (howMany: number): string[] => {
   // Quietly booking fewer people than the story asked for would make every
   // count below it right for the wrong reason.
-  if (howMany > BOOKERS.length) {
-    throw new Error(
-      `Only ${BOOKERS.length} people can be booked, the story asked for ${howMany}`,
-    );
-  }
+  assert(
+    howMany <= BOOKERS.length,
+    `Only ${BOOKERS.length} people can be booked, the story asked for ${howMany}`,
+  );
   return BOOKERS.slice(0, howMany);
 };
 
@@ -297,10 +283,12 @@ export const opensEmailForListing: ReadAboutOneThing<TestBrowser> = async (
   listingName,
 ) => {
   const { browser, wayIn } = await wayInToEmailing(world, listingName);
-  if (!wayIn) {
-    throw new Error(`"${listingName}" offers no way to write to its attendees`);
-  }
-  await browser.visit(wayIn);
+  await browser.visit(
+    requireValue(
+      wayIn,
+      `"${listingName}" offers no way to write to its attendees`,
+    ),
+  );
   return browser;
 };
 
@@ -362,10 +350,12 @@ export const previewOffersADraftToSendThemselves = (
  * the words the owner wrote. A picture the owner named must be at the site's
  * own address in it, the way a sent copy carries it. */
 export const mailtoDraftBody = (world: TicketsWorld): string => {
-  const href = scenarioBrowser(world)
-    .links.map(({ href }) => href)
-    .find((href) => href.startsWith("mailto:") && href.includes("body="));
-  if (!href) throw new Error("The preview offered no draft to send themselves");
+  const href = requireValue(
+    scenarioBrowser(world)
+      .links.map(({ href }) => href)
+      .find((href) => href.startsWith("mailto:") && href.includes("body=")),
+    "The preview offered no draft to send themselves",
+  );
   return decodeURIComponent(href.split("body=")[1]!);
 };
 

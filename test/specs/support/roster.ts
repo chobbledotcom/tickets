@@ -5,10 +5,13 @@
  * what the story reads.
  */
 
+import { assert } from "@std/assert";
+import { requireValue } from "#shared/required-value.ts";
 import {
   adminPageHtmlAt,
   keepsWhatTheOrganiserSaw,
   organiserPressesOnPage,
+  requireGroup,
   withAdminPage,
 } from "#test/specs/support/browser.ts";
 import { rosterPath } from "#test/specs/support/by-hand.ts";
@@ -21,6 +24,7 @@ import type {
 } from "#test/specs/support/world.ts";
 import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Attendee } from "#types";
 
@@ -69,21 +73,21 @@ export const personWithTicketsForTwoListings = async (
 
 /** The one booking row the list shows for a person, or a loud failure — a
  * story that read a neighbour's row would act on the wrong booking. */
-export const rowOnTheAttendeeList = (html: string, who: string): string => {
-  const rows = html.match(/<tr[\s>][\s\S]*?<\/tr>/g) ?? [];
-  const row = rows.find((candidate) => candidate.includes(who));
-  if (!row) {
-    throw new Error(`The attendee list shows no row for ${who}`);
-  }
-  return row;
-};
+export const rowOnTheAttendeeList = (html: string, who: string): string =>
+  requireValue(
+    [...pageRoot(html).querySelectorAll("tr")].find((candidate) =>
+      candidate.outerHTML.includes(who),
+    ),
+    `The attendee list shows no row for ${who}`,
+  ).outerHTML;
 
 /** The words on the check-in control inside one booking row. */
 export const checkinControlLabel = (row: string): string => {
-  const label = row.match(/<button[^>]*>([^<]*)<\/button>/)?.[1]?.trim();
-  if (!label) {
-    throw new Error("The attendee row carries no check-in control");
-  }
+  const label = requireGroup(
+    row.match(/<button[^>]*>([^<]*)<\/button>/),
+    "The attendee row carries no check-in control",
+  ).trim();
+  assert(label, "The attendee row carries no check-in control");
   return label;
 };
 
@@ -121,12 +125,15 @@ export const movesPartOfAParty = async (
  * how many of its tickets are in — the words the organiser reads there. A
  * booking still owing tickets links "Check in" (or "Check in/out" once some
  * are in); a full one links only "Check out". */
+const PART_DIRECTIONS: readonly PartDirection[] = ["Check in", "Check out"];
+
+const partDirectionOn = (html: string): PartDirection =>
+  requireValue(
+    PART_DIRECTIONS.find((label) => html.includes(`>${label}`)),
+    "The attendee list offers no check-in or check-out link",
+  );
+
 export const partCountOnTheList: ReadAboutOneThing<string> = async (
   world,
   listing,
-) =>
-  (
-    await followOnTheList(world, listing, (html) =>
-      html.includes(">Check in") ? "Check in" : "Check out",
-    )
-  ).pageText;
+) => (await followOnTheList(world, listing, partDirectionOn)).pageText;

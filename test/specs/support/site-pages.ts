@@ -8,6 +8,7 @@ import { sitePages } from "#db/site-pages.ts";
 import { occurrencesIn } from "#fp-strings";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   findsTheWayInFrom,
   newcomerReading,
@@ -242,13 +243,11 @@ export const pageEditorShowsHidden: ActsOnAPagesHiddenBox = async (
 
 /** The address one of the owner's pages lives at, read from the site's own
  * record. A story names the page; the menu link to it carries the address. */
-export const pageAddress = async (name: string): Promise<string> => {
-  const page = (await sitePages.getAll()).find(
-    ({ name: stored }) => stored === name,
-  );
-  if (!page) throw new Error(`The site has no page called "${name}"`);
-  return page.slug;
-};
+export const pageAddress = async (name: string): Promise<string> =>
+  requireValue(
+    (await sitePages.getAll()).find(({ name: stored }) => stored === name),
+    `The site has no page called "${name}"`,
+  ).slug;
 
 /** Whether the menus on a public page offer one of the owner's pages, read
  * off the front page somebody never signed in opens. The links come from the

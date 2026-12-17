@@ -13,7 +13,7 @@ import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { followRedirect } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { signMeta, singleItem } from "#test-utils/factories.ts";
-import { mockProviderType, withMocks } from "#test-utils/mocks.ts";
+import { mockProviderType } from "#test-utils/mocks.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withRefundMock } from "#test-utils/refund-routes.ts";
@@ -130,16 +130,13 @@ export const completePaidOrder = async (
 /** Run `body` with the site's payment provider answering as stripe. Both the
  * refund driver and the shown-code driver need that same standing-in provider,
  * so they ask for it the one way. */
-type WithStripeAsProvider = (body: () => Promise<void>) => Promise<void>;
-
-export const withStripeAsProvider: WithStripeAsProvider = async (body) => {
-  await withMocks(
-    () =>
-      stub(paymentsApi, "getConfiguredProvider", () =>
-        mockProviderType("stripe"),
-      ),
-    body,
+export const withStripeAsProvider = async <Answer>(
+  body: () => Promise<Answer>,
+): Promise<Answer> => {
+  using _provider = stub(paymentsApi, "getConfiguredProvider", () =>
+    mockProviderType("stripe"),
   );
+  return await body();
 };
 
 /** Keep how many times the provider was asked to hand money back, so a Then

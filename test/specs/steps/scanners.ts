@@ -251,15 +251,13 @@ Then(
  * page does not, so only the summary step asks for the name. */
 const notesRegionShowsOneNote = (
   html: string,
-  openMarker: string,
-  tag: string,
+  selector: string,
   named: number,
   admitted: number,
   bought: number,
   guest?: string,
 ): void => {
-  const region = regionFrom(html, openMarker, tag);
-  expect(region).not.toBe("");
+  const region = regionFrom(html, selector);
   if (guest !== undefined) {
     assertStringIncludes(region, guest);
   }
@@ -282,7 +280,6 @@ Then(
     notesRegionShowsOneNote(
       scenarioBrowser(this).currentHtml,
       NOTES_SUMMARY,
-      "details",
       named,
       admitted,
       bought,
@@ -303,7 +300,6 @@ Then(
     notesRegionShowsOneNote(
       scenarioBrowser(this).currentHtml,
       NOTES_BLOCK,
-      "section",
       named,
       admitted,
       bought,

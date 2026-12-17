@@ -7,6 +7,7 @@
  * happily its page still answers when asked for directly.
  */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -75,7 +76,7 @@ export const openedFromALinkTheyWereGiven: ReadAboutOneThing = async (
 const expectInThisOrder = (page: string, words: string[]): void => {
   const found = words.map((word) => {
     const at = page.indexOf(word);
-    if (at < 0) throw new Error(`The list never says "${word}"`);
+    assert(at >= 0, `The list never says "${word}"`);
     return at;
   });
   expect(found).toEqual([...found].toSorted((a, b) => a - b));

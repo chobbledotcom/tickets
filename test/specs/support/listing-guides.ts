@@ -7,6 +7,7 @@
 import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   openNewListingEditor,
   saveNewListingForGuide,
@@ -107,10 +108,10 @@ export const addListingForGuide = async (
   templateId: string,
   name: string,
 ): Promise<void> => {
-  const guide = GUIDE_LISTING_TYPES[templateId];
-  if (guide === undefined) {
-    throw new Error(`Unknown guide listing type ${templateId}`);
-  }
+  const guide = requireValue(
+    GUIDE_LISTING_TYPES[templateId],
+    `Unknown guide listing type ${templateId}`,
+  );
   await enablePublicSite();
   if (guide.feature === "subscriptions") await setupStripe();
 
