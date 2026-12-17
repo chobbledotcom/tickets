@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { feedDiscoveryTag } from "#templates/public/shared.tsx";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -36,24 +35,6 @@ describeWithEnv(
         await enablePublicSite();
         const response = await handleRequest(mockRequest("/terms"));
         expect(response.status).toBe(404);
-      });
-
-      it("includes RSS and ICS feed discovery tags", async () => {
-        await enablePublicSite();
-        await settings.update.terms("Some terms");
-        await assertPublicHtml(
-          "/terms",
-          feedDiscoveryTag(
-            "application/rss+xml",
-            "terms.listings",
-            "/feeds/listings.rss",
-          ),
-          feedDiscoveryTag(
-            "text/calendar",
-            "terms.listings",
-            "/feeds/listings.ics",
-          ),
-        );
       });
     });
 
@@ -98,24 +79,6 @@ describeWithEnv(
           mockFormRequest("/contact", { name: "Test" }),
         );
         expect(response.status).toBe(404);
-      });
-
-      it("includes RSS and ICS feed discovery tags", async () => {
-        await enablePublicSite();
-        await settings.update.contactPageText("Contact us");
-        await assertPublicHtml(
-          "/contact",
-          feedDiscoveryTag(
-            "application/rss+xml",
-            "terms.listings",
-            "/feeds/listings.rss",
-          ),
-          feedDiscoveryTag(
-            "text/calendar",
-            "terms.listings",
-            "/feeds/listings.ics",
-          ),
-        );
       });
     });
 

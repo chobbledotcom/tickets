@@ -1,0 +1,6 @@
+{
+  "feeds.listings_description": "Listings from {title}",
+  "feeds.news_description": "News from {title}",
+  "feeds.item_date": "Date: {date}",
+  "feeds.item_location": "Location: {location}"
+}

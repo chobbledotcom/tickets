@@ -1,10 +1,9 @@
 // effects: pure
 /** One public category page: its description above its listing cards. */
 
-import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
 import type { Category, Group, ItemImageColumns } from "#types";
-import { homepagePage } from "./homepage.tsx";
+import { type CatalogCardItem, homepagePage } from "./homepage.tsx";
 import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
 import type { PublicNavProps } from "./shared.tsx";
 
@@ -13,9 +12,9 @@ export const categoryPage = ({
   category,
   childStateOf,
   dateFilter,
+  entries,
   galleryView,
   groupView,
-  listings,
   nav,
   requestedDate,
   websiteTitle,
@@ -24,21 +23,21 @@ export const categoryPage = ({
   category: Category;
   childStateOf: (id: number) => ChildCardState;
   dateFilter: DailyDateFilter | null;
+  entries: readonly CatalogCardItem[];
   galleryView: boolean;
   groupView: {
-    groups: Group[];
     images?: ReadonlyMap<number, ItemImageColumns> | undefined;
+    packages: Group[];
     soldOutPackageIds: ReadonlySet<number>;
   };
-  listings: TicketListing[];
   nav: PublicNavProps;
   requestedDate: string | null;
   websiteTitle: string;
 }): string =>
   homepagePage(
-    listings,
+    entries,
     websiteTitle,
-    groupView.groups,
+    groupView.packages,
     childStateOf,
     dateFilter,
     nav,

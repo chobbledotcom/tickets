@@ -82,14 +82,15 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
       request,
       listings,
       publicGroups,
-      () => holidays,
+      holidays,
       settingsRead.listingsIntroText,
+      true,
     );
     return htmlResponse(
       homepagePage(
-        cards.listings,
+        cards.entries,
         settingsRead.websiteTitle,
-        cards.groupView.groups,
+        cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
         nav,

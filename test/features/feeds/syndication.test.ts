@@ -22,6 +22,7 @@ const emptyInputs = (
 ): BuildFeedInputs => ({
   candidateGroups: [],
   childIds: new Set(),
+  holidays: [],
   listings: [],
   nonStandaloneChildIds: new Set(),
   soldOutParentIds: new Set(),
@@ -29,10 +30,10 @@ const emptyInputs = (
 });
 
 describe("buildFeedItems", () => {
-  it("keeps standalone listings and excludes non-standalone children, sold-out parents, and syndicated group members", () => {
+  it("keeps standalone listings, excludes children/sold-out/syndicated members, and interleaves groups in catalog order", () => {
     const standalone = testListingWithCount({
       created: "2026-05-01T10:00:00.000Z",
-      date: "2026-06-10T18:00:00.000Z",
+      date: "2026-06-15T18:00:00.000Z",
       description: "Solo show",
       id: 1,
       location: "Studio",
@@ -72,26 +73,25 @@ describe("buildFeedItems", () => {
       }),
     );
 
+    // Folk Night (Jun 12) sorts before Solo (Jun 15) in chronological catalog order.
     expect(items).toEqual([
-      {
-        date: "2026-06-10T18:00:00.000Z",
-        description: "Solo show",
-        dtstamp: "2026-05-01T10:00:00.000Z",
-        location: "Studio",
-        name: "Solo",
-        pubDate: "2026-05-01T10:00:00.000Z",
-        slug: "solo",
-        uid: "listing-1",
-      },
       {
         date: "2026-06-12T19:30:00.000Z",
         description: "Tier description",
-        dtstamp: "2026-05-02T12:00:00.000Z",
         location: "Main Hall",
         name: "Folk Night",
-        pubDate: null,
+        published: "2026-05-02T12:00:00.000Z",
         slug: "folk-night",
         uid: "group-10",
+      },
+      {
+        date: "2026-06-15T18:00:00.000Z",
+        description: "Solo show",
+        location: "Studio",
+        name: "Solo",
+        published: "2026-05-01T10:00:00.000Z",
+        slug: "solo",
+        uid: "listing-1",
       },
     ]);
   });
@@ -193,10 +193,9 @@ describe("buildFeedItems", () => {
       {
         date: "2026-07-01T19:30:00.000Z",
         description: "Own group description",
-        dtstamp: "2026-05-05T15:30:00.000Z",
         location: "Main Room",
         name: "Regular",
-        pubDate: null,
+        published: "2026-05-05T15:30:00.000Z",
         slug: "regular",
         uid: "group-20",
       },
@@ -256,23 +255,21 @@ describe("buildFeedItems", () => {
     expect(items).toEqual([
       {
         date: null,
-        description: "Bundle summary",
-        dtstamp: "2026-05-03T09:00:00.000Z",
+        description: "",
         location: "",
-        name: "Concealed",
-        pubDate: null,
-        slug: "concealed",
-        uid: "package-30",
+        name: "Bare group",
+        published: "2026-05-04T09:00:00.000Z",
+        slug: "bare-group",
+        uid: "group-31",
       },
       {
         date: null,
-        description: "",
-        dtstamp: "2026-05-04T09:00:00.000Z",
+        description: "Bundle summary",
         location: "",
-        name: "Bare group",
-        pubDate: null,
-        slug: "bare-group",
-        uid: "group-31",
+        name: "Concealed",
+        published: "2026-05-03T09:00:00.000Z",
+        slug: "concealed",
+        uid: "package-30",
       },
     ]);
   });
@@ -313,10 +310,9 @@ describe("buildFeedItems", () => {
     expect(item).toEqual({
       date: "2026-07-01T19:00:00.000Z",
       description: "Public doors",
-      dtstamp: "2026-05-02T00:00:00.000Z",
       location: "Public hall",
       name: "Mixed",
-      pubDate: null,
+      published: "2026-05-02T00:00:00.000Z",
       slug: "mixed",
       uid: "group-40",
     });
@@ -366,10 +362,9 @@ describe("ICS and RSS formatting", () => {
         {
           date: null,
           description: "",
-          dtstamp: "2026-05-01T10:00:00.000Z",
           location: "",
           name: "Plain",
-          pubDate: null,
+          published: "2026-05-01T10:00:00.000Z",
           slug: "plain",
           uid: "group-1",
         },
@@ -393,42 +388,68 @@ describe("ICS and RSS formatting", () => {
     );
   });
 
-  it("renders listings RSS (with and without pubDate) and news RSS", () => {
+  it("renders listings RSS with Atom self-link, site timezone date, pubDate, categories fallback link, and XML escaping", () => {
     const rss = buildRss({
       domain: "example.com",
       items: [
         {
           date: "2026-06-15T14:00:00.000Z",
-          description: "Show",
-          dtstamp: "2026-05-01T10:00:00.000Z",
+          description: "Show\u0007 text",
           location: "Hall",
           name: "Gig",
-          pubDate: null,
-          slug: "gig",
+          published: "2026-05-01T10:00:00.000Z",
+          slug: "gig&1",
           uid: "group-2",
         },
       ],
+      listingsPageServes: true,
+      timezone: "America/New_York",
       title: "Club",
     });
     expect(rss).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<rss version="2.0">',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
         "  <channel>",
         "    <title>Club</title>",
         "    <link>https://example.com/listings</link>",
         "    <description>Listings from Club</description>",
+        '    <atom:link href="https://example.com/feeds/listings.rss" rel="self" type="application/rss+xml" />',
         "    <item>",
         "      <title>Gig</title>",
-        "      <link>https://example.com/ticket/gig</link>",
-        '      <guid isPermaLink="true">https://example.com/ticket/gig</guid>',
-        "      <description>Show\nDate: Mon, 15 Jun 2026 14:00:00 GMT\nLocation: Hall</description>",
+        "      <link>https://example.com/ticket/gig&amp;1</link>",
+        '      <guid isPermaLink="true">https://example.com/ticket/gig&amp;1</guid>',
+        "      <description>Show text\nDate: Monday 15 June 2026 at 10:00 EDT\nLocation: Hall</description>",
+        "      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>",
         "    </item>",
         "  </channel>",
         "</rss>",
       ].join("\n"),
     );
 
+    const homeLinkedRss = buildRss({
+      domain: "a&b.example",
+      items: [],
+      listingsPageServes: false,
+      timezone: "Europe/London",
+      title: "Club",
+    });
+    expect(homeLinkedRss).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+        "  <channel>",
+        "    <title>Club</title>",
+        "    <link>https://a&amp;b.example/</link>",
+        "    <description>Listings from Club</description>",
+        '    <atom:link href="https://a&amp;b.example/feeds/listings.rss" rel="self" type="application/rss+xml" />',
+        "  </channel>",
+        "</rss>",
+      ].join("\n"),
+    );
+  });
+
+  it("renders news RSS with exact RSS 2.0 + Atom self-link structure", () => {
     const newsRss = buildNewsRss(
       [
         {
@@ -442,9 +463,25 @@ describe("ICS and RSS formatting", () => {
       "example.com",
       "Club",
     );
-    expect(newsRss).toContain("<link>https://example.com/news/hello</link>");
-    expect(newsRss).toContain(
-      "<pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>",
+    expect(newsRss).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+        "  <channel>",
+        "    <title>Club</title>",
+        "    <link>https://example.com/news</link>",
+        "    <description>News from Club</description>",
+        '    <atom:link href="https://example.com/feeds/news.rss" rel="self" type="application/rss+xml" />',
+        "    <item>",
+        "      <title>Hello</title>",
+        "      <link>https://example.com/news/hello</link>",
+        '      <guid isPermaLink="true">https://example.com/news/hello</guid>',
+        "      <description>Welcome</description>",
+        "      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>",
+        "    </item>",
+        "  </channel>",
+        "</rss>",
+      ].join("\n"),
     );
   });
 });

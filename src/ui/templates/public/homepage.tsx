@@ -19,7 +19,6 @@ import {
   renderListingCard,
 } from "./listing-cards.tsx";
 import {
-  compareGroupsByName,
   PackagesSection,
   type PublicNavProps,
   publicIntroPage,
@@ -64,11 +63,17 @@ const cardList = (cardsHtml: string, galleryView: boolean): JSX.Element =>
     <Raw html={cardsHtml} />
   );
 
+/** One card in the main listings section: a regular group or an individual
+ *  listing, already ordered in catalog order. */
+export type CatalogCardItem =
+  | { readonly kind: "group"; readonly group: Group }
+  | { readonly kind: "listing"; readonly listing: TicketListing };
+
 /** Public listings page (text list or gallery cards when `galleryView` is on). */
 export const homepagePage = (
-  listings: TicketListing[],
+  entries: readonly CatalogCardItem[],
   websiteTitle: string,
-  groups: Group[],
+  packages: Group[],
   childStateOf: (id: number) => ChildCardState,
   dateFilter: DailyDateFilter | null,
   nav: PublicNavProps,
@@ -85,7 +90,7 @@ export const homepagePage = (
     view.introText,
   );
 
-  if (listings.length === 0 && groups.length === 0) {
+  if (entries.length === 0 && packages.length === 0) {
     return renderPage(
       <p>
         <em>{t("public.no_listings_listed")}</em>
@@ -94,8 +99,7 @@ export const homepagePage = (
   }
 
   // Packages sell as bundles, so they lead the page under their own heading.
-  // Regular groups and individual listings follow together. Each set is sorted
-  // by decrypted name in app code (SQL cannot order the encrypted column).
+  // Regular groups and individual listings follow interleaved in catalog order.
   const siteText = settingsRead.listingDefaults.bookNowText ?? "";
   const renderGroupCards = (gs: Group[]): string =>
     joinStrings(
@@ -109,12 +113,6 @@ export const homepagePage = (
         ),
       ),
     );
-  const packageGroups = groups
-    .filter((g) => g.isPackage)
-    .toSorted(compareGroupsByName);
-  const regularGroups = groups
-    .filter((g) => !g.isPackage)
-    .toSorted(compareGroupsByName);
 
   // Date search splits the page into available and unavailable sections only
   // once a date is chosen. Without a date, every card stays in one combined
@@ -126,7 +124,7 @@ export const homepagePage = (
     requestedDate === null
       ? keepTogether
       : partition((g: Group) => !soldOutPackageIds.has(g.id))
-  )(packageGroups);
+  )(packages);
   const renderCard = galleryView
     ? renderGalleryCard(childStateOf, dateFilter, attributesByListing, siteText)
     : renderListingCard(
@@ -135,12 +133,26 @@ export const homepagePage = (
         attributesByListing,
         siteText,
       );
-  const listingCards = listings.map(renderCard);
+  const entryCards = entries.map(
+    (entry): RenderedCard =>
+      entry.kind === "group"
+        ? {
+            html: renderGroupCard(
+              entry.group,
+              false,
+              siteText,
+              galleryView,
+              view.groupImages?.get(entry.group.id),
+            ),
+            unavailable: false,
+          }
+        : renderCard(entry.listing),
+  );
   const [availableCards, unavailableCards] = (
     requestedDate === null
       ? keepTogether
       : partition((card: RenderedCard) => !card.unavailable)
-  )(listingCards);
+  )(entryCards);
   const cardsHtml = (cards: RenderedCard[]): string =>
     joinStrings(cards.map((card) => card.html));
   const hasUnavailableSection =
@@ -162,10 +174,7 @@ export const homepagePage = (
       {showListingsHeading(view) && (
         <h2>{t("public.all_bookable_listings")}</h2>
       )}
-      {cardList(
-        `${renderGroupCards(regularGroups)}${cardsHtml(availableCards)}`,
-        galleryView,
-      )}
+      {cardList(cardsHtml(availableCards), galleryView)}
       {hasUnavailableSection && (
         <>
           <h2>{t("public.date_filter.unavailable_heading")}</h2>

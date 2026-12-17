@@ -4,6 +4,7 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
+import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
@@ -14,6 +15,7 @@ import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { identity, mapById, uniqueBy } from "#fp";
+import { t } from "#i18n";
 import { withAuth } from "#routes/auth.ts";
 import {
   buildFeedItems,
@@ -33,8 +35,13 @@ import {
 } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import {
+  absoluteImageUrls,
+  resolveImageReferences,
+} from "#shared/images/resolve-references.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
+import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -49,9 +56,10 @@ import type { Attendee } from "#types";
  *  syndicated public group replaces its member listings so calendar and RSS
  *  consumers see one entry per group rather than every ticket tier separately.
  *  Children and sold-out parents stay excluded because their links cannot start
- *  a booking. */
+ *  a booking. Embedded `img#N` references in descriptions resolve to absolute
+ *  site URLs so external feed readers can load them. */
 const loadFeedData = async () => {
-  const [{ listings }, publicGroups] = await Promise.all([
+  const [{ listings, holidays }, publicGroups] = await Promise.all([
     loadSortedListings(
       (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
     ),
@@ -74,16 +82,32 @@ const loadFeedData = async () => {
         ...regularOpenMembers,
       ]),
     );
+  const domain = getEffectiveDomain();
+  const rawItems = buildFeedItems({
+    candidateGroups,
+    childIds,
+    holidays,
+    listings,
+    nonStandaloneChildIds,
+    soldOutParentIds,
+  });
+  const imageUrls = absoluteImageUrls(
+    await imageUrlsFor(rawItems.map((item) => item.description)),
+    domain,
+  );
+  const items = rawItems.map((item) => ({
+    ...item,
+    description: resolveImageReferences(item.description, imageUrls),
+  }));
   return {
-    domain: getEffectiveDomain(),
-    items: buildFeedItems({
-      candidateGroups,
-      childIds,
-      listings,
-      nonStandaloneChildIds,
-      soldOutParentIds,
-    }),
-    title: settingsRead.websiteTitle || "Listings",
+    domain,
+    items,
+    listingsPageServes: publicListingsPageServes(
+      settingsRead.features.categories,
+      settingsRead.publicListingsMode,
+    ),
+    timezone: settingsRead.timezone,
+    title: settingsRead.websiteTitle || t("terms.listings"),
   };
 };
 
@@ -166,7 +190,10 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
           : [];
       });
       return icsResponse(
-        buildIcsCalendar(settingsRead.websiteTitle || "Listings", events),
+        buildIcsCalendar(
+          settingsRead.websiteTitle || t("terms.listings"),
+          events,
+        ),
       );
     },
   );
@@ -205,7 +232,7 @@ const handleNewsRss = feedRoute(rssResponse, async () => {
     : buildNewsRss(
         posts,
         getEffectiveDomain(),
-        settingsRead.websiteTitle || "News",
+        settingsRead.websiteTitle || t("terms.news"),
       );
 });
 

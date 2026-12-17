@@ -101,6 +101,7 @@ export const PREFIXES_A_L = {
   caldav: {
     getOnly: true,
     handler: feedRoutes,
+    messageGroups: ["nouns"],
     settings: ALL_SNAPSHOT_SETTINGS,
   },
   // One public category page. The page lists the category's child categories
@@ -169,11 +170,16 @@ export const PREFIXES_A_L = {
     handler: legacyEventsRedirectHandler,
     settings: [],
   },
-  // Feeds (ICS/RSS): website title + country (timezone).
+  // Feeds (ICS/RSS): website title, country (timezone), and listings mode.
   [PUBLIC_PAGES.listingsIcs.prefix]: {
     getOnly: true,
     handler: feedRoutes,
-    settings: [CONFIG_KEYS.WEBSITE_TITLE, CONFIG_KEYS.COUNTRY],
+    messageGroups: ["feeds", "nouns"],
+    settings: [
+      CONFIG_KEYS.WEBSITE_TITLE,
+      CONFIG_KEYS.COUNTRY,
+      CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
+    ],
   },
   gwallet: {
     getOnly: true,
