@@ -11,19 +11,19 @@ import {
   buildIcsCalendar,
   buildNewsRss,
   buildRss,
-  escapeIcs,
-  type FeedInputs,
-  formatIcsDate,
-  itemScheduleLines,
+  formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
 
-const emptyInputs = (overrides: Partial<FeedInputs> = {}): FeedInputs => ({
+type BuildFeedInputs = Parameters<typeof buildFeedItems>[0];
+
+const emptyInputs = (
+  overrides: Partial<BuildFeedInputs> = {},
+): BuildFeedInputs => ({
+  candidateGroups: [],
   childIds: new Set(),
   listings: [],
   nonStandaloneChildIds: new Set(),
-  openMembersByGroupId: new Map(),
-  publicGroups: [],
   soldOutParentIds: new Set(),
   ...overrides,
 });
@@ -63,10 +63,11 @@ describe("buildFeedItems", () => {
 
     const items = buildFeedItems(
       emptyInputs({
+        candidateGroups: [
+          { group, members: [groupedMember], openMembers: [groupedMember] },
+        ],
         listings: [standalone, child, soldOutParent, groupedMember],
         nonStandaloneChildIds: new Set([child.id]),
-        openMembersByGroupId: new Map([[group.id, [groupedMember]]]),
-        publicGroups: [{ group, members: [groupedMember] }],
         soldOutParentIds: new Set([soldOutParent.id]),
       }),
     );
@@ -127,17 +128,24 @@ describe("buildFeedItems", () => {
 
     const items = buildFeedItems(
       emptyInputs({
-        childIds: new Set([childMember.id]),
-        openMembersByGroupId: new Map([
-          [regularChildOnly.id, [childMember]],
-          [regularSoldOutOnly.id, [soldOutMember]],
-          [pkgWithChildId.id, [childMember]],
-        ]),
-        publicGroups: [
-          { group: regularChildOnly, members: [childMember] },
-          { group: regularSoldOutOnly, members: [soldOutMember] },
-          { group: pkgWithChildId, members: [childMember] },
+        candidateGroups: [
+          {
+            group: regularChildOnly,
+            members: [childMember],
+            openMembers: [childMember],
+          },
+          {
+            group: regularSoldOutOnly,
+            members: [soldOutMember],
+            openMembers: [soldOutMember],
+          },
+          {
+            group: pkgWithChildId,
+            members: [childMember],
+            openMembers: [childMember],
+          },
         ],
+        childIds: new Set([childMember.id]),
         soldOutParentIds: new Set([soldOutMember.id]),
       }),
     );
@@ -175,8 +183,9 @@ describe("buildFeedItems", () => {
 
     const items = buildFeedItems(
       emptyInputs({
-        openMembersByGroupId: new Map([[group.id, [older, newer]]]),
-        publicGroups: [{ group, members: [older, newer] }],
+        candidateGroups: [
+          { group, members: [older, newer], openMembers: [older, newer] },
+        ],
       }),
     );
 
@@ -229,13 +238,17 @@ describe("buildFeedItems", () => {
 
     const items = buildFeedItems(
       emptyInputs({
-        openMembersByGroupId: new Map([
-          [concealedPkg.id, [richMember]],
-          [bareGroup.id, [bareMember]],
-        ]),
-        publicGroups: [
-          { group: concealedPkg, members: [richMember] },
-          { group: bareGroup, members: [bareMember] },
+        candidateGroups: [
+          {
+            group: concealedPkg,
+            members: [richMember],
+            openMembers: [richMember],
+          },
+          {
+            group: bareGroup,
+            members: [bareMember],
+            openMembers: [bareMember],
+          },
         ],
       }),
     );
@@ -287,10 +300,13 @@ describe("buildFeedItems", () => {
 
     const [item] = buildFeedItems(
       emptyInputs({
-        openMembersByGroupId: new Map([
-          [group.id, [hiddenEarlier, publicLater]],
-        ]),
-        publicGroups: [{ group, members: [hiddenEarlier, publicLater] }],
+        candidateGroups: [
+          {
+            group,
+            members: [hiddenEarlier, publicLater],
+            openMembers: [hiddenEarlier, publicLater],
+          },
+        ],
       }),
     );
 
@@ -308,16 +324,29 @@ describe("buildFeedItems", () => {
 });
 
 describe("ICS and RSS formatting", () => {
-  it("escapes ICS reserved characters and formats dates and schedule lines", () => {
-    expect(escapeIcs("a\\b;c,d\ne")).toBe("a\\\\b\\;c\\,d\\ne");
-    expect(formatIcsDate("2026-06-15T14:00:00.000Z")).toBe("20260615T140000Z");
-    expect(itemScheduleLines({ date: null, location: "" })).toEqual([]);
-    expect(
-      itemScheduleLines({
-        date: "2026-06-15T14:00:00.000Z",
-        location: "Hall, 1",
-      }),
-    ).toEqual(["DTSTART:20260615T140000Z", "LOCATION:Hall\\, 1"]);
+  it("escapes all iCalendar reserved characters in formatVEvent (backslash first, every occurrence)", () => {
+    const vevent = formatVEvent({
+      date: "2026-06-15T14:00:00.000Z",
+      description: "Line 1\nLine 2; a\\;b",
+      dtstamp: "2026-05-01T10:00:00.000Z",
+      location: "Hall, 1; Floor, 2",
+      summary: "Rock\\Roll, Pop; Folk",
+      uid: "event-1@example.com",
+      url: "https://example.com/ticket/rock",
+    });
+    expect(vevent).toBe(
+      [
+        "BEGIN:VEVENT",
+        "UID:event-1@example.com",
+        "DTSTAMP:20260501T100000Z",
+        "SUMMARY:Rock\\\\Roll\\, Pop\\; Folk",
+        "URL:https://example.com/ticket/rock",
+        "DESCRIPTION:Line 1\\nLine 2\\; a\\\\\\;b",
+        "DTSTART:20260615T140000Z",
+        "LOCATION:Hall\\, 1\\; Floor\\, 2",
+        "END:VEVENT",
+      ].join("\r\n"),
+    );
   });
 
   it("wraps events in a VCALENDAR document and omits empty optional lines", () => {

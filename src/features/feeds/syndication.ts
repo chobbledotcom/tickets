@@ -1,10 +1,10 @@
 // effects: pure
 /**
  * Pure feed assembly and ICS/RSS serialization for `/feeds/listings.ics`,
- * `/feeds/listings.rss`, and `/feeds/news.rss`.
+ * `/feeds/listings.rss`, `/feeds/news.rss`, and `/caldav/events.ics`.
  */
 
-import { compact, map, mapNotNullish, pipe, requiredMapValue } from "#fp";
+import { compact, mapNotNullish } from "#fp";
 import type { CoreListingFields } from "#routes/api/public-listing.ts";
 import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
@@ -18,7 +18,7 @@ import type {
 } from "#types";
 
 /** Escape text for ICS (RFC 5545): backslash-escape special characters. */
-export const escapeIcs = replacing(
+const escapeIcs = replacing(
   [/\\/g, "\\\\"],
   [/;/g, "\\;"],
   [/,/g, "\\,"],
@@ -26,7 +26,7 @@ export const escapeIcs = replacing(
 );
 
 /** Format a date string as an ICS UTC timestamp (`YYYYMMDDTHHMMSSZ`). */
-export const formatIcsDate = (dateStr: string): string =>
+const formatIcsDate = (dateStr: string): string =>
   new Date(dateStr)
     .toISOString()
     .replace(/[-:]/g, "")
@@ -37,8 +37,8 @@ const formatRfc822 = (dateStr: string): string =>
   new Date(dateStr).toUTCString();
 
 /** Return the shared DTSTART/LOCATION lines for anything carrying a date and
- *  location — feed items and (via the admin calendar's VEVENTs) listings. */
-export const itemScheduleLines = (item: {
+ *  location — feed items and admin calendar events alike. */
+const itemScheduleLines = (item: {
   date: string | null;
   location: string;
 }): string[] =>
@@ -61,9 +61,32 @@ export const buildIcsCalendar = (
     "END:VCALENDAR",
   ].join("\r\n");
 
+/** Serialize one RFC 5545 VEVENT block with escaped text and optional fields. */
+export const formatVEvent = (event: {
+  date: string | null;
+  description: string;
+  dtstamp: string;
+  location: string;
+  summary: string;
+  uid: string;
+  url: string;
+}): string =>
+  [
+    "BEGIN:VEVENT",
+    `UID:${event.uid}`,
+    `DTSTAMP:${formatIcsDate(event.dtstamp)}`,
+    `SUMMARY:${escapeIcs(event.summary)}`,
+    `URL:${event.url}`,
+    ...(event.description
+      ? [`DESCRIPTION:${escapeIcs(event.description)}`]
+      : []),
+    ...itemScheduleLines(event),
+    "END:VEVENT",
+  ].join("\r\n");
+
 /** One syndicated item — a standalone listing or a public bookable group/package
  *  linking to its `/ticket/<slug>` page. */
-export type FeedItem = CoreListingFields & {
+type FeedItem = CoreListingFields & {
   dtstamp: string;
   location: string;
   pubDate: string | null;
@@ -71,19 +94,23 @@ export type FeedItem = CoreListingFields & {
 };
 
 /** Feed context: syndicated items, effective domain, and site title. */
-export type FeedData = {
+type FeedData = {
   domain: string;
   items: FeedItem[];
   title: string;
 };
 
+/** One public group alongside its pre-filtered open, non-purchase-only members. */
+type FeedGroupCandidate = GroupWithMembers & {
+  openMembers: ListingWithCount[];
+};
+
 /** Pre-loaded catalog and classification facts used to build feed items. */
-export interface FeedInputs {
+interface FeedInputs {
+  candidateGroups: readonly FeedGroupCandidate[];
   childIds: ReadonlySet<number>;
   listings: readonly ListingWithCount[];
   nonStandaloneChildIds: ReadonlySet<number>;
-  openMembersByGroupId: ReadonlyMap<number, readonly ListingWithCount[]>;
-  publicGroups: readonly GroupWithMembers[];
   soldOutParentIds: ReadonlySet<number>;
 }
 
@@ -110,15 +137,15 @@ const newestCreated = (members: readonly ListingWithCount[]): string =>
  *  members when every open member is hidden. */
 const groupMetadata = (
   group: Group,
-  eligible: readonly ListingWithCount[],
+  eligible: ListingWithCount[],
 ): Pick<FeedItem, "date" | "description" | "location"> => {
   if (group.isPackage && group.hidePackageListings) {
     return { date: null, description: group.description, location: "" };
   }
   const publicMembers = eligible.filter((member) => !member.hidden);
-  const ordered = inDateAndNameOrder([
-    ...(publicMembers.length > 0 ? publicMembers : eligible),
-  ]);
+  const ordered = inDateAndNameOrder(
+    publicMembers.length > 0 ? publicMembers : eligible,
+  );
   const firstDated = ordered.find((member) => member.date !== "");
   const firstLocated = ordered.find((member) => member.location !== "");
   const firstDescribed = ordered.find((member) => member.description !== "");
@@ -131,7 +158,7 @@ const groupMetadata = (
 
 const groupFeedItem = (
   group: Group,
-  eligible: readonly ListingWithCount[],
+  eligible: ListingWithCount[],
 ): FeedItem => ({
   ...groupMetadata(group, eligible),
   dtstamp: newestCreated(eligible),
@@ -142,42 +169,37 @@ const groupFeedItem = (
 });
 
 const eligibleGroupMembers = (
-  loaded: GroupWithMembers,
-  openMembersByGroupId: ReadonlyMap<number, readonly ListingWithCount[]>,
+  { group, openMembers }: FeedGroupCandidate,
   childIds: ReadonlySet<number>,
   soldOutParentIds: ReadonlySet<number>,
-): readonly ListingWithCount[] => {
-  const openMembers = requiredMapValue(openMembersByGroupId, loaded.group.id);
-  return loaded.group.isPackage
+): ListingWithCount[] =>
+  group.isPackage
     ? openMembers
     : openMembers.filter(
         (member) =>
           !childIds.has(member.id) && !soldOutParentIds.has(member.id),
       );
-};
 
 /** Build syndicated feed items: standalone open listings not covered by a
  *  syndicated public group, followed by each syndicated public group. */
 export const buildFeedItems = ({
+  candidateGroups,
   childIds,
   listings,
   nonStandaloneChildIds,
-  openMembersByGroupId,
-  publicGroups,
   soldOutParentIds,
 }: FeedInputs): FeedItem[] => {
-  const syndicatedGroups = mapNotNullish((loaded: GroupWithMembers) => {
+  const syndicatedGroups = mapNotNullish((candidate: FeedGroupCandidate) => {
     const eligible = eligibleGroupMembers(
-      loaded,
-      openMembersByGroupId,
+      candidate,
       childIds,
       soldOutParentIds,
     );
-    return eligible.length === 0 ? null : { eligible, loaded };
-  })(publicGroups);
+    return eligible.length === 0 ? null : { candidate, eligible };
+  })(candidateGroups);
   const syndicatedMemberIds = new Set(
-    syndicatedGroups.flatMap(({ loaded }) =>
-      loaded.members.map((member) => member.id),
+    syndicatedGroups.flatMap(({ candidate }) =>
+      candidate.members.map((member) => member.id),
     ),
   );
   const bookableStandalone = isStandaloneBookable(
@@ -190,29 +212,27 @@ export const buildFeedItems = ({
         bookableStandalone(listing) && !syndicatedMemberIds.has(listing.id),
     )
     .map(listingFeedItem);
-  const groupItems = syndicatedGroups.map(({ eligible, loaded }) =>
-    groupFeedItem(loaded.group, eligible),
+  const groupItems = syndicatedGroups.map(({ candidate, eligible }) =>
+    groupFeedItem(candidate.group, eligible),
   );
   return [...standaloneItems, ...groupItems];
 };
-
-const buildFeedEvent = (item: FeedItem, domain: string): string =>
-  [
-    "BEGIN:VEVENT",
-    `UID:${item.uid}@${domain}`,
-    `DTSTAMP:${formatIcsDate(item.dtstamp)}`,
-    `SUMMARY:${escapeIcs(item.name)}`,
-    `URL:https://${domain}/ticket/${item.slug}`,
-    ...(item.description ? [`DESCRIPTION:${escapeIcs(item.description)}`] : []),
-    ...itemScheduleLines(item),
-    "END:VEVENT",
-  ].join("\r\n");
 
 /** Build the full ICS calendar document for public listings and groups. */
 export const buildIcs = ({ items, domain, title }: FeedData): string =>
   buildIcsCalendar(
     title,
-    items.map((item) => buildFeedEvent(item, domain)),
+    items.map((item) =>
+      formatVEvent({
+        date: item.date,
+        description: item.description,
+        dtstamp: item.dtstamp,
+        location: item.location,
+        summary: item.name,
+        uid: `${item.uid}@${domain}`,
+        url: `https://${domain}/ticket/${item.slug}`,
+      }),
+    ),
   );
 
 /** Build a rich description for RSS items, including date and location. */
@@ -257,7 +277,7 @@ const buildRssDocument = (
     `    <title>${escapeXml(channel.title)}</title>`,
     `    <link>${channel.link}</link>`,
     `    <description>${escapeXml(channel.description)}</description>`,
-    ...pipe(map(buildRssItem))(items),
+    ...items.map(buildRssItem),
     "  </channel>",
     "</rss>",
   ].join("\n");

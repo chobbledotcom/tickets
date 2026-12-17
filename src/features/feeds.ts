@@ -13,7 +13,7 @@ import {
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { identity, mapById, requiredMapValue, uniqueBy } from "#fp";
+import { identity, mapById, uniqueBy } from "#fp";
 import { withAuth } from "#routes/auth.ts";
 import {
   buildFeedItems,
@@ -21,10 +21,7 @@ import {
   buildIcsCalendar,
   buildNewsRss,
   buildRss,
-  escapeIcs,
-  type FeedData,
-  formatIcsDate,
-  itemScheduleLines,
+  formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { classifyForDiscovery } from "#routes/public/discovery.ts";
@@ -40,6 +37,7 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
+import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ListingWithCount,
@@ -52,23 +50,22 @@ import type { Attendee } from "#types";
  *  consumers see one entry per group rather than every ticket tier separately.
  *  Children and sold-out parents stay excluded because their links cannot start
  *  a booking. */
-const loadFeedData = async (): Promise<FeedData> => {
+const loadFeedData = async () => {
   const [{ listings }, publicGroups] = await Promise.all([
     loadSortedListings(
       (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
     ),
     loadDecidedGroups("bookable"),
   ]);
-  const openMembersByGroupId = new Map(
-    publicGroups.map(({ group, members }) => [
-      group.id,
-      members.filter(
-        (member) => !member.purchaseOnly && !isRegistrationClosed(member),
-      ),
-    ]),
-  );
-  const regularOpenMembers = publicGroups.flatMap(({ group }) =>
-    group.isPackage ? [] : requiredMapValue(openMembersByGroupId, group.id),
+  const candidateGroups = publicGroups.map(({ group, members }) => ({
+    group,
+    members,
+    openMembers: members.filter(
+      (member) => !member.purchaseOnly && !isRegistrationClosed(member),
+    ),
+  }));
+  const regularOpenMembers = candidateGroups.flatMap(
+    ({ group, openMembers }) => (group.isPackage ? [] : openMembers),
   );
   const { childIds, nonStandaloneChildIds, soldOutParentIds } =
     await classifyForDiscovery(
@@ -80,11 +77,10 @@ const loadFeedData = async (): Promise<FeedData> => {
   return {
     domain: getEffectiveDomain(),
     items: buildFeedItems({
+      candidateGroups,
       childIds,
       listings,
       nonStandaloneChildIds,
-      openMembersByGroupId,
-      publicGroups,
       soldOutParentIds,
     }),
     title: settingsRead.websiteTitle || "Listings",
@@ -104,24 +100,18 @@ const buildVEvent = (opts: {
   listing: ListingWithCount;
 }): string => {
   const { attendee, domain, dtstamp, listing } = opts;
-  const summary =
-    settingsRead.calendarFeedsGroupBy === "listings"
-      ? listing.name
-      : attendeeName(attendee);
-  const description =
-    settingsRead.calendarFeedsGroupBy === "listings"
-      ? attendeeName(attendee)
-      : listing.name;
-  return [
-    "BEGIN:VEVENT",
-    `UID:attendee-${attendee.id}-listing-${listing.id}@${domain}`,
-    `DTSTAMP:${dtstamp}`,
-    `SUMMARY:${escapeIcs(summary)}`,
-    `DESCRIPTION:${escapeIcs(`${description} — open the site for details`)}`,
-    `URL:${eventUrl(domain, attendee)}`,
-    ...itemScheduleLines(listing),
-    "END:VEVENT",
-  ].join("\r\n");
+  const byListings = settingsRead.calendarFeedsGroupBy === "listings";
+  const summary = byListings ? listing.name : attendeeName(attendee);
+  const detail = byListings ? attendeeName(attendee) : listing.name;
+  return formatVEvent({
+    date: listing.date,
+    description: `${detail} — open the site for details`,
+    dtstamp,
+    location: listing.location,
+    summary,
+    uid: `attendee-${attendee.id}-listing-${listing.id}@${domain}`,
+    url: eventUrl(domain, attendee),
+  });
 };
 
 const assignmentIncludesUser = (
@@ -147,7 +137,6 @@ const filterCalendarFeedAttendees = async (
   );
 };
 
-/* jscpd:ignore-start */
 const buildCalendarFeed = async (request: Request): Promise<Response> => {
   if (!settingsRead.calendarFeedsEnabled) {
     return new Response("Not found", { status: 404 });
@@ -169,7 +158,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
         session,
       );
       const domain = getEffectiveDomain();
-      const dtstamp = formatIcsDate(nowIso());
+      const dtstamp = nowIso();
       const events = attendees.flatMap((attendee) => {
         const listing = listingById.get(attendee.listing_id);
         return listing?.date
@@ -182,18 +171,20 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
     },
   );
 };
-/* jscpd:ignore-end */
 
 /** A feed route: build the body, then send it, but only on a public site. A
  *  builder with nothing to syndicate returns `null`, and the route sends the
  *  site's not-found page instead. */
 const feedRoute =
-  (send: (body: string) => Response, build: () => Promise<string | null>) =>
-  (): Promise<Response> =>
+  (
+    send: (body: string) => Response,
+    build: () => Promise<string | null>,
+  ): ResponseHandler =>
+  () =>
     requirePublicSite(async () => {
       const body = await build();
       return body === null ? notFoundResponse() : send(body);
-    }) as Promise<Response>;
+    });
 
 /** Handle GET /feeds/listings.ics */
 const handleIcs = feedRoute(icsResponse, async () =>
