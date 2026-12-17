@@ -306,7 +306,7 @@ export const updateServicingEvent = async (
     holds,
     piiBlob,
     serviceDate,
-  } = await runWithPrimaryReads(() => requireServicingSnapshot(id));
+  } = await requireServicingSnapshot(id);
   const input =
     typeof inputOrBuilder === "function"
       ? await inputOrBuilder(current)
