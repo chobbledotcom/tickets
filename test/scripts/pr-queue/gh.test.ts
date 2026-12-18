@@ -86,6 +86,7 @@ describe("running the gh command itself", () => {
 
     expect(await runGhCommand(["pr", "list"])).toEqual({
       code: 2,
+      signal: null,
       stderr: "nope",
       stdout: "hi",
       success: false,

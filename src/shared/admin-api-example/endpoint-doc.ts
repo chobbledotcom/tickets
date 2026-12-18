@@ -120,11 +120,13 @@ type ChildWithBody = AdminApiChild & {
 const schemaFieldDocs = (
   createSchema: v.GenericSchema,
   updateSchema: v.GenericSchema,
+  closed: ReadonlySet<string> = new Set(),
 ): FieldDocs => {
-  const create = schemaRows(createSchema);
+  const create = schemaRows(createSchema, closed);
   return {
     create,
-    update: createSchema === updateSchema ? create : schemaRows(updateSchema),
+    update:
+      createSchema === updateSchema ? create : schemaRows(updateSchema, closed),
   };
 };
 
@@ -237,19 +239,10 @@ const resourceFieldDocs = (
       `${entry.label} has no declared field list and no body schemas`,
     );
   }
-  return schemaFieldDocs(createBodySchema, updateBodySchema);
+  return schemaFieldDocs(createBodySchema, updateBodySchema, closed);
 };
 
-/** The five standard admin-CRUD doc entries for a resource. The paths, the
- *  id param, the two envelope keys, and the body fields come from the
- *  resource table. The docs therefore cannot disagree with the server.
- *  `access` is the write access of the viewer. A resource with a declared
- *  field list needs it. The docs leave out each key that the viewer cannot
- *  set. They also leave out each answer key whose feature is off.
- *  Descriptions are passed in, because they carry per-resource wording such
- *  as the holiday's owner-only note. `desc` is [list, get, create, update,
- *  delete]. */
-/** The delete confirmation body. When absent, confirms `example.name`. */
+/** The delete confirmation body. When absent, confirms a non-blank `example.name`. */
 const confirmBody = (
   example: object,
   deleteBody: DeleteBody | undefined,
@@ -257,7 +250,9 @@ const confirmBody = (
 ): DeleteBody => {
   if (deleteBody !== undefined) return deleteBody;
   const name = (example as { name?: unknown }).name;
-  if (typeof name === "string") return { confirm_identifier: name };
+  if (typeof name === "string" && name.trim() !== "") {
+    return { confirm_identifier: name };
+  }
   throw new Error(`${label} needs deleteBody when its example has no name`);
 };
 
@@ -287,6 +282,15 @@ export type CrudDocsParts = {
   newRecordDefaults?: Record<string, unknown>;
 };
 
+/** The five standard admin-CRUD doc entries for a resource. The paths, the
+ *  id param, the two envelope keys, and the body fields come from the
+ *  resource table. The docs therefore cannot disagree with the server.
+ *  `access` is the write access of the viewer. A resource with a declared
+ *  field list needs it. The docs leave out each key that the viewer cannot
+ *  set. They also leave out each answer key whose feature is off.
+ *  Descriptions are passed in, because they carry per-resource wording such
+ *  as the holiday's owner-only note. `desc` is [list, get, create, update,
+ *  delete]. */
 export const crudDocsFor =
   (access?: WriteAccess) =>
   (c: CrudDocsParts): EndpointDoc[] => {
@@ -312,35 +316,45 @@ export const crudDocsFor =
         : json({ [singular]: c.createResponse });
     const fields = resourceFieldDocs(c.entry, closed);
     const [list, get, create, update, del] = c.desc;
-    const [createDoc, updateDoc, removeDoc] = writeDocs(
-      [base, byId],
-      [create, update, del],
-      fields,
-      [
-        createBody,
-        updateBody,
-        confirmBody(c.example, c.deleteBody, c.entry.label),
-      ],
-      [created, updated],
-    );
-    const routes: readonly (readonly [keyof AdminApiServes, EndpointDoc])[] = [
+    const routes: readonly (readonly [
+      keyof AdminApiServes,
+      () => EndpointDoc,
+    ])[] = [
       [
         "list",
-        {
+        () => ({
           description: list,
           method: "GET",
           path: base,
           response: json(listResponse),
-        },
+        }),
       ],
-      ["get", { description: get, method: "GET", path: byId, response: one }],
-      ["create", createDoc],
-      ["update", updateDoc],
-      ["delete", removeDoc],
+      [
+        "get",
+        () => ({ description: get, method: "GET", path: byId, response: one }),
+      ],
+      [
+        "create",
+        () =>
+          writeDoc("POST", base, create, fields.create, createBody, created),
+      ],
+      [
+        "update",
+        () => writeDoc("PUT", byId, update, fields.update, updateBody, updated),
+      ],
+      [
+        "delete",
+        () =>
+          deleteDoc(
+            byId,
+            del,
+            confirmBody(example, c.deleteBody, c.entry.label),
+          ),
+      ],
     ];
     // The docs follow the routes the resource serves, in the order above.
-    return routes.flatMap(([route, doc]) =>
-      adminApiServes(c.entry, route) ? [doc] : [],
+    return routes.flatMap(([route, build]) =>
+      adminApiServes(c.entry, route) ? [build()] : [],
     );
   };
 

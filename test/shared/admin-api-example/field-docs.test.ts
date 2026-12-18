@@ -446,6 +446,23 @@ describe("documented request fields", () => {
     expect(missing).toEqual([]);
   });
 
+  it("a bounded whole-number schema documents its range", () => {
+    expect(
+      schemaRows(
+        v.object({
+          days: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(7)),
+        }),
+      ),
+    ).toEqual([
+      {
+        defaultJson: null,
+        key: "days",
+        required: true,
+        value: { form: "whole_number_range", max: 7, min: 1 },
+      },
+    ]);
+  });
+
   it("a body schema of an unknown type stops the docs", () => {
     expect(() => schemaRows(v.object({ when: v.date() }))).toThrow(
       "No documented value form for a date schema",
