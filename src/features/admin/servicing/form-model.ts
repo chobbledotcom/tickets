@@ -1,116 +1,142 @@
-/** Form model for admin servicing events. */
+// effects: pure
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
+import type { ListingBooking } from "#db/attendee-types.ts";
 import type {
   ServicingEvent,
   ServicingEventInput,
 } from "#db/attendees/servicing.ts";
 import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
-  LINE_LISTING_PREFIX,
-  QTY_PREFIX,
-} from "#routes/admin/attendee-form-lines.ts";
-import {
-  isBookedLine,
-  type ParsedAttendeeForm,
-  parseAttendeeForm,
-  toCreateInput,
-} from "#routes/admin/attendee-form-model.ts";
-import {
-  holdQuantity,
+  invalidServiceDays,
   SERVICING_FIELDS,
   SERVICING_REVISION_FIELD,
+  serviceTimings,
   singleQuantity,
   submittedQuantities,
 } from "#routes/admin/servicing/draft.ts";
-import { FormParams } from "#shared/form-data.ts";
+import {
+  BOOKING_DAY_LIMITS,
+  keepIndividualDates,
+  parseBookingDays,
+} from "#shared/booking-timing.ts";
+import { countsPerDate } from "#shared/capacity-rules.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
-  HOLD_LISTING_TYPE_DAILY,
+  SERVICE_DATE_ERRORS,
   serviceDateProblem,
 } from "#shared/servicing-hold-preview.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
-import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
-import { type ListingWithCount, MAX_DURATION_DAYS } from "#types";
+import {
+  parseNonNegativeInt,
+  parsePositiveInt,
+} from "#shared/validation/number.ts";
+import type { ListingType } from "#types";
 
-export type ServicingListingForForm = Pick<
-  ListingWithCount,
-  "id" | "listingType" | "maxQuantity"
-> &
-  Partial<ListingWithCount>;
+export const servicingDetailsForm = defineFieldsForm(
+  () =>
+    [
+      {
+        autocomplete: "off",
+        label: t("servicing.field.name"),
+        name: SERVICING_FIELDS.name,
+        required: true,
+        type: "text",
+      },
+      {
+        label: t("servicing.field.start_date"),
+        name: START_DATE_BOX,
+        type: "date",
+      },
+      {
+        hint: t("servicing.field.days_hint", BOOKING_DAY_LIMITS),
+        label: t("servicing.field.days"),
+        ...BOOKING_DAY_LIMITS,
+        invalidMessage: invalidServiceDays(),
+        name: DAY_COUNT_FIELD,
+        parse: parseBookingDays,
+        type: "number",
+      },
+    ] as const satisfies readonly Field[],
+);
 
-export const buildServicingFieldSchema = (): Field[] => [
-  {
-    autocomplete: "off",
-    label: t("servicing.field.name"),
-    name: SERVICING_FIELDS.name,
-    required: true,
-    type: "text",
-  },
-  {
-    label: t("servicing.field.start_date"),
-    name: START_DATE_BOX,
-    type: "date",
-  },
-  {
-    hint: t("servicing.field.days_hint"),
-    label: t("servicing.field.days"),
-    max: MAX_DURATION_DAYS,
-    min: 1,
-    name: DAY_COUNT_FIELD,
-    ...wholeNumberFieldShape(t("servicing.field.days")),
-  },
-];
+const quantityOf = (entries: readonly [string, string][]): number => {
+  const raw = singleQuantity(entries);
+  if (raw === null) {
+    throw new ServicingInputError(t("servicing.error.quantity_fields"));
+  }
+  const quantity = parseNonNegativeInt(raw);
+  if (quantity === null) {
+    throw new ServicingInputError(t("servicing.error.invalid_quantity"));
+  }
+  return quantity;
+};
 
-/** Only the service form can supply lines. Attendee controls such as
- * noqty must not override a requested hold. */
-const servicingFields = (
+/** The service form has one quantity per listing and no customer fields. */
+export const parseServicingForm = (
   form: FormParams,
+  listings: ReadonlyMap<number, ListingType>,
   event?: ServicingEvent,
-): FormParams => {
+): ServicingEventInput => {
+  const checked = servicingDetailsForm().validate(form);
+  if (!checked.valid) throw new ServicingInputError(checked.error);
   const quantities = submittedQuantities(form);
-  // A stale form can predate a new hold. Let the revision check report that conflict.
+  // A stale form can predate a new hold. Report the revision conflict first.
   const incomplete =
     event?.bookings.some(({ listingId }) => !quantities.has(listingId)) &&
     form.getString(SERVICING_REVISION_FIELD) === servicingStateRevision(event);
   if (incomplete) {
     throw new ServicingInputError(t("servicing.error.quantity_fields"));
   }
-  const lines = [...quantities].flatMap<[string, string]>(
-    ([listingId, entries], index) => {
-      const value = singleQuantity(entries);
+  const { name, startDate } = checked.values;
+  const saved = serviceTimings(event);
+  const dayCount = form.has(DAY_COUNT_FIELD)
+    ? requireValue(checked.values.dayCount, "Validated day count")
+    : saved.dayCount;
+  const shared = { dayCount, startDate };
+  const keep = keepIndividualDates(saved, shared);
+  const bookings = mapNotNullish(
+    ([listingId, entries]: [
+      number | null,
+      [string, string][],
+    ]): ListingBooking | null => {
       if (listingId === null) {
         throw new ServicingInputError(t("servicing.error.listing_gone"));
       }
-      if (value === null) {
-        throw new ServicingInputError(t("servicing.error.quantity_fields"));
-      }
-      return [
-        [`${LINE_LISTING_PREFIX}${index}`, String(listingId)],
-        [`${QTY_PREFIX}${index}`, value],
-      ];
+      const quantity = quantityOf(entries);
+      if (quantity === 0) return null;
+      const listing =
+        event?.listingTypes.get(listingId) ?? listings.get(listingId);
+      if (!listing)
+        throw new ServicingInputError(t("servicing.error.listing_gone"));
+      if (!countsPerDate(listing)) return { date: null, listingId, quantity };
+      const timing = keep ? (saved.daily.get(listingId) ?? shared) : shared;
+      return {
+        date: timing.startDate,
+        durationDays: timing.dayCount,
+        listingId,
+        quantity,
+      };
     },
+  )(quantities);
+  const problem = serviceDateProblem(
+    startDate,
+    bookings.some(({ date }) => date !== null),
   );
-  return new FormParams([
-    [SERVICING_FIELDS.name, form.getString(SERVICING_FIELDS.name)],
-    [START_DATE_BOX, form.getString(START_DATE_BOX)],
-    [DAY_COUNT_FIELD, form.getString(DAY_COUNT_FIELD)],
-    ...lines,
-  ]);
+  if (problem !== null)
+    throw new ServicingInputError(t(SERVICE_DATE_ERRORS[problem]));
+  return {
+    bookings,
+    ...(form.has(START_DATE_BOX) ? { date: startDate || null } : {}),
+    name,
+  };
 };
-
-export const parseServicingForm = (
-  form: FormParams,
-  listingsById: Map<number, ServicingListingForForm>,
-  event?: ServicingEvent,
-): ParsedAttendeeForm =>
-  parseAttendeeForm(
-    servicingFields(form, event),
-    listingsById as Map<number, ListingWithCount>,
-  );
 
 /** Parsed value of the `targetListingId` field on the Money out form. */
 export type CostTargetChoice =
@@ -123,47 +149,4 @@ export const parseCostTarget = (raw: string): CostTargetChoice | null => {
   if (raw === BUSINESS_COST) return { kind: "business" };
   const listingId = parsePositiveInt(raw);
   return listingId === null ? null : { kind: "listing", listingId };
-};
-
-const lineValidationError = ({
-  listing,
-  quantity,
-}: ParsedAttendeeForm["lines"][number]): string | null => {
-  if (quantity === null) return t("servicing.error.invalid_quantity");
-  if (quantity > 0 && listing === null) {
-    return t("servicing.error.listing_gone");
-  }
-  return null;
-};
-
-export const normalizeServicingForSave = (
-  parsed: ParsedAttendeeForm,
-  dateSubmitted = true,
-): ServicingEventInput => {
-  // An empty set releases all holds. Reject invalid lines before the
-  // attendee parser can omit them from that set.
-  for (const line of parsed.lines) {
-    const error = lineValidationError(line);
-    if (error !== null) throw new ServicingInputError(error);
-  }
-  const daily = parsed.lines.some(
-    (line) =>
-      isBookedLine(line) &&
-      line.listing.listingType === HOLD_LISTING_TYPE_DAILY,
-  );
-  const problem = serviceDateProblem(parsed.startDate, daily);
-  if (problem !== null) {
-    throw new ServicingInputError(
-      t(
-        problem === "missing-date"
-          ? "servicing.error.daily_start_date"
-          : "servicing.error.invalid_date",
-      ),
-    );
-  }
-  return {
-    bookings: toCreateInput(parsed).bookings.filter((b) => holdQuantity(b) > 0),
-    ...(dateSubmitted ? { date: parsed.startDate || null } : {}),
-    name: parsed.name.trim(),
-  };
 };

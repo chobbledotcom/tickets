@@ -60,6 +60,7 @@ const FIELD_MARKER: Record<AttendeeField, string> = {
   attachment_downloads: "attachment_downloads",
   end_at: "listingAttendee.end_at AS end_at",
   end_date: "SUBSTR(listingAttendee.end_at, 1, 10) as end_date",
+  listing_type: "AS listing_type",
   package_group_id: "package_group_id",
   parent_listing_id: "parent_listing_id",
   price_paid: "AS price_paid",

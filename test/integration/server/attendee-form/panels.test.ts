@@ -20,6 +20,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import {
+  adminFormPost,
   adminGet,
   createTestManagerSession,
   testCookie,
@@ -177,7 +178,38 @@ describeWithEnv(
           { date: "2026-06-15", listingId: daily.id, quantity: 1 },
           { date: "2026-06-20", listingId: daily.id, quantity: 1 },
         ]);
-        assertStringIncludes(html, "different start dates or lengths");
+        assertStringIncludes(
+          html,
+          "Leave Start date and Length unchanged above to keep those dates.",
+        );
+      });
+
+      it("warns when a rejected edit draft diverges from mixed timings and refuses invalid Length", async () => {
+        const daily = await everydayDailyListing({ name: "Mixed Draft" });
+        const result = await attendeesApi.createAttendeeAtomic({
+          bookings: [
+            { date: "2026-06-15", listingId: daily.id, quantity: 1 },
+            { date: "2026-06-20", listingId: daily.id, quantity: 1 },
+          ],
+          email: "",
+          name: "Timing",
+        });
+        if (!result.success) throw new Error("setup");
+        const { response } = await adminFormPost(
+          `/admin/attendees/${result.attendees[0]!.id}`,
+          {
+            dayCount: "0",
+            lineListing0: String(daily.id),
+            name: "Timing",
+            qty0: "1",
+            startDate: "2026-06-15",
+          },
+        );
+        const html = await expectHtmlResponse(response, 200);
+        expectIncludesAll(html, [
+          "Choose a whole number from 1 to 90 for Length.",
+          "Saving these dates will apply them to all daily listings.",
+        ]);
       });
 
       it("does not show the mixed-timing alert when daily bookings are uniform", async () => {

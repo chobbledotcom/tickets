@@ -9,7 +9,7 @@
  * Implementation contract (test-first):
  *   - Servicing routes live at `/admin/servicing/new` (create) and
  *     `/admin/servicing/:id` (edit), rendering the servicing field schema from §0
- *     (`buildServicingFieldSchema`) and the hidden indicator, but NOT the
+ *     (`servicingDetailsForm`) and the hidden indicator, but NOT the
  *     attendee ticket/QR/wallet panel nor the contact/payment fields.
  */
 import { assert, assertStringIncludes } from "@std/assert";

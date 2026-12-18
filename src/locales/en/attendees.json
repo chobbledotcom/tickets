@@ -84,7 +84,6 @@
   "attendee_form.enter_ticket_token_placeholder": "Enter order token…",
   "attendee_form.search_button": "Search",
   "attendee_form.status_heading": "Status: {value}",
-  "attendee_form.mixed_timings_warning": "These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.",
   "attendees_list.all_listings": "All listings",
   "attendees_list.all_groups": "All groups",
   "attendees_list.deactivated": "(deactivated)",
@@ -113,6 +112,9 @@
   "attendee_form.dates_hint": "Optional — the date only affects daily listings. A start date is required once you book a daily listing below.",
   "attendee_form.start_date": "Start date",
   "attendee_form.length": "Length",
+  "attendee_form.invalid_length": "Choose a whole number from {min} to {max} for Length.",
+  "attendee_form.mixed_timings_warning": "The saved bookings have different start dates or lengths. Leave Start date and Length unchanged above to keep those dates. Change either to apply the same dates to all daily listings.",
+  "attendee_form.mixed_timings_replacing": "The saved bookings have different start dates or lengths. Saving these dates will apply them to all daily listings.",
   "attendee_form.availability_notice": "Availability is inaccurate until dates have been saved.",
   "attendee_form.day_count_option": "{count, plural, one {# day} other {# days}}",
   "attendee_form.day_count_option_with_end": "{count, plural, one {# day} other {# days}}: {end}",
@@ -343,5 +345,11 @@
   "attendee_warnings.summary_page": "{count, plural, one {# customer on this page has warnings about their whole order} other {# customers on this page have warnings about their whole order}}",
   "attendee_warnings.tag": "Warning",
   "attendee_form.delete_removed_answers": "Delete the answers for removed listings",
-  "attendee_form.error_answers_held": "A listing that you removed has answers. To remove it and delete its answers, tick \"Delete the answers for removed listings\"."
+  "attendee_form.error_answers_held": "A listing that you removed has answers. To remove it and delete its answers, tick \"Delete the answers for removed listings\".",
+  "attendee_form.line_added_elsewhere": "Someone added this listing in another tab. The current quantity is {current}. Review your change and save again.",
+  "attendee_form.line_added_elsewhere_dated": "Someone added this listing in another tab for {dates} (quantity {current}). Review your change and save again.",
+  "attendee_form.line_changed_quantity": "Changed on another tab to quantity {current} (was {reviewed}). Review your change and save again.",
+  "attendee_form.line_changed_dates": "Changed on another tab to {dates} (quantity {current}). Review your change and save again.",
+  "attendee_form.line_replaced": "Someone replaced this booking. The new quantity is {current}. Check this line before you save again.",
+  "attendee_form.line_removed_elsewhere": "This listing was removed on another tab. Review your change and save again."
 }

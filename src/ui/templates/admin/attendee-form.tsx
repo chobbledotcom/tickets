@@ -111,7 +111,7 @@ const SharedDateFields = ({ data }: AttendeeFormProps): JSX.Element => {
           id={DAY_COUNT_FIELD}
           name={DAY_COUNT_FIELD}
           options={dayCountOptions(data.parsed.startDate)}
-          value={String(data.parsed.dayCount)}
+          value={String(data.parsed.dayCount ?? 1)}
         />
       </label>
     </>
@@ -273,7 +273,11 @@ const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
         <>
           {data.hasMixedTimings && (
             <output class="warning">
-              {t("attendee_form.mixed_timings_warning")}
+              {t(
+                data.mixedTimingsReplacing
+                  ? "attendee_form.mixed_timings_replacing"
+                  : "attendee_form.mixed_timings_warning",
+              )}
             </output>
           )}
           <ListingEditor data={data} />

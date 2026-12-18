@@ -27,6 +27,13 @@ Feature: An organiser edits an attendee and moves them between listings
       Then Robert Jones's record shows his new contact details
       And Robert Jones still has one Art Class place and is not checked in
 
+    @case:attendee.name-retry-keeps-new-places
+    Scenario: The organiser corrects a name after a change in another tab
+      Given Bob Jones has one Art Class place and is not checked in
+      And the organiser saves two places in one tab but leaves the name blank in the other
+      When the organiser corrects the name to Robert Jones on the form with the error
+      Then Robert Jones has two Art Class places
+
   @rule:attendees.places-can-move-between-listings
   @surface:admin
   Rule: An organiser can move an attendee's place to another listing

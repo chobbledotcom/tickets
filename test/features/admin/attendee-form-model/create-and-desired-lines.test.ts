@@ -3,9 +3,20 @@ import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import {
+  desiredLineFor,
+  isRetainedLine,
+  type ParsedAttendeeForm,
   toCreateInput,
-  toDesiredLines,
 } from "#routes/admin/attendee-form-model.ts";
+
+const toDesiredLines = (
+  parsed: ParsedAttendeeForm,
+  preserveStoredDates = false,
+) =>
+  parsed.lines
+    .filter(isRetainedLine)
+    .map((entry) => desiredLineFor(entry, parsed, preserveStoredDates));
+
 import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
 import {
   line,
@@ -308,6 +319,41 @@ describe("no-quantity persistence + paid-line guard", () => {
     );
     expect(result.valid).toBe(true);
   });
+  it("drops leftover stored dates on a listing switched to standard even when preserving stored dates", () => {
+    const desired = toDesiredLines(
+      parsedBase({
+        dayCount: 2,
+        lines: [
+          line({
+            existingBooking: bookingRow({
+              end_at: "2026-07-04T00:00:00.000Z",
+              listing_id: 1,
+              start_at: "2026-07-01T00:00:00Z",
+            }),
+            key: "1|2026-07-01T00:00:00Z",
+            listing: testListingWithCount({ id: 1, listingType: "standard" }),
+            listingId: 1,
+            quantity: 1,
+          }),
+          line({
+            existingBooking: bookingRow({
+              end_at: "2026-07-06T00:00:00.000Z",
+              listing_id: 2,
+              start_at: "2026-07-05T00:00:00Z",
+            }),
+            key: "2|2026-07-05T00:00:00Z",
+            listing: testListingWithCount({ id: 2, listingType: "daily" }),
+            listingId: 2,
+            quantity: 1,
+          }),
+        ],
+        startDate: "2026-07-05",
+      }),
+      true,
+    );
+    expect(desired[0]).toMatchObject({ date: null, durationDays: 1 });
+    expect(desired[1]).toMatchObject({ date: "2026-07-05", durationDays: 1 });
+  });
 });
 
 describe("resolveSharedDates", () => {
@@ -317,14 +363,27 @@ describe("resolveSharedDates", () => {
     return d.toISOString().slice(0, 10);
   };
 
-  const daily = (start: string, durationDays: number): ListingAttendeeRow =>
+  const listingTypes = new Map([
+    [1, "daily"],
+    [2, "standard"],
+  ] as const);
+
+  const daily = (
+    start: string,
+    durationDays: number,
+    listingId = 1,
+  ): ListingAttendeeRow =>
     bookingRow({
       end_at: `${addDaysIso(start, durationDays)}T00:00:00.000Z`,
+      listing_id: listingId,
       start_at: `${start}T00:00:00Z`,
     });
 
   it("returns empty defaults when there are no dated bookings", () => {
-    const result = resolveSharedDates([bookingRow({ start_at: null })]);
+    const result = resolveSharedDates(
+      [bookingRow({ listing_id: 1, start_at: null })],
+      listingTypes,
+    );
     expect(result).toEqual({
       dayCount: 1,
       hasMixedTimings: false,
@@ -333,44 +392,63 @@ describe("resolveSharedDates", () => {
   });
 
   it("returns the shared range when bookings agree", () => {
-    const result = resolveSharedDates([
-      daily("2026-06-14", 1),
-      daily("2026-06-14", 1),
-    ]);
+    const result = resolveSharedDates(
+      [daily("2026-06-14", 1), daily("2026-06-14", 1)],
+      listingTypes,
+    );
     expect(result.hasMixedTimings).toBe(false);
     expect(result.startDate).toBe("2026-06-14");
     expect(result.dayCount).toBe(1);
   });
 
+  it("ignores leftover dates on a listing switched to standard", () => {
+    const result = resolveSharedDates(
+      [daily("2026-07-01", 3, 2), daily("2026-07-05", 1, 1)],
+      listingTypes,
+    );
+    expect(result).toEqual({
+      dayCount: 1,
+      hasMixedTimings: false,
+      startDate: "2026-07-05",
+    });
+  });
+
   it("flags mixed start dates, seeding earliest start + longest length", () => {
-    const result = resolveSharedDates([
-      daily("2026-07-01", 1),
-      daily("2026-06-14", 3),
-    ]);
+    const result = resolveSharedDates(
+      [daily("2026-07-01", 1), daily("2026-06-14", 3)],
+      listingTypes,
+    );
     expect(result.hasMixedTimings).toBe(true);
     expect(result.startDate).toBe("2026-06-14");
     expect(result.dayCount).toBe(3);
   });
 
   it("flags mixed durations", () => {
-    const result = resolveSharedDates([
-      daily("2026-06-14", 1),
-      daily("2026-06-14", 3),
-    ]);
+    const result = resolveSharedDates(
+      [daily("2026-06-14", 1), daily("2026-06-14", 3)],
+      listingTypes,
+    );
     expect(result.hasMixedTimings).toBe(true);
   });
 
   it("ignores a booking with no end date", () => {
-    const result = resolveSharedDates([
-      bookingRow({ end_at: null, start_at: "2026-06-14T00:00:00Z" }),
-    ]);
+    const result = resolveSharedDates(
+      [
+        bookingRow({
+          end_at: null,
+          listing_id: 1,
+          start_at: "2026-06-14T00:00:00Z",
+        }),
+      ],
+      listingTypes,
+    );
     expect(result.startDate).toBe("");
   });
 
   it("falls back to length 1 for a dated but zero-length booking", () => {
     // Both endpoints present (so it passes the filter) but the range is empty,
     // so the per-booking duration is null and defaults to 1.
-    const result = resolveSharedDates([daily("2026-06-14", 0)]);
+    const result = resolveSharedDates([daily("2026-06-14", 0)], listingTypes);
     expect(result.startDate).toBe("2026-06-14");
     expect(result.dayCount).toBe(1);
     expect(result.hasMixedTimings).toBe(false);

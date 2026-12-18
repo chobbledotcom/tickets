@@ -12,7 +12,7 @@ import {
 } from "#db/groups/package-display.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { map, mapNotNullish, requiredMapValue, sumOf } from "#fp";
-import { bookedRangeLabel } from "#shared/date-labels.ts";
+import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { widestDatedEntry } from "#shared/dates.ts";
 import {
   type AnswerLine,

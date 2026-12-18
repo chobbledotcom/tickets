@@ -5,14 +5,16 @@ import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   formatHoldPreview,
+  HOLD_DAILY_ATTR,
   HOLD_LISTING_ATTR,
-  HOLD_LISTING_TYPE_DAILY,
   HOLD_PREVIEW_ATTR,
   HOLD_PREVIEW_KEYS,
-  HOLD_TYPE_ATTR,
+  HOLD_RANGE_ATTR,
   type HoldPreviewCopy,
   type HoldPreviewField,
   holdPreviewDataAttr,
+  MIXED_DAYS_ATTR,
+  MIXED_START_ATTR,
 } from "#shared/servicing-hold-preview.ts";
 import {
   forEachMatch,
@@ -23,9 +25,15 @@ import {
 } from "#src/ui/client/dom.ts";
 
 const quantityReader = (field: HTMLInputElement) => {
-  const daily = field.getAttribute(HOLD_TYPE_ATTR) === HOLD_LISTING_TYPE_DAILY;
+  const daily = field.hasAttribute(HOLD_DAILY_ATTR);
   const name = requiredAttribute(field, HOLD_LISTING_ATTR);
-  return (): HoldPreviewField => ({ daily, name, rawQuantity: field.value });
+  const savedRange = field.getAttribute(HOLD_RANGE_ATTR);
+  return (): HoldPreviewField => ({
+    daily,
+    name,
+    rawQuantity: field.value,
+    savedRange,
+  });
 };
 
 const previewCopy = (output: HTMLOutputElement): HoldPreviewCopy =>
@@ -48,10 +56,17 @@ const setupPreview = (output: HTMLOutputElement): void => {
     `[name="${DAY_COUNT_FIELD}"]`,
   );
   const quantities = Array.from(
-    form.querySelectorAll<HTMLInputElement>(`[${HOLD_TYPE_ATTR}]`),
+    form.querySelectorAll<HTMLInputElement>(`[${HOLD_LISTING_ATTR}]`),
     quantityReader,
   );
   const copy = previewCopy(output);
+  const mixed = output.hasAttribute(MIXED_START_ATTR)
+    ? {
+        dayCount: Number(requiredAttribute(output, MIXED_DAYS_ATTR)),
+        hasMixedTimings: true,
+        startDate: requiredAttribute(output, MIXED_START_ATTR),
+      }
+    : null;
 
   const update = () => {
     const next = formatHoldPreview(
@@ -60,6 +75,7 @@ const setupPreview = (output: HTMLOutputElement): void => {
         daysValid: days.validity.valid,
         daysValue: days.value,
         fields: quantities.map((read) => read()),
+        mixed,
         startDate: start.value,
       },
       copy,

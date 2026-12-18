@@ -1,9 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { BookingReviewSchema } from "#db/attendees/booking-review.ts";
 import {
   bookingSlotKey,
   hasDuplicateBookingSlot,
+  parseBookingSlotKey,
 } from "#db/attendees/booking-slot.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 describe("db > attendees > booking-slot", () => {
   describe("bookingSlotKey", () => {
@@ -138,6 +141,85 @@ describe("db > attendees > booking-slot", () => {
           { date: "2026-07-01", listingId: 7, parentListingId: 0 },
         ]),
       ).toBe(true);
+    });
+  });
+
+  describe("parseBookingSlotKey", () => {
+    it("round-trips valid undated, dated, parent, and package slot keys", () => {
+      expect(parseBookingSlotKey(bookingSlotKey(7, null))).toEqual({
+        listingId: 7,
+        packageGroupId: 0,
+        parentListingId: 0,
+        startAt: null,
+      });
+      expect(
+        parseBookingSlotKey(bookingSlotKey(7, "2026-07-01T00:00:00Z", 10, 3)),
+      ).toEqual({
+        listingId: 7,
+        packageGroupId: 3,
+        parentListingId: 10,
+        startAt: "2026-07-01T00:00:00Z",
+      });
+    });
+
+    it("rejects malformed slot keys", () => {
+      for (const bad of [
+        "",
+        "7||0",
+        "7||0|0|0",
+        "0||0|0",
+        "7|not-a-date|0|0",
+        "7|2026-02-30T00:00:00Z|0|0",
+        "7||-1|0",
+        "7||0|abc",
+      ]) {
+        expect(parseBookingSlotKey(bad)).toBeNull();
+      }
+    });
+  });
+
+  describe("BookingReviewSchema", () => {
+    it("accepts undated reviews and dated reviews with end after start", () => {
+      expect(
+        parseOrNull(BookingReviewSchema, {
+          endAt: "",
+          id: "4",
+          quantity: "2",
+          startAt: "",
+        }),
+      ).toEqual({ endAt: null, id: 4, quantity: 2, startAt: null });
+      expect(
+        parseOrNull(BookingReviewSchema, {
+          endAt: "2026-06-07T00:00:00.000Z",
+          id: "4",
+          quantity: "2",
+          startAt: "2026-06-06T00:00:00Z",
+        }),
+      ).toEqual({
+        endAt: "2026-06-07T00:00:00.000Z",
+        id: 4,
+        quantity: 2,
+        startAt: "2026-06-06T00:00:00Z",
+      });
+    });
+
+    it("rejects half-null, equal, and reversed review date ranges", () => {
+      for (const bad of [
+        { endAt: "2026-06-07T00:00:00.000Z", startAt: "" },
+        { endAt: "", startAt: "2026-06-06T00:00:00Z" },
+        {
+          endAt: "2026-06-06T00:00:00.000Z",
+          startAt: "2026-06-06T00:00:00Z",
+        },
+        {
+          endAt: "2026-06-05T00:00:00.000Z",
+          startAt: "2026-06-06T00:00:00Z",
+        },
+      ]) {
+        expect(
+          parseOrNull(BookingReviewSchema, { id: "4", quantity: "2", ...bad }),
+        ).toBeNull();
+      }
     });
   });
 });
