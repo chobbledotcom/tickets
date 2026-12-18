@@ -8,12 +8,12 @@ import type { Group, ListingWithCount } from "#types";
  * Extending listing A to span listing B's day is what pushes the group over
  * its cap, so this is the shared setup behind the duration-change checks —
  * parameterised by the group cap, the quantity on each listing, and the two
- * days. `secondQuantity` defaults to the same quantity as the first.
+ * days.
  */
 export const twoGroupedListingsBookedOnAdjacentDays = async (opts: {
   cap: number;
   quantity: number;
-  secondQuantity?: number;
+  secondQuantity: number;
   dateA: string;
   dateB: string;
 }): Promise<{
@@ -34,7 +34,7 @@ export const twoGroupedListingsBookedOnAdjacentDays = async (opts: {
   await bookAttendee(listingA, { date: opts.dateA, quantity: opts.quantity });
   await bookAttendee(listingB, {
     date: opts.dateB,
-    quantity: opts.secondQuantity ?? opts.quantity,
+    quantity: opts.secondQuantity,
   });
   return { group, listingA, listingB };
 };

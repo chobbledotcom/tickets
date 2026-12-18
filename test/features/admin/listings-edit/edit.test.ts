@@ -3,7 +3,7 @@
  * the bookings already taken, and what the operator is told afterwards.
  */
 
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
@@ -17,22 +17,31 @@ import { update } from "#db/write.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlashRedirect,
+  expectListingActivityLogLacks,
+} from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+import { describeWithEnv, rawListingRange } from "#test-utils/db.ts";
+import { withBookingRangeWriteFault } from "#test-utils/db-fault.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   createTestGroup,
   listingGroupIdsOf,
 } from "#test-utils/db-helpers/groups.ts";
 import { buildUpdateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import {
+  bookableStartDates,
   createDailyTestListing,
   createTestListing,
+  dailySwitchForm,
 } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { groupRescuedChildAddOn } from "#test-utils/listing-parents/helpers.ts";
 import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
+  adminFormPost,
   adminMultipartPost,
   createTestEditorSession,
   testCsrfToken,
@@ -221,25 +230,52 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
     );
 
     expect(flashOf(response)).toBe("Listing updated");
-    assertArrayIncludes(await activityMessages(), [
+    expect((await getListingWithCount(listing.id))?.durationDays).toBe(4);
+    expect((await rawListingRange(listing.id))?.end_at).toBe(
+      "2026-09-05T00:00:00.000Z",
+    );
+    const messages = await activityMessages();
+    assertArrayIncludes(messages, [
       "Listing 'Retreat' duration changed to 4 day(s)",
     ]);
+    expect(messages.filter((one) => one.includes("overflow"))).toEqual([]);
+  });
+
+  it("keeps the original length and dates if the range update fails", async () => {
+    const listing = await dailyListing();
+    await bookAttendee(listing, { date: "2026-09-10", durationDays: 2 });
+    const before = await rawListingRange(listing.id);
+
+    await expect(
+      withBookingRangeWriteFault(() =>
+        adminMultipartPost(
+          `/admin/listing/${listing.id}/edit`,
+          buildUpdateListingForm({ durationDays: 4 }, listing),
+        ),
+      ),
+    ).rejects.toThrow("booking range write refused");
+
+    expect((await getListingWithCount(listing.id))?.durationDays).toBe(2);
+    expect(await rawListingRange(listing.id)).toEqual(before);
+    await expectListingActivityLogLacks(listing.id, "duration changed");
   });
 
   it("leaves the bookings alone when the length did not move", async () => {
     const listing = await dailyListing({ name: "Same Length" });
+    await bookAttendee(listing, { date: "2026-09-10", durationDays: 2 });
+    const before = await rawListingRange(listing.id);
 
     const { response } = await adminMultipartPost(
       `/admin/listing/${listing.id}/edit`,
       buildUpdateListingForm({ maxAttendees: 90 }, listing),
     );
 
-    expect(flashOf(response)).toBe("Listing updated");
-    assert(
-      !(await activityMessages()).includes(
-        "Listing 'Same Length' duration changed to 2 day(s)",
-      ),
-    );
+    await expectFlashRedirect(
+      `/admin/listing/${listing.id}`,
+      "Listing updated",
+    )(response);
+    expect((await rawListingRange(listing.id))?.end_at).toBe(before?.end_at);
+    await expectListingActivityLogLacks(listing.id, "duration changed");
   });
 
   it("leaves a visitor-chosen stay alone, because the number is only a maximum", async () => {
@@ -248,18 +284,21 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       dayPrices: { 1: 1000, 2: 1800 },
       name: "Chosen Length",
     });
+    await bookAttendee(listing, { date: "2026-09-10", durationDays: 2 });
+    const before = await rawListingRange(listing.id);
 
     const { response } = await adminMultipartPost(
       `/admin/listing/${listing.id}/edit`,
       buildUpdateListingForm({ durationDays: 5 }, listing),
     );
 
-    expect(flashOf(response)).toBe("Listing updated");
-    assert(
-      !(await activityMessages()).includes(
-        "Listing 'Chosen Length' duration changed to 5 day(s)",
-      ),
-    );
+    await expectFlashRedirect(
+      `/admin/listing/${listing.id}`,
+      "Listing updated",
+    )(response);
+    expect((await getListingWithCount(listing.id))?.durationDays).toBe(5);
+    expect((await rawListingRange(listing.id))?.end_at).toBe(before?.end_at);
+    await expectListingActivityLogLacks(listing.id, "duration changed");
   });
 
   it("warns about the shared day a longer stay pushes over its group's limit", async () => {
@@ -297,6 +336,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       "Listing updated Warning: group capacity exceeded on 2026-09-02",
     );
     assertArrayIncludes(await activityMessages(), [
+      "Listing 'Stretched' duration changed to 3 day(s)",
       "Duration change caused group capacity overflow on 2026-09-02",
     ]);
   });
@@ -309,6 +349,88 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       buildUpdateListingForm({ durationDays: 3 }, listing),
     );
 
-    expect(flashOf(response)).toBe("Listing updated");
+    await expectFlashRedirect(
+      `/admin/listing/${listing.id}`,
+      "Listing updated",
+    )(response);
+  });
+
+  it("an ordinary save of a listing with undated bookings is not refused", async () => {
+    const listing = await createTestListing({ maxAttendees: 2, name: "Hall" });
+    await bookAttendee(listing, { quantity: 1 });
+    await bookAttendee(listing, {
+      email: "y@example.com",
+      name: "Y",
+      quantity: 1,
+    });
+
+    const { response } = await adminFormPost(
+      `/admin/listing/${listing.id}/edit`,
+      dailySwitchForm(listing, { listingType: "standard" }),
+    );
+
+    await expectFlashRedirect(
+      `/admin/listing/${listing.id}`,
+      "Listing updated",
+    )(response);
+    expect((await getListingWithCount(listing.id))?.listingType).toBe(
+      "standard",
+    );
+  });
+
+  it("a switch that leaves an overflowing group behind still moves the bookings", async () => {
+    // The switch save carries no ticked group, so membership removal must
+    // commit before the dated move judges group capacity.
+    const group = await createTestGroup({
+      maxAttendees: 0,
+      name: "Already full",
+    });
+    const listing = await createTestListing({
+      groupId: group.id,
+      maxAttendees: 2,
+      name: "Hall",
+    });
+    await bookAttendee(listing, { quantity: 1 });
+    await bookAttendee(listing, {
+      email: "y@example.com",
+      name: "Y",
+      quantity: 1,
+    });
+    await execute(
+      update(tables.groups, { maxAttendees: 1 }).where({ id: group.id }),
+    );
+
+    const [day] = await bookableStartDates(listing.id);
+    const { response } = await adminFormPost(
+      `/admin/listing/${listing.id}/edit`,
+      dailySwitchForm(listing, { assignUndatedTo: day! }),
+    );
+    await expectFlashRedirect(
+      `/admin/listing/${listing.id}`,
+      t("listings_table.listing_updated", {
+        warning: t("listings_table.switch_daily_undated_given_suffix", {
+          count: 2,
+          date: day!,
+        }),
+      }),
+    )(response);
+    expect((await getListingWithCount(listing.id))?.listingType).toBe("daily");
+    const rows = await getAttendeesRaw(listing.id);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.date).toBe(day);
+    expect(await listingGroupIdsOf(listing.id)).toEqual([]);
+  });
+
+  it("a switch form that fails validation stops with the edit error", async () => {
+    const listing = await createTestListing({ maxAttendees: 2, name: "Hall" });
+    await bookAttendee(listing, { quantity: 1 });
+
+    const { response } = await adminFormPost(
+      `/admin/listing/${listing.id}/edit`,
+      dailySwitchForm(listing, { name: "" }),
+    );
+
+    expect(response.status).toBe(400);
+    assertStringIncludes(await response.text(), "Listing name is required");
   });
 });

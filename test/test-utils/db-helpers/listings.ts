@@ -163,7 +163,6 @@ export const duplicateTestListing = async (
 export const updateTestListing = async (
   listingId: number,
   updates: Partial<Omit<ListingInput, "groupIds">> & {
-    assignUndatedTo?: string;
     groupId?: number;
     groupIds?: number[];
   },
@@ -264,7 +263,7 @@ export const bookableStartDates = async (
  * day is one field, as a browser sends a checkbox group. */
 export const dailySwitchForm = (
   listing: Pick<ListingWithCount, "maxAttendees" | "name" | "slug">,
-  extra: TestFormValues = {},
+  extra: TestFormValues,
 ): TestFormValues => ({
   bookableDays: allDays,
   durationDays: "1",

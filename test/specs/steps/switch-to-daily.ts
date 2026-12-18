@@ -28,25 +28,39 @@ import { Then, When } from "#test-utils/cucumber.ts";
 
 const whatWasTold = whatWasKeptFor("told");
 const dayKept = whatWasKeptFor("day");
+const countKept = whatWasKeptFor("record");
 
-/** The undated booking rows of one listing — the ones a switch has to give a
- * day. Read directly: the story's claim is about the rows, not a page. */
-const undatedRowCount = async (listingId: number): Promise<number> => {
-  const rows = await queryAll<{ start_at: string | null }>(
+/** Every booking row of one listing, with its day window. Read directly: the
+ * story's claim is about the rows, not a page. */
+const bookingRows = (
+  listingId: number,
+): Promise<{ start_at: string | null }[]> =>
+  queryAll<{ start_at: string | null }>(
     sql`SELECT start_at FROM listing_attendees WHERE listing_id = ${listingId}`,
   );
-  return rows.filter((row) => row.start_at === null).length;
-};
+
+/** The undated booking rows of one listing — the ones a switch has to give a
+ * day. */
+const undatedRowCount = (rows: { start_at: string | null }[]): number =>
+  rows.filter((row) => row.start_at === null).length;
 
 /** The switch save itself can carry a new room figure, so the same journey
  * covers a listing whose room is changing as it switches. */
-const saveSwitchWithRoom = async (
+export const saveSwitchWithRoom = async (
   world: TicketsWorld,
   name: string,
   placesADay: number | null,
 ): Promise<void> => {
+  const id = listingIdNamed(world, name);
+  const before = await bookingRows(id);
+  world.things.remember("record", `${name} rows before switch`, before.length);
+  world.things.remember(
+    "record",
+    `${name} undated before switch`,
+    undatedRowCount(before),
+  );
   const browser = await adminBrowser(world);
-  await browser.visit(`/admin/listing/${listingIdNamed(world, name)}/edit`);
+  await browser.visit(`/admin/listing/${id}/edit`);
   await savesServedForm(browser, (served) => {
     const fills: Record<string, string> = { listingType: "daily" };
     if (placesADay !== null) fills.maxAttendees = String(placesADay);
@@ -76,12 +90,18 @@ const giveBookingsADay = async (
   );
   const day = wanted ?? offered[0];
   if (day === undefined) throw new Error("The page offered no booking day");
+  const nextDay =
+    offered[offered.indexOf(day) + 1] ??
+    offered.find((candidate) => candidate !== day);
   expect(offered).toContain(day);
   const values = { assignUndatedTo: day };
   expectCanReallySend(selected.form, values);
   await browser.sendSelectedForm(selected, values);
   keepsWhatTheOrganiserSaw(world, browser);
   world.things.remember("day", "the day the bookings were given", day);
+  if (nextDay !== undefined) {
+    world.things.remember("day", "the next day offered", nextDay);
+  }
 };
 
 When(
@@ -101,6 +121,7 @@ When(
 Then(
   "the organiser is asked to give the {int} bookings a day",
   function (this: TicketsWorld, count: number): void {
+    expect(scenarioBrowser(this).answered).toBe(200);
     expect(whatWasTold(this, "the organiser")).toContain(
       t("listings_table.switch_daily_undated_heading", { count }),
     );
@@ -110,6 +131,7 @@ Then(
 Then(
   "the organiser is told the {word} has no room for the bookings that day",
   function (this: TicketsWorld, name: string): void {
+    expect(scenarioBrowser(this).answered).toBe(400);
     expect(whatWasTold(this, "the organiser")).toContain(
       t("listings_table.switch_daily_undated_refused", {
         count: 1,
@@ -123,6 +145,7 @@ Then(
 Then(
   "the page says no date has room for all {int} bookings",
   function (this: TicketsWorld, count: number): void {
+    expect(scenarioBrowser(this).answered).toBe(200);
     expect(whatWasTold(this, "the organiser")).toContain(
       t("listings_table.switch_daily_undated_none_fits", { count }),
     );
@@ -132,8 +155,21 @@ Then(
 Then(
   "the {word} is booked by the day",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    const listing = (await getListingWithCount(listingIdNamed(this, name)))!;
+    const id = listingIdNamed(this, name);
+    const listing = (await getListingWithCount(id))!;
     expect(listing.listingType).toBe("daily");
+    const rows = await bookingRows(id);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.start_at).not.toBeNull();
+    const day = dayKept(this, "the day the bookings were given");
+    expect(whatWasTold(this, "the organiser")).toContain(
+      t("listings_table.listing_updated", {
+        warning: t("listings_table.switch_daily_undated_given_suffix", {
+          count: rows.length,
+          date: day,
+        }),
+      }),
+    );
   },
 );
 
@@ -148,8 +184,10 @@ Then(
 Then(
   "the {word}'s bookings still have no day",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    expect(await undatedRowCount(listingIdNamed(this, name))).toBeGreaterThan(
-      0,
+    const rows = await bookingRows(listingIdNamed(this, name));
+    expect(rows).toHaveLength(countKept(this, `${name} rows before switch`));
+    expect(undatedRowCount(rows)).toBe(
+      countKept(this, `${name} undated before switch`),
     );
   },
 );
@@ -157,15 +195,11 @@ Then(
 Then(
   "no {word} place can be booked for that day",
   async function (this: TicketsWorld, name: string): Promise<void> {
+    const id = listingIdNamed(this, name);
     const day = dayKept(this, "the day the bookings were given");
-    expect(
-      await attendeesApi.hasAvailableSpots(
-        listingIdNamed(this, name),
-        1,
-        day,
-        1,
-      ),
-    ).toBe(false);
+    const nextDay = dayKept(this, "the next day offered");
+    expect(await attendeesApi.hasAvailableSpots(id, 1, day, 1)).toBe(false);
+    expect(await attendeesApi.hasAvailableSpots(id, 1, nextDay, 1)).toBe(true);
   },
 );
 
