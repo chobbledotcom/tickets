@@ -8,12 +8,12 @@ import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import {
+  AttachLinkQuantitySchema,
   PositiveWholeNumber,
   parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
   StockLinkQuantitySchema,
-  UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 
@@ -46,7 +46,7 @@ export const StockItemListingRowSchema = v.object({
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
   listing_id: PositiveWholeNumber,
-  quantity_required: v.optional(StockLinkQuantitySchema, UNIT_QUANTITY),
+  quantity_required: AttachLinkQuantitySchema,
 });
 
 /** The body of a request that updates the required quantity of a listing link. */

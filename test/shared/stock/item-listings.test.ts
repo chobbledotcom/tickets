@@ -93,44 +93,17 @@ describe("stock item listing link rules", () => {
     });
   });
 
-  it("limits new quantities without limiting IDs or old listing links", () => {
-    const maximum = Number.MAX_SAFE_INTEGER;
+  it("defaults only new links to one and reads older quantities above the limit", () => {
     expect(v.parse(AttachItemListingBodySchema, { listing_id: 3 })).toEqual({
       listing_id: 3,
       quantity_required: 1,
     });
-    expect(
-      v.parse(AttachItemListingBodySchema, {
-        listing_id: maximum,
-        quantity_required: 10_000,
-      }),
-    ).toEqual({ listing_id: maximum, quantity_required: 10_000 });
-    expect(
-      v.parse(UpdateItemListingBodySchema, { quantity_required: 10_000 }),
-    ).toEqual({ quantity_required: 10_000 });
-    expect(
-      v.parse(StockItemListingRowSchema, {
-        listing_id: 3,
-        quantity_required: 10_001,
-        stock_item_id: 7,
-      }),
-    ).toEqual({ listing_id: 3, quantity_required: 10_001, stock_item_id: 7 });
-    for (const invalid of [-1, 0, 1.5, maximum + 1]) {
-      expect(v.is(AttachItemListingBodySchema, { listing_id: invalid })).toBe(
-        false,
-      );
-    }
-    for (const invalid of [-1, 0, 1.5, 10_001]) {
-      expect(
-        v.is(AttachItemListingBodySchema, {
-          listing_id: 1,
-          quantity_required: invalid,
-        }),
-      ).toBe(false);
-      expect(
-        v.is(UpdateItemListingBodySchema, { quantity_required: invalid }),
-      ).toBe(false);
-    }
+    const stored = {
+      listing_id: 3,
+      quantity_required: 10_001,
+      stock_item_id: 7,
+    };
+    expect(v.parse(StockItemListingRowSchema, stored)).toEqual(stored);
     expect(v.is(UpdateItemListingBodySchema, {})).toBe(false);
   });
 

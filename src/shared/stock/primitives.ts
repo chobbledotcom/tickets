@@ -68,6 +68,11 @@ export type TrackingMode = v.InferOutput<typeof TrackingModeSchema>;
 
 /* jscpd:ignore-end */
 
+export const AttachLinkQuantitySchema = v.optional(
+  StockLinkQuantitySchema,
+  UNIT_QUANTITY,
+);
+
 /** What one row of the history of a stock item records. A row records the
  *  arrival of the item, one change of its status, or one move. */
 export const StockMovementKindSchema = v.picklist([

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
-import { requiredMapValue } from "#fp";
+import { identity, mapBy, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
@@ -18,10 +18,15 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
-import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
+  createSiteClient,
+  transportFor,
+} from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { adminApiList } from "#shared/admin-api-client.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -317,23 +322,20 @@ describeWithEnv(
       const client = createSiteClient(ORIGIN, inProcess);
       await client.submit("/admin/", PLAN.owner, "/admin/login");
       const csrf = await client.csrfToken("/admin/stock/items");
-      const itemsBody = (await client.json("GET", "/api/admin/stock-items"))
-        .body as {
-        "stock-items": {
-          id: number;
-          name: string;
-          revision: number;
-          sku: string;
-        }[];
-      };
-      const listingsBody = (await client.json("GET", "/api/admin/listings"))
-        .body as { listings: { id: number; name: string }[] };
-      const itemBySku = new Map(
-        itemsBody["stock-items"].map((item) => [item.sku, item]),
+      const transport = transportFor(client, csrf);
+      const { "stock-items": items } = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES["stock-items"],
       );
-      const listingByName = new Map(
-        listingsBody.listings.map((listing) => [listing.name, listing.id]),
+      const { listings: shows } = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES.listings,
       );
+      const itemBySku = mapBy("sku", identity<(typeof items)[number]>)(items);
+      const listingByName = mapBy(
+        "name",
+        (show: (typeof shows)[number]) => show.id,
+      )(shows);
       const amp = requiredMapValue(itemBySku, "AMP-01");
       const cables = requiredMapValue(itemBySku, "CBL-XLR");
       const itemsPath = "/api/admin/stock-items";
@@ -363,7 +365,7 @@ describeWithEnv(
       for (const item of [cables, amp]) {
         const retired = await client.json(
           "POST",
-          `/api/admin/stock-items/${item.id}/transition`,
+          `${itemsPath}/${item.id}/transition`,
           { event: "retire", revision: item.revision },
           csrf,
         );

@@ -67,8 +67,7 @@ import {
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
   type KitReadinessKind,
-  type KitStatusItem,
-  kitReadinessKindOf,
+  kitReadinessFor,
 } from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
@@ -239,78 +238,38 @@ export const getStockFilterChoices = async (): Promise<
   return { listings, locations: locationChoices(locations) };
 };
 
-const EMPTY_FILTER_META = {
-  kitAccessories: [] as KitStatusItem[],
-  kitLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allKitLinksQuery>]>>
-  >[0],
-  listingLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allItemListingLinksQuery>]>>
-  >[0],
-  listings: [] as LinkOptionChoice[],
+type StockReads = {
+  readonly includeKitReadiness: boolean;
+  readonly includeListMeta?: boolean;
+  readonly includeSummary?: boolean;
 };
 
-const loadFilterInputs = async <Item>(
-  itemQuery: RowsStatement<Item>,
-  options: {
-    readonly includeKitReadiness: boolean;
-    readonly needKits: boolean;
-    readonly needListMeta: boolean;
-  },
+/** The list needs all six reads. Labels and API requests can omit the tail. */
+const filterReads = <Item>(
+  items: RowsStatement<Item>,
+  {
+    includeListMeta = true,
+    includeKitReadiness,
+    includeSummary = true,
+  }: StockReads,
 ) => {
-  if (options.needListMeta) {
-    const [
-      sqlItems,
-      locations,
-      listings,
-      listingLinks,
-      kitLinks,
-      kitAccessories,
-    ] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      listingChoicesQuery(),
-      allItemListingLinksQuery(),
-      allKitLinksQuery(),
-      kitAccessoryStatusQuery(),
-    ]);
-    return {
-      kitAccessories,
-      kitLinks,
-      listingLinks,
-      listings,
-      locations,
-      sqlItems,
-    };
+  const locations = filterLocationsQuery();
+  if (!includeListMeta && !includeKitReadiness && !includeSummary) {
+    return [items, locations] as const;
   }
-  if (options.includeKitReadiness) {
-    const [sqlItems, locations, kitLinks, kitAccessories] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-      kitAccessoryStatusQuery(),
-    ]);
-    return {
-      ...EMPTY_FILTER_META,
-      kitAccessories,
-      kitLinks,
-      locations,
-      sqlItems,
-    };
-  }
-  if (options.needKits) {
-    const [sqlItems, locations, kitLinks] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-    ]);
-    return { ...EMPTY_FILTER_META, kitLinks, locations, sqlItems };
-  }
-  const [sqlItems, locations] = await readBatch([
-    itemQuery,
-    filterLocationsQuery(),
-  ]);
-  return { ...EMPTY_FILTER_META, locations, sqlItems };
+  const links = allKitLinksQuery();
+  if (!includeListMeta && !includeKitReadiness)
+    return [items, locations, links] as const;
+  const parts = kitAccessoryStatusQuery();
+  if (!includeListMeta) return [items, locations, links, parts] as const;
+  return [
+    items,
+    locations,
+    links,
+    parts,
+    listingChoicesQuery(),
+    allItemListingLinksQuery(),
+  ] as const;
 };
 
 const loadAttributeState = async (
@@ -340,28 +299,23 @@ const loadAttributeState = async (
  *  return the filtered rows together with their calculated summary. */
 export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
-  options: {
+  options: StockReads & {
     readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
-    readonly includeKitReadiness: boolean;
-    readonly includeListMeta?: boolean;
-    readonly includeSummary?: boolean;
   },
 ): Promise<FilteredStockItemsResult<Item>> => {
   const needListMeta = options.includeListMeta ?? true;
-  const needKits =
-    options.includeKitReadiness || (options.includeSummary ?? true);
-  const {
-    kitAccessories,
-    kitLinks,
-    listingLinks,
-    listings,
-    locations,
+  const reads = filterReads(
+    options.columns(matchingStockItems(filters)),
+    options,
+  );
+  const [
     sqlItems,
-  } = await loadFilterInputs(options.columns(matchingStockItems(filters)), {
-    includeKitReadiness: options.includeKitReadiness,
-    needKits,
-    needListMeta,
-  });
+    locations,
+    kitLinks = [],
+    kitAccessories = [],
+    listings = [],
+    listingLinks = [],
+  ] = await readBatch(reads);
 
   const locationIds = locationFilterSet(
     locations,
@@ -369,14 +323,11 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     filters.includeSublocations,
   );
   const kitReadinessByItem = options.includeKitReadiness
-    ? (() => {
-        const readiness = kitReadinessKindOf(
-          byId(kitAccessories),
-          kitLinks,
-          settingsRead.warehouseReservedReady,
-        );
-        return mapById((item: Item) => readiness(item.id))(sqlItems);
-      })()
+    ? kitReadinessFor(
+        byId(kitAccessories),
+        kitLinks,
+        settingsRead.warehouseReservedReady,
+      )(sqlItems)
     : new Map<number, KitReadinessKind>();
 
   const candidates = applyStockItemFilters(sqlItems, filters, {

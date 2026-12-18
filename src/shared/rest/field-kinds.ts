@@ -227,6 +227,11 @@ const ABSENT_OR_VALUE = {
   nullValue: constant(null),
 } as const;
 
+const wholeCount = (min: number, max: number | undefined, message?: string) => {
+  const count = integerAtLeast(min, message);
+  return max === undefined ? count : v.pipe(count, v.maxValue(max, message));
+};
+
 /** A whole number that a field can leave out. `range` gives the smallest
  *  and the largest number that the docs name. */
 const optionalWholeNumber = (
@@ -288,12 +293,7 @@ export const FIELD_KINDS = {
       max === undefined
         ? { form: "whole_number", min }
         : { form: "whole_number_range", max, min },
-    value: (message, { min = 0, max }): v.GenericSchema<number> => {
-      const count = integerAtLeast(min, message);
-      return max === undefined
-        ? count
-        : v.pipe(count, v.maxValue(max, message));
-    },
+    value: (message, { min = 0, max }) => wholeCount(min, max, message),
   },
   date: {
     ...PLAIN_VALUE,
@@ -356,12 +356,7 @@ export const FIELD_KINDS = {
   optionalCount: {
     ...optionalWholeNumber((field) => ({ max: largestCount(field), min: 0 })),
     value: (message, field): v.GenericSchema<number | null> =>
-      v.nullable(
-        v.pipe(
-          integerAtLeast(0, message),
-          v.maxValue(largestCount(field), message),
-        ),
-      ),
+      v.nullable(wholeCount(0, largestCount(field), message)),
   },
   optionalDatetime: {
     ...EMPTIED_BY_NULL,

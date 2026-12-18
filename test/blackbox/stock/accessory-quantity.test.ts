@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
+  addBulkItem,
   addItem,
   itemBody,
   LIST,
@@ -11,23 +12,16 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
-const bulk = (room: StockRoom, sku: string, quantity = 1) =>
-  addItem(
-    room.api,
-    itemBody(room, { name: sku, quantity, sku, tracking_mode: "bulk" }),
-  );
-
 const attachPart = async (
   room: StockRoom,
   parentId: number,
   accessoryId: number,
   quantity: number,
-  required = true,
 ) => {
   const result = await room.api.post(`${PATH}/${parentId}/accessories`, {
     accessory_item_id: accessoryId,
     quantity_required: quantity,
-    required_in_kit: required,
+    required_in_kit: true,
   });
   expect(result.status).toBe(201);
 };
@@ -36,8 +30,12 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
   it("counts cables through both required paths even when the list excludes the parts", async () => {
     const room = await stockRoom();
     const kit = await addItem(room.api, itemBody(room));
-    const bag = await bulk(room, "BAG", 2);
-    const cable = await bulk(room, "CABLE", 6);
+    const bag = await addBulkItem(room, {
+      name: "Bag",
+      quantity: 2,
+      sku: "BAG",
+    });
+    const cable = await addBulkItem(room, { quantity: 6 });
     await attachPart(room, kit.id, cable.id, 1);
     await attachPart(room, kit.id, bag.id, 2);
     await attachPart(room, bag.id, cable.id, 3);
@@ -65,7 +63,7 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
   it("accepts 10,000 per link and keeps the saved count after a larger edit", async () => {
     const room = await stockRoom();
     const parent = await addItem(room.api, itemBody(room));
-    const cables = await bulk(room, "CABLE");
+    const cables = await addBulkItem(room);
     const path = `${PATH}/${parent.id}/accessories`;
     const limit = 10_000;
     const attach = (quantity: number) =>
@@ -79,6 +77,8 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
       quantity_required: limit + 1,
     });
     expect(update.status).toBe(400);
+    const weight = { measured_items: 0, total: 0, unmeasured_items: 2 };
+    const space = { ...weight, packed_inside: 0 };
     expect((await room.api.get(path)).body).toEqual({
       accessories: [
         {
@@ -90,12 +90,7 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
         },
       ],
       kit_summary: {
-        footprint_cm2: {
-          measured_items: 0,
-          packed_inside: 0,
-          total: 0,
-          unmeasured_items: 2,
-        },
+        footprint_cm2: space,
         readiness: {
           blocking: [],
           kind: "complete",
@@ -104,21 +99,16 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
           reserved_count: 0,
           total: 0,
         },
-        volume_cm3: {
-          measured_items: 0,
-          packed_inside: 0,
-          total: 0,
-          unmeasured_items: 2,
-        },
-        weight_g: { measured_items: 0, total: 0, unmeasured_items: 2 },
+        volume_cm3: space,
+        weight_g: weight,
       },
       parents: [],
     });
     const page = await room.app.get(`${LIST}/${parent.id}`);
     expect(page.status).toBe(200);
-    expect(page.html).toContain(`<td>${limit}</td>`);
-    expect(page.html).toContain(
+    expectIncludesAll(page.html, [
+      `<td>${limit}</td>`,
       "(0/0 required ready) · 1 optional, not counted",
-    );
+    ]);
   });
 });

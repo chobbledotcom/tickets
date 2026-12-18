@@ -10,13 +10,16 @@ import {
   attachableAccessoryChoices,
   type KitItemSummary,
   type KitLinkOptions,
-  kitOptionsFromWire,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
   StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
+import {
+  AttachItemListingBodySchema,
+  UpdateItemListingBodySchema,
+} from "#shared/stock/item-listings.ts";
 
 const UNIT: KitItemSummary = {
   id: 1,
@@ -191,17 +194,27 @@ describe("stock item kit accessory rules", () => {
     });
   });
 
-  it("limits new quantities without limiting IDs or old accessory links", () => {
-    const maximum = Number.MAX_SAFE_INTEGER;
-    expect(
-      v.parse(AttachAccessoryBodySchema, {
-        accessory_item_id: maximum,
-        quantity_required: 10_000,
-      }),
-    ).toMatchObject({ accessory_item_id: maximum, quantity_required: 10_000 });
-    expect(
-      v.parse(UpdateAccessoryBodySchema, { quantity_required: 10_000 }),
-    ).toEqual({ quantity_required: 10_000 });
+  for (const [key, attach, update] of [
+    ["accessory_item_id", AttachAccessoryBodySchema, UpdateAccessoryBodySchema],
+    ["listing_id", AttachItemListingBodySchema, UpdateItemListingBodySchema],
+  ] as const) {
+    it(`limits quantities independently of ${key}`, () => {
+      const target = { [key]: Number.MAX_SAFE_INTEGER };
+      const limit = { quantity_required: 10_000 };
+      const body = { ...target, ...limit };
+      expect(v.parse(attach, body)).toMatchObject(body);
+      expect(v.parse(update, limit)).toEqual(limit);
+      for (const id of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+        expect(v.is(attach, { [key]: id })).toBe(false);
+      }
+      for (const quantity_required of [-1, 0, 1.5, 10_001]) {
+        expect(v.is(attach, { ...target, quantity_required })).toBe(false);
+        expect(v.is(update, { quantity_required })).toBe(false);
+      }
+    });
+  }
+
+  it("reads accessory links above the entry limit", () => {
     const stored = {
       accessory_item_id: 2,
       packed_inside_parent: false,
@@ -210,22 +223,6 @@ describe("stock item kit accessory rules", () => {
       required_in_kit: true,
     };
     expect(v.parse(StockItemAccessoryRowSchema, stored)).toEqual(stored);
-    for (const invalid of [-1, 0, 1.5, maximum + 1]) {
-      expect(
-        v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
-      ).toBe(false);
-    }
-    for (const invalid of [-1, 0, 1.5, 10_001]) {
-      expect(
-        v.is(AttachAccessoryBodySchema, {
-          accessory_item_id: 1,
-          quantity_required: invalid,
-        }),
-      ).toBe(false);
-      expect(
-        v.is(UpdateAccessoryBodySchema, { quantity_required: invalid }),
-      ).toBe(false);
-    }
   });
 
   it("reads the HTML attach form through the API body schema", () => {
@@ -279,17 +276,6 @@ describe("stock item kit accessory rules", () => {
         ),
       ),
     ).toEqual({ error: "quantity_invalid", ok: false });
-    expect(
-      kitOptionsFromWire({
-        packed_inside_parent: true,
-        quantity_required: 2,
-        required_in_kit: false,
-      }),
-    ).toEqual({
-      packedInsideParent: true,
-      quantityRequired: 2,
-      requiredInKit: false,
-    });
   });
 
   it("assigns every accessory failure an HTTP status", () => {
