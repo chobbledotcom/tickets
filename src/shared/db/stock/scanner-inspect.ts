@@ -10,7 +10,7 @@ import {
 } from "#db/attributes.ts";
 import { readBatch } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { among, and, equal } from "#db/select/expression.ts";
+import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -20,7 +20,7 @@ import {
   kitMembersOf,
 } from "#db/stock/accessories.ts";
 import type { StockItem } from "#db/stock/items.ts";
-import { capacityReads } from "#db/stock/query.ts";
+import { capacityReads, onHandStock } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   type LocationCapacity,
@@ -30,7 +30,6 @@ import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
 import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_MACHINE,
-  STOCK_ITEM_ON_HAND_STATUSES,
   STOCK_LOCATION_MACHINE,
   type StockItemEvent,
   type StockLocationEvent,
@@ -144,12 +143,7 @@ const inspectStockLocation = async (
     [
       recordsOf(tables.stock_locations).byId(id).everyColumn(),
       from(tables.stock_items)
-        .where((item) =>
-          and(
-            equal(item.locationId, id),
-            among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
-          ),
-        )
+        .where((item) => and(equal(item.locationId, id), onHandStock(item)))
         .pick(
           "id",
           "locationId",

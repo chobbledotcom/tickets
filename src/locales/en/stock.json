@@ -177,6 +177,7 @@
   "stock.location.view_stock": "View stock here",
   "stock.metrics.items": "Items",
   "stock.metrics.on_hand": "On hand",
+  "stock.metrics.total_stock": "Total stock",
   "stock.metrics.total_quantity": "{count} total",
   "stock.metrics.weight": "Weight",
   "stock.metrics.volume": "Volume",

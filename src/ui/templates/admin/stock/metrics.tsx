@@ -25,8 +25,8 @@ import {
   formatWeightG,
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
-import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import {
+  linkedValue,
   Panel,
   type StatItem,
   StatStrip,
@@ -84,7 +84,7 @@ export const locationStockHref = (
     ...EMPTY_STOCK_FILTERS,
     locationId,
     measured,
-    statuses: STOCK_ITEM_ON_HAND_STATUSES,
+    quantity: "on_hand",
   });
 
 /** The load of one dimension against its limit, in words. */
@@ -181,10 +181,11 @@ const itemCountStat = (
     totalQuantity,
   }: Pick<StockCollectionSummary, "itemCount" | "totalQuantity">,
   labelKey: string,
+  href?: string,
 ): StatItem => ({
   detail: t("stock.metrics.total_quantity", { count: totalQuantity }),
   label: t(labelKey),
-  value: itemCount,
+  value: linkedValue({ href, value: itemCount }),
 });
 
 const measuredStats = (totals: PhysicalTotals): StatItem[] => {
@@ -220,35 +221,38 @@ export const LocationCapacityPanel = ({
 }: {
   capacity: LocationCapacity;
   locationId: number;
-}): JSX.Element => (
-  <Panel
-    action={{
-      href: locationStockHref(locationId),
-      label: t("stock.location.view_stock"),
-    }}
-    title={t("stock.location.capacity_heading")}
-  >
-    <StatStrip
-      items={[
-        itemCountStat(capacity, "stock.metrics.on_hand"),
-        ...CAPACITY_METERS.map((kind) => ({
-          label: t(kind.labelKey),
-          value: (
-            <CapacityMeter
-              capacity={capacity}
-              kind={kind}
-              locationId={locationId}
-            />
-          ),
-        })),
-        {
-          label: t("stock.metrics.footprint"),
-          value: formatMeasuredText(capacity.footprintCm2, formatAreaCm2),
-        },
-      ]}
-    />
-  </Panel>
-);
+}): JSX.Element => {
+  const href = locationStockHref(locationId);
+  return (
+    <Panel
+      action={{
+        href,
+        label: t("stock.location.view_stock"),
+      }}
+      title={t("stock.location.capacity_heading")}
+    >
+      <StatStrip
+        items={[
+          itemCountStat(capacity, "stock.metrics.on_hand", href),
+          ...CAPACITY_METERS.map((kind) => ({
+            label: t(kind.labelKey),
+            value: (
+              <CapacityMeter
+                capacity={capacity}
+                kind={kind}
+                locationId={locationId}
+              />
+            ),
+          })),
+          {
+            label: t("stock.metrics.footprint"),
+            value: formatMeasuredText(capacity.footprintCm2, formatAreaCm2),
+          },
+        ]}
+      />
+    </Panel>
+  );
+};
 
 const kitReadinessLabel = catalogLabel("stock.kit.state");
 

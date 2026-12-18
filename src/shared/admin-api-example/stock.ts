@@ -419,7 +419,7 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
       ? {
           ...endpoint,
           description:
-            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals. An invalid or repeated filter answers 400",
+            "List stock items and totals. Use quantity=on_hand for stock at its location. Combine it with location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q or attribute_<id>. An invalid filter or a repeated single value returns 400",
           response: json(
             v.parse(ITEM_RESOURCE.listSchema, {
               "stock-items": [

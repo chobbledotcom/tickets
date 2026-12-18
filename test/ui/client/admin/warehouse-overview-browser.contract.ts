@@ -38,6 +38,25 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
           expect(identity.x + identity.width).toBeLessThanOrEqual(work.x + 1);
         }
       }
+
+      await page.setViewportSize({ height: 844, width: 390 });
+      await rail.getByRole("link", { name: room.bin.path }).click();
+      await page.getByRole("link", { name: "View stock here" }).click();
+      const quantity = page.locator('select[name="quantity"]');
+      expect(await quantity.inputValue()).toBe("on_hand");
+      expect(await page.getByRole("cell", { name: body.sku }).isVisible()).toBe(
+        true,
+      );
+      await page.getByRole("checkbox", { name: "Checked out" }).check();
+      await page.getByRole("button", { exact: true, name: "Filter" }).click();
+      expect(await quantity.inputValue()).toBe("on_hand");
+      expect(await page.getByRole("cell", { name: body.sku }).count()).toBe(0);
+      const bad = await page.goto("/admin/stock/items?quantity=invalid-stock");
+      expect(bad?.status()).toBe(400);
+      expect(await page.getByText(/invalid-stock/).isVisible()).toBe(true);
+      expect(
+        await page.getByRole("link", { name: "Print labels" }).count(),
+      ).toBe(0);
     });
   });
 });

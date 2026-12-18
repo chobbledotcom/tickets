@@ -260,7 +260,7 @@ describeWithEnv(
         "Not known · no limit",
         "1 missing weight",
         "Over limit",
-        `/admin/stock/items?location_id=${shelf.id}&amp;status=available%2Creserved%2Cmaintenance%2Cdamaged"`,
+        `/admin/stock/items?location_id=${shelf.id}&amp;quantity=on_hand"`,
       ]);
       const shelfHtml = (
         await room.app.get(`/admin/stock/locations/${shelf.id}`)

@@ -88,9 +88,12 @@ export const LOCATION_CAPACITY_COLUMNS = [
   "parentId",
 ] as const;
 
+export const onHandStock = (item: Node<"stock_items">) =>
+  among(item.status, STOCK_ITEM_ON_HAND_STATUSES);
+
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
-    .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
+    .where(onHandStock)
     .pick(...STOCK_PHYSICAL_COLUMNS);
 
 export const capacityItemReads = () =>
@@ -146,12 +149,26 @@ const measuredSqlConditions = (
   return null;
 };
 
+const linkedToListing = (
+  item: Node<"stock_items">,
+  listingId: number | null,
+) =>
+  listingId === null
+    ? null
+    : inQuery(
+        item.id,
+        from(tables.stock_item_listings)
+          .where({ listingId })
+          .values((link) => link.stockItemId),
+      );
+
 /** The stock items that the SQL part of the filters keeps, with no columns
  *  chosen yet. */
 const matchingStockItems = (filters: StockItemFilterState) =>
   from(tables.stock_items)
     .where((item) =>
       compact<Condition>([
+        filters.quantity === "on_hand" ? onHandStock(item) : null,
         filters.statuses.length > 0
           ? among(item.status, filters.statuses)
           : null,
@@ -168,14 +185,7 @@ const matchingStockItems = (filters: StockItemFilterState) =>
           ? atMost(item.weightG, filters.maxWeightG)
           : null,
         measuredSqlConditions(item, filters.measured),
-        filters.listingId !== null
-          ? inQuery(
-              item.id,
-              from(tables.stock_item_listings)
-                .where({ listingId: filters.listingId })
-                .values((link) => link.stockItemId),
-            )
-          : null,
+        linkedToListing(item, filters.listingId),
       ]),
     )
     .sortedBy("id");
