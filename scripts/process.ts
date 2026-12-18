@@ -29,6 +29,7 @@ export const runDeno = (
 /** What a captured command run tells us: its result plus its decoded output. */
 export interface CapturedOutput {
   code: number;
+  signal?: Deno.Signal | null;
   stderr: string;
   stdout: string;
   success: boolean;
@@ -42,6 +43,7 @@ export const captureOutput = async (
   const decoder = new TextDecoder();
   return {
     code: output.code,
+    signal: output.signal,
     stderr: decoder.decode(output.stderr),
     stdout: decoder.decode(output.stdout),
     success: output.success,

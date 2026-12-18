@@ -238,7 +238,7 @@ describe("endpoint docs", () => {
     );
   });
 
-  it("omitting deleteBody confirms example.name, and refuses a nameless example", () => {
+  it("omitting deleteBody confirms example.name, and refuses a nameless or blank example", () => {
     const docs = crudDocsFor(OPEN_ACCESS)({
       createBody: { name: "Harbour walk" },
       desc: ["List", "Get", "Create", "Update", "Delete"],
@@ -248,15 +248,54 @@ describe("endpoint docs", () => {
     });
 
     expect(docs[4]?.request).toBe(json({ confirm_identifier: "Harbour walk" }));
-    expect(() =>
-      crudDocsFor(OPEN_ACCESS)({
-        createBody: {},
-        desc: ["List", "Get", "Create", "Update", "Delete"],
-        entry: TOUR,
-        example: { id: 9 },
-        updateBody: {},
+    for (const example of [{ id: 9 }, { id: 9, name: "   " }]) {
+      expect(() =>
+        crudDocsFor(OPEN_ACCESS)({
+          createBody: {},
+          desc: ["List", "Get", "Create", "Update", "Delete"],
+          entry: TOUR,
+          example,
+          updateBody: {},
+        }),
+      ).toThrow("Tour needs deleteBody when its example has no name");
+    }
+  });
+
+  it("omitting deleteBody does not throw when the resource serves no delete route", () => {
+    const readOnly = { ...TOUR, serves: { get: true, list: true } };
+    const docs = crudDocsFor(OPEN_ACCESS)({
+      createBody: {},
+      desc: ["List", "Get", "Create", "Update", "Delete"],
+      entry: readOnly,
+      example: { id: 9 },
+      updateBody: {},
+    });
+
+    expect(docs.map((endpoint) => endpoint.method)).toEqual(["GET", "GET"]);
+  });
+
+  it("schema-only resources with access rules omit closed keys from their field tables", () => {
+    const gated = {
+      ...TOUR,
+      access: [{ feature: "logistics" as const, key: "notes" }],
+      updateBodySchema: v.object({
+        name: v.optional(v.string()),
+        notes: v.optional(v.string()),
       }),
-    ).toThrow("Tour needs deleteBody when its example has no name");
+    };
+    const docs = crudDocsFor({
+      features: { ...OPEN_ACCESS.features, logistics: false },
+      locks: OPEN_ACCESS.locks,
+    })({
+      createBody: { name: "Walk", notes: "Secret" },
+      desc: ["List", "Get", "Create", "Update", "Delete"],
+      entry: gated,
+      example: { id: 9, name: "Walk" },
+      updateBody: { name: "Run", notes: "Hidden" },
+    });
+
+    expect(fieldKeys(docs[2])).toEqual(["name"]);
+    expect(fieldKeys(docs[3])).toEqual(["name"]);
   });
 
   it("a resource with no declared field list closes and hides no key", () => {

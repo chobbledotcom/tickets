@@ -44,13 +44,40 @@ describe("schema shape", () => {
     });
   });
 
-  it("reads an integer pipe with a numeric minimum as a whole number", () => {
+  it("reads integer pipes with numeric bounds across nested pipes", () => {
     expect(schemaShape(v.pipe(v.number(), v.integer(), v.minValue(1)))).toEqual(
       { kind: "whole_number", min: 1 },
     );
     expect(
       schemaShape(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
     ).toEqual({ kind: "whole_number", min: 0 });
+    expect(
+      schemaShape(
+        v.pipe(
+          v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
+          v.minValue(2),
+        ),
+      ),
+    ).toEqual({ kind: "whole_number", min: 2 });
+    expect(
+      schemaShape(
+        v.pipe(v.number(), v.safeInteger(), v.minValue(5), v.minValue(2)),
+      ),
+    ).toEqual({ kind: "whole_number", min: 5 });
+    expect(
+      schemaShape(
+        v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)),
+      ),
+    ).toEqual({ kind: "whole_number_range", max: 5, min: 1 });
+    expect(
+      schemaShape(
+        v.pipe(
+          v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+          v.maxValue(10),
+          v.maxValue(5),
+        ),
+      ),
+    ).toEqual({ kind: "whole_number_range", max: 5, min: 1 });
     expect(schemaShape(v.pipe(v.number(), v.integer()))).toEqual({
       kind: "number",
     });

@@ -4,7 +4,7 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderPageMarkdown } from "#shared/markdown.ts";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
 import type { NewsPost, NewsPostCard } from "#types";
 import { seoContentPage } from "./content-page.tsx";
@@ -56,7 +56,7 @@ export const newsPostPage = seoContentPage<NewsPost>(
         <em>{formatDateLongLabel(post.created)}</em>
       </p>
       <PublicImageGallery images={images} />
-      {post.content && <Raw html={renderMarkdown(post.content)} />}
+      {post.content && <Raw html={renderPageMarkdown(post.content)} />}
     </div>
   ),
 );

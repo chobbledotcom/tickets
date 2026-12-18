@@ -23,30 +23,20 @@ import { projectRoot } from "#scripts/project-root.ts";
 import { readParsedJson } from "#scripts/read-json.ts";
 import { mapConcurrent } from "#shared/concurrency.ts";
 import { ensureJscpd } from "./jscpd/install.ts";
-import { type ScanOptions, scanOptions } from "./jscpd/options.ts";
+import { cpdRunMode, type ScanOptions } from "./jscpd/options.ts";
 import {
+  type BufferedScan,
   CPD_SCANS,
-  type CpdOutcome,
   combinedCpdExitCode,
   cpdWorkerCount,
+  errorScanOutcome,
   jscpdEnv,
+  parseJscpdOutput,
   scanSpecToOptions,
+  writeAllSync,
 } from "./jscpd/scans.ts";
-import {
-  describeWorstFamily,
-  pairsTouchingTree,
-  rankCloneFamilies,
-  readClonePairs,
-} from "./jscpd/worst.ts";
 import { bold, red, yellow } from "./precommit/colors.ts";
 import { checkTla } from "./tla-cpd.ts";
-
-interface BufferedScan extends CpdOutcome {
-  readonly isJscpd: boolean;
-  readonly stderr: string;
-  readonly stdout: string;
-  readonly worstLines: readonly string[];
-}
 
 const encoder = new TextEncoder();
 
@@ -96,95 +86,93 @@ const runJscpdScan = async (
   options: ScanOptions,
   env: Record<string, string>,
 ): Promise<BufferedScan> => {
-  const report = await reportPath(options.config);
-  // A crash before jscpd writes its report must not show the last run's report.
-  await removeIfPresent(report);
-  const { code, stderr, stdout } = await captureOutput(
-    new Deno.Command(binary, {
-      args: options.args,
-      env,
-      stderr: "piped",
-      stdout: "piped",
-    }),
-  );
-  const reportText = await readTextFileOrNull(report);
-  if (reportText === null) {
-    return {
-      code: code || 1,
-      failed: true,
-      isJscpd: true,
-      stderr,
-      stdout,
-      worstLines: [],
-    };
+  try {
+    const report = await reportPath(options.config);
+    // A crash before jscpd writes its report must not show the last run's report.
+    await removeIfPresent(report);
+    const output = await captureOutput(
+      new Deno.Command(binary, {
+        args: options.args,
+        env,
+        stderr: "piped",
+        stdout: "piped",
+      }),
+    );
+    const reportText = await readTextFileOrNull(report);
+    return parseJscpdOutput(options, report, output, reportText, projectRoot);
+  } catch (error) {
+    // Keep mapConcurrent settling so sibling scans finish and flush output.
+    return errorScanOutcome(options.config, error);
   }
-  const rawPairs = readClonePairs(JSON.parse(reportText));
-  const pairs =
-    options.focusTree === undefined
-      ? rawPairs
-      : pairsTouchingTree(rawPairs, projectRoot, options.focusTree);
-  return {
-    code,
-    failed: code !== 0 || pairs.length > 0,
-    isJscpd: true,
-    stderr,
-    stdout,
-    worstLines: describeWorstFamily(
-      options.config,
-      rankCloneFamilies(pairs),
-      projectRoot,
-    ),
-  };
 };
+
+const linesText = (lines: readonly string[]): string =>
+  lines.length > 0 ? `${lines.join("\n")}\n` : "";
 
 const runTlaScan = async (binary: string): Promise<BufferedScan> => {
   const {
     items: outLines,
-    result: { items: errLines, result: code },
-  } = await collectItemsAsync<string, { items: string[]; result: number }>(
-    (log) =>
-      collectItemsAsync<string, number>((logError) =>
-        checkTla(["verification"], {
-          binaryPath: binary,
-          output: { log, logError },
-        }),
-      ),
+    result: { items: errLines, result: outcome },
+  } = await collectItemsAsync<
+    string,
+    { items: string[]; result: { code: number } | { error: unknown } }
+  >((log) =>
+    collectItemsAsync<string, { code: number } | { error: unknown }>(
+      async (logError) => {
+        try {
+          const code = await checkTla(["verification"], {
+            binaryPath: binary,
+            output: { log, logError },
+          });
+          return { code };
+        } catch (error) {
+          // Keep mapConcurrent settling so sibling scans finish and flush output.
+          return { error };
+        }
+      },
+    ),
   );
+  const stdout = linesText(outLines);
+  const stderr = linesText(errLines);
+  if ("error" in outcome) {
+    return errorScanOutcome("tla-cpd", outcome.error, { stderr, stdout });
+  }
   return {
-    code,
-    failed: code !== 0,
-    isJscpd: false,
-    stderr: errLines.length > 0 ? `${errLines.join("\n")}\n` : "",
-    stdout: outLines.length > 0 ? `${outLines.join("\n")}\n` : "",
+    code: outcome.code,
+    failed: outcome.code !== 0,
+    hasDuplication: false,
+    stderr,
+    stdout,
     worstLines: [],
   };
 };
 
 const flushOutcome = (outcome: BufferedScan): void => {
-  if (outcome.stdout) Deno.stdout.writeSync(encoder.encode(outcome.stdout));
-  if (outcome.stderr) Deno.stderr.writeSync(encoder.encode(outcome.stderr));
+  if (outcome.stdout) writeAllSync(Deno.stdout, encoder.encode(outcome.stdout));
+  if (outcome.stderr) writeAllSync(Deno.stderr, encoder.encode(outcome.stderr));
   if (outcome.worstLines.length > 0) {
     console.error(yellow(outcome.worstLines.join("\n")));
   }
 };
 
+const mode = cpdRunMode(Deno.args);
 const binary = await ensureJscpd();
 const env = jscpdEnv(Deno.env.toObject());
-const isAll = Deno.args.length === 1 && Deno.args[0] === "--all";
-const outcomes = isAll
-  ? await mapConcurrent(
-      cpdWorkerCount(navigator.hardwareConcurrency),
-      (run: () => Promise<BufferedScan>) => run(),
-    )([
-      ...CPD_SCANS.map(
-        (spec) => () => runJscpdScan(binary, scanSpecToOptions(spec), env),
-      ),
-      () => runTlaScan(binary),
-    ])
-  : [await runJscpdScan(binary, scanOptions(Deno.args), env)];
+const outcomes =
+  mode.kind === "all"
+    ? await mapConcurrent(
+        cpdWorkerCount(navigator.hardwareConcurrency),
+        (run: () => Promise<BufferedScan>) => run(),
+      )([
+        ...CPD_SCANS.map(
+          (spec) => () => runJscpdScan(binary, scanSpecToOptions(spec), env),
+        ),
+        () => runTlaScan(binary),
+      ])
+    : [await runJscpdScan(binary, mode.options, env)];
 
 for (const outcome of outcomes) flushOutcome(outcome);
-if (outcomes.some((outcome) => outcome.isJscpd && outcome.failed)) {
+if (outcomes.some((outcome) => outcome.hasDuplication)) {
   console.error(FAILURE_GUIDANCE);
 }
 Deno.exit(combinedCpdExitCode(outcomes));

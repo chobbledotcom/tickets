@@ -21,6 +21,7 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import { AgentHeader } from "#templates/admin/agent-header.tsx";
+import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
@@ -91,6 +92,7 @@ export const AdminPage = ({
     {/* The markdown editor hides its image control on a page without the
         picker, so a page without storage offers no picker. */}
     {isStorageEnabled() && <ImagePickerTemplate />}
+    <BookingPickerTemplate />
     <AdminModalTemplate />
     <MarkdownPreviewTemplate />
   </Layout>

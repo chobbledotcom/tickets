@@ -106,7 +106,7 @@ const stockDocs =
     },
     one: string,
     createBody: object,
-    example: object,
+    example: { readonly name: string },
     newName: string,
     event: NoInfer<Event>,
   ) =>

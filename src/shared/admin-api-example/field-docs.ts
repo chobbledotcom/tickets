@@ -67,13 +67,20 @@ const createRow = (field: FieldSpec): FieldDocRow => {
 
 /** A body key that a write declares for itself, such as a list of linked ids
  *  or a booking line. */
-export type ExtraField = {
-  /** The one verb that takes the key. Absent means both verbs take it. */
-  only?: "create" | "update";
-  /** Whether a create must supply the key. */
-  required?: boolean;
-  value: ValueForm;
-};
+export type ExtraField =
+  | {
+      /** Only update takes this key. Update keys are optional. */
+      only: "update";
+      required?: never;
+      value: ValueForm;
+    }
+  | {
+      /** Create-only when `"create"`. Both verbs take it when absent. */
+      only?: "create";
+      /** Whether a create must supply the key. */
+      required?: boolean;
+      value: ValueForm;
+    };
 
 /** The body keys a write declares for itself, by key. */
 export type ExtraFieldMap = Readonly<Record<string, ExtraField>>;
@@ -186,6 +193,8 @@ const formOf = (shape: SchemaShape): ValueForm => {
       return TEXT;
     case "whole_number":
       return { form: "whole_number", min: shape.min };
+    case "whole_number_range":
+      return { form: "whole_number_range", max: shape.max, min: shape.min };
     case "unknown":
       throw new Error(`No documented value form for a ${shape.type} schema`);
   }

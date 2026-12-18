@@ -59,6 +59,7 @@ describe("markdown editor toolbar", () => {
       "Numbered list",
       "Quote",
       "Insert image",
+      "Insert booking form",
     ]);
     expect(buttons.map((b) => b.textContent)).toEqual([
       "B",
@@ -69,6 +70,7 @@ describe("markdown editor toolbar", () => {
       "1. List",
       "Quote",
       "Image",
+      "Booking",
     ]);
   });
 

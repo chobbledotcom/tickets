@@ -7,6 +7,7 @@ import { compact } from "#fp";
 import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
 import { encodeBody } from "#routes/response.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
+import { SLUG_PATTERN } from "#shared/booking-embed.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
 import {
   getEmbedHosts,
@@ -80,7 +81,10 @@ export const buildCspHeader = (
     "base-uri 'self'",
     "object-src 'none'",
     ...(assetCdnOrigin
-      ? [`script-src 'self' ${assetCdnOrigin}`, `frame-src ${assetCdnOrigin}`]
+      ? [
+          `script-src 'self' ${assetCdnOrigin}`,
+          `frame-src 'self' ${assetCdnOrigin}`,
+        ]
       : []),
     // The admin guide modal plays the CDN-hosted MP4. Its origin can differ from
     // the asset origin, and a site with no published videos names no extra host.
@@ -118,13 +122,12 @@ export const getSecurityHeaders = (
   };
 };
 
-/** One slug: letter/number runs joined by single hyphens or underscores. */
-const SLUG = "[a-z0-9]+(?:[-_][a-z0-9]+)*";
-
 /** Matches /ticket/ with one or more slugs separated by +. Only a public
  *  ticket page is embeddable. Paths are normalized to strip trailing
  *  slashes. */
-export const EMBEDDABLE_PATH = new RegExp(`^/ticket/${SLUG}(?:\\+${SLUG})*$`);
+export const EMBEDDABLE_PATH = new RegExp(
+  `^/ticket/${SLUG_PATTERN}(?:\\+${SLUG_PATTERN})*$`,
+);
 
 /** The paths the public site serves when its feature is on. They are the
  *  home page, the listings page, the terms, the news pages, the custom
@@ -133,7 +136,7 @@ export const EMBEDDABLE_PATH = new RegExp(`^/ticket/${SLUG}(?:\\+${SLUG})*$`);
  *  visitor-facing page the site feature serves matches. The paths are
  *  normalized to strip trailing slashes. */
 export const PUBLIC_SITE_PATH = new RegExp(
-  `^(?:/|/listings|/category/${SLUG}|/terms|/contact|/order|/news(?:/${SLUG})?|/page/${SLUG})$`,
+  `^(?:/|/listings|/category/${SLUG_PATTERN}|/terms|/contact|/order|/news(?:/${SLUG_PATTERN})?|/page/${SLUG_PATTERN})$`,
 );
 
 /**

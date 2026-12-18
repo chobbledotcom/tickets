@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { scanOptions } from "#scripts/jscpd/options.ts";
+import { cpdRunMode, scanOptions } from "#scripts/jscpd/options.ts";
 
 describe("scanOptions", () => {
   it("forwards every other argument to jscpd and reads the config", () => {
@@ -85,6 +85,32 @@ describe("scanOptions", () => {
     ];
     for (const [args, message] of refusals) {
       expect(() => scanOptions(args)).toThrow(message);
+    }
+  });
+});
+
+describe("cpdRunMode", () => {
+  it("selects all-scans mode only when --all stands alone", () => {
+    expect(cpdRunMode(["--all"])).toEqual({ kind: "all" });
+    expect(cpdRunMode(["--config", "cfg/jscpd.json"])).toEqual({
+      kind: "single",
+      options: {
+        args: ["--config", "cfg/jscpd.json"],
+        config: "cfg/jscpd.json",
+        focusTree: undefined,
+      },
+    });
+  });
+
+  it("refuses --all combined with any other argument or joined value", () => {
+    for (const args of [
+      ["--all", "--config", "cfg/jscpd.json"],
+      ["--config", "cfg/jscpd.json", "--all"],
+      ["--all=true"],
+    ]) {
+      expect(() => cpdRunMode(args)).toThrow(
+        "scripts/cpd.ts --all takes no other arguments",
+      );
     }
   });
 });
