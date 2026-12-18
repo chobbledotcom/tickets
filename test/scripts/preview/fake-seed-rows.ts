@@ -150,12 +150,15 @@ export const seedRowBuilders = (
       listingId: listing_id,
       quantity,
     }));
+    const listingTypes = new Map(
+      holds.map(({ listing_id }) => [listing_id, "standard" as const]),
+    );
     return {
       ...event,
       costs: [],
       holds,
       id,
-      revision: servicingStateRevision({ ...event, bookings }),
+      revision: servicingStateRevision({ ...event, bookings, listingTypes }),
     };
   },
   group: (id, body) => ({

@@ -19,10 +19,8 @@ import {
   SERVICING_NOT_FOUND,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { compact, fieldById } from "#fp";
 import { serviceWriteFailure } from "#routes/admin/api-servicing-failure.ts";
 import {
   costEditFeedback,
@@ -99,12 +97,8 @@ const costRow = ({
 });
 
 const eventResponse = async (event: ServicingEvent, status: number) => {
-  const [rows, listings] = await Promise.all([
-    status === 201 ? [] : getServicingCosts(event.id),
-    getListingsWithCountsByIds(event.bookings.map((hold) => hold.listingId)),
-  ]);
-  const types = fieldById("listingType")(compact(listings));
-  const timing = serviceTimings(event, types);
+  const rows = status === 201 ? [] : await getServicingCosts(event.id);
+  const timing = serviceTimings(event);
   const answer: EventAnswer = {
     event: {
       costs: rows.map(costRow),
@@ -176,8 +170,11 @@ const updateEvent: RouteHandlerFn = (request, { eventId }) =>
   eventGate(request, eventId as number, (event, raw) =>
     serviceWrite(parseApiBody(events.updateBodySchema, raw), async (body) => {
       const form = eventForm(body, body.revision);
-      const input = await parseServiceInput(form, event);
-      const saved = await updateServicingEvent(event.id, input, body.revision);
+      const saved = await updateServicingEvent(
+        event.id,
+        (current) => parseServiceInput(form, current),
+        body.revision,
+      );
       return eventResponse(saved, 200);
     }),
   );

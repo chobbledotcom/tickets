@@ -55,7 +55,15 @@ const bookings = holds.map(({ listing_id, quantity }) => ({
   listingId: listing_id,
   quantity,
 }));
-const revision = servicingStateRevision({ bookings, date, name });
+const listingTypes = new Map(
+  holds.map(({ listing_id }) => [listing_id, "standard" as const]),
+);
+const revision = servicingStateRevision({
+  bookings,
+  date,
+  listingTypes,
+  name,
+});
 const event = {
   ...summary,
   costs: [cost],
@@ -90,7 +98,12 @@ export const SERVICING_ENDPOINTS: EndpointDoc[] = [
       event: {
         ...event,
         name: newName,
-        revision: servicingStateRevision({ bookings, date, name: newName }),
+        revision: servicingStateRevision({
+          bookings,
+          date,
+          listingTypes,
+          name: newName,
+        }),
       },
     },
     { ...linked.event, name: newName, revision },
