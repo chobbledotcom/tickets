@@ -29,7 +29,7 @@ import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { among, desc, type Expr, equal } from "#db/select/expression.ts";
+import { desc, type Expr, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -105,32 +105,12 @@ export const getItemTargetsForReview = async (
 ): Promise<readonly ItemLinkTarget[]> =>
   (await getItemTargetsForReviews([reviewId])).get(reviewId) ?? [];
 
-/** The reviews linked to one record, newest first. The public page shows them.
- *  A record with no links gives an empty list. */
-export const getReviewsForItem = async (
-  itemType: ItemLinkType,
-  itemId: number,
-): Promise<Review[]> => {
-  const links = await readRows(
-    from(tables.review_uses)
-      .where((use) => [
-        equal(use.itemType, itemType),
-        equal(use.itemId, itemId),
-      ])
-      .select((use) => ({ reviewId: use.reviewId })),
-  );
-  if (links.length === 0) return [];
-  return readRows(
-    from(tables.reviews)
-      .where((review) =>
-        among(
-          review.id,
-          links.map((link) => link.reviewId),
-        ),
-      )
-      .orderBy(newestFirstOrder)
-      .everyColumn(),
-  );
+/** Only reviews of this item, newest first. */
+export const reviewsForItem = (itemType: ItemLinkType, itemId: number) => {
+  const links = from(tables.review_uses)
+    .where({ itemId, itemType })
+    .values((use) => use.reviewId);
+  return newestFirst.where((review) => inQuery(review.id, links)).everyColumn();
 };
 
 /** The existence probe the public nav and sitemap run without decrypting a

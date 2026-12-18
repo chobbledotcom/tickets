@@ -10,7 +10,7 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { fillTogether } from "#db/fill-together.ts";
+import { type FillableRead, fillTogether } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { addPageImageUrls, pageImageReads } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -249,9 +249,11 @@ export const publicNavProps = async (
   {
     activeCategoryId,
     content,
+    pageReads = [],
   }: {
     activeCategoryId?: number;
     content?: string | null;
+    pageReads?: FillableRead[];
   } = {},
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
@@ -265,6 +267,7 @@ export const publicNavProps = async (
   const source = categorySource(mode, activeCategoryId, fresh);
   const [, categories] = await Promise.all([
     fillTogether([
+      ...pageReads,
       newsExistenceRead,
       ...(showReviews ? [reviewsExistenceRead] : []),
       ...(current === null

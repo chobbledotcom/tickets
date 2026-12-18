@@ -13,7 +13,7 @@ import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
 import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
   firstProblem,
@@ -100,6 +100,26 @@ export const listingIdsWithLinks = (
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
 
+const nonStandaloneChildren = (ids: readonly number[]) =>
+  typedSql<RowsStatement<{ id: number }>>(
+    sql`SELECT DISTINCT listingParent.child_listing_id AS id
+          FROM listing_parents AS listingParent
+          JOIN listings AS listing ON listing.id = listingParent.child_listing_id
+         WHERE listingParent.child_listing_id IN (${sqlList(ids)})
+           AND listing.bookable_alone = 0`,
+  );
+
+/** Check the live sale rule and load the links that the booking form needs. */
+export const canBookDirectly = async (
+  ids: readonly number[],
+): Promise<boolean> => {
+  const blocked = await listingEdges.readWithLinks(
+    ids,
+    nonStandaloneChildren(ids),
+  );
+  return blocked.length === 0;
+};
+
 /** Of the given listing ids, the set that are children not sold on their own
  * (`listings.bookable_alone = 0`). A child flagged `bookable_alone` keeps its
  * standalone booking page, catalog entry, and API eligibility. It is excluded
@@ -114,11 +134,7 @@ export const getNonStandaloneChildIds = async (
   tx?: TxScope,
 ): Promise<Set<number>> => {
   if (ids.length === 0) return new Set();
-  const statement = sql`SELECT DISTINCT listingParent.child_listing_id AS id
-          FROM listing_parents AS listingParent
-          JOIN listings AS listing ON listing.id = listingParent.child_listing_id
-         WHERE listingParent.child_listing_id IN (${sqlList(ids)})
-           AND listing.bookable_alone = 0`;
+  const statement = nonStandaloneChildren(ids);
   const idRows =
     tx === undefined
       ? await queryIdColumn(statement)
@@ -128,12 +144,7 @@ export const getNonStandaloneChildIds = async (
   return new Set(idRows);
 };
 
-/** Whether any of `ids` is a child with no standalone existence (see
- * {@link getNonStandaloneChildIds}). Explicit-slug entry points (multi-slug
- * `/ticket/<slugs>`, signed QR, and JSON API book) use this gate to reject a
- * direct child. A `bookable_alone` child is not counted, so its own booking
- * page and API lookup pass through. Empty input short-circuits to false with
- * no query. */
+/** The QR and API checks need the sale rule but not the child links. */
 export const anyNonStandaloneChild = async (
   ids: readonly number[],
 ): Promise<boolean> => (await getNonStandaloneChildIds(ids)).size > 0;

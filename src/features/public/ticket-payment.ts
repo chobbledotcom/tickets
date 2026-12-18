@@ -24,10 +24,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { loadPackageMemberPricingByGroupIds } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getImageFilenamesForItem } from "#db/images.ts";
-import {
-  getOptionalAddOns,
-  hasPromoCodeModifiers,
-} from "#db/modifier-resolve.ts";
+import { getBookingModifiers } from "#db/modifier-resolve.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
@@ -347,21 +344,14 @@ export const getTicketContext = async (
     ...listingIds,
     ...childListingIdsOf(childrenByParentId),
   ];
-  const [
-    cartDateItems,
-    globalTerms,
-    questionsResult,
-    promoCodesEnabled,
-    addOns,
-    groupFields,
-  ] = await Promise.all([
-    dailyDateItems(activeListings),
-    Promise.resolve(settingsRead.terms),
-    getQuestionsWithListingIds(questionListingIds),
-    hasPromoCodeModifiers(),
-    getOptionalAddOns(listingIds),
-    group ? loadGroupFields(group) : undefined,
-  ]);
+  const [cartDateItems, globalTerms, questionsResult, modifiers, groupFields] =
+    await Promise.all([
+      dailyDateItems(activeListings),
+      Promise.resolve(settingsRead.terms),
+      getQuestionsWithListingIds(questionListingIds),
+      getBookingModifiers(listingIds),
+      group ? loadGroupFields(group) : undefined,
+    ]);
   // Keep only the header reference here. The render path reads images lazily in
   // renderCtx, so submit, quote, and API pay nothing.
   const galleryTarget = ticketGalleryTarget(activeListings, group);
@@ -411,7 +401,7 @@ export const getTicketContext = async (
           groupRemainingByGroupId: new Map<number, number>(),
         };
   return {
-    addOns,
+    ...modifiers,
     cartDateItems,
     childDatesById,
     childrenByParentId,
@@ -422,7 +412,6 @@ export const getTicketContext = async (
     packageMemberGroupIds: packageCapMaps.groupIdsByListingId,
     packages,
     pageHidden: pageHiddenFor(activeListings, group, roots),
-    promoCodesEnabled,
     terms,
     ...questionsResult,
     ...groupFields,

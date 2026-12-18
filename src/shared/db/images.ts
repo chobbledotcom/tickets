@@ -184,7 +184,7 @@ export const getImageFilenamesForItem = async (
   };
 };
 
-const fullImagesOfItem = (itemType: ItemLinkType, itemId: number) =>
+export const fullImagesOfItem = (itemType: ItemLinkType, itemId: number) =>
   imagesOfItem(itemType, itemId).select((use) => ({
     ...imageFileColumns(use.image),
     deletePending: use.image.deletePending,

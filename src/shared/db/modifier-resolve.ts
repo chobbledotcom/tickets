@@ -311,11 +311,6 @@ export const oversubscribedAnswerTiers: CartRead<string[]> = stockAwareCartRead(
       .map((c) => c.modifier.name),
 );
 
-/** Whether any active modifier is unlocked by a promo code, so the public
- * order form knows to offer a code field. */
-export const hasPromoCodeModifiers = async (): Promise<boolean> =>
-  (await getActiveModifiers()).some((m) => m.trigger === "code");
-
 /** Display details for an opt-in add-on offered on the public order form. */
 export type AddOnOption = {
   id: number;
@@ -346,25 +341,29 @@ const addOnPriceLabel = (modifier: Modifier): string => {
 const addOnCanRequirePayment = (modifier: Modifier): boolean =>
   modifier.calcKind === "fixed" && signedModifierValue(modifier) > 0;
 
-/** Active opt-in add-on modifiers paired with their resolved listing scopes. */
-export const optionalAddOnsWithScopes = async (
+const scopeAddOns = async (
+  active: Modifier[],
   resolveGroupScopes?: GroupScopeResolver,
   tx?: TxScope,
 ): Promise<OptionalAddOns> => {
-  const optional = (await getActiveModifiers(tx)).filter(
-    (m) => m.trigger === "optional",
-  );
+  const optional = active.filter((m) => m.trigger === "optional");
   return {
     optional,
     scopes: await listingIdsByModifierId(optional, resolveGroupScopes, tx),
   };
 };
 
-/** Opt-in add-ons offered for a page's listings with remaining stock. */
-export const getOptionalAddOns = async (
-  pageListingIds: number[],
-): Promise<AddOnOption[]> => {
-  const { optional, scopes } = await optionalAddOnsWithScopes();
+/** Active opt-in add-ons and the listings that can offer them. */
+export const optionalAddOnsWithScopes = async (
+  resolveGroupScopes?: GroupScopeResolver,
+  tx?: TxScope,
+): Promise<OptionalAddOns> =>
+  scopeAddOns(await getActiveModifiers(tx), resolveGroupScopes, tx);
+
+/** The promo code field and the add-ons use the same active modifiers. */
+export const getBookingModifiers = async (pageListingIds: number[]) => {
+  const active = await getActiveModifiers();
+  const { optional, scopes } = await scopeAddOns(active);
   const pageIds = new Set(pageListingIds);
   const scoped = optional.filter((modifier) =>
     scopeReachesPage(scopeOf(scopes, modifier), pageIds),
@@ -372,7 +371,7 @@ export const getOptionalAddOns = async (
   const used = await modifierUsedQuantities(
     scoped.filter((m) => m.stock !== null).map((m) => m.id),
   );
-  return scoped
+  const addOns = scoped
     .map((modifier) => ({
       maxQuantity: stockedQuantity(modifier, ADDON_MAX_QUANTITY, used),
       modifier,
@@ -385,6 +384,10 @@ export const getOptionalAddOns = async (
       priceLabel: addOnPriceLabel(modifier),
       requiresPayment: addOnCanRequirePayment(modifier),
     }));
+  return {
+    addOns,
+    promoCodesEnabled: active.some((m) => m.trigger === "code"),
+  };
 };
 
 /** Shared reachability check for live and candidate add-on scopes. */
