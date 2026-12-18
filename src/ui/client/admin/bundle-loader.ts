@@ -17,7 +17,7 @@
 import { createElement } from "#src/ui/client/dom.ts";
 
 /** Put a page-specific bundle beside admin.js, preserving its cache suffix. */
-const bundleUrl = (path: string): string => {
+export const bundleUrl = (path: string): string => {
   const adminUrl = [
     ...document.querySelectorAll<HTMLScriptElement>("script[src]"),
   ]

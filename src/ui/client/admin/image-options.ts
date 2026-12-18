@@ -1,9 +1,9 @@
 // effects: pure
 /// <reference lib="dom" />
 /**
- * The shared admin image library cache: fetches `/admin/images/options` on
- * first use and caches the result until the page announces a change. Both the
- * listing images field and the markdown editor read through this module.
+ * Lazy, cached admin option loaders (images and booking targets).
+ * Fetches on first use, validates with Valibot, and drops failed loads so a
+ * later open can retry.
  */
 
 import * as v from "valibot";
@@ -14,31 +14,40 @@ import {
   ImageOptionsReplySchema,
 } from "#shared/images/picker.ts";
 
-/** The site's image library as one picker reads it: fetched on first use,
- * then cached. The page's library-changed event drops the cache, so the next
- * read fetches again. */
-export interface ImageLibrary {
-  load: () => Promise<ImageOption[]>;
+/** One lazily loaded, cached admin option list. */
+export interface OptionLibrary<T> {
+  load: () => Promise<T[]>;
 }
 
-const fetchImageOptions = async (): Promise<ImageOption[]> => {
-  const response = await fetch("/admin/images/options");
-  if (!response.ok) {
-    throw new Error(`image options responded ${response.status}`);
-  }
-  return v.parse(ImageOptionsReplySchema, await response.json()).images;
-};
+/** The site's image library as one picker reads it. */
+export type ImageLibrary = OptionLibrary<ImageOption>;
 
-export const createImageLibrary = (): ImageLibrary => {
-  const cached = stateCell<Promise<ImageOption[]> | null>(null);
-  document.addEventListener(IMAGE_LIBRARY_CHANGED, () => {
-    cached.write(null);
-  });
+/** Build a lazy, cached JSON option loader. An optional page event invalidates
+ *  the cached list whenever the underlying records change. */
+export const createOptionLibrary = <T>(config: {
+  invalidationEvent?: string;
+  label: string;
+  parse: (data: unknown) => T[];
+  url: string;
+}): OptionLibrary<T> => {
+  const cached = stateCell<Promise<T[]> | null>(null);
+  if (config.invalidationEvent !== undefined) {
+    document.addEventListener(config.invalidationEvent, () => {
+      cached.write(null);
+    });
+  }
+  const fetchOptions = async (): Promise<T[]> => {
+    const response = await fetch(config.url);
+    if (!response.ok) {
+      throw new Error(`${config.label} responded ${response.status}`);
+    }
+    return config.parse(await response.json());
+  };
   return {
     load: () => {
       const existing = cached.get();
       if (existing !== null) return existing;
-      const pending = fetchImageOptions().catch((error) => {
+      const pending = fetchOptions().catch((error) => {
         // A failed load must not poison later opens, and a stale failure must
         // not clear a newer load that started after a change event.
         if (cached.get() === pending) cached.write(null);
@@ -49,3 +58,11 @@ export const createImageLibrary = (): ImageLibrary => {
     },
   };
 };
+
+export const createImageLibrary = (): ImageLibrary =>
+  createOptionLibrary({
+    invalidationEvent: IMAGE_LIBRARY_CHANGED,
+    label: "image options",
+    parse: (data) => v.parse(ImageOptionsReplySchema, data).images,
+    url: "/admin/images/options",
+  });

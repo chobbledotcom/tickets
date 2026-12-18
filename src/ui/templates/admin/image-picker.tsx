@@ -56,11 +56,19 @@ const pickerUploadFields = (): Field[] => [
   imageUploadField(),
 ];
 
-/** One note for each grid state. A missing state fails to compile. */
-const PickerNotes = (copy: Record<PickerNote, string>): JSX.Element => (
+/** One note for each picker state. A missing state fails to compile. */
+export const PickerNotes = <Note extends string>({
+  className,
+  copy,
+  order,
+}: {
+  className: string;
+  copy: Record<Note, string>;
+  order: readonly Note[];
+}): JSX.Element => (
   <>
-    {PICKER_NOTES.map((note) => (
-      <p class="md-image-note" data-note={note}>
+    {order.map((note) => (
+      <p class={className} data-note={note}>
         {copy[note]}
       </p>
     ))}
@@ -99,11 +107,15 @@ export const ImagePickerTemplate = (): JSX.Element => (
         </div>
       </div>
     </div>
-    <PickerNotes
-      empty={t("images.empty")}
-      loadFailed={t("images.picker.load_failed")}
-      loading={t("images.picker.loading")}
-      uploadFailed={t("images.picker.upload_failed")}
+    <PickerNotes<PickerNote>
+      className="md-image-note"
+      copy={{
+        empty: t("images.empty"),
+        loadFailed: t("images.picker.load_failed"),
+        loading: t("images.picker.loading"),
+        uploadFailed: t("images.picker.upload_failed"),
+      }}
+      order={PICKER_NOTES}
     />
   </template>
 );

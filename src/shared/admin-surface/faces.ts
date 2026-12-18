@@ -48,6 +48,7 @@ export const AREA_FACE = {
   attributes: { guide: "listings", section: "settings" },
   auth: { guide: null, section: null },
   backup: { guide: "backups", section: "settings" },
+  bookingOptions: { guide: null, section: null },
   builder: { guide: "built-sites", section: "settings" },
   builtSites: { guide: "built-sites", section: "builtSites" },
   bulkEmail: { guide: "bulk-email", section: "settings" },

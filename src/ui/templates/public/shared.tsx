@@ -5,7 +5,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderPageMarkdown } from "#shared/markdown.ts";
 import type { NavLevel, NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
@@ -156,7 +156,7 @@ export const MarkdownProse = ({
 }): JSX.Element | null =>
   markdown ? (
     <div class="prose">
-      <Raw html={renderMarkdown(markdown)} />
+      <Raw html={renderPageMarkdown(markdown)} />
     </div>
   ) : null;
 

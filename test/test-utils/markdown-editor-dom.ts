@@ -10,6 +10,7 @@ import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { withRequestStore } from "#shared/request-context.ts";
 import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
+import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import {
@@ -48,6 +49,10 @@ const MODAL_TEMPLATE = await withRequestContext(() =>
   String(AdminModalTemplate()),
 );
 
+const BOOKING_PICKER_TEMPLATE = await withRequestContext(() =>
+  String(BookingPickerTemplate()),
+);
+
 /** The two templates of an admin page with image storage: the window shell
  * and the picker that the shell shows. */
 export const ADMIN_TEMPLATES = MODAL_TEMPLATE + PICKER_TEMPLATE;
@@ -60,6 +65,7 @@ export const ADMIN_TEMPLATES = MODAL_TEMPLATE + PICKER_TEMPLATE;
 export const enhanced = (
   value: string,
   options: {
+    bookingPicker?: false;
     footer?: boolean;
     stylesheet?: string;
     form?: boolean;
@@ -74,6 +80,7 @@ export const enhanced = (
   const window = installDom(
     (options.stylesheet ? `<style>${options.stylesheet}</style>` : "") +
       (options.imageStorage === false ? MODAL_TEMPLATE : ADMIN_TEMPLATES) +
+      (options.bookingPicker === false ? "" : BOOKING_PICKER_TEMPLATE) +
       (options.form
         ? `<form action="/admin/pages/1/edit" method="post">` +
           `<input type="hidden" name="csrfToken" value="page-token">${textareaHtml}</form>`

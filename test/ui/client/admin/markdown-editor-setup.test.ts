@@ -7,14 +7,18 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
+import { range } from "#fp";
 import {
   createEditorState,
   editorKeymap,
+  markdownSchema,
   parseMarkdown,
   roundTripsCleanly,
   serializeMarkdown,
 } from "#src/ui/client/admin/markdown-editor-setup.ts";
+import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
 describe("markdown editor setup", () => {
   it("round-trips the promised formatting through parse and serialize", () => {
@@ -152,5 +156,45 @@ describe("markdown editor setup", () => {
     expect(state.doc.firstChild?.childCount).toBe(1);
     editorKeymap()["Shift-Tab"]!(state, dispatch);
     expect(state.doc.firstChild?.childCount).toBe(2);
+  });
+
+  it("round-trips standalone [booking:slug] shortcodes as booking_embed nodes", () => {
+    const source = "Intro\n\n[booking:summer-camp]\n\nOutro";
+    const doc = parseMarkdown(source);
+    expect(doc.childCount).toBe(3);
+    expect(doc.child(1).type.name).toBe("booking_embed");
+    expect(doc.child(1).attrs.slug).toBe("summer-camp");
+    expect(serializeMarkdown(doc)).toBe(source);
+    expect(roundTripsCleanly(source)).toBe(true);
+    expect(roundTripsCleanly("[booking:summer-camp]")).toBe(true);
+  });
+
+  it("keeps inline, marked, code-block, and invalid booking shortcodes as ordinary nodes", () => {
+    const doc = parseMarkdown(
+      "See [booking:summer-camp] here\n\n**[booking:summer-camp]**\n\n```\n[booking:summer-camp]\n```\n\n[booking:../admin]",
+    );
+    for (const i of range(0, doc.childCount)) {
+      expect(doc.child(i).type.name).not.toBe("booking_embed");
+    }
+  });
+
+  it("serializes and parses booking_embed nodes through ProseMirror DOM rules", async () => {
+    const { installDom, cleanup } = createDomInstaller();
+    const window = installDom("");
+    try {
+      const doc = parseMarkdown("[booking:summer-camp]");
+      const fragment = DOMSerializer.fromSchema(
+        markdownSchema,
+      ).serializeFragment(doc.content, { document: window.document });
+      const host = window.document.createElement("div");
+      host.appendChild(fragment);
+      expect(host.innerHTML).toBe(
+        '<div class="md-booking-embed" data-booking-embed="summer-camp">[booking:summer-camp]</div>',
+      );
+      const reparsed = DOMParser.fromSchema(markdownSchema).parse(host);
+      expect(serializeMarkdown(reparsed)).toBe("[booking:summer-camp]");
+    } finally {
+      await cleanup();
+    }
   });
 });
