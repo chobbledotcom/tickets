@@ -1,5 +1,4 @@
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
-import { hashEmail, unsubscribeHash } from "#db/contact-preferences.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { type BulkEmailDraft, serializeDraft } from "#shared/bulk-email.ts";
@@ -8,7 +7,7 @@ import {
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { adminFormPost, withTestSession } from "#test-utils/session.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** Configure the owner's own (bulk-capable) email provider. */
 export const useResend = () =>
@@ -61,18 +60,3 @@ export const seedTemplate = (subject: string, body: string) =>
   withTestSession(
     async () => (await records.email_templates.insert({ body, subject })).id,
   );
-
-/** Seed a two-attendee listing where one attendee has unsubscribed, then save
- * a marketing draft targeting it. Shared by the preview and send tests that
- * own the direct cover of the skipping branches. */
-export const seedMarketingDraftWithUnsubscriber = async () => {
-  const listing = await seedListingWithAttendees();
-  await unsubscribeHash(await hashEmail("alice@example.com"));
-  await adminFormPost("/admin/emails/preview", {
-    body: "Promo",
-    listingId: String(listing.id),
-    marketing: "1",
-    subject: "Sale",
-  });
-  return listing;
-};

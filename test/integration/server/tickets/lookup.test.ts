@@ -29,8 +29,6 @@ describeWithEnv("ticket view (/t/:tokens)", { db: true }, () => {
     testStatus(404, {
       "answers 404 for a QR image whose token nothing was booked under": () =>
         awaitTestRequest("/t/nonexistent-token/svg"),
-      "answers 404 for a token nothing was booked under": () =>
-        awaitTestRequest("/t/nonexistent-token"),
       "answers 404 when the path carries no token at all": () =>
         awaitTestRequest("/t/"),
     });

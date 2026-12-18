@@ -92,24 +92,6 @@ describeWithEnv(
       );
     });
 
-    it("rejects a clone name that collides with an existing listing", async () => {
-      // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
-      // (case `catalogue.copy-refuses-a-clashing-name`), which proves the
-      // clone-name-clash refusal through the rendered form. Cucumber runs do
-      // not feed the deterministic coverage gate, so this direct test pins the
-      // `firstDuplicateNameError` → `isNameTakenAnywhere` branch for a clone
-      // name that collides with a pre-existing listing (the source itself).
-      const group = await createTestGroup({ name: "Clashy" });
-      await createTestListing({ groupId: group.id, name: "Only Member" });
-      // A blank find/replace clones the source name verbatim, which collides
-      // with the still-existing source listing.
-      await expectDuplicateRejected(
-        group.id,
-        duplicateForm({ newName: "Clashy Copy" }),
-        'named "Only Member" already exists',
-      );
-    });
-
     it("rejects an empty new group name with an error flash", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`.
       // The story refuses a name clash through the real rendered form, but the

@@ -8,6 +8,7 @@ import {
   addressesWrittenTo,
   bookedOnto,
   bookersFor,
+  copiesHanded,
   listingOffersEmailAction,
   ownerHasAnEmailProvider,
   peopleBookOnto,
@@ -25,6 +26,7 @@ import {
 } from "#test/specs/support/bulk-email.ts";
 import { asksNotToHearAboutPromotions } from "#test/specs/support/email-choices.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import { ensureOutgoingWatch } from "#test/specs/support/outgoing.ts";
 import {
   type TicketsWorld,
@@ -206,10 +208,12 @@ Then(
 Then(
   "the owner is shown that it would reach {int} person/people",
   function (this: TicketsWorld, howMany: number): void {
-    assertStringIncludes(
-      scenarioBrowser(this).pageText,
-      `(${howMany} recipient`,
-    );
+    const tail = howMany === 1 ? "(?!s)" : "s";
+    expect(
+      new RegExp(`\\(${howMany} recipient${tail}`).test(
+        scenarioBrowser(this).pageText,
+      ),
+    ).toBe(true);
   },
 );
 
@@ -275,25 +279,31 @@ Then(
   },
 );
 
+Then("nobody is marked as left out", function (this: TicketsWorld): void {
+  assert(!scenarioBrowser(this).pageText.includes("will be skipped"));
+});
+
 Then(
   "it was written to everyone who booked onto {string} but the one who asked",
   function (this: TicketsWorld, listingName: string): void {
     // Both halves: the one who asked was left out, and everyone else still
     // heard. Counting the sends would pass just as well if the wrong person
-    // were dropped.
-    expect(addressesWrittenTo(this).toSorted()).toEqual(
-      bookedOnto(this, listingName)
-        .filter((email) => email !== theOneWhoAsked())
-        .toSorted(),
-    );
+    // were dropped; checking the payload count rules out empty extra copies.
+    const expected = bookedOnto(this, listingName)
+      .filter((email) => email !== theOneWhoAsked())
+      .toSorted();
+    expect(copiesHanded(this)).toHaveLength(expected.length);
+    expect(addressesWrittenTo(this).toSorted()).toEqual(expected);
   },
 );
 
 Then(
   "the owner is told everyone has asked not to hear",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFlashBanner(
+      scenarioBrowser(this),
+      "/admin/emails/preview",
+      "error",
       t("bulk_email.all_unsubscribed"),
     );
   },

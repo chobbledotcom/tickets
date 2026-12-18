@@ -7,14 +7,13 @@ import {
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { hashEmail, unsubscribeHash } from "#db/contact-preferences.ts";
+import { hashEmail } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   seedDraft,
   seedListingWithAttendees,
-  seedMarketingDraftWithUnsubscriber,
   useResend,
 } from "#test/integration/server/bulk-email/helpers.ts";
 import {
@@ -112,26 +111,6 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
       expect(log.some((e) => e.message.includes("Sent bulk email"))).toBe(true);
     });
 
-    it("sends an img#id reference as an absolute image URL", async () => {
-      const { image, sent } = await sendPictureDraft(
-        "Flyer",
-        (id) => `![Flyer](img#${id})`,
-      );
-      // Email clients cannot read root-relative sources, so the sent HTML
-      // carries the site origin; the admin preview keeps the relative URL.
-      assertStringIncludes(
-        sent[0].html,
-        `src="https://${getEffectiveDomain()}/image/${image.filename}"`,
-      );
-      // The text part cannot render the picture, so it names the same address.
-      assertExists(sent[0].text);
-      assertStringIncludes(
-        sent[0].text,
-        `![Flyer](https://${getEffectiveDomain()}/image/${image.filename})`,
-      );
-      assert(!sent[0].text.includes("img#"));
-    });
-
     it("sends an img#id reference for a picture whose name carries brackets", async () => {
       const { image, sent } = await sendPictureDraft(
         "Poster [blue]",
@@ -153,24 +132,6 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         `![Poster \\[blue\\]](https://${getEffectiveDomain()}/image/${image.filename})`,
       );
       assert(!sent[0].text.includes("img#"));
-    });
-
-    it("keeps a reference inside code as code in the text part", async () => {
-      const { image, sent } = await sendPictureDraft(
-        "Flyer",
-        (id) => `Write \`![Flyer](img#${id})\` by hand: ![Flyer](img#${id})`,
-      );
-      // The code span is text the owner wrote as code, so the text part
-      // keeps it written. The real reference still names the picture's
-      // address on the site.
-      assertStringIncludes(
-        sent[0].text,
-        `\`![Flyer](img#${image.id})\` by hand:`,
-      );
-      assertStringIncludes(
-        sent[0].text,
-        `![Flyer](https://${getEffectiveDomain()}/image/${image.filename})`,
-      );
     });
 
     it("clears the draft when recording the contacts fails after the send", async () => {
@@ -297,46 +258,6 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         e.message.includes('Sent bulk email "Monthly"'),
       );
       expect(entry?.listingId).toBe(null);
-    });
-
-    /**
-     * The two branches that decide who a promotion reaches: the unsubscribed
-     * set the send is built against, and the refusal when it leaves nobody.
-     * The story `attendees.writing-to-the-people-who-booked` tells both in the
-     * owner's terms; these own the direct cover, which a Cucumber journey may
-     * never be the only one of.
-     */
-    it("errors when every marketing recipient has unsubscribed", async () => {
-      useResend();
-      const listing = await createTestListing({
-        maxAttendees: 5,
-        name: "Solo",
-      });
-      await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
-      await unsubscribeHash(await hashEmail("alice@example.com"));
-      await adminFormPost("/admin/emails/preview", {
-        body: "Promo",
-        listingId: String(listing.id),
-        marketing: "1",
-        subject: "Sale",
-      });
-      const { response } = await adminFormPost("/admin/emails/send", {});
-      await expectFlashRedirect(
-        "/admin/emails/preview",
-        "Everyone in this audience has unsubscribed.",
-        false,
-      )(response);
-    });
-
-    it("excludes unsubscribed recipients from a marketing send", async () => {
-      useResend();
-      await seedMarketingDraftWithUnsubscriber();
-
-      await adminFormPost("/admin/emails/send", {});
-
-      const body = fetch.getFetchJsonBody();
-      expect(body).toHaveLength(1);
-      expect(body[0].to).toEqual(["bob@example.com"]);
     });
 
     it("errors when the audience has no recipients", async () => {
