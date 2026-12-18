@@ -106,6 +106,13 @@ export const withBookingLineWriteFault = (listingId: number) =>
     sql`WHEN NEW.listing_id = ${sqlLiteral(listingId)}`,
   );
 
+/** Refuse the range update after the listing row changes. */
+export const withBookingRangeWriteFault = refusedWriteFault(
+  "test_booking_range_write_fault",
+  sql`UPDATE OF end_at ON listing_attendees`,
+  "booking range write refused",
+);
+
 /** Let the sale through and refuse the payment in the same ledger event. */
 export const withPaymentLegWriteFault = refusedWriteFault(
   "test_payment_leg_write_fault",

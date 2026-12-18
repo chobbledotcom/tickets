@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { nextFixedDailyDuration } from "#booking/span-rules.ts";
 import {
   checkNewAllocationForItem,
   checkTransferHoldForItem,
@@ -17,10 +18,7 @@ import {
   windowCoversDay,
   windowsOverlap,
 } from "#shared/stock/allocations/rules.ts";
-import {
-  listingEditShiftsBookingDates,
-  nextFixedDailyDuration,
-} from "#shared/stock/forecast/listing-schedule.ts";
+import { listingEditShiftsBookingDates } from "#shared/stock/forecast/listing-schedule.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   activeInterval,

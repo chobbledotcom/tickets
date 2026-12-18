@@ -1,12 +1,15 @@
 /**
- * The listing edit tab's save path: aggregate parsing, duration-change
- * reconciliation, and the in-place error re-render.
+ * The listing edit tab's save path: aggregate fields, duration warnings
+ * and the error form.
  *
  * `handleAdminListingEditPost` in `listings-edit.ts` wires these to the route.
- * A rejected edit keeps the operator's submitted group selection. An accepted
- * edit replays booked ranges with a group-capacity warning.
+ * A rejected edit keeps the operator's group selection.
  */
 
+import {
+  type ListingRangeState,
+  nextFixedDailyDuration,
+} from "#booking/span-rules.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { checkGroupCapAfterDurationChange } from "#db/attendees/update.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -24,7 +27,6 @@ import {
 } from "#routes/admin/entity-write-tab.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { nextFixedDailyDuration } from "#shared/stock/forecast/listing-schedule.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
@@ -32,8 +34,7 @@ import { loadListingEditPanel } from "./listing-page-management-panels.ts";
 import { processUploadsAndRedirect } from "./listings-uploads.ts";
 
 /** The earliest over-capacity day across every group the listing belongs to,
- * or null when all groups fit. Booking ranges were already recomputed by the
- * caller, so each group is swept as its rows now stand. */
+ * or null when all groups fit. The listing save already updated the ranges. */
 export const earliestGroupCapOverflow = async (
   listingId: number,
 ): Promise<string | null> => {
@@ -48,15 +49,11 @@ export const earliestGroupCapOverflow = async (
   return overDays.toSorted()[0] ?? null;
 };
 
-const reconcileDurationChange = async (
-  row: Pick<
-    Listing,
-    "customisableDays" | "durationDays" | "id" | "listingType" | "name"
-  >,
-  existing: Pick<Listing, "customisableDays" | "durationDays" | "listingType">,
+const durationChangeWarning = async (
+  row: Listing,
+  existing: ListingRangeState,
 ): Promise<string> => {
   if (nextFixedDailyDuration(existing, row) === null) return "";
-
   await logActivity(
     `Listing '${row.name}' duration changed to ${row.durationDays} day(s)`,
     row,
@@ -99,7 +96,7 @@ export const handleListingEditSuccess = async (
   if (aggregateValues) {
     await listingAggregates.update(id, aggregateValues);
   }
-  const durationWarning = await reconcileDurationChange(row, existing);
+  const durationWarning = await durationChangeWarning(row, existing);
   const movedNotice =
     assign === undefined
       ? ""

@@ -4,17 +4,20 @@
  * supplies its own join writes as a per-call plan.
  */
 
+import {
+  type ListingRangeState,
+  nextFixedDailyDuration,
+} from "#booking/span-rules.ts";
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
-import type { TxScope } from "#db/client.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
 } from "#db/listings/records.ts";
+import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   performListingDelete,
@@ -28,24 +31,7 @@ import {
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
-import { nextFixedDailyDuration } from "#shared/stock/forecast/listing-schedule.ts";
 import type { Listing, ListingWithCount } from "#types";
-
-type ListingRangeState = Pick<
-  Listing,
-  "customisableDays" | "durationDays" | "listingType"
->;
-
-const readListingRangeStateTx = (
-  tx: TxScope,
-  id: number,
-): Promise<ListingRangeState | undefined> =>
-  firstRowOn(
-    tx,
-    records.listings
-      .byId(id)
-      .pick("customisableDays", "durationDays", "listingType"),
-  );
 
 /** The recurring plan that the saved row will hold. A save with
  *  Subscriptions off leaves the plan out, and the row keeps the stored one. */
@@ -68,20 +54,13 @@ const listingRule: RecordRule<ListingInput, Listing> = (input, stored) =>
   )(input, stored);
 
 export const listingRecord = defineNamedRowRecord<
-  RecordShapeOf<
-    Listing,
-    ListingInput,
-    ListingWithCount,
-    ListingRangeState | undefined
-  >
+  RecordShapeOf<Listing, ListingInput, ListingWithCount, ListingRangeState>
 >()({
   afterCommit: syncListingPrices,
   afterWrite: async (tx, id, input, previous) => {
-    if (!previous) return;
-    const nextDuration = nextFixedDailyDuration(previous, input);
-    if (nextDuration !== null) {
-      await recomputeListingBookingRanges(id, nextDuration, tx);
-    }
+    if (previous === null) return;
+    const days = nextFixedDailyDuration(previous, input);
+    if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },
   api: ADMIN_API_RESOURCES.listings,
   // The listing delete, deactivate, and reactivate routes are staff-only, the
@@ -100,7 +79,13 @@ export const listingRecord = defineNamedRowRecord<
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
-  readState: readListingRangeStateTx,
+  readState: (tx, id) =>
+    queryOneOn(
+      records.listings
+        .byId(id)
+        .pick("customisableDays", "durationDays", "listingType"),
+      tx,
+    ),
   rule: listingRule,
   surface: { deleteDestination: "listingDelete", list: "listings" },
   table: tables.listings,

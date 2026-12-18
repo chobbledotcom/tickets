@@ -15,6 +15,7 @@ const model = {
     "src/features/admin/attendee-form-model.ts",
     "src/features/admin/attendee-form-review.ts",
     "src/shared/admin-features.ts",
+    "src/shared/booking/span-rules.ts",
     "src/shared/db/admin-features.ts",
     "src/shared/db/attendees/atomic-update.ts",
     "src/shared/db/attendees/booking-review.ts",
@@ -28,6 +29,7 @@ const model = {
     "src/shared/db/stock/allocations/writes.ts",
     "src/shared/merge/attendee-merge.ts",
     "src/shared/records/listings.ts",
+    "src/shared/stock/forecast/listing-schedule.ts",
   ],
   controls: [
     [
