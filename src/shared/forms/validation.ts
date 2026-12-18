@@ -3,6 +3,7 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   invalidFieldMessage,
+  minLengthError,
   outOfRangeError,
 } from "#shared/forms/constraints.ts";
 import {
@@ -27,6 +28,7 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { isValidEmail } from "#shared/validation/email.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
@@ -97,11 +99,17 @@ const cappedTextFor = (
 };
 
 const validateFieldText = (field: Field, value: string): string | null => {
-  if (field.validate && value) {
+  if (!value) return null;
+  if (field.validate) {
     const error = field.validate(value);
     if (error) return error;
   }
-  if (value && isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
+  if (isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
+    return invalidFieldMessage(field);
+  }
+  const short = minLengthError(field, value);
+  if (short !== null) return short;
+  if (field.type === "email" && !isValidEmail(value)) {
     return invalidFieldMessage(field);
   }
   return tooLongErrorOrNull(cappedBoxText(field, value));
@@ -113,10 +121,18 @@ const directFieldResult = (
 ): Result<ValidatedFieldValue> | null => {
   if (field.type === "file") return okResult(null);
   if (field.type === "checkbox") {
-    return okResult(form.get(field.name) === "true");
+    const checked = form.get(field.name) === (field.checkedValue || "true");
+    return field.required && !checked
+      ? requiredFieldError(field)
+      : okResult(checked);
   }
   if (field.secret) {
-    return okResult(processSecretField(form, field.name));
+    const secret = processSecretField(form, field.name);
+    if (secret.action === "provided") {
+      const short = minLengthError(field, secret.value);
+      if (short !== null) return errorResult(short);
+    }
+    return okResult(secret);
   }
   return null;
 };

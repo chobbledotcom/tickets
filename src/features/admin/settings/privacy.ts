@@ -10,11 +10,7 @@
 
 import { assert } from "@std/assert";
 import { logActivity } from "#db/activity-log.ts";
-import {
-  contactHash,
-  forgetContact,
-  isContactChannel,
-} from "#db/contact-preferences.ts";
+import { contactHash, forgetContact } from "#db/contact-preferences.ts";
 import {
   countPurgeableOrphanedAttendees,
   getOrphanPaymentWorkPage,
@@ -33,7 +29,6 @@ import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import {
   adminRedirect,
@@ -50,12 +45,14 @@ import {
 } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { formHandlerAt } from "#shared/app-forms.ts";
-import { nowIso, nowMs } from "#shared/now.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
-  isOrphanRetentionValue,
-  orphanRetentionCutoffIso,
-} from "#shared/orphan-retention.ts";
+  getPrivacyEraseForm,
+  getPrivacyOrphansForm,
+  getPrivacyRefundCaseForm,
+} from "#shared/forms/privacy.ts";
+import { nowIso, nowMs } from "#shared/now.ts";
+import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
 import {
   type OwnerRecoveryRefundTarget,
@@ -63,10 +60,7 @@ import {
   requestProviderRefund,
 } from "#shared/provider-refunds.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  parseNonNegativeInt,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
+import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { adminPrivacyPage } from "#templates/admin/settings/privacy.tsx";
 import { adminProviderRefundCasePage } from "#templates/admin/settings/provider-refund-cases.tsx";
 
@@ -139,9 +133,6 @@ const OWNER_CHOICE_LOG = {
   provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
   provider_confirmed_returned: "privacy.refunds.log_returned",
 } as const satisfies Record<ProviderRefundOwnerChoice, string>;
-
-const isOwnerChoice = (value: string): value is ProviderRefundOwnerChoice =>
-  Object.hasOwn(OWNER_CHOICE_LOG, value);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,
@@ -239,39 +230,28 @@ const checkProviderAgain = async (
   );
 };
 
-const handleRefundCasePost: RefundCaseRoute = (request, { id }) =>
-  withAuth(
-    request,
-    formPolicyAt(REFUND_CASE_PATTERN),
-    async (_session, form) => {
-      const choice = form.getString("choice");
-      const revision = parsePositiveInt(form.getString("revision"));
-      if (
-        revision === null ||
-        (choice !== "check_again" && !isOwnerChoice(choice))
-      ) {
-        return errorRedirect(
-          refundCasePath(id),
-          t("privacy.refunds.error_choice"),
-        );
-      }
-      if (choice === "check_again") {
-        return await checkProviderAgain(id, revision);
-      }
-      const result = await resolveProviderRefundCase({
-        activityMessage: t(OWNER_CHOICE_LOG[choice], { id }),
-        choice,
-        id,
-        privateKey: await requireRequestPrivateKey(),
-        revision,
-      });
-      if (result === "missing") return notFoundResponse();
-      if (result === "changed") {
-        return refundCaseChanged(id);
-      }
-      return adminRedirect("privacy", {}, t("privacy.refunds.resolved"), true);
-    },
-  );
+const handleRefundCasePost: RefundCaseRoute = createAuthedFormRoute({
+  auth: formPolicyAt(REFUND_CASE_PATTERN),
+  errorRedirect: ({ params }) => refundCasePath(params.id),
+  form: getPrivacyRefundCaseForm,
+  onValid: async ({ params: { id }, values: { choice, revision } }) => {
+    if (choice === "check_again") {
+      return await checkProviderAgain(id, revision);
+    }
+    const result = await resolveProviderRefundCase({
+      activityMessage: t(OWNER_CHOICE_LOG[choice], { id }),
+      choice,
+      id,
+      privateKey: await requireRequestPrivateKey(),
+      revision,
+    });
+    if (result === "missing") return notFoundResponse();
+    if (result === "changed") {
+      return refundCaseChanged(id);
+    }
+    return adminRedirect("privacy", {}, t("privacy.refunds.resolved"), true);
+  },
+});
 
 /** Redirect back to the privacy page with a flash message. */
 const privacyRedirect = (message: string, ok: boolean): Response =>
@@ -282,16 +262,15 @@ const privacyRedirect = (message: string, ok: boolean): Response =>
  * The "Delete now" button additionally purges matching records immediately.
  * The "Save" button only stores the settings.
  */
-const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
-  async ({ form }) => {
-    const retention = form.getString("retention");
-    if (!isOrphanRetentionValue(retention)) {
-      return privacyRedirect(t("privacy.orphans.error_retention"), false);
-    }
+const handleOrphansPost = createAuthedFormRoute({
+  auth: formPolicyAt("/admin/privacy/orphans"),
+  errorRedirect: PRIVACY_PATH,
+  form: getPrivacyOrphansForm,
+  onValid: async ({ values: { action, autoPurge, retention } }) => {
     await settings.update.orphanPurgeRetention(retention);
-    await settings.update.autoPurgeOrphans(form.has("autoPurge"));
+    await settings.update.autoPurgeOrphans(autoPurge);
 
-    if (form.getString("action") === "purge") {
+    if (action === "purge") {
       const deleted = await purgeOrphanedAttendees(
         orphanRetentionCutoffIso(retention, nowMs()),
       );
@@ -303,30 +282,27 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
-);
+});
 
 /**
  * POST /admin/privacy/erase — delete one contact's recognition record, found
  * by hashing the entered email or phone the same way bookings record it.
  */
-const handleErasePost = formHandlerAt("/admin/privacy/erase")(
-  async ({ form }) => {
-    const channel = form.getString("contactType");
-    const identifier = form.getString("identifier").trim();
-    if (!identifier) {
-      return privacyRedirect(t("privacy.erase.error_identifier"), false);
-    }
-    if (!isContactChannel(channel)) {
-      return adminRedirect("privacy", {}, t("privacy.erase.error_type"), false);
-    }
-    const deleted = await forgetContact(await contactHash(channel, identifier));
+const handleErasePost = createAuthedFormRoute({
+  auth: formPolicyAt("/admin/privacy/erase"),
+  errorRedirect: PRIVACY_PATH,
+  form: getPrivacyEraseForm,
+  onValid: async ({ values: { contactType, identifier } }) => {
+    const deleted = await forgetContact(
+      await contactHash(contactType, identifier),
+    );
     if (deleted === 0) {
       return infoRedirect(PRIVACY_PATH, t("privacy.erase.flash_none"));
     }
     await logActivity(t("privacy.erase.log_done"));
     return adminRedirect("privacy", {}, t("privacy.erase.flash_done"), true);
   },
-);
+});
 
 /** Privacy routes */
 export const adminHandlers = defineAdminRoutes({

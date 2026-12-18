@@ -178,9 +178,13 @@ export const defineForm = <
 export const defineFieldsForm =
   <TArgs extends readonly unknown[], TFields extends FormFieldDefinitions>(
     getFields: (...args: TArgs) => TFields,
+    validate?: (values: FormValuesFor<TFields>) => string | null,
   ): ((...args: TArgs) => FormDefinition<TFields>) =>
   (...args) =>
-    defineForm({ fields: getFields(...args) });
+    defineForm({
+      fields: getFields(...args),
+      ...(validate ? { validate } : {}),
+    });
 
 /** The field shape `defineTextForm` builds: one required text box. */
 type SingleTextField<TName extends string> = {

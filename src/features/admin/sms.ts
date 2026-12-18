@@ -16,13 +16,17 @@ import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
 import { t } from "#i18n";
-import { type AuthSession, pageGuardFor, withAuth } from "#routes/auth.ts";
+import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import {
+  getSmsComposeForm,
+  smsComposeErrorRedirect,
+} from "#shared/forms/sms.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -30,7 +34,6 @@ import {
   getSmsGatewayConfig,
   sendEncryptedMessage,
 } from "#shared/sms/gateway.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type SmsHistoryItem, smsPage } from "#templates/admin/sms.tsx";
@@ -79,18 +82,18 @@ const handleSmsGet = (request: Request): Promise<Response> =>
     );
   });
 
-/** Send the composed text to the targeted attendee. */
-const sendSms = (
-  _session: AuthSession,
-  form: FormParams,
-): Promise<Response> => {
-  const listingId = parsePositiveInt(form.getString("listing"));
-  const attendeeId = parsePositiveInt(form.getString("attendee"));
-  if (listingId === null || attendeeId === null) {
-    return Promise.resolve(
-      redirect("/admin/sms", t("sms.error.invalid_target"), false),
-    );
-  }
+type SmsComposeValues = {
+  attendee: number;
+  listing: number;
+  message: string;
+};
+
+/** POST /admin/sms — send the composed text to the targeted attendee. */
+const sendSms = ({
+  attendee: attendeeId,
+  listing: listingId,
+  message,
+}: SmsComposeValues): Promise<Response> => {
   const backUrl = smsUrl(listingId, attendeeId);
 
   return withAttendee(
@@ -100,18 +103,6 @@ const sendSms = (
     const config = getSmsGatewayConfig();
     if (!config) {
       return redirect(backUrl, t("sms.error.gateway_not_configured"), false);
-    }
-
-    const message = form.getString("message").trim();
-    if (!message) {
-      return redirect(backUrl, t("sms.error.message_empty"), false);
-    }
-    if (message.length > SMS_MESSAGE_MAX_LENGTH) {
-      return redirect(
-        backUrl,
-        t("sms.error.message_too_long", { max: SMS_MESSAGE_MAX_LENGTH }),
-        false,
-      );
     }
 
     const phone = data.attendee.phone.trim();
@@ -167,8 +158,12 @@ const sendSms = (
 };
 
 /** POST /admin/sms */
-const handleSmsPost = (request: Request): Promise<Response> =>
-  withAuth(request, formPolicyAt("/admin/sms"), sendSms);
+const handleSmsPost = createAuthedFormRoute({
+  auth: formPolicyAt("/admin/sms"),
+  errorRedirect: ({ form }) => smsComposeErrorRedirect(form),
+  form: getSmsComposeForm,
+  onValid: ({ values }) => sendSms(values),
+});
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/sms": handleSmsGet,

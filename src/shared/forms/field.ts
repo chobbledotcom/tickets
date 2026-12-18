@@ -105,6 +105,7 @@ interface FieldBase<
   maxlength?: number;
   min?: number;
   minlength?: number;
+  minlengthMessage?: string;
   name: TName;
   options?: never;
   parse?: (value: string) => string | number | null;
@@ -209,7 +210,12 @@ export type Field<
   | ChoiceField<"select", string, TName, TSection>
   | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
-  | DirectField<"checkbox", { labelClass?: string }, TName, TSection>
+  | DirectField<
+      "checkbox",
+      { checkedValue?: string; labelClass?: string },
+      TName,
+      TSection
+    >
   | DirectField<
       "file",
       { accept?: string; defaultValue?: never },
@@ -254,3 +260,28 @@ export const cappedBoxText = (
   if (max === undefined) return [];
   return [{ label: field.label, max, text }];
 };
+
+/** An unlabelled hidden field (with optional extra constraints). */
+export const hiddenField = <
+  const TName extends string,
+  const TExtra extends Partial<InputField<TName>> = Record<never, never>,
+>(
+  name: TName,
+  extra: TExtra = {} as TExtra,
+): {
+  readonly label: "";
+  readonly name: TName;
+  readonly type: "hidden";
+} & TExtra => ({
+  label: "",
+  name,
+  type: "hidden",
+  ...extra,
+});
+
+/** A required single-line text field with its missing-value message. */
+export const requiredTextField = <const TName extends string>(
+  name: TName,
+  label: string,
+  requiredMessage: string,
+) => ({ label, name, required: true, requiredMessage, type: "text" }) as const;

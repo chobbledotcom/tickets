@@ -4,11 +4,9 @@
  * GET /admin/users/new — the invite form
  * POST /admin/users — the invite itself
  *
- * Sits beside the story `@story:access.inviting-someone-to-help`: the story
- * owns the owner's journey through the rendered pages, so these own who may
- * reach each address at all, and the sends only a crafted POST can make — a
- * role the form never offers, and a username the browser's own required
- * rule would never let through.
+ * Sits beside the story `@story:access.inviting-someone-to-help` and the
+ * declarative form contracts: these own who may reach the invite pages, flash
+ * and invite-link rendering, and the duplicate-username no-write guard.
  */
 
 import { expect } from "@std/expect";
@@ -71,49 +69,22 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
     });
   });
 
-  describe("sends the invite form itself could never make", () => {
-    /** Post an invite the rendered form would not offer, and insist the site
-     * refused it for the stated reason without adding anybody. */
-    const expectRefused = async (
-      body: Record<string, string>,
-      reason: string,
-    ): Promise<void> => {
-      const before = (await getAllUsers()).length;
-      const { response } = await adminFormPost("/admin/users", body);
-      await expectFlashRedirect(
-        "/admin/users/new",
-        expect.stringContaining(reason),
-        false,
-      )(response);
-      expect((await getAllUsers()).length).toBe(before);
-    };
-
-    it("refuses a role the form never offers", async () => {
-      // The rendered form lists the site's own roles, so only a crafted send
-      // can carry one that is not among them.
-      await expectRefused(
-        { adminLevel: "superadmin", username: "newuser" },
-        t("error.invalid_role"),
-      );
-    });
-
-    it("refuses a blank username", async () => {
-      // The username box is required, so a browser blocks this before it is
-      // sent.
-      await expectRefused(
-        { adminLevel: "manager", username: "" },
-        `${t("common.username")} is required`,
-      );
-    });
-
+  describe("POST /admin/users", () => {
     it("refuses a username already in use, whatever role it asks for", async () => {
       // The story covers the owner meeting this refusal on the page; this one
       // pins that the check runs before anything is written, so an invite that
       // would have reserved the username leaves nothing behind.
-      await expectRefused(
-        { adminLevel: "manager", username: TEST_ADMIN_USERNAME },
-        t("error.username_taken"),
-      );
+      const before = (await getAllUsers()).length;
+      const { response } = await adminFormPost("/admin/users", {
+        adminLevel: "manager",
+        username: TEST_ADMIN_USERNAME,
+      });
+      await expectFlashRedirect(
+        "/admin/users/new",
+        expect.stringContaining(t("error.username_taken")),
+        false,
+      )(response);
+      expect((await getAllUsers()).length).toBe(before);
     });
   });
 });

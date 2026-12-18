@@ -7,6 +7,7 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import { fieldsMatch } from "#shared/forms/constraints.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
 import type { Field, InputField } from "#shared/forms/field.ts";
 import {
@@ -181,7 +182,10 @@ export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 const newPasswordField = <TName extends string>(
   name: TName,
   label: string,
-  { confirm }: { confirm?: boolean } = {},
+  {
+    confirm,
+    minlengthMessage,
+  }: { confirm?: boolean; minlengthMessage?: string } = {},
 ): InputField<TName> & { required: true } => ({
   autocomplete: "new-password",
   label,
@@ -192,6 +196,7 @@ const newPasswordField = <TName extends string>(
   ...(!confirm && {
     hint: t("fields.setup.password_hint"),
     minlength: PASSWORD_MIN_LENGTH,
+    ...(minlengthMessage !== undefined && { minlengthMessage }),
   }),
 });
 
@@ -200,9 +205,12 @@ const newPasswordFields = <TName extends string, TConfirmName extends string>(
   label: string,
   confirmName: TConfirmName,
   confirmLabel: string,
+  minlengthMessage?: string,
 ) =>
   [
-    newPasswordField(name, label),
+    newPasswordField(name, label, {
+      ...(minlengthMessage !== undefined && { minlengthMessage }),
+    }),
     newPasswordField(confirmName, confirmLabel, { confirm: true }),
   ] as const;
 
@@ -230,10 +238,18 @@ const getSetupFields = () =>
       t("fields.setup.password"),
       "adminPasswordConfirm",
       t("fields.setup.confirm_password"),
+      t("error.password_min"),
     ),
   ] as const satisfies readonly Field[];
 
-export const getSetupForm = defineFieldsForm(getSetupFields);
+export const getSetupForm = defineFieldsForm(
+  getSetupFields,
+  fieldsMatch(
+    "adminPassword",
+    "adminPasswordConfirm",
+    "error.passwords_mismatch",
+  ),
+);
 
 /**
  * Change password form field definitions (per-request builder)
@@ -257,7 +273,14 @@ const getChangePasswordFields = () =>
   ] as const satisfies readonly Field[];
 /* jscpd:ignore-end */
 
-export const getChangePasswordForm = defineFieldsForm(getChangePasswordFields);
+export const getChangePasswordForm = defineFieldsForm(
+  getChangePasswordFields,
+  fieldsMatch(
+    "newPassword",
+    "newPasswordConfirm",
+    "error.new_passwords_mismatch",
+  ),
+);
 
 /** A required payment-provider credential field: never autofilled, always
  * carries a hint, and (when given) a placeholder. `type` is "password" for

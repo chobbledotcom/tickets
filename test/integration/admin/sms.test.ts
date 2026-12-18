@@ -6,10 +6,9 @@
  * replace the compose form, sending a text and being told, the history, and
  * the refusals a real send can reach.
  *
- * These own what a browser cannot reach: a target that does not exist, target
- * ids the page would never build, messages past the browser-enforced limit,
- * the gateway id recorded so an inbound reply can find its way back, and the
- * contact-history write failing after the text has already gone.
+ * These own what a browser cannot reach: a target that does not exist, malformed
+ * GET target ids, the gateway id recorded so an inbound reply can find its way
+ * back, and the contact-history write failing after the text has already gone.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
@@ -20,7 +19,6 @@ import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -82,21 +80,6 @@ describeWithEnv("admin sms", { db: true }, () => {
     expect(response.status).toBe(200);
     assertStringIncludes(html, "Messages awaiting delivery:");
     assert(!html.includes("Send a text message"));
-  });
-
-  it("POST rejects a message past the composed limit", async () => {
-    // The compose box caps at SMS_MESSAGE_MAX_LENGTH, so a longer send is one
-    // no browser could have made; the route must refuse it unread.
-    await configureGateway();
-    const { attendee, form } = await setup();
-    using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
-    const { response } = await adminFormPost("/admin/sms", {
-      ...form,
-      message: "x".repeat(SMS_MESSAGE_MAX_LENGTH + 1),
-    });
-    expect(response.status).toBe(302);
-    expect(fetchStub.calls).toHaveLength(0);
-    await expectNothingSent(attendee.id);
   });
 
   it("POST records the gateway id against the attendee", async () => {
@@ -162,17 +145,5 @@ describeWithEnv("admin sms", { db: true }, () => {
       message: "Hi",
     });
     expect(response.status).toBe(404);
-  });
-
-  it("POST rejects malformed target ids before sending", async () => {
-    await configureGateway();
-    using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
-    const { response } = await adminFormPost("/admin/sms", {
-      attendee: "1",
-      listing: "1x",
-      message: "Hi",
-    });
-    expect(response.status).toBe(302);
-    expect(fetchStub.calls).toHaveLength(0);
   });
 });

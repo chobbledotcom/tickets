@@ -72,31 +72,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    it("rejects invalid payment provider", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/payment-provider",
-        { paymentProvider: "invalid-provider" },
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid payment provider"),
-        false,
-      );
-    });
-
-    it("payment provider POST without payment_provider field uses empty fallback", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/payment-provider",
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid payment provider"),
-        false,
-      );
-    });
-
     it("requires ambiguous existing payments to be recovered before enabling sales", async () => {
       await settings.update.stripe.secretKey("sk_test_ambiguous");
       await settings.update.square.accessToken("square-ambiguous");

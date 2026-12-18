@@ -13,17 +13,19 @@ import {
   unsubscribeHash,
 } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
-import { withCsrfForm } from "#routes/csrf.ts";
 import { flashForPage } from "#routes/flash-for-page.ts";
 import {
   infoRedirect,
   publicPageResponse,
   redirect,
 } from "#routes/response.ts";
+import { createFormRoute } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
+import { getUnsubscribeForm } from "#shared/forms/unsubscribe.ts";
 import { unsubscribePage } from "#templates/public/unsubscribe.tsx";
 
-const pagePath = encodedAfter("/unsubscribe?email=");
+const UNSUBSCRIBE_PATH = "/unsubscribe";
+const pagePath = encodedAfter(`${UNSUBSCRIBE_PATH}?email=`);
 
 /** GET /unsubscribe?email=<hash> — show current status and the toggle form. */
 export const handleUnsubscribeGet = async (
@@ -44,41 +46,36 @@ export const handleUnsubscribeGet = async (
 };
 
 /** POST /unsubscribe — toggle subscription state for the link's hash. */
+const unsubscribeRoute = createFormRoute({
+  errorRedirect: UNSUBSCRIBE_PATH,
+  form: getUnsubscribeForm,
+  onCsrfError: (error, status) =>
+    publicPageResponse(
+      () =>
+        unsubscribePage({
+          error,
+          hash: null,
+          unsubscribed: false,
+        }),
+      status,
+    ),
+  onValid: async ({ values: { action, email: hash } }) => {
+    if (action === "resubscribe") {
+      await resubscribeHash(hash);
+      return redirect(
+        pagePath(hash),
+        t("unsubscribe.resubscribed_flash"),
+        true,
+      );
+    }
+    if (action === "forget") {
+      await forgetContact(hash);
+      return redirect(UNSUBSCRIBE_PATH, t("unsubscribe.deleted_flash"), true);
+    }
+    await unsubscribeHash(hash);
+    return infoRedirect(pagePath(hash), t("unsubscribe.unsubscribed_flash"));
+  },
+});
+
 export const handleUnsubscribePost = (request: Request): Promise<Response> =>
-  withCsrfForm(
-    request,
-    (message, status) =>
-      publicPageResponse(
-        () =>
-          unsubscribePage({
-            error: message,
-            hash: null,
-            unsubscribed: false,
-          }),
-        status,
-      ),
-    async (form) => {
-      const hash = form.getString("email");
-      if (!hash) {
-        return redirect(
-          "/unsubscribe",
-          t("unsubscribe.invalid_link_flash"),
-          false,
-        );
-      }
-      if (form.getString("action") === "resubscribe") {
-        await resubscribeHash(hash);
-        return redirect(
-          pagePath(hash),
-          t("unsubscribe.resubscribed_flash"),
-          true,
-        );
-      }
-      if (form.getString("action") === "forget") {
-        await forgetContact(hash);
-        return redirect("/unsubscribe", t("unsubscribe.deleted_flash"), true);
-      }
-      await unsubscribeHash(hash);
-      return infoRedirect(pagePath(hash), t("unsubscribe.unsubscribed_flash"));
-    },
-  );
+  unsubscribeRoute(request, {});

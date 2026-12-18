@@ -154,4 +154,92 @@ describe("validateForm settings controls", () => {
       valid: false,
     });
   });
+
+  it("enforces minlength on text, password, and provided secrets", () => {
+    const fields: readonly Field[] = [
+      { label: "Code", minlength: 4, name: "code", type: "text" },
+      {
+        label: "Pass",
+        minlength: 4,
+        minlengthMessage: "Pass needs 4 chars",
+        name: "pass",
+        type: "password",
+      },
+      {
+        label: "Secret",
+        minlength: 4,
+        name: "secret",
+        secret: true,
+        type: "password",
+      },
+    ];
+    expect(check(fields, { code: "abc" })).toEqual({
+      error: "Code must be at least 4 characters",
+      valid: false,
+    });
+    expect(check(fields, { pass: "abc" })).toEqual({
+      error: "Pass needs 4 chars",
+      valid: false,
+    });
+    expect(check(fields, { secret: "abc" })).toEqual({
+      error: "Secret must be at least 4 characters",
+      valid: false,
+    });
+    expect(
+      check(fields, { code: "", pass: "abcd", secret: MASK_SENTINEL }),
+    ).toEqual({
+      valid: true,
+      values: { code: "", pass: "abcd", secret: { action: "unchanged" } },
+    });
+    expect(check(fields, { secret: "" })).toEqual({
+      valid: true,
+      values: { code: "", pass: "", secret: { action: "cleared" } },
+    });
+    expect(check(fields, { secret: "abcd" })).toEqual({
+      valid: true,
+      values: {
+        code: "",
+        pass: "",
+        secret: { action: "provided", value: "abcd" },
+      },
+    });
+  });
+
+  it("enforces email format and required checkboxes", () => {
+    const email: readonly Field[] = [
+      { label: "Email", name: "email", type: "email" },
+    ];
+    expect(check(email, { email: "" })).toEqual({
+      valid: true,
+      values: { email: "" },
+    });
+    expect(check(email, { email: "bad" })).toEqual({
+      error: "Email is invalid.",
+      valid: false,
+    });
+    expect(check(email, { email: "a@b.test" })).toEqual({
+      valid: true,
+      values: { email: "a@b.test" },
+    });
+
+    const agreed: readonly Field[] = [
+      {
+        checkedValue: "1",
+        label: "Terms",
+        name: "agree",
+        required: true,
+        requiredMessage: "Must agree",
+        type: "checkbox",
+      },
+    ];
+    expect(check(agreed, {})).toEqual({ error: "Must agree", valid: false });
+    expect(check(agreed, { agree: "true" })).toEqual({
+      error: "Must agree",
+      valid: false,
+    });
+    expect(check(agreed, { agree: "1" })).toEqual({
+      valid: true,
+      values: { agree: true },
+    });
+  });
 });

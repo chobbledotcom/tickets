@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
-import { formFieldError } from "#shared/forms/constraints.ts";
+import {
+  fieldsMatch,
+  formFieldError,
+  minLengthError,
+} from "#shared/forms/constraints.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { formFrom } from "#test-utils/settings-handlers.ts";
 
@@ -60,6 +64,11 @@ describe("formFieldError", () => {
     expect(formFieldError(formFrom({ fee: "5abc" }), [field])).toBe(
       "Fee is invalid.",
     );
+    expect(
+      formFieldError(formFrom({ fee: "5abc" }), [
+        { ...field, invalidMessage: "" },
+      ]),
+    ).toBe("");
   });
 
   it("leaves a blank number field to the caller", () => {
@@ -71,5 +80,35 @@ describe("formFieldError", () => {
       type: "number",
     };
     expect(formFieldError(formFrom({ fee: "" }), [field])).toBeNull();
+  });
+});
+
+describe("minLengthError", () => {
+  it("refuses a value shorter than minlength using the default or custom message", () => {
+    const plain: Field = {
+      label: "Passphrase",
+      minlength: 4,
+      name: "p",
+      type: "password",
+    };
+    expect(minLengthError(plain, "abc")).toBe(
+      "Passphrase must be at least 4 characters",
+    );
+    expect(minLengthError(plain, "abcd")).toBeNull();
+    expect(
+      minLengthError({ ...plain, minlengthMessage: "Too short" }, "abc"),
+    ).toBe("Too short");
+    expect(minLengthError({ ...plain, minlengthMessage: "" }, "abc")).toBe("");
+    expect(
+      minLengthError({ label: "Passphrase", name: "p", type: "password" }, "a"),
+    ).toBeNull();
+  });
+});
+
+describe("fieldsMatch", () => {
+  it("accepts matching values and refuses mismatched values with the catalog message", () => {
+    const check = fieldsMatch("a", "b", "error.passwords_mismatch");
+    expect(check({ a: "secret", b: "secret" })).toBeNull();
+    expect(check({ a: "secret", b: "other" })).toBe("Passwords do not match");
   });
 });

@@ -1,7 +1,6 @@
 /** Privacy-page technical contracts beside `@story:records.keeping-only-what-is-needed`:
- *  static copy, payment-work queue paging without PII, saving auto-purge off
- *  without triggering a background prune on a year-old orphan, and crafted POST
- *  validation refusals. */
+ *  static copy, payment-work queue paging without PII, and saving auto-purge
+ *  off without triggering a background prune on a year-old orphan. */
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
@@ -288,34 +287,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(settings.orphanPurgeRetention).toBe("1825");
       expect(settings.autoPurgeOrphans).toBe(false);
       expect(await attendeeExists(id)).toBe(true);
-    });
-
-    it("rejects an invalid retention value", async () => {
-      const { response } = await adminFormPost("/admin/privacy/orphans", {
-        action: "save",
-        retention: "abc",
-      });
-
-      await expectFlashRedirect(
-        "/admin/privacy",
-        "Please choose how old records must be before they are deleted.",
-        false,
-      )(response);
-    });
-  });
-
-  describe("POST /admin/privacy/erase", () => {
-    it("rejects an unknown contact type", async () => {
-      const { response } = await adminFormPost("/admin/privacy/erase", {
-        contactType: "fax",
-        identifier: "123456",
-      });
-
-      await expectFlashRedirect(
-        "/admin/privacy",
-        "Please choose whether you are entering an email or a phone number.",
-        false,
-      )(response);
     });
   });
 });

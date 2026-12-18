@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { groupForms } from "#templates/fields/group.ts";
+import { getDuplicateGroupForm, groupForms } from "#templates/fields/group.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();
@@ -112,5 +112,33 @@ describe("group fields", () => {
       validate("a".repeat(MAX_TEXTAREA_LENGTH + 1)) ?? "",
       String(MAX_TEXTAREA_LENGTH),
     );
+  });
+
+  it("duplicate group form requires newName and reads replacement fields", () => {
+    const form = getDuplicateGroupForm();
+    expect(form.validate(new FormParams({ newName: "   " }))).toEqual({
+      error: "New group name is required",
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          dateFind: "2026-01-01",
+          dateReplace: "2026-01-08",
+          nameFind: "Old",
+          nameReplace: "New",
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      valid: true,
+      values: {
+        dateFind: "2026-01-01",
+        dateReplace: "2026-01-08",
+        nameFind: "Old",
+        nameReplace: "New",
+        newName: "Copied Group",
+      },
+    });
   });
 });

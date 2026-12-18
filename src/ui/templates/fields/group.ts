@@ -8,6 +8,12 @@
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
+import {
+  type Field,
+  hiddenField,
+  requiredTextField,
+} from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
@@ -111,3 +117,19 @@ const GROUP_FORM_FIELDS = [
 ] as const satisfies readonly [FormField, ...FormField[]];
 
 export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);
+
+const getDuplicateGroupFields = () =>
+  [
+    requiredTextField(
+      "newName",
+      t("common.name"),
+      t("group_actions.new_name_required"),
+    ),
+    hiddenField("nameFind"),
+    hiddenField("nameReplace"),
+    hiddenField("dateFind"),
+    hiddenField("dateReplace"),
+  ] as const satisfies readonly Field[];
+
+/** Group duplication form: new group name plus optional find/replace inputs. */
+export const getDuplicateGroupForm = defineFieldsForm(getDuplicateGroupFields);

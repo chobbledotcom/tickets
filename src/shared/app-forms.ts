@@ -5,7 +5,11 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { applyFlash, requireCsrfFormWithMessage } from "#routes/csrf.ts";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
+import {
+  errorRedirect,
+  notFoundResponse,
+  publicPageResponse,
+} from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { Flash } from "#shared/flash-context.ts";
@@ -110,19 +114,66 @@ type InvalidArgs<TParams, TContext> = AuthedHandlerArgs<TParams, TContext> & {
   error: string;
 };
 
+type ErrorRedirectTarget<TParams, TContext> =
+  | string
+  | ((args: {
+      context: TContext;
+      form: FormParams;
+      params: TParams;
+    }) => string);
+
+type InvalidDisposition<TParams, TContext> =
+  | {
+      errorRedirect: ErrorRedirectTarget<TParams, TContext>;
+      formId?: string;
+      onInvalid?: never;
+    }
+  | {
+      errorRedirect?: never;
+      formId?: never;
+      onInvalid: ResponseHandler<[args: InvalidArgs<TParams, TContext>]>;
+    };
+
 type FormRouteConfig<TValues, TParams, TContext> = AuthedBase<
   TParams,
   TContext
-> & {
-  /** Mutate the form before validation (demo overrides, secret triage, etc.). */
-  preprocessForm?: (form: FormParams, context: TContext) => void;
-  /** Form validator — static, or built from the loaded context. */
-  form:
-    | FormValidator<TValues>
-    | ((context: TContext) => FormValidator<TValues>);
-  onInvalid: ResponseHandler<[args: InvalidArgs<TParams, TContext>]>;
-  onValid: ResponseHandler<[args: HandlerArgs<TValues, TParams, TContext>]>;
+> &
+  InvalidDisposition<TParams, TContext> & {
+    /** Mutate the form before validation (demo overrides, secret triage, etc.). */
+    preprocessForm?: (form: FormParams, context: TContext) => void;
+    /** Form validator — static, or built from the loaded context. */
+    form:
+      | FormValidator<TValues>
+      | ((context: TContext) => FormValidator<TValues>);
+    onValid: ResponseHandler<[args: HandlerArgs<TValues, TParams, TContext>]>;
+  };
+
+const invalidAuthedResponse = <TParams, TContext>(
+  config: InvalidDisposition<TParams, TContext>,
+  args: InvalidArgs<TParams, TContext>,
+): Response | Promise<Response> => {
+  if (config.onInvalid) return config.onInvalid(args);
+  const path =
+    typeof config.errorRedirect === "function"
+      ? config.errorRedirect({
+          context: args.context,
+          form: args.form,
+          params: args.params,
+        })
+      : config.errorRedirect;
+  return errorRedirect(path, args.error, config.formId);
 };
+
+const validateRouteForm = <TValues, TContext>(
+  formSpec:
+    | FormValidator<TValues>
+    | ((context: TContext) => FormValidator<TValues>),
+  form: FormParams,
+  context: TContext,
+): ValidationResult<TValues> =>
+  (typeof formSpec === "function" ? formSpec(context) : formSpec).validate(
+    form,
+  );
 
 /** Require auth, optionally load context, validate a typed form, then dispatch. */
 export const createAuthedFormRoute = <
@@ -136,9 +187,7 @@ export const createAuthedFormRoute = <
     config,
     ({ context, form, params, session }) => {
       config.preprocessForm?.(form, context);
-      const validator =
-        typeof config.form === "function" ? config.form(context) : config.form;
-      const result = validator.validate(form);
+      const result = validateRouteForm(config.form, form, context);
       return result.valid
         ? config.onValid({
             context,
@@ -147,7 +196,7 @@ export const createAuthedFormRoute = <
             session,
             values: result.values,
           })
-        : config.onInvalid({
+        : invalidAuthedResponse(config, {
             context,
             error: result.error,
             form,
@@ -165,15 +214,13 @@ type PublicHandlerArgs<TValues, TParams> = {
   values: TValues;
 };
 
-type PublicInvalidArgs<TParams> = {
-  error: string;
-  params: TParams;
-};
-
 type PublicFormRouteConfig<TValues, TParams> = {
-  form: FormValidator<TValues>;
-  /** Must return a synchronous Response (used as the CSRF error handler too). */
-  onInvalid: (args: PublicInvalidArgs<TParams>) => Response;
+  /** Redirect path on invalid form (and CSRF unless onCsrfError overrides). */
+  errorRedirect: string;
+  /** Form validator — static, or per-request builder. */
+  form: FormValidator<TValues> | (() => FormValidator<TValues>);
+  /** Custom CSRF failure handler when returning a page instead of redirecting. */
+  onCsrfError?: (error: string, status: number) => Response | Promise<Response>;
   onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
 };
 
@@ -198,14 +245,16 @@ export const createFormRoute =
   ) =>
   async (request: Request, params: TParams): Promise<Response> => {
     const csrf = await requireCsrfFormWithMessage(request, (error) =>
-      config.onInvalid({ error, params }),
+      config.onCsrfError
+        ? config.onCsrfError(error, 403)
+        : errorRedirect(config.errorRedirect, error),
     );
     if (!csrf.ok) return csrf.response;
 
     const { form } = csrf;
-    const result = config.form.validate(form);
+    const result = validateRouteForm(config.form, form, undefined);
 
     return result.valid
       ? config.onValid({ form, params, values: result.values })
-      : config.onInvalid({ error: result.error, params });
+      : errorRedirect(config.errorRedirect, result.error);
   };

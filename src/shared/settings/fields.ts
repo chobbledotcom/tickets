@@ -1,7 +1,16 @@
 // effects: pure
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
-import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import {
+  type EmailProvider,
+  VALID_EMAIL_PROVIDERS,
+} from "#shared/email-providers.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
+import {
+  type ChoiceOptions,
+  effectiveMaxLength,
+  type Field,
+} from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
@@ -11,17 +20,43 @@ import {
   sumupFields,
 } from "#templates/fields/admin.ts";
 
-const text = (
-  name: string,
-  label: string,
-  type: "text" | "email" = "text",
-): Field => ({ label: t(label), name, type });
-const secret = (name: string, label: string): Field => ({
+const text = (name: string, label: string): Field => ({
   label: t(label),
-  maxlength: MAX_INPUT_LENGTH,
   name,
-  type: "password",
+  type: "text",
 });
+
+const [FIRST_EMAIL_PROVIDER, ...REST_EMAIL_PROVIDERS] = VALID_EMAIL_PROVIDERS;
+const EMAIL_PROVIDER_OPTIONS: ChoiceOptions<EmailProvider> = [
+  { label: FIRST_EMAIL_PROVIDER, value: FIRST_EMAIL_PROVIDER },
+  ...REST_EMAIL_PROVIDERS.map((value) => ({ label: value, value })),
+];
+
+const emailSettingsFields = () =>
+  [
+    {
+      invalidMessage: t("error.invalid_email_provider"),
+      label: t("settings.advanced.email_provider"),
+      name: "emailProvider",
+      options: EMAIL_PROVIDER_OPTIONS,
+      type: "select",
+    },
+    {
+      label: t("settings.advanced.api_key"),
+      maxlength: MAX_INPUT_LENGTH,
+      name: "emailApiKey",
+      secret: true,
+      type: "password",
+    },
+    {
+      invalidMessage: t("error.from_address_format"),
+      label: t("settings.advanced.from_address"),
+      name: "emailFromAddress",
+      type: "email",
+    },
+  ] as const satisfies readonly Field[];
+
+export const getEmailSettingsForm = defineFieldsForm(emailSettingsFields);
 
 /** The run sheet's two templates: the day heading and the day body. */
 export const runSheetTemplateSettingsFields = (): readonly Field[] => [
@@ -61,10 +96,7 @@ export const CUSTOM_SETTINGS_FIELDS: {
   readonly [Name in SettingsEndpointName]?: () => readonly Field[];
 } = {
   customDomain: () => [text("customDomain", "settings.advanced.domain_label")],
-  email: () => [
-    secret("emailApiKey", "settings.advanced.api_key"),
-    text("emailFromAddress", "settings.advanced.from_address", "email"),
-  ],
+  email: emailSettingsFields,
   emailTemplatesAdmin: emailTemplateSettingsFields,
   emailTemplatesConfirmation: emailTemplateSettingsFields,
   hostSubdomain: () => [

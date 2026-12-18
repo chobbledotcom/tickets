@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -121,6 +122,51 @@ describe("fields contracts", () => {
       expect(byName(fields, "currentPassword").required).toBe(true);
       expect(byName(fields, "newPassword").minlength).toBe(8);
       expect("minlength" in byName(fields, "newPasswordConfirm")).toBe(false);
+    });
+
+    it("setup and change-password forms enforce password length and confirmation match", () => {
+      expect(
+        getSetupForm().validate(
+          new FormParams({
+            adminPassword: "short",
+            adminPasswordConfirm: "short",
+            adminUsername: "admin",
+          }),
+        ),
+      ).toEqual({
+        error: "Password must be at least 8 characters",
+        valid: false,
+      });
+      expect(
+        getSetupForm().validate(
+          new FormParams({
+            adminPassword: "longpassword",
+            adminPasswordConfirm: "differentpassword",
+            adminUsername: "admin",
+          }),
+        ),
+      ).toEqual({ error: "Passwords do not match", valid: false });
+      expect(
+        getChangePasswordForm().validate(
+          new FormParams({
+            currentPassword: "oldpassword",
+            newPassword: "short",
+            newPasswordConfirm: "short",
+          }),
+        ),
+      ).toEqual({
+        error: "New password must be at least 8 characters",
+        valid: false,
+      });
+      expect(
+        getChangePasswordForm().validate(
+          new FormParams({
+            currentPassword: "oldpassword",
+            newPassword: "newpassword123",
+            newPasswordConfirm: "differentpassword",
+          }),
+        ),
+      ).toEqual({ error: "New passwords do not match", valid: false });
     });
 
     it("caps chosen passwords but not the credential being checked", () => {

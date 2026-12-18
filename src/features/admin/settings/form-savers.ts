@@ -32,7 +32,6 @@ import {
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { isValidEmail } from "#shared/validation/email.ts";
 
 type SettingsForms = typeof SETTINGS_FORMS;
 
@@ -80,11 +79,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: (value) => `Order fee set to ${value}%`,
     save: (value) => settings.update.bookingFee(String(value)),
   },
-  businessEmail: {
-    save: updateBusinessEmail,
-    validate: (value) =>
-      value === "" || isValidEmail(value) ? null : t("error.email_format"),
-  },
+  businessEmail: { save: updateBusinessEmail },
   calendarFeeds: {
     log: ({ calendarFeedsEnabled, calendarFeedsGroupBy }) =>
       calendarFeedsEnabled

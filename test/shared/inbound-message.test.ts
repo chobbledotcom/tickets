@@ -20,9 +20,7 @@ import {
   deliverMessage,
   MESSAGE_SEND_FAILED,
   resolveMessageEmailConfig,
-  validateMessageText,
 } from "#shared/inbound-message.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { emailTestSandbox, validEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
@@ -31,26 +29,6 @@ describe("inbound-message", () => {
     expect(MESSAGE_SEND_FAILED).toBe(
       "Sorry, your message could not be sent. Please try again later.",
     );
-  });
-
-  describe("validateMessageText", () => {
-    it("rejects an empty message", () => {
-      expect(validateMessageText("")).toBe("Please enter a message.");
-    });
-
-    it("accepts a normal message", () => {
-      expect(validateMessageText("Hello there")).toBeNull();
-    });
-
-    it("accepts a message exactly at the length limit", () => {
-      expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH))).toBeNull();
-    });
-
-    it("rejects a message one character over the limit", () => {
-      expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH + 1))).toBe(
-        `Message must be ${MAX_TEXTAREA_LENGTH} characters or fewer.`,
-      );
-    });
   });
 
   describe("buildMessageHtml", () => {

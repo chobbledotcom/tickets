@@ -61,8 +61,8 @@ src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selec
 
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.
-src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:1rr8php # split("T")[0] always exists, and the empty input returned before this line
-src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:1rr8php # publicLinkPath is absent or a function, so both boolean terms always agree
+src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:1dvqri1 # split("T")[0] always exists, and the empty input returned before this line
+src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:1dvqri1 # publicLinkPath is absent or a function, so both boolean terms always agree
 
 # Paid-payment processing: orderEdgeDriftedFromFacts passes listing/child/package
 # shells into buildBookingTree solely for node keys, never availability or visibility.
@@ -238,8 +238,8 @@ src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan
 src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan~0ni2jxd true→false  audited:0oju2lp   # the mutant marks a session refunded again when its stored failure already says refunded, and advanceSessionFailure returns at once when the stored outcome already equals its target, so nothing changes
 src/features/api/payment-processing/rejected-subscription.ts::settleOwnedRejection.work.occurredAt~1wpfuyp Stripe subscription checkout has no creation time→""  audited:0oju2lp   # a subscription checkout comes only from Stripe, and the Stripe adapter always sets createdAt from the session's required created time (stripe-provider.ts), so the throw cannot run
 src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan.refunded~0292hcl true→false  audited:0oju2lp   # placeholderFailure stores refunded only as true and leaves it out otherwise, so the mutant's `failure.refunded === false` never holds and it reads `completed` alone. That differs only for a stored refunded outcome with no completed row, and markRejectionRefunded writes refunded only after a completed refund (refundStoredRejection after the completed return, the resume only on a completed row)
-src/features/admin/group-actions.ts::handleDuplicateGroupPost~1jdx43y Group slug missing→"" audited:17p7suo # freshSlugs returns one slug per member plus one for the group or throws. Index zero exists even for an empty group.
-src/features/admin/group-actions.ts::handleDuplicateGroupPost.cloneInputs.input~1pjg0lh Listing slug missing→"" audited:17p7suo # Each member takes its index plus one from an array with one more slug than members. No member index falls outside the array.
-src/features/admin/group-actions.ts::handleDuplicateGroupPost.idMap~0xdsbxh Listing insert missing→"" audited:17p7suo # The batch returns one result per statement or throws. The group insert precedes one insert per member in member order.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid~1jdx43y Group slug missing→"" audited:0v26i9e # freshSlugs returns one slug per member plus one for the group or throws. Index zero exists even for an empty group.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.cloneInputs.input~1pjg0lh Listing slug missing→"" audited:0v26i9e # Each member takes its index plus one from an array with one more slug than members. No member index falls outside the array.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.idMap~0xdsbxh Listing insert missing→"" audited:0v26i9e # The batch returns one result per statement or throws. The group insert precedes one insert per member in member order.
 src/features/admin/listings-parents.ts::remapDuplicatedGroupEdges.outgoing.childId~1g52t6n ??→|| audited:12v1t5x # The copy maps source IDs to positive inserted listing IDs. A missing key gives undefined. Both operators keep every mapped ID and use the source ID for an absent key.
 src/features/admin/attendee-create-save.ts::saveAttendeeCreate.attendee~1ez6c7m Attendee create returned no rows→"" audited:0kh1q66 # saveAttendeeCreate returns early on empty bookings and prepareAttendeeWrite rejects empty bookings before finishAttendeeWrite maps bookings one-to-one into attendees, so a successful create always has attendees[0] and requireValue never throws

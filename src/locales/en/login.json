@@ -28,7 +28,6 @@
   "error.passwords_mismatch": "Passwords do not match",
   "error.too_many_attempts": "Too many login attempts. Please try again later.",
   "error.account_not_activated": "Your account has not been activated yet. Please contact the site owner.",
-  "error.new_password_min": "New password must be at least 8 characters",
   "error.new_passwords_mismatch": "New passwords do not match",
   "error.current_password_incorrect": "Current password is incorrect",
   "error.password_update_failed": "Failed to update password",

@@ -233,9 +233,8 @@ export const orderedTextChildRoutes = <
   const { messagePrefix } = config;
   const handleAdd = createAuthedFormRoute<{ text: string }, { id: number }>({
     auth: formPolicyFor(adminDestinationAt(collectionPath)),
+    errorRedirect: ({ params }) => parentPath(params.id),
     form: config.form,
-    onInvalid: ({ error, params }) =>
-      errorRedirect(parentPath(params.id), error),
     onValid: ({ params, values: { text } }) =>
       orNotFound(config.loadParent(params.id), async (parent) => {
         const refusal = config.refuseAdd?.(parent);
@@ -284,9 +283,9 @@ export const orderedTextChildRoutes = <
     Context
   >({
     auth: formPolicyFor(adminDestinationAt(editPattern)),
+    errorRedirect: ({ params }) => editPath(params),
     form: config.form,
     loadContext,
-    onInvalid: ({ error, params }) => errorRedirect(editPath(params), error),
     onValid: async ({ context: { child, parent }, form, params, values }) => {
       if (config.onEdit) {
         const failure = await config.onEdit({

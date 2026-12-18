@@ -112,4 +112,22 @@ describe("defineFieldsForm", () => {
       });
     }
   });
+
+  it("runs a cross-field validator when supplied", () => {
+    const getMatchForm = defineFieldsForm(
+      () =>
+        [
+          { label: "A", name: "a", required: true, type: "text" },
+          { label: "B", name: "b", required: true, type: "text" },
+        ] as const,
+      ({ a, b }) => (a === b ? null : "Must match"),
+    );
+
+    expect(getMatchForm().validate(new FormParams({ a: "x", b: "y" }))).toEqual(
+      { error: "Must match", valid: false },
+    );
+    expect(getMatchForm().validate(new FormParams({ a: "x", b: "x" }))).toEqual(
+      { valid: true, values: { a: "x", b: "x" } },
+    );
+  });
 });

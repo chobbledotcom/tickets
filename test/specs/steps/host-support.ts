@@ -45,7 +45,7 @@ import type { RecordedFetchCall } from "#test-utils/mocks.ts";
 const SENT = "Your message has been sent";
 
 /** What the site says when the box was sent with nothing in it. The wording
- * lives in requireMessageField, src/shared/inbound-message.ts. */
+ * lives in getSupportForm, src/shared/forms/contact.ts. */
 const ENTER_A_MESSAGE = "Please enter a message.";
 
 /** The reminder the page shows after a message went. The full wording, with

@@ -23,6 +23,26 @@ export const outOfRangeError = (field: Field, value: number): string | null => {
   return null;
 };
 
+/** Cross-field validator ensuring two named fields carry the same value. */
+export const fieldsMatch =
+  <TKey extends string>(
+    first: TKey,
+    second: TKey,
+    messageKey: string,
+  ): ((values: Record<TKey, unknown>) => string | null) =>
+  (values) =>
+    values[first] !== values[second] ? t(messageKey) : null;
+
+/** The refusal for a value shorter than the field's declared minlength. */
+export const minLengthError = (field: Field, value: string): string | null =>
+  field.minlength !== undefined && value.length < field.minlength
+    ? (field.minlengthMessage ??
+      t("fields.validation.min_length", {
+        label: field.label,
+        min: field.minlength,
+      }))
+    : null;
+
 /** The refusal for a value the field's declared type turns down. */
 export const invalidFieldMessage = (field: Field): string =>
   field.invalidMessage ?? t("error.field_invalid", { label: field.label });

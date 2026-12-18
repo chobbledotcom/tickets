@@ -91,34 +91,5 @@ describeWithEnv(
         'would be named "Shared Name"',
       );
     });
-
-    it("rejects an empty new group name with an error flash", async () => {
-      // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`.
-      // The story refuses a name clash through the real rendered form, but the
-      // `newName` field is `required` on that form, so the form-controls net
-      // (and a real browser's own validation) blocks an empty value before it
-      // is sent. This server-side guard catches a form-bypassing POST that
-      // submits an empty `newName` directly — a branch the rendered form
-      // cannot reach, so it stays as a direct technical contract.
-      const group = await createTestGroup({ name: "Needs Name" });
-      await createTestListing({ groupId: group.id, name: "E" });
-
-      const groupCountBefore = (await groups.getAll()).length;
-
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        duplicateForm({ newName: "" }),
-      );
-
-      expect(response.status).toBe(302);
-      // Redirect back to the form, not on to a new group page
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        `/admin/groups/${group.id}/duplicate`,
-      );
-      // The refusal names the missing field.
-      expectErrorFlash(response, "New group name is required");
-      expect((await groups.getAll()).length).toBe(groupCountBefore);
-    });
   },
 );

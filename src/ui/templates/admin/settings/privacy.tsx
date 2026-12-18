@@ -17,6 +17,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
@@ -172,7 +173,7 @@ const EraseForm = (): JSX.Element => (
     </label>
     <label>
       {t("privacy.erase.identifier_label")}
-      <input name="identifier" type="text" />
+      <input maxlength={MAX_INPUT_LENGTH} name="identifier" type="text" />
       <small>{t("privacy.erase.identifier_hint")}</small>
     </label>
     <button class="danger" type="submit">

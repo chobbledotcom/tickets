@@ -7,7 +7,7 @@ import { getAllImages } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { resetDatabase } from "#db/migrations.ts";
 import { t } from "#i18n";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
+import { notFoundResponse, redirect } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
@@ -67,8 +67,8 @@ export const deleteStorageAndResetDatabase = async (): Promise<void> => {
 };
 
 const resetRoute = createFormRoute({
+  errorRedirect: "/demo/reset",
   form: demoResetForm,
-  onInvalid: ({ error }) => errorRedirect("/demo/reset", error),
   onValid: async () => {
     await deleteStorageAndResetDatabase();
     return redirect("/setup/", t("success.database_reset"), true, {

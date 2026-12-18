@@ -6,6 +6,11 @@ import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { withPromotionFooter } from "#shared/email/footer.ts";
+import {
+  EMAIL_PROVIDER_LABELS,
+  type EmailProvider,
+  VALID_EMAIL_PROVIDERS,
+} from "#shared/email-providers.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { apiErrorMessage, type FetchResult, fetchText } from "#shared/fetch.ts";
@@ -236,25 +241,13 @@ const PROVIDERS = {
       subject: msg.subject,
     }),
   ),
-} as const satisfies Record<string, ProviderRequest>;
+} as const satisfies Record<EmailProvider, ProviderRequest>;
 
-export type EmailProvider = keyof typeof PROVIDERS;
+const EmailProviderSchema = v.picklist(VALID_EMAIL_PROVIDERS);
 
-const EmailProviderSchema = v.picklist(
-  Object.keys(PROVIDERS) as [EmailProvider, ...EmailProvider[]],
-);
-
-export const VALID_EMAIL_PROVIDERS = EmailProviderSchema.options;
+export { EMAIL_PROVIDER_LABELS, type EmailProvider, VALID_EMAIL_PROVIDERS };
 
 export const isEmailProvider = guardFor(EmailProviderSchema);
-
-export const EMAIL_PROVIDER_LABELS: Record<EmailProvider, string> = {
-  "mailgun-eu": "Mailgun (EU)",
-  "mailgun-us": "Mailgun (US)",
-  postmark: "Postmark",
-  resend: "Resend",
-  sendgrid: "SendGrid",
-};
 
 const postBody = (
   url: string,

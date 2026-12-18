@@ -4,7 +4,6 @@ import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
@@ -89,24 +88,6 @@ const expectContactFormOmitted = async (): Promise<void> => {
   assert(!html.includes("data-botpoison-public-key"));
 };
 
-/** Submit the contact form with an invalid email and assert the server rejects
- * it (redirect + flash) without making any external call. `fields` carries any
- * extra form fields — Botpoison-configured tests pass `_botpoison: "solved"`
- * to prove email validation short-circuits ahead of Botpoison verify. */
-const expectInvalidEmailRejected = async (
-  mock: ReturnType<typeof installContactFetch>,
-  fields: Record<string, string> = {},
-): Promise<void> => {
-  const response = await postContactForm({
-    ...fields,
-    email: "not-an-email",
-    message: "Hello!",
-  });
-  expectRedirect(response, "/contact");
-  expectFlash(response, "Please enter a valid email address.", false);
-  expect(mock.calls.length).toBe(0);
-};
-
 describeWithEnv(
   "server (public contact form, Botpoison configured)",
   { db: true, env: BOTPOISON_ENV },
@@ -173,8 +154,8 @@ describeWithEnv(
       });
     });
 
-    // Botpoison solved/rejected flows and crafted POST guards that the JS-less
-    // Cucumber journey does not submit.
+    // Botpoison solved/rejected flows, short-circuit ordering, and disabled-form
+    // guards that the JS-less Cucumber journey does not submit.
     describe("POST /contact", () => {
       it("delivers a submission whose puzzle was solved and verified", async () => {
         await activateContactForm();
@@ -211,40 +192,15 @@ describeWithEnv(
         });
       });
 
-      it("rejects an invalid email without verifying", async () => {
-        await activateContactForm();
-        await withContactFetch({ botpoisonOk: true }, async (mock) => {
-          await expectInvalidEmailRejected(mock, { _botpoison: "solved" });
-        });
-      });
-
-      it("rejects an empty message", async () => {
-        await activateContactForm();
-        await withContactFetch({ botpoisonOk: true }, async () => {
-          const response = await postContactForm({
-            _botpoison: "solved",
-            email: "visitor@example.com",
-            message: "   ",
-          });
-          expectRedirect(response, "/contact");
-          expectFlash(response, "Please enter a message.", false);
-        });
-      });
-
-      it("rejects a message that exceeds the maximum length", async () => {
+      it("skips Botpoison verification when form validation fails", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async (mock) => {
           const response = await postContactForm({
             _botpoison: "solved",
-            email: "visitor@example.com",
-            message: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
+            email: "not-an-email",
+            message: "Hello!",
           });
           expectRedirect(response, "/contact");
-          expectFlash(
-            response,
-            expect.stringContaining("characters or fewer"),
-            false,
-          );
           expect(mock.calls.length).toBe(0);
         });
       });
@@ -259,20 +215,6 @@ describeWithEnv(
           }),
         );
         expectRedirect(response, "/admin/login");
-      });
-
-      it("redirects with an error on an invalid CSRF token", async () => {
-        await activateContactForm();
-        const response = await handleRequest(
-          mockFormRequest("/contact", {
-            _botpoison: "solved",
-            csrfToken: "invalid",
-            email: "visitor@example.com",
-            message: "Hello!",
-          }),
-        );
-        expectRedirect(response, "/contact");
-        expectFlash(response, expect.stringContaining("Invalid"), false);
       });
 
       it("404s when the form is not active", async () => {
@@ -314,13 +256,6 @@ describeWithEnv(
       expectIncludesAll(html, ['name="email"', 'name="message"']);
       assert(!html.includes("data-botpoison-public-key"));
       assert(!html.includes("/contact.js"));
-    });
-
-    it("still validates the email field", async () => {
-      await activateContactForm();
-      await withContactFetch({ botpoisonOk: false }, async (mock) => {
-        await expectInvalidEmailRejected(mock);
-      });
     });
 
     it("404s when the form is not enabled", async () => {

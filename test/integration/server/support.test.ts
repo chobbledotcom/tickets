@@ -3,27 +3,20 @@
  * GET /admin/support — page render (404 when the feature is off)
  * POST /admin/support — message delivery to the host
  *
- * Sits beside the story `@story:pages.asking-the-host-for-help`: the story
- * owns the owner's journey through the rendered page and form, so these own
- * the requests only a crafted POST can make — a missing CSRF token, an
- * injected submitter email the form never offered, a message past the
- * textarea's browser-enforced limit, the disabled-form POST 404 guards, and
- * the Guide sub-nav link when the host listens.
+ * Sits beside the story `@story:pages.asking-the-host-for-help` and the
+ * declarative form contracts: these own an injected submitter email the form
+ * never offered, the disabled-form POST 404 guards, and the Guide sub-nav link
+ * when the host listens.
  */
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { installRecordingFetch } from "#test-utils/mocks.ts";
-import { mockFormRequest } from "#test-utils/request.ts";
-import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const ADMIN_ENV = { ADMIN_EMAIL_ADDRESS: "host@support.test" };
 
@@ -69,21 +62,6 @@ describeWithEnv(
         }
       });
 
-      it("rejects a message that exceeds the maximum length", async () => {
-        // The browser's own maxlength rule blocks this send; only a crafted
-        // POST can reach the server-side length check.
-        await settings.update.businessEmail("owner@example.com");
-        const { response } = await adminFormPost("/admin/support", {
-          message: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
-        });
-        expectRedirect(response, "/admin/support");
-        expectFlash(
-          response,
-          expect.stringContaining("characters or fewer"),
-          false,
-        );
-      });
-
       it("404s when the form is not active (no business email)", async () => {
         // The page renders no form in this state, so no browser could send
         // this POST; only a crafted request reaches the guard.
@@ -91,15 +69,6 @@ describeWithEnv(
           message: "Help",
         });
         expect(response.status).toBe(404);
-      });
-
-      it("requires a CSRF token", async () => {
-        const cookie = await testCookie();
-        const response = await handleRequest(
-          mockFormRequest("/admin/support", { message: "Help" }, cookie),
-        );
-        expect(response.status).toBe(403);
-        assertStringIncludes(await response.text(), "Invalid CSRF token");
       });
     });
   },

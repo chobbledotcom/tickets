@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
+import { FormParams } from "#shared/form-data.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
@@ -43,11 +44,18 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         "required",
       ]);
       const confirm = inputNamed(html, "passwordConfirm");
-      expectIncludesAll(confirm, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
+      expectIncludesAll(confirm, ['autocomplete="new-password"', "required"]);
+      expect(confirm).not.toContain("minlength");
+      expect(
+        joinForm.validate(
+          new FormParams({ password: "", passwordConfirm: "abcdefgh" }),
+        ).valid,
+      ).toBe(false);
+      expect(
+        joinForm.validate(
+          new FormParams({ password: "abcdefgh", passwordConfirm: "" }),
+        ).valid,
+      ).toBe(false);
     });
   });
 
@@ -261,46 +269,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         expect.stringContaining("try again"),
         false,
       )(response);
-    });
-
-    it("POST /join/:code rejects missing CSRF token", async () => {
-      const { inviteCode } = await createTestInvite("csrf-missing-user");
-
-      const response = await handleRequest(
-        mockFormRequest(`/join/${inviteCode}`, {
-          csrfToken: "token",
-          password: "newpassword123",
-          passwordConfirm: "newpassword123",
-        }),
-      );
-      expect(response.status).toBe(302);
-    });
-
-    it("POST /join/:code rejects form without csrfToken field", async () => {
-      const { inviteCode } = await createTestInvite("csrf-nofield-user");
-
-      const body = "password=newpassword123&passwordConfirm=newpassword123";
-      const response = await handleRequest(
-        new Request(`http://localhost/join/${inviteCode}`, {
-          body,
-          headers: {
-            "content-type": "application/x-www-form-urlencoded",
-            host: "localhost",
-          },
-          method: "POST",
-        }),
-      );
-      expect(response.status).toBe(302);
-    });
-
-    it("POST /join/:code rejects missing password fields", async () => {
-      const { inviteCode } = await createTestInvite("validation-user");
-
-      const response = await submitJoinForm(inviteCode, {
-        password: "",
-        passwordConfirm: "",
-      });
-      expect(response.status).toBe(302);
     });
   });
 

@@ -13,12 +13,13 @@ const post = (data: Record<string, string>) =>
 
 describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
   describe("POST /admin/settings/sms-gateway", () => {
-    it("saves credentials, passphrase and base URL", async () => {
+    it("saves credentials, passphrase, webhook secret and base URL", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "https://sms.example.com",
         smsGatewayPassphrase: "long-enough-passphrase",
         smsGatewayPassword: "pw",
         smsGatewayUsername: "user",
+        smsGatewayWebhookSecret: "whsec_1",
       });
 
       expect(response.status).toBe(302);
@@ -33,85 +34,19 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(cfg!.password).toBe("pw");
       expect(cfg!.passphrase).toBe("long-enough-passphrase");
       expect(cfg!.baseUrl).toBe("https://sms.example.com");
-    });
-
-    it("rejects a passphrase shorter than the minimum length", async () => {
-      const { response } = await post({
-        smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH - 1),
-        smsGatewayPassword: "pw",
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("at least"), false);
-      // Nothing persisted on a validation failure
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayPassphrase).toBe("");
-    });
-
-    it("rejects any field past the input length", async () => {
-      // The browser maxlength on each control is skipped by a crafted POST,
-      // so the server carries the cap for every single-line value, including
-      // newly chosen secrets (these choose a secret, they never re-enter one
-      // an older site stored). The URL stays structurally valid so the
-      // length refusal, not the format refusal, is what answers. The guard
-      // checks the boxes in page order, so the password answers first.
-      const { response } = await post({
-        // 251 characters in all: the 24-character start pushes it over.
-        smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
-        smsGatewayPassphrase: "p".repeat(251),
-        smsGatewayPassword: "w".repeat(251),
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        "Phone app password must be 250 characters or fewer",
-        false,
-      );
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayPassphrase).toBe("");
-
-      const urlOnly = await post({
-        smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
-        smsGatewayUsername: "user",
-      });
-      expectFlash(
-        urlOnly.response,
-        "Server URL must be 250 characters or fewer",
-        false,
-      );
-    });
-
-    it("rejects a newly chosen secret past the input length", async () => {
-      const { response } = await post({
-        smsGatewayBaseUrl: "https://sms.example.com",
-        smsGatewayUsername: "user",
-        smsGatewayWebhookSecret: "s".repeat(251),
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        "Webhook signing secret must be 250 characters or fewer",
-        false,
-      );
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayWebhookSecret).toBe("");
+      expect(settings.smsGatewayWebhookSecret).toBe("whsec_1");
     });
 
     it("accepts a passphrase exactly at the minimum length", async () => {
+      const exact = "a".repeat(SMS_PASSPHRASE_MIN_LENGTH);
       const { response } = await post({
-        smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH),
+        smsGatewayPassphrase: exact,
         smsGatewayPassword: "pw",
         smsGatewayUsername: "user",
       });
 
       expect(response.status).toBe(302);
-      expect(getSmsGatewayConfig()!.passphrase).toBe(
-        "a".repeat(SMS_PASSPHRASE_MIN_LENGTH),
-      );
+      expect(getSmsGatewayConfig()!.passphrase).toBe(exact);
     });
 
     it("masked secrets leave the stored values unchanged", async () => {
