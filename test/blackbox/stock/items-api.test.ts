@@ -61,6 +61,10 @@ const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
   [{ tracking_mode: "pallet" }, "tracking_mode has an invalid value"],
   [{ quantity: -1 }, "quantity has an invalid value"],
   [{ quantity: 1.5 }, "quantity has an invalid value"],
+  [
+    { quantity: 1_000_001, tracking_mode: "bulk" },
+    "quantity has an invalid value",
+  ],
   [{ location_id: 0 }, "location_id has an invalid value"],
   [{ weight_g: 1_000_000_001 }, "weight_g has an invalid value"],
   [{ length_mm: 100_001 }, "length_mm has an invalid value"],
@@ -78,6 +82,7 @@ const BAD_CHANGES: readonly (readonly [
 ])[] = [
   [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
   [{ listing_id: null, revision: 1 }, 400, LISTING_FIELD_ERROR],
+  [{ quantity: 1_000_001, revision: 1 }, 400, "quantity has an invalid value"],
   [{ name: "Late", revision: 0 }, 400, NO_REVISION],
   [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
   [{ name: "Late" }, 409, STALE],

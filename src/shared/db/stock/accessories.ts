@@ -80,6 +80,17 @@ export const STOCK_MEASURE_COLUMNS = [
   "trackingMode",
 ] as const;
 
+/** A kit filter can exclude a required accessory from its own result rows. */
+export const kitAccessoryStatusQuery = () =>
+  from(itemsTable)
+    .where((item) =>
+      inQuery(
+        item.id,
+        from(linksTable).values((link) => link.accessoryItemId),
+      ),
+    )
+    .pick("id", "quantity", "status");
+
 /** Item measurements and labels for kit rollups. */
 export const kitItemChoicesQuery = () =>
   from(itemsTable)

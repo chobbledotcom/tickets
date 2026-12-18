@@ -415,8 +415,8 @@ export type PreviewStockAccessory = {
   readonly requiredInKit: boolean;
 };
 
-/** Kit accessory links seeded on the preview. CBL-XLR is shared across two
- *  parents with different needed quantities and packed inside PA-01 only. */
+/** PA-01 needs two cables directly and eleven through the microphone.
+ *  The twelve cables on hand leave the kit one short. */
 export const PREVIEW_STOCK_ACCESSORIES = [
   {
     accessorySku: "CBL-XLR",
@@ -437,6 +437,20 @@ export const PREVIEW_STOCK_ACCESSORIES = [
     packedInsideParent: false,
     parentSku: "AMP-01",
     quantityRequired: 1,
+    requiredInKit: true,
+  },
+  {
+    accessorySku: "MIC-01",
+    packedInsideParent: false,
+    parentSku: "PA-01",
+    quantityRequired: 1,
+    requiredInKit: true,
+  },
+  {
+    accessorySku: "CBL-XLR",
+    packedInsideParent: false,
+    parentSku: "MIC-01",
+    quantityRequired: 11,
     requiredInKit: true,
   },
 ] as const satisfies readonly PreviewStockAccessory[];
