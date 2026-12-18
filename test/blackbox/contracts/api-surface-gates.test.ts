@@ -310,6 +310,32 @@ describeWithEnv(
         name: "Refused",
       });
       expect((await followed(app, refused)).html).toContain(disabled);
+      expectApiError(
+        await api.post("/api/admin/reviews", {
+          date: "2026-06-01",
+          items: [page],
+          name: "Ada",
+          rating: 5,
+          text: "Blocked while Site is off",
+        }),
+        403,
+        disabled,
+      );
+      const createdReview = await api.post("/api/admin/reviews", {
+        date: "2026-06-01",
+        items: [show],
+        name: "Ada",
+        rating: 5,
+        text: "Allowed while Site is off",
+      });
+      expect(createdReview.status).toBe(201);
+      const reviewId = (createdReview.body as { review: { id: number } }).review
+        .id;
+      expectApiError(
+        await api.put(`/api/admin/reviews/${reviewId}`, { items: [page] }),
+        403,
+        disabled,
+      );
 
       const saved = await app.submit(edit, {
         altText: "Updated alt",

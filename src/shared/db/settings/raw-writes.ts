@@ -19,6 +19,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import {
   bumpSettingsVersion,
+  markSettingsWritten,
   mergeCacheEntries,
   settingsVersionIncrement,
 } from "#db/settings/cache.ts";
@@ -50,6 +51,7 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 
 /** Mirror a committed setting and keep later reads on this request in memory. */
 export const syncStoredSetting = (key: string, value: string | null): void => {
+  markSettingsWritten();
   recordSettingsLoaded([key]);
   mergeCacheEntries([[key, value]]);
 };
@@ -86,6 +88,7 @@ const settingsBatchStatements = (values: SettingsBatch): SqlStatement[] => [
 /** Mirror a batch of committed settings writes into the in-memory cache.
  *  Shared by every batch write path. */
 const syncWrittenBatch = (values: SettingsBatch): void => {
+  markSettingsWritten();
   recordSettingsLoaded(values.map(([key]) => key));
   mergeCacheEntries(values);
 };

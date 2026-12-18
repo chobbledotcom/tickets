@@ -11,7 +11,6 @@ import {
   adminApiServes,
 } from "#shared/admin-api-resources.ts";
 import { STANDARD_ROUTES } from "#shared/admin-api-table-row.ts";
-import { isAdminFeatureKey } from "#shared/admin-features.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { jsonAccessFor } from "#shared/rest/record-surface.ts";
 import { apiSurface } from "./api-surfaces.ts";
@@ -56,7 +55,7 @@ const routesFor = (
     const { features } = jsonAccessFor(destination);
     return {
       entry,
-      features: features?.filter(isAdminFeatureKey) ?? [],
+      features: features ?? [],
       method,
       pattern,
     };

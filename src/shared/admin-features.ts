@@ -139,11 +139,6 @@ export const ADMIN_FEATURES_BY_KEY = Object.fromEntries(
   ADMIN_FEATURES.map((feature) => [feature.key, feature]),
 ) as AdminFeaturesByKey;
 
-/** Whether a site feature key is an operator-toggleable admin feature. */
-export const isAdminFeatureKey = (
-  feature: SiteFeature,
-): feature is AdminFeatureKey => feature in ADMIN_FEATURES_BY_KEY;
-
 const FEATURE_KEYS = ADMIN_FEATURES.map(
   (feature) => feature.key,
 ) as AdminFeatureKey[];

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_FEATURE_TRIGGERS } from "#db/migrations/schema/admin-feature-triggers.ts";
-import { SAVED_FEATURE_RECORDS } from "../../feature-records.ts";
+import { SAVED_FEATURE_RECORDS } from "#test/shared/db/feature-records.ts";
 
 const SETTINGS_USE = { settings: ["key", "value"] } as const;
 

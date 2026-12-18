@@ -8,6 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { SitePageRowSchema } from "#shared/admin-api-site-pages.ts";
 import {
   AdminGroupSchema,
   PackageBookRequestSchema,
@@ -82,6 +83,10 @@ describe("the shapes the documentation is measured against", () => {
       ...answer,
       features: { ...answer.features, logistics: "false" },
     });
+  });
+
+  it("accepts fixed site-page rows that omit id and parent", () => {
+    expectAccepted(SitePageRowSchema, { content: "Hello", name: "home" });
   });
 
   it("a date nobody could book is not a date", () => {

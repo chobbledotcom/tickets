@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import { sql, sqlName } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { SAVED_FEATURE_RECORDS } from "#test/shared/db/feature-records.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   appliedMigrationIds,
@@ -14,7 +15,6 @@ import {
   settingValue,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
-import { SAVED_FEATURE_RECORDS } from "../feature-records.ts";
 
 const ID = "2026-12-20_saved_feature_records";
 const upgrade = () =>
@@ -43,13 +43,9 @@ describeWithEnv("db > migrations > saved feature records", { db: true }, () => {
       version + 1,
     );
     const repaired = await stored();
-    expect(JSON.parse(repaired)).toEqual({
-      categories: true,
-      invoices: true,
-      money: true,
-      site: false,
-      warehouse: true,
-    });
+    expect(JSON.parse(repaired)).toEqual(
+      featuresOn("categories", "invoices", "money", "warehouse"),
+    );
     await withFeatureWriteFailure(upgrade);
     expect(await stored()).toBe(repaired);
   });
@@ -64,7 +60,9 @@ describeWithEnv("db > migrations > saved feature records", { db: true }, () => {
 
       await upgrade();
 
-      expect(parseEnabledFeatures(await stored())).toEqual(featuresOn(feature));
+      const saved = await stored();
+      expect(JSON.parse(saved)).toEqual(featuresOn(feature));
+      expect(parseEnabledFeatures(saved)).toEqual(featuresOn(feature));
     });
   }
 });

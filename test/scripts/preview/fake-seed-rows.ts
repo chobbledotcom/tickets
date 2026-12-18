@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { FIELD_FEATURES } from "#shared/rest/field-specs.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
   StatusPlanner,
@@ -70,6 +71,18 @@ export type ResourceKind =
   | "location"
   | "page"
   | "review";
+
+export const fakeListingsList = (
+  features: ReadonlySet<string>,
+  listings: readonly AnyRow[],
+) => ({
+  admin_level: "owner",
+  currency: "GBP",
+  features: Object.fromEntries(
+    FIELD_FEATURES.map((key) => [key, features.has(key)]),
+  ),
+  listings,
+});
 
 export type AnyRow = Record<string, unknown> & { id: number; name: string };
 export type JsonBody = Record<string, unknown>;

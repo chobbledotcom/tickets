@@ -44,7 +44,7 @@ const EXAMPLE_ITEM_SCAN_BASE = {
 
 const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
 
-const warehouseEndpointDocs = (): EndpointDoc[] => [
+const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] => [
   warehouseDoc(
     WAREHOUSE_RESOURCE.custom.scan,
     "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
@@ -69,7 +69,7 @@ const warehouseEndpointDocs = (): EndpointDoc[] => [
         "start_maintenance",
       ],
       attributes: [],
-      item: WAREHOUSE_DOC_FIXTURES.item,
+      item: WAREHOUSE_DOC_FIXTURES.itemFor(view),
       kind: "stock_item",
       kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
       location: WAREHOUSE_DOC_FIXTURES.location,
@@ -107,5 +107,5 @@ const warehouseEndpointDocs = (): EndpointDoc[] => [
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
   ...stockLocationDocs(view),
-  ...warehouseEndpointDocs(),
+  ...warehouseEndpointDocs(view),
 ];

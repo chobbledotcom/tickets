@@ -22,8 +22,8 @@ import {
   redirectResponse,
 } from "#routes/response.ts";
 import {
+  type AdminFeatureKey,
   firstDisabledFeature,
-  isAdminFeatureKey,
   type SiteFeature,
 } from "#shared/admin-features.ts";
 import {
@@ -55,11 +55,18 @@ export type AuthSession = AdminSession & {
 /** How the request was authenticated. */
 export type AuthKind = "cookie" | "apiKey";
 
+type PolicyFeatureByMode = {
+  form: SiteFeature;
+  json: AdminFeatureKey;
+  multipart: SiteFeature;
+};
+
 /** Policy controlling authentication, CSRF, role, feature, and body parsing. */
 export type AuthPolicy<T extends BodyMode = BodyMode> = {
   body: T;
-  /** Site features and host capabilities that must all be on for this route to serve. */
-  features?: readonly SiteFeature[];
+  /** Features that must all be on for this route to serve. JSON routes only
+   *  gate on admin features. HTML routes can also gate on host capabilities. */
+  features?: readonly PolicyFeatureByMode[T][];
   /** Require exactly this role. */
   role?: AdminLevel;
   /** Allow any of these roles (use instead of `role` for multi-role gates). */
@@ -148,8 +155,8 @@ const featureRefusal = (
   const missing = firstDisabledFeature(features, siteFeatures());
   if (missing === null) return null;
   if (denial === "paused-agent") return redirectResponse("/admin");
-  return channel === "json" && isAdminFeatureKey(missing)
-    ? featureOffResponse(missing)
+  return channel === "json"
+    ? featureOffResponse(missing as AdminFeatureKey)
     : notFoundResponse();
 };
 

@@ -106,7 +106,9 @@ const FIXED_PAGE_DOCS: Record<
   PUT: (page, categoriesEnabled) => ({
     description:
       page.name === "listings"
-        ? "Update the listings page intro, listing mode, and category menu links in one request"
+        ? categoriesEnabled
+          ? "Update the listings page intro, listing mode, and category menu links in one request"
+          : "Update the listings page intro and listing mode in one request"
         : `Update the ${page.name} page's content`,
     request:
       page.name === "listings"

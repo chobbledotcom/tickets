@@ -233,18 +233,34 @@ describeWithEnv(
     it("returns attributes, kit accessories, and SKU-sorted bin items from inspect", async () => {
       const room = await stockRoom();
       await room.app.submit("/admin/features/attributes", { enabled: "true" });
-      const attrRes = await room.api.post("/api/admin/attributes", {
+      // Create Finish before Voltage (so Finish sorts first), then add the
+      // Voltage option before Finish's so display order and optionId order differ.
+      const finishAttrRes = await room.api.post("/api/admin/attributes", {
+        name: "Finish",
+        scope: "all",
+      });
+      const finishAttrId = (finishAttrRes.body as { attribute: { id: number } })
+        .attribute.id;
+      const voltageAttrRes = await room.api.post("/api/admin/attributes", {
         name: "Voltage",
         scope: "all",
       });
-      const attrId = (attrRes.body as { attribute: { id: number } }).attribute
-        .id;
-      const optRes = await room.api.post(
-        `/api/admin/attributes/${attrId}/options`,
+      const voltageAttrId = (
+        voltageAttrRes.body as { attribute: { id: number } }
+      ).attribute.id;
+      const voltageOptRes = await room.api.post(
+        `/api/admin/attributes/${voltageAttrId}/options`,
         { text: "240V" },
       );
       const optionId = (
-        optRes.body as { attribute: { options: { id: number }[] } }
+        voltageOptRes.body as { attribute: { options: { id: number }[] } }
+      ).attribute.options[0]!.id;
+      const finishOptRes = await room.api.post(
+        `/api/admin/attributes/${finishAttrId}/options`,
+        { text: "Matte" },
+      );
+      const secondOptionId = (
+        finishOptRes.body as { attribute: { options: { id: number }[] } }
       ).attribute.options[0]!.id;
 
       const binRes = await room.api.post("/api/admin/stock-locations", {
@@ -258,7 +274,7 @@ describeWithEnv(
       const parent = await addItem(
         room.api,
         itemBody(room, {
-          attribute_option_ids: [optionId],
+          attribute_option_ids: [secondOptionId, optionId],
           location_id: bin.id,
           name: "Powered Speaker",
           sku: "Z-SPK",
@@ -291,9 +307,13 @@ describeWithEnv(
         item: { attribute_option_ids: number[] };
       };
       expect(inspectedItem.attributes).toEqual([
+        { attribute_name: "Finish", option_text: "Matte" },
         { attribute_name: "Voltage", option_text: "240V" },
       ]);
-      expect(inspectedItem.item.attribute_option_ids).toEqual([optionId]);
+      expect(inspectedItem.item.attribute_option_ids).toEqual([
+        optionId,
+        secondOptionId,
+      ]);
       expect(inspectedItem.accessories.map((a) => a.sku)).toEqual(["A-CABLE"]);
 
       const inspectedLoc = (

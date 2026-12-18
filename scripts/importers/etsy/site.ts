@@ -15,7 +15,10 @@ import {
   adminApiListWithSchema,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  ListingRowSchema,
+} from "#shared/admin-api-resources.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 
@@ -181,12 +184,12 @@ export const siteImages = async (
   }
 };
 
-/** Older sites omit the viewer and feature metadata, and can omit currency. */
-const SiteListingsSchema = v.partial(ADMIN_API_RESOURCES.listings.listSchema, [
-  "admin_level",
-  "currency",
-  "features",
-]);
+/** Only the listing fields this import reads. Older sites can omit currency or
+ *  newer feature keys, so the read leaves viewer metadata unparsed. */
+const SiteListingsSchema = v.looseObject({
+  currency: v.optional(v.string()),
+  listings: v.array(ListingRowSchema),
+});
 
 export const siteListings = async (
   transport: AdminApiTransport,

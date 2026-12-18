@@ -179,6 +179,7 @@ const ListingMetadataSchema = v.object({
   features: v.object(v.entriesFromList(FIELD_FEATURES, v.boolean())),
 });
 
+/** @unread-fields external-output: GET /api/admin/listings sends viewer metadata. */
 export type ListingMetadata = v.InferOutput<typeof ListingMetadataSchema>;
 
 /** One listing as the admin API answers with it: the fields the client's
@@ -296,8 +297,7 @@ export type AdminApiCustomRoute = {
   subpath: string;
 };
 
-/** Standard routes a resource serves (all five when absent).
- *  @unread-fields schema-driven: adminApiServes and CLI read entry.serves[verb]. */
+/** Standard routes a resource serves (all five when absent). */
 export type AdminApiServes = {
   [Verb in (typeof STANDARD_ROUTES)[number][0]]?: boolean;
 };

@@ -188,6 +188,7 @@ const stockResource = <
   Specs extends FieldSpecs,
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
+  TransitionBody extends v.GenericSchema,
   Extra extends v.ObjectEntries = Record<never, never>,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
@@ -196,6 +197,7 @@ const stockResource = <
   fields: Specs;
   status: Status;
   target: Target;
+  transitionBodySchema: TransitionBody;
 }) => {
   const { idParam: param, singular } = STOCK_SYSTEM.targets[spec.target];
   const views = apiFieldsOf(spec.fields);
@@ -218,6 +220,7 @@ const stockResource = <
       custom: {
         ...stockAttachmentRoutes(param, singular),
         transition: {
+          bodySchema: spec.transitionBodySchema,
           method: "POST",
           subpath: `:${param}/transition`,
         },
@@ -241,6 +244,7 @@ const locationResource = stockResource({
   fields: STOCK_SYSTEM.fields.location,
   status: StockLocationStatusSchema,
   target: "stock_location",
+  transitionBodySchema: STOCK_SYSTEM.machines.location.TransitionSchema,
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
@@ -262,6 +266,7 @@ const itemResource = stockResource({
   fields: STOCK_SYSTEM.fields.item,
   status: StockItemStatusSchema,
   target: "stock_item",
+  transitionBodySchema: StockItemTransitionBodySchema,
 });
 
 /** One stock item as the admin API answers with it. An update sends the

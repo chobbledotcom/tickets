@@ -8,11 +8,7 @@
 import * as v from "valibot";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
-import {
-  apiBodyPair,
-  fieldViews,
-  textField,
-} from "#shared/rest/api-body-fields.ts";
+import { apiBodyPair, textField } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
@@ -132,13 +128,13 @@ export const ListingsPageWithoutCategoriesBodySchema = v.omit(
 export const CreateSitePageBodySchema = sitePageBodies.create;
 
 /** One site page as the admin API answers with it. A content page answers
- *  every field. A fixed page (home, contact and terms — not site_pages rows)
- *  answers only its name and its content. `parent` names the page this page
- *  nests under, null at the top level. */
+ *  every field. A fixed page (home, listings, contact and terms — not
+ *  site_pages rows) omits id, slug and parent. `parent` names the page a
+ *  content page nests under, null at the top level. */
 export const SitePageRowSchema = v.looseObject({
-  ...fieldViews(sitePageFields, "update"),
+  ...sitePageBodies.update.entries,
   id: v.optional(v.number()),
-  parent: v.nullable(v.number("parent must be a page id or null")),
+  name: sitePageFields.name.update,
 });
 
 /** @unread-fields external-output: jsonResponse serialises the complete site-page row. */

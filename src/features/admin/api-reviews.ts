@@ -18,18 +18,32 @@ import {
   createReviewInput,
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
-import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import {
+  type ItemLinkTarget,
+  itemLinkFeature,
+} from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { ApiResult, HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
+import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { okResult } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import { authorizeExternalLink } from "./api-external-sources.ts";
 
-const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
-  (items ?? []).map(itemTargetOf);
+const reviewTargetsOf = (
+  items: readonly WireItem[] | undefined,
+): ApiResult<ItemLinkTarget[]> => {
+  const targets = (items ?? []).map(itemTargetOf);
+  if (
+    !settingsRead.features.site &&
+    targets.some((target) => itemLinkFeature[target.kind] === "site")
+  ) {
+    return { error: featureOffMessage("site"), ok: false, status: 403 };
+  }
+  return okResult(targets);
+};
 
 const reviewExtras = (
   rows: readonly Review[],
@@ -42,7 +56,9 @@ const reviewExtras = (
 const inputForCreate = (body: CreateReviewBody): ApiResult<ReviewInput> => {
   const link = externalLinkReference(body);
   if (!link.ok) return link;
-  const input = createReviewInput(body, targetsOf(body.items));
+  const targets = reviewTargetsOf(body.items);
+  if (!targets.ok) return targets;
+  const input = createReviewInput(body, targets.value);
   return okResult(
     link.value === undefined ? input : { ...input, externalLink: link.value },
   );
@@ -61,12 +77,13 @@ export const reviewApiRoutes = recordApi(reviewRecord, {
   }),
   stripKeys: ["url_index"],
   toCreateInput: inputForCreate,
-  toUpdateInput: (body, existing) =>
-    okResult(
-      updateReviewInput(
-        body,
-        existing,
-        body.items === undefined ? null : targetsOf(body.items),
-      ),
-    ),
+  toUpdateInput: (body, existing) => {
+    if (body.items === undefined) {
+      return okResult(updateReviewInput(body, existing, null));
+    }
+    const targets = reviewTargetsOf(body.items);
+    return targets.ok
+      ? okResult(updateReviewInput(body, existing, targets.value))
+      : targets;
+  },
 });

@@ -5,7 +5,7 @@
 
 import { pick } from "@std/collections/pick";
 import { selectedAttributeOptions } from "#db/attributes.ts";
-import { readBatch } from "#db/read.ts";
+import { readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -104,13 +104,14 @@ const attributeReads = <Row>(
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, kitItems, options = []] = await readBatch([
-    itemRecords.byId(id).everyColumn(),
-    from(tables.stock_locations).pick("id", "name", "path", "status"),
-    allKitLinksQuery(),
-    kitItemChoicesQuery(),
-    ...attributeReads(itemOptionsQuery, id),
-  ]);
+  const [itemRows, locations, links, kitItems, options = []] =
+    await readBatchPrimary([
+      itemRecords.byId(id).everyColumn(),
+      from(tables.stock_locations).pick("id", "name", "path", "status"),
+      allKitLinksQuery(),
+      kitItemChoicesQuery(),
+      ...attributeReads(itemOptionsQuery, id),
+    ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
@@ -131,7 +132,12 @@ const inspectStockItem = async (
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),
-    item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
+    item: {
+      ...stored,
+      attributeOptionIds: options
+        .map((option) => option.id)
+        .toSorted((a, b) => a - b),
+    },
     kind: "stock_item",
     kitRollup: kitRollupFor(
       id,
@@ -147,7 +153,7 @@ const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
   const [locationRows, binItems, locations, onHandItems, links, options = []] =
-    await readBatch([
+    await readBatchPrimary([
       recordsOf(tables.stock_locations).byId(id).everyColumn(),
       from(tables.stock_items)
         .where((item) =>

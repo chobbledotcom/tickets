@@ -4,6 +4,7 @@
  * list, detail, and delete pages, and the JSON audiences those pages declare.
  */
 
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type {
   AdminDestinationId,
   RecordAreaId,
@@ -30,13 +31,15 @@ export const recordSurfaceOf = (
   return { deleteDestination: ids.remove, detail: ids.detail, list: ids.list };
 };
 
-/** Only the HTML pages for Reviews need Site. Keep all other requirements. */
+/** Only the HTML pages for Reviews need Site. JSON destinations gate only on
+ *  operator-toggleable admin features, never host capabilities. */
 export const jsonAccessFor = (id: AdminDestinationId) => {
   const { audience, features } = adminDestination(id);
-  const required =
+  const required = (
     id === "siteReviews" || id === "reviewDelete"
       ? features?.filter((feature) => feature !== "site")
-      : features;
+      : features
+  ) as readonly AdminFeatureKey[] | undefined;
   return {
     roles: audience,
     ...(required?.length ? { features: required } : {}),
