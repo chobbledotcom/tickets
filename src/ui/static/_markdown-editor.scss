@@ -118,6 +118,7 @@
 
 /* Visual block card inside the ProseMirror editor for a [booking:slug] node. */
 .md-booking-embed {
+  @include panel-border;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -125,37 +126,46 @@
   gap: var(--space-s);
   margin: var(--space-s) 0;
   padding: var(--space-s) var(--space-m);
-  border: 1px solid var(--color-bg-secondary);
-  border-radius: var(--border-radius);
   background: var(--color-bg-secondary);
 }
 
 /* Booking picker modal list. */
 .md-booking-picker {
   .md-booking-list {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     gap: var(--space-s);
-    max-height: 50dvh;
+    max-height: min(24rem, 55dvh);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.125rem;
   }
 
   .md-booking-option {
+    @include panel-border;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
     gap: 0.15rem;
-    padding: var(--space-s);
-    border: 1px solid var(--color-bg-secondary);
-    border-radius: var(--border-radius);
+    width: 100%;
+    padding: var(--space-s) var(--space-m);
     background: none;
     color: var(--color-text);
     font: inherit;
     text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
 
     &:hover {
       background: var(--color-bg-secondary);
     }
+  }
+
+  .md-booking-option-name {
+    font-weight: 600;
   }
 
   .md-booking-option-meta,
