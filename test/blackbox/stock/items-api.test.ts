@@ -3,7 +3,6 @@
  * with the rules of the listing, the location, and the quantity.
  */
 
-import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
@@ -13,8 +12,10 @@ import {
   type ItemRefusalKey,
   itemBody,
   itemRefusal,
+  itemSnapshot,
   listedItems,
   PATH,
+  readsItem,
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -32,11 +33,6 @@ import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-
-const readsItem = (statement: string): boolean =>
-  statement.startsWith("SELECT") &&
-  statement.includes("stock_items") &&
-  statement.includes("sku_index");
 
 const LISTING_FIELD_ERROR =
   "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
@@ -216,6 +212,8 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
         Promise.resolve(emptyResultSet()),
       );
       expect(await room.api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
+      const bad = await changeItem(room.api, tent.id, { revision: 0 });
+      expect(refusalOf(bad)).toEqual([400, NO_REVISION]);
       const saved = savedItem(
         await changeItem(room.api, tent.id, {
           name: "New tent name",
@@ -225,34 +223,43 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect(saved).toEqual({ ...tent, name: "New tent name", revision: 2 });
     });
 
+    it("answers 404 for a bad edit after deletion even if the replica still shows the item", async () => {
+      const room = await stockRoom();
+      const tent = await addRetiredItem(room.api, itemBody(room));
+      const path = `${PATH}/${tent.id}`;
+      const snapshot = await itemSnapshot(room.api, tent.id);
+      const removed = await room.api.del(path, {
+        confirm_identifier: tent.name,
+      });
+      expect(removed.status).toBe(200);
+      using _replica = aroundDbRead(readsItem, async () => snapshot);
+      expect(savedItem(await room.api.get(path))).toEqual(tent);
+      const bad = await room.api.put(path, { revision: 0 });
+      expect(refusalOf(bad)).toEqual([404, "Item not found"]);
+    });
+
     it("does not restore an omitted field from an older replica revision", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
       const path = `${PATH}/${tent.id}`;
-      const snapshot = Promise.withResolvers<ResultSet>();
-      {
-        using _capture = aroundDbRead(readsItem, async (read) => {
-          const rows = await read();
-          snapshot.resolve(rows);
-          return rows;
-        });
-        expect(await room.api.statusOf("GET", path)).toBe(200);
-      }
+      const snapshot = await itemSnapshot(room.api, tent.id);
       const current = savedItem(
         await changeItem(room.api, tent.id, {
           revision: tent.revision,
           weight_g: 900,
         }),
       );
-      using _replica = aroundDbRead(readsItem, () => snapshot.promise);
-      expect(savedItem(await room.api.get(path))).toEqual(tent);
-      const changed = savedItem(
-        await changeItem(room.api, tent.id, {
+      const expected = { ...tent, name: "Tent A", revision: 3, weight_g: 900 };
+      {
+        using _replica = aroundDbRead(readsItem, async () => snapshot);
+        expect(savedItem(await room.api.get(path))).toEqual(tent);
+        const changed = await changeItem(room.api, tent.id, {
           name: "Tent A",
           revision: current.revision,
-        }),
-      );
-      expect(changed).toEqual({ ...current, name: "Tent A", revision: 3 });
+        });
+        expect(savedItem(changed)).toEqual(expected);
+      }
+      expect(await listedItems(room.api)).toEqual([expected]);
     });
 
     it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {
@@ -270,14 +277,19 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
     it("of two changes that read one revision and are sent together, exactly one is saved", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
-      const answers = await raced(
-        ["One", "Two"].map((name) =>
-          changeItem(room.api, tent.id, { name, revision: 1 }),
+      const edits = [{ name: "Tent A" }, { weight_g: 750 }];
+      const answers = await Promise.all(
+        edits.map((edit) =>
+          changeItem(room.api, tent.id, { ...edit, revision: 1 }),
         ),
       );
-      expect(answers).toEqual([[200, null], itemRefusal("stale")]);
-      expect((await listedItems(room.api)).map((row) => row.revision)).toEqual([
-        2,
+      expect(answers.map(refusalOf).toSorted()).toEqual([
+        [200, null],
+        itemRefusal("stale"),
+      ]);
+      const winner = answers.findIndex((answer) => answer.status === 200);
+      expect(await listedItems(room.api)).toEqual([
+        { ...tent, ...edits[winner], revision: 2 },
       ]);
     });
 

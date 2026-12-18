@@ -82,11 +82,6 @@ export type RecordApiConfig<
     WriteBody<Entry["updateBodySchema"]>,
     FullRowOf<Shape>
   >;
-  /** An update whose command reads its own row in its transaction. */
-  updateFromBody?: (
-    id: number,
-    body: WriteBody<Entry["updateBodySchema"]>,
-  ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
   /** A side effect run around the row write: its `validate` runs before the
    * write, its `persist` inside it. */
   sideEffect?: CrudSideEffect<
@@ -102,7 +97,18 @@ export type RecordApiConfig<
     row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
     session: AdminSession,
   ) => Record<string, unknown>;
-};
+} & (
+    | { updateFromBody?: never }
+    | {
+        /** The command reads its row in the transaction. Only a bad body
+         *  needs a separate check on the primary. */
+        existsForUpdate: (id: number, session: AuthSession) => Promise<boolean>;
+        updateFromBody: (
+          id: number,
+          body: WriteBody<Entry["updateBodySchema"]>,
+        ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
+      }
+  );
 
 /** The JSON API admits API keys and sessions with the destination's roles. */
 export const recordJsonPolicy = (
@@ -447,20 +453,19 @@ export const recordApi = <
       ]),
     ]);
 
-  const updateFromBody = config.updateFromBody;
   const updateHandler: RouteHandlerFn | undefined =
-    updateFromBody !== undefined
+    config.updateFromBody !== undefined
       ? (request, params) =>
           withAuth(request, readPolicy, async (session, body) => {
             const id = params[paramName] as number;
             const parsed = parseBody("updateBodySchema", body);
             if (!parsed.ok) {
-              return (await lookup(id, session)) === null
-                ? apiFailureResponse(singular, { kind: "not-found" })
-                : apiErrorResponse(parsed.error);
+              return (await config.existsForUpdate(id, session))
+                ? apiErrorResponse(parsed.error)
+                : apiFailureResponse(singular, { kind: "not-found" });
             }
             return respondToWrite(
-              await updateFromBody(id, parsed.value),
+              await config.updateFromBody(id, parsed.value),
               200,
               session,
             );
