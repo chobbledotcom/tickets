@@ -10,6 +10,7 @@
 
 import { executeWithoutCacheInvalidation, queryAll } from "#db/client.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import { settingsWithPageRevision } from "#db/public-page-revision.ts";
 import { type Condition, type Expr, valued } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -20,9 +21,14 @@ import {
 } from "#db/settings/cache-state.ts";
 import { isSqlStatement, type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
+import { mapNotNullish } from "#fp";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requestCache } from "#shared/request-cache.ts";
+import {
+  currentRequestStore,
+  writeRequestField,
+} from "#shared/request-context.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
@@ -36,8 +42,21 @@ export const settingsQuery = (
 ): SqlStatement =>
   sql`SELECT key, value FROM settings WHERE key IN (${isSqlStatement(keys) ? keys : sqlList(keys)})`;
 
+type SettingRow = { key: string; value: string };
+type OpeningRow = SettingRow | { key: null; value: string | null };
+
+const takeSettings = mapNotNullish(({ key, value }: OpeningRow) => {
+  if (key !== null) return [key, value] as const;
+  writeRequestField("publicPageOpening", { revision: value });
+  return null;
+});
+
 export const readSettingEntries = async (query: SqlStatement) => {
-  const rows = await queryAll<{ key: string; value: string }>(query);
+  if (currentRequestStore()?.publicPageOpening === "pending") {
+    const rows = await queryAll<OpeningRow>(settingsWithPageRevision(query));
+    return takeSettings(rows);
+  }
+  const rows = await queryAll<SettingRow>(query);
   return rows.map(({ key, value }) => [key, value] as const);
 };
 
