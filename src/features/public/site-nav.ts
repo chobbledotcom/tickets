@@ -12,8 +12,11 @@
 import { getAllCategories } from "#db/categories.ts";
 import { fillTogether } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
+import { addPageImageUrls, pageImageReads } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import { rootCategories, rootPages } from "#db/nav-roots.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
+import { publicPageCache } from "#db/public-page-reads.ts";
 import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
@@ -23,6 +26,7 @@ import {
   categoryAncestorIds,
   categoryChildren,
   categoryTree,
+  compareCategories,
 } from "#shared/category-tree.ts";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import {
@@ -35,6 +39,7 @@ import {
   buildForest,
   buildNavModel,
   navChainPageIds,
+  pageNavNode,
 } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
@@ -134,16 +139,19 @@ const resolveTargets = async (
   ]);
 };
 
-/** Build the public nav view model for the current target (`null` on fixed
- * pages — home, listings, order, terms, contact — which show just the root
- * row). With no current target there is no active chain, so no submenu level
- * can render a leaf. Skip leaf resolution to keep fixed pages to two cached
- * reads. With a target, only the chain pages' leaves render: each level lists
- * one chain page's items. Resolution stops at them, so it never pays for
- * leaves the model will not show. */
+/** Fixed pages show only the root links. A target also needs the items on
+ * each page in its active chain. */
 export const publicNavModel = async (
   current: TargetKey | null,
 ): Promise<NavModel> => {
+  if (current === null) {
+    const pages = await rootPages.getAll();
+    return {
+      currentChildren: [],
+      rootPageNodes: pages.map((page) => pageNavNode(page, false)),
+      submenuLevels: [],
+    };
+  }
   const { items, navRows } = await loadPageForest();
   // Hidden pages leave the menus. The forest ignores a parent edge whose
   // row is gone. A visible child of a hidden page therefore sits at the top
@@ -151,26 +159,12 @@ export const publicNavModel = async (
   // builder renders nothing for a hidden child row.
   const visibleRows = navRows.filter((row) => !row.hidden);
   const forest = buildForest(visibleRows, items);
-  if (current === null) return buildNavModel(forest, new Map(), current);
   const chainPages = new Set(navChainPageIds(forest, current));
   const renderedLeaves = items.filter(
     (item) => item.itemType !== "page" && chainPages.has(item.pageId),
   );
   return buildNavModel(forest, await resolveTargets(renderedLeaves), current);
 };
-
-/** The three small reads behind every public page's nav: is there any news, the
- * pages, and what sits on them. None depends on the others, so one round trip
- * answers all three — which on a cold edge server is one wait instead of
- * three. Each read still fills its own request cache, so anything else on the
- * page that wants the same rows reads them from there. */
-const fillNavReads = (): Promise<void> =>
-  fillTogether([
-    newsExistenceRead,
-    reviewsExistenceRead,
-    sitePagesNavRead,
-    allPageItemsRead,
-  ]);
 
 /** The nav key for a booking page's header entity: the group on a group page,
  * the sole listing on a single-listing page. Null — a multi-item combo —
@@ -199,29 +193,29 @@ const categoryNavNode = (
  *  category page, that category's path and its direct children. */
 const visibleCategoryIds = (
   all: readonly Category[],
-  activeCategoryId: number | undefined,
-): ReadonlySet<number> => {
-  const roots = categoryChildren(all, null).map((category) => category.id);
-  if (activeCategoryId === undefined) return new Set(roots);
-  return new Set([
-    ...roots,
+  activeCategoryId: number,
+): ReadonlySet<number> =>
+  new Set([
+    ...categoryChildren(all, null).map((category) => category.id),
     ...categoryAncestorIds(all, activeCategoryId),
     ...categoryChildren(all, activeCategoryId).map((category) => category.id),
   ]);
-};
 
 /** The nav links for the active listings mode. Only the links that the mode
  *  renders are built. Only the current category itself is marked active. */
 const loadPublicListingsNav = async (
   mode: PublicListingsMode,
-  activeCategoryId?: number,
+  activeCategoryId: number | undefined,
+  all: readonly Category[] | undefined,
 ): Promise<PublicListingsNav> => {
   if (mode === "default" || mode === "hidden") return { kind: mode };
-  const all = await getAllCategories();
-  if (mode === "categories") {
+  if (!all || mode === "categories" || activeCategoryId === undefined) {
+    const roots = all
+      ? categoryChildren(all, null)
+      : (await rootCategories.getAll()).toSorted(compareCategories);
     return {
-      kind: "categories",
-      nodes: categoryChildren(all, null).map((category) =>
+      kind: mode,
+      nodes: roots.map((category) =>
         categoryNavNode(category, category.name, 0, activeCategoryId),
       ),
     };
@@ -237,27 +231,60 @@ const loadPublicListingsNav = async (
   };
 };
 
+/** Category pages already hold the tree. Private requests reuse the isolate cache. */
+const categorySource = (
+  mode: PublicListingsMode,
+  activeCategoryId: number | undefined,
+  fresh: boolean,
+) => {
+  if (mode === "default" || mode === "hidden") return "none";
+  return fresh && activeCategoryId === undefined ? "roots" : "tree";
+};
+
 /** The full prop set {@link PublicNav} renders: the settings-driven page
  * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
  * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
-  activeCategoryId?: number,
+  {
+    activeCategoryId,
+    content,
+  }: {
+    activeCategoryId?: number;
+    content?: string | null;
+  } = {},
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
     settingsRead.features.categories,
     settingsRead.publicListingsMode,
   );
-  const [, listingsNav] = await Promise.all([
-    fillNavReads(),
-    loadPublicListingsNav(mode, activeCategoryId),
+  const showReviews = settingsRead.reviewsEnabled && !getIframeMode();
+  const fresh = publicPageCache() !== undefined;
+  const texts =
+    content === undefined ? null : [content, settingsRead.siteFooter];
+  const source = categorySource(mode, activeCategoryId, fresh);
+  const [, categories] = await Promise.all([
+    fillTogether([
+      newsExistenceRead,
+      ...(showReviews ? [reviewsExistenceRead] : []),
+      ...(current === null
+        ? [rootPages.read]
+        : [sitePagesNavRead, allPageItemsRead]),
+      ...(source === "roots" ? [rootCategories.read] : []),
+      ...(fresh && texts ? pageImageReads(texts) : []),
+    ]),
+    source === "tree" ? getAllCategories() : undefined,
+    !fresh && texts ? addPageImageUrls(texts) : undefined,
   ]);
   return {
     ...navFlags(),
     hasNews: await hasNewsPosts(),
-    hasReviews:
-      settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
-    listingsNav,
+    hasReviews: showReviews && (await hasReviews()),
+    listingsNav: await loadPublicListingsNav(
+      mode,
+      activeCategoryId,
+      categories,
+    ),
     pages: await publicNavModel(current),
   };
 };
