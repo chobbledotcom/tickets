@@ -774,14 +774,17 @@ automatic.
   the tests the name matches (see the filter rules below)
 - `deno task test:coverage` — run the full suite with coverage
 - `deno task test:files <file>...` — run only the given files with the full
-  runner's setup. Arguments go through to `deno test`, so Feature files work.
-  The runner takes `--filter` for itself and prunes by test name
-- `deno task cov:files <file>... [--only <part>]` — same setup as `test:files`,
-  then print the lines and branches this run left uncovered
-- `deno task specs` — run every Cucumber Feature. Reports land under `reports/`
+  runner's setup. Feature paths and `--tags` route to Cucumber. Direct test
+  paths and flags go to `deno test`. The runner takes `--filter` for itself and
+  prunes by test name
+- `deno task cov:files <file>... [--only <part>]` — same setup as `test:files`
+  (accepts direct tests, Feature files, and `--tags`), then print the lines and
+  branches this run left uncovered
+- `deno task specs [--coverage]` — run every Cucumber Feature. Reports land
+  under `reports/`. Pass `--coverage` to collect V8 coverage under `coverage/`
 - `deno task specs:check` — parse and validate every Feature
-- `deno task specs:files <feature>... [--tags <expression>]` — run selected
-  Features
+- `deno task specs:files <feature>... [--tags <expression>] [--coverage]` — run
+  selected Features
 - `deno task guide:record <slug>` — record a tutorial video from a real admin
   session. The video and poster land under `reports/guides/`. See
   [Guide videos](docs/guide-videos.md)
@@ -958,8 +961,8 @@ run of `assertStringIncludes` calls.
 ### Cucumber Acceptance Specifications
 
 Cucumber owns user journeys and observable business rules. Direct Deno tests own
-pure logic, technical contracts, and everything a story cannot prove. A Cucumber
-journey never supplies the only coverage of a production line or branch. See
+pure logic, technical contracts, and everything a story cannot prove. Both
+direct Deno tests and Cucumber runs count toward the 100% coverage gate. See
 [E2E_TESTS.md](docs/e2e-tests.md) for the full rules.
 
 A test that moves into a story is a replacement. Build the old test's claim list

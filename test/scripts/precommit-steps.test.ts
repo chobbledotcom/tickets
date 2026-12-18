@@ -1,19 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getSteps } from "#scripts/precommit/steps.ts";
-
-const TEST_WORKFLOW_PATH = ".github/workflows/test.yml";
-
-/** The YAML body of one job, which ends at the next two-space job key. */
-const jobBody = (workflow: string, job: string): string => {
-  const start = workflow.indexOf(`\n  ${job}:\n`);
-  if (start < 0) {
-    throw new Error(`${TEST_WORKFLOW_PATH} declares no ${job} job`);
-  }
-  const rest = workflow.slice(start + 1);
-  const end = rest.search(/\n {2}[a-z-]+:\n/);
-  return end < 0 ? rest : rest.slice(0, end);
-};
+import { readTestWorkflow, workflowJobBody } from "./test-workflow.ts";
 
 /** The `deno task X` invocations a job body runs, in order. The capture
  * group is the match itself, so a match without one cannot exist; the guard
@@ -33,7 +21,7 @@ describe("precommit steps", () => {
     // contributor who relies on PR checks — the label gate landed exactly
     // that way once. The workflow claims to mirror this list, so the suite
     // holds both sides to the claim: same tasks, same order, no extras.
-    const workflow = await Deno.readTextFile(TEST_WORKFLOW_PATH);
+    const workflow = await readTestWorkflow();
     const tasks = getSteps()
       .filter((step) => step.cmd[1] === "task")
       .map((step) => step.cmd[2]);
@@ -44,21 +32,25 @@ describe("precommit steps", () => {
     // model-checks job runs the model task once for each model.
     const suiteTask = "test:coverage";
     const modelTask = "verify:models";
-    expect(taskSteps(jobBody(workflow, "static"))).toEqual(
+    expect(taskSteps(workflowJobBody(workflow, "static"))).toEqual(
       tasks.filter((task) => task !== suiteTask && task !== modelTask),
     );
-    expect(taskSteps(jobBody(workflow, "model-checks"))).toEqual([modelTask]);
-    expect(taskSteps(jobBody(workflow, "test-shards"))).toEqual([suiteTask]);
+    expect(taskSteps(workflowJobBody(workflow, "model-checks"))).toEqual([
+      modelTask,
+    ]);
+    expect(taskSteps(workflowJobBody(workflow, "test-shards"))).toEqual([
+      suiteTask,
+    ]);
   });
 
   it("keeps the compiler comparison advisory and out of local precommit", async () => {
-    const workflow = await Deno.readTextFile(TEST_WORKFLOW_PATH);
-    const report = jobBody(workflow, "typecheck-cost");
+    const workflow = await readTestWorkflow();
+    const report = workflowJobBody(workflow, "typecheck-cost");
     expect(report).toContain("continue-on-error: true");
     expect(report).toContain(
       'deno task typecheck:cost >> "$GITHUB_STEP_SUMMARY"',
     );
-    expect(jobBody(workflow, "checks")).not.toContain("typecheck-cost");
+    expect(workflowJobBody(workflow, "checks")).not.toContain("typecheck-cost");
     const local = getSteps().map((step) => step.cmd[2]);
     expect(local).toContain("check:type-complexity");
     expect(local).not.toContain("typecheck:cost");

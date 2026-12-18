@@ -1,7 +1,6 @@
 import type { Envelope } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
 import { runSpecs } from "#scripts/specs/run.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
 import { CONCURRENT_ROWS } from "#test/scripts/specs/fixtures/concurrent.steps.ts";
@@ -11,9 +10,10 @@ import {
 } from "#test/scripts/specs/fixtures/record-step.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
-  createOutlineFixture,
+  collectComplaints,
   type OutlineFixture,
-  removeOutlineFixture,
+  WORKING_OUTLINE_STEPS,
+  withOutline,
 } from "./outline-fixture.ts";
 
 const readMessages = async (reportDir: string): Promise<Envelope[]> =>
@@ -22,42 +22,17 @@ const readMessages = async (reportDir: string): Promise<Envelope[]> =>
     .split("\n")
     .map((line) => JSON.parse(line));
 
-const WORKING_STEPS = "test/scripts/specs/fixtures/selected.steps.ts";
-
 /** Run the throwaway Feature, with whatever is passed layered on top. */
 const runOutline = async (
   fixture: OutlineFixture,
   options: Parameters<typeof runSpecs>[0],
-  support: string[] = [WORKING_STEPS],
+  support: string[] = [WORKING_OUTLINE_STEPS],
 ): Promise<{ success: boolean }> =>
   await runSpecs(
     { paths: [fixture.featurePath], ...options },
     { reportDir: fixture.environment.reportDir, support },
     { env: { [SPEC_RUNS_PATH_ENV]: fixture.runsPath }, parallel: 0 },
   );
-
-const withOutline = async (
-  body: (fixture: OutlineFixture) => Promise<void>,
-): Promise<void> => {
-  const fixture = await createOutlineFixture(WORKING_STEPS);
-  try {
-    await body(fixture);
-  } finally {
-    await removeOutlineFixture(fixture);
-  }
-};
-
-/** Everything the run complained about while it ran. */
-const complaintsFrom = async (
-  run: () => Promise<unknown>,
-): Promise<string[]> => {
-  const complaints: string[] = [];
-  using _error = stub(console, "error", (...parts: unknown[]) => {
-    complaints.push(parts.map(String).join(" "));
-  });
-  await run();
-  return complaints;
-};
 
 describe("Cucumber execution", () => {
   it("requires the path used to record selected examples", () => {
@@ -105,11 +80,8 @@ describe("Cucumber execution", () => {
   });
 
   it("runs one selected Outline row through lifecycle controls", async () => {
-    const fixture = await createOutlineFixture(
-      "test/scripts/specs/fixtures/selected.steps.ts",
-    );
     const lifecycle: string[] = [];
-    try {
+    await withOutline(async (fixture) => {
       expect(
         await runSpecs(
           {
@@ -149,9 +121,7 @@ describe("Cucumber execution", () => {
       expect(selectedPickles).toEqual([
         expect.objectContaining({ name: "Payment result second" }),
       ]);
-    } finally {
-      await removeOutlineFixture(fixture);
-    }
+    });
   });
 
   it("runs Outline rows concurrently in separate workers", async () => {
@@ -159,10 +129,7 @@ describe("Cucumber execution", () => {
     // Each row's step waits for the other row to start, so the run can only
     // succeed when both rows really are in flight together. Rows taken one
     // after another leave the first waiting and the run fails.
-    const fixture = await createOutlineFixture(
-      "test/scripts/specs/fixtures/concurrent-support.ts",
-    );
-    try {
+    await withOutline(async (fixture) => {
       expect(
         await runSpecs({ paths: [fixture.featurePath] }, fixture.environment),
       ).toEqual({ failures: [], success: true });
@@ -183,9 +150,7 @@ describe("Cucumber execution", () => {
       expect(new Set(starts.map(({ workerId }) => workerId)).size).toBe(
         CONCURRENT_ROWS,
       );
-    } finally {
-      await removeOutlineFixture(fixture);
-    }
+    }, "test/scripts/specs/fixtures/concurrent-support.ts");
   });
 
   it("fails when a stable case filter matches no catalog case", async () => {
@@ -239,12 +204,16 @@ describe("Cucumber execution", () => {
 
   it("runs a failing case once instead of trying it again", async () => {
     await withOutline(async (fixture) => {
-      const complaints = await complaintsFrom(() =>
+      const { complaints, result } = await collectComplaints(() =>
         runOutline(fixture, { tags: "@case:payment.selection-first" }, [
           "test/scripts/specs/fixtures/failing.steps.ts",
         ]),
       );
 
+      expect(result).toEqual({
+        failures: [expect.stringContaining("this example was meant to fail")],
+        success: false,
+      });
       // A second attempt would be reported as a retry, which we never allow.
       expect(complaints).toEqual([]);
       const messages = await readMessages(fixture.environment.reportDir);
