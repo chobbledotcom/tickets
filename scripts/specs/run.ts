@@ -21,8 +21,12 @@ import type { SpecCatalog } from "./types.ts";
 export type { SpecRunEnvironment } from "./batch.ts";
 export type { SpecRunSummary } from "./messages.ts";
 
-export interface RunSpecsOptions extends SpecSelection {
+export interface SpecRunBaseOptions extends SpecSelection {
   reports?: boolean;
+}
+
+export interface RunSpecsOptions extends SpecRunBaseOptions {
+  failFast?: boolean;
 }
 
 interface SpecRunControls {
@@ -93,6 +97,7 @@ export const runSpecs = async (
     await prepareSpecSelection(options, environment, controls.beforeRun);
   const { parallel = defaultWorkers } = controls;
   const complete: CucumberRunOptions = {
+    failFast: options.failFast ?? false,
     parallel,
     paths: selectedPaths.length > 0 ? selectedPaths : paths,
     reports,
@@ -109,7 +114,7 @@ export const runSpecs = async (
   const outcome = reportSpecOutcome(
     mergeWorkerSummaries(
       [summarizeWorkerMessages(messages, cucumberSuccess)],
-      shouldCheckUnusedSteps(options),
+      shouldCheckUnusedSteps(options, cucumberSuccess),
     ),
   );
   if (outcome.success) await controls.onSuccess?.(messages, catalog);

@@ -1,7 +1,10 @@
+import type { StateCell } from "#scripts/fp.ts";
 import { dim, green, red } from "#scripts/precommit/colors.ts";
 import { write } from "#scripts/precommit/write.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import type { BaselineFailure } from "./baseline.ts";
 import {
+  type BroadTestSuites,
   evaluateMutantTests,
   type FileMutationPlan,
   type MutantEvaluation,
@@ -52,6 +55,7 @@ export interface FileRunOptions {
   isAborted(): boolean;
   originals: Map<string, string>;
   results: MutantResult[];
+  specTestFiles: string[];
   staticJobs: number;
   staticWorkerParent: string;
   testFiles: string[];
@@ -59,9 +63,9 @@ export interface FileRunOptions {
 
 export interface MutantLoopContext {
   counts: Record<Status, number>;
-  /** The first frozen test batch this run found, named by its mutant. */
-  frozen: { current: FrozenLoop | null };
   gates: StaticGate[];
+  /** Cached per-mutant limit for Cucumber Features once baselined on demand. */
+  specBaselineLimit: StateCell<number | null>;
   /** Every test file's own baseline time: the source of each mutant's plan. */
   timings: readonly TimedTest[];
   totalMutants: number;
@@ -70,14 +74,31 @@ export interface MutantLoopContext {
   unconfirmedKeys: Set<string>;
 }
 
+export type FileStopCause =
+  | { failure: BaselineFailure; kind: "baseline" }
+  | { frozen: FrozenLoop; kind: "frozen" };
+
 const runTestsForStaticSurvivor = async (
   plan: FileMutationPlan,
   staticResult: StaticEvaluation,
   run: TestRunConfig,
   opts: FileRunOptions,
+  ctx: MutantLoopContext,
   deps: FileRunDeps,
 ): Promise<MutantEvaluation> => {
   if (staticResult.status !== "survived") return staticResult;
+  const [firstSpec, ...restSpecs] = opts.specTestFiles;
+  const broad: BroadTestSuites = {
+    integrationTestFiles: opts.integrationTestFiles,
+    ...(firstSpec === undefined
+      ? {}
+      : {
+          specs: {
+            baselineLimit: ctx.specBaselineLimit,
+            files: [firstSpec, ...restSpecs] as const,
+          },
+        }),
+  };
   // The tests run to completion. Whatever they say is the mutant's verdict; a
   // clock could only ever invent one they never gave.
   return withTrackedOriginal(opts, plan, () =>
@@ -85,7 +106,7 @@ const runTestsForStaticSurvivor = async (
       plan,
       staticResult.mutant,
       run,
-      opts.integrationTestFiles,
+      broad,
       opts.abortSignal,
       staticResult.timings,
     ),
@@ -135,13 +156,27 @@ const recordMutantResult = (
   reportProgress(result, counts, opts.results.length, totalMutants);
 };
 
+const stopCauseOf = (
+  evaluation: MutantEvaluation,
+  file: string,
+  mutant: FileMutationPlan["mutants"][number],
+): FileStopCause | null => {
+  if (evaluation.baselineFailure !== undefined) {
+    return { failure: evaluation.baselineFailure, kind: "baseline" };
+  }
+  if (evaluation.frozen !== undefined) {
+    return { frozen: { ...evaluation.frozen, file, mutant }, kind: "frozen" };
+  }
+  return null;
+};
+
 export const runFileMutants = async (
   plan: FileMutationPlan,
   opts: FileRunOptions,
   ctx: MutantLoopContext,
   deps: FileRunDeps = realDeps,
-): Promise<void> => {
-  const { counts, gates, frozen, timings, totalMutants } = ctx;
+): Promise<FileStopCause | null> => {
+  const { counts, gates, timings, totalMutants } = ctx;
   const run: TestRunConfig = {
     batchJobs: opts.batchJobs,
     env: testEnv(),
@@ -172,7 +207,7 @@ export const runFileMutants = async (
     staticResults.map((result) => [result.mutant, result]),
   );
   for (const mutant of plan.mutants) {
-    if (opts.isAborted()) break;
+    if (opts.isAborted()) return null;
     if (suppressed.includes(mutant)) {
       recordMutantResult(
         {
@@ -190,19 +225,18 @@ export const runFileMutants = async (
     }
     const staticResult = staticByMutant.get(mutant);
     // No gate result means the run stopped before this mutant's gates finished.
-    if (staticResult === undefined) break;
+    if (staticResult === undefined) return null;
     const evaluation = await runTestsForStaticSurvivor(
       plan,
       staticResult,
       run,
       opts,
+      ctx,
       deps,
     );
-    if (evaluation.frozen !== undefined) {
-      // single-assignment-ignore: records first frozen batch on caller ref
-      frozen.current = { ...evaluation.frozen, file: plan.file, mutant };
-    }
-    if (opts.isAborted() || evaluation.status === "cancelled") break;
+    const stopCause = stopCauseOf(evaluation, plan.file, mutant);
+    if (stopCause !== null) return stopCause;
+    if (opts.isAborted() || evaluation.status === "cancelled") return null;
     recordMutantResult(
       {
         detectedBy: evaluation.detectedBy,
@@ -216,4 +250,5 @@ export const runFileMutants = async (
       totalMutants,
     );
   }
+  return null;
 };

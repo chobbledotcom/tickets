@@ -14,8 +14,11 @@ import {
 } from "#test/specs/support/world.ts";
 
 describe("Cucumber runner", () => {
-  it("checks unused steps only on full unfiltered runs", () => {
+  it("checks unused steps only on full unfiltered runs unless failFast aborted a failure", () => {
     expect(shouldCheckUnusedSteps({})).toBe(true);
+    expect(shouldCheckUnusedSteps({ failFast: true }, true)).toBe(true);
+    expect(shouldCheckUnusedSteps({ failFast: true }, false)).toBe(false);
+    expect(shouldCheckUnusedSteps({ failFast: false }, false)).toBe(true);
     expect(shouldCheckUnusedSteps({ paths: ["specs/example.feature"] })).toBe(
       false,
     );
@@ -75,6 +78,19 @@ describe("Cucumber runner", () => {
       paths: ["specs/a.feature"],
       tags: "@risk:high",
     });
+    expect(
+      parseSpecArgs([
+        "--no-harness",
+        "--fail-fast",
+        "--no-reports",
+        "specs/a.feature",
+      ]),
+    ).toEqual({
+      failFast: true,
+      harness: false,
+      paths: ["specs/a.feature"],
+      reports: false,
+    });
     expect(parseSpecArgs([])).toEqual({ paths: [] });
   });
 
@@ -112,6 +128,9 @@ describe("Cucumber runner", () => {
     );
     expect(() => parseSpecArgs(["--tags", "", "--bar"])).toThrow(
       "--tags needs a tag expression",
+    );
+    expect(() => parseSpecArgs(["--coverage", "--fail-fast"])).toThrow(
+      "--fail-fast cannot be combined with --coverage",
     );
   });
 

@@ -1,6 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { stateCell } from "#scripts/fp.ts";
+import type { BaselineFailure } from "#scripts/mutation/baseline.ts";
 import type { FileMutationPlan } from "#scripts/mutation/evaluate.ts";
 import type { Mutant } from "#scripts/mutation/generate.ts";
 import { mutantKey } from "#scripts/mutation/ignore.ts";
@@ -51,6 +53,7 @@ const options = (changes: Partial<FileRunOptions> = {}): FileRunOptions => ({
   isAborted: () => false,
   originals: new Map(),
   results: [],
+  specTestFiles: [],
   staticJobs: 3,
   staticWorkerParent: "/workers",
   testFiles: ["test/source.test.ts"],
@@ -61,8 +64,8 @@ const context = (
   changes: Partial<MutantLoopContext> = {},
 ): MutantLoopContext => ({
   counts: emptyCounts(),
-  frozen: { current: null },
   gates: [],
+  specBaselineLimit: stateCell<number | null>(null),
   timings: [{ file: "test/source.test.ts", ms: 5 }],
   totalMutants: plan.mutants.length,
   unconfirmedKeys: new Set(),
@@ -132,14 +135,7 @@ describe("mutation file coordinator", () => {
           staticResult(mutants[3]!, "survived"),
         ]);
       },
-      evaluateTests: (
-        _plan,
-        mutant,
-        run,
-        integrationFiles,
-        signal,
-        timings,
-      ) => {
+      evaluateTests: (_plan, mutant, run, broad, signal, timings) => {
         tested.push(mutant.anchor);
         expect(run.batchJobs).toBe(2);
         expect(run.limitMs).toBeNull();
@@ -147,7 +143,9 @@ describe("mutation file coordinator", () => {
         expect(run.plan?.(run.testFiles)).toEqual([
           { files: ["test/source.test.ts"], ms: 5 },
         ]);
-        expect(integrationFiles).toEqual(opts.integrationTestFiles);
+        expect(broad).toEqual({
+          integrationTestFiles: opts.integrationTestFiles,
+        });
         expect(signal.aborted).toBe(false);
         return Promise.resolve({
           detectedBy: null,
@@ -284,12 +282,19 @@ describe("mutation file coordinator", () => {
     await expectNoResult(opts, deps);
   });
 
-  it("keeps a frozen test batch as the run's named cause", async () => {
+  it("returns a frozen test batch as the run's named cause and stops before later mutants", async () => {
     const opts = options();
     const ctx = context();
-    const deps = withStaticSurvivor({
-      evaluateTests: () =>
-        Promise.resolve({
+    const calls = stateCell(0);
+    const deps = dependencies({
+      evaluateStatic: () =>
+        Promise.resolve([
+          staticResult(mutants[0]!, "survived"),
+          staticResult(mutants[1]!, "survived"),
+        ]),
+      evaluateTests: () => {
+        calls.update((count) => count + 1);
+        return Promise.resolve({
           detectedBy: null,
           frozen: {
             batch: ["test/source.test.ts"],
@@ -298,18 +303,23 @@ describe("mutation file coordinator", () => {
           },
           status: "cancelled",
           timings: [],
-        }),
+        });
+      },
     });
 
-    await runFileMutants(plan, opts, ctx, deps);
+    const stopCause = await runFileMutants(plan, opts, ctx, deps);
 
-    expect(ctx.frozen.current).toEqual({
-      batch: ["test/source.test.ts"],
-      durationMs: 90_000,
-      file: "/work/source.ts",
-      limitMs: 60_000,
-      mutant: mutants[0],
+    expect(stopCause).toEqual({
+      frozen: {
+        batch: ["test/source.test.ts"],
+        durationMs: 90_000,
+        file: "/work/source.ts",
+        limitMs: 60_000,
+        mutant: mutants[0],
+      },
+      kind: "frozen",
     });
+    expect(calls.get()).toBe(1);
     // A frozen batch gives no verdict, so it never becomes a scored result.
     expect(opts.results).toEqual([]);
   });
@@ -336,5 +346,44 @@ describe("mutation file coordinator", () => {
       "test runner failed",
     );
     expect(opts.originals.size).toBe(0);
+  });
+
+  it("forwards spec files with the shared baseline cell and stops before later mutants on baseline failure", async () => {
+    const opts = options({ specTestFiles: ["specs/example.feature"] });
+    const ctx = context();
+    const calls = stateCell(0);
+    const failure: BaselineFailure = {
+      message: "Unmutated specs/example.feature failed.",
+      output: "scenario failed",
+    };
+    const deps = dependencies({
+      evaluateStatic: () =>
+        Promise.resolve([
+          staticResult(mutants[0]!, "survived"),
+          staticResult(mutants[1]!, "survived"),
+        ]),
+      evaluateTests: (_plan, _mutant, _run, broad) => {
+        calls.update((count) => count + 1);
+        expect(broad).toEqual({
+          integrationTestFiles: opts.integrationTestFiles,
+          specs: {
+            baselineLimit: ctx.specBaselineLimit,
+            files: ["specs/example.feature"],
+          },
+        });
+        return Promise.resolve({
+          baselineFailure: failure,
+          detectedBy: null,
+          status: "cancelled",
+          timings: [],
+        });
+      },
+    });
+
+    const stopCause = await runFileMutants(plan, opts, ctx, deps);
+
+    expect(stopCause).toEqual({ failure, kind: "baseline" });
+    expect(calls.get()).toBe(1);
+    expect(opts.results).toEqual([]);
   });
 });

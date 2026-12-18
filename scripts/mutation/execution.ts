@@ -130,47 +130,45 @@ export const createStaticGates = (
 ];
 
 const runTestBatch: TestBatchRunner = async (batch, signal, env) => {
-  const [features, direct] = partition(isFeaturePath)(batch);
   const options = {
     cwd: projectRoot,
     env,
     signal,
   } as const;
-  const emptyOutput = (): BatchRunResult => ({ code: 0, output: "" });
-  if (direct.length > 0) {
-    const entries = await planIsolateEntries(direct);
-    try {
-      const result = await denoExitDetail(
-        [
-          "test",
-          "--no-check",
-          "--fail-fast",
-          "--allow-all",
-          "--parallel",
-          "--preload",
-          "./test/test-utils/preload.ts",
-          "--v8-flags=--expose-gc",
-          ...entries.runArgs,
-        ],
-        options,
-      );
-      if (result.code !== 0) return result;
-    } finally {
-      await entries.cleanup();
-    }
+  if (batch.every(isFeaturePath)) {
+    return await denoExitDetail(
+      [
+        "run",
+        "--v8-flags=--expose-gc",
+        "-A",
+        "./scripts/run-specs.ts",
+        "--no-harness",
+        "--no-reports",
+        "--fail-fast",
+        ...batch,
+      ],
+      options,
+    );
   }
-  return features.length === 0
-    ? emptyOutput()
-    : await denoExitDetail(
-        [
-          "run",
-          "--v8-flags=--expose-gc",
-          "-A",
-          "./scripts/run-specs.ts",
-          ...features,
-        ],
-        options,
-      );
+  const entries = await planIsolateEntries(batch);
+  try {
+    return await denoExitDetail(
+      [
+        "test",
+        "--no-check",
+        "--fail-fast",
+        "--allow-all",
+        "--parallel",
+        "--preload",
+        "./test/test-utils/preload.ts",
+        "--v8-flags=--expose-gc",
+        ...entries.runArgs,
+      ],
+      options,
+    );
+  } finally {
+    await entries.cleanup();
+  }
 };
 
 export interface TestExecutionDeps {

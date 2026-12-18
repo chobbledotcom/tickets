@@ -215,6 +215,9 @@ describe("mutation test execution", () => {
         "--v8-flags=--expose-gc",
         "-A",
         "./scripts/run-specs.ts",
+        "--no-harness",
+        "--no-reports",
+        "--fail-fast",
         "specs/payments/example.feature",
       ],
     ]);

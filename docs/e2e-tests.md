@@ -211,10 +211,13 @@ imports and that are not pure. Type-only imports are free. The registry at
 ### Deleting a test
 
 A deleted test changes no `src/` file, so the gate mutates the `src/` file that
-the test mirrored. Black-box tests run in the integration stage, after the
-direct tests. A source can stand on black-box tests alone. Every mutant must
-still die. Coverage alone does not show that a test is safe to delete. A unit
-test of a pure parser can kill mutants that no page test reaches.
+the test mirrored. Black-box tests run in the integration stage after the direct
+tests, and Cucumber Features under `specs/` run in the spec stage after that.
+The runner baselines Cucumber Features on demand when a mutant survives the
+earlier stages. A source can stand on black-box tests or Cucumber Features
+alone. Every mutant must still die. Coverage alone does not show that a test is
+safe to delete. A unit test of a pure parser can kill mutants that no page test
+reaches.
 
 ### Where the requests go
 

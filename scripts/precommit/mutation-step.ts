@@ -22,12 +22,12 @@
  * exceeds `STALE_BASE_SOURCE_LIMIT`.
  *
  * It mutates every changed `src/` file and demands a 100% kill rate. The runner
- * pairs mirror-located tests with their source and runs them first. Changed
- * tests under `test/integration/`, `test/e2e/`, or `specs/` are the later
- * integration stage. A changed Cucumber step or support file selects every
- * Feature. Direct tests come from the whole checkout, not just the branch diff,
- * so an unchanged test still proves a changed source. The whole source file is
- * mutated regardless of how little of it changed.
+ * pairs mirror-located tests with their source and runs them first. Black-box
+ * tests and changed tests under `test/integration/` or `test/e2e/` are the
+ * integration stage, and Cucumber Features under `specs/` are the later spec
+ * stage (baselined on demand). Direct tests come from the whole checkout, not
+ * just the branch diff, so an unchanged test still proves a changed source. The
+ * whole source file is mutated regardless of how little of it changed.
  *
  * Known limitations (this is a best-effort *local* check; `deno task mutation`
  * is the precise manual tool):
@@ -52,8 +52,9 @@
  * `scripts/precommit-mutation.ts` wires in the real implementations.
  */
 
-import { compact, mapSequential, range } from "#fp";
+import { compact, mapSequential, range, unique } from "#fp";
 import { selectMutationTests } from "#scripts/mutation/test-map.ts";
+import { isSpecFeature } from "#scripts/specs/paths.ts";
 import { commentSpans } from "#scripts/typescript-lex.ts";
 import { nonBlankLines } from "#shared/split.ts";
 import type { RunCommand } from "./git.ts";
@@ -86,14 +87,18 @@ export interface MutationStepDeps {
   runMutation: RunMutation;
 }
 
-const isSourceFile = (path: string): boolean =>
-  path.startsWith("src/") && (path.endsWith(".ts") || path.endsWith(".tsx"));
+const isUnderWithExt =
+  (prefix: string, suffix: string) =>
+  (path: string): boolean =>
+    path.startsWith(prefix) &&
+    (path.endsWith(`${suffix}.ts`) || path.endsWith(`${suffix}.tsx`));
+
+const isSourceFile = isUnderWithExt("src/", "");
+
+const isDirectTestFile = isUnderWithExt("test/", ".test");
 
 const isTestFile = (path: string): boolean =>
-  (path.startsWith("test/") &&
-    (path.endsWith(".test.ts") || path.endsWith(".test.tsx"))) ||
-  (path.startsWith("test/specs/") && path.endsWith(".ts")) ||
-  (path.startsWith("specs/") && path.endsWith(".feature"));
+  isDirectTestFile(path) || isSpecFeature(path);
 
 /** Split changed paths into the src files we mutate and the tests we run. A
  *  path that is neither (docs, scripts, config) is dropped. */
@@ -205,7 +210,7 @@ const sourcesOfDeletedTests = async (
   }
   return compact(
     await mapSequential((test: string) => mirroredSourceOrNull(run, test))(
-      partitionChanged(nonBlankLines(result.stdout)).tests,
+      nonBlankLines(result.stdout).filter(isDirectTestFile),
     ),
   );
 };
@@ -242,7 +247,7 @@ export const changedFiles = async (
   const changedSources = await withCodeChanges(run, base, changed.sources);
   const mirrored = await sourcesOfDeletedTests(run, base);
   return {
-    sources: [...new Set([...changedSources, ...mirrored])],
+    sources: unique([...changedSources, ...mirrored]),
     tests: changed.tests,
   };
 };
