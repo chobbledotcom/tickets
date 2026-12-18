@@ -1,4 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
 import { thingsGroupedTogether } from "#test/specs/support/bundles.ts";
 import {
@@ -187,10 +188,9 @@ Then(
     name: string,
     image: string,
   ): Promise<void> {
-    expectShownImage(
-      (await visitorOpensBooking(this, name)).page,
-      await imageNamed(image),
-    );
+    const browser = await visitorOpensBooking(this, name);
+    expect(browser.answered).toBe(200);
+    expectShownImage(browser.page, await imageNamed(image));
   },
 );
 
@@ -201,10 +201,9 @@ Then(
     name: string,
     image: string,
   ): Promise<void> {
-    expectShownImage(
-      (await visitorReadsSharedPage(this, name)).page,
-      await imageNamed(image),
-    );
+    const browser = await visitorReadsSharedPage(this, name);
+    expect(browser.answered).toBe(200);
+    expectShownImage(browser.page, await imageNamed(image));
   },
 );
 
@@ -248,18 +247,23 @@ Then(
     firstImage: string,
     secondImage: string,
   ): Promise<void> {
-    const page = (
-      await visitorReadsTwoThingsFromOnePage(this, firstThing, secondThing)
-    ).page;
-    expectShownImage(page, await imageNamed(firstImage));
-    expectShownImage(page, await imageNamed(secondImage));
+    const browser = await visitorReadsTwoThingsFromOnePage(
+      this,
+      firstThing,
+      secondThing,
+    );
+    expect(browser.answered).toBe(200);
+    expectShownImage(browser.page, await imageNamed(firstImage));
+    expectShownImage(browser.page, await imageNamed(secondImage));
   },
 );
 
 Then(
   "their ticket shows the image {word}",
   async function (this: TicketsWorld, image: string): Promise<void> {
-    expectShownImage((await openTicket(this)).page, await imageNamed(image));
+    const browser = await openTicket(this);
+    expect(browser.answered).toBe(200);
+    expectShownImage(browser.page, await imageNamed(image));
   },
 );
 
@@ -270,7 +274,9 @@ Then(
     name: string,
     image: string,
   ): Promise<void> {
-    const html = (await visitorOpensBooking(this, name)).currentHtml;
+    const browser = await visitorOpensBooking(this, name);
+    expect(browser.answered).toBe(200);
+    const html = browser.currentHtml;
     assert(!html.includes('<img src=""'));
     assertStringIncludes(html, `<p>${image}</p>`);
   },

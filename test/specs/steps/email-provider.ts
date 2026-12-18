@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   fromAddressTheBoxShows,
   howTheSiteSends,
@@ -15,6 +15,10 @@ import {
   settingsCopy,
   siteAlreadySendsThrough,
 } from "#test/specs/support/email-provider.ts";
+import {
+  expectFormFlashBanner,
+  type FlashKind,
+} from "#test/specs/support/flash.ts";
 import {
   type TicketsWorld,
   whatTheyWereTold,
@@ -139,8 +143,11 @@ Then(
 Then(
   "the owner is told the email settings were updated",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFormFlashBanner(
+      scenarioBrowser(this),
+      "settings-email",
+      "/admin/settings/emails",
+      "success",
       await settingsCopy("success.email_settings_updated"),
     );
   },
@@ -149,8 +156,11 @@ Then(
 Then(
   "the owner is told the email provider was disabled",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFormFlashBanner(
+      scenarioBrowser(this),
+      "settings-email",
+      "/admin/settings/emails",
+      "success",
       await settingsCopy("success.email_provider_disabled"),
     );
   },
@@ -228,11 +238,28 @@ Then(
   },
 );
 
+const expectTestFormFlash = (
+  world: TicketsWorld,
+  kind: FlashKind,
+  message: string,
+): string => {
+  const browser = scenarioBrowser(world);
+  expect(browser.currentUrl).toBe("/admin/settings/emails");
+  return expectFormFlashBanner(
+    browser,
+    "settings-email-test",
+    "/admin/settings/emails",
+    kind,
+    message,
+  );
+};
+
 Then(
   "the owner is told no business email is set",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectTestFormFlash(
+      this,
+      "error",
       await settingsCopy("error.no_business_email"),
     );
   },
@@ -241,8 +268,9 @@ Then(
 Then(
   "the owner is told the test email was sent",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectTestFormFlash(
+      this,
+      "success",
       await settingsCopy("success.test_email_sent", { status: 200 }),
     );
   },
@@ -255,8 +283,9 @@ Then(
     status: number,
     reason: string,
   ): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectTestFormFlash(
+      this,
+      "error",
       await settingsCopy("error.test_email_failed_reason", { reason, status }),
     );
   },
@@ -265,13 +294,10 @@ Then(
 Then(
   "the owner is told the test failed with {int}, and no reason",
   async function (this: TicketsWorld, status: number): Promise<void> {
-    const told = whatTheyWereTold(this, ORGANISER);
-    assertStringIncludes(
-      told,
-      await settingsCopy("error.test_email_failed", { status }),
-    );
-    // The bare wording only means something beside its absence: the sentence
-    // that carries a reason contains this one as a prefix.
+    const expected = await settingsCopy("error.test_email_failed", { status });
+    const told = expectTestFormFlash(this, "error", expected);
+    // Exact wording: the sentence that carries a reason shares this prefix.
+    expect(told).toBe(expected);
     assert(!told.includes("provider said"));
   },
 );
@@ -279,8 +305,9 @@ Then(
 Then(
   "the owner is told the test failed with no response",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectTestFormFlash(
+      this,
+      "error",
       await settingsCopy("error.test_email_no_response"),
     );
   },

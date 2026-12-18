@@ -3,7 +3,7 @@
  * the organiser is told when the site refuses to keep the note.
  */
 
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { regionShowsPicture } from "#test/specs/support/attendee-images.ts";
 import {
@@ -13,8 +13,8 @@ import {
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
 import {
-  noteKeptAbout,
   noteTooLongMessage,
+  recordKeptAbout,
   recordNoteWithPicture,
   saveRecordWithOverLongNote,
 } from "#test/specs/support/record-note-images.ts";
@@ -87,10 +87,11 @@ Then(
 Then(
   "the organiser is told the note is too long",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      browserSeenBy(this, CUSTOMER).pageText,
-      noteTooLongMessage(),
-    );
+    const browser = browserSeenBy(this, CUSTOMER);
+    expect(browser.answered).toBe(200);
+    expect(browser.redirectedTo).toBe("");
+    assert(!browser.currentHtml.includes('class="entity-tabs"'));
+    assertStringIncludes(browser.pageText, noteTooLongMessage());
   },
 );
 
@@ -101,6 +102,8 @@ Then(
       this.noteImage,
       "the picture a story named",
     ).noteText;
-    expect(await noteKeptAbout(who)).toBe(typedBefore);
+    const record = await recordKeptAbout(who);
+    expect(record.adminNotes).toBe(typedBefore);
+    expect(record.publicBookingCount).toBe(0);
   },
 );

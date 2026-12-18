@@ -1,7 +1,7 @@
 /** Somebody the site emails follows the link in their copy and chooses what
  * may be sent to them. */
 
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import {
@@ -21,6 +21,7 @@ import {
   CHOICES_PATH,
   changesTheirMind,
   choicesLinkIn,
+  choicesPathFor,
   countedAsAskedNotToHear,
   deletesTheirData,
   followsChoicesLink,
@@ -29,10 +30,8 @@ import {
   READER,
   recordKeptUnderTheirCode,
 } from "#test/specs/support/email-choices.ts";
-import {
-  type TicketsWorld,
-  whatTheyWereTold,
-} from "#test/specs/support/world.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The person in the scenarios that never send an email first: somebody the
@@ -71,8 +70,13 @@ Then(
   "they land on their own choices page, still subscribed to promotions",
   function (this: TicketsWorld): void {
     const browser = browserSeenBy(this, READER);
+    expect(browser.answered).toBe(200);
     expect(browser.currentUrl).toBe(CHOICES_PATH);
+    assertStringIncludes(browser.pageText, t("unsubscribe.email_preferences"));
     assertStringIncludes(browser.pageText, t("unsubscribe.subscribed_message"));
+    assertStringIncludes(browser.pageText, t("unsubscribe.forget_explainer"));
+    expect(pageOffersChoice(browser, "unsubscribe")).toBe(true);
+    expect(pageOffersChoice(browser, "forget")).toBe(true);
   },
 );
 
@@ -85,11 +89,15 @@ When(
 
 Then(
   "they are told they have unsubscribed",
-  function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, READER),
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = browserSeenBy(this, READER);
+    expectFlashBanner(
+      browser,
+      await choicesPathFor(addressOfTheReader(this)),
+      "info",
       t("unsubscribe.unsubscribed_flash"),
     );
+    assert(!browser.currentHtml.includes('class="success"'));
   },
 );
 
@@ -103,9 +111,17 @@ Then(
 Then(
   "their page offers them a way back in",
   function (this: TicketsWorld): void {
-    expect(pageOffersChoice(browserSeenBy(this, READER), "resubscribe")).toBe(
-      true,
+    const browser = browserSeenBy(this, READER);
+    expect(browser.answered).toBe(200);
+    // Body copy (distinct from the info flash banner) must switch to the
+    // unsubscribed state alongside the Resubscribe button.
+    assertStringIncludes(
+      browser.currentHtml,
+      t("unsubscribe.unsubscribed_message"),
     );
+    assertStringIncludes(browser.pageText, t("unsubscribe.changed_mind"));
+    assert(!browser.pageText.includes(t("unsubscribe.subscribed_message")));
+    expect(pageOffersChoice(browser, "resubscribe")).toBe(true);
   },
 );
 
@@ -125,11 +141,15 @@ When(
 
 Then(
   "they are told they have resubscribed",
-  function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, READER),
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = browserSeenBy(this, READER);
+    expectFlashBanner(
+      browser,
+      await choicesPathFor(addressOfTheReader(this)),
+      "success",
       t("unsubscribe.resubscribed_flash"),
     );
+    assert(!browser.currentHtml.includes('class="info"'));
   },
 );
 
@@ -150,8 +170,10 @@ When(
 Then(
   "they are told their record was deleted",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, READER),
+    expectFlashBanner(
+      browserSeenBy(this, READER),
+      `${CHOICES_PATH}?flash=`,
+      "success",
       t("unsubscribe.deleted_flash"),
     );
   },
@@ -174,10 +196,9 @@ When(
 );
 
 Then("they are told the link is invalid", function (this: TicketsWorld): void {
-  assertStringIncludes(
-    browserSeenBy(this, READER).pageText,
-    t("unsubscribe.invalid_link"),
-  );
+  const browser = browserSeenBy(this, READER);
+  expect(browser.answered).toBe(200);
+  assertStringIncludes(browser.pageText, t("unsubscribe.invalid_link"));
 });
 
 Then(
