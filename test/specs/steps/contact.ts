@@ -14,10 +14,11 @@ import {
   sendingIsBroken,
   spamCheckWasAsked,
   spamProtectionIsOn,
+  visitorBrowser,
   visitorIsOfferedAForm,
   visitorWrites,
-  whatVisitorWasTold,
 } from "#test/specs/support/contact.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { CONTACT_OWNER_EMAIL } from "#test-utils/settings.ts";
@@ -100,16 +101,16 @@ Then(
 );
 
 Then("the visitor is told it was sent", function (this: TicketsWorld): void {
-  assertStringIncludes(whatVisitorWasTold(this), SENT);
+  expectFlashBanner(visitorBrowser(this), "/contact", "success", SENT);
 });
 
 /** Being turned away, whichever way the site words it. Both wordings are read
  * from production, and both must also fail to say the message went — being
  * told "sent" alongside an apology would still leave the visitor waiting. */
 const expectTurnedAway = function (this: TicketsWorld, wording: string): void {
-  const told = whatVisitorWasTold(this);
-  assertStringIncludes(told, wording);
-  assert(!told.includes(SENT));
+  const browser = visitorBrowser(this);
+  expectFlashBanner(browser, "/contact", "error", wording);
+  assert(!browser.pageText.includes(SENT));
 };
 
 Then("the visitor is told it could not be sent", function (this: TicketsWorld) {
@@ -134,8 +135,8 @@ Then("nothing reaches the owner", function (this: TicketsWorld): void {
 Then(
   "the spam checker was never even asked",
   function (this: TicketsWorld): void {
-    // A message with no solved puzzle is turned down before anybody is asked,
-    // so a site that started asking about empty answers would fail here.
+    // Either spam protection is off or the submission carried no solved puzzle:
+    // in both cases the site must never call the external checker.
     expect(spamCheckWasAsked(this)).toBe(false);
   },
 );

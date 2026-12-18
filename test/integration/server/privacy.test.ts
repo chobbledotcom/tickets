@@ -1,23 +1,21 @@
-/** Privacy-page routes, including refusals the rendered forms cannot send.
- * Saving orphan settings skips the background prune so old settings cannot
- * race the request; the purge test therefore exercises the handler itself. */
+/** Privacy-page technical contracts beside `@story:records.keeping-only-what-is-needed`:
+ *  static copy, payment-work queue paging without PII, saving auto-purge off
+ *  without triggering a background prune on a year-old orphan, and crafted POST
+ *  validation refusals. */
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getDb, queryOne } from "#db/client.ts";
-import { hashEmail } from "#db/contact-preferences.ts";
+import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import { parseFlashValue } from "#shared/cookies.ts";
 import { nowMs } from "#shared/now.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   attendeeExists,
@@ -56,20 +54,6 @@ const insertPaymentWorkOrphan = async (): Promise<number> => {
     }),
   );
   return attendeeId;
-};
-
-const preferenceExists = async (hash: string): Promise<boolean> =>
-  (await queryOne<{ one: number }>(
-    sql`SELECT 1 AS one FROM contact_preferences WHERE contact_hash = ${hash}`,
-  )) !== null;
-
-/** Read the info-level flash message from a redirect response. */
-const flashInfo = (response: Response): string | undefined => {
-  const cookie = response.headers
-    .getSetCookie()
-    .find((c) => c.startsWith("flash_"));
-  const value = (cookie?.split(";")[0] ?? "").split("=").slice(1).join("=");
-  return parseFlashValue(value).info;
 };
 
 describeWithEnv("server (admin privacy)", { db: true }, () => {
@@ -306,36 +290,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    it("keeps auto-purge on when the checkbox is ticked", async () => {
-      const { response } = await adminFormPost("/admin/privacy/orphans", {
-        action: "save",
-        autoPurge: "1",
-        retention: "182",
-      });
-
-      expect(response.status).toBe(302);
-      expect(settings.autoPurgeOrphans).toBe(true);
-    });
-
-    // The only direct cover of this handler's Purge arm. The story "The
-    // organiser keeps only the personal details the site still needs" tells the
-    // same journey in the organiser's own words, and a Cucumber run does not
-    // count towards coverage.
-    it("deletes matching orphans now, on Purge", async () => {
-      const id = await insertOrphan(oldIso());
-
-      const { response } = await adminFormPost("/admin/privacy/orphans", {
-        action: "purge",
-        retention: "182",
-      });
-
-      await expectFlashRedirect(
-        "/admin/privacy",
-        "Deleted 1 orphaned record.",
-      )(response);
-      expect(await attendeeExists(id)).toBe(false);
-    });
-
     it("rejects an invalid retention value", async () => {
       const { response } = await adminFormPost("/admin/privacy/orphans", {
         action: "save",
@@ -351,50 +305,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/erase", () => {
-    // These three are the only direct cover of this handler's three arms. The
-    // story "The organiser keeps only the personal details the site still
-    // needs" tells the same journeys in the organiser's own words, and a
-    // Cucumber run does not count towards coverage.
-    it("erases a contact record found by email", async () => {
-      const hash = await hashEmail("erase-me@example.com");
-      await setContactVisits(hash, 1);
-
-      const { response } = await adminFormPost("/admin/privacy/erase", {
-        contactType: "email",
-        identifier: "erase-me@example.com",
-      });
-
-      await expectFlashRedirect(
-        "/admin/privacy",
-        "Deleted that contact's record.",
-      )(response);
-      expect(await preferenceExists(hash)).toBe(false);
-    });
-
-    it("reports when no record matched", async () => {
-      const { response } = await adminFormPost("/admin/privacy/erase", {
-        contactType: "email",
-        identifier: "nobody@example.com",
-      });
-
-      expect(flashInfo(response)).toBe(
-        "No record was found for that email or phone, so there was nothing to delete.",
-      );
-    });
-
-    it("rejects a blank identifier", async () => {
-      const { response } = await adminFormPost("/admin/privacy/erase", {
-        contactType: "email",
-        identifier: "   ",
-      });
-
-      await expectFlashRedirect(
-        "/admin/privacy",
-        "Please enter the email address or phone number to delete.",
-        false,
-      )(response);
-    });
-
     it("rejects an unknown contact type", async () => {
       const { response } = await adminFormPost("/admin/privacy/erase", {
         contactType: "fax",

@@ -48,10 +48,10 @@ Feature: An organiser reads and corrects the record kept about someone
 
     @case:contact-record.a-refused-note-comes-back-with-its-picture
     Scenario: The organiser saves a note that is too long
-      Given the site has a note about Sam with a picture called "Poster" in it
+      Given the site has a note about Sam with a picture called "Note Poster" in it
       When the organiser saves Sam's record with a note past the length limit
       Then the organiser is told the note is too long
-      And the returned note shows the "Poster" picture
+      And the returned note shows the "Note Poster" picture
       And the note kept about Sam still holds what was typed before
 
   @rule:attendees.the-organiser-can-put-the-record-right

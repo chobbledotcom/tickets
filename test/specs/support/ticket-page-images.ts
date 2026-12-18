@@ -84,8 +84,10 @@ export const expectShownImageInPackageSection = async (
   image: string,
   memberName?: string,
 ): Promise<void> => {
+  const browser = await visitorReadsMixedPage(world, packageName, extraName);
+  expect(browser.answered).toBe(200);
   const section = packageSection(
-    (await visitorReadsMixedPage(world, packageName, extraName)).page,
+    browser.page,
     packageGroupNamed(world, packageName),
   );
   const scope =

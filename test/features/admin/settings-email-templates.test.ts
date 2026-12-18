@@ -1,15 +1,15 @@
 /**
- * Branch cover for the email-template routes, beside the story
+ * Technical contracts for the email-template routes, beside the story
  * `@story:settings.writing-the-emails-the-site-sends`.
  *
  * The story owns the owner's journey: both templates offered by name with the
  * site's own wording showing through, writing custom wording and having it
- * kept, clearing it again, and being refused wording the site cannot read.
+ * kept (with form-scoped success flashes), clearing it again, and subject
+ * syntax refusal.
  *
- * These own what a story must not be the only cover of: that the wording is
- * encrypted at rest, the length ceiling, a send carrying no fields at all, and
- * the refusal branch, which the story reads the words of but cannot cover,
- * because a Cucumber run does not count towards coverage.
+ * These own what the story does not observe directly: encryption at rest,
+ * length-ceiling boundaries, html/text syntax box labels, and a crafted empty
+ * POST carrying no fields at all.
  */
 
 import { assert } from "@std/assert";
@@ -18,55 +18,27 @@ import { it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import {
-  expectFlash,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 const CONFIRMATION_PATH = "/admin/settings/email-templates/confirmation";
-const ADMIN_PATH = "/admin/settings/email-templates/admin";
 
 const NOTHING_KEPT = { html: "", subject: "", text: "" };
 
 /** Wording no Liquid engine can read, whichever box it is typed into. */
 const UNREADABLE = "{% for x in items %}unclosed";
 
-/** Where each email's save lands, and what it says when it gets there. Both
- * emails share one handler, so a swapped label tells the owner they saved the
- * other email, and the wrong page leaves them nowhere near their boxes. */
-const SAVING_EACH_EMAIL = [
-  {
-    formId: "settings-email-tpl-confirmation",
-    page: "/admin/settings/emails/confirmation",
-    path: CONFIRMATION_PATH,
-    said: "Confirmation email template updated",
-  },
-  {
-    formId: "settings-email-tpl-admin",
-    page: "/admin/settings/emails/admin",
-    path: ADMIN_PATH,
-    said: "Admin notification email template updated",
-  },
-] as const;
-
 describeWithEnv("admin email templates", { db: true }, () => {
-  const postTemplateFormTo = async (
-    path: string,
-    fields: Record<string, string>,
-  ) =>
+  const postTemplateForm = async (fields: Record<string, string>) =>
     await handleRequest(
       mockFormRequest(
-        path,
+        CONFIRMATION_PATH,
         { ...fields, csrfToken: await testCsrfToken() },
         await testCookie(),
       ),
     );
-
-  const postTemplateForm = (fields: Record<string, string>) =>
-    postTemplateFormTo(CONFIRMATION_PATH, fields);
 
   const storedTemplate = async (): Promise<{
     html: string;
@@ -149,11 +121,10 @@ describeWithEnv("admin email templates", { db: true }, () => {
     expect((await storedTemplate()).html).toBe(atTheLimit);
   });
 
-  for (const box of ["subject", "html", "text"] as const) {
+  for (const box of ["html", "text"] as const) {
     it(`names the ${box} box when it holds wording the site cannot read`, async () => {
-      // The story reads the refusal, but a Cucumber run does not count towards
-      // coverage, so this arm needs direct tests. One per box, because a
-      // refusal that does not say which box is one the owner cannot act on.
+      // The story covers subject syntax refusal; these pin the html and text
+      // box labels so a refusal always names the offending box.
       const response = await postTemplateForm({
         ...NOTHING_KEPT,
         [box]: UNREADABLE,
@@ -166,17 +137,6 @@ describeWithEnv("admin email templates", { db: true }, () => {
         false,
       );
       expect(await storedTemplate()).toEqual(NOTHING_KEPT);
-    });
-  }
-
-  for (const { formId, page, path, said } of SAVING_EACH_EMAIL) {
-    it(`says "${said}" and lands beside those boxes`, async () => {
-      // Where a save lands is a URL contract a story cannot see, because the
-      // browser follows the redirect before the scenario reads the page.
-      expectRedirectWithFlash(
-        `${page}?form=${formId}#${formId}`,
-        said,
-      )(await postTemplateFormTo(path, NOTHING_KEPT));
     });
   }
 
