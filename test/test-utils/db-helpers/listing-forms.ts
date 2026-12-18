@@ -222,7 +222,7 @@ const buildUpdateStringFields = (
 /* jscpd:ignore-end */
 
 export const buildUpdateListingForm = (
-  updates: Partial<ListingInput> & { assignUndatedTo?: string },
+  updates: Partial<ListingInput>,
   existing: ListingWithCount,
   adminLevel: AdminLevel = "owner",
 ): TestFormValues => {
@@ -242,11 +242,6 @@ export const buildUpdateListingForm = (
       ),
       dateDate: dateParts.date,
       dateTime: dateParts.time,
-      // A switch that must date undated bookings first carries the organiser's
-      // chosen day under this field; the save then moves them and flips.
-      ...(updates.assignUndatedTo === undefined
-        ? {}
-        : { assignUndatedTo: updates.assignUndatedTo }),
     },
     adminLevel,
   );
