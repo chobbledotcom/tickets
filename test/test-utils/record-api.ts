@@ -39,7 +39,10 @@ export const WIDGET_ENTRY = {
 /** The plan a widget write receives. */
 export type WidgetPlan = WritePlan<string, never, Input, Row>;
 
-type Config = RecordApiConfig<typeof WIDGET_ENTRY, Shape, string>;
+type Config = Extract<
+  RecordApiConfig<typeof WIDGET_ENTRY, Shape, string>,
+  { updateFromBody?: never }
+>;
 
 /** A handler the tests do not call. */
 export const unused: RouteHandlerFn = () =>
