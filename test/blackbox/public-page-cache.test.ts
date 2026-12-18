@@ -257,11 +257,36 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(disabled.headers.get("etag")).toBeNull();
   });
 
+  it("keeps a home page private when a migration ends during the render", async () => {
+    await enablePublicSite();
+    const db = rawDbClient();
+    await db.execute({
+      args: [new Date().toISOString()],
+      sql: "INSERT INTO settings (key, value) VALUES ('migration_lock', ?)",
+    });
+    using _finish = aroundDbRead(
+      (query) => query.includes("pragma_schema_version"),
+      async (read) => {
+        const result = await read();
+        await db.execute({
+          sql: "DELETE FROM settings WHERE key = 'migration_lock'",
+        });
+        return result;
+      },
+    );
+    const response = await browse("/");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(getHeader(response, "cache-control")).toBe("private, no-store");
+  });
+
   it("does not reuse a public page for a cookie or another resource", async () => {
     await enablePublicSite();
     await browse("/");
     const tag = getHeader(await browse("/"), "etag");
-    await revalidate("/", tag);
+    const reads = await revalidate("/", tag);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).not.toContain("SELECT key, value FROM settings");
     const personal = await browse("/", {
       cookie: "visitor=1",
       "if-none-match": tag,

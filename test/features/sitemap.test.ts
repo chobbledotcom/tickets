@@ -37,8 +37,13 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     // on. The document answers 404 instead of an error, like robots.txt.
     await enablePublicSite();
     await executeWithoutCacheInvalidation(sql`DROP TABLE settings`);
-    const response = await handleRequest(mockRequest("/sitemap.xml"));
-    expect(response.status).toBe(404);
+    const conditional = { headers: { "if-none-match": "*" } };
+    for (const options of [{}, conditional]) {
+      const request = mockRequest("/sitemap.xml", options);
+      const response = await handleRequest(request);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("etag")).toBeNull();
+    }
   });
 
   it("rethrows a settings failure that is not a missing table", async () => {

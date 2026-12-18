@@ -1,4 +1,5 @@
 import { executeBatch, queryAll } from "#db/client.ts";
+import type { SettingRow } from "#db/settings/cache.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import {
   ACTIVITY_LOG_BACKFILL_INTERVAL_MS,
@@ -24,10 +25,8 @@ const ACTIVITY_MARKERS = [
 ] as const;
 const OLD_MARKERS = [...PRUNE_MARKERS, ...ACTIVITY_MARKERS];
 
-type MarkerRow = { key: string; value: string };
-
 const markerTime = (
-  rows: MarkerRow[],
+  rows: SettingRow[],
   keys: readonly string[],
   intervalMs: number,
   fallback: number,
@@ -48,7 +47,7 @@ export default schemaMigration(
     newTables: ["maintenance_tasks"],
   },
   async () => {
-    const rows = await queryAll<MarkerRow>(
+    const rows = await queryAll<SettingRow>(
       sql`SELECT key, value FROM settings
         WHERE key IN (${sqlList(OLD_MARKERS)})`,
     );

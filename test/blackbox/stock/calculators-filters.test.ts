@@ -6,15 +6,20 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { StockLocationRowSchema } from "#shared/admin-api-stock.ts";
 import { StockItemSummarySchema } from "#shared/stock/wire.ts";
 import {
+  addBulkItem,
   addItem,
   itemBody,
   moveItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
-import { addLocation, moveLocation } from "#test/blackbox/stock/locations.ts";
+import {
+  addLocation,
+  listed,
+  moveLocation,
+  savedRow,
+} from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -22,6 +27,83 @@ describeWithEnv(
   "blackbox > stock calculators and filters",
   { db: true },
   () => {
+    it("rounds once for the shelf and its bin, with packed space separate", async () => {
+      const room = await stockRoom();
+      const shelf = await addLocation(room.api, ["shelf", "S"], {
+        max_volume_cm3: 1,
+        max_weight_g: 3,
+      });
+      const bin = await addLocation(room.api, ["bin", "B", shelf.path]);
+      const size = { height_mm: 5, length_mm: 5, weight_g: 1, width_mm: 5 };
+      const box = await addItem(
+        room.api,
+        itemBody(room, { ...size, location_id: bin.id }),
+      );
+      const clips = await addBulkItem(room, {
+        ...size,
+        location_id: bin.id,
+        quantity: 2,
+      });
+      const link = await room.api.post(
+        `/api/admin/stock-items/${box.id}/accessories`,
+        { accessory_item_id: clips.id, packed_inside_parent: true },
+      );
+      expect(link.status).toBe(201);
+      await addItem(
+        room.api,
+        itemBody(room, { ...size, location_id: shelf.id, sku: "TAG" }),
+      );
+      const rows = await listed(room.api);
+      const parent = rows.find((row) => row.id === shelf.id);
+      expect(parent?.capacity).toMatchObject({
+        footprint_cm2: { packed_inside: 1, total: 1 },
+        item_count: 3,
+        total_quantity: 4,
+        volume_cm3: { overloaded: false, packed_inside: 1, used: 1 },
+        weight_g: { overloaded: true, remaining: -1, used: 4 },
+      });
+      const detail = await room.api.get(
+        `/api/admin/stock-locations/${shelf.id}`,
+      );
+      expect(savedRow(detail)).toEqual(parent);
+      const items = await room.api.get(
+        `/api/admin/stock-items?location_id=${shelf.id}`,
+      );
+      expect(items.body).toMatchObject({
+        summary: {
+          volume_cm3: { packed_inside: 1, total: 1 },
+          weight_g: { total: 4 },
+        },
+      });
+    });
+
+    it("returns safe totals for a large bulk load and still warns about the limit", async () => {
+      const room = await stockRoom();
+      const bin = await addLocation(room.api, ["bin", "Large"], {
+        max_weight_g: 1,
+      });
+      await addBulkItem(room, {
+        height_mm: 100_000,
+        length_mm: 100_000,
+        location_id: bin.id,
+        quantity: 100_000_000,
+        weight_g: 1_000_000_000,
+        width_mm: 100_000,
+      });
+      const max = Number.MAX_SAFE_INTEGER;
+      const rows = await listed(room.api);
+      expect(rows.find((row) => row.id === bin.id)?.capacity).toMatchObject({
+        footprint_cm2: { total: max },
+        volume_cm3: { used: max },
+        weight_g: {
+          overloaded: true,
+          percent: max,
+          remaining: Number.MIN_SAFE_INTEGER,
+          used: max,
+        },
+      });
+    });
+
     it("computes location capacity meters, listing stock totals, and declarative filters with HTML/API parity", async () => {
       const room = await stockRoom();
       await room.app.submit("/admin/features/attributes", { enabled: "true" });
@@ -139,11 +221,7 @@ describeWithEnv(
       ).toBe(201);
 
       // Verify location capacities on API list, detail, and transition.
-      const locList = await room.api.get("/api/admin/stock-locations");
-      expect(locList.status).toBe(200);
-      const locations = (locList.body as { "stock-locations": unknown[] })[
-        "stock-locations"
-      ].map((row) => v.parse(StockLocationRowSchema, row));
+      const locations = await listed(room.api);
       const shelfRow = locations.find((l) => l.id === shelf.id);
       const binRow = locations.find((l) => l.id === bin.id);
       expect(shelfRow?.capacity.weight_g).toEqual({
@@ -171,12 +249,7 @@ describeWithEnv(
         bin.revision,
       );
       expect(movedBin.status).toBe(200);
-      expect(
-        v.parse(
-          StockLocationRowSchema,
-          (movedBin.body as { location: unknown }).location,
-        ).capacity.weight_g.overloaded,
-      ).toBe(true);
+      expect(savedRow(movedBin).capacity.weight_g.overloaded).toBe(true);
 
       // Verify HTML location list, detail, and listing Stock tab render meters & summaries.
       const locHtml = (await room.app.get("/admin/stock/locations")).html;

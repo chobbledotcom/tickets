@@ -4,7 +4,7 @@ import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
 
 const pageReads = createScope<Map<symbol, unknown>>();
 
-/** Start with empty caches after the primary revision probe. */
+/** Keep public reads on the primary with fresh caches for each request. */
 export const runWithPublicPageReads = <T>(work: PromiseTask<T>): Promise<T> =>
   pageReads.run(new Map(), work);
 

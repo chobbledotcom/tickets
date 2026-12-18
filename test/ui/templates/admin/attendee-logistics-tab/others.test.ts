@@ -4,7 +4,7 @@
  * window helpers. The tab's core GET/POST behaviour lives in `page.test.ts`.
  */
 
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
@@ -213,19 +213,27 @@ describeWithEnv(
 
     it("a booking in the gap between two bookings is not listed", async () => {
       const daily = await createDailyTestListing({ maxQuantity: 5 });
+      const second = await createDailyTestListing({ name: "Second hall" });
       const current = await makeAttendee("Gap Current", [
-        { date: "2030-01-01", durationDays: 1, listingId: daily.id },
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
+        { date: "2030-01-01", durationDays: 1, listingId: daily.id },
       ]);
       await makeAttendee("Gap Middle Person", [
         { date: "2030-01-05", durationDays: 1, listingId: daily.id },
+      ]);
+      await makeAttendee("First Day Person", [
+        { date: "2030-01-01", durationDays: 1, listingId: second.id },
       ]);
       await makeAttendee("Gap Edge Person", [
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
       ]);
 
       const html = await logisticsTabHtml(current);
-      assertStringIncludes(html, "Gap Edge Person");
+      expectIncludesAll(html, [
+        "First Day Person",
+        "Second hall",
+        "Gap Edge Person",
+      ]);
       assert(!html.includes("Gap Middle Person"));
     });
 

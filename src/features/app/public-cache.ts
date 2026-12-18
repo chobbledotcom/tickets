@@ -14,7 +14,12 @@ import {
   publicPageTag,
   publicPageTagContext,
 } from "#shared/public-page-etag.ts";
-import { getCurrentCsrfToken, getLocale } from "#shared/request-context.ts";
+import {
+  currentRequestStore,
+  getCurrentCsrfToken,
+  getLocale,
+  writeRequestField,
+} from "#shared/request-context.ts";
 
 export type PipelineResult = {
   maintain: boolean;
@@ -57,39 +62,72 @@ const notModified = (
   validator,
 });
 
+/** A private response or an incomplete settings read cannot prove a revision. */
+const shareableRevisionOrNull = (response: Response): string | null => {
+  const opening = currentRequestStore()?.publicPageOpening;
+  if (
+    opening === "pending" ||
+    response.status !== 200 ||
+    response.headers.has("set-cookie") ||
+    getCurrentCsrfToken()
+  ) {
+    return null;
+  }
+  return opening?.revision ?? null;
+};
+
+const tagContext = (variant: string, revision: string) =>
+  publicPageTagContext(variant, getLocale(), revision);
+
+/** A tag match needs no settings. Without a safe revision the page stays private. */
+const checkTagOrNull = async (
+  variant: string,
+  path: string,
+  condition: string,
+): Promise<PipelineResult | { context: string; revision: string } | null> => {
+  const state = await readPublicPageRevisionOrNull(
+    canCheckPublicMaintenance(path),
+  );
+  if (state === null) return null;
+  const context = tagContext(variant, state.revision);
+  const matched = matchingPublicPageTagOrNull(condition, context, nowMs());
+  return matched
+    ? notModified(matched, state.maintain === 1)
+    : { context, revision: state.revision };
+};
+
 export const servePublicPage = async (
   variant: string,
   path: string,
   condition: string | null,
   render: () => Promise<PipelineResult>,
 ): Promise<PipelineResult> => {
-  const state = await readPublicPageRevisionOrNull(
-    condition !== null && canCheckPublicMaintenance(path),
-  );
-  if (state === null) return render();
-  const context = publicPageTagContext(variant, getLocale(), state.revision);
-  const matched = matchingPublicPageTagOrNull(condition, context, nowMs());
-  if (matched) return notModified(matched, state.maintain === 1);
+  const check =
+    condition === null
+      ? "pending"
+      : await checkTagOrNull(variant, path, condition);
+  if (check === null) return render();
+  if (check !== "pending" && "response" in check) return check;
+  writeRequestField("publicPageOpening", check);
+
   const clock = beginPublicPageDeadline();
   const result = await render();
   const { response } = result;
-  if (
-    response.status !== 200 ||
-    response.headers.has("set-cookie") ||
-    getCurrentCsrfToken()
-  )
-    return result;
+  const revision = shareableRevisionOrNull(response);
+  if (revision === null) return result;
   // A task can become due while the page renders.
   const checkMaintenance = result.maintain && canCheckPublicMaintenance(path);
   const after = await readPublicPageRevisionOrNull(checkMaintenance);
   // A concurrent write can mix two revisions in one page.
-  if (state.revision !== after?.revision) return result;
+  if (revision !== after?.revision) return result;
 
   const idle = checkMaintenance && after.maintain === 0;
   // An idle check consumes the same throttle interval as a full wake.
   if (idle) claimOrganicMaintenanceWake();
   const maintain = result.maintain && !idle;
   const deadline = clock.until;
+  const context =
+    check === "pending" ? tagContext(variant, revision) : check.context;
   const validator = { deadline, tag: publicPageTag(context, deadline) };
   return condition?.trim() === "*"
     ? notModified(validator, maintain)

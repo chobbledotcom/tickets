@@ -436,10 +436,12 @@ describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
     );
 
     expect(response.status).toBe(400);
+    const html = await response.text();
     assertStringIncludes(
-      await response.text(),
+      html,
       t("modifiers.err_child_only_addon", { name: "Group extra" }),
     );
+    assertStringIncludes(html, "assignUndatedTo");
   });
 
   it("reads the corrected income from the income box", async () => {

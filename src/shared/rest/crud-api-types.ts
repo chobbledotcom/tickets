@@ -207,11 +207,6 @@ export type RecordApiConfig<
     WriteBody<Entry["updateBodySchema"]>,
     FullRowOf<Shape>
   >;
-  /** An update whose command reads its own row in its transaction. */
-  updateFromBody?: (
-    id: number,
-    body: WriteBody<Entry["updateBodySchema"]>,
-  ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
   /** A side effect run around the row write: its `validate` runs before the
    * write, its `persist` inside it. */
   sideEffect?: CrudSideEffect<
@@ -231,4 +226,15 @@ export type RecordApiConfig<
     ) => Record<string, unknown>;
   };
   stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
-};
+} & (
+    | { updateFromBody?: never }
+    | {
+        /** The command reads its row in the transaction. Only a bad body
+         *  needs a separate check on the primary. */
+        existsForUpdate: (id: number, session: AuthSession) => Promise<boolean>;
+        updateFromBody: (
+          id: number,
+          body: WriteBody<Entry["updateBodySchema"]>,
+        ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
+      }
+  );

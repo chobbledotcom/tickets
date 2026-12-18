@@ -1,9 +1,6 @@
 /** Admin servicing-event route shell. */
 
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-} from "#db/attendees/service-cost-legs.ts";
+import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   type CostEditResult,
   isServiceCostRefusal,
@@ -26,7 +23,7 @@ import {
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { mapNotNullish, unique } from "#fp";
+import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -105,11 +102,10 @@ const renderEdit = async (
     getServicingCosts(event.id),
   ]);
   const listings = listingsForServicingEdit(allListings, event);
-  const costListingNames = await listingNamesByIds(
-    unique(mapNotNullish((cost: ServicingCostRecord) => cost.listingId)(costs)),
-  );
   return renderServicingPage({
-    costListingNames,
+    costListingNames: costs.some((cost) => cost.listingId !== null)
+      ? fieldById("name")(allListings)
+      : new Map(),
     costs,
     event,
     guardConflict,

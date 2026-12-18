@@ -25,11 +25,14 @@ import {
   readGroupMembersWith,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import {
+  getAllListings,
+  requireListingsWithCountsByIds,
+} from "#db/listings/records.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById, filter, identity, mapById, requiredMapValue } from "#fp";
+import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
@@ -188,6 +191,16 @@ const lineForExistingRow = (
   quantity: existing.booking.quantity,
 });
 
+/** Logistics needs the booked paths, not blank editor rows or package prices. */
+export const storedFormLines = async ({ existing }: LoadedAttendee) => {
+  if (!settingsRead.features.logistics) return [];
+  const listings = await requireListingsWithCountsByIds(
+    existingListingIds(existing),
+  );
+  const listingsById = byId(listings);
+  return existing.map((row) => lineForExistingRow(row, listingsById, null));
+};
+
 /** A blank editor line: give it a quantity to book `listing` through
  * `packageGroupId` (0 = the listing's own standalone row). */
 const blankLine = (
@@ -220,7 +233,7 @@ const buildFormLines = (
   packagePaths: PackagePath[],
   preselectedQty: Map<number, number>,
 ): AttendeeFormLine[] => {
-  const listingsById = mapById(identity<ListingWithCount>)(renderListings);
+  const listingsById = byId(renderListings);
   const pricesByListingId = packagesByListingIdFrom(packagePaths);
   const priceOfPath = (listingId: number, groupId: number): number | null =>
     groupId > 0

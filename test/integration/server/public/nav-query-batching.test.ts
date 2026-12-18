@@ -9,7 +9,10 @@ import {
 import { makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
 import {
   enablePublicSite,
   setReviewsPageEnabled,
@@ -33,6 +36,13 @@ describeWithEnv(
   "server public > nav read batching",
   { db: true, triggers: true },
   () => {
+    it("serves a warm home page in three calls without a boot probe", async () => {
+      await enablePublicSite();
+      const home = () => assertPublicHtml("/", 'href="/listings"');
+      const { calls } = await measureWarmRequest(home, home);
+      expect(calls).toBe(3);
+    });
+
     it("reads only news and root links for a plain home or listings menu", async () => {
       await enablePublicSite();
       await setReviewsPageEnabled(false);
@@ -58,7 +68,7 @@ describeWithEnv(
       const link = (slug: string) => `href="/category/${slug}"`;
       const checkHome = async (...expected: string[]) => {
         const { html, seen, menu } = await recordPublicPage("/", ...expected);
-        expect(seen).toHaveLength(4);
+        expect(seen).toHaveLength(3);
         expect(menu).toContain("FROM reviews");
         expect(seen.at(-1)).toContain("pragma_schema_version");
         return { html, menu };

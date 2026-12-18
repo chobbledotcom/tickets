@@ -281,6 +281,10 @@ their medians and call the result an end-to-end production observation.
   needs one boot read on a current database. That read checks the schema,
   migration history and build markers. It also gets the settings for the
   route and their version. After a migration or history repair, the page
-  reads the settings again. The two page revision checks stay separate.
+  reads the settings again.
+- A public `GET /` without `If-None-Match` takes three database calls on a
+  current, idle site. The first call reads the revision with the settings.
+  The second gets the menu and image names. The last checks the revision
+  again. A valid tag still needs only one revision read.
 - Production startup logs still report runtime/bundle load, request wait, boot
   setup, and Sentry separately.

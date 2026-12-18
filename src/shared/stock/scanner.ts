@@ -8,14 +8,17 @@
 import * as v from "valibot";
 import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
 import { parentChain } from "#shared/graph.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { defineWordTable, labelWords } from "#shared/scanner-words.ts";
 import { type KitEdge, kitDescendantIds } from "#shared/stock/accessories.ts";
 import {
   type LocationCapacity,
-  locationCapacities,
+  locationCapacity,
+  locationLoadReader,
   type StockCapacityLocation,
   type StockKitLink,
   type StockMeasureItem,
+  type StockPhysicalItem,
 } from "#shared/stock/calculators.ts";
 import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
 import {
@@ -49,45 +52,50 @@ export type OverloadCheckLocation = StockCapacityLocation & {
   readonly path: string;
 };
 
-const addsOverload = (
-  before: LocationCapacity,
-  after: LocationCapacity,
-): boolean =>
-  (after.weightG.overloaded && after.weightG.used > before.weightG.used) ||
-  (after.volumeCm3.overloaded && after.volumeCm3.used > before.volumeCm3.used);
-
-/** Project location capacities after moving `movingItemIds` into `destinationId`
- *  and find the nearest destination/ancestor location whose weight or volume
- *  limit is newly or further exceeded. Reuses `locationCapacities` directly. */
+/** Check the destination first, then its parents. Compare the exact loads
+ *  even when both values exceed the largest number that the API can send. */
 export const findMoveOverload = (
   locations: readonly OverloadCheckLocation[],
-  items: readonly StockMeasureItem[],
+  items: readonly StockPhysicalItem[],
   packedLinks: readonly StockKitLink[],
   movingItemIds: readonly number[],
   destinationId: number,
 ): {
-  readonly after: ReadonlyMap<number, LocationCapacity>;
+  readonly locationCapacity: LocationCapacity;
   readonly overload: StockLocationOverload | null;
 } => {
-  const before = locationCapacities(locations, items, packedLinks);
+  const measure = locationLoadReader(locations, packedLinks);
+  const before = measure(items);
   const moving = new Set(movingItemIds);
   const projectedItems = items.map((item) =>
     moving.has(item.id) ? { ...item, locationId: destinationId } : item,
   );
-  const after = locationCapacities(locations, projectedItems, packedLinks);
+  const after = measure(projectedItems);
   const locationsById = byId(locations);
 
-  const overloadedId = parentChain(
+  const chain = parentChain(
     destinationId,
     (id) => locationsById.get(id)?.parentId,
-  ).find((id) =>
-    addsOverload(requiredMapValue(before, id), requiredMapValue(after, id)),
   );
-  if (overloadedId === undefined) return { after, overload: null };
-  const loc = requiredMapValue(locationsById, overloadedId);
-  const cap = requiredMapValue(after, overloadedId);
+  const checks = chain.map((id) => {
+    const location = requiredMapValue(locationsById, id);
+    const initial = before(id);
+    const projected = after(id);
+    const capacity = locationCapacity(location, projected);
+    const worse =
+      (capacity.weightG.overloaded && projected.weightG > initial.weightG) ||
+      (capacity.volumeCm3.overloaded &&
+        projected.volumeMm3.loose > initial.volumeMm3.loose);
+    return { capacity, location, worse };
+  });
+  const [destination] = firstOf(checks, "The move needs a destination");
+  const exceeded = checks.find((check) => check.worse);
+  if (exceeded === undefined) {
+    return { locationCapacity: destination.capacity, overload: null };
+  }
+  const { capacity: cap, location: loc } = exceeded;
   return {
-    after,
+    locationCapacity: destination.capacity,
     overload: {
       locationId: loc.id,
       locationPath: loc.path,

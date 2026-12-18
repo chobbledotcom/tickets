@@ -1,7 +1,22 @@
 import type {
+  StockCapacityLocation,
   StockKitLink,
   StockMeasureItem,
 } from "#shared/stock/calculators.ts";
+
+export const stockCapacityLocation = (
+  id: number,
+  overrides: Partial<StockCapacityLocation> = {},
+): StockCapacityLocation => ({
+  id,
+  innerHeightMm: null,
+  innerLengthMm: null,
+  innerWidthMm: null,
+  maxVolumeCm3: null,
+  maxWeightG: null,
+  parentId: null,
+  ...overrides,
+});
 
 export const stockMeasureItem = (
   id: number,

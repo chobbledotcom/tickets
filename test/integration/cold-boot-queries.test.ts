@@ -13,6 +13,7 @@ import {
   setBuildCommitForTest,
   setBuildTimestampForTest,
 } from "#shared/update.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { settingsValueOrNull } from "#test-utils/migrations.ts";
@@ -80,12 +81,15 @@ describeWithEnv("cold-boot query chain", { db: true }, () => {
         restore();
       }
 
-      // Both revision checks stay separate from the one boot read.
+      // The opening revision and the boot settings must share a snapshot.
       const reads = seen.filter((sql) =>
         /SELECT (key, )?value FROM settings WHERE key /.test(sql),
       );
       expect(reads).toHaveLength(1);
-      assertStringIncludes(reads[0] ?? "", "applied_migrations");
+      expectIncludesAll(reads[0] ?? "", [
+        "applied_migrations",
+        "pragma_schema_version",
+      ]);
       expect(seen.filter((sql) => sql.includes("CREATE TABLE")).length).toBe(0);
       expect(
         seen.filter((sql) => sql.includes("SELECT id FROM schema_migrations"))
@@ -102,8 +106,7 @@ describeWithEnv("cold-boot query chain", { db: true }, () => {
           .length,
       ).toBe(0);
 
-      // Two revision checks, the boot read and the public menu batch.
-      expect(seen.length).toBeLessThanOrEqual(4);
+      expect(seen).toHaveLength(3);
     } finally {
       setBuildTimestampForTest(null);
       setBuildCommitForTest(null);

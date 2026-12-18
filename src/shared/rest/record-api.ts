@@ -404,7 +404,10 @@ export const recordApi = <
     );
 
   const handleUpdateFromBody =
-    (run: NonNullable<typeof config.updateFromBody>): RouteHandlerFn =>
+    (
+      run: NonNullable<typeof config.updateFromBody>,
+      exists: (id: number, session: AuthSession) => Promise<boolean>,
+    ): RouteHandlerFn =>
     (request, params) =>
       withAuth(request, readPolicy, async (session, body) => {
         const id = params[paramName] as number;
@@ -414,16 +417,16 @@ export const recordApi = <
           session.adminLevel,
         );
         if (!parsed.ok) {
-          return (await lookup(id, session)) === null
-            ? apiFailureResponse(singular, { kind: "not-found" })
-            : apiErrorResponse(parsed.error);
+          return (await exists(id, session))
+            ? apiErrorResponse(parsed.error)
+            : apiFailureResponse(singular, { kind: "not-found" });
         }
         return respondToWrite(await run(id, parsed.value), 200, session);
       });
 
   const updateHandler: RouteHandlerFn | undefined =
     config.updateFromBody !== undefined
-      ? handleUpdateFromBody(config.updateFromBody)
+      ? handleUpdateFromBody(config.updateFromBody, config.existsForUpdate)
       : config.toUpdateInput === undefined
         ? undefined
         : handleUpdate(config.toUpdateInput);

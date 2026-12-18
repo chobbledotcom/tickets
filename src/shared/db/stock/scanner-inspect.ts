@@ -169,7 +169,10 @@ const inspectStockLocation = async (
     : [];
   return {
     allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
-    capacity: requiredMapValue(locationCapacities(...capacityRows), id),
+    capacity: requiredMapValue(
+      locationCapacities(...capacityRows, new Set([id])),
+      id,
+    ),
     expectedItems: binItems
       .toSorted((a, b) => a.sku.localeCompare(b.sku))
       .map((item) => ({ ...item, locationPath: location.path })),

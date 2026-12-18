@@ -16,7 +16,11 @@ import {
   replayStockItemByKeyOn,
   type StockItem,
 } from "#db/stock/items.ts";
-import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
+import {
+  capacityItemReads,
+  getLocationCapacityMap,
+  LOCATION_CAPACITY_COLUMNS,
+} from "#db/stock/query.ts";
 import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { byId, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
@@ -80,7 +84,10 @@ const capacityOfLocationOn = async (
   locationId: number,
 ): Promise<LocationCapacity> =>
   requiredMapValue(
-    await getLocationCapacityMap((reads) => readBatchOn(tx, reads)),
+    await getLocationCapacityMap(
+      (reads) => readBatchOn(tx, reads),
+      new Set([locationId]),
+    ),
     locationId,
   );
 
@@ -188,8 +195,11 @@ const applyPlannedMoveOn = async (
   const accessoryPlan = command.includeAccessories
     ? await accessoryMovePlanOn(tx, stored, destination)
     : NO_ACCESSORY_MOVES;
-  const { after, overload } = findMoveOverload(
-    ...(await readBatchOn(tx, capacityReads())),
+  const { locationCapacity, overload } = findMoveOverload(
+    ...(await readBatchOn(tx, [
+      from(tables.stock_locations).pick(...LOCATION_CAPACITY_COLUMNS, "path"),
+      ...capacityItemReads(),
+    ])),
     [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)],
     destination.id,
   );
@@ -223,7 +233,7 @@ const applyPlannedMoveOn = async (
   );
   return okResult({
     item: await stockSnapshotOn(tx, "stock_item", updated),
-    locationCapacity: requiredMapValue(after, destination.id),
+    locationCapacity,
     movedAccessories,
     replayed: false,
     skippedAccessories: accessoryPlan.skipped,

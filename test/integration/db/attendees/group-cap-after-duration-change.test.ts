@@ -144,6 +144,35 @@ describeWithEnv("db > group cap after duration change", { db: true }, () => {
     ).toBeNull();
   });
 
+  it("returns null when the listing has no bookings", async () => {
+    const { group, listing } = await groupWithDaily();
+    await setGroupCap(group.id, 10);
+
+    expect(
+      await checkGroupCapAfterDurationChange(listing.id, group.id),
+    ).toBeNull();
+  });
+
+  it("sums equal-start ranges on the same listing against the cap", async () => {
+    const { group, listing } = await groupWithDaily();
+    await bookAttendee(listing, { date: D1, quantity: 3 });
+    await bookAttendee(listing, {
+      date: D1,
+      email: "second@example.com",
+      name: "Second",
+      quantity: 4,
+    });
+    await setGroupCap(group.id, 10);
+    expect(
+      await checkGroupCapAfterDurationChange(listing.id, group.id),
+    ).toBeNull();
+
+    await setGroupCap(group.id, 6);
+    expect(await checkGroupCapAfterDurationChange(listing.id, group.id)).toBe(
+      D1,
+    );
+  });
+
   it("a cap of one reports the over-booked day", async () => {
     const { group, listing } = await groupWithDaily();
     await bookAttendee(listing, { date: D1, quantity: 2 });
