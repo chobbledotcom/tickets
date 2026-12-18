@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
+import type { ServicingEvent } from "#db/attendees/servicing.ts";
 import {
   bookingFromRow,
   desiredLines,
@@ -34,6 +35,7 @@ import {
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import type { Listing } from "#types";
 
 /** Writes a ten-place daily listing and a hold on it for 2099-07-01 — the shape
  * the edit-page tests below need. */
@@ -307,55 +309,74 @@ describeWithEnv(
       });
     });
 
-    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+    /** Await a refused edit and give back its stale-edit error. */
+    const staleRefusal = async (
+      attempt: Promise<unknown>,
+    ): Promise<StaleServicingEditError> => {
+      try {
+        await attempt;
+      } catch (error) {
+        if (error instanceof StaleServicingEditError) return error;
+        throw error;
+      }
+      throw new Error("Expected the edit to be refused");
+    };
+
+    /** Race one edit against a hold drift, and give back the refusal. */
+    const refusedAfterHoldDrift = async (
+      drift: (
+        event: ServicingEvent,
+        hall: Listing,
+        studio: Listing,
+      ) => Promise<void>,
+    ): Promise<{
+      event: ServicingEvent;
+      hall: Listing;
+      reason: StaleServicingEditError;
+      studio: Listing;
+    }> => {
       const [hall, studio] = await createDailyListingPair("Hall", "Studio");
       const event = await createAnnualInspectionEvent(hall, studio);
       const revision = servicingStateRevision(event);
       using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
         const result = await read();
-        await getDb().execute(
-          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
-        );
+        await drift(event, hall, studio);
         return result;
       });
-      await expect(
+      const reason = await staleRefusal(
         updateServicingEvent(
           event.id,
           { bookings: event.bookings, name: "Renamed" },
           revision,
         ),
-      ).rejects.toBeInstanceOf(StaleServicingEditError);
+      );
+      expect(reason).toBeInstanceOf(StaleServicingEditError);
+      return { event, hall, reason, studio };
+    };
+
+    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+      const { event } = await refusedAfterHoldDrift(async (_event, hall) => {
+        await getDb().execute(
+          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+        );
+      });
       expect((await getServicingEvent(event.id))?.name).toBe(
         "Annual Inspection",
       );
     });
 
     it("rejects inside the write guard when a hold's type and parent path drift together", async () => {
-      const [hall, studio] = await createDailyListingPair("Hall", "Studio");
-      const event = await createAnnualInspectionEvent(hall, studio);
-      const revision = servicingStateRevision(event);
-      using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
-        const result = await read();
-        await getDb().execute(
-          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
-        );
-        await getDb().execute(
-          sql`UPDATE listing_attendees SET parent_listing_id = ${studio.id}
-               WHERE attendee_id = ${event.id} AND listing_id = ${hall.id}`,
-        );
-        return result;
-      });
-      const reason = await updateServicingEvent(
-        event.id,
-        { bookings: event.bookings, name: "Renamed" },
-        revision,
-      ).then(
-        () => {
-          throw new Error("Expected the edit to be refused");
+      const { event, hall, reason, studio } = await refusedAfterHoldDrift(
+        async (event, hall, studio) => {
+          await getDb().execute(
+            sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+          );
+          await getDb().execute(
+            sql`UPDATE listing_attendees SET parent_listing_id = ${studio.id}
+                 WHERE attendee_id = ${event.id} AND listing_id = ${hall.id}`,
+          );
         },
-        (error: unknown) => error as StaleServicingEditError,
       );
-      expect(reason).toBeInstanceOf(StaleServicingEditError);
       expect(reason.current.listingTypes.get(hall.id)).toBe("standard");
       expect(
         reason.current.bookings.find(({ listingId }) => listingId === hall.id)
