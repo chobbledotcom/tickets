@@ -8,6 +8,7 @@ import {
   ITEM_INSPECT,
   LOC_INSPECT,
   makeQrImage,
+  oversizedKit,
   pageHtml,
   routeFetch,
   SCAN_B2,
@@ -28,6 +29,7 @@ describe("ui > client > stock-scanner", () => {
 
   it("covers inspect (item & location), ambiguity picker, quick status button, and initial ?q= auto-scan", async () => {
     dom.installDom(pageHtml("SPK-1"));
+    const responses = [ITEM_INSPECT(), oversizedKit()].values();
     using _fetch = stubFetch(
       routeFetch([
         ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
@@ -45,7 +47,7 @@ describe("ui > client > stock-scanner", () => {
         ],
         [
           "/warehouse/inspect?kind=stock_item&id=10",
-          () => Response.json(ITEM_INSPECT()),
+          () => Response.json(responses.next().value),
         ],
         [
           "/warehouse/inspect?kind=stock_location&id=2",
@@ -84,6 +86,9 @@ describe("ui > client > stock-scanner", () => {
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("statusUpdated:SPK-1,Checked out");
+    await submitCode("SPK-1");
+    expect(panel.textContent).toContain("kitOverflow");
+    expect(panel.textContent).not.toContain("kitReady:0,0");
 
     await submitCode("AMBIG");
     document

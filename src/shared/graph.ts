@@ -66,7 +66,8 @@ const visitChildren = <Node>(
   }
 };
 
-const finishOrder = <Node>(
+/** Reverse finish order puts parents before children on a graph without loops. */
+export const finishOrder = <Node>(
   nodes: Iterable<Node>,
   outgoing: Neighbours<Node>,
 ): Node[] => {

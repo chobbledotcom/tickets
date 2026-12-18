@@ -198,6 +198,8 @@
   "stock.kit.state.complete": "Ready",
   "stock.kit.state.incomplete": "Not ready",
   "stock.kit.state.no_accessories": "No kit",
+  "stock.kit.state.quantity_overflow": "Check the quantities",
+  "stock.kit.overflow": "This kit is too large to count. Check the quantities for each accessory and reduce them.",
   "stock.kit.short_quantity": "{available} on hand, {required} needed",
   "stock.listing_stock.view_in_stock": "View in warehouse stock",
   "stock.filter.all": "All",

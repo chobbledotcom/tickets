@@ -26,6 +26,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
   allKitLinksQuery,
+  kitAccessoryStatusQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
   STOCK_PHYSICAL_COLUMNS,
@@ -55,7 +56,6 @@ import {
   type LocationCapacity,
   locationCapacities,
   type StockCollectionSummary,
-  type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
 import { parseStockItemFilters } from "#shared/stock/filter-parse.ts";
@@ -65,7 +65,11 @@ import {
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
-import { type KitReadinessKind, kitsOf } from "#shared/stock/kit-rollup.ts";
+import {
+  type KitReadinessKind,
+  type KitStatusItem,
+  kitReadinessKindOf,
+} from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
 
@@ -188,18 +192,6 @@ export const wholeStockItems = (matching: MatchingStockItems) =>
 export const listedStockItems = (matching: MatchingStockItems) =>
   matching.pick(...STOCK_MEASURE_COLUMNS, "itemKind");
 
-const kitAccessoryMeasureItemsQuery = () =>
-  from(tables.stock_items)
-    .where((item) =>
-      inQuery(
-        item.id,
-        from(tables.stock_item_accessories).values(
-          (link) => link.accessoryItemId,
-        ),
-      ),
-    )
-    .pick(...STOCK_MEASURE_COLUMNS);
-
 const locationFilterSet = (
   locations: readonly {
     readonly id: number;
@@ -248,7 +240,7 @@ export const getStockFilterChoices = async (): Promise<
 };
 
 const EMPTY_FILTER_META = {
-  kitAccessories: [] as StockMeasureItem[],
+  kitAccessories: [] as KitStatusItem[],
   kitLinks: [] as Awaited<
     ReturnType<typeof readBatch<[ReturnType<typeof allKitLinksQuery>]>>
   >[0],
@@ -280,7 +272,7 @@ const loadFilterInputs = async <Item>(
       listingChoicesQuery(),
       allItemListingLinksQuery(),
       allKitLinksQuery(),
-      kitAccessoryMeasureItemsQuery(),
+      kitAccessoryStatusQuery(),
     ]);
     return {
       kitAccessories,
@@ -296,7 +288,7 @@ const loadFilterInputs = async <Item>(
       itemQuery,
       filterLocationsQuery(),
       allKitLinksQuery(),
-      kitAccessoryMeasureItemsQuery(),
+      kitAccessoryStatusQuery(),
     ]);
     return {
       ...EMPTY_FILTER_META,
@@ -378,12 +370,12 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   );
   const kitReadinessByItem = options.includeKitReadiness
     ? (() => {
-        const kits = kitsOf(
-          byId<StockMeasureItem>([...kitAccessories, ...sqlItems]),
+        const readiness = kitReadinessKindOf(
+          byId(kitAccessories),
           kitLinks,
           settingsRead.warehouseReservedReady,
         );
-        return mapById((item: Item) => kits.readiness(item.id).kind)(sqlItems);
+        return mapById((item: Item) => readiness(item.id))(sqlItems);
       })()
     : new Map<number, KitReadinessKind>();
 
