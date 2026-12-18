@@ -247,6 +247,17 @@ export const createPickerToolbarItem = (config: {
   return { element: button, plugin };
 };
 
+/** Replace the current editor selection with one block atom node. */
+export const insertBlockAtom = (
+  view: EditorView,
+  type: NodeType,
+  attrs: Record<string, string>,
+): void => {
+  view.dispatch(
+    view.state.tr.replaceSelectionWith(type.create(attrs)).scrollIntoView(),
+  );
+};
+
 /** Run an async picker load while its modal stays open, guarding against a
  *  destroyed editor or a modal closed before the fetch settles. */
 export const openModalPickerLoad = async <T>(

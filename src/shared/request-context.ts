@@ -77,6 +77,9 @@ export type RequestStore = {
    * loaders (src/shared/db/images.ts) and read by renderMarkdown's default.
    * Unset until one writes it, so reads resolve no img#N reference. */
   pageImageUrls?: Map<number, string>;
+  /** Extra CSP `frame-src` origins collected from rendered `[embed:...]`
+   * shortcodes on the current response. */
+  embedFrameOrigins?: readonly string[];
 };
 
 const requestScope = createScope<RequestStore>();
@@ -275,6 +278,19 @@ const noPageImageUrls: ReadonlyMap<number, string> = new Map();
  * no img#N reference. */
 export const getPageImageUrls = (): ReadonlyMap<number, string> =>
   currentRequestStore()?.pageImageUrls ?? noPageImageUrls;
+
+const noEmbedFrameOrigins: readonly string[] = [];
+
+/** Extra CSP `frame-src` origins recorded while rendering the current page. */
+export const getEmbedFrameOrigins = (): readonly string[] =>
+  currentRequestStore()?.embedFrameOrigins ?? noEmbedFrameOrigins;
+
+/** Record one extra CSP `frame-src` origin for the current request. */
+export const addEmbedFrameOrigin = (origin: string): void => {
+  const existing = getEmbedFrameOrigins();
+  if (existing.includes(origin)) return;
+  writeRequestField("embedFrameOrigins", [...existing, origin]);
+};
 
 /** Detect iframe mode from a request URL and store it for the current request.
  * A no-op outside a request, so a direct render cannot set the ambient mode. */

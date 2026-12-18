@@ -15,6 +15,7 @@ import {
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
+import { addEmbedFrameOrigin } from "#shared/request-context.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
@@ -26,6 +27,7 @@ import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
+import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -75,28 +77,34 @@ export const AdminPage = ({
   headExtra,
   actions,
   children,
-}: AdminPageProps): JSX.Element => (
-  <Layout
-    beforeContent={<AdminNav active={active} session={session} />}
-    {...(bodyClass !== undefined ? { bodyClass } : {})}
-    contentClassName={contentClassName}
-    family="admin"
-    headExtra={headExtra}
-    imageStorageOff={!isStorageEnabled()}
-    {...(theme !== undefined ? { theme } : {})}
-    title={title}
-  >
-    {flash}
-    {actions !== undefined && <p class="actions">{actions}</p>}
-    {children}
-    {/* The markdown editor hides its image control on a page without the
-        picker, so a page without storage offers no picker. */}
-    {isStorageEnabled() && <ImagePickerTemplate />}
-    <BookingPickerTemplate />
-    <AdminModalTemplate />
-    <MarkdownPreviewTemplate />
-  </Layout>
-);
+}: AdminPageProps): JSX.Element => {
+  // Admin pages host the Markdown Preview modal, which can preview any HTTPS
+  // media embed before the page is saved.
+  addEmbedFrameOrigin("https:");
+  return (
+    <Layout
+      beforeContent={<AdminNav active={active} session={session} />}
+      {...(bodyClass !== undefined ? { bodyClass } : {})}
+      contentClassName={contentClassName}
+      family="admin"
+      headExtra={headExtra}
+      imageStorageOff={!isStorageEnabled()}
+      {...(theme !== undefined ? { theme } : {})}
+      title={title}
+    >
+      {flash}
+      {actions !== undefined && <p class="actions">{actions}</p>}
+      {children}
+      {/* The markdown editor hides its image control on a page without the
+          picker, so a page without storage offers no picker. */}
+      {isStorageEnabled() && <ImagePickerTemplate />}
+      <BookingPickerTemplate />
+      <MediaEmbedPickerTemplate />
+      <AdminModalTemplate />
+      <MarkdownPreviewTemplate />
+    </Layout>
+  );
+};
 
 /** Build the props for an optional error/success Flash notice. The dashboards
  *  and landing pages share the

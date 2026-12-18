@@ -23,8 +23,15 @@ export const BOOKING_SHORTCODE_BLOCK = new RegExp(
   `^\\[booking:(${SLUG_PATTERN})\\][ \\t]*(?:\\r?\\n|$)`,
 );
 
+/** Format one `[prefix:part:...]` shortcode. */
+export const formatShortcode = (
+  prefix: string,
+  ...parts: readonly string[]
+): string => `[${[prefix, ...parts].join(":")}]`;
+
 /** Format a booking shortcode for one validated slug. */
-export const bookingShortcode = (slug: string): string => `[booking:${slug}]`;
+export const bookingShortcode = (slug: string): string =>
+  formatShortcode("booking", slug);
 
 /** Extract the slug from a standalone `[booking:<slug>]` shortcode, or
  * undefined when the text is not a valid shortcode. */
@@ -35,29 +42,51 @@ export const parseBookingShortcode = (text: string): string | undefined =>
 export const renderBookingEmbedIframe = (slug: string, title: string): string =>
   `<iframe class="booking-embed" data-booking-embed="${slug}" loading="lazy" src="/ticket/${slug}?iframe=true" title="${escapeHtml(title)}"></iframe>\n`;
 
+/** Options for one standalone block-level `[prefix:...]` marked extension. */
+export type BlockShortcodeOptions = {
+  readonly block: RegExp;
+  readonly name: string;
+  readonly parse: (
+    match: RegExpExecArray,
+  ) => Record<string, unknown> | undefined;
+  readonly prefix: string;
+  readonly render: (token: Tokens.Generic) => string;
+};
+
+/** Build a marked block extension for standalone `[prefix:...]` lines. */
+export const blockShortcodeExtension = (
+  options: BlockShortcodeOptions,
+): TokenizerAndRendererExtension => {
+  const startPattern = new RegExp(`^\\[${options.prefix}:`, "m");
+  return {
+    level: "block",
+    name: options.name,
+    renderer: options.render,
+    start(src: string): number | undefined {
+      return startPattern.exec(src)?.index;
+    },
+    tokenizer(src: string): Tokens.Generic | undefined {
+      const match = options.block.exec(src);
+      if (match === null) return;
+      const fields = options.parse(match);
+      if (fields === undefined) return;
+      return { ...fields, raw: match[0], type: options.name };
+    },
+  };
+};
+
 /** Marked block extension that expands standalone `[booking:<slug>]` lines into
  * booking embed iframes. Inline occurrences and invalid slugs stay literal. */
 export const bookingEmbedExtension = (
   title: () => string,
-): TokenizerAndRendererExtension => ({
-  level: "block",
-  name: "bookingEmbed",
-  renderer(token: Tokens.Generic): string {
-    return renderBookingEmbedIframe(String(token.slug), title());
-  },
-  start(src: string): number | undefined {
-    return /^\[booking:/m.exec(src)?.index;
-  },
-  tokenizer(src: string): Tokens.Generic | undefined {
-    const match = BOOKING_SHORTCODE_BLOCK.exec(src);
-    if (!match?.[1]) return;
-    return {
-      raw: match[0],
-      slug: match[1],
-      type: "bookingEmbed",
-    };
-  },
-});
+): TokenizerAndRendererExtension =>
+  blockShortcodeExtension({
+    block: BOOKING_SHORTCODE_BLOCK,
+    name: "bookingEmbed",
+    parse: (match) => ({ slug: match[1] }),
+    prefix: "booking",
+    render: (token) => renderBookingEmbedIframe(String(token.slug), title()),
+  });
 
 /** Whether a picker choice is a single listing or a group/package. */
 export const BOOKING_OPTION_KINDS = ["listing", "group"] as const;
