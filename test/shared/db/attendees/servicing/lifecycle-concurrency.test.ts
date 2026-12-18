@@ -2,6 +2,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -102,6 +103,23 @@ describeWithEnv(
       await expect(duplicateServicingEvent(event.id)).rejects.toMatchObject({
         name: "ServicingNotFoundError",
       });
+    });
+
+    it("refuses to release a hold if only its parent or package changed", async () => {
+      const { event, id } = await createServicingHold();
+      for (const path of [{ parentListingId: 2 }, { packageGroupId: 3 }]) {
+        const revision = servicingStateRevision({
+          ...event,
+          bookings: event.bookings.map((booking) => ({ ...booking, ...path })),
+        });
+        await expect(
+          updateServicingEvent(id, { bookings: [], name: "Release" }, revision),
+        ).rejects.toMatchObject({
+          current: event,
+          name: "StaleServicingEditError",
+        });
+      }
+      expect(await getServicingEvent(id)).toEqual(event);
     });
 
     it("concurrent edits without a revision leave the name and hold of one writer", async () => {

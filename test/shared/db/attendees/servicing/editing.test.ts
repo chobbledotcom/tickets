@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
+import type { ServicingEvent } from "#db/attendees/servicing.ts";
 import {
+  bookingFromRow,
+  desiredLines,
   StaleServicingEditError,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
@@ -16,6 +19,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { bookingRow } from "#test-utils/factories.ts";
 import {
   createAnnualInspectionEvent,
   createDailyListingPair,
@@ -31,6 +35,7 @@ import {
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import type { Listing } from "#types";
 
 /** Writes a ten-place daily listing and a hold on it for 2099-07-01 — the shape
  * the edit-page tests below need. */
@@ -304,27 +309,120 @@ describeWithEnv(
       });
     });
 
-    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+    /** Await a refused edit and give back its stale-edit error. */
+    const staleRefusal = async (
+      attempt: Promise<unknown>,
+    ): Promise<StaleServicingEditError> => {
+      try {
+        await attempt;
+      } catch (error) {
+        if (error instanceof StaleServicingEditError) return error;
+        throw error;
+      }
+      throw new Error("Expected the edit to be refused");
+    };
+
+    /** Race one edit against a hold drift, and give back the refusal. */
+    const refusedAfterHoldDrift = async (
+      drift: (
+        event: ServicingEvent,
+        hall: Listing,
+        studio: Listing,
+      ) => Promise<void>,
+    ): Promise<{
+      event: ServicingEvent;
+      hall: Listing;
+      reason: StaleServicingEditError;
+      studio: Listing;
+    }> => {
       const [hall, studio] = await createDailyListingPair("Hall", "Studio");
       const event = await createAnnualInspectionEvent(hall, studio);
       const revision = servicingStateRevision(event);
       using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
         const result = await read();
-        await getDb().execute(
-          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
-        );
+        await drift(event, hall, studio);
         return result;
       });
-      await expect(
+      const reason = await staleRefusal(
         updateServicingEvent(
           event.id,
           { bookings: event.bookings, name: "Renamed" },
           revision,
         ),
-      ).rejects.toBeInstanceOf(StaleServicingEditError);
+      );
+      expect(reason).toBeInstanceOf(StaleServicingEditError);
+      return { event, hall, reason, studio };
+    };
+
+    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+      const { event } = await refusedAfterHoldDrift(async (_event, hall) => {
+        await getDb().execute(
+          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+        );
+      });
       expect((await getServicingEvent(event.id))?.name).toBe(
         "Annual Inspection",
       );
+    });
+
+    it("rejects inside the write guard when a hold's type and parent path drift together", async () => {
+      const { event, hall, reason, studio } = await refusedAfterHoldDrift(
+        async (event, hall, studio) => {
+          await getDb().execute(
+            sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+          );
+          await getDb().execute(
+            sql`UPDATE listing_attendees SET parent_listing_id = ${studio.id}
+                 WHERE attendee_id = ${event.id} AND listing_id = ${hall.id}`,
+          );
+        },
+      );
+      expect(reason.current.listingTypes.get(hall.id)).toBe("standard");
+      expect(
+        reason.current.bookings.find(({ listingId }) => listingId === hall.id)
+          ?.parentListingId,
+      ).toBe(studio.id);
+      expect((await getServicingEvent(event.id))?.name).toBe(
+        "Annual Inspection",
+      );
+    });
+
+    it("edits the hold in the chosen package, not the separate hold for the same day", () => {
+      const span = {
+        end_at: "2099-07-02T00:00:00Z",
+        listing_id: 10,
+        quantity: 1,
+        start_at: "2099-07-01T00:00:00Z",
+      };
+      const standalone = bookingRow(span);
+      const packaged = bookingRow({
+        ...span,
+        package_group_id: 7,
+        parent_listing_id: 3,
+      });
+      const hold = {
+        date: "2099-07-01",
+        durationDays: 1,
+        listingId: 10,
+        quantity: 1,
+      };
+      expect(bookingFromRow(standalone)).toEqual(hold);
+      const changed = { ...bookingFromRow(packaged), quantity: 4 };
+      const key = "10|2099-07-01T00:00:00Z|3|7";
+      const lines = desiredLines({ bookings: [changed], name: "Repairs" }, [
+        { booking: packaged, key },
+        { booking: standalone, key: "10|2099-07-01T00:00:00Z|0|0" },
+      ]);
+      expect(lines).toEqual([
+        {
+          ...hold,
+          exists: true,
+          key,
+          packageGroupId: 7,
+          parentListingId: 3,
+          quantity: 4,
+        },
+      ]);
     });
   },
 );

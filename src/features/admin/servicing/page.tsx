@@ -58,6 +58,7 @@ import {
   SERVICING_FORM_KINDS,
   SERVICING_REVISION_FIELD,
   type ServicingCostDraft,
+  type ServicingEventDraft,
   type ServicingPrefill,
   serviceTimings,
 } from "./draft.ts";
@@ -233,6 +234,40 @@ const RevisionChoice = ({
     <input name={SERVICING_REVISION_FIELD} type="hidden" value={revision} />
   );
 
+const DraftDates = ({ draft }: { draft: ServicingEventDraft }) => (
+  <>
+    <p class="warning" role="alert">
+      {t("servicing.review_dates")}
+    </p>
+    {draft.startDate !== null && (
+      <AdminFieldset legend={t("servicing.draft_dates")}>
+        <label>
+          {t("servicing.field.start_date")}
+          <input
+            readonly
+            type="text"
+            value={draft.startDate || t("servicing.no_date")}
+          />
+        </label>
+        {draft.dayCount !== null && (
+          <label>
+            {t("servicing.field.days")}
+            <input readonly type="text" value={draft.dayCount} />
+          </label>
+        )}
+      </AdminFieldset>
+    )}
+  </>
+);
+
+const reviewDraft = (draft: ServicingEventDraft | null, conflict: boolean) =>
+  draft && conflict
+    ? {
+        dates: <DraftDates draft={draft} />,
+        details: { ...draft, dayCount: null, startDate: null },
+      }
+    : { dates: null, details: draft };
+
 const servicePageMode = (event: ServicingEvent | null) =>
   event
     ? ({
@@ -277,7 +312,8 @@ export const renderServicingPage = ({
     cost,
     event: eventDraft,
   } = restoreServicingDraft(getSavedFormData(), revision);
-  const fieldValues = eventFormFieldValues(event, prefill, eventDraft, timing);
+  const { dates, details } = reviewDraft(eventDraft, guardConflict);
+  const fieldValues = eventFormFieldValues(event, prefill, details, timing);
   const quantities = eventFormQuantities(
     listings,
     event,
@@ -299,6 +335,7 @@ export const renderServicingPage = ({
           <a href={action}>{t("servicing.action.reload_saved")}</a>
         </p>
       )}
+      {dates}
       <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
         {hiddenInputs([
           [SERVICING_FORM_KIND_FIELD, SERVICING_FORM_KINDS.event],
