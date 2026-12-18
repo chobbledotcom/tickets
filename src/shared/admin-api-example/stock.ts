@@ -36,7 +36,6 @@ import {
   type EndpointDoc,
   json,
   recordDocsFor,
-  shownFor,
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 import { ADMIN_API_IMAGE_CREATE_BODY } from "./images.ts";
@@ -130,7 +129,7 @@ const stockDocs =
       ),
       `Stock docs event ${event} must be permitted from ${machine.start}`,
     );
-    return shownFor(view)(resource, [
+    return [
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
@@ -154,7 +153,7 @@ const stockDocs =
         }),
       },
       ...stockAttachmentDocs(path, one),
-    ]);
+    ];
   };
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
@@ -431,10 +430,7 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
         }
       : endpoint,
   );
-  return [
-    ...base,
-    ...shownFor(view)(ITEM_RESOURCE, [ITEM_MOVE_DOC, ...ITEM_CHILD_ENDPOINTS]),
-  ];
+  return [...base, ITEM_MOVE_DOC, ...ITEM_CHILD_ENDPOINTS];
 };
 
 export const WAREHOUSE_DOC_FIXTURES = {

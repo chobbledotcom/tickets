@@ -154,10 +154,11 @@ const groupDestinations = (
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
     const route = typeof spec === "string" ? { pattern: spec } : spec;
+    const { audience = defaults.audience } = route;
     const features = mergeFeatures(defaults.feature, route.feature);
     return {
       area,
-      audience: route.audience ?? defaults.audience,
+      audience,
       id,
       intent,
       pattern: route.pattern,

@@ -39,6 +39,7 @@ import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -52,14 +53,14 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 
 const events = ADMIN_API_RESOURCES["service-events"];
 const costs = ADMIN_API_RESOURCES["service-costs"];
-const eventPolicy = recordJsonPolicy("servicing");
-const costPolicy = recordJsonPolicy("servicingCost");
+const eventPolicy = recordJsonPolicy(API_DESTINATIONS[events.path]);
+const costPolicy = recordJsonPolicy(API_DESTINATIONS[costs.path]);
 const eventGate = apiEntityGate(getServicingEvent, events.label, eventPolicy);
 
 type EventAnswer = v.InferOutput<typeof events.singleSchema>;
 type CostAnswer = v.InferOutput<typeof costs.singleSchema>;
 
-const listEvents = jsonRoute("servicing", async () => {
+const listEvents = jsonRoute(API_DESTINATIONS[events.path], async () => {
   const all = await getAllServicingEvents(await requireRequestPrivateKey());
   return jsonResponse({
     [events.path]: all.map(({ bookings, date, id, name }) => ({

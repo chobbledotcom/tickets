@@ -27,22 +27,18 @@ import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
 import {
-  adminRedirect,
-  htmlResponse,
-  notFoundResponse,
-  redirectResponse,
-} from "#routes/response.ts";
+  type AuthSession,
+  authResponsePage,
+  pageGuardFor,
+} from "#routes/auth.ts";
+import { adminRedirect, htmlResponse } from "#routes/response.ts";
 import { gatedPostAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
 import { addDays } from "#shared/dates.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import type { Flash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { siteFeatures } from "#shared/site-features.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -184,8 +180,8 @@ const buildDateNav = async (
 const renderDeliveriesPage = async (
   session: AuthSession,
   request: Request,
+  flash: Flash,
 ): Promise<Response> => {
-  const flash = getFlash();
   const staff = isStaffRole(session.adminLevel);
   const agentIds = await userAgents.getIds(session.userId);
   if (agentIds.length === 0) {
@@ -247,25 +243,12 @@ const renderDeliveriesPage = async (
   );
 };
 
-const deliveriesAuthGuard = pageGuardFor({
-  ...adminDestination("deliveries"),
-  features: [],
+const deliveriesAuthGuard = pageGuardFor(adminDestination("deliveries"), {
+  agent: "paused-agent",
 });
 
-/** Handle GET /admin/deliveries. A signed-in agent whose Logistics feature was
- * turned off sees the paused-access notice rather than a bare public 404. */
-const handleDeliveriesGet: TypedRouteHandler<"GET /admin/deliveries"> = (
-  request,
-) =>
-  deliveriesAuthGuard(request, (session) => {
-    if (!siteFeatures().logistics) {
-      return session.adminLevel === "agent"
-        ? redirectResponse("/admin")
-        : notFoundResponse();
-    }
-    applyFlash(request);
-    return renderDeliveriesPage(session, request);
-  });
+const handleDeliveriesGet =
+  authResponsePage(deliveriesAuthGuard)(renderDeliveriesPage);
 
 /** Whether a mark for `date` is allowed for the marking user. An agent only
  * ever sees today and tomorrow, so a mark from one can name only those two

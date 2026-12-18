@@ -268,6 +268,14 @@ export const apiBodyPair = <
   };
 };
 
+/** Name both write schemas for the resource table. */
+export const writeSchemas = <Create, Update>(
+  bodies: FieldPair<Create, Update>,
+) => ({
+  createBodySchema: bodies.create,
+  updateBodySchema: bodies.update,
+});
+
 /** The optional slug field accepted on an update when creates auto-generate one. */
 export const UPDATE_SLUG_FIELD = {
   slug: v.string("slug must be a string"),

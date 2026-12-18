@@ -18,12 +18,35 @@ import {
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 const SCANNER_HTML = "/admin/stock/scanner";
 const INSPECT_API = "/api/admin/warehouse/inspect";
 const SCAN_API = "/api/admin/warehouse/scan";
+
+/** Count only the reads for the scan, not authentication or site settings. */
+const inspectInOneRead = async <T>(
+  attributes: boolean,
+  inspect: () => Promise<T>,
+): Promise<T> => {
+  const queries: string[] = [];
+  const restore = recordQueries(queries);
+  try {
+    const result = await inspect();
+    const stockRead = /\b(?:FROM|JOIN) stock_(?:items|locations)\b/i;
+    const optionRead =
+      /\b(?:FROM|JOIN) attribute(?:s|_options|_option_links)\b/i;
+    const reads = queries.filter(
+      (sql) => stockRead.test(sql) || optionRead.test(sql),
+    );
+    expect(reads.map((sql) => optionRead.test(sql))).toEqual([attributes]);
+    return result;
+  } finally {
+    restore();
+  }
+};
 
 type InspectItemResponse = {
   allowed_events: string[];
@@ -117,8 +140,8 @@ describeWithEnv(
       expect(staffInspect.kind).toBe("stock_item");
       expect(staffInspect.allowed_events).toContain("retire");
 
-      const scannerInspectRes = await scanner.get(
-        `${INSPECT_API}?kind=stock_item&id=${item.id}`,
+      const scannerInspectRes = await inspectInOneRead(false, () =>
+        scanner.get(`${INSPECT_API}?kind=stock_item&id=${item.id}`),
       );
       expect(scannerInspectRes.status).toBe(200);
       const scannerInspect = JSON.parse(
@@ -126,9 +149,10 @@ describeWithEnv(
       ) as InspectItemResponse;
       expect(scannerInspect.allowed_events).not.toContain("retire");
       expect(scannerInspect.allowed_events).toContain("check_out");
+      expect(scannerInspect).toMatchObject({ attributes: [] });
 
-      const scannerLocRes = await scanner.get(
-        `${INSPECT_API}?kind=stock_location&id=${room.bin.id}`,
+      const scannerLocRes = await inspectInOneRead(false, () =>
+        scanner.get(`${INSPECT_API}?kind=stock_location&id=${room.bin.id}`),
       );
       expect(scannerLocRes.status).toBe(200);
       const scannerLoc = JSON.parse(
@@ -258,7 +282,9 @@ describeWithEnv(
       expect(attach.status).toBe(201);
 
       const inspectedItem = (
-        await room.api.get(`${INSPECT_API}?kind=stock_item&id=${parent.id}`)
+        await inspectInOneRead(true, () =>
+          room.api.get(`${INSPECT_API}?kind=stock_item&id=${parent.id}`),
+        )
       ).body as {
         accessories: Array<{ accessory_item_id: number; sku: string }>;
         attributes: Array<{ attribute_name: string; option_text: string }>;
@@ -271,7 +297,9 @@ describeWithEnv(
       expect(inspectedItem.accessories.map((a) => a.sku)).toEqual(["A-CABLE"]);
 
       const inspectedLoc = (
-        await room.api.get(`${INSPECT_API}?kind=stock_location&id=${bin.id}`)
+        await inspectInOneRead(true, () =>
+          room.api.get(`${INSPECT_API}?kind=stock_location&id=${bin.id}`),
+        )
       ).body as {
         expected_items: Array<{ sku: string }>;
         location: { attribute_option_ids: number[] };

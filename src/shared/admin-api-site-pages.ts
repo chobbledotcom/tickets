@@ -18,18 +18,21 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
 import { choiceValues } from "#shared/settings/values.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 /** The fixed pages: not site_pages rows, but the public pages whose settings
  *  hold their content (and, for listings, its display modes). A client reads
  *  and updates each one by its name. The docs list them in this order. */
 export const FIXED_PAGES = [
-  { name: "home", setting: "homepageText" },
-  { name: "listings", setting: "listingsIntroText" },
-  { name: "contact", setting: "contactPageText" },
-  { name: "terms", setting: "terms" },
+  { destination: "sitePages", name: "home", setting: "homepageText" },
+  { destination: "sitePages", name: "listings", setting: "listingsIntroText" },
+  { destination: "sitePages", name: "contact", setting: "contactPageText" },
+  { destination: "settingsTerms", name: "terms", setting: "terms" },
 ] as const satisfies readonly {
+  destination: "sitePages" | "settingsTerms";
   name: string;
   setting: StringAccessorName;
 }[];
+/* jscpd:ignore-end */
 
 export type FixedPage = (typeof FIXED_PAGES)[number];
 
@@ -68,7 +71,7 @@ export const fixedPageRouteTable = <Value>(
 /** The custom routes of the fixed pages. The literal name segment beats the
  *  content pages' `:pageId` route, which only matches digits. */
 const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
-  ...(page.name === "terms" ? { feature: null } : {}),
+  destination: page.destination,
   method,
   subpath: page.name,
 }));
@@ -145,7 +148,6 @@ export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;
 export const sitePagesApiResource = {
   createBodySchema: CreateSitePageBodySchema,
   custom: FIXED_PAGE_ROUTES,
-  feature: "site",
   ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
   updateBodySchema: UpdateSitePageBodySchema,
 } as const;

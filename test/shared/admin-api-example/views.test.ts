@@ -153,6 +153,22 @@ describe("the docs one viewer sees", () => {
     }
   });
 
+  it("names the owner on all four Terms routes, and keeps editors on Home", () => {
+    const descriptions = (name: string) =>
+      ADMIN_API_ENDPOINTS.filter(
+        ({ path }) => path === `/api/admin/site-pages/${name}`,
+      ).map(({ description }) => description);
+    expect(descriptions("terms")).toEqual([
+      "Read the terms page (owner only)",
+      "Update the terms page's content (owner only)",
+      "A fixed page cannot be created (owner only)",
+      "A fixed page cannot be deleted (owner only)",
+    ]);
+    expect(descriptions("home")).toContain(
+      "Read the home page (owners and editors)",
+    );
+  });
+
   it("each resource of a feature leaves the docs with its feature, and no other does", () => {
     const routesWithout = (key: AdminFeatureKey) =>
       documentedRoutes(docsWith({ off: [key] }));

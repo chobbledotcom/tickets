@@ -199,11 +199,9 @@ describeWithEnv("Admin API guards", { db: true }, () => {
   it("every route of a feature that is off answers its refusal", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
-    const gated = declaredRoutes.filter(
-      (route): route is DeclaredRoute & { feature: AdminFeatureKey } =>
-        route.feature !== undefined,
-    );
-    const features = [...new Set(gated.map(({ feature }) => feature))];
+    const features = [
+      ...new Set(declaredRoutes.flatMap((route) => route.features)),
+    ];
     // Feature toggles mutate shared settings; check each feature in turn so
     // off/on writes do not overlap.
     const checked = await mapSequential((feature: AdminFeatureKey) =>
@@ -211,7 +209,7 @@ describeWithEnv("Admin API guards", { db: true }, () => {
         app,
         key,
         feature,
-        gated.filter((route) => route.feature === feature),
+        declaredRoutes.filter((route) => route.features.includes(feature)),
       ),
     )(features);
     expect(checked.flat()).toEqual([]);

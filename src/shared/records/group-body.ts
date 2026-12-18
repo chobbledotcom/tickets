@@ -19,6 +19,7 @@ import {
   idListField,
   sameViews,
   UPDATE_SLUG_FIELD,
+  writeSchemas,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
@@ -93,10 +94,9 @@ const groupBodies = apiBodyPair(
 
 /** The write bodies, fields, and access rules of the groups resource. */
 export const groupApi = {
+  ...writeSchemas(groupBodies),
   access: GROUP_WRITE_KEYS,
-  createBodySchema: groupBodies.create,
   fields: GROUP_FIELDS,
-  updateBodySchema: groupBodies.update,
 } as const;
 
 export type CreateGroupBody = ApiBody<typeof groupBodies.create>;

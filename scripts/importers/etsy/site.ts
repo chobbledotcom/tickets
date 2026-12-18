@@ -181,10 +181,21 @@ export const siteImages = async (
   }
 };
 
+/** Older sites omit the viewer and feature metadata, and can omit currency. */
+const SiteListingsSchema = v.partial(ADMIN_API_RESOURCES.listings.listSchema, [
+  "admin_level",
+  "currency",
+  "features",
+]);
+
 export const siteListings = async (
   transport: AdminApiTransport,
 ): Promise<SiteListings> => {
-  const listed = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
+  const listed = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    SiteListingsSchema,
+  );
   return {
     currency: listed.currency ?? null,
     listings: listed.listings.map(({ group_ids, id, name }) => ({

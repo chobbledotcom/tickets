@@ -2,6 +2,19 @@
 
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 
+export const listingSnapshot = (listings: unknown[], attributes: boolean) => ({
+  admin_level: "owner",
+  currency: "GBP",
+  features: {
+    attributes,
+    builder: false,
+    categories: false,
+    logistics: false,
+    subscriptions: false,
+  },
+  listings,
+});
+
 /** A catalog with one product in one category. */
 export const PRODUCT_FRONTMATTER = [
   "---",

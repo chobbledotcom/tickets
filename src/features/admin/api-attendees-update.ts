@@ -21,6 +21,7 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { nowIso } from "#shared/now.ts";
 import { newReceiptLegs } from "#shared/receipt-replay.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
@@ -95,7 +96,7 @@ const updateFromParsed = async (
 const attendeeGate = apiEntityGate(
   loadAttendeeToUpdate,
   "Customer",
-  recordJsonPolicy("attendees"),
+  recordJsonPolicy(API_DESTINATIONS.attendees),
 );
 
 /** Handle PUT /api/admin/attendees/:attendeeId. Staff-only, like the create. */

@@ -31,12 +31,13 @@ import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
 import { warehouseApiRoutes } from "#routes/admin/api-stock.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import type { RouteHandlerFn } from "#routes/router.ts";
+import type { ListingMetadata } from "#shared/admin-api-resources.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
-import { imageRecord } from "#shared/records/images.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import type {
   CreateListingBody,
   UpdateListingBody,
@@ -77,33 +78,29 @@ import {
 // Custom routes (activate/deactivate, attendees)
 // =============================================================================
 
-const listingStaffPolicy = recordJsonPolicy(listingRecord.deleteDestination);
+const listingActions = listingRecord.api.custom;
 
-// The listing deactivate and reactivate routes are staff-only, the same
-// audience the dashboard's lifecycle controls declare
-// (areas-a-l.ts "listings": listingDelete, deactivate, reactivate).
-const listingGate = apiEntityGate(
-  getListingWithCount,
-  "Listing",
-  listingStaffPolicy,
-);
-
-/** Toggle listing active/inactive state */
-const handleToggleActive = (
-  request: Request,
-  listingId: number,
-  active: boolean,
-): Promise<Response> =>
-  listingGate(request, listingId, async (listing) => {
-    const result = await toggleListingActive(listingId, listing, active);
-    if ("noChange" in result) {
-      return apiErrorResponse(
-        `Listing is already ${active ? "active" : "deactivated"}`,
-      );
-    }
-    if ("error" in result) return apiErrorResponse(result.error);
-    return jsonResponse({ listing: await toApiListing(result.updated) });
-  });
+const toggleActiveRoute = (active: boolean): RouteHandlerFn => {
+  const action = active ? listingActions.reactivate : listingActions.deactivate;
+  const gate = apiEntityGate(
+    getListingWithCount,
+    "Listing",
+    recordJsonPolicy(action.destination),
+  );
+  return (request, params) => {
+    const listingId = params.listingId as number;
+    return gate(request, listingId, async (listing) => {
+      const result = await toggleListingActive(listingId, listing, active);
+      if ("noChange" in result) {
+        return apiErrorResponse(
+          `Listing is already ${active ? "active" : "deactivated"}`,
+        );
+      }
+      if ("error" in result) return apiErrorResponse(result.error);
+      return jsonResponse({ listing: await toApiListing(result.updated) });
+    });
+  };
+};
 
 /** Strip the slug index from a listing row, producing the admin listing shape */
 export const toAdminListing: (row: ListingWithCount) => AdminListing =
@@ -141,18 +138,12 @@ const toApiListing = async (
     ...(await hydrateListingJoins([row])).get(row.id),
   });
 
-/** One of the listing's on/off routes: deactivate turns it off, reactivate
- * turns it back on. */
-const toggleActiveRoute =
-  (active: boolean) =>
-  (request: Request, params: RouteParams): Promise<Response> =>
-    handleToggleActive(request, params.listingId as number, active);
-
 /** The listing's roster as JSON. One row per booking line, newest first.
  * Every line shows, including a quantity-0 placeholder, and a booking on
  * another listing never appears. Staff-only: the dashboard's roster tab is a
  * staff-only surface (listing-page.ts), and the answers carry decrypted
  * attendee PII. */
+const rosterPolicy = recordJsonPolicy(listingActions.attendees.destination);
 const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
   withApiEntity(
     request,
@@ -168,7 +159,7 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
           )
         ).map(attendeeProjection()),
       }),
-    listingStaffPolicy,
+    rosterPolicy,
   );
 
 /** The JSON write's join validation: the base joins come from the input. The
@@ -212,20 +203,14 @@ const listingApiRoutes = recordApi(listingRecord, {
     reactivate: toggleActiveRoute(true),
   },
   hydrate: hydrateListingJoins,
-  response: ({ adminLevel }) => {
-    const { features, project } = fieldProjection(
-      LISTING_WRITE_KEYS,
-      adminLevel === "editor" ? STAFF_FIELDS : [],
-    );
-    return {
-      listExtras: () => ({
-        admin_level: adminLevel,
-        currency: settingsRead.currency,
-        features,
-      }),
-      project,
-    };
-  },
+  response: ({ adminLevel }) => ({
+    listExtras: (features): ListingMetadata => ({
+      admin_level: adminLevel,
+      currency: settingsRead.currency,
+      features,
+    }),
+    privateKeys: adminLevel === "editor" ? STAFF_FIELDS : [],
+  }),
   sideEffect: {
     persist: persistListingJoins,
     validate: prepareApiListingJoins,
@@ -235,10 +220,12 @@ const listingApiRoutes = recordApi(listingRecord, {
   toUpdateInput: bodyToUpdateInput,
 });
 
-const handleItemLinks = jsonRoute(imageRecord.list, async (session) =>
-  jsonResponse({
-    "item-links": await itemLinkOptions(session.adminLevel),
-  }),
+const handleItemLinks = jsonRoute(
+  API_DESTINATIONS["item-links"],
+  async (session) =>
+    jsonResponse({
+      "item-links": await itemLinkOptions(session.adminLevel),
+    }),
 );
 
 /* jscpd:ignore-start -- static route registry, not code */

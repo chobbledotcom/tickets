@@ -2,7 +2,6 @@
  * Feature-off API refusal messages and declared API route table wiring.
  */
 
-import { mapEntries } from "@std/collections/map-entries";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
@@ -15,6 +14,7 @@ import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
 } from "#shared/admin-features.ts";
+import { childPatterns, customPattern } from "#shared/records/api-routes.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   ChildHandlerSource,
@@ -41,10 +41,7 @@ export const customResourceRoutes = <
   entry: AdminApiResource & { readonly custom: Custom },
   handlers: Record<keyof Custom, RouteHandlerFn>,
 ): Record<string, RouteHandlerFn> =>
-  mapEntries(entry.custom, ([key, route]) => [
-    `${route.method} /api/admin/${entry.path}/${route.subpath}`,
-    handlers[key as keyof Custom],
-  ]);
+  Object.fromEntries(customEntries(entry, handlers));
 
 /** Pair each declared entry with its corresponding required handler. */
 const declaredWithHandlers = <Item, Handler>(
@@ -54,8 +51,21 @@ const declaredWithHandlers = <Item, Handler>(
 ): [Item, Handler][] =>
   Object.entries(records ?? {}).map(([key, item]) => [
     item,
-    requireValue(handlers, missingMessage)[key] as Handler,
+    requireValue(handlers?.[key], missingMessage),
   ]);
+
+const customEntries = (
+  entry: AdminApiResource,
+  handlers: Record<string, RouteHandlerFn> | undefined,
+) =>
+  declaredWithHandlers(
+    entry.custom,
+    handlers,
+    `${entry.label} declares custom routes without customHandlers`,
+  ).map(
+    ([route, handler]) =>
+      [`${route.method} ${customPattern(entry, route)}`, handler] as const,
+  );
 
 /** Build one declared child surface's three route entries. */
 const childRouteEntries = (
@@ -64,11 +74,11 @@ const childRouteEntries = (
   child: AdminApiChild,
   childApi: CrudChildHandlers,
 ): [string, RouteHandlerFn][] => {
-  const base = `/api/admin/${name}/:${paramName}/${child.path}`;
+  const { parent, row } = childPatterns(name, paramName, child);
   return [
-    [`POST ${base}`, childApi.create],
-    [`PUT ${base}/:${child.idParam}`, childApi.update],
-    [`DELETE ${base}/:${child.idParam}`, childApi.delete],
+    [`POST ${parent}`, childApi.create],
+    [`PUT ${row}`, childApi.update],
+    [`DELETE ${row}`, childApi.delete],
   ];
 };
 
@@ -93,12 +103,5 @@ export const declaredRecordRoutes = (
         typeof source === "function" ? source(respondWithParent) : source,
       ),
     ),
-    ...declaredWithHandlers(
-      entry.custom,
-      customHandlers,
-      `${entry.label} declares custom routes without customHandlers`,
-    ).map(([custom, handler]): [string, RouteHandlerFn] => [
-      `${custom.method} /api/admin/${entry.path}/${custom.subpath}`,
-      handler,
-    ]),
+    ...customEntries(entry, customHandlers),
   ]);

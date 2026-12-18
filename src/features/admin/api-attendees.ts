@@ -17,11 +17,13 @@ import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
+import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { fieldProjection } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
@@ -38,8 +40,8 @@ import {
   parseCreateBody,
 } from "./api-attendees-parse.ts";
 import {
+  authorizeExternalLink,
   logLinkActivity,
-  parseAuthorizedExternalLink,
 } from "./api-external-sources.ts";
 import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
@@ -175,12 +177,16 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   );
 };
 
+const authorizeCustomerLink = authorizeExternalLink("customer");
+
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
  *  attendee create surface (areas-a-l.ts "attendees"). */
-export const handleCreateAttendee = jsonRoute("attendees", (session, body) =>
-  answerParsed(
-    parseAuthorizedExternalLink(body, session, "customer"),
-    (externalLink) =>
+export const handleCreateAttendee = jsonRoute(
+  API_DESTINATIONS.attendees,
+  (session, body) => {
+    const access = authorizeCustomerLink(body, session);
+    if (!access.ok) return apiErrorResponse(access.error, access.status);
+    return answerParsed(externalLinkReference(body), (externalLink) =>
       answerParsed(parseCreateBody(body, externalLink), async (parsedValue) => {
         // A caller token or external id makes a retry a no-op. The booking
         // exists under it, so nothing is written. The existing attendee is
@@ -188,5 +194,6 @@ export const handleCreateAttendee = jsonRoute("attendees", (session, body) =>
         const retried = await retriedAttendeeResponse(parsedValue);
         return retried !== null ? retried : createFromParsed(parsedValue);
       }),
-  ),
+    );
+  },
 );

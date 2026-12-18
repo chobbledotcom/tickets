@@ -2,9 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import {
+  boxText,
   followed,
   formToken,
   loggedIn,
+  redirectOf,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -75,9 +77,16 @@ describeWithEnv("Delivery agent access", { db: true }, () => {
     expectPaused(await followed(agent, login));
     expectPaused(await agent.get("/admin/"));
     expectPaused(await followed(agent, await agent.get("/admin/login")));
-    expectPaused(await followed(agent, await agent.get(runSheet)));
+    const paused = redirectOf(await agent.get(runSheet));
+    expect(paused).toBe("/admin");
+    expectPaused(await agent.get(paused));
     expect((await owner.get(runSheet)).status).toBe(404);
-    expect((await agent.get("/admin/logout")).status).toBe(200);
+    const logout = await agent.get("/admin/logout");
+    expect(logout.status).toBe(200);
+    const mark = await agent.postRaw(`${runSheet}/mark`, {
+      csrfToken: boxText(logout.html, "csrfToken"),
+    });
+    expect(mark.status).toBe(404);
     await toggleFeature(owner, token, "logistics", true);
     expect((await agent.get("/admin")).location).toBe(runSheet);
     expect((await agent.get(runSheet)).status).toBe(200);

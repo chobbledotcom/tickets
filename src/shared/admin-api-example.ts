@@ -9,7 +9,10 @@
 import { toAdminListing } from "#routes/admin/api.ts";
 import { ATTENDEE_WRITE_FIELDS } from "#routes/admin/api-attendee-body.ts";
 import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type ListingMetadata,
+} from "#shared/admin-api-resources.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -234,7 +237,11 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
       freshRecord: Object.fromEntries(
         BOOKING_TOTAL_FIELDS.map((field) => [field, 0]),
       ),
-      listExtras: { admin_level: "owner", features: access.features },
+      listExtras: {
+        admin_level: "owner",
+        currency: "GBP",
+        features: access.features,
+      } satisfies ListingMetadata,
       // What a listing gets when the create body does not say. Both come from
       // the stored column defaults, so the documentation cannot drift from them.
       newRecordDefaults: {
@@ -273,14 +280,10 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
  *  A resource whose feature is off has no routes here. */
 const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
   const { access } = view;
-  const shown = shownFor(view);
   const recordDocs = recordDocsFor(access);
   return [
-    ...shown(ADMIN_API_RESOURCES.attributes, attributeDocs(access)),
-    ...shown(
-      ADMIN_API_RESOURCES.categories,
-      recordDocs("categories", "a category", CATEGORY_DOCS),
-    ),
+    ...attributeDocs(access),
+    ...recordDocs("categories", "a category", CATEGORY_DOCS),
     ...listingDocs(access),
     ...recordDocs("groups", "a group", GROUP_DOCS),
     ...recordDocs("holidays", "a holiday", HOLIDAY_DOCS, "owner"),
@@ -309,13 +312,10 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       request: json(ADMIN_API_ATTENDEE_UPDATE_BODY),
       response: attendeeAnswer(access),
     },
-    ...shown(ADMIN_API_RESOURCES["service-events"], SERVICING_ENDPOINTS),
-    ...shown(ADMIN_API_RESOURCES.questions, QUESTION_ENDPOINTS),
-    ...sitePageEndpoints(view.features),
-    ...shown(
-      ADMIN_API_RESOURCES["external-sources"],
-      EXTERNAL_SOURCE_ENDPOINTS,
-    ),
+    ...SERVICING_ENDPOINTS,
+    ...QUESTION_ENDPOINTS,
+    ...sitePageEndpoints(view.features.categories),
+    ...EXTERNAL_SOURCE_ENDPOINTS,
     ...warehouseDocs(view),
     ...settingsDocs(),
     ...IMAGE_ENDPOINTS,
@@ -339,7 +339,7 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
         ],
       }),
     },
-  ];
+  ].filter(shownFor(view));
 };
 
 /** Both documented route sets (public and admin) for one viewer of one site. */

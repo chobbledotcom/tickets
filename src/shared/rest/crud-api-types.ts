@@ -11,6 +11,7 @@ import type {
   AdminApiResource,
 } from "#shared/admin-api-resources.ts";
 import type { SnakeCased } from "#shared/column-names.ts";
+import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import type {
   FullRowOf,
   InputOf,
@@ -190,51 +191,72 @@ export type RecordSideEffectCall<
   WriteBody<Entry["updateBodySchema"]>
 >;
 
+type RecordUpdate<Entry extends AdminApiResource, Shape extends RecordShape> =
+  | {
+      existsForUpdate?: never;
+      toUpdateInput: WriteMapper<
+        InputOf<Shape>,
+        WriteBody<Entry["updateBodySchema"]>,
+        FullRowOf<Shape>
+      >;
+      updateFromBody?: never;
+    }
+  | {
+      /** A command reads its row in the transaction. Only a bad body
+       *  needs a separate check on the primary. */
+      existsForUpdate: (id: number, session: AuthSession) => Promise<boolean>;
+      toUpdateInput?: never;
+      updateFromBody: (
+        id: number,
+        body: WriteBody<Entry["updateBodySchema"]>,
+      ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
+    };
+
+type UpdateFor<
+  Entry extends AdminApiResource,
+  Shape extends RecordShape,
+> = Entry extends { readonly serves: object }
+  ? Entry["serves"] extends { readonly update: true }
+    ? RecordUpdate<Entry, Shape>
+    : { existsForUpdate?: never; toUpdateInput?: never; updateFromBody?: never }
+  : RecordUpdate<Entry, Shape>;
+
 /** Configuration for one admin record's JSON API routes. */
 export type RecordApiConfig<
   Entry extends AdminApiResource,
   Shape extends RecordShape,
   Prepared = void,
-> = CrudApiHandlers<Entry> & {
-  toCreateInput: WriteMapper<
-    InputOf<Shape>,
-    WriteBody<Entry["createBodySchema"]>,
-    null
-  >;
-  /** Absent for a record that no body edits. It then serves no update route. */
-  toUpdateInput?: WriteMapper<
-    InputOf<Shape>,
-    WriteBody<Entry["updateBodySchema"]>,
-    FullRowOf<Shape>
-  >;
-  /** A side effect run around the row write: its `validate` runs before the
-   * write, its `persist` inside it. */
-  sideEffect?: CrudSideEffect<
-    Prepared,
-    StateOf<Shape>,
-    RecordSideEffectCall<Entry, Shape>
-  >;
-  hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
-  hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
-  /** Custom collection list handler when a resource filters its list directly. */
-  list?: RouteHandlerFn;
-  /** Prepare the viewer's field rules once for the whole response. */
-  response?: (session: AdminSession) => {
-    listExtras?: () => Record<string, unknown>;
-    project?: (
-      row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
-    ) => Record<string, unknown>;
+> = CrudApiHandlers<Entry> &
+  UpdateFor<Entry, Shape> & {
+    authorizeCreate?: (
+      body: Record<string, unknown>,
+      session: AdminSession,
+    ) => ApiResult<void>;
+    toCreateInput: WriteMapper<
+      InputOf<Shape>,
+      WriteBody<Entry["createBodySchema"]>,
+      null
+    >;
+    /** A side effect run around the row write: its `validate` runs before the
+     * write, its `persist` inside it. */
+    sideEffect?: CrudSideEffect<
+      Prepared,
+      StateOf<Shape>,
+      RecordSideEffectCall<Entry, Shape>
+    >;
+    hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
+    hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
+    /** Custom collection list handler when a resource filters its list directly. */
+    list?: RouteHandlerFn;
+    /** Prepare the viewer's field rules once for the whole response. */
+    response?: (session: AdminSession) => {
+      privateKeys?: readonly string[];
+      listExtras?: (
+        features: WriteAccess["features"],
+      ) => Record<string, unknown>;
+      project?: (
+        row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
+      ) => Record<string, unknown>;
+    };
+    stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
   };
-  stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
-} & (
-    | { updateFromBody?: never }
-    | {
-        /** The command reads its row in the transaction. Only a bad body
-         *  needs a separate check on the primary. */
-        existsForUpdate: (id: number, session: AuthSession) => Promise<boolean>;
-        updateFromBody: (
-          id: number,
-          body: WriteBody<Entry["updateBodySchema"]>,
-        ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
-      }
-  );

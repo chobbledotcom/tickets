@@ -14,6 +14,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { type CappedText, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { jsonRoute } from "#shared/rest/record-api.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
@@ -95,12 +96,12 @@ const saveAppearanceUpdate = async (
   await logActivity("Appearance settings updated");
 };
 
-const handleAppearanceGet = jsonRoute("settingsAppearance", () =>
+const handleAppearanceGet = jsonRoute(API_DESTINATIONS.settings, () =>
   jsonResponse(appearancePayload()),
 );
 
 const handleAppearancePut = jsonRoute(
-  "settingsAppearance",
+  API_DESTINATIONS.settings,
   async (_session, body) => {
     const parsed = parseAppearanceUpdate(body);
     if (!parsed.ok) return apiErrorResponse(parsed.error);

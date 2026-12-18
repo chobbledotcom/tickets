@@ -87,14 +87,9 @@ const fixedPageResponse = (page: FixedPage, content: string): Response =>
         : { content, name: page.name },
   });
 
-/** Destination for a fixed page. Terms is an owner setting available even
- *  when Site is off. The other fixed pages belong to Site. */
-const fixedPageDestination = (page: FixedPage) =>
-  page.name === "terms" ? "settingsTerms" : sitePageRecord.list;
-
 /** GET /api/admin/site-pages/:name — read one fixed page. */
 const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
-  jsonRoute(fixedPageDestination(page), () =>
+  jsonRoute(page.destination, () =>
     fixedPageResponse(page, fixedPageText(page)),
   );
 
@@ -102,7 +97,7 @@ const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
  *  intro content, listing mode, and (when Categories is on) category menu links
  *  in one write. The other fixed pages save their content only. */
 const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
-  jsonRoute(fixedPageDestination(page), async (_session, body) => {
+  jsonRoute(page.destination, async (_session, body) => {
     if (page.name === "listings") {
       const parsed = toListingsPageUpdate(
         body,
@@ -136,7 +131,7 @@ const handleFixedRefusal = (
   page: FixedPage,
   method: keyof typeof FIXED_PAGE_REFUSALS,
 ): RouteHandlerFn =>
-  jsonRoute(fixedPageDestination(page), () =>
+  jsonRoute(page.destination, () =>
     apiErrorResponse(FIXED_PAGE_REFUSALS[method]),
   );
 

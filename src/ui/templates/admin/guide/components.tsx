@@ -16,6 +16,7 @@ import {
   adminDestinationAllowed,
   adminPattern,
 } from "#shared/admin-surface.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import {
   type GuideSectionId,
   sectionHeading,
@@ -181,8 +182,7 @@ const sectionBlocks = sectionsRenderer((section: GuideSection) => (
   </Section>
 ));
 
-const isDestination = (id: string): id is AdminDestinationId =>
-  Object.hasOwn(ADMIN_SURFACE.destinations, id);
+const isDestination = ownNameOf<AdminDestinationId>(ADMIN_SURFACE.destinations);
 
 /** The catalogue marks admin links as [[destination#anchor|label]].
  * Keep the label alone in a guide excerpt without a viewer. */

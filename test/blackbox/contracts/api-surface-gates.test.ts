@@ -133,7 +133,22 @@ describeWithEnv(
         csrf,
       );
 
-      // Non-owners are refused with 403 before DB lookup (and before syntax checks on attendees).
+      const expectReviewRefusal = async (
+        client: typeof api,
+        message: string,
+      ) => {
+        for (const source of [999_999, "not-a-number"]) {
+          const answer = await client.post("/api/admin/reviews", {
+            date: "2026-01-01",
+            external_id: "REV-1",
+            external_source_id: source,
+            name: "Reviewer",
+            rating: 5,
+            text: "Great",
+          });
+          expectApiError(answer, 403, message);
+        }
+      };
       expectApiError(
         await managerApi.post("/api/admin/attendees", {
           external_id: "EXT-1",
@@ -144,16 +159,8 @@ describeWithEnv(
         403,
         "Only the owner can link a customer to an external source.",
       );
-      expectApiError(
-        await editorApi.post("/api/admin/reviews", {
-          date: "2026-01-01",
-          external_id: "REV-1",
-          external_source_id: 999_999,
-          name: "Reviewer",
-          rating: 5,
-          text: "Great",
-        }),
-        403,
+      await expectReviewRefusal(
+        editorApi,
         "Only the owner can link a review to an external source.",
       );
 
@@ -169,16 +176,8 @@ describeWithEnv(
         403,
         "The external sources feature is disabled. Turn it on in Settings, then try again.",
       );
-      expectApiError(
-        await api.post("/api/admin/reviews", {
-          date: "2026-01-01",
-          external_id: "REV-1",
-          external_source_id: 999_999,
-          name: "Reviewer",
-          rating: 5,
-          text: "Great",
-        }),
-        403,
+      await expectReviewRefusal(
+        api,
         "The external sources feature is disabled. Turn it on in Settings, then try again.",
       );
     });
@@ -248,7 +247,7 @@ describeWithEnv(
       );
     });
 
-    it("gates image link targets on site and preserves hidden site links during HTML edit", async () => {
+    it("keeps hidden Site links on the form but replaces them on an explicit API write", async () => {
       const { api, app } = await openShop();
       const csrf = await formToken(app);
       const listing = await addListing(api, {
@@ -256,55 +255,103 @@ describeWithEnv(
         name: "Linked Show",
       });
       const pageId = await seedSitePage(api, "Gallery Page", "gallery-page");
-      const imageId = await addImage(api, "Banner", {
-        item_id: pageId,
-        item_type: "page",
-      });
+      const page = { item_id: pageId, item_type: "page" } as const;
+      const show = { item_id: listing.id, item_type: "listing" } as const;
+      const imageId = await addImage(api, "Banner", page);
+      const posterId = await addImage(api, "Poster", page);
+      const edit = `/admin/images/${imageId}/edit`;
+      const image = `/api/admin/images/${imageId}`;
+      const poster = `/api/admin/images/${posterId}`;
+      const expectTargets = async (site: boolean) => {
+        const links = expectJson(
+          await api.get("/api/admin/item-links"),
+          200,
+          ItemLinksAnswerSchema,
+        )["item-links"];
+        expect(links).toContainEqual(
+          expect.objectContaining({ id: listing.id, type: "listing" }),
+        );
+        const form = await app.get(edit);
+        expect(form.status).toBe(200);
+        expect(form.html).toContain(`value="listing:${listing.id}"`);
+        const pageValue = `value="page:${pageId}"`;
+        if (site) {
+          expect(links).toContainEqual(
+            expect.objectContaining({ id: pageId, type: "page" }),
+          );
+          expect(form.html).toContain(pageValue);
+        } else {
+          expect(
+            links.filter(({ type }) => type === "page" || type === "news"),
+          ).toEqual([]);
+          expect(form.html).not.toContain(pageValue);
+        }
+      };
 
+      await expectTargets(true);
       await toggleFeature(app, csrf, "site", false);
+      await expectTargets(false);
+      const disabled =
+        "The site feature is disabled. Turn it on in Settings, then try again.";
+      const editor = createSessionApi(
+        inProcess,
+        (await createTestEditorSession()).cookie,
+        csrf,
+      );
+      for (const client of [api, editor]) {
+        expectApiError(
+          await client.put(image, { items: [page, show] }),
+          403,
+          disabled,
+        );
+      }
+      const refused = await app.submit(edit, {
+        imageItems: `page:${pageId}`,
+        name: "Refused",
+      });
+      expect((await followed(app, refused)).html).toContain(disabled);
 
-      // Item-links hides news/page when site is off, and API PUT refuses page links.
-      const links = expectJson(
-        await api.get("/api/admin/item-links"),
-        200,
-        ItemLinksAnswerSchema,
-      )["item-links"];
-      expect(links.some((l) => l.type === "page" || l.type === "news")).toBe(
-        false,
+      const saved = await app.submit(edit, {
+        altText: "Updated alt",
+        imageItems: `listing:${listing.id}`,
+        name: "Banner",
+      });
+      expect((await followed(app, saved)).html).toContain("Image updated");
+      const omitted = await api.put(poster, { name: "Renamed" });
+      expect(expectJson(omitted, 200, ImageEnvelope).image.items).toEqual([
+        page,
+      ]);
+      const replaced = await api.put(poster, { items: [show] });
+      expect(expectJson(replaced, 200, ImageEnvelope).image.items).toEqual([
+        show,
+      ]);
+
+      const manager = createSessionApi(
+        inProcess,
+        await createTestManagerSession(),
+        csrf,
       );
       expectApiError(
-        await api.put(`/api/admin/images/${imageId}`, {
-          items: [{ item_id: pageId, item_type: "page" }],
-        }),
+        await manager.put(poster, { items: [page] }),
         403,
         "Only an owner or editor can link an image to a news post or a page.",
       );
-
-      // HTML edit page omits site targets and preserves the hidden page link when saving.
-      const editPage = await app.get(`/admin/images/${imageId}/edit`);
-      expect(editPage.status).toBe(200);
-      expect(editPage.html).not.toContain(`value="page:${pageId}"`);
-      await followed(
-        app,
-        await app.submit(`/admin/images/${imageId}/edit`, {
-          altText: "Updated alt",
-          imageItems: `listing:${listing.id}`,
-          name: "Banner",
+      expectApiError(
+        await editor.put(image, {
+          items: [page, { item_id: 1, item_type: "stock_item" }],
         }),
+        403,
+        "Only staff can link an image to a stock item or a location.",
       );
-
       await toggleFeature(app, csrf, "site", true);
-      const reloaded = expectJson(
-        await api.get(`/api/admin/images/${imageId}`),
-        200,
-        ImageEnvelope,
-      ).image;
-      expect(reloaded.items).toEqual(
-        expect.arrayContaining([
-          { item_id: pageId, item_type: "page" },
-          { item_id: listing.id, item_type: "listing" },
-        ]),
-      );
+      await expectTargets(true);
+      for (const [path, expected] of [
+        [image, [show, page]],
+        [poster, [show]],
+      ] as const) {
+        const stored = expectJson(await api.get(path), 200, ImageEnvelope);
+        expect(stored.image.items).toEqual(expected);
+      }
     });
 
     it("refuses storage-dependent API, reorder, and delete routes when storage is off", async () => {

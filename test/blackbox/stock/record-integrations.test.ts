@@ -5,21 +5,24 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import { createSessionApi } from "#test/blackbox/api.ts";
+import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
+import {
+  createSessionApi,
+  expectApiError,
+  expectJson,
+} from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { uploadImage } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
-import { moveLocation } from "#test/blackbox/stock/locations.ts";
+import { addLocation, moveLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
 import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { enableFeature } from "#test-utils/settings.ts";
 
 const managerApp = async () =>
   createApp(inProcess, await createTestManagerSession());
@@ -129,7 +132,7 @@ describeWithEnv(
     });
 
     describe("images on stock items and locations", () => {
-      it("supports stock Images tabs, staff/feature gating, review exclusion, hidden-link preservation, and delete cleanup", async () => {
+      it("limits stock image links to staff with Warehouse on and removes links on delete", async () => {
         const room = await stockRoom();
         const tent = await addItem(room.api, itemBody(room));
         const editor = await editorApp();
@@ -139,21 +142,27 @@ describeWithEnv(
           alt_text: "Speaker photo",
         });
 
-        // Owner sees stock_item and stock_location in /api/admin/item-links and image edit page.
-        const links = await room.api.get("/api/admin/item-links");
-        expect(links.status).toBe(200);
-        const options = (
-          links.body as { "item-links": { id: number; type: string }[] }
-        )["item-links"];
-        expect(options).toContainEqual(
-          expect.objectContaining({ id: tent.id, type: "stock_item" }),
-        );
-        expect(options).toContainEqual(
-          expect.objectContaining({ id: room.bin.id, type: "stock_location" }),
-        );
-        const ownerImageEdit = await room.app.get(
-          `/admin/images/${imageId}/edit`,
-        );
+        const edit = `/admin/images/${imageId}/edit`;
+        const expectPicker = async (stock: string[]) => {
+          const result = await room.api.get("/api/admin/item-links");
+          const options = expectJson(result, 200, ItemLinksAnswerSchema);
+          const keys = options["item-links"].map(
+            ({ type, id }) => `${type}:${id}`,
+          );
+          const listing = `listing:${room.listing.id}`;
+          expect(keys).toContain(listing);
+          expect(keys.filter((key) => key.startsWith("stock_"))).toEqual(stock);
+          const form = await room.app.get(edit);
+          expect(form.status).toBe(200);
+          for (const key of [listing, ...stock]) {
+            expect(form.html).toContain(`value="${key}"`);
+          }
+          return form;
+        };
+        const ownerImageEdit = await expectPicker([
+          `stock_item:${tent.id}`,
+          `stock_location:${room.bin.id}`,
+        ]);
         expect(ownerImageEdit.html).toContain("TENT-01");
         expect(ownerImageEdit.html).toContain(t("nav.warehouse.stock"));
         expect(ownerImageEdit.html).toContain(t("nav.warehouse.locations"));
@@ -255,56 +264,31 @@ describeWithEnv(
           ).status,
         ).toBe(200);
 
-        // With warehouse disabled while stock rows exist, link options hide warehouse targets,
-        // API refuses attaching them, and HTML metadata edits preserve hidden warehouse links.
-        await runWrite(
-          sql`UPDATE settings SET value = '{}' WHERE key = 'enabled_features'`,
-        );
-        const linksOff = await room.api.get("/api/admin/item-links");
-        expect(linksOff.status).toBe(200);
-        const optionsOff = (
-          linksOff.body as { "item-links": { type: string }[] }
-        )["item-links"];
-        expect(
-          optionsOff.some(
-            (opt) => opt.type === "stock_item" || opt.type === "stock_location",
-          ),
-        ).toBe(false);
-        const editOff = await room.app.get(`/admin/images/${imageId}/edit`);
-        expect(editOff.html).not.toContain("TENT-01");
-        const apiAttachOff = await room.api.put(
-          `/api/admin/images/${freeImageId}`,
-          { items: [{ item_id: tent.id, item_type: "stock_item" }] },
-        );
-        expect(apiAttachOff.status).toBe(403);
-        const editWhileOff = await room.app.submit(
-          `/admin/images/${imageId}/edit`,
-          { altText: "Speaker photo", name: "Speaker photo updated" },
-        );
-        expect(editWhileOff.status).toBe(302);
-        const preserved = (await room.api.get(`/api/admin/images/${imageId}`))
-          .body as { image: { items: unknown[]; name: string } };
-        expect(preserved.image.name).toBe("Speaker photo updated");
-        expect(preserved.image.items).toEqual([
+        // The Reviews API stays open with Site off. The form needs Site.
+        const stock = [
           { item_id: tent.id, item_type: "stock_item" },
           { item_id: room.bin.id, item_type: "stock_location" },
-        ]);
-        await enableFeature("warehouse");
-
-        // Reviews do NOT offer or accept stock_item or stock_location targets.
+        ];
+        for (const item of stock) {
+          const badReviewApi = await room.api.post("/api/admin/reviews", {
+            date: "2026-01-01",
+            items: [item],
+            name: "Bob",
+            rating: 5,
+            text: "Nice shelf",
+          });
+          expect(badReviewApi.status).toBe(400);
+        }
+        await room.app.submit("/admin/features/site", { enabled: "true" });
         const newReviewPage = await room.app.get("/admin/site/reviews/new");
+        expect(newReviewPage.status).toBe(200);
+        expect(newReviewPage.html).toContain(
+          `value="listing:${room.listing.id}"`,
+        );
         expect(newReviewPage.html).not.toContain(`stock_item:${tent.id}`);
         expect(newReviewPage.html).not.toContain(
           `stock_location:${room.bin.id}`,
         );
-        const badReviewApi = await room.api.post("/api/admin/reviews", {
-          date: "2026-01-01",
-          items: [{ item_id: tent.id, item_type: "stock_item" }],
-          name: "Bob",
-          rating: 5,
-          text: "Nice shelf",
-        });
-        expect(badReviewApi.status).toBe(400);
 
         // Retiring and deleting item prunes its image_uses row while keeping bin's image_uses row.
         await room.api.post(`/api/admin/stock-items/${tent.id}/transition`, {
@@ -351,6 +335,42 @@ describeWithEnv(
             feature: t("features.warehouse.name"),
           }),
         );
+
+        const off = await expectPicker([]);
+        expect(off.html).not.toContain('value="stock_');
+        const manager = await managerApp();
+        const managerApi = createSessionApi(
+          manager.target,
+          manager.cookieHeader(),
+          await formToken(manager, edit),
+        );
+        const path = `/api/admin/images/${imageId}`;
+        for (const item of stock) {
+          const body = { items: [item] };
+          for (const client of [room.api, managerApi]) {
+            expectApiError(
+              await client.put(path, body),
+              403,
+              "The warehouse feature is disabled. Turn it on in Settings, then try again.",
+            );
+          }
+          expectApiError(
+            await editorApi.put(path, body),
+            403,
+            "Only staff can link an image to a stock item or a location.",
+          );
+        }
+
+        await room.app.submit("/admin/features/warehouse", { enabled: "true" });
+        const next = await addLocation(room.api, ["bin", "B2"]);
+        await expectPicker([`stock_location:${next.id}`]);
+        const attached = await managerApi.put(path, {
+          items: [{ item_id: next.id, item_type: "stock_location" }],
+        });
+        expect(attached.status).toBe(200);
+        expect(attached.body).toMatchObject({
+          image: { items: [{ item_id: next.id, item_type: "stock_location" }] },
+        });
       });
     });
   },

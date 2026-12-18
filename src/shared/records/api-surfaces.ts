@@ -2,9 +2,19 @@
 /** Each record declares its API entry and its HTML routes together. The CLI
  *  only needs the wire schemas, not the HTML routes or the record commands. */
 
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
-import type { RecordSurface } from "#shared/rest/record-surface.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type AdminApiResourceName,
+} from "#shared/admin-api-resources.ts";
+import type {
+  AdminDestinationId,
+  RecordAreaId,
+} from "#shared/admin-surface/ids.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
+import {
+  type RecordSurface,
+  recordSurfaceOf,
+} from "#shared/rest/record-surface.ts";
 
 const API_RECORD_SURFACES = {
   "attendee-statuses": "settingsStatuses",
@@ -28,6 +38,27 @@ const API_RECORD_SURFACES = {
   "stock-items": "stockItems",
   "stock-locations": "stockLocations",
 } as const satisfies Record<string, RecordAreaId | RecordSurface>;
+
+/** Resources without record commands use one destination for their standard routes. */
+export const API_DESTINATIONS = {
+  attendees: "attendees",
+  "item-links": "images",
+  "service-costs": "servicingCost",
+  "service-events": "servicing",
+  settings: "settingsAppearance",
+  warehouse: "stockItems",
+} as const satisfies Record<
+  Exclude<AdminApiResourceName, keyof typeof API_RECORD_SURFACES>,
+  AdminDestinationId
+>;
+
+const hasRecord = ownNameOf(API_RECORD_SURFACES);
+
+export const apiSurface = (name: AdminApiResourceName): RecordSurface => {
+  if (hasRecord(name)) return recordSurfaceOf(API_RECORD_SURFACES[name]);
+  const list = API_DESTINATIONS[name];
+  return { deleteDestination: list, list };
+};
 
 export const apiRecord = <Name extends keyof typeof API_RECORD_SURFACES>(
   name: Name,

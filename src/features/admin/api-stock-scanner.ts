@@ -13,7 +13,10 @@ import { stockRowBodyRoute } from "#routes/admin/api-stock-links.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  adminApiIdParam,
+} from "#shared/admin-api-resources.ts";
 import {
   StockItemMoveResponseSchema,
   stockItemApi,
@@ -61,16 +64,18 @@ const STOCK_ACCESS = {
   stock_location: stockLocationApi.access,
 } as const;
 
-/** Serialize one stock row as snake_case. Omit private and closed keys. */
-export const stockWireRow =
-  (kind: StockTargetKind) =>
-  (row: object): Record<string, unknown> =>
-    fieldProjection(STOCK_ACCESS[kind], STOCK_PRIVATE_KEYS[kind]).project(
-      snakeCaseKeys(row),
-    );
-
-export const wireStockItem = stockWireRow("stock_item");
-const wireStockLocation = stockWireRow("stock_location");
+/** Prepare one set of field rules for every stock row in this response. */
+export const stockProjection = (kind: StockTargetKind) => {
+  const { features, project } = fieldProjection(
+    STOCK_ACCESS[kind],
+    STOCK_PRIVATE_KEYS[kind],
+  );
+  return {
+    features,
+    wireRow: (row: object): Record<string, unknown> =>
+      project(snakeCaseKeys(row)),
+  };
+};
 
 const InspectKindSpec = requiredSingle(
   StockTargetKindSchema,
@@ -113,7 +118,7 @@ const wireInspectedRecord = (
         canSendItemEvent(staff, event),
       ),
       attributes: inspected.attributes,
-      item: wireStockItem(inspected.item),
+      item: stockProjection(inspected.kind).wireRow(inspected.item),
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),
       location: inspected.location,
@@ -128,7 +133,7 @@ const wireInspectedRecord = (
     expectedItems: inspected.expectedItems,
     kind: "stock_location",
     location: {
-      ...wireStockLocation(inspected.location),
+      ...stockProjection(inspected.kind).wireRow(inspected.location),
       capacity,
     },
   });
@@ -140,7 +145,7 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
     exists: stockRowExistsPrimary(tables.stock_items),
     idParam: adminApiIdParam(stockItemRecord.api.label),
     label: stockItemRecord.api.label,
-    policy: recordJsonPolicy("stockScanner"),
+    policy: recordJsonPolicy(stockItemApi.custom.move.destination),
     schema: StockItemMoveCommandSchema,
   },
   async (id, command) => {
@@ -165,7 +170,7 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
     }
     return jsonResponse(
       wireMoveResponse({
-        item: wireStockItem(moved.value.item),
+        item: stockProjection("stock_item").wireRow(moved.value.item),
         locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
         movedAccessories: moved.value.movedAccessories,
         replayed: moved.value.replayed,
@@ -177,7 +182,7 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
 
 /** `GET /api/admin/warehouse/inspect?kind=stock_item|stock_location&id=:id`. */
 export const handleWarehouseInspect = jsonRoute(
-  "stockScanner",
+  ADMIN_API_RESOURCES.warehouse.custom.inspect.destination,
   async (session, _body, request) => {
     const query = parseInspectQuery(new URL(request.url).searchParams);
     if (!query.ok) return apiErrorResponse(query.error);

@@ -16,7 +16,11 @@ import {
   getBearerToken,
 } from "#routes/auth-session.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirectResponse,
+} from "#routes/response.ts";
 import {
   firstDisabledFeature,
   isAdminFeatureKey,
@@ -131,13 +135,19 @@ const forbiddenFor = (
     ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
   );
 
+type PageFeatureDenial = "not-found" | "paused-agent";
+type PageFeatureDenials = Partial<Record<AdminLevel, PageFeatureDenial>>;
+
 /** Refusal when any required site feature or host capability is off. */
 const featureRefusal = (
   features: readonly SiteFeature[] | undefined,
   channel: AuthChannel,
+  denial: PageFeatureDenial = "not-found",
 ): Response | Promise<Response> | null => {
+  if (!features?.length) return null;
   const missing = firstDisabledFeature(features, siteFeatures());
   if (missing === null) return null;
+  if (denial === "paused-agent") return redirectResponse("/admin");
   return channel === "json" && isAdminFeatureKey(missing)
     ? featureOffResponse(missing)
     : notFoundResponse();
@@ -181,11 +191,17 @@ export const withSession = async (
 /** Build a session guard that admits any of the given roles and enforces any
  *  required site features. */
 const requireRolesOr =
-  (roles: readonly AdminLevel[], features?: readonly SiteFeature[]) =>
+  (
+    roles: readonly AdminLevel[],
+    features?: readonly SiteFeature[],
+    denials?: PageFeatureDenials,
+  ) =>
   async (request: Request, handler: AuthSessionHandler): Promise<Response> => {
     const result = await requireSessionFor(request, "html", undefined, roles);
     if (isResponse(result)) return result;
-    return featureRefusal(features, "html") ?? handler(result);
+    const denial = denials?.[result.adminLevel];
+    const refusal = featureRefusal(features, "html", denial);
+    return refusal === null ? handler(result) : refusal;
   };
 
 /** Require a content-editing session (staff or editor). */
@@ -194,7 +210,9 @@ export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
 /** A GET page's gate, admitting the roles and features its route declares. */
 export const pageGuardFor = (
   route: AdminDestinationDef,
-): SessionGuard<AuthSession> => requireRolesOr(route.audience, route.features);
+  denials?: PageFeatureDenials,
+): SessionGuard<AuthSession> =>
+  requireRolesOr(route.audience, route.features, denials);
 
 /**
  * One record page's gate: every role that can reach any route beneath it,
@@ -203,9 +221,8 @@ export const pageGuardFor = (
  */
 export const recordPageGuardFor = (
   route: AdminDestinationDef,
-  audience?: readonly AdminLevel[],
-): SessionGuard<AuthSession> =>
-  requireRolesOr(audience ?? adminPageAudience(route), route.features);
+  audience: readonly AdminLevel[] = adminPageAudience(route),
+): SessionGuard<AuthSession> => requireRolesOr(audience, route.features);
 
 const destinationPolicy =
   <T extends "form" | "multipart">(body: T) =>

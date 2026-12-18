@@ -8,26 +8,27 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import {
   ADMIN_SURFACE,
-  type AdminDestinationId,
-  adminDestination,
   adminDestinationAt,
   adminRecordPath,
   oneServedPath,
 } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { openShop } from "#test/blackbox/seed.ts";
-import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { loggedInWithFeatures, openShop } from "#test/blackbox/seed.ts";
+import { followTo, formToken, toggleFeature } from "#test/blackbox/settings.ts";
+import {
+  addThroughForm,
+  seedAllSubjects,
+  seedStockItem,
+  seedStockLocation,
+} from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import {
-  createTestNewsPost,
-  createTestSitePage,
-} from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
@@ -37,6 +38,14 @@ import {
   getTestSession,
 } from "#test-utils/session.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
+import {
+  enabledStatus,
+  featureFixtures,
+  hostFeatures,
+  lockedTabs,
+  switchableTabs,
+  tabsFor,
+} from "./admin-role-fixtures.ts";
 import { routeParts, routeServes } from "./admin-route-matching.ts";
 
 const FORBIDDEN = 403;
@@ -62,53 +71,6 @@ const refusalFor = (destination: AdminDestinationDef, role: AdminLevel) => {
   if (destination.id !== "home") return FORBIDDEN;
   return role === "agent" ? 200 : REDIRECTED;
 };
-
-/** A wildcard also matches POST-only names such as /note. Name real tabs
- * here and prove that each one opens before we trust its disabled result. */
-const tabsFor = (record: number, ...ids: AdminDestinationId[]) =>
-  ids.map((id) => ({
-    destination: adminDestination(id),
-    path: adminRecordPath(id, record),
-  }));
-
-const switchableTabs = (
-  listing: number,
-  agent: number,
-  site: number,
-  news: number,
-  page: number,
-) => [
-  ...tabsFor(listing, "listingAttributes", "listingQuestions", "listingStock"),
-  ...tabsFor(agent, "userAgents"),
-  ...tabsFor(site, "builtSiteEdit", "builtSiteSupportMessage"),
-  ...tabsFor(news, "newsEdit", "newsActions", "newsImages"),
-  ...tabsFor(
-    page,
-    "sitePageEdit",
-    "sitePageActions",
-    "sitePageImages",
-    "sitePageItems",
-  ),
-];
-
-/** Records that prevent their feature from being switched off. There can
- * be no such record for the disabled route, only for its positive control. */
-const lockedTabs = (
-  category: number,
-  modifier: number,
-  item: number,
-  location: number,
-) => [
-  ...tabsFor(category, "categoryEdit"),
-  ...tabsFor(modifier, "modifierEdit"),
-  ...tabsFor(item, "stockItemEdit", "stockItemImages", "stockItemAttributes"),
-  ...tabsFor(
-    location,
-    "stockLocationEdit",
-    "stockLocationImages",
-    "stockLocationAttributes",
-  ),
-];
 
 const tabStatus = (
   tab: AdminDestinationDef,
@@ -190,7 +152,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   const methodsOf = (destination: AdminDestinationDef): readonly string[] =>
     fixture.methods.get(destination.pattern) ?? [];
 
-  const methodsWithTab = (route: AdminDestinationDef, tab?: string) => {
+  const methodsWithTab = (route: AdminDestinationDef, tab: boolean) => {
     const exact = methodsOf(route);
     return tab && !exact.includes("GET") ? [...exact, "GET"] : exact;
   };
@@ -282,12 +244,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   });
 
   it("serves each declared tab only to its audience on a real record", async () => {
-    using _env = withEnv({
-      BUNNY_API_KEY: undefined,
-      CAN_BUILD_SITES: "true",
-      STORAGE_ZONE_KEY: "test-key",
-      STORAGE_ZONE_NAME: "test-zone",
-    });
+    using _env = withEnv(hostFeatures(true));
     const records = await seedAllSubjects(await openShop());
     const site = await createTestBuiltSite();
     const tabs = [
@@ -298,12 +255,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
         records.newsId,
         records.pageId,
       ),
-      ...lockedTabs(
-        records.categoryId,
-        records.modifierId,
-        records.stockItemId,
-        records.stockLocationId,
-      ),
+      ...lockedTabs(records),
       ...tabsFor(
         records.attendeeId,
         "attendeeActions",
@@ -337,37 +289,101 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     }
   });
 
-  it("answers 404 on every served method of every feature-gated route when all features are off", async () => {
-    using _env = withEnv({
-      ADMIN_EMAIL_ADDRESS: undefined,
-      BUNNY_API_KEY: undefined,
-      BUNNY_DNS_SUBDOMAIN_SUFFIX: undefined,
-      BUNNY_DNS_ZONE_ID: undefined,
-      BUNNY_SCRIPT_ID: undefined,
-      CAN_BUILD_SITES: undefined,
-    });
-    const listing = await createTestListing({ name: "Show" });
-    const site = await createTestBuiltSite();
-    const news = await createTestNewsPost("News");
-    const page = await createTestSitePage("welcome");
-    const tabs = [
-      ...switchableTabs(listing.id, fixture.agentId, site.id, news.id, page.id),
-      ...lockedTabs(1, 1, 1, 1),
-    ];
-    const recordPaths = new Map(
-      tabs.map(({ destination, path }) => [destination.id, path]),
-    );
-    for (const destination of declared) {
-      const tab = recordPaths.get(destination.id);
-      if (!destination.features && !tab) continue;
-      const path = tab ?? oneServedPath(destination.pattern);
-      const multipart = path.endsWith("/images/upload");
-      const role = requireValue(destination.audience[0], destination.id);
+  it("closes the served methods and restores the same pages and forms", async () => {
+    const app = await loggedInWithFeatures();
+    const csrf = await formToken(app);
+    const { paths, tabs } = await featureFixtures(app, fixture.agentId);
+    const agent = createApp(inProcess, requiredMapValue(cookies, "agent"));
+    const deliveries = "/admin/deliveries";
+
+    const probes = declared.flatMap((destination) => {
+      const { id, pattern } = destination;
+      const tab = tabs.has(id);
+      if (!destination.features && !tab) return [];
+      const record = paths.get(id);
+      const path = record ?? oneServedPath(pattern);
       const verbs = methodsWithTab(destination, tab);
       expect(verbs, `No route or tab fixture for ${path}`).not.toEqual([]);
-      for (const method of verbs) {
+      const role =
+        id === "deliveries"
+          ? "owner"
+          : requireValue(destination.audience[0], id);
+      return verbs.map((method) => ({
+        method,
+        open: enabledStatus(destination, method, record),
+        path,
+        role,
+      }));
+    });
+
+    const checkRunSheet = async (enabled: boolean) => {
+      const runSheet = await agent.get(deliveries);
+      expect(runSheet.status).toBe(enabled ? 200 : REDIRECTED);
+      if (!enabled) expect(runSheet.location).toBe("/admin");
+    };
+
+    const check = async (enabled: boolean) => {
+      using _env = withEnv(hostFeatures(enabled));
+      await checkRunSheet(enabled);
+      for (const { method, open, path, role } of probes) {
+        const expected = enabled ? open : NOT_FOUND;
+        if (expected === null) continue;
+        const multipart = path.endsWith("/images/upload");
         const status = await askAs(path, role, method, multipart);
-        expect(status, `${role}: ${method} ${path}`).toBe(NOT_FOUND);
+        expect(status, `${role}: ${method} ${path} on=${enabled}`).toBe(
+          expected,
+        );
+      }
+    };
+
+    await check(true);
+    for (const enabled of [false, true]) {
+      for (const { key } of ADMIN_FEATURES) {
+        const response = await toggleFeature(app, csrf, key, enabled);
+        expect(response.status, key).toBe(REDIRECTED);
+      }
+      await check(enabled);
+    }
+  });
+
+  it("gates the answer save on Questions while the modifier stays open", async () => {
+    const { app } = await openShop();
+    const csrfToken = await formToken(app);
+    const id = await addThroughForm(app, "/admin/modifiers", {
+      calcValue: "10",
+      name: "Answer discount",
+      trigger: "answer",
+    });
+    const edit = adminRecordPath("modifierEdit", id);
+    const answers = adminRecordPath("modifierAnswers", id);
+    for (const enabled of [true, false, true]) {
+      await toggleFeature(app, csrfToken, "questions", enabled);
+      const page = await app.get(edit);
+      expect(page.status).toBe(200);
+      expect(page.html.includes(`action="${answers}"`)).toBe(enabled);
+      // No question can exist while Questions is off. Save the empty selection.
+      const saved = await app.postRaw(answers, { csrfToken });
+      if (enabled) await followTo(app, saved, edit, "Answers updated");
+      else expect(saved.status).toBe(NOT_FOUND);
+    }
+  });
+
+  it("closes and restores Attributes on the same warehouse records", async () => {
+    const { app, api } = await openShop();
+    const location = await seedStockLocation(api, "R1", "Rack");
+    const item = await seedStockItem(api, location, "C1", "Cable");
+    const csrfToken = await formToken(app);
+    const paths = [
+      adminRecordPath("stockItemAttributes", item),
+      adminRecordPath("stockLocationAttributes", location),
+    ];
+    for (const enabled of [true, false, true]) {
+      await toggleFeature(app, csrfToken, "attributes", enabled);
+      for (const path of paths) {
+        const page = await app.get(path);
+        expect(page.status, path).toBe(enabled ? 200 : NOT_FOUND);
+        const saved = await app.postRaw(path, { csrfToken, optionIds: "bad" });
+        expect(saved.status, path).toBe(enabled ? REDIRECTED : NOT_FOUND);
       }
     }
   });

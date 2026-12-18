@@ -16,11 +16,8 @@ import {
   type AdminApiResource,
   type AdminApiServes,
   adminApiIdParam,
-  adminApiServes,
 } from "#shared/admin-api-resources.ts";
-import type { SiteFeature } from "#shared/admin-features.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminDestination } from "#shared/admin-surface.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import {
@@ -28,6 +25,7 @@ import {
   type ParamSpec,
   readParam,
 } from "#shared/param-faults.ts";
+import { standardRoutes } from "#shared/records/api-routes.ts";
 import {
   closedFieldsFor,
   fieldProjection,
@@ -56,7 +54,7 @@ import {
   type FullRowOf,
   type GetAllCommand,
   type InputOf,
-  jsonAudienceFor,
+  jsonAccessFor,
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
@@ -72,16 +70,11 @@ import type { AdminLevel, AdminSession } from "#types";
 /** JSON API policy using the destination's roles and features. */
 export const recordJsonPolicy = (
   destination: AdminDestinationId,
-  opts?: { readonly features?: readonly SiteFeature[] },
-): AuthPolicy<"json"> => {
-  const features = opts?.features ?? adminDestination(destination).features;
-  return {
-    allowApiKey: true,
-    body: "json",
-    ...(features === undefined || features.length === 0 ? {} : { features }),
-    roles: jsonAudienceFor(destination),
-  };
-};
+): AuthPolicy<"json"> => ({
+  allowApiKey: true,
+  body: "json",
+  ...jsonAccessFor(destination),
+});
 
 /** A JSON API route gated by one admin destination's audience and features. */
 export const jsonRoute = (
@@ -89,9 +82,8 @@ export const jsonRoute = (
   run: ResponseHandler<
     [session: AuthSession, body: Record<string, unknown>, request: Request]
   >,
-  opts?: { readonly features?: readonly SiteFeature[] },
 ): RouteHandlerFn => {
-  const policy = recordJsonPolicy(destination, opts);
+  const policy = recordJsonPolicy(destination);
   return (request) =>
     withAuth(request, policy, (session, body) => run(session, body, request));
 };
@@ -154,13 +146,8 @@ export const recordApi = <
   const name = entry.path;
   const singular = entry.label;
   const responseKey = singular.toLowerCase();
-  const featureOverride =
-    entry.feature === undefined ? { features: [] as const } : undefined;
-  const readPolicy = recordJsonPolicy(record.list, featureOverride);
-  const deletePolicy = recordJsonPolicy(
-    record.deleteDestination,
-    featureOverride,
-  );
+  const readPolicy = recordJsonPolicy(record.list);
+  const deletePolicy = recordJsonPolicy(record.deleteDestination);
   const accessKeys = entry.access ?? entry.fields;
   const nameField = record.nameField;
   const lookup = (id: number, session: AuthSession) =>
@@ -183,21 +170,24 @@ export const recordApi = <
     session: AdminSession,
     hydrate = config.hydrate,
   ) => {
-    const baseProject =
-      accessKeys === undefined ? null : fieldProjection(accessKeys).project;
-    const { project, listExtras } = config.response?.(session) ?? {};
+    const { project, privateKeys, listExtras } =
+      config.response?.(session) ?? {};
+    const projection =
+      accessKeys === undefined && !privateKeys && !listExtras
+        ? undefined
+        : fieldProjection(accessKeys ?? [], privateKeys);
     const extraById = await hydrate?.(rows);
     const item = (row: FullRowOf<Shape>): Record<string, unknown> => {
       const wire = wireRow(row);
       const extra = extraById?.get(row.id);
       const full = extra === undefined ? wire : { ...wire, ...extra };
-      const visible = baseProject
-        ? (baseProject(full) as SnakeCased<FullRowOf<Shape>> &
+      const visible = projection
+        ? (projection.project(full) as SnakeCased<FullRowOf<Shape>> &
             Record<string, unknown>)
         : full;
       return project ? project(visible) : visible;
     };
-    return { item, listExtras };
+    return { item, listExtras, projection };
   };
 
   const toResponse = async (
@@ -212,8 +202,9 @@ export const recordApi = <
   const handleList: RouteHandlerFn = (request) =>
     withAuth(request, readPolicy, async (session) => {
       const rows = await record.getAll({ session });
-      const { item, listExtras } = await responseFor(rows, session);
-      return jsonResponse({ [name]: rows.map(item), ...listExtras?.() });
+      const { item, listExtras, projection } = await responseFor(rows, session);
+      const extras = projection && listExtras?.(projection.features);
+      return jsonResponse({ [name]: rows.map(item), ...extras });
     });
 
   const respondWithRow = async (
@@ -302,8 +293,11 @@ export const recordApi = <
     );
 
   const handleCreate: RouteHandlerFn = (request) =>
-    withAuth(request, readPolicy, (session, rawBody) =>
-      runValidatedWrite(
+    withAuth(request, readPolicy, (session, rawBody) => {
+      const access = config.authorizeCreate?.(rawBody, session);
+      if (access && !access.ok)
+        return apiErrorResponse(access.error, access.status);
+      return runValidatedWrite(
         parseWrite("createBodySchema", rawBody, session.adminLevel, (parsed) =>
           config.toCreateInput(parsed, null, session),
         ),
@@ -315,10 +309,10 @@ export const recordApi = <
           ),
         201,
         session,
-      ),
-    );
+      );
+    });
 
-  const paramName = adminApiIdParam(singular);
+  const paramName = adminApiIdParam(singular, entry.idParam);
 
   const entityRoute = (
     handler: (
@@ -430,23 +424,19 @@ export const recordApi = <
       : config.toUpdateInput === undefined
         ? undefined
         : handleUpdate(config.toUpdateInput);
-  const standard: [keyof AdminApiServes, string, RouteHandlerFn | undefined][] =
-    [
-      ["list", `GET /api/admin/${name}`, config.list ?? handleList],
-      ["get", `GET /api/admin/${name}/:${paramName}`, handleGet],
-      ["create", `POST /api/admin/${name}`, handleCreate],
-      ["update", `PUT /api/admin/${name}/:${paramName}`, updateHandler],
-      ["delete", `DELETE /api/admin/${name}/:${paramName}`, handleDelete],
-    ];
-
-  return {
-    ...Object.fromEntries(
-      standard.flatMap(([verb, route, handler]) =>
-        handler !== undefined && adminApiServes(entry, verb)
-          ? [[route, handler] as const]
-          : [],
-      ),
-    ),
-    ...declaredRoutes(),
+  const handlers: Record<keyof AdminApiServes, RouteHandlerFn | undefined> = {
+    create: handleCreate,
+    delete: handleDelete,
+    get: handleGet,
+    list: config.list ?? handleList,
+    update: updateHandler,
   };
+  const routes = standardRoutes(entry, paramName).map(
+    ({ method, pattern, verb }) =>
+      [
+        `${method} ${pattern}`,
+        requireValue(handlers[verb], `${name} requires a ${verb} handler`),
+      ] as const,
+  );
+  return { ...Object.fromEntries(routes), ...declaredRoutes() };
 };

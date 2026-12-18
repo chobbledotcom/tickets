@@ -7,6 +7,7 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   itemTargetOf,
   type WireItem,
@@ -25,8 +26,7 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
-import type { AdminSession } from "#types";
-import { parseAuthorizedExternalLink } from "./api-external-sources.ts";
+import { authorizeExternalLink } from "./api-external-sources.ts";
 
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);
@@ -39,20 +39,17 @@ const reviewExtras = (
     items: wireItemTargets(targets ?? []),
   }));
 
-const inputForCreate = (
-  body: CreateReviewBody,
-  _existing: null,
-  session?: AdminSession,
-): ApiResult<ReviewInput> => {
-  const input = createReviewInput(body, targetsOf(body.items));
-  const link = parseAuthorizedExternalLink(body, session, "review");
+const inputForCreate = (body: CreateReviewBody): ApiResult<ReviewInput> => {
+  const link = externalLinkReference(body);
   if (!link.ok) return link;
+  const input = createReviewInput(body, targetsOf(body.items));
   return okResult(
     link.value === undefined ? input : { ...input, externalLink: link.value },
   );
 };
 
 export const reviewApiRoutes = recordApi(reviewRecord, {
+  authorizeCreate: authorizeExternalLink("review"),
   hydrate: reviewExtras,
   hydrateAfterWrite: (rows) =>
     reviewExtras(rows, getItemTargetsForReviewsOnPrimary),

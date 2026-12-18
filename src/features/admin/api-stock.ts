@@ -32,6 +32,7 @@ import {
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
 import { apiFaultText } from "#shared/param-faults.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -56,7 +57,6 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
-import { siteFeatures } from "#shared/site-features.ts";
 import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
@@ -76,8 +76,7 @@ import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
-  stockWireRow,
-  wireStockItem,
+  stockProjection,
 } from "./api-stock-scanner.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
 
@@ -115,7 +114,6 @@ const transitionRoute = <
   },
 ): RouteHandlerFn => {
   const responseKey = record.api.label.toLowerCase();
-  const wireRow = stockWireRow(spec.kind);
   return stockRowBodyRoute(
     {
       exists: spec.exists,
@@ -140,7 +138,7 @@ const transitionRoute = <
       );
       return jsonResponse({
         [responseKey]: {
-          ...wireRow(row),
+          ...stockProjection(spec.kind).wireRow(row),
           ...(extra ?? {}),
         },
         replayed,
@@ -231,7 +229,7 @@ const itemOptions = stockApiOptions("stock_item", stockItemRecord, {
       ? null
       : t("stock.item.error.staff_only_event"),
   move: stockItemStatus.move,
-  policy: recordJsonPolicy("stockScanner"),
+  policy: recordJsonPolicy(stockItemRecord.api.custom.transition.destination),
   refusals: stockItemStatus.refusals,
   schema: StockItemTransitionCommandSchema,
 });
@@ -250,14 +248,15 @@ const handleStockItemList = jsonRoute(
       includeKitReadiness: filters.kitState !== null,
       includeListMeta: false,
     });
-    const optionIdsByItem = siteFeatures().attributes
+    const { features, wireRow } = stockProjection("stock_item");
+    const optionIdsByItem = features.attributes
       ? await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
           result.items.map((item) => item.id),
         )
       : null;
     return jsonResponse({
       "stock-items": result.items.map((item) =>
-        wireStockItem(
+        wireRow(
           optionIdsByItem === null
             ? item
             : {
@@ -302,7 +301,7 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
     inspect: handleWarehouseInspect,
     labels: jsonRoute(
-      stockItemRecord.list,
+      WAREHOUSE_CUSTOM.labels.destination,
       async (_session, _body, request) => {
         const loaded = await loadStockLabelsForParams(
           new URL(request.url).searchParams,
@@ -315,7 +314,7 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       },
     ),
     scan: jsonQueryRoute(
-      "stockScanner",
+      WAREHOUSE_CUSTOM.scan.destination,
       "q",
       WarehouseScanQuerySpec,
       async (query) => {
@@ -341,20 +340,23 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
         return jsonResponse(wireWarehouseScanResult(lookup.record));
       },
     ),
-    settings: jsonRoute(stockItemRecord.list, () =>
+    settings: jsonRoute(API_DESTINATIONS.warehouse, () =>
       jsonResponse(warehouseSettingsPayload()),
     ),
-    updateSettings: jsonRoute("settingsWarehouse", async (_session, body) => {
-      const parsed = parseApiBody(
-        WAREHOUSE_CUSTOM.updateSettings.bodySchema,
-        body,
-      );
-      if (!parsed.ok) return apiErrorResponse(parsed.error);
-      const { reserved_ready_for_kit: ready } = parsed.value;
-      await settings.update.warehouseReservedReady(ready);
-      await logActivity("Warehouse settings updated");
-      return jsonResponse(warehouseSettingsPayload());
-    }),
+    updateSettings: jsonRoute(
+      WAREHOUSE_CUSTOM.updateSettings.destination,
+      async (_session, body) => {
+        const parsed = parseApiBody(
+          WAREHOUSE_CUSTOM.updateSettings.bodySchema,
+          body,
+        );
+        if (!parsed.ok) return apiErrorResponse(parsed.error);
+        const { reserved_ready_for_kit: ready } = parsed.value;
+        await settings.update.warehouseReservedReady(ready);
+        await logActivity("Warehouse settings updated");
+        return jsonResponse(warehouseSettingsPayload());
+      },
+    ),
   };
 
 const warehouseSettingsApiRoutes = customResourceRoutes(

@@ -269,35 +269,36 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-const selectedOptionRows = (
+/** The selected options of each record in attribute and option display order. */
+export const selectedAttributeOptions = (
   kind: AttributeTargetKind,
   entityIds: number[],
-): Promise<SelectedAttributeRow[]> =>
-  readRows<SelectedAttributeRow>(
-    from(tables.attribute_option_links, { option: { attribute: {} } })
-      .where((link) => [
-        equal(link.entityType, kind),
-        among(link.entityId, entityIds),
-      ])
-      .orderBy((link) => [
-        link.entityId,
-        link.option.attribute.sortOrder,
-        link.option.attribute.id,
-        link.option.sortOrder,
-        link.option.id,
-      ])
-      .select((link) => ({
-        listing_id: link.entityId,
-        ...joinedAttributeColumns(link.option.attribute, link.option),
-      })),
-  );
+) =>
+  from(tables.attribute_option_links, { option: { attribute: {} } })
+    .where((link) => [
+      equal(link.entityType, kind),
+      among(link.entityId, entityIds),
+    ])
+    .orderBy((link) => [
+      link.entityId,
+      link.option.attribute.sortOrder,
+      link.option.attribute.id,
+      link.option.sortOrder,
+      link.option.id,
+    ]);
 
 /** Selected attributes grouped by record id for one target kind. */
 export const getSelectedAttributesForTargets = async (
   kind: AttributeTargetKind,
   entityIds: number[],
 ): Promise<ListingAttributesById> => {
-  const rows = await selectedOptionRows(kind, unique(entityIds));
+  const options = selectedAttributeOptions(kind, unique(entityIds));
+  const rows = await readRows<SelectedAttributeRow>(
+    options.select((link) => ({
+      listing_id: link.entityId,
+      ...joinedAttributeColumns(link.option.attribute, link.option),
+    })),
+  );
   return mapMapValues(
     Map.groupBy(rows, (row) => row.listing_id),
     groupAttributeRows,

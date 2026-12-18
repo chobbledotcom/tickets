@@ -109,6 +109,12 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     );
   });
 
+  it("returns 404 to agents on a disabled page by default", async () => {
+    const guard = pageGuardFor(adminDestinationAt("/admin/deliveries"));
+    const { cookie } = await createTestAgentSession();
+    expect((await runGuard(guard, cookie)).status).toBe(404);
+  });
+
   it("requireContentOr admits content editors (owner, manager, editor), not agents", async () => {
     await expectAdmits(requireContentOr, await roleCookies(), [
       "owner",

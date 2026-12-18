@@ -41,7 +41,6 @@ import { requiredMapValue } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   apiFaultText,
@@ -165,35 +164,32 @@ const logLink = (
   source: ExternalSource,
 ): Promise<unknown> => logLinkActivity(action, linkConfirmText(link), source);
 
-/** Check role, External sources feature, and syntax for an inline external
- *  link on another resource's create body. */
-export const parseAuthorizedExternalLink = (
-  body: {
-    readonly external_id?: unknown;
-    readonly external_source_id?: unknown;
-  },
-  session: AdminSession | undefined,
-  noun: string,
-): ApiResult<{ externalId: string; sourceId: number } | undefined> => {
-  if (body.external_id === undefined && body.external_source_id === undefined) {
+/** Check authority before the create schema can disclose a link error. */
+export const authorizeExternalLink =
+  (noun: "customer" | "review") =>
+  (body: Record<string, unknown>, session: AdminSession): ApiResult<void> => {
+    if (
+      body.external_id === undefined &&
+      body.external_source_id === undefined
+    ) {
+      return okResult(undefined);
+    }
+    if (session.adminLevel !== "owner") {
+      return {
+        error: `Only the owner can link a ${noun} to an external source.`,
+        ok: false,
+        status: 403,
+      };
+    }
+    if (!settingsRead.features.externalSources) {
+      return {
+        error: featureOffMessage("externalSources"),
+        ok: false,
+        status: 403,
+      };
+    }
     return okResult(undefined);
-  }
-  if (session?.adminLevel !== "owner") {
-    return {
-      error: `Only the owner can link a ${noun} to an external source.`,
-      ok: false,
-      status: 403,
-    };
-  }
-  if (!settingsRead.features.externalSources) {
-    return {
-      error: featureOffMessage("externalSources"),
-      ok: false,
-      status: 403,
-    };
-  }
-  return externalLinkReference(body);
-};
+  };
 
 const sourcePolicy = recordJsonPolicy(externalSourceRecord.list);
 

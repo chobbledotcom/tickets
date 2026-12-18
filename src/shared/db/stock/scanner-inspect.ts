@@ -4,17 +4,14 @@
  */
 
 import { pick } from "@std/collections/pick";
-import {
-  ATTRIBUTE_OPTION_LINKS,
-  getSelectedAttributesForTargets,
-  type ListingAttributesById,
-} from "#db/attributes.ts";
+import { selectedAttributeOptions } from "#db/attributes.ts";
 import { readBatch } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import {
   allKitLinksQuery,
   kitItemChoicesQuery,
@@ -86,29 +83,36 @@ export type InspectedWarehouseRecord =
   | InspectedStockItem
   | InspectedStockLocation;
 
-const NO_ATTRIBUTES: ListingAttributesById = new Map();
+const itemOptionsQuery = (id: number) =>
+  selectedAttributeOptions("stock_item", [id]).select((link) => ({
+    attributeName: link.option.attribute.name,
+    id: link.option.id,
+    optionText: link.option.text,
+  }));
+
+const locationOptionsQuery = (id: number) =>
+  from(tables.attribute_option_links)
+    .where({ entityId: id, entityType: "stock_location" })
+    .sortedBy("optionId")
+    .pick("optionId");
+
+const attributeReads = <Row>(
+  query: (id: number) => RowsStatement<Row>,
+  id: number,
+) => (siteFeatures().attributes ? ([query(id)] as const) : ([] as const));
 
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, kitItems] = await readBatch([
+  const [itemRows, locations, links, kitItems, options = []] = await readBatch([
     itemRecords.byId(id).everyColumn(),
     from(tables.stock_locations).pick("id", "name", "path", "status"),
     allKitLinksQuery(),
     kitItemChoicesQuery(),
+    ...attributeReads(itemOptionsQuery, id),
   ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
-  const selectedByItem = siteFeatures().attributes
-    ? await getSelectedAttributesForTargets("stock_item", [id])
-    : NO_ATTRIBUTES;
-  const options = (selectedByItem.get(id) ?? []).flatMap((group) =>
-    group.options.map((option) => ({
-      attributeName: group.name,
-      id: option.id,
-      optionText: option.text,
-    })),
-  );
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
   return {
     accessories: accessories.map((acc) =>
@@ -142,35 +146,34 @@ const inspectStockItem = async (
 const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
-  const [locationRows, binItems, ...capacityRows] = await readBatch([
-    recordsOf(tables.stock_locations).byId(id).everyColumn(),
-    from(tables.stock_items)
-      .where((item) =>
-        and(
-          equal(item.locationId, id),
-          among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+  const [locationRows, binItems, locations, onHandItems, links, options = []] =
+    await readBatch([
+      recordsOf(tables.stock_locations).byId(id).everyColumn(),
+      from(tables.stock_items)
+        .where((item) =>
+          and(
+            equal(item.locationId, id),
+            among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+          ),
+        )
+        .pick(
+          "id",
+          "locationId",
+          "name",
+          "quantity",
+          "revision",
+          "sku",
+          "status",
         ),
-      )
-      .pick(
-        "id",
-        "locationId",
-        "name",
-        "quantity",
-        "revision",
-        "sku",
-        "status",
-      ),
-    ...capacityReads(),
-  ]);
+      ...capacityReads(),
+      ...attributeReads(locationOptionsQuery, id),
+    ]);
   const location = locationRows[0];
   if (location === undefined) return null;
-  const attributeOptionIds = siteFeatures().attributes
-    ? await ATTRIBUTE_OPTION_LINKS.stock_location.getIds(id)
-    : [];
   return {
     allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
     capacity: requiredMapValue(
-      locationCapacities(...capacityRows, new Set([id])),
+      locationCapacities(locations, onHandItems, links, new Set([id])),
       id,
     ),
     expectedItems: binItems
@@ -179,7 +182,7 @@ const inspectStockLocation = async (
     kind: "stock_location",
     location: {
       ...location,
-      attributeOptionIds,
+      attributeOptionIds: options.map((option) => option.optionId),
       code: codeOf(location.path),
       parentPath: parentPathOf(location.path),
     },
