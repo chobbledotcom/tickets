@@ -341,10 +341,8 @@ export const adminGet = async (path: string): Promise<Response> => {
   return awaitTestRequest(path, { cookie });
 };
 
-/** Curried helper for group-action GET pages: returns a function that fetches
- *  `/admin/groups/:id/<action>`, asserts 200, and returns the HTML body. The
- *  two concrete actions (duplicate, deactivate) share this structure — curry
- *  with the action name to create each specialisation. */
+/** Curried helper for group-action GET pages: fetches
+ *  `/admin/groups/:id/<action>`, asserts 200, and returns the HTML body. */
 export const getGroupActionForm =
   (action: string) =>
   async (groupId: number): Promise<string> => {

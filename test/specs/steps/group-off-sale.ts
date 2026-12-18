@@ -1,4 +1,4 @@
-import { assertStringIncludes } from "@std/assert";
+import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
@@ -7,6 +7,7 @@ import {
   ORGANISER,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   findOrCreateGroup,
@@ -21,6 +22,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
@@ -88,6 +90,7 @@ const organiserSwitchesGroup =
   ): Promise<void> => {
     const group = await groupNamed(groupName);
     const browser = await openAdminPage(world, theSwitch.path(group.id));
+    expect(browser.answered).toBe(200);
     formSnapshots.set(world, browser.pageText);
     world.things.remember("browser", ORGANISER, browser);
     await fillInAndSend(
@@ -201,7 +204,30 @@ const everyMemberIs = (onSale: boolean) =>
     await assertActive(memberIdsOf(this, groupName), onSale);
   };
 
-Then("every listing in the {string} group is off sale", everyMemberIs(false));
+/** A confirmed switch leaves every member in the new state, flashes the exact
+ * success count on the group page, and records the action in the activity log. */
+const groupWasSwitchedTo = (onSale: boolean) =>
+  async function (this: TicketsWorld, groupName: string): Promise<void> {
+    const ids = memberIdsOf(this, groupName);
+    await assertActive(ids, onSale);
+    const group = await groupNamed(groupName);
+    const browser = this.things.require("browser", ORGANISER);
+    const verb = onSale ? "reactivated" : "deactivated";
+    expectFlashBanner(
+      browser,
+      `/admin/groups/${group.id}`,
+      "success",
+      `Group ${verb} (x${ids.length} listings)`,
+    );
+    assertArrayIncludes(await activityMessages(), [
+      `Group '${groupName}' ${verb} (x${ids.length} listings)`,
+    ]);
+  };
+
+Then(
+  "every listing in the {string} group is off sale",
+  groupWasSwitchedTo(false),
+);
 
 Then(
   "every listing in the {string} group is still off sale",
@@ -215,7 +241,7 @@ Then(
 
 Then(
   "every listing in the {string} group is back on sale",
-  everyMemberIs(true),
+  groupWasSwitchedTo(true),
 );
 
 Then(
@@ -253,6 +279,14 @@ Then(
 const stillOnItsForm = (theSwitch: SaleSwitch) =>
   async function (this: TicketsWorld, groupName: string): Promise<void> {
     await assertOnGroupPath(this, groupName, theSwitch.path);
+    const group = await groupNamed(groupName);
+    const browser = this.things.require("browser", ORGANISER);
+    expectFlashBanner(
+      browser,
+      theSwitch.path(group.id),
+      "error",
+      "Group name does not match",
+    );
   };
 
 Then(

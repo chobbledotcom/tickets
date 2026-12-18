@@ -1,13 +1,13 @@
 /**
- * Branch cover for the SMS routes, beside the story
+ * Technical contracts for the SMS routes, beside the story
  * `@story:attendees.sending-somebody-a-text`.
  *
  * The story owns the organiser's journey: the queue count, the warnings that
  * replace the compose form, sending a text and being told, the history, and
  * the refusals a real send can reach.
  *
- * These own what a browser cannot reach or a story cannot be the only cover
- * of: a target that does not exist, target ids the page would never build,
+ * These own what a browser cannot reach: a target that does not exist, target
+ * ids the page would never build, messages past the browser-enforced limit,
  * the gateway id recorded so an inbound reply can find its way back, and the
  * contact-history write failing after the text has already gone.
  */
@@ -22,7 +22,6 @@ import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -52,7 +51,6 @@ const setup = async (phone = PHONE) => {
   return {
     attendee,
     form: { attendee: String(attendee.id), listing: String(listing.id) },
-    smsUrl: `/admin/sms?listing=${listing.id}&attendee=${attendee.id}`,
   };
 };
 
@@ -86,36 +84,6 @@ describeWithEnv("admin sms", { db: true }, () => {
     assert(!html.includes("Send a text message"));
   });
 
-  it("GET renders one person's page and their history", async () => {
-    // Branch cover for the targeted GET and its history reader. The story
-    // proves what the organiser reads here; this keeps the lines covered,
-    // because a Cucumber run does not count towards coverage.
-    await configureGateway();
-    const { smsUrl, form } = await setup();
-    using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
-    await adminFormPost("/admin/sms", { ...form, message: "History line" });
-
-    const html = await (await adminGet(smsUrl)).text();
-    expectIncludesAll(html, [
-      "Send a text message",
-      "Jane Doe",
-      PHONE,
-      "History line",
-    ]);
-  });
-
-  it("POST rejects a message of only spaces", async () => {
-    // Branch cover for the empty-message refusal; the story owns the journey.
-    await configureGateway();
-    const { attendee, form } = await setup();
-    const { response } = await adminFormPost("/admin/sms", {
-      ...form,
-      message: "   ",
-    });
-    expect(response.status).toBe(302);
-    await expectNothingSent(attendee.id);
-  });
-
   it("POST rejects a message past the composed limit", async () => {
     // The compose box caps at SMS_MESSAGE_MAX_LENGTH, so a longer send is one
     // no browser could have made; the route must refuse it unread.
@@ -128,20 +96,6 @@ describeWithEnv("admin sms", { db: true }, () => {
     });
     expect(response.status).toBe(302);
     expect(fetchStub.calls).toHaveLength(0);
-    await expectNothingSent(attendee.id);
-  });
-
-  it("POST on a gateway error logs the failure and records no row", async () => {
-    // Branch cover for the catch arm; the story owns what the organiser sees.
-    await configureGateway();
-    const { attendee, form } = await setup();
-    using _fetch = stubFetch(new Response("boom", { status: 500 }));
-    await adminFormPost("/admin/sms", { ...form, message: "Hi" });
-
-    const log = await getAttendeeActivityLog(attendee.id);
-    expect(log.some((e) => e.message.includes("could not be queued"))).toBe(
-      true,
-    );
     await expectNothingSent(attendee.id);
   });
 

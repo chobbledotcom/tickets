@@ -1,12 +1,13 @@
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { getListingsByGroupId } from "#db/groups.ts";
+import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { t } from "#i18n";
 import {
   keepsWhatTheOrganiserSaw,
   ORGANISER,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   findOrCreateGroup,
@@ -14,10 +15,18 @@ import {
   groupNamed,
 } from "#test/specs/support/groups.ts";
 import { rememberListing } from "#test/specs/support/listings.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
+import {
+  type TicketsWorld,
+  whatWasKeptFor,
+} from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestListing,
+  storedListingNames,
+} from "#test-utils/db-helpers/listings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+
+const countKept = whatWasKeptFor("record");
 
 /** The duplicate form's URL, built from the group's id. The form's fields are
  * read off the served page in `fillInAndSend`, so a form that stopped rendering
@@ -89,7 +98,19 @@ const organiserDuplicatesGroup = async (
   fillsIn: Record<string, string>,
 ): Promise<TestBrowser> => {
   const source = await groupNamed(sourceName);
+  world.things.remember("record", "duplicate source id", source.id);
+  world.things.remember(
+    "record",
+    "groups before copy",
+    (await groups.getAll()).length,
+  );
+  world.things.remember(
+    "record",
+    "listings before copy",
+    (await storedListingNames()).length,
+  );
   const browser = await openAdminPage(world, DUPLICATE_PATH(source.id));
+  expect(browser.answered).toBe(200);
   await fillInAndSend(browser, fillsIn, duplicateButton());
   keepsWhatTheOrganiserSaw(world, browser);
   return browser;
@@ -160,18 +181,17 @@ When(
   },
 );
 
-/** The words the site last told the organiser — what a refused form landed on,
- * captured the moment the send came back. */
-const whatOrganiserWasTold = (world: TicketsWorld): string =>
-  world.things.require("told", ORGANISER);
-
 Then(
   "the organiser is told a member would keep a name already taken",
   function (this: TicketsWorld): void {
-    // The production message names the collision; assert the reason the site
-    // gave, not merely that it refused — a 500 or a redirect to login would
-    // also leave the page with words on it.
-    assertStringIncludes(whatOrganiserWasTold(this), "already exists");
+    const sourceId = countKept(this, "duplicate source id");
+    const [memberName] = this.things.names("listing");
+    expectFlashBanner(
+      this.things.require("browser", ORGANISER),
+      DUPLICATE_PATH(sourceId),
+      "error",
+      `named "${memberName}" already exists`,
+    );
   },
 );
 
@@ -197,11 +217,6 @@ Then(
   },
 );
 
-/** The day a member's stored date falls on, as `YYYY-MM-DD`. The form preserves
- * the time-of-day across a shift, so the day alone is what the story compares —
- * matching the direct test, which uses the same day-offset arithmetic. */
-const dayOf = (iso: string): string => iso.slice(0, 10);
-
 /** One group's members, kept in the store, read back by the story's name for
  * the group. Used for the count and the per-member reads, because there is no
  * user-facing form action the "one member called X" assertion could drive. */
@@ -211,9 +226,9 @@ const membersOf = async (groupName: string) => {
 };
 
 /** The group has exactly one member, it is the named one, and it falls on the
- * given day. Both the new copy and the original are checked the same way: a
- * copy that landed a second member, or whose member was renamed, or whose date
- * did not shift as the story said, fails here. */
+ * given day at the exact stored 09:00 UTC timestamp. Both the new copy and the
+ * original are checked the same way: a copy that landed a second member, whose
+ * member was renamed, or whose date/time shifted wrongly fails here. */
 const assertOneMemberOn = async (
   groupName: string,
   memberName: string,
@@ -223,7 +238,7 @@ const assertOneMemberOn = async (
   expect(members).toHaveLength(1);
   const member = members[0]!;
   expect(member.name).toBe(memberName);
-  expect(dayOf(member.date)).toBe(day);
+  expect(member.date).toBe(`${day}T09:00:00.000Z`);
 };
 
 Then(
@@ -257,5 +272,11 @@ Then(
   "the {string} group still has exactly one member",
   async function (this: TicketsWorld, groupName: string): Promise<void> {
     expect((await membersOf(groupName)).length).toBe(1);
+    expect((await groups.getAll()).length).toBe(
+      countKept(this, "groups before copy"),
+    );
+    expect((await storedListingNames()).length).toBe(
+      countKept(this, "listings before copy"),
+    );
   },
 );

@@ -98,7 +98,7 @@ export const timesTheProviderWasAsked = (world: TicketsWorld): number =>
 
 /** Every payload entry the provider was handed, across every send — one
  * person's copy each for providers that send per recipient. */
-const copiesHanded = (world: TicketsWorld): unknown[] =>
+export const copiesHanded = (world: TicketsWorld): unknown[] =>
   sendsMade(world).flatMap(({ body }) => [body].flat());
 
 const AddressedEmailSchema = v.looseObject({ to: v.array(v.string()) });
