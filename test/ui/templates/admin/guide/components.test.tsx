@@ -9,6 +9,7 @@ import {
   renderGuideSections,
   Section,
 } from "#templates/admin/guide/components.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("admin guide components", () => {
@@ -22,6 +23,28 @@ describe("admin guide components", () => {
     expect(html).toBe(
       '<div class="page-block"><h3>Sample &amp; section</h3><details><summary>Question &amp; answer?</summary></details></div>',
     );
+  });
+
+  it("rejects a guide link to an unknown page", () => {
+    const entry = custom("setup_email", <p>[[missingPage|Email]]</p>);
+    const sections = [{ entries: [entry], titleKey: "email_notifications" }];
+    expect(() => renderGuideSections(sections)).toThrow(
+      "Unknown guide destination: missingPage",
+    );
+  });
+
+  it("keeps the Domains instructions when the host lacks Domains", () => {
+    const sections = [
+      { entries: ["setup_custom_domain"], titleKey: "custom_domain" },
+    ];
+    const path = 'href="/admin/settings/domains"';
+    const off = String(
+      renderGuideSections(sections, surfaceCtx("owner", false)),
+    );
+    expect(off).toContain("Open Domains");
+    expect(off).not.toContain(path);
+    const on = surfaceCtx("owner", false, "domains");
+    expect(String(renderGuideSections(sections, on))).toContain(path);
   });
 
   it("renders FAQ locale HTML and a custom guide body in schema order", () => {

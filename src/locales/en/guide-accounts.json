@@ -4,7 +4,7 @@
   "guide.q.editor_role": "What can an Editor do?",
   "guide.a.editor_role": "<p><strong>Editors</strong> only write content. They can create and change listings and groups, and edit public site pages when the Site feature is on.</p><p>Editors cannot see customers, income, costs, or Money. They cannot change settings, manage users, or use the API. An editor holds no key for reading customer details, so personal data stays protected.</p>",
   "guide.q.agent_role": "What can a Delivery agent do?",
-  "guide.a.agent_role": "<p><strong>Delivery agents</strong> see only their own delivery run sheet (<code>/admin/deliveries</code>) — the drop-offs and collections for the delivery vans they are assigned to. They cannot open any other admin page.</p>",
+  "guide.a.agent_role": "<p><strong>Delivery agents</strong> see only their own delivery run sheet (<code>/admin/deliveries</code>) — the drop-offs and collections for the delivery vans they are assigned to. They cannot open any other admin page.</p><p>Turn on <strong>Logistics</strong> before you invite a delivery agent. If you turn it off, existing delivery agents can still sign in. They see why the run sheet is not available and can sign out.</p>",
   "guide.q.scanner_role": "What can a Scanner do?",
   "guide.a.scanner_role": "<p><strong>Scanners</strong> work at the door. After signing in they see the <strong>Scanner doors</strong> page, which lists a scanner link for every listing and group. There they can scan tickets with the camera, check people in by hand, and check people out on a ticket's own check-in page.</p><p>Scanners cannot open any other admin page: no customer lists, settings, money, or user management.</p>",
   "guide.q.invite_admin": "How do I invite another admin?",

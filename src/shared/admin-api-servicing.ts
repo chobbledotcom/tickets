@@ -58,7 +58,6 @@ export const servicingApiResources = {
       event_id: positive,
       idempotency_key: NonEmptyTextSchema,
     }),
-    feature: "servicing",
     label: "Cost",
     path: "service-costs",
     serves: { create: true, update: true },
@@ -75,7 +74,6 @@ export const servicingApiResources = {
   "service-events": {
     ...resourceTableRow("Event", "service-events", event),
     createBodySchema: createEvent,
-    feature: "servicing",
     listSchema: v.object({ "service-events": v.array(summary) }),
     serves: { create: true, get: true, list: true, update: true },
     updateBodySchema: updateEvent,

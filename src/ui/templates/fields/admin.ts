@@ -7,7 +7,11 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
+import {
+  defineFieldsForm,
+  defineForm,
+  type FormValues,
+} from "#shared/forms/definition.ts";
 import type { Field, InputField } from "#shared/forms/field.ts";
 import {
   MAX_INPUT_LENGTH,
@@ -17,6 +21,7 @@ import {
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import {
@@ -257,7 +262,19 @@ const getChangePasswordFields = () =>
   ] as const satisfies readonly Field[];
 /* jscpd:ignore-end */
 
-export const getChangePasswordForm = defineFieldsForm(getChangePasswordFields);
+export const getChangePasswordForm = () =>
+  defineForm({
+    fields: getChangePasswordFields(),
+    validate: ({ newPassword, newPasswordConfirm }) => {
+      if (newPassword.length < PASSWORD_MIN_LENGTH) {
+        return t("error.new_password_min");
+      }
+      if (newPassword !== newPasswordConfirm) {
+        return t("error.new_passwords_mismatch");
+      }
+      return null;
+    },
+  });
 
 /** A required payment-provider credential field: never autofilled, always
  * carries a hint, and (when given) a placeholder. `type` is "password" for
@@ -366,10 +383,14 @@ export const getSquareWebhookFields = (): Field[] => [
   }),
 ];
 
-/**
- * Invite user form field definitions (per-request builder)
- */
-const getInviteUserFields = () =>
+const rolesWithoutAgents = {
+  options: firstOf(
+    AdminLevelSchema.options.filter((role) => role !== "agent"),
+    "An owner must have a role to invite",
+  ),
+};
+
+const getInviteUserFields = (canInviteAgent: boolean) =>
   [
     {
       ...getUsernameFieldBase(),
@@ -386,7 +407,7 @@ const getInviteUserFields = () =>
       name: "adminLevel",
       options: blankThenPicklistOptions(
         t("fields.user.role_placeholder"),
-        AdminLevelSchema,
+        canInviteAgent ? AdminLevelSchema : rolesWithoutAgents,
         "fields.user",
       ),
       required: true,

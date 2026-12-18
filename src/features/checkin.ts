@@ -34,9 +34,11 @@ import {
   withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
@@ -126,6 +128,7 @@ const renderAdminCheckin = async (
     canCheckIn: boolean;
     doorOnly: boolean;
     linkAdminPages: boolean;
+    surface: AdminSurfaceContext;
   },
 ): Promise<Response> => {
   const [decrypted, pairBookings] = await Promise.all([
@@ -169,6 +172,7 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
+          surface: adminSurfaceContext(session.adminLevel),
         });
   });
 

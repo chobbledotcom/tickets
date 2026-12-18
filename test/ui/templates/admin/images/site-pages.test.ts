@@ -22,6 +22,7 @@ import {
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const makePage = (name: string, slug: string) =>
   createTestSitePage(slug, { name });
@@ -30,6 +31,7 @@ describeWithEnv(
   "admin site-page image routes",
   { db: true, storage: "cdn" },
   () => {
+    useFeatures("site");
     describe("POST /admin/site/pages/:id/images", () => {
       it("sets an ordered image collection on a page and bounces to the images tab", async () => {
         const page = await makePage("Illustrated page", "illus");

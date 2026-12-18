@@ -1,6 +1,6 @@
 /**
- * Admin attributes HTML surface: empty state, create with feature auto-enable,
- * edit/empty-scope/scope-refusal/404 handling, and delete confirmation.
+ * Admin attributes: feature access, empty state, creation, scope changes and
+ * delete confirmation.
  */
 
 import { expect } from "@std/expect";
@@ -17,6 +17,7 @@ import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
+  expectFeatureTab,
   followed,
   formToken,
   idFromRedirect,
@@ -27,19 +28,27 @@ import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > admin attributes", { db: true }, () => {
-  it("runs HTML list, create with feature auto-enable, edit, and delete", async () => {
+  it("runs HTML feature gate, list, create, edit, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
     const listing = await addListing(api, { max_attendees: 5, name: "Hike" });
     const listingTab = `/admin/listing/${listing.id}/attributes`;
 
-    // Feature starts off: listing tab 404s on GET and POST, empty list has guide link & no inline create form.
-    expect((await app.get(listingTab)).status).toBe(404);
+    // Feature starts off: list, create form, POST, and listing tab all answer 404.
     const csrfToken = await formToken(app);
+    expect((await app.get(ADMIN_ATTRIBUTES)).status).toBe(404);
+    expect((await app.get(`${ADMIN_ATTRIBUTES}/new`)).status).toBe(404);
+    expect(
+      (await app.postRaw(ADMIN_ATTRIBUTES, { csrfToken, name: "Blocked" }))
+        .status,
+    ).toBe(404);
+    await expectFeatureTab(app, listingTab, false);
     expect(
       (await app.postRaw(listingTab, { csrfToken, optionIds: "1" })).status,
     ).toBe(404);
 
+    // Enable Attributes: empty list has guide link & no inline create form.
+    await app.submit("/admin/features/attributes", { enabled: "true" });
     const emptyList = await app.get(ADMIN_ATTRIBUTES);
     expect(emptyList.status).toBe(200);
     expectIncludesAll(emptyList.html, [
@@ -49,7 +58,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     ]);
     expect(emptyList.html).not.toContain('<form action="/admin/attributes"');
 
-    // Create form labels/placeholders; blank create refuses and leaves attributes feature OFF.
+    // Create form labels/placeholders; blank create refuses.
     const newPage = await app.get(`${ADMIN_ATTRIBUTES}/new`);
     expect(newPage.html).toContain("Attribute name");
     expect(inputNamed(newPage.html, "name")).toContain(
@@ -64,9 +73,8 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     expect((await followed(app, blankCreate)).html).toContain(
       "Attribute name is required",
     );
-    expect((await app.get(listingTab)).status).toBe(404);
 
-    // Valid create auto-enables attributes feature, renders detail shell, and logs activity.
+    // Valid create renders detail shell and logs activity.
     const createdSent = await app.submit(
       `${ADMIN_ATTRIBUTES}/new`,
       { name: "Difficulty" },
@@ -94,7 +102,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     );
     expect(detail.html).not.toContain(`href="${ADMIN_ATTRIBUTES}/new"`);
     expect(detail.html).not.toContain('href="/admin/listing/');
-    expect((await app.get(listingTab)).status).toBe(200);
+    await expectFeatureTab(app, listingTab, true);
 
     // Second attribute -> list shows columns, nav active, option counts, and order.
     const secondSent = await app.submit(

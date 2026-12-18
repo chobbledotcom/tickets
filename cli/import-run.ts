@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -192,11 +191,6 @@ const syncAttributeOptions = async (
   };
 };
 
-/** The part of the listing list answer that names the site features. */
-const SiteFeaturesSchema = v.object({
-  features: v.object({ attributes: v.boolean() }),
-});
-
 /** The attribute step of a site that has attributes turned off: nothing is
  *  read or written. Null tells each listing body to leave the selection out. */
 const skipAttributes = (
@@ -386,9 +380,10 @@ export const runImport = async (
     `${flags.dir}/src/categories`,
     catalog.flatMap(({ product }) => product.categories),
   );
-  const snapshot = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
-  const existing = snapshot.listings;
-  const { features } = v.parse(SiteFeaturesSchema, snapshot);
+  const { features, listings: existing } = await adminApiList(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+  );
   const existingGroups = (
     await adminApiList(transport, ADMIN_API_RESOURCES.groups)
   ).groups;

@@ -18,7 +18,7 @@ import {
   adminMultipartPost,
   setupListingAndLogin,
 } from "#test-utils/session.ts";
-import { enableFeature } from "#test-utils/settings.ts";
+import { enableFeature, settingValue } from "#test-utils/settings.ts";
 import { expectFormValueRefused } from "#test-utils/settings-refusal.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 
@@ -166,10 +166,14 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
 
     it("accepts the logistics default once logistics is enabled", async () => {
       await enableFeature("logistics");
+      const version = Number(await settingValue(CONFIG_KEYS.SETTINGS_VERSION));
       await adminFormPost("/admin/listing-defaults", {
         defaultUsesLogistics: "1",
       });
       expect(settings.listingDefaults.usesLogistics).toBe(true);
+      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe(
+        String(version + 1),
+      );
     });
 
     it("disabling logistics clears the saved logistics default", async () => {
@@ -179,14 +183,30 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
         defaultUsesLogistics: "1",
       });
       expect(settings.listingDefaults.usesLogistics).toBe(true);
+      const version = await settingValue(CONFIG_KEYS.SETTINGS_VERSION);
 
-      // Turning the feature off removes the logistics default (but keeps others),
-      // so re-enabling later can't resurrect it onto Use-defaults listings.
       await adminFormPost("/admin/features/logistics", {
         enabled: "false",
       });
       expect("usesLogistics" in settings.listingDefaults).toBe(false);
       expect(settings.listingDefaults.hidden).toBe(true);
+
+      await enableFeature("logistics");
+      for (const settingsVersion of [version, "invalid"]) {
+        await expectFormValueRefused(
+          {
+            fields: { defaultUsesLogistics: "1", settingsVersion },
+            flash: "Settings changed. Reload the page and try again.",
+            path: "/admin/listing-defaults",
+            stored: () => settings.listingDefaults,
+          },
+          { hidden: true },
+        );
+      }
+      await adminFormPost("/admin/listing-defaults", {
+        defaultUsesLogistics: "0",
+      });
+      expect(settings.listingDefaults).toEqual({ usesLogistics: false });
     });
 
     it("stores the defaults blob encrypted at rest", async () => {

@@ -8,10 +8,23 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
+import {
+  flashProps,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import { layoutPage } from "#templates/layout-page.tsx";
+import type { AdminSession } from "#types";
+
+export const agentAccessPausedPage = (session: AdminSession): string =>
+  renderAdminPageSpec({
+    body: <p>{t("login.agent_paused.message")}</p>,
+    route: "home",
+    session,
+    staff: {},
+    title: t("login.agent_paused.title"),
+  });
 
 /**
  * Admin login page. `returnPath` is the validated page login returns to. It

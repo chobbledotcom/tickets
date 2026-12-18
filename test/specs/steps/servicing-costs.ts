@@ -24,6 +24,7 @@ import {
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
@@ -42,6 +43,7 @@ const OTHER_COSTS = `${LEDGER_PATH}?scope=business_cost`;
 const ledgerCopy = copyFrom("ledger");
 
 const openMoney = async (world: TicketsWorld, path = LEDGER_PATH) => {
+  await enableFeature("money");
   const browser = await servicePage(world, path);
   const scope = await ledgerCopy("admin.ledger.filter.scope");
   const filter = pageRegion(
@@ -223,6 +225,7 @@ const expectCostTotal = async (
   name: string,
   amount: string,
 ) => {
+  await enableFeature("money");
   const statement = await servicePage(world, `${LEDGER_PATH}/${account}`);
   const balance = pageRegion(statement.page, ".ledger-balance", "cost total");
   expectIncludesAll(pageText(balance), [

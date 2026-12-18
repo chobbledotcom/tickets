@@ -7,8 +7,10 @@ import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
+  useFeatures("questions");
   describe("GET /admin/questions/:id/delete", () => {
     it("shows delete confirmation page", async () => {
       const id = await createQuestion("To be deleted");

@@ -307,6 +307,7 @@ describeWithEnv(
 
     it("a choice question that asks once for the booking keeps that level", async () => {
       const { api, owner } = await openDiscos();
+      await owner.submit("/admin/features/questions", { enabled: "true" });
 
       const added = await owner.submit(
         "/admin/questions/new",

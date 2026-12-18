@@ -5,6 +5,7 @@ import { describe, it } from "@std/testing/bdd";
 import { runImport } from "#cli/import-run.ts";
 import {
   callPaths,
+  listingSnapshot,
   PRODUCT_FRONTMATTER,
   scriptedApi,
   seedCatalog,
@@ -14,7 +15,7 @@ import {
  *  fails the run, because the stub has no attribute route. */
 const siteRoutes = (attributes: boolean) => ({
   "GET /api/admin/groups": () => ({ groups: [] }),
-  "GET /api/admin/listings": () => ({ features: { attributes }, listings: [] }),
+  "GET /api/admin/listings": () => listingSnapshot([], attributes),
   "POST /api/admin/groups": () => ({
     group: { id: 31, is_package: false, name: "Tarpaulins" },
   }),
@@ -88,7 +89,11 @@ describe("frontmatter import into a site with attributes off", () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api } = scriptedApi({
       ...siteRoutes(false),
-      "GET /api/admin/listings": () => ({ listings: [] }),
+      "GET /api/admin/listings": () => ({
+        admin_level: "owner",
+        currency: "GBP",
+        listings: [],
+      }),
     });
 
     await expect(

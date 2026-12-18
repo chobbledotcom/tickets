@@ -8,6 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { AttendeesSection } from "#templates/admin/listings/attendees.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { testRosterListSetup } from "#test-utils/attendee-list.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -43,6 +44,7 @@ describe("AttendeesSection", () => {
         phonePrefix: "44",
         questionData: undefined,
         returnUrl: setup.basePath,
+        surface: surfaceCtx("owner", false),
         tableRows: rows,
       }),
     );

@@ -34,51 +34,46 @@ import {
   recordEventCost,
 } from "#routes/admin/servicing/input.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import {
-  ADMIN_API_RESOURCES,
-  type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import {
   answerParsed,
   apiBodyRoute,
   apiEntityGate,
   parseApiBody,
 } from "#shared/rest/crud-parsers.ts";
-import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+import { jsonRoute, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
-import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 
 const events = ADMIN_API_RESOURCES["service-events"];
 const costs = ADMIN_API_RESOURCES["service-costs"];
-const eventPolicy = recordJsonPolicy("servicing");
-const costPolicy = recordJsonPolicy("servicingCost");
+const eventPolicy = recordJsonPolicy(API_DESTINATIONS[events.path]);
+const costPolicy = recordJsonPolicy(API_DESTINATIONS[costs.path]);
 const eventGate = apiEntityGate(getServicingEvent, events.label, eventPolicy);
 
 type EventAnswer = v.InferOutput<typeof events.singleSchema>;
 type CostAnswer = v.InferOutput<typeof costs.singleSchema>;
 
-const listEvents: RouteHandlerFn = (request) =>
-  withAuth(request, eventPolicy, async () => {
-    const all = await getAllServicingEvents(await requireRequestPrivateKey());
-    return jsonResponse({
-      [events.path]: all.map(({ bookings, date, id, name }) => ({
-        date,
-        holds: bookings.map(({ listingId, quantity }) => ({
-          listing_id: listingId,
-          quantity,
-        })),
-        id,
-        name,
+const listEvents = jsonRoute(API_DESTINATIONS[events.path], async () => {
+  const all = await getAllServicingEvents(await requireRequestPrivateKey());
+  return jsonResponse({
+    [events.path]: all.map(({ bookings, date, id, name }) => ({
+      date,
+      holds: bookings.map(({ listingId, quantity }) => ({
+        listing_id: listingId,
+        quantity,
       })),
-    } satisfies v.InferOutput<typeof events.listSchema>);
-  });
+      id,
+      name,
+    })),
+  } satisfies v.InferOutput<typeof events.listSchema>);
+});
 
 const costRow = ({
   amount,
@@ -224,25 +219,12 @@ const adjustCost = async (
     : apiErrorResponse(feedback.message, 409);
 };
 
-/** The hold check must read the same revision as the write guard. */
-const serviceRoutes = (
-  resource: AdminApiResource,
-  routes: Record<string, RouteHandlerFn>,
-) => {
-  const primary = mapValues(
-    routes,
-    (handler): RouteHandlerFn =>
-      (request, params) =>
-        runWithPrimaryReads(() => handler(request, params)),
-  );
-  return gatedByFeature(resource, primary);
-};
-
 const eventPath = `/api/admin/${events.path}`;
 const costPath = `/api/admin/${costs.path}`;
 
-export const servicingApiRoutes = {
-  ...serviceRoutes(events, {
+/** The hold check must read the same revision as the write guard. */
+export const servicingApiRoutes = mapValues(
+  {
     [`GET ${eventPath}`]: listEvents,
     [`GET ${eventPath}/:eventId`]: (request, { eventId }) =>
       eventGate(request, eventId as number, (event) =>
@@ -250,8 +232,6 @@ export const servicingApiRoutes = {
       ),
     [`POST ${eventPath}`]: createEvent,
     [`PUT ${eventPath}/:eventId`]: updateEvent,
-  }),
-  ...serviceRoutes(costs, {
     [`POST ${costPath}`]: writeRoute(
       costPolicy,
       costs.createBodySchema,
@@ -262,5 +242,8 @@ export const servicingApiRoutes = {
       costs.updateBodySchema,
       (body, { costId }) => adjustCost(costId as number, body),
     ),
-  }),
-};
+  } satisfies Record<string, RouteHandlerFn>,
+  (handler): RouteHandlerFn =>
+    (request, params) =>
+      runWithPrimaryReads(() => handler(request, params)),
+);

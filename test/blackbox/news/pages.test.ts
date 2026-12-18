@@ -19,6 +19,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 describeWithEnv("blackbox > admin news", { db: true }, () => {
   it("runs admin news CRUD, validation, slug normalization, and delete confirmation", async () => {
     const app = await loggedIn();
+    await app.submit("/admin/features/site", { enabled: "true" });
 
     // Empty list and create form contract (no editable slug on create).
     const empty = await app.get(ADMIN_NEWS);

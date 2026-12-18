@@ -14,6 +14,7 @@ import { articleOutOf } from "#test/specs/support/browser.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 /** Something a story checks about one record's money, by that record's id and a
  * figure in the smallest unit of currency. Most checks here are one of these,
@@ -87,6 +88,7 @@ export const assertStatementBalance: CheckMoneyShown = async (
   listingId,
   minor,
 ) => {
+  await enableFeature("money");
   const statement = await adminPageHtml(`/admin/ledger/revenue/${listingId}`);
   assertStringIncludes(
     statement,

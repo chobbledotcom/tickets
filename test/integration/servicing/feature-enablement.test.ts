@@ -23,12 +23,21 @@ const expectFeatureFailure = async (post: () => Promise<unknown>) => {
 };
 
 describeWithEnv("servicing feature enablement", { db: true }, () => {
-  it("creating a servicing event enables the feature", async () => {
+  it("refuses creating a servicing event while the feature is off, and creates once enabled", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Room" });
-    const { response } = await adminFormPost("/admin/servicing/new", {
+    const payload = {
       [`quantity${listing.id}`]: "1",
       name: "Boiler service",
-    });
+    };
+
+    const blocked = await adminFormPost("/admin/servicing/new", payload);
+    expect(blocked.response.status).toBe(404);
+    blocked.response.body?.cancel();
+    expect(await servicingRowsForListing(listing.id)).toEqual([]);
+
+    await enableFeature("servicing");
+    const { response } = await adminFormPost("/admin/servicing/new", payload);
+    expect(response.status).toBe(302);
     response.body?.cancel();
     expect(await storedFeatureEnabled("servicing")).toBe(true);
     const rows = await servicingRowsForListing(listing.id);

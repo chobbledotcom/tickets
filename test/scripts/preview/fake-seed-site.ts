@@ -9,6 +9,7 @@ import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
   EMPTY_STOCK_SUMMARY,
+  fakeListingsList,
   type JsonBody,
   planStockTransition,
   type ResourceKind,
@@ -144,7 +145,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     },
     "/api/admin/listings": {
       kind: "listing",
-      list: () => ({ currency: "GBP", listings: rows.listing }),
+      list: () => fakeListingsList(features, rows.listing),
     },
     "/api/admin/reviews": {
       kind: "review",

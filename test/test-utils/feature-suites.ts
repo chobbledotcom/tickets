@@ -7,13 +7,13 @@
 
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { featureSetting, useSetting } from "#test-utils/settings.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const suiteWith =
   (...features: AdminFeatureKey[]): typeof describeWithEnv =>
   (name, options, fn) =>
     describeWithEnv(name, options, () => {
-      useSetting(featureSetting(...features));
+      useFeatures(...features);
       fn();
     });
 

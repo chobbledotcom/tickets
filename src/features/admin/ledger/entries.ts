@@ -40,6 +40,7 @@ import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
+  accountStatementPath,
   ledgerEntryAddHref,
   ledgerEntryEditHref,
 } from "#shared/ledger-links.ts";
@@ -121,9 +122,6 @@ const loadAddableAccount = async (
     account.type === "attendee" ? await taxedOrders(Number(account.id)) : [];
   return { account, names, options, taxOrders };
 };
-
-const accountStatementPath = (account: AccountRef): string =>
-  `/admin/ledger/${account.type}/${account.id}`;
 
 const getEditableTransferById = async (
   id: number,

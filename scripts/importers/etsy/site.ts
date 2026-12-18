@@ -15,7 +15,10 @@ import {
   adminApiListWithSchema,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  ListingRowSchema,
+} from "#shared/admin-api-resources.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 
@@ -181,10 +184,21 @@ export const siteImages = async (
   }
 };
 
+/** Only the listing fields this import reads. Older sites can omit currency or
+ *  newer feature keys, so the read leaves viewer metadata unparsed. */
+const SiteListingsSchema = v.looseObject({
+  currency: v.optional(v.string()),
+  listings: v.array(ListingRowSchema),
+});
+
 export const siteListings = async (
   transport: AdminApiTransport,
 ): Promise<SiteListings> => {
-  const listed = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
+  const listed = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    SiteListingsSchema,
+  );
   return {
     currency: listed.currency ?? null,
     listings: listed.listings.map(({ group_ids, id, name }) => ({

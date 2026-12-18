@@ -13,7 +13,7 @@ import {
   updateSitePage,
 } from "#db/site-pages.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { SITE_PAGE_RECORD_FIELDS } from "#shared/records/content-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -32,14 +32,13 @@ export const sitePageRule = (input: SitePageWriteInput) =>
 export const sitePageRecord = defineNamedRowRecord<
   RecordShapeOf<SitePage, SitePageWriteInput, SitePage, never, SitePageNavRow>
 >()({
-  api: ADMIN_API_RESOURCES["site-pages"],
+  ...apiRecord("site-pages"),
   fields: SITE_PAGE_RECORD_FIELDS,
   // The list page shows the nav columns only.
   getAll: () => sitePages.getAll(),
   load: records.site_pages.find,
   nameLabel: "site.pages.name_label",
   rule: sitePageRule,
-  surface: "sitePages",
   write: indexedResultWrites(
     { create: createSitePage, update: updateSitePage },
     {

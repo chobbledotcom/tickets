@@ -2,6 +2,7 @@
 import type { PairBookings } from "#booking/ticket-moves.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
@@ -43,6 +44,7 @@ export const GroupAttendeesPanel = ({
   pairBookings,
   phonePrefix,
   questionData,
+  surface,
 }: {
   group: Group;
   listings: ListingWithCount[];
@@ -51,6 +53,7 @@ export const GroupAttendeesPanel = ({
   pairBookings: PairBookings;
   phonePrefix?: string;
   questionData?: AttendeeQuestionData;
+  surface?: AdminSurfaceContext;
 }): JSX.Element => (
   <article>
     <h2 id="attendees">{t("terms.attendees")}</h2>
@@ -63,6 +66,7 @@ export const GroupAttendeesPanel = ({
         rows: buildAttendeeRows(attendees, listings, pairBookings),
         showDate: listings.some((listing) => listing.listingType === "daily"),
         showListing: true,
+        surface,
       })}
     />
   </article>

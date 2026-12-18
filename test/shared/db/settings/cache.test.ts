@@ -192,19 +192,35 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
       expect(await getCurrentSettingsVersion()).toBe(version);
     });
 
-    it("reads the new version from the primary after a local write", async () => {
+    const expectPrimaryVersionAfter = async (
+      write: (before: number) => Promise<void>,
+    ): Promise<void> => {
       using clock = new FakeTime();
       clock.tick(60_000);
       const before = await getCurrentSettingsVersion();
-      await execute(
-        sql`UPDATE settings SET value = ${String(before + 1)} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
-      );
+      await write(before);
       using _remote = withEnv({ DB_URL: "libsql://replica.test" });
       using _lag = aroundDbRead(
         (query) => query.startsWith("SELECT value FROM settings"),
         () => Promise.resolve(stubResultSet([{ value: String(before) }])),
       );
       expect(await getCurrentSettingsVersion()).toBe(before + 1);
+    };
+
+    it("reads the new version from the primary after a local write", async () => {
+      await expectPrimaryVersionAfter(async (before) => {
+        await execute(
+          sql`UPDATE settings SET value = ${String(before + 1)} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
+        );
+      });
+    });
+
+    it("reads the new version from the primary after updateListingDefaults", async () => {
+      await expectPrimaryVersionAfter(async (before) => {
+        expect(
+          await settings.update.listingDefaults({ hidden: true }, before),
+        ).toBe(true);
+      });
     });
 
     it("increments the version on each settings write", async () => {

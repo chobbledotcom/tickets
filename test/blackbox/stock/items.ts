@@ -51,7 +51,7 @@ export const itemSnapshot = async (api: Api, id: number) => {
 const Measure = v.nullable(v.number());
 
 export const Row = v.strictObject({
-  attribute_option_ids: v.array(v.number()),
+  attribute_option_ids: v.optional(v.array(v.number())),
   description: v.string(),
   height_mm: Measure,
   id: v.number(),

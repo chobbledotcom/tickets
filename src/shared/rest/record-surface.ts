@@ -4,12 +4,12 @@
  * list, detail, and delete pages, and the JSON audiences those pages declare.
  */
 
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type {
   AdminDestinationId,
   RecordAreaId,
 } from "#shared/admin-surface/ids.ts";
 import { adminDestination, recordAreaIds } from "#shared/admin-surface.ts";
-import type { AdminLevel } from "#types";
 
 /** The route facts a record serves its audience from. */
 export type RecordSurface = {
@@ -31,12 +31,20 @@ export const recordSurfaceOf = (
   return { deleteDestination: ids.remove, detail: ids.detail, list: ids.list };
 };
 
-/** The JSON audience the page route for one destination declares. The surface
- * table is the only place a role is written down, so neither door can name a
- * policy of its own. */
-export const jsonAudienceFor = (
-  id: AdminDestinationId,
-): readonly AdminLevel[] => adminDestination(id).audience;
+/** Only the HTML pages for Reviews need Site. JSON destinations gate only on
+ *  operator-toggleable admin features, never host capabilities. */
+export const jsonAccessFor = (id: AdminDestinationId) => {
+  const { audience, features } = adminDestination(id);
+  const required = (
+    id === "siteReviews" || id === "reviewDelete"
+      ? features?.filter((feature) => feature !== "site")
+      : features
+  ) as readonly AdminFeatureKey[] | undefined;
+  return {
+    roles: audience,
+    ...(required?.length ? { features: required } : {}),
+  };
+};
 
 /** The record page and the delete page of a record that a record area
  * declares. A record outside a record area has no such page. */

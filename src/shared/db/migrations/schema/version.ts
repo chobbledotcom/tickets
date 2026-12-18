@@ -1,7 +1,8 @@
 // effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
-export const LATEST_UPDATE = "Allow service events without linked listings.";
+export const LATEST_UPDATE =
+  "Keep Warehouse, Categories and Invoices on for saved records.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

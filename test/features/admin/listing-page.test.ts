@@ -20,6 +20,7 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 const tabsOf = (html: string, id: number): string[] =>
   [...html.matchAll(new RegExp(`href="/admin/listing/${id}/(\\w+)"`, "g"))].map(
@@ -28,6 +29,7 @@ const tabsOf = (html: string, id: number): string[] =>
 
 describeWithEnv("the listing page", { db: true }, () => {
   it("opens on the overview record sheet and names the listing", async () => {
+    await enableFeature("money");
     const listing = await createTestListing({
       name: "Castle Hire",
       unitPrice: 1500,
@@ -174,5 +176,12 @@ describeWithEnv("the listing page", { db: true }, () => {
     assertStringIncludes(html, `href="/admin/listing/${listing.id}/delete"`);
     assert(!html.includes(`href="/admin/listing/${listing.id}/refund-all"`));
     assert(!html.includes("/admin/emails?"));
+
+    const edit = await awaitTestRequest(`/admin/listing/${listing.id}/edit`, {
+      cookie,
+    });
+    const panel = await edit.text();
+    assertStringIncludes(panel, "Current income");
+    expect(panel).not.toContain(`action="/admin/listing/${listing.id}/income"`);
   });
 });

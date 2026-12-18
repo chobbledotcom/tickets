@@ -29,17 +29,18 @@ import {
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { completePaidCheckout } from "#test-utils/order-journey.ts";
-import { setupStripe } from "#test-utils/settings.ts";
+import { enableFeature, setupStripe } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The organiser makes a percentage-off promo code through the real form,
  * named after the code so the summary shows the words the story uses. */
-export const organiserCreatesCode = (
+export const organiserCreatesCode = async (
   world: TicketsWorld,
   code: string,
   percentOff: number,
-): Promise<void> =>
-  withAdminPage(world, "/admin/modifiers/new", async (browser) => {
+): Promise<void> => {
+  await enableFeature("modifiers");
+  await withAdminPage(world, "/admin/modifiers/new", async (browser) => {
     await fillInAndSend(
       browser,
       {
@@ -64,6 +65,7 @@ export const organiserCreatesCode = (
     );
     world.things.remember("record", code, Number(id));
   });
+};
 
 /** Whether a listing's booking page asks for a promo code at all. */
 export const codeBoxOffered: AsksAboutOneThing = async (world, listingName) => {

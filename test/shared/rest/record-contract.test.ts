@@ -17,7 +17,7 @@ import { questionRecord } from "#shared/records/questions.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import {
-  jsonAudienceFor,
+  jsonAccessFor,
   type RecordSurface,
   recordPageIds,
   recordSurfaceOf,
@@ -55,8 +55,8 @@ describe("the record surface law", () => {
       if (!record.api) throw new Error(`${record.list} declares no JSON entry`);
       return [
         name,
-        jsonAudienceFor(record.list),
-        jsonAudienceFor(record.deleteDestination),
+        jsonAccessFor(record.list).roles,
+        jsonAccessFor(record.deleteDestination).roles,
       ];
     });
 

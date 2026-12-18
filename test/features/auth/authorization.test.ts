@@ -4,14 +4,11 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
 import {
-  ADMIN_API,
   type AuthPolicy,
   type AuthSession,
-  anyUserPage,
+  authPage,
   pageGuardFor,
   requireContentOr,
-  requireDeliveryOr,
-  requireSiteOr,
   withAuth,
   withSession,
 } from "#routes/auth.ts";
@@ -38,8 +35,6 @@ const EVERY_GUARD: Guard[] = [
   pageGuardFor(adminDestinationAt("/admin/backup")),
   pageGuardFor(adminDestinationAt("/admin/calendar")),
   requireContentOr,
-  requireSiteOr,
-  requireDeliveryOr,
 ];
 
 /** A live, authenticated cookie for each admin level. */
@@ -73,7 +68,9 @@ const runGuard = (guard: Guard, cookie?: string): Promise<Response> =>
   );
 
 const runAnyUserPage = (cookie?: string): Promise<Response> =>
-  anyUserPage((session) => session.adminLevel)(
+  authPage(pageGuardFor(adminDestinationAt("/admin/logout")))(
+    (session) => session.adminLevel,
+  )(
     new Request(
       "http://localhost/admin/x",
       cookie ? { headers: { cookie } } : undefined,
@@ -112,23 +109,17 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     );
   });
 
+  it("returns 404 to agents on a disabled page by default", async () => {
+    const guard = pageGuardFor(adminDestinationAt("/admin/deliveries"));
+    const { cookie } = await createTestAgentSession();
+    expect((await runGuard(guard, cookie)).status).toBe(404);
+  });
+
   it("requireContentOr admits content editors (owner, manager, editor), not agents", async () => {
     await expectAdmits(requireContentOr, await roleCookies(), [
       "owner",
       "manager",
       "editor",
-    ]);
-  });
-
-  it("requireSiteOr admits site editors (owner, editor), not managers or agents", async () => {
-    await expectAdmits(requireSiteOr, await roleCookies(), ["owner", "editor"]);
-  });
-
-  it("requireDeliveryOr admits delivery roles (owner, manager, agent), not editors", async () => {
-    await expectAdmits(requireDeliveryOr, await roleCookies(), [
-      "owner",
-      "manager",
-      "agent",
     ]);
   });
 
@@ -262,14 +253,19 @@ const ownerApi: AuthPolicy<"json"> = {
   role: "owner",
 };
 
+const staffApi: AuthPolicy<"json"> = {
+  allowApiKey: true,
+  body: "json",
+};
+
 describeWithEnv("which JSON policies accept a key", { db: true }, () => {
-  const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
+  const answerRole = (policy: AuthPolicy<"json">) => async (request: Request) =>
     await withAuth(request, policy, (session) =>
       Promise.resolve(new Response(session.adminLevel)),
     );
 
   for (const [name, policy] of [
-    ["admin API", ADMIN_API],
+    ["staff API", staffApi],
     ["owner API", ownerApi],
     ["content API", contentApi],
   ] as const) {

@@ -87,7 +87,7 @@ src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:0u
 src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:0unvoy7 # Both "inner" and "left" are non-empty. Only undefined selects the default.
 src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:0unvoy7 # Both "attendee" and "booking" are non-empty. Only undefined selects the default.
 
-src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
+src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:1pvvs9w # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
 src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:1938nnu # logActivities returns one row per activity it was given, so the single-activity call always has its row and requireValue never raises this message
 
@@ -210,7 +210,7 @@ src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:09a3gem 
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:07b2z60 # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0ldiljv # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
-src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0yjmfj7 # the first grouped attribute is an object or undefined, and an object is never falsy
+src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0uerzck # the first grouped attribute is an object or undefined, and an object is never falsy
 src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1wpd1t9 # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
 src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.

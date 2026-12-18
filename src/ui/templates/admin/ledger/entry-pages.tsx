@@ -8,6 +8,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -200,7 +201,12 @@ export const adminLedgerEntryEditPage = ({
     error,
     <>
       <div class="prose">
-        <p>{humanDescription(transfer, accountCellFor(names))}</p>
+        <p>
+          {humanDescription(
+            transfer,
+            accountCellFor(names, adminSurfaceContext(session.adminLevel)),
+          )}
+        </p>
         {taxRevision === null ? null : (
           <p>{t("admin.ledger.taxed_charge.hint")}</p>
         )}

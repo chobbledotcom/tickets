@@ -16,6 +16,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import {
   createAcceptanceTests,
   createModifier,
@@ -23,6 +24,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("delete", () => {
     it("shows the delete confirmation page", async () => {
       const { id } = await createModifier({ name: "Doomed" });
@@ -137,6 +139,8 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("answer links", () => {
+    useFeatures("questions");
+
     const createQuestionWithAnswer = async (
       question: string,
       answer: string,
@@ -188,15 +192,27 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         { trigger: "optional" },
         { trigger: "optional" },
       ],
-      [
-        "stores the answer trigger",
-        { trigger: "answer" },
-        { trigger: "answer" },
-      ],
     ]);
+
+    describe("with questions enabled", () => {
+      useFeatures("questions");
+
+      createAcceptanceTests([
+        [
+          "stores the answer trigger",
+          { trigger: "answer" },
+          { trigger: "answer" },
+        ],
+      ]);
+    });
 
     createRefusalTests([
       ["rejects an unknown trigger", { trigger: "magic" }, "Invalid trigger"],
+      [
+        "rejects the answer trigger when questions is off",
+        { trigger: "answer" },
+        "Invalid trigger",
+      ],
       [
         "requires a code when the trigger is a promo code",
         { code: "", trigger: "code" },

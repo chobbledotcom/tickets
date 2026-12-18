@@ -6,11 +6,8 @@
  * owns only the GET surface.
  */
 
-import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
-import { recordPageIds } from "#shared/rest/record.ts";
-import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import {
   sitePageEditPanel,
   sitePageItemsPanel,
@@ -30,12 +27,8 @@ const itemsTab = writeFormTab<SitePage>(
 
 /** The tabbed site-page page. */
 export const sitePageEntityPage: EditEntityPage<SitePage> =
-  defineSiteContentPage<SitePage>({
-    ...recordPageIds(sitePageRecord),
-    deleteLabelKey: deleteLabelKeyOf(sitePageRecord),
+  defineSiteContentPage(sitePageRecord, {
     editPanel: sitePageEditPanel,
     extraTabs: [itemsTab],
     itemType: "page",
-    load: (id) => records.site_pages.find(id),
-    navRoute: "sitePages",
   });

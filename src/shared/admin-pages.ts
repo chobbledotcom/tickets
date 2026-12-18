@@ -1,8 +1,9 @@
 // effects: pure
 import { mapNotNullish } from "#fp";
-import type {
-  AdminDestinationDef,
-  AdminSurfaceContext,
+import {
+  type AdminDestinationDef,
+  type AdminSurfaceContext,
+  isReadOnlyWriteOpen,
 } from "#shared/admin-surface/definitions.ts";
 import {
   type NavActive,
@@ -21,7 +22,7 @@ import {
 import { normalizePath } from "#shared/path.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
-import type { AdminLevel, LabeledLink } from "#types";
+import type { LabeledLink } from "#types";
 
 interface AdminNavigation {
   readonly levels: readonly NavLevel[];
@@ -37,8 +38,20 @@ const hrefOf = (entry: AdminNavEntry): string =>
   adminDestination(entry.id).pattern;
 
 const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
-  adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
+  adminDestinationAllowed(entry.id, ctx) &&
   (entry.visible === undefined || entry.visible(ctx));
+
+const visibleEntries = <T>(
+  entries: readonly AdminNavEntry[],
+  ctx: AdminSurfaceContext,
+  labelFor: (key: string) => string,
+  build: (entry: AdminNavEntry, base: LabeledLink) => T,
+): T[] =>
+  mapNotNullish((entry: AdminNavEntry) =>
+    canFollow(entry, ctx)
+      ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
+      : null,
+  )(entries);
 
 /** Show the links on the active path and their siblings. A detail page marks
  * only its top link. */
@@ -51,16 +64,11 @@ export const adminNavigation = (
     entries: readonly AdminNavEntry[],
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
-    mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
-        ? {
-            active: entry === selected,
-            href: hrefOf(entry),
-            label: labelFor(entry.labelKey),
-            live: true,
-          }
-        : null,
-    )(entries);
+    visibleEntries(entries, ctx, labelFor, (entry, base) => ({
+      ...base,
+      active: entry === selected,
+      live: true,
+    }));
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
@@ -91,32 +99,35 @@ export const visibleSettingsIndex = (
     ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
     "The admin surface has no settings section",
   );
-  const visibleMapped = <T>(
-    items: readonly AdminNavEntry[],
-    build: (entry: AdminNavEntry, base: LabeledLink) => T,
-  ): T[] =>
-    mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
-        ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
-        : null,
-    )(items);
-  const entries = visibleMapped(settingsSection.children, (entry, base) => ({
-    ...base,
-    summary: labelFor(
-      requireValue(
-        entry.summaryKey,
-        `Settings nav entry "${entry.id}" lacks a summaryKey`,
+  const entries = visibleEntries(
+    settingsSection.children,
+    ctx,
+    labelFor,
+    (entry, base) => ({
+      ...base,
+      summary: labelFor(
+        requireValue(
+          entry.summaryKey,
+          `Settings nav entry "${entry.id}" lacks a summaryKey`,
+        ),
       ),
-    ),
-  }));
-  const footer = visibleMapped(SETTINGS_FOOTER_LINKS, (_entry, base) => base);
+    }),
+  );
+  const footer = visibleEntries(
+    SETTINGS_FOOTER_LINKS,
+    ctx,
+    labelFor,
+    (_entry, base) => base,
+  );
   return { entries, footer };
 };
 
-/** Where a role lands after signing in: the page its section names, or the
- * first section whose landing route admits the role. The declaration writes
- * the dashboard as "/admin/". The app addresses it as "/admin". */
-export const adminLandingPath = (adminLevel: AdminLevel): string => {
+/** A role can lose access to its only page when the owner turns off a feature.
+ * In that case the admin root explains why the page is unavailable. */
+export const adminLandingPathOrNull = (
+  ctx: AdminSurfaceContext,
+): string | null => {
+  const { adminLevel } = ctx;
   const section = ADMIN_SURFACE.sections.find(
     (candidate) =>
       candidate.landingFor?.[adminLevel] !== undefined ||
@@ -125,9 +136,10 @@ export const adminLandingPath = (adminLevel: AdminLevel): string => {
   if (!section) {
     throw new Error(`No admin landing is declared for "${adminLevel}"`);
   }
-  return normalizePath(
-    adminDestination(section.landingFor?.[adminLevel] ?? section.id).pattern,
-  );
+  const id = section.landingFor?.[adminLevel] ?? section.id;
+  return adminDestinationAllowed(id, ctx)
+    ? normalizePath(adminDestination(id).pattern)
+    : null;
 };
 
 /** Where a reader lands after acting on one of a section's records. It lands
@@ -155,11 +167,7 @@ const routePatterns = (
 export const readOnlyWriteRoutePatterns = (
   updating: boolean,
 ): readonly string[] =>
-  routePatterns(
-    (route) =>
-      route.readOnlyWrite !== undefined &&
-      (!updating || route.readOnlyWrite === "always"),
-  );
+  routePatterns((route) => isReadOnlyWriteOpen(route, updating));
 
 /** A write whose declaration carries `readOnlyGet` serves a page on its GET
  * (the built-site support message), so read-only mode keeps serving it instead

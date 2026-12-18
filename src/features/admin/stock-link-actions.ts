@@ -4,11 +4,10 @@
  */
 
 import { records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemListing } from "#db/stock/item-listings.ts";
 import { t } from "#i18n";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
+import { redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -20,7 +19,6 @@ import {
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const LINK_FORM_ERRORS = {
   accessory_missing: "stock.item.error.accessory_missing",
@@ -68,9 +66,8 @@ const readStockItemLinkForm = readLinkTargetForm("stockItemId", "item_missing");
 /** Attach a stock item to a listing from the listing's Stock tab. */
 export const listingStockAttach = createIdEntityHandler(records.listings.find)(
   formGuardAt("listingStock"),
-)(async (listing, _session, form) => {
-  if (!settingsRead.features[STOCK_SYSTEM.feature]) return notFoundResponse();
-  return await runLinkAttachForm({
+)((listing, _session, form) =>
+  runLinkAttachForm({
     attach: ({ id, quantityRequired }) =>
       attachStockItemListing(id, listing.id, quantityRequired),
     form,
@@ -84,5 +81,5 @@ export const listingStockAttach = createIdEntityHandler(records.listings.find)(
     },
     returnPath: adminPath("listingStock", { id: listing.id }),
     successKey: "stock.listing_stock.attached",
-  });
-});
+  }),
+);

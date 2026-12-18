@@ -20,11 +20,13 @@ import {
 } from "#routes/admin/listing-page-data.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -39,23 +41,17 @@ const ctxWith = (query = ""): PageCtx => ({
   query: new URLSearchParams(query),
   returnUrl: "/admin/listings/1",
   session: SESSION,
+  surface: surfaceCtx(SESSION.adminLevel, false),
   tabHref: (slug: string) => `/admin/listings/1/${slug}`,
 });
 
 /** The overview panel's markup for a listing, as the tab would render it. */
 const overviewHtml = async (
   listingId: number,
-  canViewLedger?: boolean,
+  surface = surfaceCtx("owner", false),
 ): Promise<string> =>
   await withTestSession(async () =>
-    String(
-      canViewLedger === undefined
-        ? await loadListingOverviewPanel(await loaded(listingId))
-        : await loadListingOverviewPanel(
-            await loaded(listingId),
-            canViewLedger,
-          ),
-    ),
+    String(await loadListingOverviewPanel(await loaded(listingId), surface)),
   );
 
 const loaded = async (id: number) => {
@@ -179,17 +175,23 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
 
     it("links this listing's own ledger for someone who may see the money", async () => {
       const listing = await createTestListing({});
-      const html = await overviewHtml(listing.id, true);
+      const html = await overviewHtml(
+        listing.id,
+        surfaceCtx("owner", false, "money"),
+      );
       assertStringIncludes(html, `/admin/ledger?listing=${listing.id}`);
     });
 
     it("keeps the ledger away from someone who may not", async () => {
       const listing = await createTestListing({});
-      const html = await overviewHtml(listing.id, false);
+      const html = await overviewHtml(
+        listing.id,
+        surfaceCtx("manager", false, "money"),
+      );
       assert(!html.includes("/admin/ledger"));
     });
 
-    it("keeps it away by default, so a caller must ask for it", async () => {
+    it("keeps the ledger link off an owner's page when Money is off", async () => {
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id);
       assert(!html.includes("/admin/ledger"));
@@ -336,6 +338,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the answers summary", () => {
+    useFeatures("questions");
     /** A question every listing asks, with one answer to count. */
     const askEveryone = async (text: string): Promise<void> => {
       const { addAnswer, createQuestion } = await import(

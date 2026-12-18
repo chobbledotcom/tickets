@@ -7,19 +7,20 @@ import {
   ATTRIBUTE_OPTION_LINKS,
   selectableAttributes,
 } from "#db/attributes.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import {
+  destinationWriteTab,
+  imagesTab,
+  panelTab,
+} from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
-import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
+import { redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
@@ -61,15 +62,12 @@ export const stockRecordExtras = <
     ),
   );
 
-  const imagesTab = writeFormTab<Row>(
-    "images",
-    "entity.tab.images",
-    (row) => loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
-    () => isStorageEnabled(),
+  const images = imagesTab<Row>((row) =>
+    loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
   );
 
-  const attributesTab = writeFormTab<Row>(
-    "attributes",
+  const attributesTab = destinationWriteTab<Row>(
+    attributeDestination,
     "entity.tab.attributes",
     async (row, ctx) => {
       const [attributes, selectedIds] = await Promise.all([
@@ -85,13 +83,11 @@ export const stockRecordExtras = <
         selectedOptionIds: new Set(selectedIds),
       });
     },
-    () => settingsRead.features.attributes,
   );
 
   const attributesPost = createIdEntityHandler(load)(
     formGuardAt(attributeDestination),
   )(async (row, _session, form) => {
-    if (!settingsRead.features.attributes) return notFoundResponse();
     const path = `${meta.basePath}/${row.id}/attributes`;
     const submitted = form.getPositiveIdArray("optionIds");
     if (!submitted.ok)
@@ -109,7 +105,6 @@ export const stockRecordExtras = <
   const routes = {
     ...bindNoteRoutes(meta.basePath, "id", notes.routes),
     ...imagePanelRoutes({
-      auth: { form: STAFF_FORM, multipart: STAFF_MULTIPART },
       itemType: kind,
       load,
       nameOf: (row: Row) => row.name,
@@ -122,7 +117,7 @@ export const stockRecordExtras = <
   return {
     pageConfig: {
       banner: notes.page.banner,
-      extraTabs: [labelTab, imagesTab, attributesTab],
+      extraTabs: [labelTab, images, attributesTab],
       proseExtra: notes.page.noteLinkFor((row: Row) => row),
     },
     routes,

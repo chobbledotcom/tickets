@@ -1,6 +1,7 @@
 import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
@@ -78,9 +79,11 @@ const hasIncompletePayment = (
 
 const FailedPaymentRow = ({
   attendee,
+  canDelete,
   listingId,
 }: {
   attendee: Attendee;
+  canDelete: boolean;
   listingId: number;
 }): string =>
   String(
@@ -88,26 +91,30 @@ const FailedPaymentRow = ({
       <td>{attendee.name}</td>
       <td class={colClass("quantity")}>{attendee.quantity}</td>
       <td>{formatDatetimeShort(attendee.created)}</td>
-      <td class={colClass("actions")}>
-        <AdminPostForm
-          action={`/admin/listing/${listingId}/attendee/${attendee.id}/delete-incomplete`}
-          layout="inline"
-        >
-          <button class="link-button danger" type="submit">
-            {t("common.delete")}
-          </button>
-        </AdminPostForm>
-      </td>
+      {canDelete && (
+        <td class={colClass("actions")}>
+          <AdminPostForm
+            action={`/admin/listing/${listingId}/attendee/${attendee.id}/delete-incomplete`}
+            layout="inline"
+          >
+            <button class="link-button danger" type="submit">
+              {t("common.delete")}
+            </button>
+          </AdminPostForm>
+        </td>
+      )}
     </tr>,
   );
 
 type FailedPaymentsProps = {
   attendees: Attendee[];
+  canDelete: boolean;
   listingId: number;
 };
 
 const FailedPaymentsTable = ({
   attendees,
+  canDelete,
   listingId,
 }: FailedPaymentsProps): string =>
   String(
@@ -117,13 +124,15 @@ const FailedPaymentsTable = ({
           <th>{t("common.name")}</th>
           {quantityHeader("common.qty")}
           <th>{t("common.registered")}</th>
-          <th class={colClass("actions")}></th>
+          {canDelete && <th class={colClass("actions")}></th>}
         </tr>
       </thead>
       <tbody>
         <Raw
           html={pipe(
-            map((a: Attendee) => FailedPaymentRow({ attendee: a, listingId })),
+            map((a: Attendee) =>
+              FailedPaymentRow({ attendee: a, canDelete, listingId }),
+            ),
             joinStrings,
           )(attendees)}
         />
@@ -141,6 +150,7 @@ export const AttendeesSection = ({
   allowedDomain,
   emailDayHref,
   returnUrl,
+  surface,
   tableRows,
   questionData,
   phonePrefix,
@@ -149,6 +159,7 @@ export const AttendeesSection = ({
   allowedDomain: string;
   emailDayHref: string | undefined;
   returnUrl: string;
+  surface: AdminSurfaceContext;
   tableRows: AttendeeTableRow[];
   questionData: AttendeeQuestionData | undefined;
   phonePrefix: string | undefined;
@@ -172,6 +183,7 @@ export const AttendeesSection = ({
         rows: tableRows,
         showDate: list.setup.withDates,
         showListing: false,
+        surface,
       })}
       view={list}
     />
@@ -180,6 +192,7 @@ export const AttendeesSection = ({
 
 export const FailedPaymentsSection = ({
   attendees,
+  canDelete,
   listingId,
 }: FailedPaymentsProps): JSX.Element => (
   <ProseArticle
@@ -195,7 +208,7 @@ export const FailedPaymentsSection = ({
     }
   >
     <TableScroll>
-      <Raw html={FailedPaymentsTable({ attendees, listingId })} />
+      <Raw html={FailedPaymentsTable({ attendees, canDelete, listingId })} />
     </TableScroll>
   </ProseArticle>
 );

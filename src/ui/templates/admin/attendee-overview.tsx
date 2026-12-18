@@ -7,6 +7,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
@@ -36,7 +37,7 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import type { Attendee } from "#types";
+import { type Attendee, isOwnerRole } from "#types";
 
 export interface AttendeeOverviewProps {
   readonly activity: ActivityLogEntry[];
@@ -45,13 +46,13 @@ export interface AttendeeOverviewProps {
   readonly bookings: AttendeeBooking[];
   readonly contactRecords: ContactRecordsByChannel;
   readonly customerRows: SummaryRow[];
-  readonly isOwner: boolean;
   readonly lineAnswers: readonly LineAnswerRow[];
   readonly orderRows: SummaryRow[];
   readonly pastOrderCount: number;
   readonly pastOrderValue: number;
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
+  readonly surface: AdminSurfaceContext;
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -156,7 +157,6 @@ export const AttendeeOverviewRecordSheet = ({
   attendee,
   bookings,
   contactRecords,
-  isOwner,
   lineAnswers,
   paymentRefresh,
   previousBookings,
@@ -164,62 +164,70 @@ export const AttendeeOverviewRecordSheet = ({
   pastOrderValue,
   customerRows,
   orderRows,
-}: AttendeeOverviewProps): JSX.Element => (
-  <RecordSheet
-    className="attendee-record"
-    document={
-      <>
-        <AttendeeBookingsTable bookings={bookings} />
-        {AttendeeLineAnswersTable(lineAnswers)}
-        {AttendeeAnswersTable(atBooking)}
-        <PaymentDetails
-          attendee={attendee}
-          refresh={paymentRefresh}
-          showBalanceLink={isOwner}
-        />
-        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
-        <AttendeeOrderHistoryTable
-          rows={previousBookings}
-          total={pastOrderCount}
-        />
-        <RecordActivityPanel
-          allHref={`/admin/attendees/${attendee.id}/activity`}
-          compactDates
-          entries={activity}
-          title={t("attendee_detail.recent_activity")}
-        />
-      </>
-    }
-    sidebar={
-      <>
-        <SidebarDetails
-          action={
-            <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
-          }
-          rows={orderRows}
-          stats={[
-            checkedInStat(attendee.id, bookings),
-            paymentStat(attendee, isOwner),
-          ]}
-          title={t("attendee_detail.this_order")}
-        />
-        <SidebarDetails
-          action={<SendEmailAction attendee={attendee} isOwner={isOwner} />}
-          rows={customerRows}
-          title={t("attendee_form.details_heading")}
-        />
-        <Panel title={t("attendee_detail.past_orders")}>
-          <StatStrip
-            items={[
-              { label: t("terms.bookings"), value: pastOrderCount },
-              {
-                label: t("attendee_detail.total_spend"),
-                value: formatCurrency(pastOrderValue),
-              },
-            ]}
+  surface,
+}: AttendeeOverviewProps): JSX.Element => {
+  const isOwner = isOwnerRole(surface.adminLevel);
+  return (
+    <RecordSheet
+      className="attendee-record"
+      document={
+        <>
+          <AttendeeBookingsTable bookings={bookings} />
+          {AttendeeLineAnswersTable(lineAnswers)}
+          {AttendeeAnswersTable(atBooking)}
+          <PaymentDetails
+            attendee={attendee}
+            refresh={paymentRefresh}
+            showBalanceLink={isOwner}
           />
-        </Panel>
-      </>
-    }
-  />
-);
+          <ContactHistory
+            attendee={attendee}
+            contactRecords={contactRecords}
+            surface={surface}
+          />
+          <AttendeeOrderHistoryTable
+            rows={previousBookings}
+            total={pastOrderCount}
+          />
+          <RecordActivityPanel
+            allHref={`/admin/attendees/${attendee.id}/activity`}
+            compactDates
+            entries={activity}
+            surface={surface}
+          />
+        </>
+      }
+      sidebar={
+        <>
+          <SidebarDetails
+            action={
+              <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
+            }
+            rows={orderRows}
+            stats={[
+              checkedInStat(attendee.id, bookings),
+              paymentStat(attendee, isOwner),
+            ]}
+            title={t("attendee_detail.this_order")}
+          />
+          <SidebarDetails
+            action={<SendEmailAction attendee={attendee} surface={surface} />}
+            rows={customerRows}
+            title={t("attendee_form.details_heading")}
+          />
+          <Panel title={t("attendee_detail.past_orders")}>
+            <StatStrip
+              items={[
+                { label: t("terms.bookings"), value: pastOrderCount },
+                {
+                  label: t("attendee_detail.total_spend"),
+                  value: formatCurrency(pastOrderValue),
+                },
+              ]}
+            />
+          </Panel>
+        </>
+      }
+    />
+  );
+};

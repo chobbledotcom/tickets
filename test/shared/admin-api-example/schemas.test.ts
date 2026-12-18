@@ -7,6 +7,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { SitePageRowSchema } from "#shared/admin-api-site-pages.ts";
 import {
   AdminGroupSchema,
   PackageBookRequestSchema,
@@ -14,7 +16,11 @@ import {
   PublicListingDetailSchema,
   PublicListingSchema,
 } from "#test-utils/api-schemas.ts";
-import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
+import {
+  ADMIN_API_ENDPOINTS,
+  documented,
+  PUBLIC_API_ENDPOINTS,
+} from "./helpers.ts";
 
 const listing = () =>
   JSON.parse(documented(PUBLIC_API_ENDPOINTS, "GET", "/api/listings").response)
@@ -61,6 +67,28 @@ const packageGroup = (member: unknown) => ({
 const pricedMember = { listing_id: 7, price: 2500, quantity: 1 };
 
 describe("the shapes the documentation is measured against", () => {
+  it("requires the viewer, currency and every field feature on the listing list", () => {
+    const { response } = documented(
+      ADMIN_API_ENDPOINTS,
+      "GET",
+      "/api/admin/listings",
+    );
+    const schema = ADMIN_API_RESOURCES.listings.listSchema;
+    const answer = v.parse(schema, JSON.parse(response));
+    expect(answer.admin_level).toBe("owner");
+    expectRefused(schema, { ...answer, admin_level: "unknown" });
+    expectRefused(schema, { ...answer, currency: 42 });
+    expectRefused(schema, { ...answer, features: { attributes: true } });
+    expectRefused(schema, {
+      ...answer,
+      features: { ...answer.features, logistics: "false" },
+    });
+  });
+
+  it("accepts fixed site-page rows that omit id and parent", () => {
+    expectAccepted(SitePageRowSchema, { content: "Hello", name: "home" });
+  });
+
   it("a date nobody could book is not a date", () => {
     expectRefused(PublicListingSchema, {
       ...listing(),

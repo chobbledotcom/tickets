@@ -25,6 +25,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 import {
   describeAdminSettings,
   saveAModifier,
+  settingValue,
   storedFeatureEnabled,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
@@ -53,11 +54,11 @@ describeAdminSettings(() => {
   });
 
   it("caches the feature setting it just wrote", async () => {
+    await expectFeatureSaved("logistics", true, "Logistics enabled.");
     await settings.update.listingDefaults({
       hidden: true,
       usesLogistics: true,
     });
-    await expectFeatureSaved("logistics", true, "Logistics enabled.");
     expect(settings.listingDefaults.usesLogistics).toBe(true);
 
     await expectFeatureSaved("logistics", false, "Logistics disabled.");
@@ -90,12 +91,47 @@ describeAdminSettings(() => {
     expect(settings.listingDefaults).toEqual({ hidden: true });
   });
 
+  it("refuses the entire defaults form if Logistics turns off before the write", async () => {
+    await setAdminFeatureEnabled("logistics", true);
+    await settings.update.listingDefaults({ hidden: true });
+    const before = await settingValue(CONFIG_KEYS.LISTING_DEFAULTS);
+    const version = Number(await settingValue(CONFIG_KEYS.SETTINGS_VERSION));
+    const db = getDb();
+    const write = db.execute.bind(db);
+    using _disable = stub(db, "execute", async (statement: SqlStatement) => {
+      if (
+        statement.sql.startsWith("INSERT") &&
+        statement.args.includes(CONFIG_KEYS.LISTING_DEFAULTS)
+      ) {
+        await setAdminFeatureEnabled("logistics", false);
+      }
+      return write(statement);
+    });
+    const { response } = await adminFormPost("/admin/listing-defaults", {
+      defaultHidden: "0",
+      defaultUsesLogistics: "1",
+    });
+
+    expectFlash(
+      response,
+      "Settings changed. Reload the page and try again.",
+      false,
+    );
+    expect(await storedFeatureEnabled("logistics")).toBe(false);
+    expect(settings.listingDefaults).toEqual({ hidden: true });
+    expect(settings.getCachedRaw(CONFIG_KEYS.LISTING_DEFAULTS)).toBe(before);
+    expect(await settingValue(CONFIG_KEYS.LISTING_DEFAULTS)).toBe(before);
+    expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe(
+      String(version + 1),
+    );
+  });
+
   it("keeps a concurrent listing-default change while disabling Logistics", async () => {
+    await setAdminFeatureEnabled("logistics", true);
     await settings.update.listingDefaults({
       hidden: false,
       usesLogistics: true,
     });
-    await setAdminFeatureEnabled("logistics", true);
     const db = getDb();
     const originalBatch = db.batch.bind(db);
     let changePending = true;
@@ -125,8 +161,8 @@ describeAdminSettings(() => {
   });
 
   it("fails when listing defaults keep changing during Logistics disable", async () => {
-    await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
+    await settings.update.listingDefaults({ usesLogistics: true });
     const db = getDb();
     const originalBatch = db.batch.bind(db);
     let attempts = 0;
@@ -149,8 +185,8 @@ describeAdminSettings(() => {
   });
 
   it("keeps the Logistics default when new use rejects disabling", async () => {
-    await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
+    await settings.update.listingDefaults({ usesLogistics: true });
     const db = getDb();
     const originalExecute = db.execute.bind(db);
     const originalBatch = db.batch.bind(db);
@@ -198,8 +234,8 @@ describeAdminSettings(() => {
   });
 
   it("rolls back Logistics disable when its feature write fails", async () => {
-    await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
+    await settings.update.listingDefaults({ usesLogistics: true });
 
     await withFeatureWriteFailure(() =>
       expect(setAdminFeatureEnabled("logistics", false)).rejects.toThrow(

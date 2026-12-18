@@ -107,26 +107,26 @@ export const recordArea = <
   const ExtraViews extends Record<string, AdminDestinationSpec> = NoExtras,
   const DetailPage extends boolean = true,
   const EditPage extends boolean = true,
->(config: {
-  readonly audience: AdminAudience;
-  readonly basePath?: Path;
-  readonly deleteAudience?: AdminAudience;
-  /** False for a record with no page of its own. No record can then name
-   *  the area as its home. */
-  readonly detailPage?: DetailPage;
-  /** False for a record that no form edits. */
-  readonly editPage?: EditPage;
-  readonly extraViews?: ExtraViews;
-  readonly extraWrites?: ExtraWrites;
-  readonly listAfterSave?: ListAfterSave;
-  readonly name: Name;
-  /** False for a record that is created on its list page. */
-  readonly newPage?: NewPage;
-  readonly prefix?: Prefix;
-  readonly saveToRecord?: SaveToRecord;
-  readonly segments?: readonly string[];
-  readonly singular: Singular;
-}) => {
+>(
+  config: AdminAreaBase & {
+    readonly basePath?: Path;
+    readonly deleteAudience?: AdminAudience;
+    /** False for a record with no page of its own. No record can then name
+     *  the area as its home. */
+    readonly detailPage?: DetailPage;
+    /** False for a record that no form edits. */
+    readonly editPage?: EditPage;
+    readonly extraViews?: ExtraViews;
+    readonly extraWrites?: ExtraWrites;
+    readonly listAfterSave?: ListAfterSave;
+    readonly name: Name;
+    /** False for a record that is created on its list page. */
+    readonly newPage?: NewPage;
+    readonly prefix?: Prefix;
+    readonly saveToRecord?: SaveToRecord;
+    readonly singular: Singular;
+  },
+) => {
   const path = (config.basePath ?? `/admin/${config.name}`) as Path;
   const prefix = (config.prefix ?? config.singular) as Prefix;
   const newPage = (config.newPage !== false) as NewPage;
@@ -141,6 +141,7 @@ export const recordArea = <
     : `${path}/:id/edit`;
   return {
     audience: config.audience,
+    ...(config.feature === undefined ? {} : { feature: config.feature }),
     ...whenPage(detailPage, {
       record: {
         detail: config.singular,
@@ -193,7 +194,7 @@ export type SuffixWrites<
 };
 
 /** Bind one set of tails, so an area names only its prefix and its path. */
-const writesWith =
+export const writesWith =
   <const Suffixes extends Tails>(tails: Suffixes) =>
   <const Prefix extends string, const Path extends string>(
     prefix: Prefix,

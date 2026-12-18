@@ -3,13 +3,12 @@
 src/features/admin/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1pyhghi # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
 src/features/admin/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1pyhghi # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
 
-src/features/admin/entity-pages.ts::defineEntityPage.renderPage~0r9wwy4  ?? → || audited:1i6yq97 # titleNav is undefined or a Promise from its declared type; every Promise is truthy, and both operators send undefined to null
-src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
+src/features/admin/entity-pages.ts::defineEntityPage.renderPage~0r9wwy4  ?? → || audited:1mqatd8 # titleNav is undefined or a Promise from its declared type; every Promise is truthy, and both operators send undefined to null
 
 src/features/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:1ajtx8a # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
 src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:1ajtx8a # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
 
-src/features/admin/settings/general.ts::handlePaymentProviderPost.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
+src/features/admin/settings/general.ts::handlePaymentProviderPost.validate~1wzn0s8  0 → 1 audited:0vnb9sn # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/admin/settings/logistics-run-sheet.ts::refusal~1upmjlm   → "mutated" audited:0lxjw96 # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
 src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
 src/ui/templates/admin/settings/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:1vc29lm # values is a render-values object when present, so it is always truthy
@@ -72,7 +71,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:059cjnm # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:01s82ug # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
@@ -95,7 +94,7 @@ src/features/public/cart.ts::cartPackagesBySlug.packageSlugs~10kkd9l  ?? → || 
 
 # Payment provider setup and the balance notice (main #2020): a paid amount that
 # cannot reach any branch, and a recovery count that is never exactly one.
-src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
+src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:059cjnm # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
 
 # Public listing page (listing-date-availability.ts): downstream duration
 # normalization makes zero and one the same one-day span.
@@ -112,17 +111,15 @@ src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated"
 
 # Listing form (listings-form.ts) — a redundant day-price row the parser drops.
 src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:17m2e2o # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
-src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
-src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
-src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string
+src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:14m5ffz # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
+src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:14m5ffz # Array.find returns a template object or undefined, and objects are always truthy
+src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:14m5ffz # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string
 src/features/admin/listings-switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
 src/features/admin/listings-switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
 src/features/admin/listings-switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
-src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0szx1ok # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
-src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
-src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
-src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
-src/features/auth-body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
+src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0jav0kh # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
+src/features/auth-body.ts::verifyJsonCsrf~0lmzdfk   → "mutated" audited:0yrrbxj # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
+src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0yrrbxj   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
 src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:0pbb6y8 # the flag has one reader, userStatus, which answers "Active" from the activated flag before it looks at this one, so the value it takes for an activated user is never read
 src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:0pbb6y8 # activityName is read only by recordPages' createPost, editPost and deletePost and the record's create, update and remove commands they call; users.ts overrides createPost and deletePost, never binds editPost, and its own delete logs through confirmDeleteWithLog with a literal "User"
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
@@ -140,10 +137,10 @@ src/features/public/ticket-form.ts::positiveQuantities.quantity~0hh8mew  0 → "
 src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  ?? → || audited:17fjv6q # form.get answers a string or absent; "" parses to null and falls to the same 0 the "0" literal parses to
 src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  0 → "" audited:17fjv6q # "" parses to null then the outer fallback supplies 0; the literal "0" parses to 0 directly
 src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → || audited:1ntpyzf # a supplied prefill is an object, so every present value is truthy
-src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:18m5pwx   # externalId is null or non-empty: RequiredExternalIdSchema trims and rejects blank values, so "" never reaches a stored link
+src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:1fdwtk3   # externalId is null or non-empty: RequiredExternalIdSchema trims and rejects blank values, so "" never reaches a stored link
 src/features/admin/api-site-pages-input.ts::toListingsPageUpdate.listingMode~1h8vfyh  ?? → || audited:0lvyz8a # ListingsPageBodySchema validates listing_mode against non-empty choiceValues, so parsed.value.listing_mode is either a non-empty string or undefined
 src/features/admin/api-site-pages-input.ts::toListingsPageUpdate.publicListingsMode~0vvuk6e  ?? → || audited:0lvyz8a # ListingsPageBodySchema validates public_listings_mode against non-empty choiceValues, so parsed.value.public_listings_mode is either a non-empty string or undefined
-src/features/admin/api-site-pages.ts::hydrateParents.parent~1gj7tiu  ?? → || audited:0du8pl2 # A stored parent page id is positive. Only an absent edge selects null.
+src/features/admin/api-site-pages.ts::hydrateParents.parent~1gj7tiu  ?? → || audited:0yn73pg # A stored parent page id is positive. Only an absent edge selects null.
 src/features/public/ticket-routes.ts::getFromEmailIfConfigured.config~15giq6g  ?? → || audited:0e3zqxa # getEmailConfig answers a populated config object or null (email.ts returns null when apiKey or fromAddress is missing), so the || fallback is unreachable
 src/features/public/ticket-routes.ts::handleReservedGet.normalizedTokens~10w3ne2  → "mutated" audited:0e3zqxa # the fallback feeds only token splitting; "mutated" resolves to no verified token exactly like the empty string, and the page renders the same
 src/features/admin/booking-warnings.ts::bookingRangeFor.durationDays~0gz2j63  1 → 0 audited:0wzoevf # A standard line carries date null. The capacity check reads duration only for dated rows.
@@ -180,7 +177,7 @@ src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_
 # The regex captures [^/+]+ (one or more characters), so the captured group
 # is never "" and the only nullish value is undefined, where ?? and || agree.
 src/features/tickets/index.ts::matchSvgPath~0ma4ttp  ?? → || audited:0sd4me0 # match?.[1] is a non-empty string or undefined; ?? and || read identically
-src/features/admin/settings/domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
+src/features/admin/settings/domains.ts::runGuardedTask~1xaoc8x  ?? → || audited:1a9xc2m # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
 src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~1jqz9ox  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~0kjd7we  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0vr6gxg # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable
@@ -198,7 +195,7 @@ src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  fal
 src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1j7uytl # the token lookup's array index answers an AttendeeWithBookings object or undefined, and an object is always truthy
 src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1j7uytl # the id lookup's Map.get answers an AttendeeWithBookings object or undefined, and an object is always truthy
 src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
-src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4b # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
+src/features/admin/auth.ts::loginTarget~0rdw3o5  ?? → || audited:1tedlou # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
 # Contact history editor (features/admin/contact-history.ts): the counter
 # fallback runs on a strict non-negative integer or null.
@@ -214,21 +211,20 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # Shared record-note routes (features/admin/record-notes.ts): the loader
 # answers a Record object (always truthy) or null, so both operators send
 # null to the 404 response and agree on every object.
-src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1sju0l0 # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
+src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:19ldn4r # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
 src/features/admin/calendar.ts::buildAvailabilityRows.remaining~1dj41ac  1 → 0 audited:0i9w7f4 # the span reaches the capacity read only through expandDailyRange and daysOfSpan, which both pass it through clampDurationDays — clampInteger(1, 90) floors it at 1 — so 0 and 1 read the same single day for every input
 src/features/admin/calendar.ts::handleAdminCalendarGet.agentFilter~1oxpbil  all → "" audited:0i9w7f4 # this arm is taken only without a date filter, where attendees stays [] so filterAttendeesByAgent never runs and the agent bar never renders (agents is []); every link serializes the value through agentFilterParam, where "all" and "" both become "" and then an omitted param
 
-src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
-src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
-src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:11ruv19 # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:11ruv19 # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
+src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:14m5ffz # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
+src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:14m5ffz # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1xmp44j # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
 src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1xmp44j # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:0r0mp6t # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:0r0mp6t # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
-src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:143b7rb # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
-src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:052km2h # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
+src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:1s7qbyq # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
+src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:0rgno1n # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
+src/features/admin/stock-labels.ts::EMPTY_SHEET.total~1qdsgd9  0 → 1 audited:02s0r8b # EMPTY_SHEET is passed to stockLabelSheetPage only when fault is non-null, and labels.tsx reads sheet.total only when fault is null
 
 # Sealed checkout orders (payment-processing).
 src/features/api/payment-processing/metadata.ts::businessTime~1e2tdds  ?? → || audited:147hlk6 # createdAt is absent or an ISO time that a provider adapter builds with isoFromUnixSeconds or toCanonicalIso, and neither gives the empty string

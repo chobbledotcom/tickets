@@ -51,6 +51,7 @@ import {
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { formHandlerAt } from "#shared/app-forms.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import {
   isOrphanRetentionValue,
@@ -140,8 +141,7 @@ const OWNER_CHOICE_LOG = {
   provider_confirmed_returned: "privacy.refunds.log_returned",
 } as const satisfies Record<ProviderRefundOwnerChoice, string>;
 
-const isOwnerChoice = (value: string): value is ProviderRefundOwnerChoice =>
-  Object.hasOwn(OWNER_CHOICE_LOG, value);
+const isOwnerChoice = ownNameOf(OWNER_CHOICE_LOG);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,

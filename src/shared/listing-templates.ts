@@ -12,6 +12,7 @@
  * hidden.
  */
 
+import { ownNameOf } from "#shared/fp-records.ts";
 import type { Listing } from "#types";
 
 export type TemplateId =
@@ -224,11 +225,7 @@ const IMAGE_TEMPLATES: Record<TemplateId | "custom", boolean> = {
   "weekly-event": false,
 };
 
-/** Whether a template id names a form that collects pictures. */
-const isImageTemplate = (
-  templateId: string,
-): templateId is TemplateId | "custom" =>
-  Object.hasOwn(IMAGE_TEMPLATES, templateId);
+const isImageTemplate = ownNameOf(IMAGE_TEMPLATES);
 
 export const newListingCollectsImages = (
   templateId: string | null | undefined,

@@ -17,6 +17,7 @@ import {
 } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";
@@ -96,7 +97,9 @@ describe("the tab kinds", () => {
     expect(panelTab("notes", "entity.tab.activity", load).visible).toBe(
       undefined,
     );
-    expect(gated.visible?.(WIDGET, {} as AuthSession)).toBe(false);
+    expect(
+      gated.visible?.(WIDGET, {} as AuthSession, surfaceCtx("owner", false)),
+    ).toBe(false);
   });
 });
 

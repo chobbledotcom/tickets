@@ -9,12 +9,25 @@ import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 export { expectActivityLogged } from "#test-utils/activity-log.ts";
 export { requirePaymentProviderRecovery } from "#test-utils/settings.ts";
 
+export const DNS_ONLY = {
+  BUNNY_API_KEY: "test-bunny-key",
+  BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets",
+  BUNNY_DNS_ZONE_ID: "42",
+  BUNNY_SCRIPT_ID: undefined,
+};
+
+export const CDN_ONLY = {
+  BUNNY_API_KEY: "test-bunny-key",
+  BUNNY_DNS_ZONE_ID: undefined,
+  BUNNY_SCRIPT_ID: "99",
+};
+
 export const addressPageHtml = async (): Promise<string> =>
   (await adminGet("/admin/settings/domains")).text();
 
-export const enableBunnyCdn = (): (() => void) => {
-  Deno.env.set("BUNNY_API_KEY", "test-bunny-key");
-  Deno.env.set("BUNNY_SCRIPT_ID", "99");
+const enableBunnyCdn = (): (() => void) => {
+  Deno.env.set("BUNNY_API_KEY", CDN_ONLY.BUNNY_API_KEY);
+  Deno.env.set("BUNNY_SCRIPT_ID", CDN_ONLY.BUNNY_SCRIPT_ID);
   const original = bunnyCdnApi.getCdnHostname;
   bunnyCdnApi.getCdnHostname = () =>
     Promise.resolve({ hostname: "mysite.b-cdn.net", ok: true as const });
@@ -23,20 +36,33 @@ export const enableBunnyCdn = (): (() => void) => {
   };
 };
 
-export const describeCustomDomain = (
+export const describeDomains = (
   name: string,
-  body: (enable: () => void) => void,
+  services: "cdn" | "both",
+  body: (enable: (mode?: "cdn" | "both") => void) => void,
 ): void =>
   describeWithEnv(
     name,
     {
       db: true,
-      env: { BUNNY_API_KEY: undefined, BUNNY_SCRIPT_ID: undefined },
+      env: {
+        BUNNY_API_KEY: undefined,
+        BUNNY_DNS_SUBDOMAIN_SUFFIX: undefined,
+        BUNNY_DNS_ZONE_ID: undefined,
+        BUNNY_SCRIPT_ID: undefined,
+      },
     },
     () => {
       let restore: (() => void) | null = null;
-      const enable = () => {
+      const enable = (mode = services) => {
         restore = enableBunnyCdn();
+        if (mode === "both") {
+          Deno.env.set("BUNNY_DNS_ZONE_ID", DNS_ONLY.BUNNY_DNS_ZONE_ID);
+          Deno.env.set(
+            "BUNNY_DNS_SUBDOMAIN_SUFFIX",
+            DNS_ONLY.BUNNY_DNS_SUBDOMAIN_SUFFIX,
+          );
+        }
       };
       afterEach(() => {
         restore?.();
@@ -45,19 +71,6 @@ export const describeCustomDomain = (
       body(enable);
     },
   );
-
-export const enableBunnyDns = (): (() => void) => {
-  Deno.env.set("BUNNY_API_KEY", "test-bunny-key");
-  Deno.env.set("BUNNY_SCRIPT_ID", "test-script-id");
-  Deno.env.set("BUNNY_DNS_ZONE_ID", "42");
-  Deno.env.set("BUNNY_DNS_SUBDOMAIN_SUFFIX", ".tickets");
-  const original = bunnyCdnApi.getCdnHostname;
-  bunnyCdnApi.getCdnHostname = () =>
-    Promise.resolve({ hostname: "test.b-cdn.net", ok: true as const });
-  return () => {
-    bunnyCdnApi.getCdnHostname = original;
-  };
-};
 
 export const withValidatedDomain = (body: () => Promise<void>): Promise<void> =>
   withMockBunnyCdnApi(

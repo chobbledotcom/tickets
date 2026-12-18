@@ -13,11 +13,10 @@ import {
 import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { pageGuardFor } from "#routes/auth.ts";
 import { downloadResponse, htmlResponse } from "#routes/response.ts";
-import { authPageAt } from "#routes/route-gates.ts";
+import { authPageAt, pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
@@ -120,23 +119,20 @@ const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
 const handleBackupDownload: TypedRouteHandler<
   "GET /admin/backup/download/:filename"
 > = (request, { filename }) =>
-  pageGuardFor(adminDestinationAt("/admin/backup/download/:filename"))(
-    request,
-    async () => {
-      if (!isBackupLeaf(filename)) {
-        return htmlResponse("Invalid backup filename", 400);
-      }
+  pageGuardRun("/admin/backup/download/:filename", request, async () => {
+    if (!isBackupLeaf(filename)) {
+      return htmlResponse("Invalid backup filename", 400);
+    }
 
-      const data = await downloadRaw(`${backupDir()}${filename}`);
-      if (!data) return htmlResponse("Backup file not found", 404);
+    const data = await downloadRaw(`${backupDir()}${filename}`);
+    if (!data) return htmlResponse("Backup file not found", 404);
 
-      const body = data.buffer.slice(
-        data.byteOffset,
-        data.byteOffset + data.byteLength,
-      ) as ArrayBuffer;
-      return downloadResponse(body, filename, "application/zip");
-    },
-  );
+    const body = data.buffer.slice(
+      data.byteOffset,
+      data.byteOffset + data.byteLength,
+    ) as ArrayBuffer;
+    return downloadResponse(body, filename, "application/zip");
+  });
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/backup": handleBackupGet,

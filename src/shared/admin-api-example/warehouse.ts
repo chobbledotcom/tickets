@@ -20,7 +20,6 @@ import {
   customRouteDoc,
   type DocsView,
   type EndpointDoc,
-  shownFor,
 } from "./endpoint-doc.ts";
 import {
   stockItemDocs,
@@ -45,67 +44,64 @@ const EXAMPLE_ITEM_SCAN_BASE = {
 
 const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
 
-const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(WAREHOUSE_RESOURCE, [
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.scan,
-      "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
-      wireWarehouseScanResult({
-        ...EXAMPLE_ITEM_SCAN_BASE,
-        path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
-        status: "available",
-      }),
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.inspect,
-      "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
-      {
-        accessories: [],
-        allowed_events: [
-          "check_out",
-          "dispatch_transfer",
-          "report_damaged",
-          "report_missing",
-          "reserve",
-          "retire",
-          "start_maintenance",
-        ],
-        attributes: [],
-        item: WAREHOUSE_DOC_FIXTURES.item,
-        kind: "stock_item",
-        kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
-        location: WAREHOUSE_DOC_FIXTURES.location,
-      },
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.labels,
-      `Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset ${StockLabelPresetIdSchema.options.join(", ")}. Each response holds up to ${LABELS_PER_PAGE} labels: ask for the next with page=2`,
-      wireWarehouseLabels({
-        labels: [
-          {
-            ...EXAMPLE_ITEM_SCAN_BASE,
-            subtitle: WAREHOUSE_DOC_FIXTURES.locationPath,
-            svg: generateQrSvg(EXAMPLE_ITEM_SCAN_URL),
-          },
-        ],
-        page: 1,
-        pageCount: 1,
-        preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
-        total: 1,
-      }),
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.settings,
-      "Read warehouse settings",
-      { warehouse_settings: { reserved_ready_for_kit: false } },
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.updateSettings,
-      "Update warehouse settings (owner only)",
-      { warehouse_settings: { reserved_ready_for_kit: true } },
-      { reserved_ready_for_kit: true },
-    ),
-  ]);
+const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] => [
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.scan,
+    "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
+    wireWarehouseScanResult({
+      ...EXAMPLE_ITEM_SCAN_BASE,
+      path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
+      status: "available",
+    }),
+  ),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.inspect,
+    "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
+    {
+      accessories: [],
+      allowed_events: [
+        "check_out",
+        "dispatch_transfer",
+        "report_damaged",
+        "report_missing",
+        "reserve",
+        "retire",
+        "start_maintenance",
+      ],
+      attributes: [],
+      item: WAREHOUSE_DOC_FIXTURES.itemFor(view),
+      kind: "stock_item",
+      kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
+      location: WAREHOUSE_DOC_FIXTURES.location,
+    },
+  ),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.labels,
+    `Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset ${StockLabelPresetIdSchema.options.join(", ")}. Each response holds up to ${LABELS_PER_PAGE} labels: ask for the next with page=2`,
+    wireWarehouseLabels({
+      labels: [
+        {
+          ...EXAMPLE_ITEM_SCAN_BASE,
+          subtitle: WAREHOUSE_DOC_FIXTURES.locationPath,
+          svg: generateQrSvg(EXAMPLE_ITEM_SCAN_URL),
+        },
+      ],
+      page: 1,
+      pageCount: 1,
+      preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
+      total: 1,
+    }),
+  ),
+  warehouseDoc(WAREHOUSE_RESOURCE.custom.settings, "Read warehouse settings", {
+    warehouse_settings: { reserved_ready_for_kit: false },
+  }),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.updateSettings,
+    "Update warehouse settings (owner only)",
+    { warehouse_settings: { reserved_ready_for_kit: true } },
+    { reserved_ready_for_kit: true },
+  ),
+];
 
 /** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [

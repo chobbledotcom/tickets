@@ -8,6 +8,7 @@ import {
   ContactHistory,
 } from "#templates/admin/attendee-page.tsx";
 import { PaymentDetails } from "#templates/admin/attendees.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -40,10 +41,10 @@ const renderBanner = (
 ): JSX.Element | null =>
   attendeeBanner({
     attendee: testAttendee({ status_id: 1 }),
-    isOwner,
     notes,
     returnUrl: "/admin/attendees/1",
     statuses,
+    surface: surfaceCtx(isOwner ? "owner" : "manager", false, "money"),
     warnings: { hiddenAnswers: [], warnings: [] },
   });
 
@@ -61,6 +62,7 @@ const contactRecord = {
 const renderContactHistory = (
   email: Partial<typeof contactRecord> | null,
   phone: Partial<typeof contactRecord> | null = null,
+  surface = surfaceCtx("owner", false),
 ): string =>
   String(
     ContactHistory({
@@ -78,6 +80,7 @@ const renderContactHistory = (
           record: { ...contactRecord, ...phone },
         },
       },
+      surface,
     }),
   );
 

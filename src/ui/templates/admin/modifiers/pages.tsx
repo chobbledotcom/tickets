@@ -1,7 +1,11 @@
+import * as v from "valibot";
 import type { ModifierRow } from "#db/modifiers.ts";
 import { t } from "#i18n";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -19,6 +23,7 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getModifierForm } from "#templates/fields/modifier.ts";
+import { picklistOptions } from "#templates/fields/picklist-options.ts";
 import type { Modifier } from "#types";
 import {
   type AnswerLinks,
@@ -49,13 +54,25 @@ const MODIFIER_SECTIONS = {
 } as const;
 /* jscpd:ignore-end */
 
+const baseTriggerOptions = () =>
+  picklistOptions(v.picklist(["automatic", "code", "optional"]), (value) =>
+    t(`modifiers.trigger.${value}`),
+  );
+
 const renderModifierFormFields = (
   modifier?: Modifier,
   values?: Record<string, string | number | null>,
 ): JSX.Element => {
   const form = getModifierForm();
+  const fields = siteFeatures().questions
+    ? form.fields
+    : form.fields.map((field) =>
+        field.name === "trigger"
+          ? { ...field, options: baseTriggerOptions() }
+          : field,
+      );
   return groupedRecordFields(
-    form.fields,
+    fields,
     ({ name }) => MODIFIER_SECTIONS[name],
     values ?? modifierToFieldValues(modifier, form.fields),
   );
@@ -63,11 +80,14 @@ const renderModifierFormFields = (
 
 const ModifierRevenueAdjustSection = ({
   modifier,
+  surface,
 }: {
   modifier: Modifier;
+  surface: AdminSurfaceContext;
 }): JSX.Element => (
   <MoneyAdjustSection
     action={`/admin/modifiers/${modifier.id}/revenue`}
+    canAdjust={adminDestinationAllowed("modifierRevenue", surface)}
     currentLabel={t("modifiers.adjust_revenue_current")}
     currentValue={modifier.totalRevenue}
     inputId="total_revenue"
@@ -78,17 +98,6 @@ const ModifierRevenueAdjustSection = ({
     warning={t("modifiers.adjust_revenue_warning")}
   />
 );
-
-const ModifierLedgerSection = ({
-  ledger,
-}: {
-  ledger: AccountLedgerData;
-}): JSX.Element =>
-  EmbeddedAccountStatementSection({
-    fullLedgerHref: `/admin/ledger/${ledger.account.type}/${ledger.account.id}`,
-    ledger,
-    returnUrl: `/admin/modifiers/${ledger.account.id}/edit`,
-  });
 
 type ModifierRenderValues = Record<string, string | number | null>;
 
@@ -164,12 +173,14 @@ export const ModifierEditPanel = ({
   ledger,
   links,
   modifier,
+  surface,
   values,
 }: ModifierValuesProps & {
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
   links: ScopeLinks | null;
+  surface: AdminSurfaceContext;
 }): JSX.Element =>
   editPanel(error)(
     <>
@@ -178,8 +189,14 @@ export const ModifierEditPanel = ({
         modifier={modifier}
         {...submittedValues(values)}
       />
-      <ModifierRevenueAdjustSection modifier={modifier} />
-      {ledger && <ModifierLedgerSection ledger={ledger} />}
+      <ModifierRevenueAdjustSection modifier={modifier} surface={surface} />
+      {ledger && (
+        <EmbeddedAccountStatementSection
+          ledger={ledger}
+          returnUrl={`/admin/modifiers/${modifier.id}/edit`}
+          surface={surface}
+        />
+      )}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}
       {answerLinks && (
         <AnswerLinksForm answerLinks={answerLinks} modifier={modifier} />

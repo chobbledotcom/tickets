@@ -3,11 +3,12 @@
 
 import { ATTENDEE } from "#accounting/accounts.ts";
 import type { PaymentSummary } from "#accounting/attendee-payments.ts";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
-  type AdminDestinationId,
   adminDestinationAllowed,
   adminPath,
   adminRecordPath,
@@ -15,7 +16,6 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,
@@ -24,7 +24,7 @@ import type {
   RecurringInterval,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
-import { defineTable } from "#shared/tables/definition.ts";
+import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
@@ -39,7 +39,6 @@ export type SubscriberRow = {
   bookingId: number;
   interval: RecurringInterval;
   name: string;
-  payments: PaymentSummary;
   price: number;
   status: SubscriptionStatus;
   stripeId: string;
@@ -47,7 +46,7 @@ export type SubscriberRow = {
   ticket: string;
 };
 
-const subscriberTable = defineTable<SubscriberRow>([
+const subscriberColumns: readonly TableColumn<SubscriberRow>[] = [
   translatedTableColumn(
     "subscriptions.column.subscriber",
     linkCell(
@@ -73,37 +72,44 @@ const subscriberTable = defineTable<SubscriberRow>([
     "subscriptions.column.stripe_id",
     (row) => row.stripeId,
   ),
-]);
+];
 
-/** What each subscriber paid. Only an owner sees money from the ledger, so the
- * count links to the subscriber's ledger statement. */
-const paymentTable = defineTable<SubscriberRow>([
-  translatedTableColumn(
-    "subscriptions.column.payments",
-    linkCell(
-      (row) =>
-        adminPath("ledgerAccount", {
+/** What each subscriber paid. Only owners see money columns, and the count
+ * links to the subscriber's ledger statement only while Money is on. */
+const paymentColumns = (
+  payments: ReadonlyMap<number, PaymentSummary>,
+  linkLedger: boolean,
+): readonly TableColumn<SubscriberRow>[] => [
+  translatedTableColumn("subscriptions.column.payments", (row) => {
+    const count = String(requiredMapValue(payments, row.attendeeId).count);
+    return linkLedger ? (
+      <a
+        href={adminPath("ledgerAccount", {
           ref: String(row.attendeeId),
           type: ATTENDEE,
-        }),
-      (row) => String(row.payments.count),
-    ),
-  ),
+        })}
+      >
+        {count}
+      </a>
+    ) : (
+      count
+    );
+  }),
   translatedTableColumn("subscriptions.column.total_paid", (row) =>
-    formatCurrency(row.payments.total),
+    formatCurrency(requiredMapValue(payments, row.attendeeId).total),
   ),
-  translatedTableColumn(
-    "subscriptions.column.last_payment",
-    ({ payments: { lastPaidAt } }) =>
-      lastPaidAt === null
-        ? t("subscriptions.no_payment")
-        : formatDatetimeShort(lastPaidAt),
-  ),
-]);
+  translatedTableColumn("subscriptions.column.last_payment", (row) => {
+    const { lastPaidAt } = requiredMapValue(payments, row.attendeeId);
+    return lastPaidAt === null
+      ? t("subscriptions.no_payment")
+      : formatDatetimeShort(lastPaidAt);
+  }),
+];
 
 /** A subscription that ended has nothing left to cancel. */
-const cancelTable = defineTable<SubscriberRow>([
-  translatedTableColumn("subscriptions.column.cancel", (row) =>
+const cancelColumn: TableColumn<SubscriberRow> = translatedTableColumn(
+  "subscriptions.column.cancel",
+  (row) =>
     isCancellable(row.status) ? (
       <InlineFormButton
         action={adminRecordPath("subscriptionCancel", row.bookingId)}
@@ -113,25 +119,31 @@ const cancelTable = defineTable<SubscriberRow>([
     ) : (
       ""
     ),
-  ),
-]);
+);
 
 export const adminSubscriptionsPage = ({
   flash,
+  payments,
   session,
   subscribers,
+  surface,
 }: {
   flash: FlashFields;
+  payments: ReadonlyMap<number, PaymentSummary> | null;
   session: AuthSession;
   subscribers: SubscriberRow[];
+  surface: AdminSurfaceContext;
 }): string => {
-  const allowed = (destination: AdminDestinationId) =>
-    adminDestinationAllowed(destination, session.adminLevel, isReadOnly());
-  const canCancel = allowed("subscriptionCancel");
-  const columns = [
-    ...subscriberTable.columns,
-    ...(allowed("ledgerAccount") ? paymentTable.columns : []),
-    ...(canCancel ? cancelTable.columns : []),
+  const canCancel = adminDestinationAllowed("subscriptionCancel", surface);
+  const columns: TableColumn<SubscriberRow>[] = [
+    ...subscriberColumns,
+    ...(payments !== null
+      ? paymentColumns(
+          payments,
+          adminDestinationAllowed("ledgerAccount", surface),
+        )
+      : []),
+    ...(canCancel ? [cancelColumn] : []),
   ];
   return renderAdminPageSpec({
     flash,

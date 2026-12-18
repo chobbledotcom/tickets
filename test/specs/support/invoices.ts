@@ -18,6 +18,7 @@ import {
   type TicketsWorld,
   theBooking,
 } from "#test/specs/support/world.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import {
   findAllLinks,
   pageRegion,
@@ -54,6 +55,7 @@ const sendInvoiceForm = async (
   button: string,
   values: Record<string, string> = {},
 ): Promise<TestBrowser> => {
+  await enableFeature("invoices");
   const browser = await submitRenderedAdminForm(world, path, button, values);
   keepsWhatTheOrganiserSaw(world, browser);
   return browser;

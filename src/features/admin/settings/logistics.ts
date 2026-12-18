@@ -10,7 +10,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { pageGuardRun } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -70,7 +70,6 @@ const logisticsTabGet =
   ) =>
   (request: Request): Promise<Response> =>
     pageGuardRun(path, request, async (session) => {
-      if (!settingsRead.features.logistics) return notFoundResponse();
       applyFlash(request);
       return htmlResponse(await render(session));
     });

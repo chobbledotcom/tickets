@@ -6,12 +6,12 @@
  * and the form actions all come from this table.
  */
 
+import type { SiteFeature } from "#shared/admin-features.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
   LOGISTICS_RUN_SHEET_PATH,
-  SETTINGS_PAGE_DESTINATIONS,
-  type SettingsDestinationKey,
+  SETTINGS_PAGE_KEYS,
   type SettingsPageKey,
   type SettingsPagePath,
   type SettingsSubPath,
@@ -24,7 +24,10 @@ type SettingsEndpointSpec = {
   /** Set only where the page uses an id that the slug cannot give. */
   readonly formId?: string;
   readonly slug: string;
-} & ({ readonly page: SettingsPageKey } | { readonly returnTo: string });
+} & (
+  | { readonly page: SettingsPageKey; readonly returnTo?: string }
+  | { readonly feature: SiteFeature; readonly returnTo: string }
+);
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_ENDPOINTS = {
@@ -40,11 +43,13 @@ export const SETTINGS_ENDPOINTS = {
   email: { page: "emails", slug: "email" },
   emailTemplatesAdmin: {
     formId: "settings-email-tpl-admin",
+    page: "emails",
     returnTo: EMAILS_ADMIN_PATH,
     slug: "email-templates/admin",
   },
   emailTemplatesConfirmation: {
     formId: "settings-email-tpl-confirmation",
+    page: "emails",
     returnTo: EMAILS_CONFIRMATION_PATH,
     slug: "email-templates/confirmation",
   },
@@ -57,6 +62,7 @@ export const SETTINGS_ENDPOINTS = {
   hostSubdomain: { page: "domains", slug: "host-subdomain" },
   listingColumnOrder: { page: "advanced", slug: "listing-column-order" },
   logisticsRunSheet: {
+    feature: "logistics",
     returnTo: LOGISTICS_RUN_SHEET_PATH,
     slug: "logistics-run-sheet",
   },
@@ -124,7 +130,7 @@ export const settingsFormTarget = (
 });
 
 const VIEW_PAGE_PATHS: readonly string[] = [
-  ...Object.values(SETTINGS_PAGE_DESTINATIONS),
+  ...SETTINGS_PAGE_KEYS.map(settingsPagePath),
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
 ];
@@ -141,13 +147,9 @@ type SettingsWriteEndpointName = {
 }[SettingsEndpointName];
 
 /** The POST-only admin destinations of the endpoints that share no GET page. */
-type SettingsEndpointDestinations = {
-  readonly [Name in SettingsWriteEndpointName as SettingsDestinationKey<Name>]: SettingsEndpointPath<Name>;
-};
-
 export const SETTINGS_ENDPOINT_DESTINATIONS = settingsDestinationMap(
+  SETTINGS_ENDPOINTS,
   SETTINGS_ENDPOINT_NAMES.filter(
     (name) => !VIEW_PAGE_PATHS.includes(settingsEndpointPath(name)),
-  ),
-  settingsEndpointPath,
-) as SettingsEndpointDestinations;
+  ) as SettingsWriteEndpointName[],
+);

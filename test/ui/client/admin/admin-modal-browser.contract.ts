@@ -21,6 +21,7 @@ import {
   withSignedInPage,
 } from "#test-utils/browser-contract.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 // The served page renders catalog copy, so the contract needs the full
 // message catalog whether or not the shared preload ran first.
@@ -192,6 +193,7 @@ describeWithBrowser(
   "the admin modal shell at the served admin pages",
   { db: true },
   (contract) => {
+    useFeatures("site");
     /** The group edit form, which carries two markdown fields. */
     const groupEditPath = async (): Promise<string> => {
       const group = await createTestGroup({

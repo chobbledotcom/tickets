@@ -5,7 +5,6 @@
  * this file owns only the GET surface.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActionDef,
   defineEntityPage,
@@ -13,21 +12,19 @@ import {
   overviewTab,
   prepareOwnerFields,
   type SlotLoader,
-  type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
-import { ListingBanner } from "#templates/admin/listings/overview.tsx";
 import {
-  CONTENT_ADMIN_LEVELS,
-  isContentRole,
-  isOwnerRole,
-  isPaidListing,
-  isStaffRole,
-} from "#types";
+  destinationWriteTab,
+  imagesTab,
+  linkTab,
+  panelTab,
+  staffOnly,
+  writeFormTab,
+} from "#routes/admin/entity-write-tab.ts";
+import type { AuthSession } from "#routes/auth.ts";
+import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
+import { ListingBanner } from "#templates/admin/listings/overview.tsx";
+import { CONTENT_ADMIN_LEVELS, isPaidListing } from "#types";
 import { listingNoteFeature } from "./catalog-notes.ts";
 import {
   type LoadedListing,
@@ -45,11 +42,6 @@ import {
   loadListingQuestionsPanel,
   loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
-
-/** Tab visibility for staff-only surfaces such as roster and money. Content
- * editors can use Edit, Images, and the safe entries on Actions. */
-const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** Staff-only, and only when the listing also passes an extra check: for
  * example it is still active, or its public page serves. */
@@ -122,26 +114,11 @@ const overview = {
   ...overviewTab<LoadedListing>([
     {
       kind: "custom",
-      load: (entity, ctx) =>
-        loadListingOverviewPanel(entity, isOwnerRole(ctx.session.adminLevel)),
+      load: (entity, ctx) => loadListingOverviewPanel(entity, ctx.surface),
     },
   ]),
   visible: staffOnly,
 };
-
-const ownerFeatureWriteTab = (
-  feature: AdminFeatureKey,
-  slug: string,
-  labelKey: string,
-  load: (entity: LoadedListing) => Promise<JSX.Element>,
-): TabDef<LoadedListing> =>
-  writeFormTab(
-    slug,
-    labelKey,
-    load,
-    (_entity, session) =>
-      isOwnerRole(session.adminLevel) && settingsRead.features[feature],
-  );
 
 /** The listing's banner wiring comes from its note feature. The loader below
  * composes the deactivated alert above the shared notes section, so it cannot
@@ -151,8 +128,8 @@ const loadBanner: SlotLoader<LoadedListing> = async ({ listing }, ctx) => {
   return ListingBanner({
     active: listing.active,
     deleteHref: listingNoteFeature.page.noteDeleteUrl,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     notes,
+    surface: ctx.surface,
   });
 };
 
@@ -173,19 +150,11 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
       loadListingRosterPanel,
       staffOnly,
     ),
-    {
-      // The scanner is served by its own route (GET /admin/listing/:id/scanner,
-      // scanner.ts) rather than this tab framework's section loaders. The
-      // router tries literal paths before this page's /:tab wildcard. So that
-      // route always wins, and this tab renders no content of its own. Its
-      // entry here exists only to promote the link into the top-level
-      // tab strip (out of the Actions tab's action list). Same slug and same
-      // check-in gate the standalone route's link always used.
-      labelKey: "listings_table.scanner",
-      sections: [],
-      slug: "scanner",
-      visible: staffAnd((entity) => !entity.listing.purchaseOnly),
-    },
+    linkTab(
+      "scanner",
+      "listings_table.scanner",
+      staffAnd((entity) => !entity.listing.purchaseOnly),
+    ),
     // Editors and above can edit, but not in read-only mode. In that mode the
     // global guard redirects the edit route to /read-only. Hide the tab then
     // rather than render a link that immediately bounces. Then an editor's
@@ -193,26 +162,21 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     writeFormTab("edit", "entity.tab.edit", (entity, ctx) =>
       loadListingEditPanel(entity, ctx),
     ),
-    writeFormTab("images", "entity.tab.images", loadListingImagesPanel, () =>
-      isStorageEnabled(),
-    ),
-    ownerFeatureWriteTab(
-      "attributes",
-      "attributes",
+    imagesTab(loadListingImagesPanel),
+    destinationWriteTab(
+      "listingAttributes",
       "entity.tab.attributes",
       loadListingAttributesPanel,
     ),
-    ownerFeatureWriteTab(
-      "questions",
-      "questions",
+    destinationWriteTab(
+      "listingQuestions",
       "entity.tab.questions",
       loadListingQuestionsPanel,
     ),
-    writeFormTab(
-      "stock",
+    destinationWriteTab(
+      "listingStock",
       "entity.tab.stock",
       loadListingStockPanel,
-      staffAnd(() => settingsRead.features.warehouse),
     ),
     // Staff-only, and only while the listing's public page serves. A child
     // has no standalone page at all, and an inactive listing's page is off.
@@ -220,11 +184,11 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     // QR form posts to POST /admin/listing/:id/qr, which the read-only
     // guard default-denies. A followable tab then carries an unsubmittable
     // form.
-    writeFormTab(
-      "qr",
+    destinationWriteTab(
+      "listingQr",
       "entity.tab.qr",
       (entity) => loadListingQrPanel(entity),
-      staffAnd((entity) => entity.publicPage === "available"),
+      (entity) => entity.publicPage === "available",
     ),
     {
       labelKey: "entity.tab.activity",
@@ -252,10 +216,6 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
         },
       ],
       slug: "actions",
-      // Open to editors too (unlike the other staff-only tabs). They can
-      // still only use Duplicate and Export, since every other action above
-      // carries its own `staffOnly` check.
-      visible: (_entity, session) => isContentRole(session.adminLevel),
     },
   ],
   titleOf: ({ listing }) => listing.name,

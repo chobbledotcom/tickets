@@ -6,20 +6,15 @@
  * The convenience functions (settingsHandler, settingsToggle, etc.)
  * return complete route handlers with auth wrapping baked in.
  * The lower-level composable functions (createSettingsHandler, etc.)
- * return SettingsFormHandler for use with settingsPageRoute.
+ * return SettingsFormHandler for use with settingsPost.
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  gatedPost,
-  OWNER_FORM,
-  withAuth,
-} from "#routes/auth.ts";
-import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
+import { type AuthPolicy, type AuthSession, gatedPost } from "#routes/auth.ts";
+import { errorRedirect, redirect } from "#routes/response.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
@@ -33,14 +28,11 @@ import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type SettingsEndpointName,
+  settingsEndpointPath,
   settingsEndpointReturnPath,
   settingsFormId,
 } from "#shared/settings/endpoints.ts";
 import { settingsFormFields } from "#shared/settings/forms.ts";
-import {
-  type SettingsPageKey,
-  settingsPagePath,
-} from "#shared/settings/pages.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -58,12 +50,11 @@ type SaveFn<T> =
   | ((value: T) => Promise<void> | void)
   | ((value: T) => Promise<string | null>);
 
-/** Redirect target: the page and form of a settings endpoint, a custom path
- * for a page outside settings, or else the main settings page. `auth`
- * overrides the form policy (default owner-only), so non-settings pages such
- * as the shared public-site editor can widen who can save. */
+/** An endpoint supplies its own policy and return page. Other forms can
+ * supply a policy when the POST and return page differ. */
 type RedirectOpts = {
   endpoint?: SettingsEndpointName | undefined;
+  formId?: string;
   redirectTo?: string;
   auth?: AuthPolicy<"form">;
 };
@@ -84,41 +75,35 @@ const formIdOf = (
   endpoint: SettingsEndpointName | undefined,
 ): string | undefined => (endpoint ? settingsFormId(endpoint) : undefined);
 
-/** Build a route wrapper that provides auth + errorPage for the given path.
- * It defaults to owner-only. Pass a wider policy for pages other roles can
- * save. */
-const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
-  const mkErrorPage =
-    (_session: AuthSession) =>
-    (error: string, formId?: string): Response =>
-      errorRedirect(path, error, formId);
-  return (handler: SettingsFormHandler) =>
-    (request: Request): Promise<Response> =>
-      withAuth(request, auth, (session, form) =>
-        handler(form, mkErrorPage(session), session),
-      );
+/** Check the declared POST route before the form reads any fields. */
+const asRoute = (
+  opts: RedirectOpts,
+  handler: SettingsFormHandler,
+): RequestRoute => {
+  const path = pathFor(opts);
+  const defaultFormId = opts.formId ?? formIdOf(opts.endpoint);
+  const policy = opts.endpoint
+    ? formPolicyAt(settingsEndpointPath(opts.endpoint))
+    : (opts.auth ?? formPolicyAt(path));
+  const errorPage: ErrorPageFn = (error, formId = defaultFormId) =>
+    errorRedirect(path, error, formId);
+  return gatedPost(policy)((session, form) =>
+    handler(form, errorPage, session),
+  );
 };
 
-/** Owner auth form route for one settings page — errors land on that page. */
-export const settingsPageRoute = (page: SettingsPageKey) =>
-  wrapRoute(settingsPagePath(page));
-
-/** A success message beside one form on a settings page. */
-export const settingsPageOk = (
-  page: SettingsPageKey,
+/** Return a success message to the form that sent the command. */
+export const settingsEndpointOk = (
+  endpoint: SettingsEndpointName,
   message: string,
-  formId: string,
-): Response => ok(settingsPagePath(page), message, { formId });
+  result?: string,
+): Response =>
+  ok(settingsEndpointReturnPath(endpoint), message, {
+    formId: settingsFormId(endpoint),
+    ...(result === undefined ? {} : { result }),
+  });
 
-/** A success message that carries a result for the form on a settings page. */
-export const settingsPageResultOk = (
-  page: SettingsPageKey,
-  message: string,
-  formId: string,
-  result: string,
-): Response => ok(settingsPagePath(page), message, { formId, result });
-
-export const withSettingsFields =
+const withSettingsFields =
   (
     endpoint: SettingsEndpointName | undefined,
     handler: SettingsFormHandler,
@@ -131,10 +116,11 @@ export const withSettingsFields =
       : handler(form, errorPage, session);
   };
 
-/** Owner auth POST that runs a "test connection" function and returns its
- * result as JSON. Shared by the Stripe/Square/SumUp settings test buttons. */
-const testRoute = (testFn: () => Promise<unknown>) =>
-  gatedPost(OWNER_FORM)(async () => jsonResponse(await testFn()));
+/** A custom settings form shares the route and field checks of a table form. */
+export const settingsPost =
+  (opts: RedirectOpts) =>
+  (handler: SettingsFormHandler): RequestRoute =>
+    asRoute(opts, withSettingsFields(opts.endpoint, handler));
 
 /** Run an optional validator, then continue only when it accepts the value. */
 const afterValidation = async <T>(
@@ -151,12 +137,6 @@ const afterValidation = async <T>(
   if (invalid) return invalid;
   return onValid();
 };
-
-/** Wrap a SettingsFormHandler as a complete route handler with auth */
-const asRoute = (
-  opts: RedirectOpts,
-  handler: SettingsFormHandler,
-): RequestRoute => wrapRoute(pathFor(opts), opts.auth)(handler);
 
 /** Wrap a "config → handler" builder into its convenience route form: the one
  * config drives both the handler and the auth + redirect wiring. */
@@ -201,6 +181,17 @@ const formTask = <T>(
     work,
     form.getOptionalInt("settingsVersion"),
   );
+
+/** Run a settings task and redirect any lock/version refusal to `errorPage`. */
+const runFormTask = async (
+  taskName: string,
+  form: FormParams,
+  errorPage: ErrorPageFn,
+  work: () => Promise<Response>,
+): Promise<Response> => {
+  const task = await formTask(taskName, form, work);
+  return task.ok ? task.value : errorPage(task.error);
+};
 
 /** Run the save, inside the named settings task when there is one. The result
  *  is the message of a refused save. */
@@ -286,11 +277,11 @@ const isTicked = (form: FormParams, field: string): boolean =>
 const toggleMessage = (label: string, on: boolean): string =>
   `${label} ${on ? "enabled" : "disabled"}`;
 
-const toggleHandler = (cfg: ToggleConfig): SettingsFormHandler =>
+const toggleHandler = ({ label, ...rest }: ToggleConfig): SettingsFormHandler =>
   createSettingsHandler<boolean>({
-    ...withoutLabel(cfg),
-    extract: (form) => isTicked(form, cfg.field),
-    log: (v) => toggleMessage(cfg.label, v),
+    ...rest,
+    extract: (form) => isTicked(form, rest.field),
+    log: (v) => toggleMessage(label, v),
   });
 
 /** Convenience: toggleHandler + route wrapping */
@@ -301,13 +292,6 @@ const settingsToggle: (cfg: ToggleConfig) => RequestRoute =
 
 type FieldConfig = SavableFieldConfig<string> & {
   validate?: ValidateFn<string> | undefined;
-};
-
-const withoutLabel = <T extends { label: string }>(
-  config: T,
-): Omit<T, "label"> => {
-  const { label: _, ...rest } = config;
-  return rest;
 };
 
 // ── Secret field helpers ────────────────────────────────────────────
@@ -393,14 +377,13 @@ export type {
  *  settings-handler tests. Production routes use the wrapped forms below. */
 export {
   createSettingsHandler,
-  formTask,
+  runFormTask,
   saveSecret,
   secretFieldHandler,
   settingsFormRouteHandler,
   settingsHandler,
   settingsSecret,
   settingsToggle,
-  testRoute,
   toggleHandler,
   toggleMessage,
 };

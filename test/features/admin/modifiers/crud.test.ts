@@ -16,8 +16,10 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import {
+  disableFeature,
   enableFeature,
   storedFeatureEnabled,
+  useFeatures,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
 import {
@@ -29,6 +31,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("GET /admin/modifiers", () => {
     it("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/modifiers", {
@@ -62,7 +65,16 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("POST /admin/modifiers", () => {
-    it("creates a percentage discount modifier", async () => {
+    it("returns 404 while the feature is off and creates a percentage discount modifier once enabled", async () => {
+      await disableFeature("modifiers");
+      const { response } = await adminFormPost(
+        "/admin/modifiers",
+        createData(),
+      );
+      expectStatus(404)(response);
+      expect(await getAllModifiers()).toEqual([]);
+
+      await enableFeature("modifiers");
       await expectCreated(createData());
       const modifier = await lastModifier();
       expect(modifier.name).toBe("Early bird");
@@ -73,7 +85,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     });
 
     it("does not create a modifier when enabling the feature fails", async () => {
-      await enableFeature("modifiers");
       await expect(
         withFeatureWriteFailure(async () => {
           await adminFormPost("/admin/modifiers", createData());
@@ -125,18 +136,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     createAcceptanceTests([
       ["stores a stock limit", { stock: "5" }, { stock: 5 }],
       ["defaults stock to unlimited (null) when blank", {}, { stock: null }],
-      [
-        "stores the max times per order on a question-answer modifier",
-        {
-          calcKind: "fixed",
-          calcValue: "10",
-          direction: "charge",
-          maxPerOrder: "2",
-          name: "Zone 2 delivery",
-          trigger: "answer",
-        },
-        { maxPerOrder: 2 },
-      ],
     ]);
 
     createAcceptanceTests([
@@ -145,12 +144,44 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         { maxPerOrder: "1" },
         { maxPerOrder: null },
       ],
-      [
-        "accepts the max times per order at its declared minimum",
-        { maxPerOrder: "1", trigger: "answer" },
-        { maxPerOrder: 1 },
-      ],
     ]);
+
+    describe("answer trigger max per order", () => {
+      useFeatures("questions");
+
+      createAcceptanceTests([
+        [
+          "stores the max times per order on a question-answer modifier",
+          {
+            calcKind: "fixed",
+            calcValue: "10",
+            direction: "charge",
+            maxPerOrder: "2",
+            name: "Zone 2 delivery",
+            trigger: "answer",
+          },
+          { maxPerOrder: 2 },
+        ],
+        [
+          "accepts the max times per order at its declared minimum",
+          { maxPerOrder: "1", trigger: "answer" },
+          { maxPerOrder: 1 },
+        ],
+      ]);
+
+      createRefusalTests([
+        [
+          "rejects a max times per order below 1",
+          { maxPerOrder: "0", trigger: "answer" },
+          "Max times per order must be 1 or greater",
+        ],
+        [
+          "rejects a fractional max times per order",
+          { maxPerOrder: "1.5", trigger: "answer" },
+          "Max times per order must be a whole number",
+        ],
+      ]);
+    });
 
     createRefusalTests([
       [
@@ -167,19 +198,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "rejects a minimum order with too many decimals for the currency",
         { minSubtotal: "10.005" },
         "Minimum order must be a valid amount for your currency",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a max times per order below 1",
-        { maxPerOrder: "0", trigger: "answer" },
-        "Max times per order must be 1 or greater",
-      ],
-      [
-        "rejects a fractional max times per order",
-        { maxPerOrder: "1.5", trigger: "answer" },
-        "Max times per order must be a whole number",
       ],
     ]);
 

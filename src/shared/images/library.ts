@@ -4,13 +4,16 @@
  */
 import type { TxScope } from "#db/client.ts";
 import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
-import { settingsRead } from "#db/settings/read.ts";
+import type { SiteFeatures } from "#shared/admin-features.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import {
+  type ItemLinkFeature,
+  type ItemLinkTarget,
   type ItemLinkType,
-  isSiteContentItemLinkType,
-  isWarehouseItemLinkType,
+  itemLinkFeature,
 } from "#shared/item-links/target.ts";
 import { compareByName } from "#shared/name-order.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { type AdminLevel, type Image, isSiteRole, isStaffRole } from "#types";
 
 /** The image library's order: name ascending, then upload order. A row id
@@ -20,27 +23,45 @@ export const byNameThenUpload = (first: Image, second: Image): number =>
 
 export type ImageAccessBlock = "site_content" | "warehouse";
 
-export type ImageTargetRefusal =
-  | "images.news_target_gated"
-  | "images.warehouse_target_gated";
+const LINK_ACCESS = {
+  site: { allows: isSiteRole, denial: "images.news_target_gated" },
+  warehouse: { allows: isStaffRole, denial: "images.warehouse_target_gated" },
+} as const satisfies Record<
+  ItemLinkFeature,
+  { allows: (level: AdminLevel) => boolean; denial: string }
+>;
 
-/** Why `adminLevel` cannot link or unlink records of `kind`, or null when
- *  allowed. Site content needs a Site role. Warehouse stock needs a staff role
- *  and the warehouse feature. */
+type ImageTargetRefusal =
+  | (typeof LINK_ACCESS)[ItemLinkFeature]["denial"]
+  | ItemLinkFeature;
+
+export const isLinkFeature = ownNameOf(LINK_ACCESS);
+
+/** Only a role that can link the target can see why its feature is off. */
 export const itemLinkKindRefusal = (
   adminLevel: AdminLevel,
+  features: SiteFeatures,
   kind: ItemLinkType,
 ): ImageTargetRefusal | null => {
-  if (isSiteContentItemLinkType(kind) && !isSiteRole(adminLevel)) {
-    return "images.news_target_gated";
-  }
-  if (
-    isWarehouseItemLinkType(kind) &&
-    (!isStaffRole(adminLevel) || !settingsRead.features.warehouse)
-  ) {
-    return "images.warehouse_target_gated";
-  }
-  return null;
+  const feature = itemLinkFeature[kind];
+  if (feature === null) return null;
+  const access = LINK_ACCESS[feature];
+  if (!access.allows(adminLevel)) return access.denial;
+  return features[feature] ? null : feature;
+};
+
+/** A role denial takes priority over a disabled feature on an earlier link. */
+export const itemLinkTargetsRefusal = (
+  adminLevel: AdminLevel | undefined,
+  items: readonly ItemLinkTarget[] | null | undefined,
+): ImageTargetRefusal | null => {
+  if (adminLevel === undefined || !items?.length) return null;
+  const features = siteFeatures();
+  return items.reduce<ImageTargetRefusal | null>((first, { kind }) => {
+    const refusal = itemLinkKindRefusal(adminLevel, features, kind);
+    if (refusal !== null && !isLinkFeature(refusal)) return refusal;
+    return first ?? refusal;
+  }, null);
 };
 
 /** Whether `adminLevel` is blocked from managing `imageId` on a restricted
@@ -51,23 +72,16 @@ export const imageAccessBlock = async (
   imageId: number,
   tx?: TxScope,
 ): Promise<ImageAccessBlock | null> => {
-  const checkSite = !isSiteRole(adminLevel);
-  const checkWarehouse = !isStaffRole(adminLevel);
+  const checkSite = !LINK_ACCESS.site.allows(adminLevel);
+  const checkWarehouse = !LINK_ACCESS.warehouse.allows(adminLevel);
   if (!checkSite && !checkWarehouse) return null;
   const uses = await (tx === undefined
     ? getImageUsesForImage(imageId)
     : getImageUsesForImageOn(tx, imageId));
-  if (
-    checkSite &&
-    uses.some((use) => isSiteContentItemLinkType(use.itemType))
-  ) {
-    return "site_content";
-  }
-  if (
-    checkWarehouse &&
-    uses.some((use) => isWarehouseItemLinkType(use.itemType))
-  ) {
-    return "warehouse";
+  for (const { itemType } of uses) {
+    const feature = itemLinkFeature[itemType];
+    if (checkSite && feature === "site") return "site_content";
+    if (checkWarehouse && feature === "warehouse") return "warehouse";
   }
   return null;
 };

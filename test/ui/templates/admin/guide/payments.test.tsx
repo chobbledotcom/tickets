@@ -7,6 +7,7 @@ import {
   renderGuideSections,
 } from "#templates/admin/guide/components.tsx";
 import { paymentsSections } from "#templates/admin/guide/payments.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { MAX_DURATION_DAYS } from "#types";
 
@@ -32,7 +33,10 @@ describe("payments guide schema", () => {
   });
 
   it("explains the booking fee with worked example prices", () => {
-    const html = String(renderGuideSections([sectionByTitle("payments")]));
+    const owner = surfaceCtx("owner", false);
+    const html = String(
+      renderGuideSections([sectionByTitle("payments")], owner),
+    );
     expectIncludesAll(html, [
       t("guide.q.what_is_booking_fee"),
       // The full phrases, not bare amounts: "£10" alone also matches inside

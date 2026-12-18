@@ -24,6 +24,7 @@ import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
@@ -59,6 +60,8 @@ describe("statementBalanceKey", () => {
   });
 });
 
+const surface = surfaceCtx("owner", false, "money");
+
 describe("AccountStatementSection", () => {
   beforeAll(setupAdminPageTest);
 
@@ -90,6 +93,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: lines(), names: refs },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, [
@@ -129,6 +133,7 @@ describe("AccountStatementSection", () => {
           names: names(),
         },
         returnUrl: "/admin/ledger/revenue/1",
+        surface,
       }),
     );
     // Revenue received the sale: a +5000 credit and a +5000 running balance,
@@ -162,6 +167,7 @@ describe("AccountStatementSection", () => {
           names: names({ listings: new Map([[1, "Concert"]]) }),
         },
         returnUrl: "/admin/ledger/cost/1",
+        surface,
       }),
     );
     const rows = html.split("<tr>");
@@ -190,6 +196,7 @@ describe("AccountStatementSection", () => {
           names: names({ attendees: attendeeLinkRefs([[1, "Ada"]]) }),
         },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, ["Extra amount now owed by", "Delivery", "Ada"]);
@@ -200,6 +207,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: [], names: names() },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, ['colspan="5"', "No money changes yet."]);
@@ -221,6 +229,7 @@ describe("AccountStatementSection", () => {
           names: names(),
         },
         returnUrl,
+        surface,
       }),
     );
 
@@ -237,6 +246,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: lines(), names: names() },
         returnUrl: "/admin/attendees/1",
+        surface,
       }),
     );
     assert(!html.includes("/admin/ledger/entries/1/edit"));
@@ -313,13 +323,14 @@ describe("adminAccountStatementPage", () => {
   it("keeps the full-ledger action for accounts that cannot add entries", () => {
     const html = String(
       AccountStatementSection({
-        fullLedgerHref: "/admin/ledger/writeoff/default",
+        embedded: true,
         ledger: {
           account: account("writeoff", "default"),
           lines: [],
           names: names(),
         },
         returnUrl: "/admin/listing/7",
+        surface,
       }),
     );
     assertStringIncludes(

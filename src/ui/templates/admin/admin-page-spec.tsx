@@ -255,12 +255,12 @@ export const dataPageRenderer =
   <Data,>(
     route: AdminDestinationId,
     titleKey: string,
-    renderBody: (data: Data) => Child,
+    renderBody: (data: Data, session: AdminSession) => Child,
     guide?: true,
   ): FlashDataRenderer<Data> =>
   (session, data, error, success) =>
     renderAdminPageSpec({
-      body: renderBody(data),
+      body: renderBody(data, session),
       flash: { error, success },
       guide,
       route,
@@ -334,6 +334,3 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     </AdminPage>,
   );
 };
-
-/** The `<h1>` heading plus error/success Flash notice that opens admin
- *  forms. Shared so the heading-then-flash pair is authored once. */

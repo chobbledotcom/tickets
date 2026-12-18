@@ -53,11 +53,14 @@ import {
   type ListingPublicPageState,
   listingPublicPageState,
 } from "#routes/public/page-listings.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
@@ -68,7 +71,6 @@ import {
   type Attendee,
   type Category,
   type Group,
-  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -92,6 +94,7 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[];
   selectedGroupIds: number[];
 } | null> => {
+  const categoriesOn = siteFeatures().categories;
   const [
     stored,
     allGroups,
@@ -107,8 +110,8 @@ export const getListingAndGroups = async (
     getStoredListingWithCount(listingId),
     groups.getAll(),
     listingGroups.getIds(listingId),
-    getAdminCategories(),
-    categoryListingLinks.categoryIdsForItem(listingId),
+    categoriesOn ? getAdminCategories() : [],
+    categoriesOn ? categoryListingLinks.categoryIdsForItem(listingId) : [],
   ]);
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing
@@ -205,7 +208,7 @@ const noteAuthorNames = async (
  *  {@link getListingOverviewStats}). */
 export const loadListingOverviewPanel = async (
   loaded: LoadedListing,
-  canViewLedger = false,
+  surface: AdminSurfaceContext,
 ): Promise<JSX.Element> => {
   const { listing, publicPage } = loaded;
   // Housekeeping the old detail view ran on every load: clear reservations
@@ -237,11 +240,12 @@ export const loadListingOverviewPanel = async (
     aggregateRecalculation: recalc,
     allowedDomain: getEffectiveDomain(),
     groupContext,
-    publicPage,
-    ...(canViewLedger ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
-    isOwner: canViewLedger,
+    ledgerHref: adminDestinationAllowed("ledger", surface)
+      ? listingLedgerHref(listing.id)
+      : undefined,
     listing,
     noteNames,
+    publicPage,
     ...(questionData !== undefined ? { questionData } : {}),
     moneyTotals,
     stats: overviewStatsFromDbStats(
@@ -250,6 +254,7 @@ export const loadListingOverviewPanel = async (
       moneyTotals.grossSales,
       isPaidListing(listing),
     ),
+    surface,
     systemNotes,
   });
 };
@@ -302,13 +307,13 @@ export const loadListingRosterPanel = async (
       (child) => child.name,
     ),
     groupContext,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     list: { setup, state },
     listing,
     pairBookings,
     paymentReferenceAttendeeIds,
     phonePrefix: settingsRead.phonePrefix,
     questionData,
+    surface: ctx.surface,
     systemNotes,
     warnings,
   });

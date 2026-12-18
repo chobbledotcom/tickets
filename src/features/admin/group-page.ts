@@ -12,16 +12,14 @@ import {
   type EntityPage,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
-  CONTENT_ADMIN_LEVELS,
-  type Group,
-  isContentRole,
-  isOwnerRole,
-  isStaffRole,
-} from "#types";
+  imagesTab,
+  linkTab,
+  panelTab,
+  staffOnly,
+  writeFormTab,
+} from "#routes/admin/entity-write-tab.ts";
+import { CONTENT_ADMIN_LEVELS } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import {
   type LoadedGroup,
@@ -31,10 +29,6 @@ import {
   loadGroupImagesPanel,
   loadGroupOverviewPanel,
 } from "./group-page-data.ts";
-
-/** Gate tabs that expose attendee PII or staff operations. */
-const staffOnly = (_group: Group, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. A route that narrows also hides its link.
@@ -84,13 +78,6 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
   },
 ];
 
-/** The Edit tab is content-gated but hidden in read-only mode. The global
- * guard redirects the edit route to /read-only. Rather than render a link
- * that immediately bounces, hide the tab: an editor's bare-URL default then
- * cannot resolve onto an un-editable form. */
-const editVisible = (): boolean => true;
-const imagesVisible = (): boolean => isStorageEnabled();
-
 /** The Actions tab: the export and group-wide links plus the delete danger
  * zone. Open to editors too — they can only use Export, since the group-wide
  * actions and Delete each carry their own `staffOnly` check. */
@@ -100,7 +87,6 @@ const actionsTab = (): TabDef<LoadedGroup> => ({
     { actions: GROUP_ACTIONS, kind: "actions", titleKey: "entity.tab.actions" },
   ],
   slug: "actions",
-  visible: (_group, session) => isContentRole(session.adminLevel),
 });
 
 /** The tabbed group page. */
@@ -115,41 +101,18 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
       panelTab<LoadedGroup>(
         "",
         "entity.tab.overview",
-        (group, ctx) =>
-          loadGroupOverviewPanel(group, isOwnerRole(ctx.session.adminLevel)),
+        (group, ctx) => loadGroupOverviewPanel(group, ctx.surface),
         staffOnly,
       ),
       panelTab<LoadedGroup>(
         "attendees",
         "entity.tab.attendees",
-        (group) => loadGroupAttendeesPanel(group),
+        (group, ctx) => loadGroupAttendeesPanel(group, ctx.surface),
         staffOnly,
       ),
-      {
-        // The scanner is served by its own route (GET /admin/groups/:id/
-        // scanner, scanner.ts), not by this tab framework's section loaders.
-        // The router tries literal paths before this page's /:tab wildcard, so
-        // that route always wins. This tab renders no content of its own. Its
-        // entry here exists only to promote the link into the top-level tab
-        // strip, the same promotion the listing page's scanner tab uses. The
-        // gate matches the staff-only gate its route enforces.
-        labelKey: "groups.detail.scanner",
-        sections: [],
-        slug: "scanner",
-        visible: staffOnly,
-      },
-      writeFormTab<LoadedGroup>(
-        "edit",
-        "entity.tab.edit",
-        loadGroupEditPanel,
-        editVisible,
-      ),
-      writeFormTab<LoadedGroup>(
-        "images",
-        "entity.tab.images",
-        loadGroupImagesPanel,
-        imagesVisible,
-      ),
+      linkTab<LoadedGroup>("scanner", "groups.detail.scanner", staffOnly),
+      writeFormTab<LoadedGroup>("edit", "entity.tab.edit", loadGroupEditPanel),
+      imagesTab<LoadedGroup>(loadGroupImagesPanel),
       actionsTab(),
     ],
     titleOf: (group) => group.name,

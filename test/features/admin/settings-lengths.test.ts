@@ -11,6 +11,7 @@ import {
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
@@ -104,6 +105,12 @@ describeWithEnv("settings length refusals", { db: true }, () => {
   ];
   for (const [route, name] of externalCallCases) {
     it(`refuses oversized ${route} ${name} before external calls`, async () => {
+      // Domain endpoints require the host domains capability before form checks run.
+      using _env = withEnv({
+        BUNNY_API_KEY: "test-key",
+        BUNNY_DNS_ZONE_ID: "123",
+        BUNNY_SCRIPT_ID: "456",
+      });
       using fetch = stubFetch(new Error("Unexpected external call"));
       const { response } = await adminFormPost(`/admin/settings/${route}`, {
         [name]: `sk_test_${"x".repeat(MAX_INPUT_LENGTH)}`,

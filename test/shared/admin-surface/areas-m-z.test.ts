@@ -299,4 +299,26 @@ describe("the M-Z admin areas", () => {
       remove: "newsDelete",
     });
   });
+
+  it("gate every warehouse area route behind the warehouse feature", () => {
+    const stockAreas = new Set([
+      "stockItems",
+      "stockLabels",
+      "stockLocations",
+      "stockScanner",
+    ]);
+    const stockRoutes = routes.filter((route) => stockAreas.has(route.area));
+    expect(stockRoutes.length).toBeGreaterThan(0);
+    expect(
+      stockRoutes.filter((route) => !route.features?.includes("warehouse")),
+    ).toEqual([]);
+    expect(destinations.stockItemAttributes?.features).toEqual([
+      "warehouse",
+      "attributes",
+    ]);
+    expect(destinations.stockLocationAttributes?.features).toEqual([
+      "warehouse",
+      "attributes",
+    ]);
+  });
 });

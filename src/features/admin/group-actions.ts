@@ -45,10 +45,10 @@ import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
 import { groupFormPost } from "#routes/admin/group-form-post.ts";
 import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
 import { withGroup } from "#routes/admin/groups.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
-import { adminDestination, adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import {
   applyNameReplacement,
   computeDayOffset,
@@ -96,7 +96,7 @@ const groupListingsPage =
     ) => string,
   ): GroupActionGet =>
   (request, { id }) =>
-    pageGuardFor(adminDestination(destination))(request, (session) =>
+    pageGuardRun(destination, request, (session) =>
       withGroup(id)(async (group) => {
         const listings = sortListings(await getListingsByGroupId(group.id), []);
         const flash = getFlash();
@@ -128,7 +128,7 @@ const groupTogglePost = (opts: {
     adminPath(opts.destination, { id: group.id });
   return createVerifiedFormRoute<{ id: number }, Group>({
     actionLabel: `${opts.action}ion`,
-    auth: formPolicyFor(adminDestination(opts.destination)),
+    auth: formPolicyAt(opts.destination),
     ...groupConfirmBase(pageUrl),
     onConfirm: async ({ context: group }) => {
       // A bulk DEACTIVATE marks every group member inactive at once, which can

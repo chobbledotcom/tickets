@@ -1,7 +1,6 @@
-import { pageGuardFor, withAuth } from "#routes/auth.ts";
+import { withAuth } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -133,7 +132,7 @@ export const createRecalculateHandlers = <T, F extends string, ID>(config: {
   chooseMessage: string;
 }): RecalculateHandlers<ID> => ({
   get: (request, id) =>
-    pageGuardFor(adminDestinationAt(config.pattern))(request, (session) =>
+    pageGuardRun(config.pattern, request, (session) =>
       config.withEntity(id)((entity) => {
         const flash = getFlash();
         return config.render(entity, session, flash.error, flash.success);

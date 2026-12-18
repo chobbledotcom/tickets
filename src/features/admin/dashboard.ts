@@ -38,7 +38,7 @@ import {
 import { flashForPage } from "#routes/flash-for-page.ts";
 import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
 import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPathOrNull } from "#shared/admin-pages.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   attributeFilterGroupsFor,
@@ -53,6 +53,7 @@ import {
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { adminSurfaceContext, siteFeatures } from "#shared/site-features.ts";
 import {
   groupMemberIds,
   loadSortedListings,
@@ -67,8 +68,14 @@ import {
   adminDashboardPage,
   adminListingsPage,
 } from "#templates/admin/dashboard.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
-import { adminLoginPage } from "#templates/admin/login.tsx";
+import {
+  emptyAttributeFilterView,
+  type ListingAttributeFilterView,
+} from "#templates/admin/listing-attribute-filters.ts";
+import {
+  adminLoginPage,
+  agentAccessPausedPage,
+} from "#templates/admin/login.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
 
 export const loginResponse = async (
@@ -90,6 +97,7 @@ const loadListingAttributeFilterContext = async (
   request: Request,
   filterSource: ListingWithCount[],
 ): Promise<ListingAttributeFilterView> => {
+  if (!siteFeatures().attributes) return emptyAttributeFilterView();
   const attributesByListing = await getSelectedAttributesForListings(
     filterSource.map((listing) => listing.id),
   );
@@ -148,7 +156,9 @@ const fullDashboard = async (
     sortedListings,
   );
   const [upcomingServicingEvents, attributeContext] = await Promise.all([
-    getUpcomingServicingEvents(privateKey, todayInTz(settings.timezone)),
+    siteFeatures().servicing
+      ? getUpcomingServicingEvents(privateKey, todayInTz(settings.timezone))
+      : [],
     loadListingAttributeFilterContext(request, activeListings),
   ]);
   return htmlResponse(
@@ -176,13 +186,11 @@ const handleAdminGet = (request: Request): Promise<Response> =>
   withSession(
     request,
     async (session) => {
-      // Restricted roles have no dashboard. Their landing path is their only
-      // page (agents), a page without the dashboard's financials (editors),
-      // or the doors list (scanner users). The landing map decides who
-      // redirects.
-      if (adminLandingPath(session.adminLevel) !== "/admin") {
-        return redirectResponse(adminLandingPath(session.adminLevel));
-      }
+      const landing = adminLandingPathOrNull(
+        adminSurfaceContext(session.adminLevel),
+      );
+      if (landing === null) return htmlResponse(agentAccessPausedPage(session));
+      if (landing !== "/admin") return redirectResponse(landing);
       const base = await loadDashboardBase();
       return fullDashboard(base, session, request);
     },

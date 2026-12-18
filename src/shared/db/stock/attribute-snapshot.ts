@@ -7,6 +7,7 @@ import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 
@@ -38,17 +39,25 @@ export const readStockSnapshots = async <Kind extends StockTargetKind>(
 ) => {
   const table = tables[STOCK_TARGETS[kind].table];
   const rowOf = (row: Node<StockTable<Kind>>) => row as StockRowNode;
+  const baseQuery = from(table)
+    .where((row) => equalIf(rowOf(row).id, id))
+    .orderBy((row) => [rowOf(row).id]);
+  if (!siteFeatures().attributes) {
+    const rows = await queryAll(
+      typedSql<RowsStatement<DecodedRowOf<StockTable<Kind>>>>(
+        baseQuery.everyColumn(),
+      ),
+    );
+    return rows.map((row) => ({ ...row, attributeOptionIds: [] as number[] }));
+  }
   const rows = await queryAll(
     typedSql<
       RowsStatement<DecodedRowOf<StockTable<Kind>> & { optionsJson: string }>
     >(
-      from(table)
-        .where((row) => equalIf(rowOf(row).id, id))
-        .orderBy((row) => [rowOf(row).id])
-        .select((row) => ({
-          ...row,
-          optionsJson: optionIdsJson(kind, rowOf(row).id),
-        })),
+      baseQuery.select((row) => ({
+        ...row,
+        optionsJson: optionIdsJson(kind, rowOf(row).id),
+      })),
     ),
   );
   return rows.map(({ optionsJson, ...row }) => ({
@@ -64,5 +73,7 @@ export const stockSnapshotOn = async <Row extends { readonly id: number }>(
   row: Row,
 ) => ({
   ...row,
-  attributeOptionIds: await ATTRIBUTE_OPTION_LINKS[kind].getIds(row.id, tx),
+  attributeOptionIds: siteFeatures().attributes
+    ? await ATTRIBUTE_OPTION_LINKS[kind].getIds(row.id, tx)
+    : [],
 });

@@ -29,12 +29,12 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   byNameThenUpload,
   type ImageAccessBlock,
   imageAccessBlock,
-  itemLinkKindRefusal,
+  isLinkFeature,
+  itemLinkTargetsRefusal,
 } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -42,11 +42,12 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
-  isWarehouseItemLinkType,
+  type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
@@ -60,6 +61,7 @@ import {
   removeRowOrRefuse,
   resultWrites,
 } from "#shared/rest/record-command.ts";
+import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -188,7 +190,7 @@ export const uploadAndCreateImage = async (
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
   items?: ItemLinkTarget[] | null;
-  preserveHiddenWarehouseLinks?: boolean;
+  preserveHiddenKinds?: readonly ItemLinkType[];
   skipMissingItems?: true;
 };
 
@@ -216,6 +218,8 @@ const IMAGE_REFUSALS = {
   "images.storage_off": 400,
   "images.warehouse_gated": 403,
   "images.warehouse_target_gated": 403,
+  site: 403,
+  warehouse: 403,
 } as const;
 
 type ImageRefusal = keyof typeof IMAGE_REFUSALS;
@@ -225,8 +229,10 @@ const imageRefusalStatus = (error: string): number | undefined =>
     ? IMAGE_REFUSALS[error as ImageRefusal]
     : undefined;
 
-const imageRefusalMessage = (error: string): string =>
-  imageRefusalStatus(error) === undefined ? error : t(error);
+const imageRefusalMessage = (error: string): string => {
+  if (isLinkFeature(error)) return featureOffMessage(error);
+  return imageRefusalStatus(error) === undefined ? error : t(error);
+};
 
 type AuthorisedImageWork<Value, Failure extends string> = (
   image: Image,
@@ -256,26 +262,27 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
   return run(image);
 };
 
-const targetRefusalKey = (
-  adminLevel: RecordActor["session"]["adminLevel"] | undefined,
-  items: readonly ItemLinkTarget[] | null | undefined,
-): ImageRefusal | null => {
-  if (adminLevel === undefined) return null;
-  for (const item of items ?? []) {
-    const refusal = itemLinkKindRefusal(adminLevel, item.kind);
-    if (refusal !== null) return refusal;
-  }
-  return null;
-};
-
 const imageChangeRefusal = (
   image: Image,
   input: ImageWriteInput,
   actor?: RecordActor,
-): ImageRefusal | null =>
-  image.deletePending
+): ImageRefusal | null => {
+  if (!isStorageEnabled()) return "images.storage_off";
+  return image.deletePending
     ? "images.delete.pending"
-    : targetRefusalKey(actor?.session.adminLevel, input.items);
+    : itemLinkTargetsRefusal(actor?.session.adminLevel, input.items);
+};
+
+const preservedHiddenItems = async (
+  tx: TxScope,
+  id: number,
+  hidden: readonly ItemLinkType[] | undefined,
+): Promise<ItemLinkTarget[]> => {
+  if (!hidden || hidden.length === 0) return [];
+  return (await getImageUsesForImageOn(tx, id))
+    .filter((use) => hidden.includes(use.itemType))
+    .map((use) => itemLinkTargets.of(use.itemType)(use.itemId));
+};
 
 /** The row write and its links commit together. A link that names no stored
  *  record refuses the whole write, so the image keeps its links. With
@@ -302,11 +309,11 @@ const updateInTransaction = (
       tx,
     );
     if (input.items) {
-      const preserved = input.preserveHiddenWarehouseLinks
-        ? (await getImageUsesForImageOn(tx, id))
-            .filter((use) => isWarehouseItemLinkType(use.itemType))
-            .map((use) => itemLinkTargets.of(use.itemType)(use.itemId))
-        : [];
+      const preserved = await preservedHiddenItems(
+        tx,
+        id,
+        input.preserveHiddenKinds,
+      );
       await setItemsForImage(id, [...input.items, ...preserved], tx);
     }
     return okResult(row);
@@ -357,13 +364,12 @@ const destroyImage = async (
 export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
 >()({
-  api: ADMIN_API_RESOURCES.images,
+  ...apiRecord("images"),
   fields: IMAGE_FIELDS,
   getAll: async () => sortByName(await getAllImages(), byNameThenUpload),
   load: records.images.find,
   nameLabel: "images.delete.confirm_label",
   rule: imageRule,
-  surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,
   write: resultWrites<Image, ImageWriteInput, string, DeleteVerdict>({
     create: (input) => insertUploadedImage(input),

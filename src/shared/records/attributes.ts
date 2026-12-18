@@ -16,7 +16,7 @@ import {
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import type { AttributeInput } from "#shared/records/attribute-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -35,7 +35,7 @@ const scopeRefusal = async (
 export const attributeRecord = defineNamedRowRecord<
   RecordShapeOf<Attribute, AttributeInput, AttributeWithOptions>
 >()({
-  api: ADMIN_API_RESOURCES.attributes,
+  ...apiRecord("attributes"),
   checkTx: scopeRefusal,
   nameLabel: "attributes.name_label",
   onDelete: (id) => deleteAttribute(id),
@@ -46,6 +46,5 @@ export const attributeRecord = defineNamedRowRecord<
     onePrimary: getAttributeWithOptionsOnPrimary,
   },
   saveLanding: "attribute",
-  surface: "attributes",
   table: tables.attributes,
 });

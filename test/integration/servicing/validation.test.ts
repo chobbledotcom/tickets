@@ -19,11 +19,13 @@ import {
   type ServicingEvent,
 } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv(
   "servicing §14 — validation & negative paths",
   { db: true },
   () => {
+    useFeatures("servicing");
     it("a blank name is rejected with the name-required error", async () => {
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
       await expectRejects(

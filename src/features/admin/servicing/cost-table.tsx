@@ -3,7 +3,7 @@ import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
-import type { AuthSession } from "#routes/auth.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { serviceCostLedgerHref } from "#shared/ledger-links.ts";
@@ -17,7 +17,6 @@ import {
   dateLabelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import { isOwnerRole } from "#types";
 import {
   costAmountAriaLabel,
   SERVICING_COSTS_ID,
@@ -30,7 +29,7 @@ import {
 type ServicingCostTableContext = {
   eventId: number;
   listingNames: ReadonlyMap<number, string>;
-  session: AuthSession;
+  surface: AdminSurfaceContext;
 };
 
 type CostRow = {
@@ -42,7 +41,7 @@ type CostRow = {
 
 const costListingDisplay = (
   cost: ServicingCostRecord,
-  { eventId, listingNames, session }: ServicingCostTableContext,
+  { eventId, listingNames, surface }: ServicingCostTableContext,
 ): CostRow => {
   const listingName =
     cost.listingId === null
@@ -51,13 +50,12 @@ const costListingDisplay = (
   return {
     amount: formatCurrency(cost.amount),
     cost,
-    ledgerHref: isOwnerRole(session.adminLevel)
-      ? serviceCostLedgerHref(
-          eventId,
-          cost.listingId,
-          listingName !== undefined,
-        )
-      : null,
+    ledgerHref: serviceCostLedgerHref(
+      eventId,
+      cost.listingId,
+      listingName !== undefined,
+      surface,
+    ),
     name: listingName ?? t("servicing.deleted_listing"),
   };
 };

@@ -126,7 +126,6 @@ const questionOrder = orderedListRoutes(ORDERED_LISTS.question, {
 });
 
 const handleListingQuestionsPost = createListingChoicePost({
-  feature: "questions",
   fieldName: "questionIds",
   label: "Questions",
   noun: "question",

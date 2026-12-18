@@ -263,6 +263,21 @@ export const applySchemaChanges = async (
   }
 };
 
+/** Run any missing creates and legacy drops for one declared schema object kind. */
+const applySchemaObjectSync = async (
+  creates: readonly SqlStatement[],
+  liveNames: ReadonlySet<string>,
+  declaredNames: ReadonlySet<string>,
+  prefix: string,
+  dropSql: (name: string) => SqlStatement,
+): Promise<void> => {
+  const drops = [...liveNames]
+    .filter((name) => name.startsWith(prefix) && !declaredNames.has(name))
+    .map(dropSql);
+  const statements = [...creates, ...drops];
+  if (statements.length > 0) await executeBatch(statements);
+};
+
 /** Create missing indexes and drop legacy project-owned indexes. */
 export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
   const declared = SCHEMA.flatMap(([tableName, table]) =>
@@ -286,31 +301,30 @@ export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
     })
     .map((d) => d.sql);
 
-  const drops = [...live.indexes]
-    .filter((name) => name.startsWith("idx_") && !declaredNames.has(name))
-    .map((name) => sql`DROP INDEX IF EXISTS ${sqlName(name)}`);
-
-  const statements = [...creates, ...drops];
-  if (statements.length > 0) await executeBatch(statements);
+  await applySchemaObjectSync(
+    creates,
+    live.indexes,
+    declaredNames,
+    "idx_",
+    (name) => sql`DROP INDEX IF EXISTS ${sqlName(name)}`,
+  );
 });
 
-/**
- * Create missing declared triggers and drop legacy project-owned triggers.
- * Runs sequentially because compound trigger bodies contain internal semicolons.
- */
+/** Create missing declared triggers and drop legacy project-owned triggers. */
 export const syncTriggers: () => Promise<void> = fromLiveSchema(
   async (live) => {
     const declaredNames = new Set(TRIGGERS.map((t) => t.name));
-    for (const trg of TRIGGERS) {
-      if (!live.triggers.has(trg.name) && canCreateTrigger(trg, live.tables)) {
-        await runMigration(trg.sql);
-      }
-    }
-    for (const name of live.triggers) {
-      if (name.startsWith("trg_") && !declaredNames.has(name)) {
-        await runMigration(sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`);
-      }
-    }
+    const creates = TRIGGERS.filter(
+      (trg) =>
+        !live.triggers.has(trg.name) && canCreateTrigger(trg, live.tables),
+    ).map((trg) => trg.sql);
+    await applySchemaObjectSync(
+      creates,
+      live.triggers,
+      declaredNames,
+      "trg_",
+      (name) => sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`,
+    );
   },
 );
 

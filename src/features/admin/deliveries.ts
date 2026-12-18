@@ -29,13 +29,14 @@ import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
 import {
   type AuthSession,
-  DELIVERY_FORM,
-  deliveryPage,
-  withAuth,
+  authResponsePage,
+  pageGuardFor,
 } from "#routes/auth.ts";
-import { adminRedirect } from "#routes/response.ts";
+import { adminRedirect, htmlResponse } from "#routes/response.ts";
+import { gatedPostAt } from "#routes/route-gates.ts";
+import { adminDestination } from "#shared/admin-surface.ts";
 import { addDays } from "#shared/dates.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import type { Flash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -139,9 +140,7 @@ const buildGroups = (
 /** Where the owner edits the run-sheet templates. Null for every viewer who
  * cannot open advanced settings, so no forbidden link renders. */
 const editTemplateHref = (session: AuthSession): string | null =>
-  session.adminLevel === "owner" && settingsRead.features.logistics
-    ? "/admin/logistics/run-sheet"
-    : null;
+  session.adminLevel === "owner" ? "/admin/logistics/run-sheet" : null;
 
 const loadLegLookups = async (
   legs: AgentRunLeg[],
@@ -178,23 +177,26 @@ const buildDateNav = async (
   return { availableDates, selected, today, viewMonth };
 };
 
-/** Handle GET /admin/deliveries. The date scope is the module header's agent
- * pin for agents and the calendar picker for staff. */
-const handleDeliveriesGet = deliveryPage(async (session, request) => {
-  const flash = getFlash();
+const renderDeliveriesPage = async (
+  session: AuthSession,
+  request: Request,
+  flash: Flash,
+): Promise<Response> => {
   const staff = isStaffRole(session.adminLevel);
   const agentIds = await userAgents.getIds(session.userId);
   if (agentIds.length === 0) {
-    return agentDeliveriesPage(
-      [],
-      {
-        editTemplateHref: editTemplateHref(session),
-        error: flash.error,
-        noAgents: true,
-        success: flash.success,
-      },
-      session,
-      null,
+    return htmlResponse(
+      agentDeliveriesPage(
+        [],
+        {
+          editTemplateHref: editTemplateHref(session),
+          error: flash.error,
+          noAgents: true,
+          success: flash.success,
+        },
+        session,
+        null,
+      ),
     );
   }
 
@@ -226,18 +228,27 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const dateNav = staff
     ? await buildDateNav(agentIds, today, selected, viewMonth)
     : null;
-  return agentDeliveriesPage(
-    days,
-    {
-      editTemplateHref: editTemplateHref(session),
-      error: flash.error,
-      noAgents: false,
-      success: flash.success,
-    },
-    session,
-    dateNav,
+  return htmlResponse(
+    agentDeliveriesPage(
+      days,
+      {
+        editTemplateHref: editTemplateHref(session),
+        error: flash.error,
+        noAgents: false,
+        success: flash.success,
+      },
+      session,
+      dateNav,
+    ),
   );
+};
+
+const deliveriesAuthGuard = pageGuardFor(adminDestination("deliveries"), {
+  agent: "paused-agent",
 });
+
+const handleDeliveriesGet =
+  authResponsePage(deliveriesAuthGuard)(renderDeliveriesPage);
 
 /** Whether a mark for `date` is allowed for the marking user. An agent only
  * ever sees today and tomorrow, so a mark from one can name only those two
@@ -254,8 +265,8 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
 
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
-const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, DELIVERY_FORM, async (session, form) => {
+const handleDeliveriesMark = gatedPostAt("deliveriesMark")(
+  async (session, form) => {
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");
@@ -293,7 +304,8 @@ const handleDeliveriesMark = (request: Request): Promise<Response> =>
       done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
       true,
     );
-  });
+  },
+);
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/deliveries": handleDeliveriesGet,

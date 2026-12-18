@@ -3,13 +3,15 @@ import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import {
-  describeCustomDomain,
+  DNS_ONLY,
+  describeDomains,
   expectActivityLogged,
   requirePaymentProviderRecovery,
   withValidatedDomain,
 } from "#test/features/admin/settings-domains/support.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -17,9 +19,10 @@ const PATH = "/admin/settings/custom-domain/validate";
 const REDIRECT =
   "/admin/settings/domains?form=settings-custom-domain-validate#settings-custom-domain-validate";
 
-describeCustomDomain("custom domain validation", (enable) => {
+describeDomains("custom domain validation", "cdn", (enable) => {
   describe("POST /admin/settings/custom-domain/validate", () => {
-    it("rejects when Bunny CDN is not configured", async () => {
+    it("reports the missing CDN before it checks for a saved domain", async () => {
+      using _env = withEnv(DNS_ONLY);
       const { response } = await adminFormPost(PATH);
       expectRedirectWithFlash(
         REDIRECT,

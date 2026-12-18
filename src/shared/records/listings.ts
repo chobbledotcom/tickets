@@ -18,16 +18,13 @@ import {
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   performListingDelete,
   refuseUndatedListingSwitch,
   validateListingInput,
 } from "#shared/listings-actions.ts";
-import {
-  LISTING_FIELDS,
-  type ListingInput,
-} from "#shared/records/listing-fields.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -62,9 +59,7 @@ export const listingRecord = defineNamedRowRecord<
     const days = nextFixedDailyDuration(previous, input);
     if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },
-  api: ADMIN_API_RESOURCES.listings,
-  // The listing delete, deactivate, and reactivate routes are staff-only, the
-  // same audience the dashboard's lifecycle controls declare.
+  ...apiRecord("listings"),
   checkTx: refuseUndatedListingSwitch,
   deleteRow: async (listing) => {
     const refusal = await performListingDelete(listing);
@@ -72,7 +67,6 @@ export const listingRecord = defineNamedRowRecord<
       ? { kind: "deleted" }
       : { kind: "refused", message: refusal };
   },
-  fields: LISTING_FIELDS,
   getAll: getAllListings,
   linkActivityToRow: true,
   load: getListingWithCount,
@@ -87,6 +81,5 @@ export const listingRecord = defineNamedRowRecord<
       tx,
     ),
   rule: listingRule,
-  surface: { deleteDestination: "listingDelete", list: "listings" },
   table: tables.listings,
 });

@@ -9,6 +9,14 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  ADMIN_SURFACE,
+  type AdminDestinationId,
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import {
   type GuideSectionId,
   sectionHeading,
@@ -168,11 +176,33 @@ const renderEntry = (entry: GuideEntry): JSX.Element => {
   return <Q q={t(`guide.q.${entry.custom}`)}>{entry.body}</Q>;
 };
 
-/** Render the guide from its schema: one <Section> per section, in order. */
-export const renderGuideSections: (
-  sections: readonly GuideSection[],
-) => JSX.Element = sectionsRenderer((section: GuideSection) => (
+const sectionBlocks = sectionsRenderer((section: GuideSection) => (
   <Section id={section.id} title={t(`guide.sections.${section.titleKey}`)}>
     {section.entries.map(renderEntry)}
   </Section>
 ));
+
+const isDestination = ownNameOf<AdminDestinationId>(ADMIN_SURFACE.destinations);
+
+/** The catalogue marks admin links as [[destination#anchor|label]].
+ * Keep the label alone in a guide excerpt without a viewer. */
+export const renderGuideSections = (
+  sections: readonly GuideSection[],
+  viewer?: AdminSurfaceContext,
+): JSX.Element => {
+  const html = String(sectionBlocks(sections)).replaceAll(
+    /\[\[(\w+)((?:#[\w-]+)?)\|([^\]<>]+)\]\]/g,
+    (_, id: string, anchor: string, label: string) => {
+      if (!isDestination(id)) {
+        throw new Error(`Unknown guide destination: ${id}`);
+      }
+      if (!viewer || !adminDestinationAllowed(id, viewer)) return label;
+      return String(
+        <a href={`${adminPattern(id)}${anchor}`}>
+          <Raw html={label} />
+        </a>,
+      );
+    },
+  );
+  return <Raw html={html} />;
+};

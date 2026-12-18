@@ -26,6 +26,7 @@ import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("db > news-posts", { db: true }, () => {
   const errors = setupErrorSpy();
@@ -132,6 +133,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   it("rolls back the post when activity logging fails", async () => {
+    await enableFeature("site");
     await getDb().execute(sql`
       CREATE TRIGGER fail_news_activity_log
       BEFORE INSERT ON activity_log

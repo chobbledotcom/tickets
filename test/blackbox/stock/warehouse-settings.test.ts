@@ -29,7 +29,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     const appOff = await loggedIn();
     const offKey = await openApi(appOff, "WarehouseOff");
 
-    // Warehouse off: settings GET 404, POST refuses without saving, and API 403.
+    // Warehouse off: settings GET and POST answer 404, and API answers 403.
     expect((await appOff.get("/admin/settings/warehouse")).status).toBe(404);
     expect((await appOff.get("/admin/settings")).html).not.toContain(
       "/admin/settings/warehouse",
@@ -39,7 +39,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       csrfToken,
       warehouseReservedReady: "true",
     });
-    expect(postWhileOff.status).toBe(302);
+    expect(postWhileOff.status).toBe(404);
     expect((await offKey.get("/api/admin/warehouse/settings")).status).toBe(
       403,
     );

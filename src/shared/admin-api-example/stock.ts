@@ -11,6 +11,7 @@ import type {
   StockImageRowSchema,
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
+import { withoutKeys } from "#shared/fp-records.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
@@ -33,10 +34,10 @@ import {
   childWriteDocs,
   customRouteDoc,
   type DocsView,
+  docKeysOf,
   type EndpointDoc,
   json,
   recordDocsFor,
-  shownFor,
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 import { ADMIN_API_IMAGE_CREATE_BODY } from "./images.ts";
@@ -112,11 +113,11 @@ const stockDocs =
   ) =>
   (view: DocsView): EndpointDoc[] => {
     const resource = ADMIN_API_RESOURCES[path];
-    const startRow = {
+    const startRow = withoutKeys(docKeysOf(resource, view.access).hidden)({
       ...example,
       revision: 1,
       status: machine.start,
-    };
+    });
     const responseKey = resource.label.toLowerCase();
     v.parse(resource.singleSchema, { [responseKey]: startRow });
     const transitionRequest = v.parse(machine.TransitionSchema, {
@@ -130,7 +131,7 @@ const stockDocs =
       ),
       `Stock docs event ${event} must be permitted from ${machine.start}`,
     );
-    return shownFor(view)(resource, [
+    return [
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
@@ -142,7 +143,7 @@ const stockDocs =
       }),
       {
         description: `Move ${one} to another status`,
-        fields: schemaRows(machine.TransitionSchema),
+        fields: schemaRows(resource.custom.transition.bodySchema),
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json(transitionRequest),
@@ -154,7 +155,7 @@ const stockDocs =
         }),
       },
       ...stockAttachmentDocs(path, one),
-    ]);
+    ];
   };
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
@@ -394,36 +395,69 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   }),
 ];
 
-const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
-  ITEM_RESOURCE.custom.move,
-  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
-  {
-    item: { ...ITEM_EXAMPLE, location_id: 7, revision: 2, status: "available" },
-    location_capacity: EXAMPLE_CAPACITY,
-    moved_accessories: [],
-    replayed: false,
-    skipped_accessories: [],
+const visibleStockItem = (
+  view: DocsView,
+  overrides: {
+    location_id?: number;
+    revision: number;
+    status: "available";
   },
-  {
-    allow_overload: false,
-    idempotency_key: "move-tent-01-wh1-a-r03",
-    include_accessories: true,
-    location_id: 7,
-    revision: 1,
-  },
-);
+) =>
+  v.parse(ITEM_RESOURCE.singleSchema, {
+    item: withoutKeys(docKeysOf(ITEM_RESOURCE, view.access).hidden)({
+      ...ITEM_EXAMPLE,
+      ...overrides,
+    }),
+  }).item;
+
+const itemMoveDoc = (view: DocsView): EndpointDoc =>
+  customRouteDoc("stock-items")(
+    ITEM_RESOURCE.custom.move,
+    "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
+    {
+      item: visibleStockItem(view, {
+        location_id: 7,
+        revision: 2,
+        status: "available",
+      }),
+      location_capacity: EXAMPLE_CAPACITY,
+      moved_accessories: [],
+      replayed: false,
+      skipped_accessories: [],
+    },
+    {
+      allow_overload: false,
+      idempotency_key: "move-tent-01-wh1-a-r03",
+      include_accessories: true,
+      location_id: 7,
+      revision: 1,
+    },
+  );
 
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+  const filters = [
+    "location_id",
+    "include_sublocations",
+    "listing_id",
+    "status",
+    "item_kind",
+    "tracking_mode",
+    "kit_state",
+    "measured",
+    "min_weight_g",
+    "max_weight_g",
+    "q",
+    ...(view.access.features.attributes ? ["attribute_<id>"] : []),
+  ].join(", ");
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
       ? {
           ...endpoint,
-          description:
-            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals. An invalid or repeated filter answers 400",
+          description: `List stock items with optional filters (${filters}) and calculated summary totals. An invalid or repeated filter answers 400`,
           response: json(
             v.parse(ITEM_RESOURCE.listSchema, {
               "stock-items": [
-                { ...ITEM_EXAMPLE, revision: 1, status: "available" },
+                visibleStockItem(view, { revision: 1, status: "available" }),
               ],
               summary: EXAMPLE_ITEM_SUMMARY,
             }),
@@ -431,14 +465,13 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
         }
       : endpoint,
   );
-  return [
-    ...base,
-    ...shownFor(view)(ITEM_RESOURCE, [ITEM_MOVE_DOC, ...ITEM_CHILD_ENDPOINTS]),
-  ];
+  return [...base, itemMoveDoc(view), ...ITEM_CHILD_ENDPOINTS];
 };
 
 export const WAREHOUSE_DOC_FIXTURES = {
   item: { ...ITEM_EXAMPLE, revision: 1, status: "available" as const },
+  itemFor: (view: DocsView) =>
+    visibleStockItem(view, { revision: 1, status: "available" }),
   itemScanToken: EXAMPLE_ITEM_SCAN_TOKEN,
   kitSummary: EXAMPLE_KIT_SUMMARY,
   location: {

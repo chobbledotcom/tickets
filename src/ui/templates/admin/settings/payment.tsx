@@ -18,6 +18,7 @@ import {
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { SettingsPageState } from "#templates/admin/settings/state.ts";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,
@@ -186,14 +187,16 @@ export const ProviderCredentialsForm = (
           {t("settings.provider.update_credentials", { provider: label })}
         </SubmitButton>
         {configured && (
-          <button
-            class="secondary"
-            data-testing={t("settings.connection.testing")}
-            id={`${provider}-test-btn`}
-            type="button"
-          >
-            {t("settings.provider.test_connection")}
-          </button>
+          <WritableOnly>
+            <button
+              class="secondary"
+              data-testing={t("settings.connection.testing")}
+              id={`${provider}-test-btn`}
+              type="button"
+            >
+              {t("settings.provider.test_connection")}
+            </button>
+          </WritableOnly>
         )}
       </footer>
       <div

@@ -14,6 +14,7 @@ import {
   getAttendeeOrderSummary,
 } from "#db/attendees/balance.ts";
 import { getOpenInvoice } from "#db/invoices.ts";
+import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
@@ -28,9 +29,7 @@ import {
 /** Build the Ledger tab's merged panel for an already-loaded attendee. */
 export const loadAttendeeLedgerPanel = async (
   attendeeId: number,
-  baseUrl: string,
-  returnUrl: string,
-  activityHref: string,
+  { baseUrl, returnUrl, surface, tabHref }: PageCtx,
 ): Promise<JSX.Element> => {
   const account = attendeeAccount(attendeeId);
   // The entity page already loaded this attendee, so its balance state exists.
@@ -56,9 +55,8 @@ export const loadAttendeeLedgerPanel = async (
     : 0;
 
   return AttendeeLedgerPanel({
-    activityHref,
+    activityHref: tabHref("activity"),
     deposit,
-    fullLedgerHref: `/admin/ledger/${account.type}/${account.id}`,
     // An invoice bills what the booking still owes. The link shows only under
     // the rule the Actions tab reads: Invoices on, money owing, and no new
     // invoice.
@@ -77,5 +75,6 @@ export const loadAttendeeLedgerPanel = async (
     returnUrl,
     status,
     summary,
+    surface,
   });
 };
