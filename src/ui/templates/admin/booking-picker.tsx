@@ -13,7 +13,7 @@ import {
   BOOKING_PICKER_TITLE_COPY,
   type BookingPickerNote,
 } from "#shared/booking-embed.ts";
-import { PickerNotes } from "#templates/admin/image-picker.tsx";
+import { PickerNotes, PickerTemplate } from "#templates/admin/image-picker.tsx";
 
 const bookingPickerNotes = (): Record<BookingPickerNote, string> => ({
   empty: t("modal.booking.empty"),
@@ -22,10 +22,11 @@ const bookingPickerNotes = (): Record<BookingPickerNote, string> => ({
 });
 
 export const BookingPickerTemplate = (): JSX.Element => (
-  <template id={BOOKING_PICKER_ID}>
-    <span data-copy={BOOKING_PICKER_TITLE_COPY}>
-      {t("modal.booking.heading")}
-    </span>
+  <PickerTemplate
+    heading={t("modal.booking.heading")}
+    id={BOOKING_PICKER_ID}
+    titleCopy={BOOKING_PICKER_TITLE_COPY}
+  >
     {BOOKING_OPTION_KINDS.map((kind) => (
       <span data-kind={kind}>{t(`modal.booking.${kind}`)}</span>
     ))}
@@ -37,5 +38,5 @@ export const BookingPickerTemplate = (): JSX.Element => (
       copy={bookingPickerNotes()}
       order={BOOKING_PICKER_NOTES}
     />
-  </template>
+  </PickerTemplate>
 );

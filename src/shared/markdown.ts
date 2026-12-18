@@ -16,7 +16,12 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { bookingEmbedExtension } from "#shared/booking-embed.ts";
 import { mapWithState } from "#shared/fp-cells.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
-import { getIframeMode, getPageImageUrls } from "#shared/request-context.ts";
+import { mediaEmbedExtension } from "#shared/media-embed.ts";
+import {
+  addEmbedFrameOrigin,
+  getIframeMode,
+  getPageImageUrls,
+} from "#shared/request-context.ts";
 
 /** URL schemes permitted in links and images. */
 const SAFE_URL_SCHEMES = ["http:", "https:", "mailto:", "tel:"] as const;
@@ -89,11 +94,15 @@ const createMarked = () =>
 
 const md = once(createMarked);
 
-const pageMd = once(() =>
-  createMarked().use({
-    extensions: [bookingEmbedExtension(() => t("public.booking_embed_title"))],
-  }),
-);
+const pageMd = once(() => {
+  const mediaTitle = () => t("public.media_embed_title");
+  return createMarked().use({
+    extensions: [
+      bookingEmbedExtension(() => t("public.booking_embed_title")),
+      mediaEmbedExtension(mediaTitle, addEmbedFrameOrigin),
+    ],
+  });
+});
 
 const rendererFor =
   (parser: () => Marked) =>
@@ -111,9 +120,8 @@ const rendererFor =
  * whose table is not the page's, such as the site footer. */
 export const renderMarkdown = rendererFor(md);
 
-/** Renders public site page markdown, also expanding standalone
- * `[booking:<slug>]` shortcodes into booking iframes. Suppressed when the
- * current request is already inside iframe mode so embeds never nest. */
+/** Renders public site page markdown with booking and media embeds.
+ * Suppressed inside iframe mode so embeds never nest. */
 export const renderPageMarkdown = rendererFor(() =>
   getIframeMode() ? md() : pageMd(),
 );

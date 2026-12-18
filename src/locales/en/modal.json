@@ -11,5 +11,18 @@
   "modal.booking.heading": "Choose a booking form",
   "modal.booking.listing": "Listing",
   "modal.booking.load_failed": "Could not load booking options. Please try again.",
-  "modal.booking.loading": "Loading…"
+  "modal.booking.loading": "Loading…",
+  "modal.embed.aspect_ratio": "Aspect ratio",
+  "modal.embed.aspect_ratio_placeholder": "x/y",
+  "modal.embed.heading": "Embed media",
+  "modal.embed.provider": "Provider",
+  "modal.embed.provider.bandcamp": "Bandcamp",
+  "modal.embed.provider.other": "Other",
+  "modal.embed.provider.soundcloud": "SoundCloud",
+  "modal.embed.provider.spotify": "Spotify",
+  "modal.embed.provider.vimeo": "Vimeo",
+  "modal.embed.provider.youtube": "YouTube",
+  "modal.embed.submit": "Insert embed",
+  "modal.embed.url": "Embed URL",
+  "modal.embed.url_placeholder": "https://"
 }

@@ -131,4 +131,16 @@ describe("booking embeds client initializer", () => {
     ).toBeNull();
     expect(resized.get()).toEqual(["ready"]);
   });
+
+  it("applies custom aspect ratios to media embed wrappers", () => {
+    const window = installDom(
+      '<div class="media-embed" data-aspect-ratio="5/4" data-media-embed></div>',
+    );
+    initBookingEmbeds();
+    const wrapper = requireElement<HTMLElement>(
+      window.document,
+      "[data-media-embed]",
+    );
+    expect(wrapper.style.aspectRatio).toBe("5 / 4");
+  });
 });

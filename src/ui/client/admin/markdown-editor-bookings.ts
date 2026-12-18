@@ -26,6 +26,7 @@ import { makeCounter } from "#shared/counter.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import {
   createPickerToolbarItem,
+  insertBlockAtom,
   openModalPickerLoad,
   type PickerToolbarItem,
 } from "#src/ui/client/admin/markdown-editor-toolbar.ts";
@@ -88,14 +89,11 @@ const cloneBookingPicker = (
   };
 };
 
-const insertBookingEmbed = (view: EditorView, slug: string): void => {
-  const node = markdownNodes.booking_embed.create({ slug });
-  view.dispatch(view.state.tr.replaceSelectionWith(node).scrollIntoView());
-};
-
 const chooseBooking = (picker: BookingPicker, option: BookingOption): void => {
   if (!picker.editor().isDestroyed) {
-    insertBookingEmbed(picker.editor(), option.slug);
+    insertBlockAtom(picker.editor(), markdownNodes.booking_embed, {
+      slug: option.slug,
+    });
   }
   closeAdminModal(picker.key);
 };

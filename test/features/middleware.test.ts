@@ -105,6 +105,33 @@ describe("buildCspHeader", () => {
     assert(!csp.includes("font-src"));
   });
 
+  it("includes extra embed frame origins in frame-src with and without a CDN", () => {
+    assertStringIncludes(
+      buildCspHeader(
+        false,
+        undefined,
+        false,
+        null,
+        false,
+        [],
+        ["https://www.youtube.com"],
+      ),
+      "frame-src 'self' https://www.youtube.com;",
+    );
+    assertStringIncludes(
+      buildCspHeader(
+        false,
+        undefined,
+        false,
+        "https://assets.example.com",
+        false,
+        [],
+        ["https://player.vimeo.com"],
+      ),
+      "frame-src 'self' https://assets.example.com https://player.vimeo.com;",
+    );
+  });
+
   it("allows Stripe's hosted checkout", () => {
     assertStringIncludes(
       buildCspHeader(true, { provider: "stripe" }),

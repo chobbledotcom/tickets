@@ -197,4 +197,40 @@ describe("markdown editor setup", () => {
       await cleanup();
     }
   });
+
+  it("round-trips and DOM-serializes standalone [embed:url:ratio] media_embed nodes", async () => {
+    const source =
+      "Intro\n\n[embed:https://www.youtube.com/embed/abc:16/9]\n\nOutro";
+    const doc = parseMarkdown(source);
+    expect(doc.childCount).toBe(3);
+    expect(doc.child(1).type.name).toBe("media_embed");
+    expect(doc.child(1).attrs).toEqual({
+      aspectRatio: "16/9",
+      url: "https://www.youtube.com/embed/abc",
+    });
+    expect(serializeMarkdown(doc)).toBe(source);
+    expect(roundTripsCleanly(source)).toBe(true);
+
+    const { installDom, cleanup } = createDomInstaller();
+    const window = installDom("");
+    try {
+      const single = parseMarkdown(
+        "[embed:https://www.youtube.com/embed/abc:16/9]",
+      );
+      const fragment = DOMSerializer.fromSchema(
+        markdownSchema,
+      ).serializeFragment(single.content, { document: window.document });
+      const host = window.document.createElement("div");
+      host.appendChild(fragment);
+      expect(host.innerHTML).toBe(
+        '<div class="md-media-embed" data-media-aspect-ratio="16/9" data-media-embed-url="https://www.youtube.com/embed/abc">[embed:https://www.youtube.com/embed/abc:16/9]</div>',
+      );
+      const reparsed = DOMParser.fromSchema(markdownSchema).parse(host);
+      expect(serializeMarkdown(reparsed)).toBe(
+        "[embed:https://www.youtube.com/embed/abc:16/9]",
+      );
+    } finally {
+      await cleanup();
+    }
+  });
 });

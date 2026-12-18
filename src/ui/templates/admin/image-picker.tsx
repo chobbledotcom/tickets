@@ -10,7 +10,7 @@
  */
 
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
@@ -85,9 +85,32 @@ const EmptyUploadFields = (): JSX.Element => (
   </>
 );
 
+/** Inert `<template>` wrapper shared by every admin modal picker. */
+export const PickerTemplate = ({
+  bodyClass,
+  children,
+  heading,
+  id,
+  titleCopy,
+}: {
+  readonly bodyClass?: string;
+  readonly children?: Child;
+  readonly heading: string;
+  readonly id: string;
+  readonly titleCopy: string;
+}): JSX.Element => (
+  <template id={id}>
+    <span data-copy={titleCopy}>{heading}</span>
+    {bodyClass ? <div class={bodyClass}>{children}</div> : children}
+  </template>
+);
+
 export const ImagePickerTemplate = (): JSX.Element => (
-  <template id={IMAGE_PICKER_ID}>
-    <span data-copy={PICKER_TITLE_COPY}>{t("images.picker.heading")}</span>
+  <PickerTemplate
+    heading={t("images.picker.heading")}
+    id={IMAGE_PICKER_ID}
+    titleCopy={PICKER_TITLE_COPY}
+  >
     <div class="md-image-picker">
       <div class="md-image-columns">
         <AdminPostForm
@@ -117,5 +140,5 @@ export const ImagePickerTemplate = (): JSX.Element => (
       }}
       order={PICKER_NOTES}
     />
-  </template>
+  </PickerTemplate>
 );

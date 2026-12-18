@@ -63,8 +63,22 @@ const resizeWhenReady = async (
   }
 };
 
-/** Bind iframe-resizer to every booking embed iframe inside `root`. */
+/** Apply declared aspect ratios to media embed wrappers without inline style
+ * attributes. Strict CSP stays satisfied for custom x/y ratios. */
+const applyMediaAspectRatios = (root: ParentNode): void => {
+  const wrappers = root.querySelectorAll<HTMLElement>(
+    "[data-media-embed][data-aspect-ratio]",
+  );
+  for (const wrapper of wrappers) {
+    const ratio = wrapper.getAttribute("data-aspect-ratio");
+    if (ratio) wrapper.style.aspectRatio = ratio.replace("/", " / ");
+  }
+};
+
+/** Bind iframe-resizer to every booking embed iframe and apply media embed
+ * aspect ratios inside `root`. */
 export const attachBookingEmbeds = (root: ParentNode = document): void => {
+  applyMediaAspectRatios(root);
   const iframes = [
     ...root.querySelectorAll<HTMLIFrameElement>("iframe[data-booking-embed]"),
   ].filter((iframe) => !iframe.hasAttribute(BOUND_ATTR));

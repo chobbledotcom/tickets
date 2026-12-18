@@ -31,7 +31,7 @@ import {
   MarkdownSerializer,
   schema,
 } from "prosemirror-markdown";
-import { type Node, Schema } from "prosemirror-model";
+import { type Node, type NodeSpec, Schema } from "prosemirror-model";
 import {
   liftListItem,
   sinkListItem,
@@ -43,33 +43,68 @@ import {
   bookingShortcode,
   parseBookingShortcode,
 } from "#shared/booking-embed.ts";
+import {
+  mediaEmbedShortcode,
+  parseMediaEmbedShortcode,
+} from "#shared/media-embed.ts";
 import { requireValue } from "#shared/required-value.ts";
 
-/** CommonMark schema extended with a block atom node for `[booking:<slug>]`. */
+const mediaShortcodeFromNode = (node: Node): string =>
+  mediaEmbedShortcode({
+    aspectRatio: String(node.attrs.aspectRatio),
+    url: String(node.attrs.url),
+  });
+
+const embedAtomSpec = (spec: {
+  readonly attrs: Record<string, Record<string, never>>;
+  readonly domAttrs: (node: Node) => Record<string, string>;
+  readonly getAttrs: (dom: HTMLElement) => Record<string, string | null>;
+  readonly shortcode: (node: Node) => string;
+  readonly tag: string;
+}): NodeSpec => ({
+  atom: true,
+  attrs: spec.attrs,
+  group: "block",
+  parseDOM: [{ getAttrs: spec.getAttrs, tag: spec.tag }],
+  selectable: true,
+  toDOM: (node: Node) => ["div", spec.domAttrs(node), spec.shortcode(node)],
+});
+
+/** CommonMark schema extended with block atom nodes for booking and media
+ * embed shortcodes. */
 export const markdownSchema = new Schema({
   marks: schema.spec.marks,
-  nodes: schema.spec.nodes.addToEnd("booking_embed", {
-    atom: true,
-    attrs: { slug: {} },
-    group: "block",
-    parseDOM: [
-      {
-        getAttrs: (dom) => ({
-          slug: dom.getAttribute("data-booking-embed"),
+  nodes: schema.spec.nodes
+    .addToEnd(
+      "booking_embed",
+      embedAtomSpec({
+        attrs: { slug: {} },
+        domAttrs: (node) => ({
+          class: "md-booking-embed",
+          "data-booking-embed": String(node.attrs.slug),
         }),
+        getAttrs: (dom) => ({ slug: dom.getAttribute("data-booking-embed") }),
+        shortcode: (node) => bookingShortcode(String(node.attrs.slug)),
         tag: "div[data-booking-embed]",
-      },
-    ],
-    selectable: true,
-    toDOM: (node) => [
-      "div",
-      {
-        class: "md-booking-embed",
-        "data-booking-embed": String(node.attrs.slug),
-      },
-      bookingShortcode(String(node.attrs.slug)),
-    ],
-  }),
+      }),
+    )
+    .addToEnd(
+      "media_embed",
+      embedAtomSpec({
+        attrs: { aspectRatio: {}, url: {} },
+        domAttrs: (node) => ({
+          class: "md-media-embed",
+          "data-media-aspect-ratio": String(node.attrs.aspectRatio),
+          "data-media-embed-url": String(node.attrs.url),
+        }),
+        getAttrs: (dom) => ({
+          aspectRatio: dom.getAttribute("data-media-aspect-ratio"),
+          url: dom.getAttribute("data-media-embed-url"),
+        }),
+        shortcode: mediaShortcodeFromNode,
+        tag: "div[data-media-embed-url]",
+      }),
+    ),
 });
 
 const requireSchemaEntries = <K extends string, T>(
@@ -98,6 +133,7 @@ export const markdownNodes = requireSchemaEntries(
     "heading",
     "image",
     "list_item",
+    "media_embed",
     "ordered_list",
     "paragraph",
   ] as const,
@@ -123,11 +159,15 @@ const markdownSerializer = new MarkdownSerializer(
       state.write(bookingShortcode(String(node.attrs.slug)));
       state.closeBlock(node);
     },
+    media_embed(state, node) {
+      state.write(mediaShortcodeFromNode(node));
+      state.closeBlock(node);
+    },
   },
   defaultMarkdownSerializer.marks,
 );
 
-const toBookingEmbedOrKeep = (child: Node): Node => {
+const toEmbedOrKeep = (child: Node): Node => {
   if (
     child.type !== markdownNodes.paragraph ||
     child.childCount !== 1 ||
@@ -137,16 +177,16 @@ const toBookingEmbedOrKeep = (child: Node): Node => {
     return child;
   }
   const slug = parseBookingShortcode(child.textContent);
-  return slug === undefined
-    ? child
-    : markdownNodes.booking_embed.create({ slug });
+  if (slug !== undefined) return markdownNodes.booking_embed.create({ slug });
+  const media = parseMediaEmbedShortcode(child.textContent);
+  return media === undefined ? child : markdownNodes.media_embed.create(media);
 };
 
 /** Parse markdown text into an editing document. */
 export const parseMarkdown = (text: string): Node => {
   const parsed = markdownParser.parse(text);
   const children = Array.from({ length: parsed.childCount }, (_, index) =>
-    toBookingEmbedOrKeep(parsed.child(index)),
+    toEmbedOrKeep(parsed.child(index)),
   );
   return markdownNodes.doc.create(parsed.attrs, children);
 };

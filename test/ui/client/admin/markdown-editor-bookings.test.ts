@@ -8,6 +8,7 @@ import { requireElement } from "#test-utils/happy-dom.ts";
 import {
   cleanup,
   enhanced,
+  expectPickerToolbarButton,
   toolbarButton,
 } from "#test-utils/markdown-editor-dom.ts";
 
@@ -39,19 +40,11 @@ const twoBookings = () =>
 
 describe("the booking picker dialog", () => {
   it("renders the booking button in the toolbar and hides it without the template", async () => {
-    const withTemplate = enhanced("hello");
-    const visible = toolbarButton(withTemplate.window, "booking");
-    expect(visible.textContent).toBe("Booking");
-    expect(visible.getAttribute("aria-label")).toBe("Insert booking form");
-    expect(visible.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(visible.hidden).toBe(false);
-    withTemplate.handle.view.destroy();
-    await cleanup();
-
-    const withoutTemplate = enhanced("hello", { bookingPicker: false });
-    const hidden = toolbarButton(withoutTemplate.window, "booking");
-    expect(hidden.hidden).toBe(true);
-    withoutTemplate.handle.view.destroy();
+    await expectPickerToolbarButton("booking", {
+      ariaLabel: "Insert booking form",
+      omitOption: "bookingPicker",
+      text: "Booking",
+    });
   });
 
   it("opens the picker, inserts the chosen booking shortcode, and closes", async () => {
