@@ -12,7 +12,7 @@ import {
   expectQuestionTexts,
 } from "#test/shared/db/questions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-answer-pair.ts";
+import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-seeds.ts";
 
 describeWithEnv("custom questions > ordering", { db: true }, () => {
   describe("getNextAnswerSortOrder", () => {

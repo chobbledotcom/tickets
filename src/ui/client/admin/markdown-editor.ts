@@ -20,6 +20,8 @@ import {
   createElement,
   setValueAndNotify,
 } from "#src/ui/client/dom.ts";
+import { createBookingToolbarItem } from "./markdown-editor-bookings.ts";
+import { createMediaEmbedToolbarItem } from "./markdown-editor-embeds.ts";
 import { createImageToolbarItem } from "./markdown-editor-images.ts";
 import {
   createEditorState,
@@ -57,6 +59,8 @@ export const enhanceMarkdownTextarea = (
   const maxLength = textarea.maxLength;
 
   const imageItem = createImageToolbarItem();
+  const bookingItem = createBookingToolbarItem();
+  const mediaEmbedItem = createMediaEmbedToolbarItem();
   const labelledBy = textarea.getAttribute("aria-labelledby");
   const view: EditorView = new EditorView(mount, {
     attributes: labelledBy
@@ -87,13 +91,17 @@ export const enhanceMarkdownTextarea = (
       // live content. The input event is what the char counter listens for.
       setValueAndNotify(textarea, nextMarkdown);
     },
-    plugins: [imageItem.plugin],
+    plugins: [imageItem.plugin, bookingItem.plugin, mediaEmbedItem.plugin],
     state: createEditorState(textarea.value),
   });
 
   const toolbar = createToolbar(view);
   mount.prepend(toolbar.dom);
-  toolbar.dom.append(imageItem.element);
+  toolbar.dom.append(
+    imageItem.element,
+    bookingItem.element,
+    mediaEmbedItem.element,
+  );
   // The toolbar's initial highlight is set by the setMode(mode) call below:
   // its rich branch refreshes the toolbar, and a raw start keeps it hidden.
 

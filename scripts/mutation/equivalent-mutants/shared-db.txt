@@ -83,9 +83,9 @@ src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → ||
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never
 # include "".
-src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:1i72cse # where.kind: AttendeeKindFilter|undefined — every member ("attendee"/"servicing"/"attendee-or-servicing") is truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
-src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:1i72cse # query.join: AttendeeJoin|undefined — "inner"/"left" are both truthy, so `?? "inner"` and `|| "inner"` agree on every input
-src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:1i72cse # query.owedScope: AttendeeOwedScope|undefined — "attendee" and "booking" are both truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
+src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:0unvoy7 # All three AttendeeKindFilter values are non-empty strings. Both operators use the default only for undefined.
+src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:0unvoy7 # Both "inner" and "left" are non-empty. Only undefined selects the default.
+src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:0unvoy7 # Both "attendee" and "booking" are non-empty. Only undefined selects the default.
 
 src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
@@ -183,11 +183,14 @@ src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:07
 # settingsVersionIncrement inserts '1' or updates to CAST(value AS INTEGER)+1,
 # so the empty string — the only value where ?? and || differ — never reaches
 # this operand.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~07k086m  ?? → || audited:0uf8pf3 # the version row holds whole-number text or is absent, so undefined is the only empty value here
+src/shared/db/settings/cache.ts::versionNumber~04iuxyc  ?? → || audited:0ko3zyr # The stored counter is decimal text or absent. Only undefined selects the fallback.
+src/shared/db/settings/cache.ts::versionNumber~1goky7l  10 → 0 audited:0ko3zyr # The counter and its fallback contain decimal digits only. Radix 0 and radix 10 agree for all such inputs.
+src/shared/db/settings/cache.ts::versionNumber~04iuxyc  0 → "0 mutated" audited:0ko3zyr # parseInt stops at the space after the zero. Both fallbacks give version zero.
 
-# parseInt treats radix 0 exactly like radix 10, by the ECMAScript spec, so
-# no input distinguishes the two literals.
-src/shared/db/settings/cache.ts::getCurrentSettingsVersion~18tvevh  10 → 0 audited:0uf8pf3 # spec: radix 0 and 10 parse identically
+# The version probe always returns a single number or rejects. The only
+# prime call also supplies a single number. No empty array reaches firstOf.
+src/shared/db/settings/cache.ts::currentVersion~0yhe5lx  settings version probe is empty → "" audited:0ko3zyr # No caller can observe this message.
+src/shared/db/settings/cache.ts::currentVersion~0yhe5lx  settings version probe is empty → "settings version probe is empty mutated" audited:0ko3zyr # No caller can observe this message.
 
 # Contact token split (contact-tokens.ts) — the legacy (markerless) branch.
 src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:0h09omp # separatorAt === -1 distinguishes a legacy line with no tab; the mutant only relabels such lines to carry `raw.slice(0, -1)` as their marker while keeping the encrypted value identical (slice(0)). Every marker consumer (removeBookingToken, ensureBookingToken) compares that label against an HMAC blind marker computed from the token, which a ciphertext-derived prefix string can never equal through a production write — legacy rows store an AEAD ciphertext and marked rows name their marker behind a tab, and no writer emits the hybrid a distinguishing input would need
@@ -196,7 +199,7 @@ src/shared/db/contact-tokens.ts::splitTokenBlob~05rrw2z  -→+ audited:0h09omp #
 # undated row and hands it to updateStatementFor, which targets the row by its
 # slot pin (attendee, listing, old start, parent, package group) and never
 # reads the line's exists flag.
-src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true→false audited:0c2maua # updateStatementFor builds its UPDATE from the line's range and the caller's slot pin; nothing in the move path reads exists, so no input distinguishes the flag
+src/shared/db/listings/daily-switch.ts::moveStatement.line.exists~1w8epkj  true→false audited:0mnsjas # updateStatementFor builds its UPDATE from the line's range and the caller's slot pin; nothing in the move path reads exists, so no input distinguishes the flag
 
 # Ordered collection (ordered-collection.ts): a collection without a scope
 # opens each where clause with "1 = 1 AND ". The text after it is always one

@@ -25,6 +25,7 @@ import { imageApiRoutes } from "#routes/admin/api-images.ts";
 import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
+import { servicingApiRoutes } from "#routes/admin/api-servicing.ts";
 import { settingsApiRoutes } from "#routes/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
 import { warehouseApiRoutes } from "#routes/admin/stock/api.ts";
@@ -243,6 +244,7 @@ const handleItemLinks: RouteHandlerFn = (request) =>
     }),
   );
 
+/* jscpd:ignore-start -- static route registry, not code */
 export const adminApiRoutes = {
   ...attendeeStatusApiRoutes,
   "GET /api/admin/item-links": handleItemLinks,
@@ -258,7 +260,9 @@ export const adminApiRoutes = {
   ...redirectApiRoutes,
   ...listingApiRoutes,
   ...reviewApiRoutes,
+  ...servicingApiRoutes,
   ...settingsApiRoutes,
   ...warehouseApiRoutes,
   ...sitePageApiRoutes,
 };
+/* jscpd:ignore-end */

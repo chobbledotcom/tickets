@@ -1,4 +1,6 @@
+import { assert } from "@std/assert";
 import { groups } from "#db/groups.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -19,11 +21,8 @@ export const findOrCreateGroup = async (name: string): Promise<Group> =>
 
 /** A group the story is talking about, found by the name the story calls it.
  *  Throws if no group with that name exists — the story must set it up first. */
-export const groupNamed = async (name: string): Promise<Group> => {
-  const found = await findGroup(name);
-  if (!found) throw new Error(`No group called "${name}" exists`);
-  return found;
-};
+export const groupNamed = async (name: string): Promise<Group> =>
+  requireValue(await findGroup(name), `No group called "${name}" exists`);
 
 /** The group's Actions tab URL. */
 export const groupActionsPath = (groupId: number): string =>
@@ -63,10 +62,14 @@ export const memberNamesOf = (
   world: TicketsWorld,
   groupName: string,
 ): string[] => {
-  const names = groupMembers.get(world)?.get(groupName);
-  if (!names || names.length === 0) {
-    throw new Error(`No listings were set up for the "${groupName}" group`);
-  }
+  const names = requireValue(
+    groupMembers.get(world)?.get(groupName),
+    `No listings were set up for the "${groupName}" group`,
+  );
+  assert(
+    names.length > 0,
+    `No listings were set up for the "${groupName}" group`,
+  );
   return names;
 };
 

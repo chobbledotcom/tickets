@@ -146,6 +146,12 @@ describe("admin api resource table", () => {
         serves: { create: true, delete: true, list: true },
       }),
       reviews: declared("Review", "reviews"),
+      "service-costs": declared("Cost", "service-costs", {
+        serves: { create: true, update: true },
+      }),
+      "service-events": declared("Event", "service-events", {
+        serves: { create: true, get: true, list: true, update: true },
+      }),
       settings: declared("Settings", "settings", {
         custom: {
           appearance: route("GET", "appearance"),

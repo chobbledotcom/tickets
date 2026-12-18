@@ -1,6 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isPublicListing } from "#shared/listing-visibility.ts";
+import {
+  isPublicListing,
+  isStandaloneBookable,
+} from "#shared/listing-visibility.ts";
 
 describe("listing visibility", () => {
   const cases = [
@@ -14,4 +17,11 @@ describe("listing visibility", () => {
       expect(isPublicListing({ active, hidden })).toBe(expected);
     });
   }
+
+  it("excludes non-standalone children and sold-out parents from standalone booking", () => {
+    const bookable = isStandaloneBookable(new Set([2]), new Set([3]));
+    expect(bookable({ id: 1 })).toBe(true);
+    expect(bookable({ id: 2 })).toBe(false);
+    expect(bookable({ id: 3 })).toBe(false);
+  });
 });

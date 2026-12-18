@@ -18,7 +18,7 @@ import { rowNodeOf } from "#payment/row-machine-spec.ts";
 import { readRowState } from "#payment/row-state.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { bookedAttendeeId } from "#test-utils/db-helpers/booked-attendee.ts";
+import { bookedAttendeeId } from "#test-utils/db-helpers/attendee-payments.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
 
 type StoredAnchor = {

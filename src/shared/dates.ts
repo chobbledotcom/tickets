@@ -7,6 +7,7 @@ import { maxBy } from "@std/collections/max-by";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { filter, once } from "#fp";
+import { dayStartMs, storedBookingDays, utcDay } from "#shared/booking-days.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
@@ -80,17 +81,11 @@ export const startOfHour = (date: Date): Date => {
 /** Maximum future range when maximum_days_after is 0 (no limit) */
 const MAX_FUTURE_DAYS = 730;
 
-/** Add days to a real-calendar-day date. The caller's boundary brands the
- *  value, so a skip-the-parser caller cannot type-check. */
-export const addDays = (dateStr: DateString, days: number): DateString => {
-  const date = new Date(`${dateStr}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10) as DateString;
-};
+const isoDay = (date: Date): DateString =>
+  date.toISOString().slice(0, 10) as DateString;
 
-/** Epoch milliseconds at midnight UTC of a YYYY-MM-DD day */
-const dayStartMs = (dateStr: string): number =>
-  new Date(`${dateStr}T00:00:00Z`).getTime();
+export const addDays = (dateStr: DateString, days: number): DateString =>
+  isoDay(utcDay(dateStr, days));
 
 /** Whole days from one YYYY-MM-DD day to another (negative when `to` is
  * earlier). Both days are read at midnight UTC, so the division is exact. */
@@ -99,7 +94,7 @@ export const wholeDaysBetween = (from: string, to: string): number =>
 
 /** UTC day of week (0 = Sunday .. 6 = Saturday) for a YYYY-MM-DD day. */
 export const utcWeekday = (dateStr: string): number =>
-  new Date(`${dateStr}T00:00:00Z`).getUTCDay();
+  utcDay(dateStr).getUTCDay();
 
 /** Get the day name for a YYYY-MM-DD date string */
 const getDayName = (dateStr: string): string =>
@@ -255,11 +250,8 @@ export const storedBookingSpan = (
   date: string,
   endDate: string | null,
 ): { lastDay: DateString | null; start: DateString } => {
-  const start = parseDateStringOrThrow(date, "a stored booking date");
-  const lastDay = endDate
-    ? addDays(parseDateStringOrThrow(endDate, "a stored booking end date"), -1)
-    : null;
-  return { lastDay, start };
+  const { lastDay, start } = storedBookingDays(date, endDate);
+  return { lastDay: lastDay && isoDay(lastDay), start };
 };
 
 /** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is

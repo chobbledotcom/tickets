@@ -1,17 +1,18 @@
 #!/usr/bin/env -S deno run --allow-all
 
 /**
- * Scoped coverage probe: run only the given test files with the full harness
- * (same setup as `test:files`), then print the lines and branches this run
- * left uncovered. This is a diagnostic view of a slice. The full
- * `test:coverage` gate stays the authority.
+ * Scoped coverage probe: run only the given test files or Cucumber Features
+ * with the full harness (same setup as `test:files`), then print the lines and
+ * branches this run left uncovered. This is a diagnostic view of a slice. The
+ * full `test:coverage` gate stays the authority.
  *
  *   deno task cov:files test/scripts/unread-fields/
  *   deno task cov:files test/scripts/unread-fields/ --only unread-fields
+ *   deno task cov:files specs/pages/hearing-from-a-visitor.feature --only contact
  *
  * `--only <part>` limits the report to files whose path contains `part`.
- * Repeat `--only` to allow several parts. Every other argument goes to
- * `deno test` unchanged.
+ * Repeat `--only` to allow several parts. Feature paths and `--tags` route to
+ * Cucumber coverage workers; every other argument goes to `deno test`.
  */
 
 import { splitFlagValues } from "#scripts/flag-values.ts";
@@ -24,11 +25,12 @@ import {
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
 import { captureOutput, denoCommand } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
-import { runTests, withTestHarness } from "./test-harness.ts";
+import { focusedTargets } from "./specs/options.ts";
+import { runFocusedTargets, withTestHarness } from "./test-harness.ts";
 
 const usage = (): never => {
   console.error(
-    "Usage: deno task cov:files <test-file>... [--only <path-part>]...",
+    "Usage: deno task cov:files <test-file|feature>... [--tags <expression>] [--only <path-part>]...",
   );
   Deno.exit(1);
 };
@@ -45,7 +47,7 @@ const onlyPart = (value: string | undefined): string => {
   return part;
 };
 
-/** The `--only` parts that focus the report, plus the args for `deno test`. */
+/** The `--only` parts that focus the report, plus the focused test/spec args. */
 const scopedArgs = (args: string[]): ScopedArgs => {
   const { rest, values } = splitFlagValues(args, "--only");
   return { only: values.map(onlyPart), testArgs: rest };
@@ -98,7 +100,10 @@ const main = async (): Promise<void> => {
   const { only, testArgs } = scopedArgs(Deno.args);
   if (testArgs.length === 0) usage();
 
-  const testCode = await withTestHarness(() => runTests(testArgs, true));
+  const targets = focusedTargets(testArgs);
+  const testCode = await withTestHarness(() =>
+    runFocusedTargets(targets, true),
+  );
   if (testCode !== 0) Deno.exit(testCode);
 
   const failures = findCoverageFailures(await lcovOfRun(), {

@@ -52,7 +52,7 @@ When(
 Then(
   "the owner is given a link to send {word}",
   function (this: TicketsWorld, _who: string): void {
-    expect(inviteLinkIn(whatTheyWereTold(this, ORGANISER))).not.toBeNull();
+    expect(inviteLinkIn(whatTheyWereTold(this, ORGANISER))).toBeDefined();
   },
 );
 

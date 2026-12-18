@@ -11,7 +11,10 @@
  */
 
 import { insertIfNewStatements } from "#accounting/rows.ts";
-import { loadExistingLines } from "#db/attendees/atomic-update.ts";
+import {
+  existingByKeyMap,
+  loadExistingLines,
+} from "#db/attendees/atomic-update.ts";
 import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -78,8 +81,7 @@ const updateFromParsed = async (
     attendee,
     contact: parsed.contact,
     desired: parsed.desired,
-    existingByKey: new Map(existing.map((line) => [line.key, line.booking])),
-    existingLines: existing,
+    existingByKey: existingByKeyMap(existing),
     extraWork: insertIfNewStatements(receipts.value, nowIso()),
     removedLineAnswers: parsed.removedLineAnswers,
     statusId: parsed.statusId,

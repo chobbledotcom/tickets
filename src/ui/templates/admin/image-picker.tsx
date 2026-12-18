@@ -10,7 +10,7 @@
  */
 
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
@@ -56,11 +56,19 @@ const pickerUploadFields = (): Field[] => [
   imageUploadField(),
 ];
 
-/** One note for each grid state. A missing state fails to compile. */
-const PickerNotes = (copy: Record<PickerNote, string>): JSX.Element => (
+/** One note for each picker state. A missing state fails to compile. */
+export const PickerNotes = <Note extends string>({
+  className,
+  copy,
+  order,
+}: {
+  className: string;
+  copy: Record<Note, string>;
+  order: readonly Note[];
+}): JSX.Element => (
   <>
-    {PICKER_NOTES.map((note) => (
-      <p class="md-image-note" data-note={note}>
+    {order.map((note) => (
+      <p class={className} data-note={note}>
         {copy[note]}
       </p>
     ))}
@@ -77,9 +85,32 @@ const EmptyUploadFields = (): JSX.Element => (
   </>
 );
 
+/** Inert `<template>` wrapper shared by every admin modal picker. */
+export const PickerTemplate = ({
+  bodyClass,
+  children,
+  heading,
+  id,
+  titleCopy,
+}: {
+  readonly bodyClass?: string;
+  readonly children?: Child;
+  readonly heading: string;
+  readonly id: string;
+  readonly titleCopy: string;
+}): JSX.Element => (
+  <template id={id}>
+    <span data-copy={titleCopy}>{heading}</span>
+    {bodyClass ? <div class={bodyClass}>{children}</div> : children}
+  </template>
+);
+
 export const ImagePickerTemplate = (): JSX.Element => (
-  <template id={IMAGE_PICKER_ID}>
-    <span data-copy={PICKER_TITLE_COPY}>{t("images.picker.heading")}</span>
+  <PickerTemplate
+    heading={t("images.picker.heading")}
+    id={IMAGE_PICKER_ID}
+    titleCopy={PICKER_TITLE_COPY}
+  >
     <div class="md-image-picker">
       <div class="md-image-columns">
         <AdminPostForm
@@ -99,11 +130,15 @@ export const ImagePickerTemplate = (): JSX.Element => (
         </div>
       </div>
     </div>
-    <PickerNotes
-      empty={t("images.empty")}
-      loadFailed={t("images.picker.load_failed")}
-      loading={t("images.picker.loading")}
-      uploadFailed={t("images.picker.upload_failed")}
+    <PickerNotes<PickerNote>
+      className="md-image-note"
+      copy={{
+        empty: t("images.empty"),
+        loadFailed: t("images.picker.load_failed"),
+        loading: t("images.picker.loading"),
+        uploadFailed: t("images.picker.upload_failed"),
+      }}
+      order={PICKER_NOTES}
     />
-  </template>
+  </PickerTemplate>
 );

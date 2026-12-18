@@ -4,6 +4,10 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeDeliveries } from "./fake-deliveries.ts";
 import { fakeHires } from "./fake-hires.ts";
 import {
+  type FakeFormOptions,
+  fakeAdminFormRoutes,
+} from "./fake-seed-forms.ts";
+import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
   EMPTY_STOCK_SUMMARY,
@@ -12,44 +16,48 @@ import {
   type ResourceKind,
   seedRowBuilders,
 } from "./fake-seed-rows.ts";
+import {
+  type FakeCostOptions,
+  fakeServiceCosts,
+} from "./fake-seed-servicing.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
-export type FakeSeedOptions = {
-  refuseReturn?: boolean;
-  /** The status of each setup page request, in order. The last one repeats. */
-  setupAnswers?: number[];
-  loginRefused?: boolean;
-  /** Answer this many feature saves with the update lock (503). */
-  updateModeFirst?: number;
-  /** Answer this many feature page reads with the update page text. */
-  updateTextFirst?: number;
-  /** Refuse the form that turns on this feature. */
-  refuseFeature?: string;
-  /** Show this feature as in use, so its page offers no switch. */
-  inUseFeature?: string;
-  /** Refuse the create call for this resource. */
-  refuseCreate?: ResourceKind;
-  /** Refuse the transition call for this stock resource. */
-  refuseTransition?: "item" | "location";
-  /** Refuse attaching a kit accessory link. */
-  refuseAttachAccessory?: boolean;
-  /** Refuse attaching a stock-item listing link. */
-  refuseAttachListing?: boolean;
-  /** Refuse the update call for this resource. */
-  refuseUpdate?: "category" | "image" | "listing" | "page";
-  /** Answer a review create without the group link. */
-  dropReviewGroupLink?: boolean;
-  /** Refuse the page item form. */
-  refusePageItem?: boolean;
-  /** Refuse the home page read. */
-  refuseHomeRead?: boolean;
-  /** Refuse the home page write. */
-  refuseHomeWrite?: boolean;
-  /** Refuse the listings page read. */
-  refuseListingsRead?: boolean;
-  /** Refuse the listings page write. */
-  refuseListingsWrite?: boolean;
-};
+export type FakeSeedOptions = FakeFormOptions &
+  FakeCostOptions & {
+    refuseReturn?: boolean;
+    /** The status of each setup page request, in order. The last one repeats. */
+    setupAnswers?: number[];
+    loginRefused?: boolean;
+    /** Answer this many feature saves with the update lock (503). */
+    updateModeFirst?: number;
+    /** Answer this many feature page reads with the update page text. */
+    updateTextFirst?: number;
+    /** Refuse the form that turns on this feature. */
+    refuseFeature?: string;
+    /** Show this feature as in use, so its page offers no switch. */
+    inUseFeature?: string;
+    refuseList?: ResourceKind;
+    /** Refuse the create call for this resource. */
+    refuseCreate?: ResourceKind;
+    /** Refuse the transition call for this stock resource. */
+    refuseTransition?: "item" | "location";
+    /** Refuse attaching a kit accessory link. */
+    refuseAttachAccessory?: boolean;
+    /** Refuse attaching a stock-item listing link. */
+    refuseAttachListing?: boolean;
+    /** Refuse the update call for this resource. */
+    refuseUpdate?: "category" | "image" | "listing" | "page";
+    /** Answer a review create without the group link. */
+    dropReviewGroupLink?: boolean;
+    /** Refuse the home page read. */
+    refuseHomeRead?: boolean;
+    /** Refuse the home page write. */
+    refuseHomeWrite?: boolean;
+    /** Refuse the listings page read. */
+    refuseListingsRead?: boolean;
+    /** Refuse the listings page write. */
+    refuseListingsWrite?: boolean;
+  };
 
 const json = (value: unknown, status = 200): Response =>
   new Response(JSON.stringify(value), {
@@ -66,6 +74,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     attendee: [],
     attribute: [],
     category: [],
+    event: [],
     group: [],
     image: [],
     item: [],
@@ -92,7 +101,6 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     quantity_required: number;
     stock_item_id: number;
   }[] = [];
-  const pageItems: { listingId: number; pageId: number }[] = [];
   const listingsPage = {
     content: "",
     listing_mode: "text",
@@ -114,6 +122,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const buildRow = seedRowBuilders(options.dropReviewGroupLink);
+  const forms = fakeAdminFormRoutes(options);
+  const service = fakeServiceCosts(options, takeId);
 
   const listRoute = (kind: ResourceKind, key: string, extra = {}) => ({
     kind,
@@ -132,6 +142,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       currency: "GBP",
     }),
     "/api/admin/reviews": listRoute("review", "reviews"),
+    "/api/admin/service-events": listRoute("event", "service-events"),
     "/api/admin/site-pages": listRoute("page", "site-pages"),
     "/api/admin/stock-items": listRoute("item", "stock-items", {
       summary: EMPTY_STOCK_SUMMARY,
@@ -403,6 +414,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     accessoryRoute,
     listingLinkRoute,
     rosterRoute,
+    service.route,
   ];
 
   const apiRoute = async (
@@ -414,32 +426,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       if (matched !== null) return matched;
     }
     const route = requiredMapValue(apiRouteByPath, pathname);
-    return request.method === "GET" && route.list !== undefined
-      ? json(route.list())
-      : await create(route.kind, request);
-  };
-
-  const pageItemRoute = async (
-    request: Request,
-    pathname: string,
-  ): Promise<Response> => {
-    const pageId = Number(pathname.split("/")[4]);
-    if (request.method === "GET") {
-      const itemForms = pageItems
-        .filter((item) => item.pageId === pageId)
-        .map(
-          (item) =>
-            `<form method="post" action="/admin/site/pages/${pageId}/items/listing/${item.listingId}/remove">${FORM_TOKEN}</form>`,
-        )
-        .join("");
-      const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"></form>`;
-      return htmlPage(itemForms + addForm);
+    if (request.method === "GET" && route.list !== undefined) {
+      if (options.refuseList === route.kind) {
+        return json({ error: `${route.kind} list refused` }, 500);
+      }
+      return json(route.list());
     }
-    if (options.refusePageItem === true) return htmlPage("refused", 400);
-    const body = new URLSearchParams(await request.text());
-    // single-assignment-ignore: test fake records the new page item
-    pageItems.push({ listingId: Number(body.get("itemId")), pageId });
-    return redirect(`/admin/site/pages/${pageId}/items`);
+    return await create(route.kind, request);
   };
 
   const send: Send = async (request) => {
@@ -454,7 +447,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         : redirect("/admin?flash=y");
     }
     if (pathname.endsWith("/items")) {
-      return await pageItemRoute(request, pathname);
+      return forms.pageItemRoute(request, pathname);
     }
     return pathname.startsWith("/admin/features/")
       ? await featureRoute(request, pathname)
@@ -479,10 +472,12 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     listings: rows.listing,
     listingsPage,
     locations: rows.location,
-    pageItems,
+    pageItems: forms.pageItems,
     pages: rows.page,
     reviews: rows.review,
     send,
+    servicingCosts: service.costs,
+    servicingEvents: rows.event,
     transitions,
   };
 };

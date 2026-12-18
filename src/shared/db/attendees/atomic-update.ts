@@ -10,7 +10,7 @@ import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import {
   type BookingRowPin,
   bookingRowAbortGuard,
-  bookingSlotVacantGuard,
+  holdsAnswers,
   inBookingSnapshot,
   matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
@@ -38,13 +38,7 @@ import {
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import {
-  among,
-  type Condition,
-  equal,
-  or,
-  valued,
-} from "#db/select/expression.ts";
+import { among, type Condition, or, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -64,11 +58,11 @@ import { objectMetadata } from "#shared/object-tag.ts";
 
 /** A capacity check can affect no rows without an error. Break NOT NULL
  * in that case so that the batch rolls back the other writes as well. */
-export const CAPACITY_GUARD: SqlStatement = abortUnless(
+const abortEditUnless = abortUnless(
   sql`listing_attendees (listing_id, attendee_id, quantity)`,
   sql`NULL, NULL, 1`,
-)(sql`changes() != 0`);
-
+);
+export const CAPACITY_GUARD = abortEditUnless(sql`changes() != 0`);
 const editGuards = objectMetadata<SqlStatement, "changed" | "protected">();
 const changedGuard = editGuards.attach(sql`${CAPACITY_GUARD}`, "changed");
 
@@ -110,7 +104,6 @@ export type ExistingLine<Row extends BookingSlotColumns = StoredBooking> = {
   booking: Row;
 };
 
-/** Index pre-fetched booking lines by their slot key. */
 export const existingByKeyMap = (
   existing: readonly ExistingLine[],
 ): Map<string, StoredBooking> =>
@@ -126,7 +119,7 @@ export type AttendeeEditWork = {
   after: SqlStatement[];
   /** Only the caller knows what its first guard protects. */
   onGuardFailure?: (
-    guard: "capacity" | "protected" | "changed",
+    guard: "changed" | "capacity" | "protected",
   ) => Promise<never>;
 };
 
@@ -253,7 +246,6 @@ export const lineStatementFor = (
   return { guarded: edit.guarded, statement: writeLine(attendeeId, edit) };
 };
 
-/** The stored rows the desired line set no longer names. */
 const removedLines = (
   desired: readonly DesiredListingLine[],
   existingByKey: ReadonlyMap<string, StoredBooking>,
@@ -264,23 +256,13 @@ const removedLines = (
   )(existingByKey);
 };
 
-/** What an edit does with the answers of a line that it removes. A removed
- * line takes its answers with it, so the default refuses the edit. */
+/** The default refuses to delete a line with answers. */
 export type RemovedLineAnswers = "refuse" | "delete";
 
-/** The rule for a caller that did, or did not, ask to delete the answers. */
 export const removedLineAnswersFor = (
   deleteAnswers: boolean,
 ): RemovedLineAnswers => (deleteAnswers ? "delete" : "refuse");
 
-/** True for a booking row that holds answers. */
-const holdsAnswers = (row: Node<"listing_attendees">) =>
-  from(tables.attendee_answers)
-    .where((answer) => equal(answer.bookingRowId, row.id))
-    .exists();
-
-/** Abort before deleting a row that now holds a live subscription, active stock,
- *  or (when refused) answers. */
 const removedRowGuard = (
   attendeeId: number,
   booking: ListingAttendeeRow,
@@ -296,6 +278,15 @@ const removedRowGuard = (
 
 const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
+/** SQLite treats two null dates as distinct in a unique index. */
+export const bookingSlotVacantGuard = (
+  attendeeId: number,
+  slot: BookingSlotColumns,
+): SqlStatement => {
+  const guard = bookingRowAbortGuard(attendeeId, slot, () => true);
+  return editGuards.attach(guard, "changed");
+};
+
 const vacancyGuards = (
   attendeeId: number,
   { change, line }: PlannedLine,
@@ -310,15 +301,18 @@ const vacancyGuards = (
     parent_listing_id: change?.booking.parent_listing_id ?? 0,
     start_at: startAt,
   };
-  const guard = bookingSlotVacantGuard(attendeeId, slot, change?.booking.id);
-  return [editGuards.attach(guard, "changed")];
+  return [bookingSlotVacantGuard(attendeeId, slot)];
 };
 
 const writeEditStatements = (
   attendeeId: number,
   edit: PlannedLine,
 ): SqlStatement[] => {
-  if (edit.change?.unchanged) return [];
+  if (edit.change?.unchanged) {
+    const matches = inBookingSnapshot(attendeeId, edit.change.booking);
+    const exists = from(tables.listing_attendees).where(matches).exists();
+    return [editGuards.attach(abortEditUnless(exists), "changed")];
+  }
   return [
     ...vacancyGuards(attendeeId, edit),
     writeLine(attendeeId, edit),
@@ -366,7 +360,6 @@ export const buildAttendeeEditBatch = (
     removedLineAnswers,
   );
 
-/** How an edit treats capacity and the answers of removed lines. */
 type EditRules = {
   allowOverbook: boolean;
   removedLineAnswers: RemovedLineAnswers;
@@ -375,7 +368,8 @@ type EditRules = {
 /** Only service events can release all their holds. */
 export type AttendeeEditOptions = Partial<EditRules> & {
   allowEmptyLines?: boolean;
-  existingLines?: readonly ExistingLine[] | undefined;
+  /** The same lines that the caller used to resolve the desired slots. */
+  existingByKey?: ReadonlyMap<string, StoredBooking>;
   work?: AttendeeEditWork;
 };
 
@@ -428,6 +422,9 @@ const livePlanIds = mapNotNullish((booking: ListingAttendeeRow) =>
   isCancellable(booking.subscription_status) ? booking.listing_id : null,
 );
 
+export const bookingGuardKind = (failed: SqlStatement | undefined) =>
+  failed === CAPACITY_GUARD ? "capacity" : failed && editGuards.read(failed);
+
 const commitAttendeeEdit = async (
   statements: SqlStatement[],
   work: AttendeeEditWork,
@@ -439,11 +436,7 @@ const commitAttendeeEdit = async (
     if (work.onGuardFailure && index === 0 && work.before.length > 0) {
       return work.onGuardFailure("changed");
     }
-    const failed = statements[index];
-    const guard =
-      failed === CAPACITY_GUARD
-        ? "capacity"
-        : failed && editGuards.read(failed);
+    const guard = bookingGuardKind(statements[index]);
     if (!guard) throw error;
     return work.onGuardFailure
       ? work.onGuardFailure(guard)
@@ -459,16 +452,22 @@ export const applyAttendeeAtomicEdit = async (
   {
     allowEmptyLines = false,
     allowOverbook = false,
-    existingLines,
+    existingByKey: supplied,
     removedLineAnswers = "refuse",
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
   if (!allowEmptyLines && desired.length === 0) return refused("no_lines");
   if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
-  const existing = existingLines ?? (await loadExistingLines(attendeeId));
-  const existingByKey = existingByKeyMap(existing);
-  if (desired.some((line) => line.exists && !existingByKey.has(line.key))) {
+  const existingByKey =
+    supplied ?? existingByKeyMap(await loadExistingLines(attendeeId));
+  if (
+    desired.some(
+      (line) =>
+        line.exists &&
+        existingByKey.get(line.key)?.listing_id !== line.listingId,
+    )
+  ) {
     return refused("booking_changed");
   }
   // A removed subscription takes precedence over other refusals.

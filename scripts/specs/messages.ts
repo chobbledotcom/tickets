@@ -1,9 +1,41 @@
 import {
   type Envelope,
+  type StepDefinition,
   type TestStep,
   TestStepResultStatus,
 } from "@cucumber/messages";
-import { filter, flatMap, map, mapNotNullish } from "#fp";
+import * as v from "valibot";
+import {
+  filter,
+  flatMap,
+  map,
+  mapNotNullish,
+  requiredMapValue,
+  sumOf,
+  unique,
+} from "#fp";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+
+const nonEmptyTextList = v.array(NonEmptyTextSchema);
+
+export const WorkerMessageSummarySchema = v.strictObject({
+  definedSteps: nonEmptyTextList,
+  failures: nonEmptyTextList,
+  issues: nonEmptyTextList,
+  resultSuccess: v.boolean(),
+  startedCases: integerAtLeast(0),
+  usedSteps: nonEmptyTextList,
+});
+
+export type WorkerMessageSummary = v.InferOutput<
+  typeof WorkerMessageSummarySchema
+>;
+
+export interface SpecRunSummary {
+  failures: string[];
+  success: boolean;
+}
 
 const REJECTED_STATUSES = new Set([
   TestStepResultStatus.AMBIGUOUS,
@@ -11,9 +43,6 @@ const REJECTED_STATUSES = new Set([
   TestStepResultStatus.SKIPPED,
   TestStepResultStatus.UNDEFINED,
 ]);
-
-const definitionId = (message: Envelope): string | undefined =>
-  message.stepDefinition?.id;
 
 const usedDefinitionIds = (message: Envelope): string[] =>
   flatMap((step: TestStep) => [...(step.stepDefinitionIds ?? [])])([
@@ -33,25 +62,9 @@ const executionIssues = (message: Envelope): string[] => {
 };
 
 const unusedIssues = (definitions: string[], used: Set<string>): string[] =>
-  map((id: string) => `Unused Cucumber step definition ${id}`)(
-    filter((id: string) => !used.has(id))(definitions),
+  map((key: string) => `Unused Cucumber step definition ${key}`)(
+    filter((key: string) => !used.has(key))(definitions),
   );
-
-export const messageIssues = (
-  messages: Envelope[],
-  enforceUnused: boolean,
-): string[] => {
-  const definitions = mapNotNullish(definitionId)(messages);
-  const used = new Set(flatMap(usedDefinitionIds)(messages));
-  const issues = [
-    ...(messages.some((message) => message.testCaseStarted)
-      ? []
-      : ["Cucumber selected no scenarios"]),
-    ...flatMap(executionIssues)(messages),
-    ...(enforceUnused ? unusedIssues(definitions, used) : []),
-  ];
-  return [...new Set(issues)].toSorted();
-};
 
 const firstErrorLine = (message: string | undefined): string => {
   const first = message
@@ -85,7 +98,7 @@ const scenarioNameByStartId = (
 };
 
 /** One concise failure line per failed step or run hook in a Cucumber run. */
-export const failureSummaries = (messages: readonly Envelope[]): string[] => {
+const failureSummaries = (messages: readonly Envelope[]): string[] => {
   const scenarioNames = scenarioNameByStartId(messages);
   return mapNotNullish((message: Envelope): string | undefined => {
     const step = message.testStepFinished;
@@ -99,4 +112,97 @@ export const failureSummaries = (messages: readonly Envelope[]): string[] => {
     }
     return;
   })(messages);
+};
+
+const stepLocation = (step: StepDefinition): string => {
+  const uri = step.sourceReference.uri;
+  const line = step.sourceReference.location?.line;
+  const column = step.sourceReference.location?.column;
+  if (uri === undefined) return "";
+  if (line === undefined) return uri;
+  return column === undefined ? `${uri}:${line}` : `${uri}:${line}:${column}`;
+};
+
+/** Stable cross-worker key for a step definition (raw ids are random UUIDs). */
+const stableStepKey = (step: StepDefinition): string => {
+  const location = stepLocation(step);
+  const prefix = location.length > 0 ? `${location} ` : "";
+  return `${prefix}[${step.pattern.type}] ${step.pattern.source}`;
+};
+
+/** Summarize one Cucumber run's messages for single- or multi-worker evaluation. */
+export const summarizeWorkerMessages = (
+  messages: Envelope[],
+  resultSuccess: boolean,
+): WorkerMessageSummary => {
+  const keyById = envelopeMap(messages, (message) =>
+    message.stepDefinition
+      ? ([
+          message.stepDefinition.id,
+          stableStepKey(message.stepDefinition),
+        ] as const)
+      : undefined,
+  );
+  const usedSteps = unique(
+    map((id: string) => requiredMapValue(keyById, id))(
+      unique(flatMap(usedDefinitionIds)(messages)),
+    ),
+  );
+  const startedCases = filter(
+    (message: Envelope) => message.testCaseStarted !== undefined,
+  )(messages).length;
+  return {
+    definedSteps: unique([...keyById.values()]),
+    failures: failureSummaries(messages),
+    issues: unique(flatMap(executionIssues)(messages)).toSorted(),
+    resultSuccess,
+    startedCases,
+    usedSteps,
+  };
+};
+
+const selectionIssues = (
+  summaries: readonly WorkerMessageSummary[],
+): string[] => {
+  const startedCases = sumOf((s: WorkerMessageSummary) => s.startedCases)(
+    summaries,
+  );
+  if (startedCases === 0) return ["Cucumber selected no scenarios"];
+  if (summaries.some((s) => s.startedCases === 0)) {
+    return ["A Cucumber worker started no scenarios"];
+  }
+  return [];
+};
+
+/** Merge one or more worker summaries into one run outcome. */
+export const mergeWorkerSummaries = (
+  summaries: readonly WorkerMessageSummary[],
+  enforceUnused: boolean,
+): { failures: string[]; issues: string[]; success: boolean } => {
+  const defined = unique(summaries.flatMap((s) => s.definedSteps));
+  const used = new Set(summaries.flatMap((s) => s.usedSteps));
+  const issues = unique([
+    ...selectionIssues(summaries),
+    ...summaries.flatMap((s) => s.issues),
+    ...(enforceUnused ? unusedIssues(defined, used) : []),
+  ]).toSorted();
+  const success =
+    summaries.every((s) => s.resultSuccess) && issues.length === 0;
+  return {
+    failures: success
+      ? []
+      : [...summaries.flatMap((s) => s.failures), ...issues],
+    issues,
+    success,
+  };
+};
+
+/** Log every run-level issue and return the caller-facing summary. */
+export const reportSpecOutcome = (merged: {
+  failures: string[];
+  issues: string[];
+  success: boolean;
+}): SpecRunSummary => {
+  for (const issue of merged.issues) console.error(issue);
+  return { failures: merged.failures, success: merged.success };
 };

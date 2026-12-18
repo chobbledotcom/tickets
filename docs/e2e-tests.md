@@ -44,10 +44,10 @@ test. Split tests that mix all three concerns by claim rather than duplicating.
 
 **New features need Cucumber coverage when applicable.** A new feature that
 introduces an observable user journey or business rule ships with a Cucumber
-Feature alongside its direct tests. A feature that is purely technical (a
-migration, a protocol change, a performance fix, a refactor) does not need one.
-The Cucumber Feature must not be the only coverage of a production line or
-branch — keep 100% direct Deno coverage.
+Feature alongside any direct tests needed for pure logic or technical
+contracts. A feature that is purely technical (a migration, a protocol change,
+a performance fix, a refactor) does not need one. Cucumber runs count toward
+the 100% coverage gate alongside direct Deno tests.
 
 The authored hierarchy is strict:
 
@@ -124,9 +124,9 @@ Execution is equally strict:
 - A capture that is always at one address declares it. A capture of a page the
   story only finds an address for while it runs declares no address, and the
   story hands the finished one over by capture ID with `leaveEvidencePage`.
-- A Cucumber journey never supplies the only coverage of a production line or
-  branch. Keep 100% direct Deno coverage, and run direct tests before Cucumber
-  integration tests in mutation runs.
+- Cucumber runs count toward the 100% line and branch coverage gate alongside
+  direct Deno tests. Keep direct tests for pure logic and technical contracts
+  that a story cannot prove alone.
 - A migration is a replacement: delete the old narrative test in the same
   change. Temporary old/new comparison is allowed while developing, but no PR
   merges with two paths for one behavior.
@@ -135,8 +135,12 @@ Execution is equally strict:
 
 ## Running the specs
 
-- `deno task specs` — every Feature through the shared harness
-- `deno task specs:files <feature>... [--tags <expression>]` — selected Features
+- `deno task specs [--coverage]` — every Feature through the shared harness
+  (with `--coverage`, collects V8 coverage across parallel Deno workers)
+- `deno task specs:files <feature>... [--tags <expression>] [--coverage]` —
+  selected Features
+- `deno task cov:files <feature>... [--only <part>]` — scoped coverage probe
+  over selected Features, direct tests, or both
 - `deno task specs:check` — parse every Feature and validate the authored
   profile and the stable catalog
 - `deno task specs:evidence` — the cases with declared screenshot captures
@@ -207,10 +211,13 @@ imports and that are not pure. Type-only imports are free. The registry at
 ### Deleting a test
 
 A deleted test changes no `src/` file, so the gate mutates the `src/` file that
-the test mirrored. Black-box tests run in the integration stage, after the
-direct tests. A source can stand on black-box tests alone. Every mutant must
-still die. Coverage alone does not show that a test is safe to delete. A unit
-test of a pure parser can kill mutants that no page test reaches.
+the test mirrored. Black-box tests run in the integration stage after the direct
+tests, and Cucumber Features under `specs/` run in the spec stage after that.
+The runner baselines Cucumber Features on demand when a mutant survives the
+earlier stages. A source can stand on black-box tests or Cucumber Features
+alone. Every mutant must still die. Coverage alone does not show that a test is
+safe to delete. A unit test of a pure parser can kill mutants that no page test
+reaches.
 
 ### Where the requests go
 
@@ -324,8 +331,9 @@ Then finish the job:
 - Delete the old test in the same change. Two paths for one behaviour must not
   merge.
 - Run the whole gate **after** the last edit, including
-  `deno task test:coverage`. Every production line and branch under `src/` must
-  keep 100% coverage from direct Deno tests (see
+  `deno task test:coverage`. Every file in the enforced coverage scope must
+  keep 100% line and branch coverage across direct Deno tests and Cucumber runs
+  (see
   [Coverage rules when you delete tests](#coverage-rules-when-you-delete-tests)).
 - Add the story's id to the catalog test and check `deno task specs:check`.
 
@@ -436,14 +444,14 @@ green. Use `requiredWorldValue`.
 
 The coverage gate measures `src/`, `cli/`, `scripts/`, `test/blackbox/`,
 `test/specs/support/`, and `test/test-utils/` (apart from
-`test/test-utils/test-state.ts`). Cucumber runs do **not** count towards it.
+`test/test-utils/test-state.ts`). Both direct Deno tests and Cucumber runs
+count toward it, so a Cucumber story can cover production lines and branches
+and every helper under `test/specs/support/` stays held to 100% line and
+branch coverage.
 
-- **Deleting a test can orphan a helper under `test/test-utils/`.** When the
-  only remaining caller of a shared helper is a story, move it to
-  `test/specs/support/` (where Deno tests do not load it) or keep a direct test
-  for it.
-- **A story must never be the only cover of a production line or branch under
-  `src/`.**
+- **Deleting a test can still orphan an unused helper.** If a shared helper
+  under `test/test-utils/` or `test/specs/support/` leaves uncovered lines or
+  branches after a deletion, delete the dead helper or cover it.
 
 **A green coverage number does not mean that the contract survived.** Coverage
 counts lines, and a technical contract is usually about _conditions_, not

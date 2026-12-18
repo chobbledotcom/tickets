@@ -7,6 +7,7 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   itemTargetOf,
   type WireItem,
@@ -27,7 +28,6 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { AdminSession } from "#types";
-import { externalLinkReference } from "./api-external-sources.ts";
 
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);

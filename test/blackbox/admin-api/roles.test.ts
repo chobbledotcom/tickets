@@ -73,6 +73,8 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
   questions: { base: "questions", delete: "questionDelete" },
   redirects: { base: "redirects", delete: "redirectDelete" },
   reviews: { base: "siteReviews", delete: "reviewDelete" },
+  "service-costs": { base: "servicingCost" },
+  "service-events": { base: "servicing" },
   settings: { base: "settingsAppearance" },
   "site-pages": { base: "sitePages", delete: "sitePageDelete" },
   "stock-allocations": { base: "stockItems" },

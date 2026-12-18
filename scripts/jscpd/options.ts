@@ -28,6 +28,24 @@ interface FlagSpec {
   noun: string;
 }
 
+/** The flag that runs every declared scan in parallel. */
+const ALL_NAME = "--all";
+
+/** The mode `scripts/cpd.ts` runs in: every declared scan or one scan. */
+export type CpdRunMode =
+  | { readonly kind: "all" }
+  | { readonly kind: "single"; readonly options: ScanOptions };
+
+/** Parse `scripts/cpd.ts` arguments into `--all` or one scan. Rejects `--all`
+ *  combined with any other argument. */
+export const cpdRunMode = (input: readonly string[]): CpdRunMode => {
+  if (input.some((arg) => arg === ALL_NAME || arg.startsWith(`${ALL_NAME}=`))) {
+    if (input.length === 1 && input[0] === ALL_NAME) return { kind: "all" };
+    throw new Error("scripts/cpd.ts --all takes no other arguments");
+  }
+  return { kind: "single", options: scanOptions(input) };
+};
+
 /** The flag that names the config, the one value flag that jscpd reads. */
 const CONFIG_NAME = "--config";
 

@@ -11,8 +11,9 @@ import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
+import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
-import type { Attendee, Listing } from "#types";
+import type { Attendee, Listing, ListingWithCount } from "#types";
 import { createTestAttendee } from "./attendees.ts";
 import { createTestListing } from "./listings.ts";
 
@@ -136,13 +137,27 @@ export const bookAttendee = async (
   return result;
 };
 
+/** One attendee booked on a fresh listing, returned as its id. A payment-row
+ *  suite names the contact details and gets the row identity it needs. */
+export const bookedAttendeeId = async (
+  booking: BookAttendeeOpts,
+  maxAttendees = 50,
+): Promise<number> =>
+  bookedAttendee(
+    await bookAttendee(await createTestListing({ maxAttendees }), booking),
+  ).id;
+
 /** Create a single-capacity listing and immediately book its one slot with a
  *  fixed "first@example.com" attendee — the disposable filler used by tests
  *  that then try to book (or refund) a second, over-capacity purchase. */
 export const fillSoleCapacityListing = async (
-  unitPrice = 1000,
-): Promise<Listing> => {
-  const listing = await createTestListing({ maxAttendees: 1, unitPrice });
+  overrides: TestListingOverrides = {},
+): Promise<ListingWithCount> => {
+  const listing = await createTestListing({
+    maxAttendees: 1,
+    unitPrice: 1000,
+    ...overrides,
+  });
   await bookAttendee(listing, {
     email: "first@example.com",
     name: "First",

@@ -16,12 +16,8 @@ import {
   StockItemMoveResponseSchema,
   WarehouseInspectResponseSchema,
 } from "#shared/admin-api-stock.ts";
-import {
-  apiFaultText,
-  oneOfRule,
-  readParam,
-  requiredSingle,
-} from "#shared/param-faults.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { apiTargetQuery } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
   stockItemRefusals,
@@ -36,14 +32,10 @@ import {
   apiFailureResponse,
   apiRefusalResponse,
 } from "#shared/rest/record-failure.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { POSITIVE_WHOLE_NUMBER_RULE } from "#shared/stock/filter-parse.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import { projectMoveResponse } from "#shared/stock/move-receipt.ts";
-import {
-  type StockTargetKind,
-  StockTargetKindSchema,
-} from "#shared/stock/targets.ts";
+import { StockTargetKindSchema } from "#shared/stock/targets.ts";
 import {
   StockItemMoveCommandSchema,
   serializeWire,
@@ -51,7 +43,6 @@ import {
   wireLocationCapacity,
   wireMoveOverloadConflict,
 } from "#shared/stock/wire.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { type AdminSession, isStaffRole } from "#types";
 
 export const STOCK_PRIVATE_KEYS = {
@@ -62,28 +53,15 @@ export const STOCK_PRIVATE_KEYS = {
 export const stockRecordNotFound = (): Response =>
   apiFailureResponse("Stock record", { kind: "not-found" });
 
-const InspectKindSpec = requiredSingle(
+const parseInspectQuery = apiTargetQuery(
+  "kind",
   StockTargetKindSchema,
-  oneOfRule(StockTargetKindSchema),
-);
-
-const InspectIdSpec = requiredSingle(
-  PositiveIntSchema,
+  "id",
   POSITIVE_WHOLE_NUMBER_RULE,
 );
 
 const wireMoveResponse = serializeWire(StockItemMoveResponseSchema);
 const wireInspectResponse = serializeWire(WarehouseInspectResponseSchema);
-
-const parseInspectQuery = (
-  params: URLSearchParams,
-): Result<{ readonly id: number; readonly kind: StockTargetKind }> => {
-  const kind = readParam(params, "kind", InspectKindSpec);
-  if (!kind.ok) return errorResult(apiFaultText(kind.error));
-  const id = readParam(params, "id", InspectIdSpec);
-  if (!id.ok) return errorResult(apiFaultText(id.error));
-  return okResult({ id: id.value, kind: kind.value });
-};
 
 const wireInspectedRecord = (
   inspected: NonNullable<Awaited<ReturnType<typeof inspectWarehouseRecord>>>,
@@ -121,7 +99,7 @@ const wireInspectedRecord = (
 
 /** Bind a stock-item JSON body route sharing the primary existence probe and label. */
 export const stockItemRowBodyRoute = <Schema extends v.GenericSchema>(
-  policy: ReturnType<typeof recordJsonPolicy>,
+  destination: AdminDestinationId,
   schema: Schema,
   run: (id: number, body: v.InferOutput<Schema>) => Promise<Response>,
 ): RouteHandlerFn =>
@@ -129,7 +107,7 @@ export const stockItemRowBodyRoute = <Schema extends v.GenericSchema>(
     {
       exists: stockRowExistsPrimary(tables.stock_items),
       label: stockItemRecord.api.label,
-      policy,
+      policy: recordJsonPolicy(destination),
       schema,
     },
     (id, body) => run(id, body),
@@ -137,7 +115,7 @@ export const stockItemRowBodyRoute = <Schema extends v.GenericSchema>(
 
 /** `POST /api/admin/stock-items/:itemId/move` (`DOOR_ADMIN_LEVELS`). */
 export const handleStockItemMove: RouteHandlerFn = stockItemRowBodyRoute(
-  recordJsonPolicy("stockScanner"),
+  "stockScanner",
   StockItemMoveCommandSchema,
   async (id, command) => {
     const moved = await moveStockItem(id, command);

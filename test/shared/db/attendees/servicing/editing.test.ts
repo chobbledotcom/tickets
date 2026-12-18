@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
+import type { ServicingEvent } from "#db/attendees/servicing.ts";
 import {
+  bookingFromRow,
+  desiredLines,
   StaleServicingEditError,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
@@ -16,7 +19,9 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { bookingRow } from "#test-utils/factories.ts";
 import {
+  createAnnualInspectionEvent,
   createDailyListingPair,
   createServicingHold,
   decryptFirstServicingAttendee,
@@ -30,6 +35,7 @@ import {
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import type { Listing } from "#types";
 
 /** Writes a ten-place daily listing and a hold on it for 2099-07-01 — the shape
  * the edit-page tests below need. */
@@ -303,109 +309,151 @@ describeWithEnv(
       });
     });
 
-    it("a held listing that has been deleted shows a removal indicator", async () => {
-      // A booking row left pointing at a deleted listing (an orphaned hold, e.g.
-      // from a partial failure or direct DB edit) must not be silently hidden:
-      // the edit page surfaces a "will be removed on save" indicator so the
-      // operator sees the repair instead of a form that quietly drops it.
-      const { holdId, listing } = await createHeldListing("Doomed Room", 3);
-      // Delete the listing row directly, leaving the booking link in place —
-      // the inconsistent state the indicator is for.
-      await getDb().execute(sql`DELETE FROM listings WHERE id = ${listing.id}`);
-
-      const body = await renderAdminPage(`/admin/servicing/${holdId}`);
-      expectIncludesAll(body, ["no longer exist", "will be removed"]);
-    });
-
-    it("throws ServiceBookingChanged when a concurrent write shifts booking dates mid-edit", async () => {
-      const { holdId, listing } = await createHeldListing("Race Room", 1);
-      await getDb().execute(
-        sql`CREATE TRIGGER test_shift_servicing_end AFTER UPDATE ON attendees
-            BEGIN
-              UPDATE listing_attendees SET end_at = '2099-07-05T00:00:00.000Z'
-              WHERE attendee_id = NEW.id;
-            END`,
-      );
+    /** Await a refused edit and give back its stale-edit error. */
+    const staleRefusal = async (
+      attempt: Promise<unknown>,
+    ): Promise<StaleServicingEditError> => {
       try {
-        await expect(
-          updateServicingEvent(holdId, {
-            bookings: [
-              { date: "2099-07-01", listingId: listing.id, quantity: 2 },
-            ],
-            name: "Race Room Updated",
-          }),
-        ).rejects.toMatchObject({ name: "ServiceBookingChanged" });
-      } finally {
-        await getDb().execute(sql`DROP TRIGGER test_shift_servicing_end`);
+        await attempt;
+      } catch (error) {
+        if (error instanceof StaleServicingEditError) return error;
+        throw error;
       }
+      throw new Error("Expected the edit to be refused");
+    };
+
+    /** Race one edit against a hold drift, and give back the refusal. */
+    const refusedAfterHoldDrift = async (
+      drift: (
+        event: ServicingEvent,
+        hall: Listing,
+        studio: Listing,
+      ) => Promise<void>,
+    ): Promise<{
+      event: ServicingEvent;
+      hall: Listing;
+      reason: StaleServicingEditError;
+      studio: Listing;
+    }> => {
+      const [hall, studio] = await createDailyListingPair("Hall", "Studio");
+      const event = await createAnnualInspectionEvent(hall, studio);
+      const revision = servicingStateRevision(event);
+      using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
+        const result = await read();
+        await drift(event, hall, studio);
+        return result;
+      });
+      const reason = await staleRefusal(
+        updateServicingEvent(
+          event.id,
+          { bookings: event.bookings, name: "Renamed" },
+          revision,
+        ),
+      );
+      expect(reason).toBeInstanceOf(StaleServicingEditError);
+      return { event, hall, reason, studio };
+    };
+
+    it("rejects inside the write guard if a held listing switches type after the first read", async () => {
+      const { event } = await refusedAfterHoldDrift(async (_event, hall) => {
+        await getDb().execute(
+          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+        );
+      });
+      expect((await getServicingEvent(event.id))?.name).toBe(
+        "Annual Inspection",
+      );
     });
 
-    it("preserves full slot identity including parent and package in desiredLines", async () => {
-      const { bookingFromRow, desiredLines } = await import(
-        "#db/attendees/servicing-rules.ts"
+    it("rejects inside the write guard when a hold's type and parent path drift together", async () => {
+      const { event, hall, reason, studio } = await refusedAfterHoldDrift(
+        async (event, hall, studio) => {
+          await getDb().execute(
+            sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+          );
+          await getDb().execute(
+            sql`UPDATE listing_attendees SET parent_listing_id = ${studio.id}
+                 WHERE attendee_id = ${event.id} AND listing_id = ${hall.id}`,
+          );
+        },
       );
-      const { bookingRow } = await import("#test-utils/factories.ts");
-      const standalone = bookingRow({
+      expect(reason.current.listingTypes.get(hall.id)).toBe("standard");
+      expect(
+        reason.current.bookings.find(({ listingId }) => listingId === hall.id)
+          ?.parentListingId,
+      ).toBe(studio.id);
+      expect((await getServicingEvent(event.id))?.name).toBe(
+        "Annual Inspection",
+      );
+    });
+
+    it("edits the hold in the chosen package, not the separate hold for the same day", () => {
+      const span = {
         end_at: "2099-07-02T00:00:00Z",
         listing_id: 10,
-        package_group_id: 0,
-        parent_listing_id: 0,
         quantity: 1,
         start_at: "2099-07-01T00:00:00Z",
-      });
+      };
+      const standalone = bookingRow(span);
       const packaged = bookingRow({
-        end_at: "2099-07-02T00:00:00Z",
-        listing_id: 10,
+        ...span,
         package_group_id: 7,
         parent_listing_id: 3,
         quantity: 2,
-        start_at: "2099-07-01T00:00:00Z",
       });
-      expect(bookingFromRow(standalone)).toEqual({
+      const hold = {
         date: "2099-07-01",
         durationDays: 1,
         listingId: 10,
         quantity: 1,
-      });
-      expect(bookingFromRow(packaged)).toEqual({
-        date: "2099-07-01",
-        durationDays: 1,
-        listingId: 10,
+      };
+      expect(bookingFromRow(standalone)).toEqual(hold);
+      const saved = bookingFromRow(packaged);
+      expect(saved).toEqual({
+        ...hold,
         packageGroupId: 7,
         parentListingId: 3,
         quantity: 2,
       });
-      const lines = desiredLines(
-        {
-          bookings: [
-            {
-              date: "2099-07-01",
-              durationDays: 1,
-              listingId: 10,
-              packageGroupId: 7,
-              parentListingId: 3,
-              quantity: 4,
-            },
-          ],
-          name: "Packaged Hold",
-        },
-        [
-          { booking: standalone, key: "10|2099-07-01T00:00:00Z|0|0" },
-          { booking: packaged, key: "10|2099-07-01T00:00:00Z|3|7" },
-        ],
-      );
+      const changed = { ...saved, quantity: 4 };
+      const key = "10|2099-07-01T00:00:00Z|3|7";
+      const lines = desiredLines({ bookings: [changed], name: "Repairs" }, [
+        { booking: packaged, key },
+        { booking: standalone, key: "10|2099-07-01T00:00:00Z|0|0" },
+      ]);
       expect(lines).toEqual([
         {
-          date: "2099-07-01",
-          durationDays: 1,
+          ...hold,
           exists: true,
-          key: "10|2099-07-01T00:00:00Z|3|7",
-          listingId: 10,
+          key,
           packageGroupId: 7,
           parentListingId: 3,
           quantity: 4,
         },
       ]);
+    });
+
+    it("rolls back an edit without a revision if the hold end changes during the write", async () => {
+      const { holdId, listing } = await createHeldListing("Race Room", 1);
+      const before = await getServicingEvent(holdId);
+      await expect(
+        withDbFault(
+          sql`CREATE TRIGGER test_shift_servicing_end AFTER UPDATE ON attendees
+              BEGIN
+                UPDATE listing_attendees SET end_at = '2099-07-05T00:00:00.000Z'
+                WHERE attendee_id = NEW.id;
+              END`,
+          "test_shift_servicing_end",
+          () =>
+            updateServicingEvent(holdId, {
+              bookings: [
+                { date: "2099-07-01", listingId: listing.id, quantity: 2 },
+              ],
+              name: "Race Room Updated",
+            }),
+        ),
+      ).rejects.toMatchObject({ name: "ServicingInputError" });
+      expect(await getServicingEvent(holdId)).toEqual(before);
     });
   },
 );

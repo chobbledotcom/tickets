@@ -1,5 +1,6 @@
 /** Listing deletion and owned-row cleanup. */
 
+import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { clearAttributeLinksStatement } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
@@ -23,6 +24,22 @@ export const deleteListing = async (
   const ofListing = { listingId };
   const statements: SqlStatement[] = [
     deleteAllocationsForListingStatement(listingId),
+    // Move to the earliest surviving dated hold, or keep the deleted hold's date.
+    sql`UPDATE attendees AS attendee
+           SET service_date = COALESCE(
+             (SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold
+               WHERE hold.attendee_id = attendee.id
+                 AND hold.listing_id != ${listingId}
+                 AND hold.quantity > 0),
+             (SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold
+               WHERE hold.attendee_id = attendee.id
+                 AND hold.quantity > 0)
+           )
+         WHERE attendee.kind = ${SERVICING_KIND}
+           AND attendee.id IN (
+             SELECT held.attendee_id FROM listing_attendees AS held
+              WHERE held.listing_id = ${listingId} AND held.start_at IS NOT NULL
+           )`,
     deleteFrom(tables.listing_attendees).where(ofListing),
     deleteFrom(tables.listing_questions).where(ofListing),
     clearAttributeLinksStatement({ id: listingId, kind: "listing" }),

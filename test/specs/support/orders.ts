@@ -11,11 +11,10 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import {
-  type JourneyCatalog,
   type JourneyCatalogSpec,
   type OrderJourneyCtx,
+  type OrderJourneySpec,
   runOrderJourney,
-  type StoredOrderRow,
 } from "#test-utils/order-journey.ts";
 
 /** What the shop sells for this story, kept until the customer orders. */
@@ -29,13 +28,7 @@ export const orderCatalog = (
 /** The customer places the order, through the real buyer journey. */
 export const orderJourney = async (
   world: TicketsWorld,
-  spec: {
-    form: (catalog: JourneyCatalog) => Record<string, string>;
-    paid?: boolean;
-    rows: (catalog: JourneyCatalog) => StoredOrderRow[];
-    select: { packages: string[]; listings: string[]; date?: string };
-    through?: (ctx: OrderJourneyCtx) => Promise<void>;
-  },
+  spec: Omit<OrderJourneySpec, "catalog">,
 ): Promise<OrderJourneyCtx> => {
   const ctx = await runOrderJourney({
     catalog: requiredWorldValue(world.orderCatalogSpec, "what the shop sells"),

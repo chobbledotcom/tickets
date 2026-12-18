@@ -9,6 +9,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { uploadImage } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { moveLocation } from "#test/blackbox/stock/locations.ts";
@@ -19,10 +20,6 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
-
-/** Tiny valid 1x1 PNG encoded as base64 for image API uploads. */
-const TINY_PNG_BASE64 =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8m4AAAAASUVORK5CYII=";
 
 const managerApp = async () =>
   createApp(inProcess, await createTestManagerSession());
@@ -138,14 +135,9 @@ describeWithEnv(
         const editor = await editorApp();
 
         // Create a library image via API.
-        const uploaded = await room.api.post("/api/admin/images", {
+        const { id: imageId } = await uploadImage(room.api, "Speaker photo", {
           alt_text: "Speaker photo",
-          content_type: "image/png",
-          file: TINY_PNG_BASE64,
-          name: "Speaker photo",
         });
-        expect(uploaded.status).toBe(201);
-        const imageId = (uploaded.body as { image: { id: number } }).image.id;
 
         // Owner sees stock_item and stock_location in /api/admin/item-links and image edit page.
         const links = await room.api.get("/api/admin/item-links");
@@ -217,14 +209,9 @@ describeWithEnv(
         );
 
         // Editor cannot attach a warehouse target via API (nor HTML form), while allowed PUTs work.
-        const freeUpload = await room.api.post("/api/admin/images", {
+        const { id: freeImageId } = await uploadImage(room.api, "Free photo", {
           alt_text: "Free photo",
-          content_type: "image/png",
-          file: TINY_PNG_BASE64,
-          name: "Free photo",
         });
-        const freeImageId = (freeUpload.body as { image: { id: number } }).image
-          .id;
         const editorApi = createSessionApi(
           editor.target,
           editor.cookieHeader(),

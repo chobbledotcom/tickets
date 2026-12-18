@@ -16,23 +16,50 @@ export type SchemaShape =
   | { kind: "picklist"; options: readonly string[] }
   | { kind: "string" }
   | { kind: "unknown"; type: string }
-  | { kind: "whole_number"; min: number };
+  | { kind: "whole_number"; min: number }
+  | { kind: "whole_number_range"; max: number; min: number };
 
-type PipeAction = { readonly requirement?: unknown; readonly type: string };
+type PipeItem = {
+  readonly pipe?: readonly PipeItem[];
+  readonly requirement?: unknown;
+  readonly type: string;
+};
 
-/** Read integer-with-minimum constraints attached via `v.pipe(...)`. */
+/** Collect every pipe action across nested `v.pipe(...)` wrappers. */
+const pipeActionsOf = (schema: PipeItem): readonly PipeItem[] => {
+  const pipe = schema.pipe;
+  if (!pipe) return [];
+  return pipe.flatMap((item) =>
+    // recursion-ignore: bounded by static schema nesting depth
+    item.pipe ? pipeActionsOf(item) : [item],
+  );
+};
+
+/** Numeric bounds carried by pipe actions of `type` (`min_value` or `max_value`). */
+const numericBounds = (
+  actions: readonly PipeItem[],
+  type: "max_value" | "min_value",
+): number[] =>
+  actions.flatMap((item) =>
+    item.type === type && typeof item.requirement === "number"
+      ? [item.requirement]
+      : [],
+  );
+
+/** Read integer-with-minimum (and optional maximum) constraints across nested
+ *  `v.pipe(...)` wrappers. */
 const numberShapeOf = (schema: v.GenericSchema): SchemaShape => {
-  const pipe = (schema as { readonly pipe?: readonly PipeAction[] }).pipe;
-  if (!pipe) return { kind: "number" };
-  const isWhole = pipe.some(
+  const actions = pipeActionsOf(schema as PipeItem);
+  const isWhole = actions.some(
     (item) => item.type === "integer" || item.type === "safe_integer",
   );
-  const minAction = pipe.find(
-    (item) => item.type === "min_value" && typeof item.requirement === "number",
-  );
-  return isWhole && minAction !== undefined
-    ? { kind: "whole_number", min: minAction.requirement as number }
-    : { kind: "number" };
+  const mins = numericBounds(actions, "min_value");
+  if (!isWhole || mins.length === 0) return { kind: "number" };
+  const min = Math.max(...mins);
+  const maxes = numericBounds(actions, "max_value");
+  return maxes.length > 0
+    ? { kind: "whole_number_range", max: Math.min(...maxes), min }
+    : { kind: "whole_number", min };
 };
 
 /** An optional never field rejects a key. No JSON value can set it. */

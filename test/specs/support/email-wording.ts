@@ -12,6 +12,7 @@ import {
   buildTemplateData,
   renderEmailContent,
 } from "#shared/email-renderer.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import {
   openAdminPage,
@@ -121,13 +122,11 @@ export const wordingTheBoxesWouldSend: ReadsTheEmailBoxes = async (
 ) => {
   const form = await emailForm(world, which);
   const values = new URLSearchParams(extractFormEntries(form));
-  return threeParts((part) => {
-    const sent = values.get(part);
+  return threeParts((part) =>
     // A missing box is not an empty one. Without this the caller compares
     // three absent controls against three empty strings and passes.
-    if (sent === null) throw new Error(`No ${part} box for the ${which} email`);
-    return sent;
-  });
+    requireValue(values.get(part), `No ${part} box for the ${which} email`),
+  );
 };
 
 /** What the site would really send for one email right now, rendered. A story
@@ -168,10 +167,10 @@ export const subjectShownBehindTheBox = async (
   which: EmailTemplateType,
 ): Promise<string | null> => {
   const form = await emailForm(world, which);
-  return (
-    form.querySelector('input[name="subject"]')?.getAttribute("placeholder") ??
-    null
-  );
+  return requireValue(
+    form.querySelector('input[name="subject"]'),
+    `No subject box for the ${which} email`,
+  ).getAttribute("placeholder");
 };
 
 /** The fixed words of a template: everything outside its `{{ }}` and `{% %}`
@@ -179,21 +178,27 @@ export const subjectShownBehindTheBox = async (
  * survive into the email whatever data went in — and the two emails' defaults
  * start with different words, so it says which default was used. */
 export const firstFixedWordsOf = (template: string): string =>
-  template
-    .split(/\{\{[^}]*\}\}|\{%[^%]*%\}/)
-    .map((part) => part.trim())
-    .find((part) => part.length > 3) ?? "";
+  requireValue(
+    template
+      .split(/\{\{[^}]*\}\}|\{%[^%]*%\}/)
+      .map((part) => part.trim())
+      .find((part) => part.length > 3),
+    "The template has no fixed words",
+  );
 
 /** What one body box carries for the owner: the wording the link would fill
  * in, and the hint shown while the box is empty. Both live on the same tag, so
- * one read answers for both. Null means the page renders no such box. */
+ * one read answers for both. */
 export const whatTheBoxCarries = (
   page: PageScope,
   box: string,
 ): { fillsInWith: string | null; hint: string | null } => {
-  const control = pageRoot(page).querySelector(`textarea[id="${box}"]`);
+  const control = requireValue(
+    pageRoot(page).querySelector(`textarea[id="${box}"]`),
+    `No ${box} box on the page`,
+  );
   return {
-    fillsInWith: control?.getAttribute("data-default-tpl") ?? null,
-    hint: control?.getAttribute("placeholder") ?? null,
+    fillsInWith: control.getAttribute("data-default-tpl"),
+    hint: control.getAttribute("placeholder"),
   };
 };

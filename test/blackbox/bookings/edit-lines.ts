@@ -1,10 +1,12 @@
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { boxText } from "#test/blackbox/settings.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
+
+export const SAT = "2026-12-19";
+export const SUN = "2026-12-20";
 
 export const editLineIndexFor = (html: string, listingId: number): string =>
   requireValue(
@@ -34,7 +36,6 @@ export const submitEdits = (
 
 export const addDailyRig = (api: Api, name: string) =>
   addListing(api, {
-    bookable_days: VALID_DAY_NAMES,
     customisable_days: true,
     day_prices: { 1: 0, 2: 0, 3: 0 },
     duration_days: 3,

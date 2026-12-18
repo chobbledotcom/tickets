@@ -3,10 +3,8 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { stripeApi } from "#shared/stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  stripeClient,
-  stripeSubscription,
-} from "#test-utils/stripe/fixtures.ts";
+import { stripeClient } from "#test-utils/stripe/fixtures.ts";
+import { stripeSubscription } from "#test-utils/stripe/payloads.ts";
 
 describeWithEnv("Stripe subscription cancel", { db: true }, () => {
   it("asks Stripe to cancel the subscription and reads its answer", async () => {

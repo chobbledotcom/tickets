@@ -7,6 +7,7 @@ import { compact } from "#fp";
 import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
 import { encodeBody } from "#routes/response.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
+import { SLUG_PATTERN } from "#shared/booking-embed.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
 import {
   getEmbedHosts,
@@ -18,6 +19,7 @@ import { guideVideoOrigins } from "#shared/guide-video.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
 import { providerCheckoutFormOrigins } from "#shared/payment-providers.ts";
+import { getEmbedFrameOrigins } from "#shared/request-context.ts";
 import type { PaymentProviderType } from "#types";
 
 /**
@@ -62,6 +64,7 @@ export const buildCspHeader = (
   assetCdnOrigin: string | null = ASSET_CDN_ORIGIN,
   bunnyFonts = false,
   guideOrigins: readonly string[] = guideVideoOrigins(currentGuideVideos()),
+  embedFrameOrigins: readonly string[] = [],
 ): string => {
   // The buyer's form posts straight to the provider's hosted checkout, so the
   // policy must name that provider's origins or the browser blocks the
@@ -72,6 +75,10 @@ export const buildCspHeader = (
     provider === null
       ? []
       : providerCheckoutFormOrigins(provider, payment?.sandbox === true);
+  const frameSources =
+    assetCdnOrigin || embedFrameOrigins.length > 0
+      ? compact(["'self'", assetCdnOrigin, ...embedFrameOrigins])
+      : [];
 
   return compact([
     embeddable ? null : "frame-ancestors 'none'",
@@ -79,9 +86,8 @@ export const buildCspHeader = (
     `img-src ${["'self'", "https://tile.openstreetmap.org", ...guideOrigins].join(" ")}`,
     "base-uri 'self'",
     "object-src 'none'",
-    ...(assetCdnOrigin
-      ? [`script-src 'self' ${assetCdnOrigin}`, `frame-src ${assetCdnOrigin}`]
-      : []),
+    assetCdnOrigin ? `script-src 'self' ${assetCdnOrigin}` : null,
+    frameSources.length > 0 ? `frame-src ${frameSources.join(" ")}` : null,
     // The admin guide modal plays the CDN-hosted MP4. Its origin can differ from
     // the asset origin, and a site with no published videos names no extra host.
     guideOrigins.length > 0 ? `media-src ${guideOrigins.join(" ")}` : null,
@@ -118,13 +124,12 @@ export const getSecurityHeaders = (
   };
 };
 
-/** One slug: letter/number runs joined by single hyphens or underscores. */
-const SLUG = "[a-z0-9]+(?:[-_][a-z0-9]+)*";
-
 /** Matches /ticket/ with one or more slugs separated by +. Only a public
  *  ticket page is embeddable. Paths are normalized to strip trailing
  *  slashes. */
-export const EMBEDDABLE_PATH = new RegExp(`^/ticket/${SLUG}(?:\\+${SLUG})*$`);
+export const EMBEDDABLE_PATH = new RegExp(
+  `^/ticket/${SLUG_PATTERN}(?:\\+${SLUG_PATTERN})*$`,
+);
 
 /** The paths the public site serves when its feature is on. They are the
  *  home page, the listings page, the terms, the news pages, the custom
@@ -133,7 +138,7 @@ export const EMBEDDABLE_PATH = new RegExp(`^/ticket/${SLUG}(?:\\+${SLUG})*$`);
  *  visitor-facing page the site feature serves matches. The paths are
  *  normalized to strip trailing slashes. */
 export const PUBLIC_SITE_PATH = new RegExp(
-  `^(?:/|/listings|/category/${SLUG}|/terms|/contact|/order|/news(?:/${SLUG})?|/page/${SLUG})$`,
+  `^(?:/|/listings|/category/${SLUG_PATTERN}|/terms|/contact|/order|/news(?:/${SLUG_PATTERN})?|/page/${SLUG_PATTERN})$`,
 );
 
 /**
@@ -205,6 +210,8 @@ export const applySecurityHeaders = async (
     isBotpoisonEnabled(),
     ASSET_CDN_ORIGIN,
     settingsRead.customCssBunnyFonts,
+    undefined,
+    getEmbedFrameOrigins(),
   );
   const frameAncestors = embeddable
     ? buildFrameAncestors(await getEmbedHosts())

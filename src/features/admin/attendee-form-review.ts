@@ -6,7 +6,6 @@ import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import {
   type BookingSnapshot,
   bookingEditDecision,
@@ -16,17 +15,17 @@ import {
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { sameOn } from "#fp";
 import { t } from "#i18n";
-import {
-  bookingDurationDays,
-  resolveSharedDates,
-  type SharedDates,
-} from "#routes/admin/attendee-form-dates.ts";
+import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
   type AttendeeFormLine,
   desiredLineFor,
   isRetainedLine,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
+import {
+  resolveBookingTimings,
+  type SharedDates,
+} from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -66,10 +65,25 @@ const sameSharedDates = sameOn<SharedDates>(
 export const hasReviewedLines = (form: ParsedAttendeeForm): boolean =>
   form.lines.some((line) => Boolean(line.reviewed));
 
+/** The shared dates of the reviewed lines. Only daily listings count, the
+ * same rule the live shared dates follow. */
 export const reviewedDates = (form: ParsedAttendeeForm): SharedDates =>
-  resolveSharedDates(
-    form.lines.flatMap(({ reviewed }) =>
-      reviewed ? [{ end_at: reviewed.endAt, start_at: reviewed.startAt }] : [],
+  resolveBookingTimings(
+    form.lines.flatMap(({ listing, reviewed }) =>
+      listing &&
+      countsPerDate(listing.listingType) &&
+      reviewed?.startAt &&
+      reviewed.endAt
+        ? [
+            {
+              dayCount: bookingDurationDays({
+                end_at: reviewed.endAt,
+                start_at: reviewed.startAt,
+              }),
+              startDate: reviewed.startAt.slice(0, 10),
+            },
+          ]
+        : [],
     ),
   );
 
@@ -86,10 +100,8 @@ type LineClassification =
   | { readonly kind: "conflict" }
   | {
       readonly desired: DesiredListingLine;
-      readonly existing?: ExistingLine;
       readonly kind: "keep";
     }
-  | { readonly existing: ExistingLine; readonly kind: "remove" }
   | { readonly kind: "skip" };
 
 const proposedValues = (
@@ -110,11 +122,9 @@ const liveLineOutcome = (
   live: StoredBooking,
   wanted: DesiredListingLine | null,
 ): LineClassification => {
-  const existing = { booking: live, key };
-  if (wanted === null) return { existing, kind: "remove" };
+  if (wanted === null) return { kind: "skip" };
   return {
     desired: decision === "preserve" ? liveDesiredLine(key, live) : wanted,
-    existing,
     kind: "keep",
   };
 };
@@ -179,25 +189,14 @@ const classifyBlankLine = (
     : { desired: wanted, kind: "keep" };
 };
 
-const existingOf = (outcome: LineClassification): ExistingLine[] => {
-  if (outcome.kind === "remove") return [outcome.existing];
-  if (outcome.kind === "keep" && outcome.existing !== undefined) {
-    return [outcome.existing];
-  }
-  return [];
-};
-
-export type ReconciledEditLines =
+type ReconciledEditLines =
   | { readonly ok: false }
   | {
       readonly desired: DesiredListingLine[];
-      readonly existingLines: ExistingLine[];
       readonly ok: true;
     };
 
-/** Reconcile submitted edit form lines against live DB rows. Untouched no-op
- *  lines preserve concurrent edits. Changed or removed lines fail closed on
- *  stale quantities or dates. */
+/** A reviewed form leaves new rows alone. A direct POST replaces the line set. */
 export const reconcileEditLines = (
   parsed: ParsedAttendeeForm,
   existingByKey: ReadonlyMap<string, StoredBooking>,
@@ -224,23 +223,15 @@ export const reconcileEditLines = (
   if (outcomes.some((outcome) => outcome.kind === "conflict")) {
     return { ok: false };
   }
+  const edits = outcomes.flatMap((outcome) =>
+    outcome.kind === "keep" ? [outcome.desired] : [],
+  );
+  if (!hasReviewed) return { desired: edits, ok: true };
   const submittedKeys = nonEmptyLineKeys(parsed.lines);
-  const unseenLive: ExistingLine[] = [...existingByKey.entries()]
-    .filter(([key]) => !submittedKeys.has(key))
-    .map(([key, booking]) => ({ booking, key }));
-  const desired: DesiredListingLine[] = [
-    ...outcomes.flatMap((outcome) =>
-      outcome.kind === "keep" ? [outcome.desired] : [],
-    ),
-    ...(hasReviewed
-      ? unseenLive.map(({ booking, key }) => liveDesiredLine(key, booking))
-      : []),
-  ];
-  const existingLines: ExistingLine[] = [
-    ...outcomes.flatMap((outcome) => existingOf(outcome)),
-    ...unseenLive,
-  ];
-  return { desired, existingLines, ok: true };
+  const unseen = [...existingByKey].flatMap(([key, booking]) =>
+    submittedKeys.has(key) ? [] : [liveDesiredLine(key, booking)],
+  );
+  return { desired: edits.concat(unseen), ok: true };
 };
 
 const addedElsewhereError = (live: ListingAttendeeRow): string =>

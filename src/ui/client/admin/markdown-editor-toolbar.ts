@@ -14,19 +14,20 @@
  */
 
 import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import { schema } from "prosemirror-markdown";
 import type { MarkType, NodeType } from "prosemirror-model";
 import { wrapInList } from "prosemirror-schema-list";
-import type { Command, EditorState } from "prosemirror-state";
-import type { EditorView } from "prosemirror-view";
+import { type Command, type EditorState, Plugin } from "prosemirror-state";
+import type { EditorView, NodeViewConstructor } from "prosemirror-view";
 import { range } from "#fp";
+import { stateCell } from "#shared/fp-cells.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { isAdminModalOpen } from "#src/ui/client/admin/modal.ts";
 import {
   createElement,
   labeledButton,
   setDomProps,
 } from "#src/ui/client/dom.ts";
-
-const { marks, nodes } = schema;
+import { markdownMarks, markdownNodes } from "./markdown-editor-setup.ts";
 
 /** True when `type` is active across the selection (or stored for an empty
  * selection, so a just-clicked Bold button lights up before typing). */
@@ -55,7 +56,9 @@ const headingActive =
   (level: number) =>
   (state: EditorState): boolean => {
     const parent = state.selection.$from.parent;
-    return parent.type === nodes.heading && parent.attrs.level === level;
+    return (
+      parent.type === markdownNodes.heading && parent.attrs.level === level
+    );
   };
 
 /** Run a plain command against the view, then return focus to the editor. */
@@ -72,14 +75,14 @@ const toggleHeading =
   (level: number) =>
   (view: EditorView): void => {
     const command = headingActive(level)(view.state)
-      ? setBlockType(nodes.paragraph)
-      : setBlockType(nodes.heading, { level });
+      ? setBlockType(markdownNodes.paragraph)
+      : setBlockType(markdownNodes.heading, { level });
     runCommand(command)(view);
   };
 
 /** Toggle a link: strip an existing one, else prompt for a URL and apply it. */
 const toggleLink = (view: EditorView): void => {
-  const type = marks.link;
+  const type = markdownMarks.link;
   if (markActive(view.state, type)) {
     toggleMark(type)(view.state, view.dispatch);
   } else {
@@ -105,21 +108,21 @@ export interface ToolbarItem {
 /* jscpd:ignore-start -- static markdown toolbar button definitions, not code */
 export const TOOLBAR_ITEMS: ToolbarItem[] = [
   {
-    isActive: (state) => markActive(state, marks.strong),
+    isActive: (state) => markActive(state, markdownMarks.strong),
     key: "bold",
     label: "Bold",
-    run: runCommand(toggleMark(marks.strong)),
+    run: runCommand(toggleMark(markdownMarks.strong)),
     text: "B",
   },
   {
-    isActive: (state) => markActive(state, marks.em),
+    isActive: (state) => markActive(state, markdownMarks.em),
     key: "italic",
     label: "Italic",
-    run: runCommand(toggleMark(marks.em)),
+    run: runCommand(toggleMark(markdownMarks.em)),
     text: "I",
   },
   {
-    isActive: (state) => markActive(state, marks.link),
+    isActive: (state) => markActive(state, markdownMarks.link),
     key: "link",
     label: "Link",
     run: toggleLink,
@@ -133,24 +136,24 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
     text: "H2",
   },
   {
-    isActive: inAncestor(nodes.bullet_list),
+    isActive: inAncestor(markdownNodes.bullet_list),
     key: "bullet",
     label: "Bulleted list",
-    run: runCommand(wrapInList(nodes.bullet_list, { tight: true })),
+    run: runCommand(wrapInList(markdownNodes.bullet_list, { tight: true })),
     text: "• List",
   },
   {
-    isActive: inAncestor(nodes.ordered_list),
+    isActive: inAncestor(markdownNodes.ordered_list),
     key: "ordered",
     label: "Numbered list",
-    run: runCommand(wrapInList(nodes.ordered_list, { tight: true })),
+    run: runCommand(wrapInList(markdownNodes.ordered_list, { tight: true })),
     text: "1. List",
   },
   {
-    isActive: inAncestor(nodes.blockquote),
+    isActive: inAncestor(markdownNodes.blockquote),
     key: "quote",
     label: "Quote",
-    run: runCommand(wrapIn(nodes.blockquote)),
+    run: runCommand(wrapIn(markdownNodes.blockquote)),
     text: "Quote",
   },
 ];
@@ -199,4 +202,80 @@ export const createToolbar = (view: EditorView): Toolbar => {
       }
     },
   };
+};
+
+/** One picker control for the toolbar row and its companion ProseMirror plugin. */
+export interface PickerToolbarItem {
+  element: HTMLElement;
+  plugin: Plugin;
+}
+
+/** Shared shell for modal-backed toolbar controls (image and booking pickers).
+ *  It creates the dialog button and hides it when its template is absent. It
+ *  also binds the live EditorView through a Plugin and mounts its node views. */
+export const createPickerToolbarItem = (config: {
+  className: string;
+  label: string;
+  nodeViews: Record<string, NodeViewConstructor>;
+  template: HTMLTemplateElement | null;
+  text: string;
+  wire: (
+    template: HTMLTemplateElement,
+    editor: () => EditorView,
+    button: HTMLButtonElement,
+  ) => void;
+}): PickerToolbarItem => {
+  const button = createToolbarButton(
+    config.className,
+    config.text,
+    config.label,
+  );
+  button.setAttribute("aria-haspopup", "dialog");
+  const view = stateCell<EditorView | null>(null);
+  const editor = () => requireValue(view.get(), "editor view");
+  button.hidden = config.template === null;
+  if (config.template !== null) {
+    config.wire(config.template, editor, button);
+  }
+  const plugin = new Plugin({
+    props: { nodeViews: config.nodeViews },
+    view: (editorView) => {
+      view.write(editorView);
+      return {};
+    },
+  });
+  return { element: button, plugin };
+};
+
+/** Replace the current editor selection with one block atom node. */
+export const insertBlockAtom = (
+  view: EditorView,
+  type: NodeType,
+  attrs: Record<string, string>,
+): void => {
+  view.dispatch(
+    view.state.tr.replaceSelectionWith(type.create(attrs)).scrollIntoView(),
+  );
+};
+
+/** Run an async picker load while its modal stays open, guarding against a
+ *  destroyed editor or a modal closed before the fetch settles. */
+export const openModalPickerLoad = async <T>(
+  picker: {
+    editor: () => EditorView;
+    key: string;
+    library: { load: () => Promise<T[]> };
+  },
+  callbacks: {
+    onLoaded: (options: T[] | null) => void;
+    onLoading: () => void;
+    show: (onClose: () => void) => boolean;
+  },
+): Promise<void> => {
+  if (picker.editor().isDestroyed) return;
+  if (!callbacks.show(() => picker.editor().focus())) return;
+  callbacks.onLoading();
+  const options = await picker.library.load().catch(() => null);
+  if (!isAdminModalOpen(picker.key)) return;
+  callbacks.onLoaded(options);
 };

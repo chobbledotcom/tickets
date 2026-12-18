@@ -6,13 +6,7 @@ import type {
   BookingSlotColumns,
   BookingSlotValues,
 } from "#db/attendees/booking-slot.ts";
-import {
-  and,
-  type Condition,
-  equal,
-  notEqual,
-  or,
-} from "#db/select/expression.ts";
+import { and, type Condition, equal, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -84,16 +78,10 @@ export const bookingRowAbortGuard = (
     ${rows.columns(() => sql`NULL, NULL, 1`)}`;
 };
 
-/** Abort the batch if another row already occupies `slot` for `attendeeId`.
- *  Compares NULL `start_at` values as equal, unlike SQLite's unique index. */
-export const bookingSlotVacantGuard = (
-  attendeeId: number,
-  slot: BookingSlotColumns,
-  excludeRowId?: number,
-): SqlStatement =>
-  bookingRowAbortGuard(attendeeId, slot, (row) =>
-    excludeRowId === undefined ? true : notEqual(row.id, excludeRowId),
-  );
+export const holdsAnswers = (row: Node<"listing_attendees">) =>
+  from(tables.attendee_answers)
+    .where((answer) => equal(answer.bookingRowId, row.id))
+    .exists();
 
 /** Curried builder that repoints child rows from copied source booking slots
  *  onto merged target rows. */

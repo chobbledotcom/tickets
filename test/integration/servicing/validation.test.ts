@@ -91,7 +91,11 @@ describeWithEnv(
         startDate: "2026-07-01",
         [`quantity${listingId}`]: "1",
       });
-      await expectFormErrorPage(response, "Days must be 1 or greater", 422);
+      await expectFormErrorPage(
+        response,
+        "Enter a whole number from 1 to 90 for Days.",
+        422,
+      );
     };
 
     it("a day count below the declared minimum is refused on create, not clamped", async () => {
@@ -204,27 +208,34 @@ describeWithEnv(
       expect(threw).toBe(true);
     });
 
-    it("duplicate (listing, date) slots in one submission are rejected (unique-index guard)", async () => {
-      const listing = await createDailyTestListing({
+    it("duplicate listings in one submission are rejected even on different dates", async () => {
+      const first = await createDailyTestListing({
         maxAttendees: 10,
-        name: "L",
+        name: "First",
       });
-      await expectRejects(
-        createTestServicingEvent({
-          bookings: [
-            { date: "2026-07-01", listingId: listing.id, quantity: 1 },
-            { date: "2026-07-01", listingId: listing.id, quantity: 1 },
-          ],
-          name: "Boiler Service",
-        }),
-      );
-      // Different dates on the same listing are fine (control).
+      const second = await createDailyTestListing({
+        maxAttendees: 10,
+        name: "Second",
+      });
+      for (const secondDate of ["2026-07-01", "2026-07-02"]) {
+        await expectRejects(
+          createTestServicingEvent({
+            bookings: [
+              { date: "2026-07-01", listingId: first.id, quantity: 1 },
+              { date: secondDate, listingId: first.id, quantity: 1 },
+            ],
+            name: "Boiler Service",
+          }),
+          /hold each listing only once/,
+        );
+      }
+      // Distinct listings on different dates are fine (control).
       const ok = await createTestServicingEvent({
         bookings: [
-          { date: "2026-07-01", listingId: listing.id, quantity: 1 },
-          { date: "2026-07-02", listingId: listing.id, quantity: 1 },
+          { date: "2026-07-01", listingId: first.id, quantity: 1 },
+          { date: "2026-07-02", listingId: second.id, quantity: 1 },
         ],
-        name: "Two-Day Service",
+        name: "Two-Listing Service",
       });
       expect(ok.id).toBeGreaterThan(0);
     });

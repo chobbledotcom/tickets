@@ -1,11 +1,6 @@
-import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-} from "#db/attendee-types.ts";
-import type {
-  ExistingLine,
-  RemovedLineAnswers,
-} from "#db/attendees/atomic-update.ts";
+import type { DesiredListingLine } from "#db/attendee-types.ts";
+import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
@@ -16,10 +11,7 @@ import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { t } from "#i18n";
 import { saveAttendeeCreate } from "#routes/admin/attendee-create-save.ts";
-import {
-  type AttendeeEditFailure,
-  saveAttendeeEdit,
-} from "#routes/admin/attendee-edit-save.ts";
+import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
 import {
   ATTENDEE_FORM_ID,
   type ParsedAttendeeForm,
@@ -37,7 +29,7 @@ import type { Attendee, ListingWithCount } from "#types";
 /** Outcome of an atomic create/edit attempt. */
 export type SaveOutcome =
   | { ok: true; response: Response }
-  | { ok: false; reason?: AttendeeEditFailure; saveError: string };
+  | { ok: false; reason?: SaveErrorKey; saveError: string };
 
 /** The Edit tab for an attendee, carrying the return_url through. */
 const attendeeEditPath = (id: number, returnUrl: string): string => {
@@ -148,10 +140,9 @@ export const applyEdit = async (
   desired: DesiredListingLine[],
   answers: AttendeeAnswerSet | null,
   logisticsPlan: LogisticsPlan,
-  existingByKey: Map<string, ListingAttendeeRow>,
+  existingByKey: Map<string, StoredBooking>,
   taxPlan: TaxSavePlan,
   removedLineAnswers: RemovedLineAnswers,
-  existingLines?: readonly ExistingLine[],
 ): Promise<SaveOutcome> => {
   // Block marking an assigned built-site line no-quantity (no release path here).
   if (
@@ -180,7 +171,6 @@ export const applyEdit = async (
       contact: parsed,
       desired,
       existingByKey,
-      existingLines,
       extraWork: [],
       removedLineAnswers,
       statusId: parsed.statusId,

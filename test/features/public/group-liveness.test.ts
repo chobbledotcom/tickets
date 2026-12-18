@@ -14,9 +14,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
+  createDailyTestListing,
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
@@ -114,6 +116,56 @@ describeWithEnv(
       expect(batchedMembers.length).toBe(1);
       expect(singleGroupMembers.length).toBe(0);
       expect(seen.length).toBe(first.length);
+    });
+
+    it("classifies each listing once for the listings page", async () => {
+      const names = await addGroupPageFixtures("group", 40, 2);
+      const seen = await recordListingsPage(names);
+
+      // One classification covers the regular members and the page's listing
+      // cards together, so the child gate and the shared capacity read run
+      // once for the whole page instead of once per surface.
+      const childGateReads = seen.filter((sql) =>
+        sql.startsWith("SELECT DISTINCT listingParent.child_listing_id"),
+      );
+      const sharedCapacityReads = seen.filter((sql) =>
+        sql.startsWith(
+          "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
+        ),
+      );
+      expect(childGateReads.length).toBe(1);
+      expect(sharedCapacityReads.length).toBe(1);
+    });
+    it("starts the card capacity reads beside the group decision", async () => {
+      const names = await addGroupPageFixtures("group", 60, 2);
+      await enablePublicSite();
+      groups.invalidate();
+      invalidateListingsCache();
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      try {
+        using _gate = aroundDbRead(
+          (sql) =>
+            sql.startsWith("SELECT DISTINCT listingParent.child_listing_id"),
+          async (read) => {
+            const result = await read();
+            // The group decision waits on the child gate here. The cards'
+            // capacity read must already run: it starts beside the decision,
+            // not after the decision resolves.
+            expect(
+              seen.some((sql) =>
+                sql.startsWith(
+                  "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
+                ),
+              ),
+            ).toBe(true);
+            return result;
+          },
+        );
+        await assertPublicHtml("/listings", ...names);
+      } finally {
+        restore();
+      }
     });
 
     it("loads one group's members through the grouped query", async () => {
@@ -377,5 +429,28 @@ describeWithEnv("public package liveness", { db: true }, () => {
     );
 
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
+  });
+
+  it("keeps a package with an available daily member bookable under a date filter", async () => {
+    await enablePublicSite();
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Daily Bundle",
+      slug: "daily-bundle",
+    });
+    await createDailyTestListing({
+      groupId: group.id,
+      maxAttendees: 5,
+      name: "Available Day",
+    });
+    const date = new Date(Date.now() + 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const html = await assertPublicHtml(
+      `/listings?date=${date}`,
+      "Daily Bundle",
+      `/ticket/${group.slug}`,
+    );
+    assert(!html.includes("Sold out"));
   });
 });

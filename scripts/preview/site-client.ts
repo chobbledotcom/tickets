@@ -10,6 +10,7 @@ import {
   createHttpSession,
   type Send,
 } from "#scripts/http-session.ts";
+import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -48,6 +49,19 @@ export interface SiteClient {
     ...extra: [string, string][]
   ): Promise<Page>;
 }
+
+/** The owner session sends the CSRF token only on writes. */
+export const transportFor =
+  (client: SiteClient, csrfToken: string): AdminApiTransport =>
+  async ({ method, path, body }) => {
+    const answer = await client.json(
+      method,
+      path,
+      body,
+      method === "GET" ? undefined : csrfToken,
+    );
+    return { data: answer.body, status: answer.status };
+  };
 
 const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
 const INPUT_PATTERN = /<input\b[^>]*>/gi;

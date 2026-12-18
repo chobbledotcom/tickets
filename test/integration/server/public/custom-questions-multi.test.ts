@@ -8,8 +8,8 @@ import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair-named.ts";
-import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-answer-pair.ts";
+import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair.ts";
+import { createQuestionWithAnswerPair } from "#test-utils/db-helpers/question-seeds.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
 
 /** The multi-listing attendee `listingId` shares, and the set of answer ids

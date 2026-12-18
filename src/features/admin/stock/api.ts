@@ -275,7 +275,7 @@ const handleStockItemList = jsonReadRoute(
 );
 
 const handleStockItemUpdate = stockItemRowBodyRoute(
-  recordJsonPolicy(stockItemRecord.list),
+  stockItemRecord.list,
   ADMIN_API_RESOURCES["stock-items"].updateBodySchema,
   async (id, parsed) => {
     const body = parsed as Record<string, unknown>;

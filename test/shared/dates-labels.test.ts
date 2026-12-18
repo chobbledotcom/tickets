@@ -5,7 +5,6 @@ import {
   calendarGridDates,
   formatDateLabel,
   formatDateRangeLabel,
-  formatDateRangeLabelCompactEn,
   formatMonthLabel,
   formatMonthYearShortLabel,
   monthsAround,
@@ -143,48 +142,19 @@ describe("dates", () => {
     });
   });
 
-  describe("formatDateRangeLabelCompactEn", () => {
-    const cases: [label: string, start: string, end: string, out: string][] = [
-      ["same day", "2027-02-02", "2027-02-02", "2 February 2027"],
-      ["same month + year", "2027-02-02", "2027-02-03", "2–3 February 2027"],
-      [
-        "cross-month, same year",
-        "2027-02-02",
-        "2027-03-03",
-        "2 February – 3 March 2027",
-      ],
-      [
-        "cross-year",
-        "2027-02-02",
-        "2028-02-03",
-        "2 February 2027 – 3 February 2028",
-      ],
-    ];
-    for (const [label, start, end, out] of cases) {
-      it(label, () => {
-        expect(formatDateRangeLabelCompactEn(start, end)).toBe(out);
+  describe("formatDateRangeLabel", () => {
+    for (const [end, expected] of [
+      ["2027-02-03", "Tuesday 2 February 2027"],
+      ["2027-02-05", "2–4 February 2027"],
+      ["2027-03-04", "2 February – 3 March 2027"],
+      ["2028-02-04", "2 February 2027 – 3 February 2028"],
+    ] as const) {
+      it(`excludes the checkout day ${end}`, () => {
+        expect(
+          formatDateRangeLabel("2027-02-02T00:00:00Z", `${end}T00:00:00.000Z`),
+        ).toBe(expected);
       });
     }
-  });
-
-  describe("formatDateRangeLabel", () => {
-    it("returns single-day label when duration is 1 day", () => {
-      expect(
-        formatDateRangeLabel(
-          "2026-02-09T00:00:00Z",
-          "2026-02-10T00:00:00.000Z",
-        ),
-      ).toBe("Monday 9 February 2026");
-    });
-
-    it("returns compact range when duration is multi-day", () => {
-      expect(
-        formatDateRangeLabel(
-          "2027-02-02T00:00:00Z",
-          "2027-02-05T00:00:00.000Z",
-        ),
-      ).toBe("2–4 February 2027");
-    });
 
     it("returns empty string when start is null", () => {
       expect(formatDateRangeLabel(null, null)).toBe("");

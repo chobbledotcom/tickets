@@ -19,6 +19,7 @@ import {
   type PreviewCopy,
   type PreviewNote,
 } from "#shared/markdown-preview.ts";
+import { attachBookingEmbeds } from "#src/ui/client/admin/booking-embeds.ts";
 import { openAdminModal } from "#src/ui/client/admin/modal.ts";
 import {
   cloneContent,
@@ -108,6 +109,7 @@ export const initMarkdownPreview = (): void => {
         preview.replaceChildren(cloneContent(note));
       } else {
         preview.innerHTML = html;
+        attachBookingEmbeds(preview);
       }
     });
 

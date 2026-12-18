@@ -29,7 +29,7 @@ import {
   stripeCheckoutSession,
   stripeSubscription,
   subscriptionItems,
-} from "#test-utils/stripe/fixtures.ts";
+} from "#test-utils/stripe/payloads.ts";
 import {
   type StartedSubscription,
   withSubscriptionStarted,

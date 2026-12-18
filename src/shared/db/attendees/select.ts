@@ -44,7 +44,7 @@ import { from, tableNode } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
-import type { Attendee } from "#types";
+import type { Attendee, ListingType } from "#types";
 
 export type RefundedRowExprs = {
   attendeeId: Expr<number>;
@@ -214,11 +214,12 @@ export const remainingBalanceFromLedger = (
  *  per-listing columns so an attendee with no booking row reads zeros. */
 export type AttendeeJoin = "inner" | "left";
 
-/** The edit guard needs the stored dates, not the dates for display. */
+/** The edit guard needs the stored dates and each held listing's current type. */
 type StoredDates = {
   start_at: string | null;
   end_at: string | null;
   service_date: string | null;
+  listing_type: ListingType | null;
 };
 
 /**
@@ -308,6 +309,8 @@ const FIELD_SQL: Record<AttendeeField, (join: AttendeeJoin) => SqlStatement> = {
     listingIntColumn(join, "attachment_downloads"),
   end_at: () => sql`listingAttendee.end_at AS end_at`,
   end_date: () => sql`SUBSTR(listingAttendee.end_at, 1, 10) as end_date`,
+  listing_type: () =>
+    sql`(SELECT listing.listing_type FROM listings AS listing WHERE listing.id = listingAttendee.listing_id) AS listing_type`,
   package_group_id: (join) => listingIntColumn(join, "package_group_id"),
   parent_listing_id: (join) => listingIntColumn(join, "parent_listing_id"),
   price_paid: () => pricePaidFromLedger(BOOKING_ROW),
@@ -361,7 +364,7 @@ export type AttendeeWhere = {
   listingIds?: number[];
   /** Drop no-quantity sentinel lines (`quantity > 0`). */
   realLinesOnly?: boolean;
-  /** Keep all lines for undated events and events that start on or after this day. */
+  /** Keep all lines until the last day of work. Undated jobs stay visible. */
   upcomingFrom?: string;
   /** Daily-listing lines overlapping `[after, before)`, `before` exclusive. */
   dailyRange?: { after: string; before: string };
@@ -396,8 +399,8 @@ const realLinesCondition = (join: AttendeeJoin): Condition =>
       )
     : greaterThan(BOOKING_ROW.quantity, literal(0));
 
-// The filter must not discard individual lines from a service event.
-const eventDate = sql`COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
+// Hold end times are exclusive. Keep the whole event, not just its last line.
+const lastServiceDay = sql`COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
 
 const whereConditions = (
   where: AttendeeWhere,
@@ -411,7 +414,7 @@ const whereConditions = (
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
-    wholeCondition(sql`COALESCE(${eventDate} >= ${day}, 1)`),
+    wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),
   ),
   given(where.dailyRange, ({ after, before }) =>
     and(

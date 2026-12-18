@@ -33,56 +33,45 @@ const overDurationWarning = (
   });
 };
 
-/** The capacity-check booking shape for one listing's TOTAL booked quantity
- * on the shared range (daily) or no date (standard). A listing booked through
- * two paths demands the SUM of its lines, so the overbook warning judges the
- * whole demand, not each path alone. */
-const listingBookingFor = (
-  line: BookedFormLine,
-  quantity: number,
-  parsed: ParsedAttendeeForm,
-) => {
-  const isDaily = line.listing.listingType === "daily";
-  return {
-    date: isDaily ? parsed.startDate : null,
-    durationDays: isDaily ? parsed.dayCount : 1,
-    listingId: line.listingId,
-    quantity,
-  };
-};
-
 const firstLine = (lines: readonly BookedFormLine[]): BookedFormLine =>
   requireValue(lines[0], "Grouped booking lines are non-empty");
+
+const bookingRangeFor = (
+  line: BookedFormLine,
+  dailyRange: { date: string; durationDays: number } | null,
+) =>
+  line.listing.listingType !== "daily"
+    ? { date: null, durationDays: 1 }
+    : dailyRange;
+
+type GroupedListingDemand = {
+  readonly first: BookedFormLine;
+  readonly listingId: number;
+  readonly quantity: number;
+};
 
 /** The set of booked listing ids that overbook capacity. The check is one
  * batched self-excluding pass (the same one the save uses) over each
  * listing's summed lines. A daily listing with no valid shared date is
  * skipped — the date error already blocks saving. */
 const overbookedListingIds = async (
-  booked: BookedFormLine[],
+  groups: readonly GroupedListingDemand[],
   parsed: ParsedAttendeeForm,
   excludeAttendeeId: number | undefined,
 ): Promise<Set<number>> => {
-  const grouped = [
-    ...Map.groupBy(
-      booked.filter(
-        (line) =>
-          line.listing.listingType !== "daily" || isIsoDate(parsed.startDate),
-      ),
-      ({ listingId }) => listingId,
-    ).values(),
-  ].map((lines) => ({
-    first: firstLine(lines),
-    quantity: sumOf((line: BookedFormLine) => line.quantity)(lines),
-  }));
-  const fits = await checkLinesCapacity(
-    grouped.map(({ first, quantity }) =>
-      listingBookingFor(first, quantity, parsed),
-    ),
-    excludeAttendeeId,
-  );
+  const dailyRange =
+    isIsoDate(parsed.startDate) && parsed.dayCount !== null
+      ? { date: parsed.startDate, durationDays: parsed.dayCount }
+      : null;
+  const checkable = mapNotNullish(
+    ({ first, listingId, quantity }: GroupedListingDemand) => {
+      const range = bookingRangeFor(first, dailyRange);
+      return range ? { ...range, listingId, quantity } : null;
+    },
+  )(groups);
+  const fits = await checkLinesCapacity(checkable, excludeAttendeeId);
   return new Set(
-    grouped.flatMap(({ first }, i) => (fits[i] ? [] : [first.listingId])),
+    checkable.flatMap(({ listingId }, i) => (fits[i] ? [] : [listingId])),
   );
 };
 
@@ -103,26 +92,35 @@ export const computeWarnings = async (
   excludeAttendeeId: number | undefined,
 ): Promise<{ byListing: Map<number, string[]>; top: string[] }> => {
   const booked = parsed.lines.filter(isBookedLine);
+  const groups: GroupedListingDemand[] = [
+    ...Map.groupBy(booked, ({ listingId }) => listingId),
+  ].map(([listingId, lines]) => ({
+    first: firstLine(lines),
+    listingId,
+    quantity: sumOf((line: BookedFormLine) => line.quantity)(lines),
+  }));
   const overbooked = await overbookedListingIds(
-    booked,
+    groups,
     parsed,
     excludeAttendeeId,
   );
   // One warning set per LISTING (its lines share capacity and the date range).
   // It attaches to the listing's first booked line and shows on each of its rows.
   const entries = mapNotNullish(
-    ([listingId, lines]: [number, BookedFormLine[]]):
-      | [number, string[]]
-      | null => {
-      const first = firstLine(lines);
-      const total = sumOf((line: BookedFormLine) => line.quantity)(lines);
+    ({
+      first,
+      listingId,
+      quantity,
+    }: GroupedListingDemand): [number, string[]] | null => {
       const warns = compact([
-        overDurationWarning(first, parsed.dayCount),
-        overbooked.has(listingId) ? overbookMessage(first, total) : null,
+        parsed.dayCount === null
+          ? null
+          : overDurationWarning(first, parsed.dayCount),
+        overbooked.has(listingId) ? overbookMessage(first, quantity) : null,
       ]);
       return warns.length > 0 ? [listingId, warns] : null;
     },
-  )(Map.groupBy(booked, ({ listingId }) => listingId));
+  )(groups);
   return {
     byListing: new Map(entries),
     top: entries.flatMap(([, warns]) => warns),

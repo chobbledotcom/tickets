@@ -31,8 +31,11 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadDecidedGroups } from "./group-liveness.ts";
-import { loadCatalogPageCards } from "./public-listing-cards.ts";
+import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
+import {
+  loadCatalogPageCards,
+  startCardReads,
+} from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
 /** Render a public site page with website title and content */
@@ -73,23 +76,32 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const [publicGroups, { listings, holidays }, nav] = await Promise.all([
-      loadDecidedGroups("bookable"),
-      loadSortedListings(isPublicListing),
+    const listingsLoad = loadSortedListings(isPublicListing);
+    // Start the card reads first. Their continuation on the listings load
+    // registers ahead of the group decision's, so both read sets run together.
+    const cardReads = startCardReads(listingsLoad);
+    const [loaded, { listings, holidays }, nav] = await Promise.all([
+      loadBookableGroupsAndClassification(listingsLoad),
+      listingsLoad,
       publicNavProps(null),
+      // Observed here, so a failed card read surfaces with the page's error.
+      cardReads,
     ]);
     const cards = await loadCatalogPageCards(
       request,
+      cardReads,
       listings,
-      publicGroups,
-      () => holidays,
+      loaded.groups,
+      holidays,
       settingsRead.listingsIntroText,
+      true,
+      loaded.classification,
     );
     return htmlResponse(
       homepagePage(
-        cards.listings,
+        cards.entries,
         settingsRead.websiteTitle,
-        cards.groupView.groups,
+        cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
         nav,

@@ -14,6 +14,7 @@
  * fails.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import type { OpensAtOneRow } from "#test/specs/support/browser.ts";
 import type {
   ActOnOneThing,
@@ -91,12 +92,13 @@ export const movingRowsOn = (
       (await arrowFor(world, name, direction)).selected !== null,
     move: async (world, name, direction) => {
       const { browser, selected } = await arrowFor(world, name, direction);
-      if (!selected) {
-        throw new Error(
+      await browser.sendSelectedForm(
+        requireValue(
+          selected,
           `The list offers no way to move "${name}" ${direction}`,
-        );
-      }
-      await browser.sendSelectedForm(selected, {});
+        ),
+        {},
+      );
     },
   };
 };

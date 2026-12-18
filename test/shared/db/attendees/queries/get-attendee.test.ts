@@ -11,7 +11,7 @@ import {
 } from "#db/attendees/queries.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { bookTestAttendeeId } from "#test-utils/db-helpers/attendee-booking.ts";
+import { bookTestAttendeeId } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

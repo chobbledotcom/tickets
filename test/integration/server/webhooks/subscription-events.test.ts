@@ -19,7 +19,7 @@ import {
 import { withMocks } from "#test-utils/mocks.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
-import { stripePaidInvoice } from "#test-utils/stripe/fixtures.ts";
+import { stripePaidInvoice } from "#test-utils/stripe/payloads.ts";
 import { withStripeRenewals } from "#test-utils/stripe/subscription-checkout.ts";
 import {
   expectWebhookRejected,

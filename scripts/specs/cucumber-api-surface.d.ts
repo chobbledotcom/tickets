@@ -15,6 +15,7 @@ interface IRunEnvironment {
 interface ILoadConfigurationOptions {
   file?: false | string;
   provided?: {
+    failFast?: boolean;
     format?: string[];
     import?: string[];
     order?: string;

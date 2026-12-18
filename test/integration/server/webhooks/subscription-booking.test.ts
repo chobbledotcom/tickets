@@ -14,7 +14,7 @@ import {
   setPublicReservation,
 } from "#test-utils/reservation/helpers.ts";
 import { setupStripe } from "#test-utils/settings.ts";
-import { subscriptionItems } from "#test-utils/stripe/fixtures.ts";
+import { subscriptionItems } from "#test-utils/stripe/payloads.ts";
 import { withSubscriptionStarted } from "#test-utils/stripe/subscription-checkout.ts";
 
 const INCLUDED_VAT = JSON.stringify({

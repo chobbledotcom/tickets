@@ -13,6 +13,7 @@ import { initAttendeeCheckins } from "./admin/attendee-checkins.ts";
 import { initAttendeeDates } from "./admin/attendee-dates.ts";
 import { initAttendeeTotal } from "./admin/attendee-total.ts";
 import { initAvailabilityChecker } from "./admin/availability-checker.ts";
+import { initBookingEmbeds } from "./admin/booking-embeds.ts";
 import { initCharCounters } from "./admin/char-counter.ts";
 import { initCheckoutPopup } from "./admin/checkout-popup.ts";
 import { initChildCompat } from "./admin/child-compat.ts";
@@ -28,6 +29,7 @@ import {
   initNavigationLoading,
 } from "./admin/form-submit-disable.ts";
 import { initGuideVideoLinks } from "./admin/guide-video.ts";
+import { initHoldPreview } from "./admin/hold-preview.ts";
 import { initIframeScrollIntoView } from "./admin/iframe-scroll-into-view.ts";
 import { initImageLibrary } from "./admin/image-library.ts";
 import { initListingImages } from "./admin/listing-images.ts";
@@ -68,6 +70,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initFillDefaultTemplate,
   initClosesAtAutofill,
   initIframeScrollIntoView,
+  initBookingEmbeds,
   initCheckoutPopup,
   initPaymentResultNotifier,
   initPaymentTestButtons,
@@ -77,6 +80,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initAdminModalShell,
   initAttendeeCheckins,
   initGuideVideoLinks,
+  initHoldPreview,
   initMarkdownPreview,
   // After the preview module so the injected editor's toggle can join the
   // preview's footer strip once its bundle loads.

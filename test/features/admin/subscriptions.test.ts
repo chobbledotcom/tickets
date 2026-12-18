@@ -22,7 +22,7 @@ import {
   stubWebhookVerify,
   withSetting,
 } from "#test-utils/settings.ts";
-import { stripePaidInvoice } from "#test-utils/stripe/fixtures.ts";
+import { stripePaidInvoice } from "#test-utils/stripe/payloads.ts";
 import { withStripeRenewals } from "#test-utils/stripe/subscription-checkout.ts";
 import { postWebhookAndAssert } from "#test-utils/webhooks.ts";
 

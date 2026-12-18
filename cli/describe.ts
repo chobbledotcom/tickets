@@ -60,6 +60,7 @@ const fieldDoc = (
     case "string":
       return { name, required, type: shape.kind };
     case "whole_number":
+    case "whole_number_range":
       return { name, required, type: "number" };
     case "picklist":
     case "unknown":

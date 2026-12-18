@@ -253,29 +253,17 @@ const attendeeLineInput = ({
  * body: `{ name: "X", ...attendeeLineFields([{ eventId: 5, quantity: 1 }]) }`. */
 export const attendeeLineFields = (
   lines: AttendeeLineInput[],
-  existingByKey?: ReadonlyMap<string, ExistingLine["booking"]>,
 ): Record<string, string> =>
   Object.fromEntries(
-    lines.flatMap((line, index): (readonly [string, string])[] => {
-      const baseline = line.key ? existingByKey?.get(line.key) : undefined;
-      return [
-        [`lineListing${index}`, String(line.eventId)],
-        [`qty${index}`, String(line.quantity)],
-        [`lineKey${index}`, line.key ?? ""],
-        ...(baseline === undefined
-          ? []
-          : ([
-              [`lineExpectedId${index}`, String(baseline.id)],
-              [`lineExpectedStart${index}`, baseline.start_at ?? ""],
-              [`lineExpectedQty${index}`, String(baseline.quantity)],
-              [`lineExpectedEnd${index}`, baseline.end_at ?? ""],
-            ] as const)),
-        ...(line.noQuantity ? ([[`noqty${index}`, "1"]] as const) : []),
-        ...((line.packageGroupId ?? 0) > 0 && !line.key
-          ? ([[`linePackage${index}`, String(line.packageGroupId)]] as const)
-          : []),
-      ];
-    }),
+    lines.flatMap((line, index): (readonly [string, string])[] => [
+      [`lineListing${index}`, String(line.eventId)],
+      [`qty${index}`, String(line.quantity)],
+      [`lineKey${index}`, line.key ?? ""],
+      ...(line.noQuantity ? ([[`noqty${index}`, "1"]] as const) : []),
+      ...((line.packageGroupId ?? 0) > 0 && !line.key
+        ? ([[`linePackage${index}`, String(line.packageGroupId)]] as const)
+        : []),
+    ]),
   );
 
 export const buildAttendeeEditForm = async (
@@ -298,11 +286,20 @@ export const buildAttendeeEditForm = async (
     "#routes/admin/attendee-form-dates.ts"
   );
   const { loadExistingLines } = await import("#db/attendees/atomic-update.ts");
-  const existing = await loadExistingLines(attendeeId);
-  const existingByKey = new Map(
-    existing.map(({ key, booking }) => [key, booking]),
+  const [existing, { rows }] = await Promise.all([
+    loadExistingLines(attendeeId),
+    execute(sql`SELECT id, listing_type FROM listings`),
+  ]);
+  const listingTypes = new Map(
+    rows.map((row) => [
+      Number(row.id),
+      row.listing_type === "daily" ? ("daily" as const) : ("standard" as const),
+    ]),
   );
-  const shared = resolveSharedDates(existing.map(({ booking }) => booking));
+  const shared = resolveSharedDates(
+    existing.map(({ booking }) => booking),
+    listingTypes,
+  );
   const lines = overrides.lines ?? existing.map(attendeeLineInput);
   const form: Record<string, string> = {
     address: overrides.address ?? "",
@@ -314,13 +311,7 @@ export const buildAttendeeEditForm = async (
     startDate: overrides.startDate ?? shared.startDate,
   };
   if (overrides.returnUrl) form.returnUrl = overrides.returnUrl;
-  Object.assign(
-    form,
-    attendeeLineFields(
-      lines,
-      overrides.lines === undefined ? existingByKey : undefined,
-    ),
-  );
+  Object.assign(form, attendeeLineFields(lines));
   if (overrides.extra) Object.assign(form, overrides.extra);
   return form;
 };

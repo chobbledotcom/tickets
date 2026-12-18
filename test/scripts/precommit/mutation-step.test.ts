@@ -30,7 +30,7 @@ describe("partitionChanged", () => {
     ]);
   });
 
-  it("collects direct tests and Cucumber Features as tests", () => {
+  it("collects direct tests and Cucumber Features as tests, ignoring spec helpers", () => {
     const { tests } = partitionChanged([
       "test/lib/dates.test.ts",
       "test/templates/admin/attendees.test.tsx",
@@ -42,8 +42,6 @@ describe("partitionChanged", () => {
       "test/lib/dates.test.ts",
       "test/templates/admin/attendees.test.tsx",
       "specs/payments/capacity.feature",
-      "test/specs/steps/payment-capacity.ts",
-      "test/specs/support/hooks.ts",
     ]);
   });
 

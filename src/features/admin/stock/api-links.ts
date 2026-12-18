@@ -18,7 +18,6 @@ import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import {
@@ -32,7 +31,7 @@ import {
   stockItemListingRefusals,
   stockItemRecord,
 } from "#shared/records/stock-items.ts";
-import { apiRowBodyRoute } from "#shared/rest/crud-parsers.ts";
+import { apiBodyRoute, apiRowBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,
@@ -104,18 +103,16 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
     return childFailure(refusals, result.error, linkParentId);
   };
 
-  const parentRoute =
-    (
-      run: (
-        parentId: number,
-        params: RouteParams,
-        body: Record<string, unknown>,
-      ) => Promise<Response>,
-    ): RouteHandlerFn =>
-    (request, params) =>
-      withAuth(request, parent.policy, (_session, body) =>
-        run(params[idParam] as number, params, body),
-      );
+  const parentRoute = (
+    run: (
+      parentId: number,
+      params: RouteParams,
+      body: Record<string, unknown>,
+    ) => Promise<Response>,
+  ): RouteHandlerFn =>
+    apiBodyRoute(parent.policy)((body, params) =>
+      run(params[idParam] as number, params, body),
+    );
 
   const childHandlers = <
     CreateSchema extends v.GenericSchema,

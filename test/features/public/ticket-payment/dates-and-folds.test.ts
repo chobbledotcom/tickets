@@ -22,7 +22,7 @@ import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import type { ListingWithCount } from "#types";
@@ -30,16 +30,6 @@ import { ticketListingFor } from "./helpers.ts";
 
 /** Wrap a listing-with-count as a selected cart line. */
 const line = (listing: ListingWithCount, qty = 1) => ({ listing, qty });
-
-const allDays = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
 
 describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
   describe("resolveDayCount", () => {

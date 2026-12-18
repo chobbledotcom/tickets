@@ -1,6 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { applyAttendeeAtomicEdit } from "#db/attendees/atomic-update.ts";
+import {
+  applyAttendeeAtomicEdit,
+  existingByKeyMap,
+} from "#db/attendees/atomic-update.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -130,7 +133,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ).toEqual({ end_at: line.booking.end_at, quantity: 1 });
   });
 
-  it("refuses a replacement in the same slot at the update and delete guards", async () => {
+  it("refuses a replacement in the same slot on preserve, update or delete", async () => {
     const { listing1, listing2 } = await twoListings();
     const { attendee, blob, existing } = await bookForEdit(listing1, {
       name: "Original",
@@ -139,6 +142,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     const [line] = existing;
     if (!line) throw new Error("Expected one booking");
     for (const desired of [
+      [keepLine(listing1.id, line.key)],
       [keepLine(listing1.id, line.key, { quantity: 2 })],
       [addLine(listing2.id)],
     ]) {
@@ -153,7 +157,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
         () =>
           applyAttendeeAtomicEdit(attendee.id, blob, desired, {
             allowOverbook: true,
-            existingLines: existing,
+            existingByKey: existingByKeyMap(existing),
           }),
       );
       expectRejected(outcome, "booking_changed");
@@ -269,7 +273,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
               quantity: 3,
             }),
           ],
-          { allowOverbook: true, existingLines: existing },
+          { allowOverbook: true, existingByKey: existingByKeyMap(existing) },
         ),
       );
       expectRejected(outcome, "booking_changed");
@@ -312,7 +316,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
       () =>
         applyAttendeeAtomicEdit(attendee.id, blob, [addLine(listing2.id)], {
           allowOverbook: true,
-          existingLines: existing,
+          existingByKey: existingByKeyMap(existing),
         }),
     );
     expectRejected(staleRemove, "booking_changed");
@@ -341,7 +345,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
           attendee.id,
           blob,
           [keepLine(listing1.id, existing[0]!.key), addLine(listing2.id)],
-          { allowOverbook: true, existingLines: existing },
+          { allowOverbook: true, existingByKey: existingByKeyMap(existing) },
         ),
     );
     expectRejected(outcome, "booking_changed");
@@ -385,7 +389,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
             }),
             addLine(daily2.id, { date: "2026-06-01", durationDays: 1 }),
           ],
-          { existingLines: existing },
+          { existingByKey: existingByKeyMap(existing) },
         ),
     );
     expectRejected(racedInsert, "booking_changed");
@@ -409,7 +413,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
               durationDays: 1,
             }),
           ],
-          { existingLines: existing },
+          { existingByKey: existingByKeyMap(existing) },
         ),
     );
     expectRejected(racedMove, "booking_changed");

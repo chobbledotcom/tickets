@@ -11,6 +11,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   browserSeenBy,
   ORGANISER,
@@ -81,11 +82,11 @@ const sendRefundForm = (
   );
 };
 
-const firstAttendeeId = (world: TicketsWorld): number => {
-  const first = requiredWorldValue(world.attendeeIds, "the people who paid")[0];
-  if (first === undefined) throw new Error("No first paid attendee");
-  return first;
-};
+const firstAttendeeId = (world: TicketsWorld): number =>
+  firstOf(
+    requiredWorldValue(world.attendeeIds, "the people who paid"),
+    "No first paid attendee",
+  )[0];
 
 /** Reproduce an old PII-only deposit followed by one modern balance payment. */
 export const leaveOnlyLaterIndexedPayment: ActOnTheStory = async (world) => {
@@ -104,13 +105,11 @@ export const leaveOnlyLaterIndexedPayment: ActOnTheStory = async (world) => {
   );
 };
 
-const firstProviderCharge = (world: TicketsWorld) => {
-  const charge = world.providerCharges.get(FIRST_PAYMENT);
-  if (charge === undefined) {
-    throw new Error(`The provider has no charge ${FIRST_PAYMENT}`);
-  }
-  return charge;
-};
+const firstProviderCharge = (world: TicketsWorld) =>
+  requireValue(
+    world.providerCharges.get(FIRST_PAYMENT),
+    `The provider has no charge ${FIRST_PAYMENT}`,
+  );
 
 /** One listing, one paid place each for the named people. */
 export const paidPlaceEach: SetUpWithList = async (

@@ -85,6 +85,7 @@ The command turns on every admin feature. It then adds the example records:
 - five power cables, with two on hold for Alice and one for Bob
 - stock-to-listing links, including one bulk item that serves two listings with different needed quantities
 - kit accessory links, including one shared accessory linked to two parent items
+- two service events: Stage rig check holds one place at Acoustic Night and has a listing cost. Venue insurance holds no places and has an other business cost.
 - a Tour Van run sheet for the owner, with drop-offs and collections
 - stock reservations, checked-out kits, an overdue speaker and a returned light
 
@@ -98,6 +99,11 @@ Open the Stock tab for Imani Cole to assign the second light.
 
 The command runs on every deploy and keeps each record that already has the
 same name, path, or SKU. A later deploy therefore does not add a second copy.
+
+If two service events have the same example name, the log shows a warning.
+The deploy skips that event and its costs. Other examples still load.
+Give each event a different name before the next deploy to select the example.
+A new deploy keeps cost corrections and reversals.
 
 The seed moves warehouse statuses only for records that it creates in that run.
 If a status move fails, the job stops. A later run does not replay moves on

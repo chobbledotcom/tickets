@@ -260,9 +260,9 @@ export const allocations = (api: Api) => {
   };
 };
 
-const addDailyListing = (api: Api, name: string, logistics: boolean) =>
+export const addDailyListing = (api: Api, name: string, logistics = false) =>
   addListing(api, {
-    bookable_days: VALID_DAY_NAMES,
+    bookable_days: [...VALID_DAY_NAMES],
     listing_type: "daily",
     max_attendees: 10,
     max_quantity: 5,
@@ -332,7 +332,7 @@ const stockRoomOps = (
 
 export const hire = async (name: string) => {
   const room = await stockRoom();
-  return stockRoomOps(room, await addDailyListing(room.api, name, false));
+  return stockRoomOps(room, await addDailyListing(room.api, name));
 };
 
 export const openDeliveryBase = async (

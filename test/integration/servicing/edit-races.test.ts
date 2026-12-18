@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { KIND } from "#accounting/kinds.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { sql } from "#db/sql.ts";
 import { makeCounter } from "#shared/counter.ts";
@@ -18,6 +20,7 @@ import {
   servicingRowsForListing,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
+import { transfersOfKind } from "#test-utils/servicing-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const saveDraft = async (
@@ -27,6 +30,9 @@ const saveDraft = async (
 ) => {
   const { response } = await adminFormPost(`/admin/servicing/${event.id}`, {
     name: "My draft",
+    ...Object.fromEntries(
+      event.bookings.map((held) => [`quantity${held.listingId}`, "0"]),
+    ),
     [`quantity${listingId}`]: String(quantity),
     servicingFormKind: "event",
     servicingRevision: servicingStateRevision(event),
@@ -93,24 +99,36 @@ describeWithEnv(
       expect(await getServicingEvent(event.id)).toBeNull();
     });
 
-    it("returns 404 when another delete wins the delete race", async () => {
-      const { event } = await createServicingHold();
-      const reads = makeCounter();
-      using _race = aroundDbRead(
-        (text) => text.includes("service_date") && reads.next() === 0,
-        async (read) => {
-          const result = await read();
-          await deleteServicingEvent(event.id);
-          return result;
-        },
-      );
-      const { response } = await adminFormPost(
-        `/admin/servicing/${event.id}/delete`,
-        {},
-      );
-      await expectHtml(response, { notContains: schemaErrors, status: 404 });
-      expect(await getServicingEvent(event.id)).toBeNull();
-    });
+    for (const [action, readIndex] of [
+      ["delete after the form read", 0],
+      ["delete after the last check", 1],
+      ["business cost", 0],
+      ["listing cost", 0],
+    ] as const) {
+      it(`returns 404 when deletion wins before the ${action} write`, async () => {
+        const { event, listing } = await createServicingHold();
+        const reads = makeCounter();
+        using _race = aroundDbRead(
+          (text) => text.includes("service_date") && reads.next() === readIndex,
+          async (read) => {
+            const result = await read();
+            await deleteServicingEvent(event.id);
+            return result;
+          },
+        );
+        const path = `/admin/servicing/${event.id}`;
+        const { response } = action.startsWith("delete")
+          ? await adminFormPost(`${path}/delete`, {})
+          : await adminFormPost(path, {
+              amount: "12.00",
+              targetListingId:
+                action === "business cost" ? BUSINESS_COST : String(listing.id),
+            });
+        await expectHtml(response, { notContains: schemaErrors, status: 404 });
+        expect(await getServicingEvent(event.id)).toBeNull();
+        expect(await transfersOfKind(KIND.serviceCost)).toEqual([]);
+      });
+    }
 
     it("keeps the original hold when another booking takes the last place", async () => {
       const { event, listing } = await createServicingHold({

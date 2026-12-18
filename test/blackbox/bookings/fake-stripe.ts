@@ -10,6 +10,12 @@
 
 import { requireValue } from "#shared/required-value.ts";
 import { withEnv } from "#test-utils/env.ts";
+import {
+  stripeCheckoutSession,
+  stripeErrorResponse,
+  stripeIntentWithCharge,
+  stripeRefund,
+} from "#test-utils/stripe/payloads.ts";
 
 /** The webhook secret that the fake gives to the app. */
 const WEBHOOK_SECRET = "whsec_blackbox";
@@ -93,22 +99,24 @@ const sessionJson = (
   checkout: FakeCheckout,
   paid: { charged: number; metadata: Record<string, string> } | null,
   currency: string | null = "gbp",
-) => ({
-  amount_total: paid?.charged ?? checkout.amountTotal,
-  created: Math.floor(Date.now() / 1000),
-  currency,
-  expires_at: Math.floor(Date.now() / 1000) + 3600,
-  id: checkout.id,
-  invoice: null,
-  metadata: paid?.metadata ?? checkout.metadata,
-  mode: "payment",
-  object: "checkout.session",
-  payment_intent: checkout.paymentIntent,
-  payment_status: paid === null ? "unpaid" : "paid",
-  status: paid === null ? "open" : "complete",
-  subscription: null,
-  url: `https://checkout.stripe.test/${checkout.id}`,
-});
+) => {
+  const created = Math.floor(Date.now() / 1000);
+  return {
+    ...stripeCheckoutSession({
+      amount_total: paid?.charged ?? checkout.amountTotal,
+      created,
+      currency,
+      id: checkout.id,
+      metadata: paid?.metadata ?? checkout.metadata,
+      payment_intent: checkout.paymentIntent,
+      payment_status: paid === null ? "unpaid" : "paid",
+      status: paid === null ? "open" : "complete",
+      url: `https://checkout.stripe.test/${checkout.id}`,
+    }),
+    expires_at: created + 3600,
+    object: "checkout.session",
+  };
+};
 
 const hex = (bytes: ArrayBuffer): string =>
   [...new Uint8Array(bytes)]
@@ -154,15 +162,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       `Stripe took no payment for ${id}`,
     );
     return {
-      id,
-      latest_charge: {
-        amount_captured: captured,
-        amount_refunded: 0,
-        captured: true,
-        currency: "gbp",
-        paid: true,
-        status: "succeeded",
-      },
+      ...stripeIntentWithCharge(0, captured, id),
       object: "payment_intent",
     };
   };
@@ -210,23 +210,16 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       await activeGate.release.promise;
     }
     if (refusing) {
-      return Response.json(
-        {
-          error: {
-            message: "The refund was refused.",
-            type: "invalid_request_error",
-          },
-        },
-        { status: 400 },
-      );
+      return stripeErrorResponse("The refund was refused.");
     }
     return Response.json({
-      amount: asked.amount,
-      currency: "gbp",
-      id: `re_blackbox_${refunds.length}`,
+      ...stripeRefund({
+        amount: asked.amount,
+        id: `re_blackbox_${refunds.length}`,
+        payment_intent: asked.paymentIntent,
+        status: refundStatus,
+      }),
       object: "refund",
-      payment_intent: asked.paymentIntent,
-      status: refundStatus,
     });
   };
 

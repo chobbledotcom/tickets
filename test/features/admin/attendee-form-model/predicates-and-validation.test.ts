@@ -147,6 +147,23 @@ describe("validateParsedForm", () => {
     assertStringIncludes(result.dateError ?? "", "start date");
   });
 
+  it("fails when a daily listing is booked and dayCount is out of range or malformed", () => {
+    const result = validateParsedForm(
+      parsedBase({
+        dayCount: null,
+        lines: [
+          line({
+            listing: testListingWithCount({ id: 1, listingType: "daily" }),
+          }),
+        ],
+        startDate: "2026-03-02",
+      }),
+    );
+    expect(result.valid).toBe(false);
+    assert(!result.valid);
+    assertStringIncludes(result.dateError ?? "", "Length");
+  });
+
   it("passes a booked daily listing with a valid start date", () => {
     const result = validateParsedForm(
       parsedBase({

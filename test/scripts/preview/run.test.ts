@@ -16,6 +16,8 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/warehouse-fixtures.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
@@ -340,6 +342,10 @@ describe("runPreview", () => {
       expect(err[0]).toContain(
         `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
       );
+      const second = itemAt(site.listings, 1, "Missing second listing");
+      for (const { event } of serviceExamples(second.id)) {
+        expect(err[0]).toContain(`Service event ${event.name} created.`);
+      }
     });
 
     it("reports every incomplete stock example without repeating status moves", async () => {

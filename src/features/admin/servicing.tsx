@@ -12,7 +12,6 @@ import {
   editServiceCost,
   getAllServicingEvents,
   getServicingEvent,
-  recordServiceCost,
   reverseServiceCost,
   type ServicingEvent,
   updateServicingEvent,
@@ -24,7 +23,7 @@ import {
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById, identity, mapById } from "#fp";
+import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -32,6 +31,7 @@ import {
   costRefusalMessage,
   draftFormKind,
   formatCostConfirmation,
+  listingsForServicingEdit,
   SERVICING_FIELDS,
   SERVICING_FORM_KINDS,
   SERVICING_REFUSED_STATUS,
@@ -39,15 +39,12 @@ import {
   type ServicingPrefill,
   servicingCostRowId,
 } from "#routes/admin/servicing/draft.ts";
+import { parseCostTarget } from "#routes/admin/servicing/form-model.ts";
 import {
-  buildServicingFieldSchema,
-  normalizeServicingForSave,
-  parseCostTarget,
-  parseServicingForm,
-} from "#routes/admin/servicing/form-model.ts";
+  parseServiceInput,
+  recordEventCost,
+} from "#routes/admin/servicing/input.ts";
 import {
-  activeServicingListings,
-  listingsForServicingEdit,
   renderServicingList,
   renderServicingPage,
 } from "#routes/admin/servicing/page.tsx";
@@ -66,15 +63,8 @@ import {
   pageGuardAt,
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { normalizeDatetime } from "#shared/dates.ts";
-import {
-  applyDemoOverrides,
-  SERVICING_DEMO_FIELDS,
-} from "#shared/demo/overrides.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { validateForm } from "#shared/forms/validation.ts";
-import { nowIso } from "#shared/now.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
@@ -82,7 +72,6 @@ import {
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import type { ListingWithCount } from "#types";
 
 const createPrefillFromRequest = (request: Request): ServicingPrefill => {
   const params = new URL(request.url).searchParams;
@@ -98,7 +87,7 @@ const renderCreate = async (
 ): Promise<string> =>
   renderServicingPage({
     event: null,
-    listings: activeServicingListings(await getAllListings()),
+    listings: listingsForServicingEdit(await getAllListings()),
     prefill: createPrefillFromRequest(request),
     session,
   });
@@ -112,15 +101,11 @@ const renderEdit = async (
     getAllListings(),
     getServicingCosts(event.id),
   ]);
-  const { deletedHolds, listings } = listingsForServicingEdit(
-    allListings,
-    event,
-  );
+  const listings = listingsForServicingEdit(allListings, event);
   const costListingNames = fieldById("name")(allListings);
   return renderServicingPage({
     costListingNames,
     costs,
-    deletedHolds,
     event,
     guardConflict,
     listings,
@@ -160,18 +145,6 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
     return editPageResponse(id, session);
   });
 
-const parseCreateInput = async (form: FormParams) => {
-  applyDemoOverrides(form, SERVICING_DEMO_FIELDS);
-  // The rendered field schema bounds the submission (the day count's declared
-  // minimum) before the attendee parser clamps a raw value into range.
-  const checked = validateForm(form, buildServicingFieldSchema());
-  if (!checked.valid) throw new ServicingInputError(checked.error);
-  const listings = await getAllListings();
-  return normalizeServicingForSave(
-    parseServicingForm(form, mapById(identity<ListingWithCount>)(listings)),
-  );
-};
-
 /** Render the captured form in this request. A redirect can reach another isolate. */
 const refusedEdit = async (
   event: ServicingEvent,
@@ -207,17 +180,13 @@ const handleCostPost = async (
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
   const listingId = target.kind === "listing" ? target.listingId : null;
-  const receipt = await recordServiceCost({
+  const receipt = await recordEventCost(event, {
     amount,
     listingId,
     memo: form.getString(SERVICING_FIELDS.memo),
-    occurredAt: event.date
-      ? normalizeDatetime(event.date, "service date")
-      : nowIso(),
     reference: form.has(SERVICING_FIELDS.costIdempotencyKey)
       ? form.getString(SERVICING_FIELDS.costIdempotencyKey)
       : undefined,
-    servicingId: event.id,
   }).catch((error: unknown) => {
     if (!isServiceCostRefusal(error)) throw error;
     return error;
@@ -270,7 +239,7 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
     formPolicyAt("/admin/servicing/new"),
     async (session, form) => {
       try {
-        const input = await parseCreateInput(form);
+        const input = await parseServiceInput(form);
         const event = await createServicingEvent(input);
         return savedEvent(event, "servicing.success.created");
       } catch (err) {
@@ -292,16 +261,15 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
   servicingFormHandler(async (event, session, form, _request, { id }) => {
     const kind = draftFormKind(form);
     if (kind === SERVICING_FORM_KINDS.cost) {
-      return handleCostPost(event, session, form);
+      return handleCostPost(event, session, form).catch(missingEventToNotFound);
     }
     if (kind === SERVICING_FORM_KINDS.correction) {
       return refusedEdit(event, session, t("servicing.error.invalid_cost"));
     }
     try {
-      const input = await parseCreateInput(form);
       const updated = await updateServicingEvent(
         id,
-        input,
+        (current) => parseServiceInput(form, current),
         form.getString(SERVICING_REVISION_FIELD),
       );
       return savedEvent(updated, "servicing.success.updated");

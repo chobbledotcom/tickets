@@ -7,6 +7,7 @@ import { followed } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import {
+  createDailyServiceHold,
   createServiceEvent,
   SERVICING_NEW_PATH,
   SERVICING_PATH,
@@ -51,24 +52,8 @@ describeWithEnv("service event quantities", { db: true }, () => {
   });
 
   it("shows the saved range and requires a choice before an old draft can replace it", async () => {
-    const { app, api } = await openShop();
-    const room = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 5,
-      name: "Studio",
-    });
-    const { page } = await createServiceEvent(app, {
-      dayCount: "1",
-      name: "Cleaning",
-      startDate: "2099-07-10",
-      [`quantity${room.id}`]: "2",
-    });
-    const save = (form: typeof page, fields: Record<string, string>) =>
-      submitFormByButton(app, form, "Save service event", fields);
-    await followed(
-      app,
-      await save(page, { dayCount: "3", startDate: "2099-07-20" }),
-    );
+    const { app, move, page, save } = await createDailyServiceHold();
+    await followed(app, await move());
     const conflict = await save(page, { name: "Renamed" });
     expect(conflict.status).toBe(409);
     expect(conflict.html).toContain("20–22 July 2099");
@@ -104,6 +89,85 @@ describeWithEnv("service event quantities", { db: true }, () => {
     );
     expect(saved.html).toContain("Updated Renamed.");
     expect(saved.html).toContain('value="2099-07-20"');
+  });
+
+  it("keeps the date on an unlinked job unless the edit clears it", async () => {
+    const { app } = await openShop();
+    const startDate = "2099-05-01";
+    const { page } = await createServiceEvent(app, { name: "Roof", startDate });
+    const button = "Save service event";
+    const saved = await followed(
+      app,
+      await submitFormByButton(app, page, button, {
+        name: "Roof repairs",
+        startDate: null,
+      }),
+    );
+    const dateField = 'input[name="startDate"]';
+    expect(
+      pageRoot(saved).querySelector(dateField)?.getAttribute("value"),
+    ).toBe(startDate);
+    const cleared = await followed(
+      app,
+      await submitFormByButton(app, saved, button, {
+        startDate: "",
+      }),
+    );
+    expect(await listRows(app, SERVICING_PATH)).toEqual([
+      ["Roof repairs", "", "No places held", "0"],
+    ]);
+    expect(cleared.status).toBe(200);
+  });
+
+  it("treats a hold added on a new listing as a conflict, not a missing quantity", async () => {
+    const { app, api } = await openShop();
+    const { id, page } = await createServiceEvent(app, { name: "Roof work" });
+    const room = await addListing(api, { max_attendees: 3, name: "Loft" });
+    const current = await app.get(`${SERVICING_PATH}/${id}`);
+    const button = "Save service event";
+    const save = await submitFormByButton(app, current, button, {
+      [`quantity${room.id}`]: "2",
+    });
+    expect(save.status).toBe(302);
+    const stale = await submitFormByButton(app, page, button, {
+      name: "Repairs",
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.html).toContain("Saved holds right now: Loft (2).");
+    expect(stale.html).toContain('value="Repairs"');
+  });
+
+  it("requires exactly one quantity to change or release a saved hold", async () => {
+    const { app, api } = await openShop();
+    const room = await addListing(api, { max_attendees: 5, name: "Studio" });
+    const field = `quantity${room.id}`;
+    const { page } = await createServiceEvent(app, {
+      name: "Inspection",
+      [field]: "3",
+    });
+    for (const submitted of [
+      { [field]: null },
+      { [field]: ["2", "0"] },
+      { [field]: "0", [`quantity0${room.id}`]: "2" },
+    ]) {
+      const result = await submitFormByButton(app, page, "Save service event", {
+        ...submitted,
+        name: "Draft",
+      });
+      expect(result.status).toBe(422);
+      expect(result.html).toContain(
+        "Enter one quantity for each held listing.",
+      );
+      expect(result.html).toContain('value="Draft"');
+      expect(
+        pageRoot(result)
+          .querySelector(`input[name="${field}"]`)
+          ?.getAttribute("value"),
+      ).toBe("3");
+      expect(await listRows(app, SERVICING_PATH)).toEqual([
+        ["Inspection", "", "Studio", "3"],
+      ]);
+    }
   });
 
   it("does not treat an invalid quantity as a release of the last hold", async () => {

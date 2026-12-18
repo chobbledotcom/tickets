@@ -3,11 +3,11 @@
 import * as v from "valibot";
 import {
   executeBatchWithoutCacheInvalidation,
-  queryAll,
   queryOnePrimary,
 } from "#db/client.ts";
+import { readSettingEntries, settingsQuery } from "#db/settings/cache.ts";
 import { settingUpsert } from "#db/settings/raw-writes.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { sql } from "#db/sql.ts";
 import { compact, lazyRef } from "#fp";
 import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
 import {
@@ -70,31 +70,28 @@ const getEffectiveBuildCommit = effectiveValue(
   BUILD_COMMIT,
 );
 
-const readSettingMarkers = async (
-  keys: string[],
-): Promise<Map<string, string>> => {
-  const rows = await queryAll<{ key: string; value: string }>(
-    sql`SELECT key, value FROM settings WHERE key IN (${sqlList(keys)})`,
-  );
-  return new Map(rows.map((row) => [row.key, row.value]));
-};
+export const SCRIPT_MARKER_KEYS = [
+  CURRENT_SCRIPT_VERSION_KEY,
+  CURRENT_SCRIPT_COMMIT_KEY,
+] as const;
 
 /**
  * Record the running build's version and commit into settings so a parent
- * host (or a backup) can read them back. Runs on every isolate boot: one
- * combined marker read, writes only on change. A built bundle without an
+ * host (or a backup) can read them back. Use the boot probe when the
+ * schema is current. Write only changes. A built bundle without an
  * embedded commit must clear a stale one. A dev boot (no build timestamp
  * either) does nothing. Best-effort — failures are logged, never block boot.
  */
-export const recordScriptVersion = async (): Promise<void> => {
+export const recordScriptVersion = async (
+  markers?: ReadonlyMap<string, string>,
+): Promise<void> => {
   try {
     const version = getEffectiveBuildTimestamp();
     const commit = getEffectiveBuildCommit();
     if (!version && !commit) return;
-    const stored = await readSettingMarkers([
-      CURRENT_SCRIPT_VERSION_KEY,
-      CURRENT_SCRIPT_COMMIT_KEY,
-    ]);
+    const stored =
+      markers ??
+      new Map(await readSettingEntries(settingsQuery(SCRIPT_MARKER_KEYS)));
     // The early return above means a missing commit implies a real build
     // (version is set), which must clear any stale recorded commit.
     const wantedCommit = commit || "";

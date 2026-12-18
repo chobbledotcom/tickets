@@ -8,8 +8,8 @@ import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { attendeeWithoutPayment } from "#test-utils/db-helpers/attendee-without-payment.ts";
 import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.ts";
+import { attendeeWithoutPayment } from "#test-utils/db-helpers/listing-attendee.ts";
 import { refundUrl } from "#test-utils/refund-routes.ts";
 import { setupListingAndLogin, testCookie } from "#test-utils/session.ts";
 

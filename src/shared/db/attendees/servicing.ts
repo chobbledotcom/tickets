@@ -5,6 +5,7 @@ import {
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
+  existingByKeyMap,
   loadExistingLines,
   type UpdateAttendeeAtomicResult,
 } from "#db/attendees/atomic-update.ts";
@@ -52,8 +53,8 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
-import { namedError } from "#shared/named-error.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
+import type { ListingType } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
@@ -74,6 +75,7 @@ export type ServicingEvent = {
   date: string | null;
   ticketToken: string;
   bookings: ListingBooking[];
+  listingTypes: ReadonlyMap<number, ListingType>;
 };
 
 /** One booking line of a service event. */
@@ -133,14 +135,17 @@ const requestKey = async (): Promise<CryptoKey> => {
 const linkedRows = <Row extends { listing_id: number }>(rows: Row[]): Row[] =>
   rows.filter((row) => row.listing_id > 0);
 
-const firstRowDate = <Row extends { date: string | null }>(
-  rows: readonly Row[],
-): string | null => rows.find((row) => row.date !== null)?.date ?? null;
+/** Standard holds carry the fallback job date. A live dated hold takes priority. */
+const serviceDateFromRows = (
+  rows: readonly AttendeeRowFor<"start_at">[],
+  first: AttendeeRowFor<"start_at">,
+): string | null => (rows.find((row) => row.start_at !== null) ?? first).date;
 
 const SERVICING_SNAPSHOT_FIELDS = [
   "start_at",
   "end_at",
   "service_date",
+  "listing_type",
   "package_group_id",
   "parent_listing_id",
 ] as const;
@@ -160,8 +165,14 @@ const servicingSnapshotOrNull = async (id: number) => {
   const holds = linkedRows(rows);
   const event: ServicingEvent = {
     bookings: holds.map(bookingFromRow),
-    date: firstRowDate(rows),
+    date: serviceDateFromRows(rows, first),
     id: attendee.id,
+    listingTypes: new Map(
+      holds.map((row) => [
+        row.listing_id,
+        requireValue(row.listing_type, "Held listing type"),
+      ]),
+    ),
     name: attendee.name,
     ticketToken: attendee.ticket_token,
   };
@@ -219,7 +230,7 @@ export const createServicingEvent = async (
 };
 
 const servicingEventRowsToSummaries = async (
-  rows: AttendeeRowFor[],
+  rows: AttendeeRowFor<"start_at">[],
   privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
   const byAttendee = Map.groupBy(rows, (row) => row.id);
@@ -235,7 +246,7 @@ const servicingEventRowsToSummaries = async (
       );
       return {
         bookings,
-        date: firstRowDate(group),
+        date: serviceDateFromRows(group, first),
         id: attendee.id,
         name: attendee.name,
         totalQuantity: sumOf(
@@ -246,9 +257,11 @@ const servicingEventRowsToSummaries = async (
   );
 };
 
-const getServicingEventRows = (today?: string): Promise<AttendeeRowFor[]> =>
+const getServicingEventRows = (
+  today?: string,
+): Promise<AttendeeRowFor<"start_at">[]> =>
   getAttendees({
-    fields: [],
+    fields: ["start_at"],
     join: "left",
     order: "upcoming",
     where: {
@@ -273,25 +286,33 @@ export const getUpcomingServicingEvents = async (
   return servicingEventRowsToSummaries(rows, privateKey);
 };
 
-class ServiceBookingChanged extends namedError("ServiceBookingChanged") {}
-
 const serviceDateUpdate = (
   id: number,
   serviceDate: string | null,
 ): SqlStatement => update(tables.attendees, { serviceDate }).where({ id });
 
+type ServicingEditInput =
+  | ServicingEventInput
+  | ((
+      current: ServicingEvent,
+    ) => ServicingEventInput | Promise<ServicingEventInput>);
+
 export const updateServicingEvent = async (
   id: number,
-  input: ServicingEventInput,
+  inputOrBuilder: ServicingEditInput,
   expectedRevision?: string,
 ): Promise<ServicingEvent> => {
-  const name = assertServicingInput(input);
   const {
     event: current,
     holds,
     piiBlob,
     serviceDate,
   } = await requireServicingSnapshot(id);
+  const input =
+    typeof inputOrBuilder === "function"
+      ? await inputOrBuilder(current)
+      : inputOrBuilder;
+  const name = assertServicingInput(input);
   if (
     expectedRevision !== undefined &&
     expectedRevision !== servicingStateRevision(current)
@@ -314,15 +335,14 @@ export const updateServicingEvent = async (
     {
       allowEmptyLines: true,
       allowOverbook: input.allowOverbook ?? false,
-      existingLines: existing,
+      existingByKey: existingByKeyMap(existing),
       work: {
         after: [
-          serviceDateUpdate(id, resolvedServiceDate(input)),
+          serviceDateUpdate(id, resolvedServiceDate(input, current.date)),
           ...(answers ? attendeeAnswerSaveStatements(answers) : []),
         ],
         before: [guard],
         onGuardFailure: async (failed) => {
-          if (expectedRevision === undefined) throw new ServiceBookingChanged();
           if (failed === "changed") {
             // A no-op save also replaces the sealed name. The guard proves
             // the conflict even if the visible revision matches again.
@@ -346,7 +366,9 @@ export const updateServicingEvent = async (
 
 export const deleteServicingEvent = async (id: number): Promise<void> => {
   await requireServicingEvent(id);
-  await deleteAttendee(id);
+  if (!(await deleteAttendee(id))) {
+    throw new ServicingNotFoundError(SERVICING_NOT_FOUND);
+  }
 };
 
 export const duplicateServicingEvent = async (

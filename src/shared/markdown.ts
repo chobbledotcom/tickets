@@ -11,10 +11,17 @@
 import { assert } from "@std/assert";
 import { Lexer, Marked, type Token, type Tokens } from "marked";
 import { once } from "#fp";
+import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import { bookingEmbedExtension } from "#shared/booking-embed.ts";
 import { mapWithState } from "#shared/fp-cells.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
-import { getPageImageUrls } from "#shared/request-context.ts";
+import { mediaEmbedExtension } from "#shared/media-embed.ts";
+import {
+  addEmbedFrameOrigin,
+  getIframeMode,
+  getPageImageUrls,
+} from "#shared/request-context.ts";
 
 /** URL schemes permitted in links and images. */
 const SAFE_URL_SCHEMES = ["http:", "https:", "mailto:", "tel:"] as const;
@@ -76,16 +83,34 @@ const walkTokensFor =
  * tokenizer regexes, so deferring keeps that work off non-markdown cold boots.
  * `once` returns synchronously for synchronous callers. The token walk runs
  * per call so each render carries its own image-url table. */
-const md = once(
-  () =>
-    new Marked({
-      renderer: {
-        html({ raw }) {
-          return escapeHtml(raw);
-        },
+const createMarked = () =>
+  new Marked({
+    renderer: {
+      html({ raw }) {
+        return escapeHtml(raw);
       },
-    }),
-);
+    },
+  });
+
+const md = once(createMarked);
+
+const pageMd = once(() => {
+  const mediaTitle = () => t("public.media_embed_title");
+  return createMarked().use({
+    extensions: [
+      bookingEmbedExtension(() => t("public.booking_embed_title")),
+      mediaEmbedExtension(mediaTitle, addEmbedFrameOrigin),
+    ],
+  });
+});
+
+const rendererFor =
+  (parser: () => Marked) =>
+  (
+    text: string,
+    imageUrls: ReadonlyMap<number, string> = getPageImageUrls(),
+  ): string =>
+    parser().parse(text, { walkTokens: walkTokensFor(imageUrls) }) as string;
 
 /** Renders block markdown, escaping raw HTML and stripping unsafe URLs. An
  * `img#N` reference resolves through `imageUrls`. Without the argument, it
@@ -93,11 +118,13 @@ const md = once(
  * fill with `addPageImageUrls` (see `#db/image-urls.ts`). A missing entry
  * renders no image, and the alt text shows. The override exists for a render
  * whose table is not the page's, such as the site footer. */
-export const renderMarkdown = (
-  text: string,
-  imageUrls: ReadonlyMap<number, string> = getPageImageUrls(),
-): string =>
-  md().parse(text, { walkTokens: walkTokensFor(imageUrls) }) as string;
+export const renderMarkdown = rendererFor(md);
+
+/** Renders public site page markdown with booking and media embeds.
+ * Suppressed inside iframe mode so embeds never nest. */
+export const renderPageMarkdown = rendererFor(() =>
+  getIframeMode() ? md() : pageMd(),
+);
 
 /** Inline token types that do not add any HTML structure beyond plain text
  * inside a `<p>`. If a paragraph contains only these, the rendered markdown is

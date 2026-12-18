@@ -5,7 +5,7 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { t } from "#i18n";
-import { redirect } from "#routes/response.ts";
+import { notFoundResponse, redirect } from "#routes/response.ts";
 import {
   adminAttendeeDeletePage,
   adminBlockedAttendeeDeletePage,
@@ -36,7 +36,8 @@ export const deleteAttendeeAndRedirect = (
 ): Promise<Response> =>
   orRefusal(
     async () => {
-      await deleteAttendee(attendeeId, { releaseBookings });
+      const deleted = await deleteAttendee(attendeeId, { releaseBookings });
+      if (!deleted) return notFoundResponse();
       await logActivity(activityMessage, listingId, attendeeId);
       return redirect(redirectTo, flashMessage, true, opts);
     },

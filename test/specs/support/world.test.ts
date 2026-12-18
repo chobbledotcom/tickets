@@ -14,6 +14,7 @@ import {
   keepsAnswerAs,
   keepWhatTheyWereTold,
   scenarioEnv,
+  setupWorldDatabase,
   step,
   stillThere,
   type TicketsWorld,
@@ -143,6 +144,36 @@ describe("the story's shared lookups", () => {
         return Promise.resolve("gone");
       })(world, "Directions", "directions");
       expect(given).toEqual([world, "Directions", "directions"]);
+    });
+  });
+
+  describe("setting up a scenario database", () => {
+    const setupWith = (setupDb: (calls: string[]) => Promise<() => void>) => {
+      const calls: string[] = [];
+      const cleanup = putsThingsBack();
+      const result = setupWorldDatabase(
+        { cleanup },
+        () => setupDb(calls),
+        () => void calls.push("key"),
+      );
+      return { calls, cleanup, result };
+    };
+
+    it("registers database and encryption key cleanup on success", async () => {
+      const { calls, cleanup, result } = setupWith((seen) =>
+        Promise.resolve(() => void seen.push("db")),
+      );
+      await result;
+      await cleanup.runAll();
+      expect(calls).toEqual(["db", "key"]);
+    });
+
+    it("clears the encryption key when database setup fails", async () => {
+      const { calls, result } = setupWith(() =>
+        Promise.reject(new Error("setup boom")),
+      );
+      await expect(result).rejects.toThrow("setup boom");
+      expect(calls).toEqual(["key"]);
     });
   });
 

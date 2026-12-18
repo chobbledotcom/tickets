@@ -22,11 +22,11 @@ import { testListing } from "#test-utils/factories.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   lineFor,
-  stripeCheckoutSession,
   stripeClient,
   stripeRefundRequest,
 } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 
 describeStripe("stripe", () => {
   describe("client", () => {

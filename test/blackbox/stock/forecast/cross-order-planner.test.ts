@@ -6,15 +6,14 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import {
   ApproveStockPlanConflictSchema,
   ApproveStockPlanResponseSchema,
 } from "#shared/stock/plan/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { addListing } from "#test/blackbox/seed.ts";
 import { boxText } from "#test/blackbox/settings.ts";
 import {
+  addDailyListing,
   addPool,
   FORECAST_PAGE,
   hire,
@@ -86,15 +85,7 @@ const setupSpeakers = async (cableQuantity: number) => {
   });
   await room.requireAccessory(spkA, cables, 2);
   await room.requireAccessory(spkB, cables, 3);
-  const directListing = await addListing(room.api, {
-    bookable_days: VALID_DAY_NAMES,
-    listing_type: "daily",
-    max_attendees: 10,
-    max_quantity: 5,
-    maximum_days_after: 365,
-    minimum_days_before: 0,
-    name: "Speaker A Only",
-  });
+  const directListing = await addDailyListing(room.api, "Speaker A Only");
   await linkPoolListing(room.api, pool.id, room.daily.id, 1);
   await linkItemListing(room.api, spkA.id, directListing.id, 1);
   return { cables, directListing, pool, room, spkA, spkB };

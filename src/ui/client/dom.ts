@@ -7,6 +7,20 @@
  * into any client entry point.
  */
 
+export const onFormEdit = (form: HTMLFormElement, update: () => void): void => {
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+};
+
+/** Run `handler` when Enter is pressed inside `element`, stopping default submit. */
+export const onEnterKey = (element: HTMLElement, handler: () => void): void => {
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    handler();
+  });
+};
+
 /** Apply typed properties to an existing DOM element and return it. */
 export const setDomProps = <TElement extends Element>(
   element: TElement,

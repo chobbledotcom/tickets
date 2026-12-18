@@ -6,7 +6,10 @@ import { assignListing, topLevel } from "#test/blackbox/categories/support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { getHeader } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createPackageWithMember } from "#test-utils/db-helpers/groups.ts";
+import {
+  createPackageWithMember,
+  createTestGroup,
+} from "#test-utils/db-helpers/groups.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -93,6 +96,25 @@ describeWithEnv("public page time limits", { db: true }, () => {
     await expectTimedChange(pages, "2027-01-05T17:59:59.999Z", 1);
   });
 
+  it("drops a public group from the feeds after its last open member closes", async () => {
+    await enablePublicSite();
+    const group = await createTestGroup({ name: "Folk evening" });
+    await createTestListing({
+      closesAt: "2027-01-05T18:00",
+      groupId: group.id,
+      name: "Normal tier",
+    });
+    const link = `/ticket/${group.slug}`;
+    await expectTimedChange(
+      [
+        ["/feeds/listings.rss", link],
+        ["/feeds/listings.ics", link],
+      ],
+      "2027-01-05T17:59:59.999Z",
+      1,
+    );
+  });
+
   it("does not stamp a public calendar with the time of the request", async () => {
     await enablePublicSite();
     const { group, member } = await createPackageWithMember("Weekend", {
@@ -102,11 +124,13 @@ describeWithEnv("public page time limits", { db: true }, () => {
       groupId: group.id,
       name: "Encore",
     });
+    const standalone = await createTestListing({ name: "Solo" });
     await rawDbClient().execute({
-      args: [member.id, member.id, second.id],
+      args: [member.id, second.id, member.id, second.id, standalone.id],
       sql: `UPDATE listings SET created = CASE id
         WHEN ? THEN '2026-06-01T09:12:34.000Z'
-        ELSE '2026-06-02T14:30:01.000Z' END WHERE id IN (?, ?)`,
+        WHEN ? THEN '2026-06-02T14:30:01.000Z'
+        ELSE '2026-06-01T09:12:34.000Z' END WHERE id IN (?, ?, ?)`,
     });
     using clock = new FakeTime("2027-01-05T12:00:00Z");
     const path = "/feeds/listings.ics";
@@ -115,8 +139,9 @@ describeWithEnv("public page time limits", { db: true }, () => {
       `UID:package-${group.id}@localhost\r\nDTSTAMP:20260602T143001Z`,
     );
     expect(first).toContain(
-      `UID:listing-${member.id}@localhost\r\nDTSTAMP:20260601T091234Z`,
+      `UID:listing-${standalone.id}@localhost\r\nDTSTAMP:20260601T091234Z`,
     );
+    expect(first).not.toContain(`UID:listing-${member.id}@`);
     clock.tick(60_000);
     expect(await (await visit(path)).text()).toBe(first);
 
@@ -129,7 +154,7 @@ describeWithEnv("public page time limits", { db: true }, () => {
       `UID:package-${group.id}@localhost\r\nDTSTAMP:20260603T114700Z`,
     );
     expect(revised).toContain(
-      `UID:listing-${second.id}@localhost\r\nDTSTAMP:20260602T143001Z`,
+      `UID:listing-${standalone.id}@localhost\r\nDTSTAMP:20260601T091234Z`,
     );
   });
 

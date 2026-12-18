@@ -44,7 +44,7 @@ describe("buildCspHeader", () => {
     expect(
       buildCspHeader(false, undefined, false, "https://assets.example.com"),
     ).toBe(
-      "frame-ancestors 'none'; default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src https://assets.example.com; style-src 'self' https://assets.example.com; form-action 'self'",
+      "frame-ancestors 'none'; default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src 'self' https://assets.example.com; style-src 'self' https://assets.example.com; form-action 'self'",
     );
   });
 
@@ -59,7 +59,7 @@ describe("buildCspHeader", () => {
         ["https://guides.example.com"],
       ),
     ).toBe(
-      "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://guides.example.com; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src https://assets.example.com; media-src https://guides.example.com; style-src 'self' https://assets.example.com; form-action 'self'",
+      "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://guides.example.com; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src 'self' https://assets.example.com; media-src https://guides.example.com; style-src 'self' https://assets.example.com; form-action 'self'",
     );
   });
 
@@ -89,7 +89,7 @@ describe("buildCspHeader", () => {
         true,
       ),
     ).toBe(
-      "frame-ancestors 'none'; default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src https://assets.example.com; style-src 'self' https://assets.example.com https://fonts.bunny.net; font-src 'self' https://fonts.bunny.net; form-action 'self'",
+      "frame-ancestors 'none'; default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; script-src 'self' https://assets.example.com; frame-src 'self' https://assets.example.com; style-src 'self' https://assets.example.com https://fonts.bunny.net; font-src 'self' https://fonts.bunny.net; form-action 'self'",
     );
   });
 
@@ -103,6 +103,33 @@ describe("buildCspHeader", () => {
     );
     assert(!csp.includes("fonts.bunny.net"));
     assert(!csp.includes("font-src"));
+  });
+
+  it("includes extra embed frame origins in frame-src with and without a CDN", () => {
+    assertStringIncludes(
+      buildCspHeader(
+        false,
+        undefined,
+        false,
+        null,
+        false,
+        [],
+        ["https://www.youtube.com"],
+      ),
+      "frame-src 'self' https://www.youtube.com;",
+    );
+    assertStringIncludes(
+      buildCspHeader(
+        false,
+        undefined,
+        false,
+        "https://assets.example.com",
+        false,
+        [],
+        ["https://player.vimeo.com"],
+      ),
+      "frame-src 'self' https://assets.example.com https://player.vimeo.com;",
+    );
   });
 
   it("allows Stripe's hosted checkout", () => {

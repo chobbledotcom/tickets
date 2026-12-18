@@ -13,14 +13,15 @@
 import { logActivity } from "#db/activity-log.ts";
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
+  bookingGuardKind,
+  bookingSlotVacantGuard,
   CAPACITY_GUARD,
   updateStatementFor,
 } from "#db/attendees/atomic-update.ts";
-import { bookingSlotVacantGuard } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { queryAllPrimary, resultRows, type TxScope } from "#db/client.ts";
-import { isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import { records } from "#db/record-table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
@@ -51,6 +52,7 @@ export const wouldBeStaySpanDays = (input: ListingInput): number => {
 /** One undated booking of a listing: its row key and the places it holds. */
 export interface UndatedBooking {
   attendeeId: number;
+  endAt: string | null;
   id: number;
   packageGroupId: number;
   parentListingId: number;
@@ -85,7 +87,7 @@ const undatedSelect = (
       WHERE listing_id = ${listingId} AND start_at IS NULL AND quantity > 0`;
 
 const undatedRowsSql = bindFirst(undatedSelect)(
-  sql`id, attendee_id AS "attendeeId",
+  sql`id, attendee_id AS "attendeeId", end_at AS "endAt",
             package_group_id AS "packageGroupId",
             parent_listing_id AS "parentListingId",
             quantity`,
@@ -149,7 +151,7 @@ const moveStatement = (
     line,
     row.attendeeId,
     {
-      end_at: null,
+      end_at: row.endAt,
       id: row.id,
       listing_id: listingId,
       package_group_id: row.packageGroupId,
@@ -180,33 +182,26 @@ export const moveUndatedBookingsToDayTx = async (
   if (rows.length === 0) return 0;
   const { startAt } = dateToStartEnd(date, durationDays);
   const statements = rows.flatMap((row) => [
-    bookingSlotVacantGuard(
-      row.attendeeId,
-      {
-        listing_id: listingId,
-        package_group_id: row.packageGroupId,
-        parent_listing_id: row.parentListingId,
-        start_at: startAt,
-      },
-      row.id,
-    ),
+    bookingSlotVacantGuard(row.attendeeId, {
+      listing_id: listingId,
+      package_group_id: row.packageGroupId,
+      parent_listing_id: row.parentListingId,
+      start_at: startAt,
+    }),
     moveStatement(row, listingId, date, durationDays),
     CAPACITY_GUARD,
   ]);
   try {
     await tx.batch(statements);
   } catch (error) {
-    // Either the slot-vacant guard or capacity guard fired its NULL insert.
-    if (isBookingWriteGuardFailure(error)) {
-      throw new TransactionValidationError(
-        t("listings_table.switch_daily_undated_refused", {
-          count: rows.reduce((total, row) => total + row.quantity, 0),
-          date,
-          name: listingName,
-        }),
-      );
-    }
-    throw error;
+    if (!bookingGuardKind(statements[bookingGuardIndex(error)])) throw error;
+    throw new TransactionValidationError(
+      t("listings_table.switch_daily_undated_refused", {
+        count: rows.reduce((total, row) => total + row.quantity, 0),
+        date,
+        name: listingName,
+      }),
+    );
   }
   await logActivity(
     `Listing '${listingName}': moved ${rows.length} booking${rows.length === 1 ? "" : "s"} to ${date}`,

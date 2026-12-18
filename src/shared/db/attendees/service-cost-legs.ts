@@ -90,14 +90,19 @@ export const loadCostAmounts = async (
 
 export const getServicingCosts = async (
   servicingId: number,
+  transferId?: number,
 ): Promise<ServicingCostRecord[]> => {
+  const cost =
+    transferId === undefined ? sql`` : sql` AND transfer_id = ${transferId}`;
   const records = await queryAll<{
     transfer_id: number;
     listing_id: number | null;
     occurred_at: string;
     memo: EnvKeyEncrypted;
   }>(
-    sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs WHERE servicing_attendee_id = ${servicingId} ORDER BY occurred_at, transfer_id`,
+    sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs
+        WHERE servicing_attendee_id = ${servicingId}${cost}
+        ORDER BY occurred_at, transfer_id`,
   );
   if (records.length === 0) return [];
   const accounts = records.map(({ listing_id }) =>

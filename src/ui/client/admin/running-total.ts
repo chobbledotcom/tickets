@@ -10,7 +10,7 @@
  * a quote only needs the pricing inputs, and the server ignores contact
  * details anyway. */
 
-import { setDomProps } from "#src/ui/client/dom.ts";
+import { onFormEdit, setDomProps } from "#src/ui/client/dom.ts";
 import {
   createCoalescedRunner,
   createTimerSlot,
@@ -64,7 +64,6 @@ export const initRunningTotal = (): void => {
     }, RECALC_DELAY_MS);
   };
 
-  form.addEventListener("input", schedule);
-  form.addEventListener("change", schedule);
+  onFormEdit(form, schedule);
   void render();
 };

@@ -22,7 +22,9 @@ import {
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/warehouse-fixtures.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { expectWarehouseStatuses, seedLines } from "./seed-lines.ts";
 
@@ -145,26 +147,17 @@ describe("seedSite", () => {
       ]);
     }
     // Each multi-record collection is listed once, not once per item.
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/categories"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/images"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/reviews"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter(
-        (call) => call === `GET /api/admin/listings/${listing?.id}/attendees`,
-      ),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/stock-locations"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/stock-items"),
-    ).toHaveLength(1);
+    for (const path of [
+      "categories",
+      "images",
+      "reviews",
+      `listings/${listing?.id}/attendees`,
+      "stock-locations",
+      "stock-items",
+    ]) {
+      const request = `GET /api/admin/${path}`;
+      expect(site.calls.filter((call) => call === request)).toHaveLength(1);
+    }
     expectWarehouseStatuses(site);
     expect(site.holds).toMatchObject([
       { held_for: "Morgan Bell", outcome: "open", quantity: 1 },
@@ -204,29 +197,38 @@ describe("seedSite", () => {
         events.map((event) => ["location", event]),
       ),
     ]);
+    const examples = serviceExamples(
+      itemAt(site.listings, 1, "Missing second listing").id,
+    );
+    expect(site.servicingEvents).toMatchObject(
+      examples.map(({ event }) => event),
+    );
+    expect(site.servicingCosts).toMatchObject(
+      examples.flatMap(({ costs }, index) =>
+        costs(itemAt(site.servicingEvents, index, "Missing service event").id),
+      ),
+    );
   });
 
-  it("keeps unchanged records on a later run without repeating writes", async () => {
+  it("keeps unchanged records on a later run and replays cost receipts", async () => {
     const { result, retry, site } = await run();
-    expect(result).toEqual({
-      ok: true,
-      value: CREATED_LINES,
-    });
+    expect(result).toEqual({ ok: true, value: CREATED_LINES });
     const callsAfterFirst = site.calls.length;
-    expect(await retry()).toEqual({
-      ok: true,
-      value: KEPT_LINES,
-    });
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
-    expect(
-      secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
-    ).toEqual([]);
-    expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
-      [],
+    const writesAndServices = secondRunCalls.filter(
+      (call) =>
+        call.includes("/service-") ||
+        call.startsWith("POST /api/") ||
+        call.startsWith("POST /admin/features/") ||
+        call.startsWith("PUT ") ||
+        call.includes("/transition"),
     );
-    expect(
-      secondRunCalls.filter((call) => call.includes("/transition")),
-    ).toEqual([]);
+    expect(writesAndServices).toEqual([
+      "GET /api/admin/service-events",
+      "POST /api/admin/service-costs",
+      "POST /api/admin/service-costs",
+    ]);
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(PREVIEW_LISTINGS.length);
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
@@ -235,12 +237,11 @@ describe("seedSite", () => {
     expect(site.attendees).toHaveLength(
       PREVIEW_ATTENDEES.length + PREVIEW_HIRES.length,
     );
-    expect(
-      secondRunCalls.filter((call) => call.startsWith("POST /api/")),
-    ).toEqual([]);
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
     expect(site.locations).toHaveLength(PREVIEW_STOCK_LOCATIONS.length);
     expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
+    expect(site.servicingEvents).toHaveLength(2);
+    expect(site.servicingCosts).toHaveLength(2);
   });
 
   it("resumes a failed return without a second hire or check-out", async () => {

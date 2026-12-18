@@ -1,5 +1,6 @@
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingGroups } from "#db/groups/table.ts";
+import { getGroupById, getGroupPackagePrices, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
@@ -7,7 +8,7 @@ import type { Group, ListingWithCount } from "#types";
 import { createTestListing } from "./listings.ts";
 import {
   checkboxFlags,
-  deleteNamedRecord,
+  createRecordFormActions,
   doAuthenticatedFormRequest,
   lastRecordOf,
 } from "./request.ts";
@@ -61,10 +62,7 @@ export const createTestGroup = async (
         showHiddenListings: input.showHiddenListings,
       }),
     },
-    lastRecordOf(async () => {
-      const { groups } = await import("#db/groups.ts");
-      return groups.getAll();
-    }),
+    lastRecordOf(() => groups.getAll()),
     "create group",
   );
 
@@ -127,57 +125,57 @@ export const createGroupOfOneChild = async (names: {
   return group;
 };
 
-export const updateTestGroup = async (
-  groupId: number,
-  updates: Partial<Omit<GroupInput, "slugIndex">>,
-): Promise<Group> => {
-  const { getGroupById } = await import("#db/groups.ts");
-  const existing = (await getGroupById(groupId)) as Group;
-
-  const hidden = updates.hidden ?? existing.hidden;
-  const isPackage = updates.isPackage ?? existing.isPackage;
-  const scanChecksInAllListings =
-    updates.scanChecksInAllListings ?? existing.scanChecksInAllListings;
-  const showHiddenListings =
-    updates.showHiddenListings ?? existing.showHiddenListings;
-  return doAuthenticatedFormRequest(
-    `/admin/groups/${groupId}/edit`,
-    {
-      description: updates.description ?? existing.description,
-      maxAttendees: String(updates.maxAttendees ?? existing.maxAttendees),
-      name: updates.name ?? existing.name,
-      slug: updates.slug ?? existing.slug,
-      termsAndConditions:
-        updates.termsAndConditions ?? existing.termsAndConditions,
-      ...checkboxFlags({
-        hidden,
-        isPackage,
-        scanChecksInAllListings,
-        showHiddenListings,
-      }),
-    },
-    async () => (await getGroupById(groupId)) as Group,
-    "update group",
-  );
+/** A group holding exactly one listing. The membership is written through the
+ *  listing create path, so a test that changes the set starts from a stored
+ *  row. */
+export const createGroupWithMember = async (
+  groupName: string,
+  listingName: string,
+): Promise<{ group: Group; listing: ListingWithCount }> => {
+  const group = await createTestGroup({ name: groupName });
+  const listing = await createTestListing({
+    groupIds: [group.id],
+    name: listingName,
+  });
+  return { group, listing };
 };
 
-export const deleteTestGroup = async (groupId: number): Promise<void> => {
-  const { getGroupById } = await import("#db/groups.ts");
-  const existing = (await getGroupById(groupId)) as Group;
-
-  return deleteNamedRecord(
-    `/admin/groups/${groupId}/delete`,
-    existing.name,
-    "delete group",
-  );
+/** A hidden package group plus a parent and a child listing. The rows carry no
+ *  edge and no membership: the caller links them the way its case needs. */
+export const createHiddenPackagePair = async (
+  groupName: string,
+  parentName: string,
+  childName: string,
+): Promise<{
+  child: ListingWithCount;
+  group: Group;
+  parent: ListingWithCount;
+}> => {
+  const group = await createHiddenPackageGroup(groupName);
+  const parent = await createTestListing({ name: parentName });
+  const child = await createTestListing({ name: childName });
+  return { child, group, parent };
 };
+
+export const { remove: deleteTestGroup, update: updateTestGroup } =
+  createRecordFormActions<Group, Partial<Omit<GroupInput, "slugIndex">>>({
+    basePath: "/admin/groups",
+    flags: [
+      "hidden",
+      "isPackage",
+      "scanChecksInAllListings",
+      "showHiddenListings",
+    ],
+    label: "group",
+    load: getGroupById,
+    text: ["description", "maxAttendees", "name", "slug", "termsAndConditions"],
+  });
 
 /** A group's package price overrides as a listing-id → price map, keeping only
  * the listings that carry an override (a non-null price, including a free 0). */
 export const getTestPackagePrices = async (
   groupId: number,
 ): Promise<Map<number, number>> => {
-  const { getGroupPackagePrices } = await import("#db/groups.ts");
   const { packageMemberMaps } = await import("#db/groups/statements.ts");
   return packageMemberMaps(await getGroupPackagePrices(groupId)).prices;
 };

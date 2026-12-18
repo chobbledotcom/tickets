@@ -5,12 +5,13 @@ import {
   addDailyRig,
   editLineIndexFor,
   qtyOf,
+  SAT,
+  SUN,
   submitEdits,
 } from "#test/blackbox/bookings/edit-lines.ts";
 import { selectedValue } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
-import { SAT, SUN } from "#test/blackbox/stock/allocations/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withConcurrentAttendeeLineDrift } from "#test-utils/db-fault.ts";
 

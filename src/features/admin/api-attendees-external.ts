@@ -11,11 +11,11 @@ import {
 } from "#db/external-sources/queries.ts";
 import type { ExternalSource } from "#db/external-sources/types.ts";
 import { records } from "#db/record-table.ts";
+import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee } from "#types";
 import type { AttendeeBody } from "./api-attendee-body.ts";
-import { externalLinkReference } from "./api-external-sources.ts";
 
 /** The source a create body names, and the attendee's id there. */
 export type ApiExternalLink = { externalId: string; source: ExternalSource };

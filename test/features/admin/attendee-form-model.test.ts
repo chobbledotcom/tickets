@@ -301,23 +301,35 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.quantity).toBeNull();
   });
 
-  it("clamps the day count to the valid range", () => {
+  it("validates day counts, treats blank as 1, and preserves the saved fallback when omitted", () => {
     expect(
       parseAttendeeForm(makeForm({ dayCount: "0", name: "X" }), new Map())
         .dayCount,
-    ).toBe(1);
+    ).toBeNull();
     expect(
       parseAttendeeForm(makeForm({ dayCount: "9999", name: "X" }), new Map())
         .dayCount,
-    ).toBe(90);
-    expect(parseAttendeeForm(makeForm({ name: "X" }), new Map()).dayCount).toBe(
-      1,
-    );
-    // A non-numeric value parses to no count and clamps to 1.
+    ).toBeNull();
     expect(
       parseAttendeeForm(makeForm({ dayCount: "garbage", name: "X" }), new Map())
         .dayCount,
+    ).toBeNull();
+    expect(
+      parseAttendeeForm(makeForm({ dayCount: "", name: "X" }), new Map())
+        .dayCount,
     ).toBe(1);
+    expect(parseAttendeeForm(makeForm({ name: "X" }), new Map()).dayCount).toBe(
+      1,
+    );
+    expect(
+      parseAttendeeForm(
+        makeForm({ name: "X" }),
+        new Map(),
+        new Map(),
+        new Map(),
+        4,
+      ).dayCount,
+    ).toBe(4);
   });
 
   it("reads a selected status id, blank and non-positive as none", () => {

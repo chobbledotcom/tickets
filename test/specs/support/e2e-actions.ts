@@ -9,6 +9,7 @@ import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { invalidateUsersCache } from "#db/users.ts";
 import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
@@ -88,14 +89,15 @@ export const addAttendee = async (
 export const openAttendeeEditor = async (
   browser: TestBrowser,
 ): Promise<void> => {
-  const link = browser.links.find((l) =>
-    /\/admin\/attendees\/\d+/.test(l.href),
+  const link = requireValue(
+    browser.links.find((l) => /\/admin\/attendees\/\d+/.test(l.href)),
+    "no attendee edit link on the current page",
   );
-  if (!link) throw new Error("no attendee edit link on the current page");
   await browser.visit(link.href);
-  const editTab = browser.links.find((l) =>
-    /\/admin\/attendees\/\d+\/edit$/.test(l.href),
-  )!;
+  const editTab = requireValue(
+    browser.links.find((l) => /\/admin\/attendees\/\d+\/edit$/.test(l.href)),
+    "no attendee edit tab on the current page",
+  );
   await browser.visit(editTab.href);
 };
 
@@ -103,26 +105,19 @@ export const openAttendeeEditor = async (
 export const lineIndexOnPage = (
   browser: TestBrowser,
   listingId: string | number,
-): string => {
-  const index = attendeeLineIndex(browser.currentHtml, Number(listingId));
-  if (index === null) {
-    throw new Error(`no editor line for listing ${listingId} on this page`);
-  }
-  return index;
-};
+): string =>
+  requireValue(
+    attendeeLineIndex(browser.currentHtml, Number(listingId)),
+    `no editor line for listing ${listingId} on this page`,
+  );
 
 /** One field's value as the current page would submit it, or throw when the
  * page has no such control. */
-export const fieldValueOnPage = (
-  browser: TestBrowser,
-  field: string,
-): string => {
-  const entry = extractFormEntries(browser.page).find(
-    ([name]) => name === field,
-  );
-  if (!entry) throw new Error(`no ${field} control on this page`);
-  return entry[1];
-};
+export const fieldValueOnPage = (browser: TestBrowser, field: string): string =>
+  requireValue(
+    extractFormEntries(browser.page).find(([name]) => name === field),
+    `no ${field} control on this page`,
+  )[1];
 
 /** The places the attendee editor holds for one listing's line. */
 export const linePlacesOnPage = (

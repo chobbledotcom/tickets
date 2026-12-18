@@ -23,6 +23,7 @@ import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import {
   createElement,
+  onEnterKey,
   setButtonBusy,
   setValueAndNotify,
 } from "#src/ui/client/dom.ts";
@@ -182,10 +183,6 @@ export const setupPanel = (panel: HTMLElement): void => {
   const { findButton, searchInput, select } = parts;
   panel.hidden = false;
   findButton.addEventListener("click", () => void search(parts));
-  searchInput.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    void search(parts);
-  });
+  onEnterKey(searchInput, () => void search(parts));
   select.addEventListener("change", () => chooseAddress(parts));
 };

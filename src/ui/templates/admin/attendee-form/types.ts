@@ -27,6 +27,7 @@ export interface AttendeeFormTemplateData extends SelectedQuestionAnswers {
   lineAnswerFields: EditLineAnswerField[];
   lineWarnings: Map<number, string[]>;
   logistics?: AttendeeLogisticsData | undefined;
+  mixedTimingsReplacing?: boolean;
   mode: "create" | "edit";
   packageNamesById: Map<number, string>;
   parentNamesById: Map<number, string>;

@@ -4,8 +4,8 @@
  *
  * Mutation-tests every `src/` file this branch changed (vs origin/main) and
  * demands a 100% kill rate. Mirrored direct tests run first for their source;
- * explicit integration/e2e/Cucumber tests run only for direct-test survivors.
- * Changed shared Cucumber code selects every Feature. See
+ * black-box and changed integration/e2e tests run next, and Cucumber Features
+ * run last (baselined on demand) only for earlier-stage survivors. See
  * ./precommit/mutation-step.ts for selection details.
  *
  * Real git and mutation-runner wiring lives here, away from the unit-tested
@@ -13,8 +13,8 @@
  * scripts/precommit.ts).
  */
 
-import { relative } from "node:path";
 import { runMutationInSnapshot } from "./mutation/isolation.ts";
+import { relativeToProject } from "./path.ts";
 import { runCommand } from "./precommit/git.ts";
 import { withPrecommitLock } from "./precommit/lock.ts";
 import { runMutationStep } from "./precommit/mutation-step.ts";
@@ -41,7 +41,7 @@ if (import.meta.main) {
         [
           ...(await collectTestFiles(projectRoot)),
           ...(await collectFeaturePaths()),
-        ].map((path) => relative(projectRoot, path)),
+        ].map(relativeToProject),
       log: (message) => console.log(message),
       run: runCommand,
       runMutation: ({ sources, tests }) =>

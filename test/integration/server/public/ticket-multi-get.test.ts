@@ -6,8 +6,10 @@ import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
-import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair-named.ts";
+import {
+  createListingPair,
+  createNamedListingPair,
+} from "#test-utils/db-helpers/listing-pair.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import type { ListingWithCount } from "#types";

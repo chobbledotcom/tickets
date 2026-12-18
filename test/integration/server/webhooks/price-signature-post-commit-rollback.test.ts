@@ -11,7 +11,6 @@ import { execute, queryOne } from "#db/client.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import {
   runWebhook,
-  setupWithListing,
   signedMeta,
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
@@ -21,6 +20,7 @@ import {
   installRejectingActivityTrigger,
 } from "#test-utils/db-helpers/activity-trigger.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
@@ -49,7 +49,7 @@ describeWithEnv(
 
     it("a rejecting registration activity write rolls the batch back", async () => {
       const fetchCallsBefore = fetchSpy.calls.length;
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       await execute(
         sql`UPDATE listings SET fields = ${await encrypt("email")}, webhook_url = ${await encrypt("https://registration.example.com/hook")} WHERE id = ${listing.id}`,
       );
@@ -90,7 +90,7 @@ describeWithEnv(
     });
 
     it("a late finalize failure answers 503 twice and refunds nothing", async () => {
-      const listing = await setupWithListing();
+      const listing = await createStripeTestListing();
       const session = {
         id: "cs_proven_rollback",
         metadata: signedMeta(1000, {

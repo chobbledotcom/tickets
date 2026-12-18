@@ -60,6 +60,7 @@ const FIELD_MARKER: Record<AttendeeField, string> = {
   attachment_downloads: "attachment_downloads",
   end_at: "listingAttendee.end_at AS end_at",
   end_date: "SUBSTR(listingAttendee.end_at, 1, 10) as end_date",
+  listing_type: "AS listing_type",
   package_group_id: "package_group_id",
   parent_listing_id: "parent_listing_id",
   price_paid: "AS price_paid",
@@ -254,7 +255,7 @@ describe("attendee filter and order SQL", () => {
     });
     assertStringIncludes(
       from,
-      "COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
+      "COALESCE(COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?1, 1)",
     );
     expect(args).toEqual(["2026-07-12"]);
   });
@@ -358,7 +359,7 @@ describe("attendee SELECT — exact generated SQL", () => {
         "created_desc",
       ).from,
     ).toBe(
-      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MIN(hold.start_at)) FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
+      "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND listingAttendee.listing_id IN (?1, ?2) AND listingAttendee.quantity > 0 AND COALESCE(COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date) >= ?3, 1) ORDER BY attendee.created DESC",
     );
   });
 

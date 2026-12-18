@@ -28,6 +28,7 @@ import {
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
 
 describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
@@ -152,6 +153,41 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     });
   });
 
+  it("keeps the places only once when two deletes race to retain them", async () => {
+    const { attendee, listing } = await thankedBooking(
+      "Ada",
+      "ada@example.com",
+    );
+    const keep = { releaseBookings: false };
+    const results = await Promise.all([
+      deleteAttendee(attendee.id, keep),
+      deleteAttendee(attendee.id, keep),
+    ]);
+
+    expect(results).toEqual([true, false]);
+    expect(await getListingWithCount(listing.id)).toMatchObject({
+      attendeeCount: 1,
+      ticketsCount: 1,
+    });
+  });
+
+  it("does not restore places that an edit released before the delete took the lock", async () => {
+    const { attendee, listing } = await thankedBooking(
+      "Leo",
+      "leo@example.com",
+    );
+    const deleted = await racedBy(
+      () => emptyBookingLine(listing.id, attendee.id),
+      () => deleteAttendee(attendee.id, { releaseBookings: false }),
+    );
+
+    expect(deleted).toBe(true);
+    expect(await getListingWithCount(listing.id)).toMatchObject({
+      attendeeCount: 0,
+      ticketsCount: 0,
+    });
+  });
+
   it("deleting a quantity-0-only attendee without releasing does not inflate tickets_count", async () => {
     const { attendee, listing } = await listingWithAttendee(
       50,
@@ -259,7 +295,8 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
       "none@example.com",
     );
 
-    await expect(deleteAttendee(attendee.id)).resolves.toBe(undefined);
+    expect(await deleteAttendee(attendee.id)).toBe(true);
+    expect(await deleteAttendee(attendee.id)).toBe(false);
 
     const privateKey = await getTestPrivateKey();
     const fetched = await getAttendeeOrNull(attendee.id, privateKey);

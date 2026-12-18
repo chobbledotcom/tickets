@@ -27,89 +27,96 @@ describe("mutation phases", () => {
     });
   });
 
-  it("skips integration tests when direct tests detect the mutant", async () => {
+  it("skips later stages when an earlier stage detects the mutant", async () => {
     const calls: MutationPhase[] = [];
-    const result = await runTestStages(
-      ["direct.test.ts"],
-      ["integration.test.ts"],
-      (phase) => {
-        calls.push(phase);
+    const result = await runTestStages([
+      () => {
+        calls.push("direct-tests");
         return Promise.resolve({
           detectedBy: "direct-tests",
           status: "killed",
-          timings: [{ durationMs: 4, phase }],
+          timings: [{ durationMs: 4, phase: "direct-tests" }],
         });
       },
-    );
+      () => {
+        calls.push("integration-tests");
+        return Promise.resolve({
+          detectedBy: null,
+          status: "survived",
+          timings: [{ durationMs: 9, phase: "integration-tests" }],
+        });
+      },
+    ]);
     expect(calls).toEqual(["direct-tests"]);
     expect(result.detectedBy).toBe("direct-tests");
     expect(result.status).toBe("killed");
     expect(result.timings).toEqual([{ durationMs: 4, phase: "direct-tests" }]);
   });
 
-  it("runs integration tests for direct-test survivors", async () => {
-    const calls: string[][] = [];
-    const statuses: Status[] = ["survived", "killed"];
-    const result = await runTestStages(
-      ["direct.test.ts"],
-      ["integration.test.ts"],
-      (phase, files) => {
-        calls.push(files);
+  it("runs later stages for earlier-stage survivors", async () => {
+    const calls: MutationPhase[] = [];
+    const statuses: Status[] = ["survived", "survived", "killed"];
+    const stage =
+      (
+        phase: "direct-tests" | "integration-tests" | "spec-tests",
+        durationMs: number,
+      ) =>
+      () => {
+        calls.push(phase);
         const status = takeFirst(statuses);
         return Promise.resolve({
           detectedBy: status === "killed" ? phase : null,
           status,
-          timings: [{ durationMs: phase === "direct-tests" ? 2 : 9, phase }],
+          timings: [{ durationMs, phase }],
         });
-      },
-    );
-    expect(calls).toEqual([["direct.test.ts"], ["integration.test.ts"]]);
+      };
+    const result = await runTestStages([
+      stage("direct-tests", 2),
+      stage("integration-tests", 9),
+      stage("spec-tests", 15),
+    ]);
+    expect(calls).toEqual(["direct-tests", "integration-tests", "spec-tests"]);
     expect(result).toEqual({
-      detectedBy: "integration-tests",
+      detectedBy: "spec-tests",
       status: "killed",
       timings: [
         { durationMs: 2, phase: "direct-tests" },
         { durationMs: 9, phase: "integration-tests" },
+        { durationMs: 15, phase: "spec-tests" },
       ],
     });
   });
 
-  it("runs integration tests directly when there are no direct tests", async () => {
-    const calls: Array<{ files: string[]; phase: MutationPhase }> = [];
-    const result = await runTestStages(
-      [],
-      ["legacy.test.ts"],
-      (phase, files) => {
-        calls.push({ files, phase });
-        return Promise.resolve({
+  it("returns survived with empty timings when there are no stages", async () => {
+    expect(await runTestStages([])).toEqual({
+      detectedBy: null,
+      status: "survived",
+      timings: [],
+    });
+  });
+
+  it("accumulates timings when every stage survives", async () => {
+    const result = await runTestStages([
+      () =>
+        Promise.resolve({
           detectedBy: null,
           status: "survived",
-          timings: [{ durationMs: 3, phase }],
-        });
-      },
-    );
-    expect(calls).toEqual([
-      { files: ["legacy.test.ts"], phase: "integration-tests" },
+          timings: [{ durationMs: 1, phase: "direct-tests" }],
+        }),
+      () =>
+        Promise.resolve({
+          detectedBy: null,
+          status: "survived",
+          timings: [{ durationMs: 3, phase: "integration-tests" }],
+        }),
     ]);
     expect(result).toEqual({
       detectedBy: null,
       status: "survived",
-      timings: [{ durationMs: 3, phase: "integration-tests" }],
-    });
-  });
-
-  it("keeps a direct-test survivor when there is no integration stage", async () => {
-    const result = await runTestStages(["direct.test.ts"], [], (phase) =>
-      Promise.resolve({
-        detectedBy: null,
-        status: "survived",
-        timings: [{ durationMs: 1, phase }],
-      }),
-    );
-    expect(result).toEqual({
-      detectedBy: null,
-      status: "survived",
-      timings: [{ durationMs: 1, phase: "direct-tests" }],
+      timings: [
+        { durationMs: 1, phase: "direct-tests" },
+        { durationMs: 3, phase: "integration-tests" },
+      ],
     });
   });
 });

@@ -6,8 +6,6 @@ import {
   attendeeAnswerSaveStatements,
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
-import { listingQuestions } from "#db/questions/queries.ts";
-import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -16,7 +14,7 @@ import {
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { expectHtmlResponse, expectSingle } from "#test-utils/assertions.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendee,
@@ -25,6 +23,7 @@ import {
   submitAttendeeEdit,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { runWriteBatch } from "#test-utils/raw-db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -162,28 +161,15 @@ export const setupListingWithQuestion = async (
   a1: Answer;
   a2: Answer;
 }> => {
-  const listing = await createTestListing({ maxAttendees: 100 });
-  const attendee = await createTestAttendee(
-    listing.id,
-    listing.slug,
-    "John Doe",
-    "john@example.com",
-  );
-  const q = await records.questions.insert({
-    displayType: "radio",
+  const { attendee, listing } = await setupListingAndAttendee();
+  const {
+    answers: [a1, a2],
+    question: q,
+  } = await seedQuestion({
+    answers: [a1Text, a2Text],
+    listingIds: [listing.id],
     text: questionText,
   });
-  const a1 = await records.answers.insert({
-    questionId: q.id,
-    sortOrder: 0,
-    text: a1Text,
-  });
-  const a2 = await records.answers.insert({
-    questionId: q.id,
-    sortOrder: 1,
-    text: a2Text,
-  });
-  await listingQuestions.setIds(listing.id, [q.id]);
   return { a1, a2, attendee, listing, q };
 };
 
@@ -295,11 +281,8 @@ export const submitAddAttendee = async (
 /** Return the listing's sole attendee, asserting there is exactly one. */
 export const expectOnlyAttendee = async (
   listingId: number,
-): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> => {
-  const attendees = await getAttendeesRaw(listingId);
-  expect(attendees.length).toBe(1);
-  return attendees[0]!;
-};
+): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> =>
+  expectSingle(await getAttendeesRaw(listingId));
 
 export const expectAttendeeAdded = async (
   response: Response,

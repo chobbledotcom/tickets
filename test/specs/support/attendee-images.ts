@@ -8,6 +8,7 @@
 
 import { expect } from "@std/expect";
 import { getNoteRows } from "#db/notes/queries.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import { showsPicture } from "#test/specs/support/picture-assertions.ts";
 import {
@@ -20,6 +21,7 @@ import { makeImage } from "#test-utils/admin-images.ts";
 import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 /** The listing every note story books its person onto, so one note shows on
  * the person's page, the attendees list, and the listing's own panels. */
@@ -40,61 +42,36 @@ export const pictureTag = (world: TicketsWorld): string => {
 
 /** The notes block on the person's page: every note, oldest first, right
  * above the tab strip. */
-export const NOTES_BLOCK = '<section class="attendee-notes">';
+export const NOTES_BLOCK = "section.attendee-notes";
 /** The expandable notes summary above the attendees list and the listing's
  * panels. */
-export const NOTES_SUMMARY = "attendee-notes-summary";
+export const NOTES_SUMMARY = "details.attendee-notes-summary";
 
 /** The person's page top block: the status heading and the notes, above the
  * tab strip. */
-export const BANNER_BLOCK = 'class="page-block attendee-banner"';
+export const BANNER_BLOCK = "div.page-block.attendee-banner";
 
 /** How many times the page writes the picture out. The person's page holds
  * the note once, so its story holds the whole page to one copy. */
 export const pictureCount = (html: string, world: TicketsWorld): number =>
   html.split(pictureTag(world)).length - 1;
 
-/** The page region one opening marker opens. The marker can sit inside the
- * opening tag's attributes, so the scan starts at the `<tag` that holds it.
- * One pass over that tag's open and close tokens counts the nesting, so a
- * region that holds children does not end at a child's close. */
-export const regionFrom = (
-  html: string,
-  openMarker: string,
-  tag: string,
-): string => {
-  const markerAt = html.indexOf(openMarker);
-  if (markerAt < 0) return "";
-  const openTag = `<${tag}`;
-  let start = html.lastIndexOf(openTag, markerAt);
-  // A match can sit inside a longer tag's name. Hold out for a real boundary.
-  // A negative fromIndex finds the tag at 0 again, so stop at the string's
-  // start.
-  while (start >= 0 && !/[\s>]/.test(html[start + openTag.length] ?? "")) {
-    start = start > 0 ? html.lastIndexOf(openTag, start - 1) : -1;
-  }
-  if (start < 0) return "";
-  const tokens = new RegExp(`<(/?)${tag}[\\s>]`, "g");
-  tokens.lastIndex = start;
-  let depth = 0;
-  for (let m = tokens.exec(html); m !== null; m = tokens.exec(html)) {
-    depth += m[1] ? -1 : 1;
-    if (depth === 0) return html.slice(start, m.index + m[0].length);
-  }
-  return "";
-};
+/** The page region matched by one CSS selector, or a loud failure when the
+ * page does not render it. */
+export const regionFrom = (html: string, selector: string): string =>
+  requireValue(
+    pageRoot(html).querySelector(selector),
+    `The page renders no ${selector} region`,
+  ).outerHTML;
 
 /** Hold one page region to its own copy of the picture. A match anywhere else
  * on the page never satisfies this. */
 export const regionShowsPicture = (
   html: string,
-  openMarker: string,
-  tag: string,
+  selector: string,
   world: TicketsWorld,
 ): void => {
-  const region = regionFrom(html, openMarker, tag);
-  expect(region).not.toBe("");
-  showsPicture(region, pictureTag(world));
+  showsPicture(regionFrom(html, selector), pictureTag(world));
 };
 
 /** Hold the page as a whole to the picture: it shows at its own address, and

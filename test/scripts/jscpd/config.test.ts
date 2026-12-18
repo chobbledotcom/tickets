@@ -146,10 +146,10 @@ describe("strict jscpd scans", () => {
 
   it("fail on any clone, either via jscpd exitCode or --focus-tree filtering", async () => {
     expect(await readCpdTask()).toBe("deno run -A scripts/cpd.ts --all");
-    const byConfig = new Map(CPD_SCANS.map((spec) => [spec.config, spec]));
-    expect([...byConfig.keys()].toSorted()).toEqual(
+    expect(CPD_SCANS.map((spec) => spec.config).toSorted()).toEqual(
       declaredScans.map(([name]) => name).toSorted(),
     );
+    const byConfig = new Map(CPD_SCANS.map((spec) => [spec.config, spec]));
     for (const [name, { focusTree }] of declaredScans) {
       const config = await readConfig(name);
       const spec = byConfig.get(name);
@@ -211,5 +211,18 @@ describe("every jscpd scan", () => {
       declaredScans.map(async ([name]) => (await readConfig(name)).absolute),
     );
     expect(absolute).toEqual(declaredScans.map(() => true));
+  });
+
+  it("writes its report to a unique output directory so parallel scans never collide", async () => {
+    const outputs = await Promise.all(
+      declaredScans.map(async ([name]) =>
+        resolve(
+          projectRoot,
+          v.parse(v.object({ output: v.string() }), await readConfig(name))
+            .output,
+        ),
+      ),
+    );
+    expect(new Set(outputs).size).toBe(outputs.length);
   });
 });

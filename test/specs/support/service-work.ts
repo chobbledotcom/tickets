@@ -3,17 +3,21 @@
  * and what their dashboard carries a short version of.
  */
 
+import { assert } from "@std/assert";
+import { expect } from "@std/expect";
+import { SERVICING_PATH } from "#test/blackbox/servicing/cost-forms.ts";
 import {
-  organiserReads,
+  ORGANISER,
+  openAdminPage,
   tableRowContaining,
 } from "#test/specs/support/browser.ts";
 import { copyFrom } from "#test/specs/support/copy.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { keepsAnswerAs, type TicketsWorld } from "#test/specs/support/world.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestServicingEvent } from "#test-utils/servicing.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 
-const SERVICING_PAGE = "/admin/servicing";
-const DASHBOARD = "/admin/";
+export const EVENT_ADDRESS = /^\/admin\/servicing\/([1-9]\d*)$/;
 
 /** How each service event's own row is marked, which is what makes counting
  * the rows possible at all. */
@@ -38,13 +42,19 @@ export const holdPlaces = async (
   name: string,
   date: string,
   held: readonly { places: number; room: string }[],
+  durationDays = 1,
 ): Promise<void> => {
   // One room at a time. Each is made through the admin form, which signs in,
   // and two sign-ins at once collide on the session token.
   const bookings = [];
   for (const { places, room } of held) {
     const listing = await roomCalled(room);
-    bookings.push({ date, listingId: listing.id, quantity: places });
+    bookings.push({
+      date,
+      durationDays,
+      listingId: listing.id,
+      quantity: places,
+    });
   }
   const { id } = await createTestServicingEvent({ bookings, name });
   world.things.remember("record", name, id);
@@ -53,13 +63,36 @@ export const holdPlaces = async (
 /** The address the page uses for one service event, looked up by the name the
  * story called it. */
 export const wayInto = (world: TicketsWorld, name: string): string =>
-  `href="/admin/servicing/${world.things.require("record", name)}"`;
+  `${SERVICING_PATH}/${world.things.require("record", name)}`;
 
-/** The Servicing page: every service event, with what each one holds. */
-export const organiserOpensServicing = organiserReads(SERVICING_PAGE);
+/** An error page or a redirect cannot prove that a hold or a link is absent. */
+export const servicePage = async (world: TicketsWorld, path: string) => {
+  const browser = await openAdminPage(world, path);
+  expect(browser.answered).toBe(200);
+  expect(browser.currentUrl).toBe(path.split("?")[0]);
+  return browser;
+};
 
-/** Their dashboard, which carries the short version of the same work. */
-export const organiserOpensDashboard = organiserReads(DASHBOARD);
+export const expectServiceLinks = (
+  browser: TestBrowser,
+  path: string,
+  count: number,
+) => {
+  const links = browser.links.filter(
+    ({ href }) => href.split(/[?#]/, 1)[0] === path,
+  );
+  expect(links).toHaveLength(count);
+};
+
+const readsServicePage = (path: string) =>
+  keepsAnswerAs(ORGANISER, async (world) => {
+    const browser = await servicePage(world, path);
+    return browser.currentHtml;
+  });
+
+export const organiserOpensServicing = readsServicePage(SERVICING_PATH);
+
+export const organiserOpensDashboard = readsServicePage("/admin/");
 
 /** Just the dashboard block about work still to come. The rest of the page
  * names every listing, and a listing held for a service event is often named
@@ -70,33 +103,17 @@ export const workComingUpOn = async (page: string): Promise<string> => {
     "admin.dashboard.upcoming_service_events",
   );
   const start = page.indexOf(heading);
-  if (start < 0) throw new Error("The dashboard shows no work coming up");
+  assert(start >= 0, "The dashboard shows no work coming up");
   const end = page.indexOf("</details>", start);
-  if (end < 0) throw new Error("The work coming up never closes");
+  assert(end >= 0, "The work coming up never closes");
   return page.slice(start, end);
 };
 
-/** How a story reads one named service event off the Servicing page. */
-type ReadsOneEvent<Answer> = (
-  world: TicketsWorld,
-  page: string,
-  name: string,
-) => Answer;
-
-/** One service event's own row on the Servicing page, so a date or a number
- * belonging to another event cannot answer for this one. */
-export const rowFor: ReadsOneEvent<string> = (world, page, name) =>
-  tableRowContaining(page, wayInto(world, name), name);
+/** A date or a number from another event must not count for this one. */
+export const rowFor = (world: TicketsWorld, page: string, name: string) =>
+  tableRowContaining(page, `href="${wayInto(world, name)}"`, name);
 
 /** How many service events the page lists, counted by the mark each row
  * carries rather than by any one name appearing. */
 export const eventsListedOn = (page: string): number =>
   page.split(EVENT_ROW).length - 1;
-
-/** Whether the page lists any service event at all. */
-export const anyEventListedOn = (page: string): boolean =>
-  page.includes(EVENT_ROW);
-
-/** How many ways into one service event the page offers. */
-export const waysIntoOn: ReadsOneEvent<number> = (world, page, name) =>
-  page.split(wayInto(world, name)).length - 1;

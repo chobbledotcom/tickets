@@ -106,11 +106,11 @@ describeWithEnv(
     });
 
     it("refuses to release a hold if only its parent or package changed", async () => {
-      const { event, id, listing } = await createServicingHold();
+      const { event, id } = await createServicingHold();
       for (const path of [{ parentListingId: 2 }, { packageGroupId: 3 }]) {
         const revision = servicingStateRevision({
           ...event,
-          bookings: [{ listingId: listing.id, ...path }],
+          bookings: event.bookings.map((booking) => ({ ...booking, ...path })),
         });
         await expect(
           updateServicingEvent(id, { bookings: [], name: "Release" }, revision),
@@ -140,7 +140,7 @@ describeWithEnv(
       for (const outcome of outcomes) {
         if (outcome.status === "rejected") {
           expect(outcome.reason).toMatchObject({
-            name: "ServiceBookingChanged",
+            name: "StaleServicingEditError",
           });
         }
       }

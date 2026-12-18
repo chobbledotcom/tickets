@@ -2,7 +2,7 @@
  * Deletion for attendees.
  */
 
-import { queryAll, withTransaction } from "#db/client.ts";
+import { resultRows, withTransaction } from "#db/client.ts";
 import {
   clearExternalLinksForIdsStatement,
   repointExternalLinksStatement,
@@ -10,6 +10,7 @@ import {
 import { ticketCountSumExpr } from "#db/migrations/schema/listing-aggregates.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
+import { existsOn, records } from "#db/record-table.ts";
 import { inStatement, plus } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
@@ -41,11 +42,6 @@ export const attendeeListingContributionsSql = (
        FROM listing_attendees
       WHERE attendee_id = ${attendeeId}
       GROUP BY listing_id`;
-
-const attendeeListingContributions = (
-  attendeeId: number,
-): Promise<ListingContribution[]> =>
-  queryAll<ListingContribution>(attendeeListingContributionsSql(attendeeId));
 
 const restoreListingContributions = (
   contributions: ListingContribution[],
@@ -138,39 +134,28 @@ export const repointAttendeeDependents = (
   );
 
 /**
- * Delete an attendee and all dependent data tied to the attendee record.
- *
- * The payment rows this destroys are read for live work first, inside the same
- * transaction that removes them. A refund the operator has not finished — or
- * a payment the owner still has to look at — stops the delete instead of
- * disappearing with it. One batch inside the transaction keeps the write lock
- * held for a single round trip however many dependent tables there are.
+ * Only the request that finds the attendee under the write lock can delete it.
+ * The counts must match what the triggers subtract for the deleted lines.
+ * Live payment work stops the delete with {@link PaymentRowsBusyError}.
  */
-const purgeAttendee = (
-  attendeeId: number,
-  contributions: ListingContribution[],
-): Promise<void> =>
-  withTransaction(async (tx) => {
-    await assertRowsFreeToMove(tx, [attendeeId], "delete");
-    await tx.batch([
-      ...attendeeRemovalStatements(sql`${attendeeId}`),
-      ...restoreListingContributions(contributions),
-      deleteFrom(tables.attendees).where({ id: attendeeId }),
-    ]);
-  });
-
-/**
- * Delete an attendee and all its listing links, payments, and answers.
- *
- * Refuses with {@link PaymentRowsBusyError} while one of the attendee's
- * payments is mid-refund or waiting on the owner.
- */
-export const deleteAttendee = async (
+export const deleteAttendee = (
   attendeeId: number,
   { releaseBookings = true }: DeleteAttendeeOptions = {},
-): Promise<void> => {
-  const contributions = releaseBookings
-    ? []
-    : await attendeeListingContributions(attendeeId);
-  await purgeAttendee(attendeeId, contributions);
-};
+): Promise<boolean> =>
+  withTransaction(async (tx) => {
+    if (!(await existsOn(tx, records.attendees.byId(attendeeId)))) return false;
+    await assertRowsFreeToMove(tx, [attendeeId], "delete");
+    const removal = attendeesRemoval(sql`${attendeeId}`);
+    if (!releaseBookings) {
+      const rows = await tx.execute(
+        attendeeListingContributionsSql(attendeeId),
+      );
+      const counts = restoreListingContributions(
+        resultRows<ListingContribution>(rows),
+      );
+      await tx.batch([...removal, ...counts]);
+    } else {
+      await tx.batch(removal);
+    }
+    return true;
+  });

@@ -9,8 +9,10 @@
  */
 
 import * as v from "valibot";
+import type { RecordTarget } from "#db/record-target.ts";
 import { t } from "#i18n";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
@@ -135,4 +137,22 @@ export const readParam = <Value, Code extends string>(
       ? paramFault("repeated", param, "must appear once")
       : paramFault(spec.code, param, spec.apiRule),
   );
+};
+
+/** Report a bad kind before a bad id when both query fields fail. */
+export const apiTargetQuery = <Kind extends string>(
+  kindKey: string,
+  kinds: StringPicklist<Kind>,
+  idKey: string,
+  idRule: string,
+) => {
+  const kindSpec = requiredSingle(kinds, oneOfRule(kinds));
+  const idSpec = requiredSingle(PositiveIntSchema, idRule);
+  return (params: URLSearchParams): Result<RecordTarget<Kind>> => {
+    const kind = readParam(params, kindKey, kindSpec);
+    if (!kind.ok) return errorResult(apiFaultText(kind.error));
+    const id = readParam(params, idKey, idSpec);
+    if (!id.ok) return errorResult(apiFaultText(id.error));
+    return okResult({ id: id.value, kind: kind.value });
+  };
 };

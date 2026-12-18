@@ -27,9 +27,11 @@ import { keymap } from "prosemirror-keymap";
 import {
   defaultMarkdownParser,
   defaultMarkdownSerializer,
+  MarkdownParser,
+  MarkdownSerializer,
   schema,
 } from "prosemirror-markdown";
-import type { Node } from "prosemirror-model";
+import { type Node, type NodeSpec, Schema } from "prosemirror-model";
 import {
   liftListItem,
   sinkListItem,
@@ -37,15 +39,161 @@ import {
 } from "prosemirror-schema-list";
 import { type Command, EditorState, type Transaction } from "prosemirror-state";
 import { range } from "#fp";
+import {
+  bookingShortcode,
+  parseBookingShortcode,
+} from "#shared/booking-embed.ts";
+import {
+  mediaEmbedShortcode,
+  parseMediaEmbedShortcode,
+} from "#shared/media-embed.ts";
 import { requireValue } from "#shared/required-value.ts";
 
+const mediaShortcodeFromNode = (node: Node): string =>
+  mediaEmbedShortcode({
+    aspectRatio: String(node.attrs.aspectRatio),
+    url: String(node.attrs.url),
+  });
+
+const embedAtomSpec = (spec: {
+  readonly attrs: Record<string, Record<string, never>>;
+  readonly domAttrs: (node: Node) => Record<string, string>;
+  readonly getAttrs: (dom: HTMLElement) => Record<string, string | null>;
+  readonly shortcode: (node: Node) => string;
+  readonly tag: string;
+}): NodeSpec => ({
+  atom: true,
+  attrs: spec.attrs,
+  group: "block",
+  parseDOM: [{ getAttrs: spec.getAttrs, tag: spec.tag }],
+  selectable: true,
+  toDOM: (node: Node) => ["div", spec.domAttrs(node), spec.shortcode(node)],
+});
+
+/** CommonMark schema extended with block atom nodes for booking and media
+ * embed shortcodes. */
+export const markdownSchema = new Schema({
+  marks: schema.spec.marks,
+  nodes: schema.spec.nodes
+    .addToEnd(
+      "booking_embed",
+      embedAtomSpec({
+        attrs: { slug: {} },
+        domAttrs: (node) => ({
+          class: "md-booking-embed",
+          "data-booking-embed": String(node.attrs.slug),
+        }),
+        getAttrs: (dom) => ({ slug: dom.getAttribute("data-booking-embed") }),
+        shortcode: (node) => bookingShortcode(String(node.attrs.slug)),
+        tag: "div[data-booking-embed]",
+      }),
+    )
+    .addToEnd(
+      "media_embed",
+      embedAtomSpec({
+        attrs: { aspectRatio: {}, url: {} },
+        domAttrs: (node) => ({
+          class: "md-media-embed",
+          "data-media-aspect-ratio": String(node.attrs.aspectRatio),
+          "data-media-embed-url": String(node.attrs.url),
+        }),
+        getAttrs: (dom) => ({
+          aspectRatio: dom.getAttribute("data-media-aspect-ratio"),
+          url: dom.getAttribute("data-media-embed-url"),
+        }),
+        shortcode: mediaShortcodeFromNode,
+        tag: "div[data-media-embed-url]",
+      }),
+    ),
+});
+
+const requireSchemaEntries = <K extends string, T>(
+  entries: Readonly<Record<string, T>>,
+  kind: string,
+  names: readonly K[],
+): Record<K, T> =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      requireValue(entries[name], `Missing schema ${kind}: ${name}`),
+    ]),
+  ) as Record<K, T>;
+
+/** Typed node types from `markdownSchema`, verified once at module load. */
+export const markdownNodes = requireSchemaEntries(
+  markdownSchema.nodes,
+  "node",
+  [
+    "blockquote",
+    "booking_embed",
+    "bullet_list",
+    "code_block",
+    "doc",
+    "hard_break",
+    "heading",
+    "image",
+    "list_item",
+    "media_embed",
+    "ordered_list",
+    "paragraph",
+  ] as const,
+);
+
+/** Typed mark types from `markdownSchema`, verified once at module load. */
+export const markdownMarks = requireSchemaEntries(
+  markdownSchema.marks,
+  "mark",
+  ["em", "link", "strong"] as const,
+);
+
+const markdownParser = new MarkdownParser(
+  markdownSchema,
+  defaultMarkdownParser.tokenizer,
+  defaultMarkdownParser.tokens,
+);
+
+const markdownSerializer = new MarkdownSerializer(
+  {
+    ...defaultMarkdownSerializer.nodes,
+    booking_embed(state, node) {
+      state.write(bookingShortcode(String(node.attrs.slug)));
+      state.closeBlock(node);
+    },
+    media_embed(state, node) {
+      state.write(mediaShortcodeFromNode(node));
+      state.closeBlock(node);
+    },
+  },
+  defaultMarkdownSerializer.marks,
+);
+
+const toEmbedOrKeep = (child: Node): Node => {
+  if (
+    child.type !== markdownNodes.paragraph ||
+    child.childCount !== 1 ||
+    !child.firstChild?.isText ||
+    child.firstChild.marks.length > 0
+  ) {
+    return child;
+  }
+  const slug = parseBookingShortcode(child.textContent);
+  if (slug !== undefined) return markdownNodes.booking_embed.create({ slug });
+  const media = parseMediaEmbedShortcode(child.textContent);
+  return media === undefined ? child : markdownNodes.media_embed.create(media);
+};
+
 /** Parse markdown text into an editing document. */
-export const parseMarkdown = (text: string): Node =>
-  defaultMarkdownParser.parse(text);
+export const parseMarkdown = (text: string): Node => {
+  const parsed = markdownParser.parse(text);
+  const children = Array.from({ length: parsed.childCount }, (_, index) =>
+    toEmbedOrKeep(parsed.child(index)),
+  );
+  return markdownNodes.doc.create(parsed.attrs, children);
+};
 
 /** Serialize an editing document back to markdown text. */
 export const serializeMarkdown = (doc: Node): string =>
-  defaultMarkdownSerializer.serialize(doc);
+  markdownSerializer.serialize(doc);
 
 /**
  * True when the markdown survives a parse→serialize round trip unchanged
@@ -63,7 +211,7 @@ export const roundTripsCleanly = (text: string): boolean =>
 const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
   dispatch?.(
     state.tr
-      .replaceSelectionWith(schema.nodes.hard_break.create())
+      .replaceSelectionWith(markdownNodes.hard_break.create())
       .scrollIntoView(),
   );
   return true;
@@ -85,8 +233,8 @@ const tightenFreshNestedList = (before: Node, tr: Transaction): Transaction => {
     .reduce((fixed, depth) => {
       const node = $from.node(depth);
       if (
-        node.type !== schema.nodes.bullet_list &&
-        node.type !== schema.nodes.ordered_list
+        node.type !== markdownNodes.bullet_list &&
+        node.type !== markdownNodes.ordered_list
       ) {
         return fixed;
       }
@@ -106,8 +254,8 @@ const tightenFreshNestedList = (before: Node, tr: Transaction): Transaction => {
  * own transaction.
  */
 const sinkListItemTight = (): Command => (state, dispatch) => {
-  if (!dispatch) return sinkListItem(schema.nodes.list_item)(state);
-  const ok = sinkListItem(schema.nodes.list_item)(state, (tr: Transaction) => {
+  if (!dispatch) return sinkListItem(markdownNodes.list_item)(state);
+  const ok = sinkListItem(markdownNodes.list_item)(state, (tr: Transaction) => {
     dispatch(tightenFreshNestedList(state.doc, tr));
   });
   return ok;
@@ -120,14 +268,14 @@ const sinkListItemTight = (): Command => (state, dispatch) => {
  */
 export const editorKeymap = (): Record<string, Command> => ({
   Backspace: undoInputRule,
-  Enter: splitListItem(schema.nodes.list_item),
-  "Mod-b": toggleMark(schema.marks.strong),
-  "Mod-i": toggleMark(schema.marks.em),
+  Enter: splitListItem(markdownNodes.list_item),
+  "Mod-b": toggleMark(markdownMarks.strong),
+  "Mod-i": toggleMark(markdownMarks.em),
   "Mod-y": redo,
   "Mod-z": undo,
   "Shift-Enter": insertHardBreak,
   "Shift-Mod-z": redo,
-  "Shift-Tab": liftListItem(schema.nodes.list_item),
+  "Shift-Tab": liftListItem(markdownNodes.list_item),
   Tab: sinkListItemTight(),
 });
 
@@ -138,11 +286,14 @@ const linkRule = (): InputRule =>
     state.tr.replaceWith(
       start,
       end,
-      schema.text(requireValue(match[1], "Link rule matched without text"), [
-        schema.marks.link.create({
-          href: requireValue(match[2], "Link rule matched without URL"),
-        }),
-      ]),
+      markdownSchema.text(
+        requireValue(match[1], "Link rule matched without text"),
+        [
+          markdownMarks.link.create({
+            href: requireValue(match[2], "Link rule matched without URL"),
+          }),
+        ],
+      ),
     ),
   );
 
@@ -151,18 +302,18 @@ export const editorInputRules = (): InputRule[] => [
   // The markdown schema defaults new lists to `tight: false`, which the
   // serializer writes out with a blank line between the items. Lists the
   // user builds by typing stay tight.
-  wrappingInputRule(/^\s*([-+*])\s$/, schema.nodes.bullet_list, () => ({
+  wrappingInputRule(/^\s*([-+*])\s$/, markdownNodes.bullet_list, () => ({
     tight: true,
   })),
-  wrappingInputRule(/^(\d+)\.\s$/, schema.nodes.ordered_list, (match) => ({
+  wrappingInputRule(/^(\d+)\.\s$/, markdownNodes.ordered_list, (match) => ({
     order: Number(match[1]),
     tight: true,
   })),
-  wrappingInputRule(/^\s*>\s$/, schema.nodes.blockquote),
-  textblockTypeInputRule(/^(#{1,6})\s$/, schema.nodes.heading, (match) => ({
+  wrappingInputRule(/^\s*>\s$/, markdownNodes.blockquote),
+  textblockTypeInputRule(/^(#{1,6})\s$/, markdownNodes.heading, (match) => ({
     level: requireValue(match[1], "Heading rule matched without hashes").length,
   })),
-  textblockTypeInputRule(/^```$/, schema.nodes.code_block),
+  textblockTypeInputRule(/^```$/, markdownNodes.code_block),
   linkRule(),
 ];
 

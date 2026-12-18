@@ -20,7 +20,6 @@ import type {
 import {
   applyAttendeeAtomicEdit,
   buildAttendeeEditBatch,
-  type ExistingLine,
   existingByKeyMap,
   lineKeyFromBooking,
   loadExistingLines,
@@ -266,7 +265,7 @@ const commitAtomicEdit = async (
   fixture: GuardFixture,
   pii: AttendeePii,
   desired: DesiredListingLine[],
-  existingLines?: readonly ExistingLine[],
+  existingByKey: ReadonlyMap<string, StoredBooking>,
 ): GuardResult => {
   const res = await applyAttendeeAtomicEdit(
     fixture.a1.attendeeId,
@@ -274,32 +273,26 @@ const commitAtomicEdit = async (
     desired,
     {
       allowOverbook: true,
-      existingLines,
+      existingByKey,
     },
   );
   return res.success ? okResult(res) : errorResult(res.reason);
 };
 
+const loadA1Edit = async (fixture: GuardFixture) => {
+  const existing = await loadExistingLines(fixture.a1.attendeeId);
+  return {
+    existingByKey: existingByKeyMap(existing),
+    live: requireValue(existing[0], "Missing A1 booking row").booking,
+  };
+};
+
 const editLiveA1 = async (
   fixture: GuardFixture,
   desiredFor: (live: StoredBooking) => DesiredListingLine[],
-): GuardResult =>
-  commitAtomicEdit(fixture, a1Pii, desiredFor(await liveA1Snapshot(fixture)));
-
-const reconcileStaleEdit = async (fixture: GuardFixture, quantity: number) => {
-  const stale = staleSnapshotOf(fixture);
-  const listing = requireValue(
-    await getListingWithCount(fixture.listingId),
-    "Missing guard listing",
-  );
-  const existing = await loadExistingLines(fixture.a1.attendeeId);
-  const [liveLine] = existing;
-  const live = requireValue(liveLine, "Missing A1 booking row").booking;
-  return reconcileEditLines(
-    reviewedEditForm(stale, listing, live, quantity),
-    existingByKeyMap(existing),
-    resolveSharedDates(existing.map((e) => e.booking)),
-  );
+): GuardResult => {
+  const { live, existingByKey } = await loadA1Edit(fixture);
+  return commitAtomicEdit(fixture, a1Pii, desiredFor(live), existingByKey);
 };
 
 const runReconciled = async (
@@ -307,14 +300,27 @@ const runReconciled = async (
   quantity: number,
   commit: boolean,
 ): GuardResult => {
-  const reconciled = await reconcileStaleEdit(fixture, quantity);
+  const stale = staleSnapshotOf(fixture);
+  const listing = requireValue(
+    await getListingWithCount(fixture.listingId),
+    "Missing guard listing",
+  );
+  const { live, existingByKey } = await loadA1Edit(fixture);
+  const reconciled = reconcileEditLines(
+    reviewedEditForm(stale, listing, live, quantity),
+    existingByKey,
+    resolveSharedDates(
+      [...existingByKey.values()],
+      new Map([[listing.id, listing.listingType]]),
+    ),
+  );
   if (!reconciled.ok) return errorResult("conflict");
   if (!commit) return errorResult("apply");
   return commitAtomicEdit(
     fixture,
     { ...a1Pii, name: "Alice Corrected" },
     reconciled.desired,
-    reconciled.existingLines,
+    existingByKey,
   );
 };
 

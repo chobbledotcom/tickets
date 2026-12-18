@@ -1,6 +1,7 @@
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type RowOnList,
   rowsOnList,
@@ -320,13 +321,11 @@ export const adminPageHtmlAt = async (
 ): Promise<string> => (await openAdminPage(world, path)).currentHtml;
 
 /** The marker can be on the article itself or on its heading. */
-export const articleOutOf = (page: PageScope, markerId: string): string => {
-  const article = pageRoot(page)
-    .querySelector(`#${markerId}`)
-    ?.closest("article");
-  if (!article) throw new Error(`the page renders no ${markerId}`);
-  return article.outerHTML;
-};
+export const articleOutOf = (page: PageScope, markerId: string): string =>
+  requireValue(
+    pageRoot(page).querySelector(`#${markerId}`)?.closest("article"),
+    `the page renders no ${markerId}`,
+  ).outerHTML;
 
 /** The first capture of a match, or a loud failure naming what was missing. */
 export const requireGroup = (
@@ -334,7 +333,7 @@ export const requireGroup = (
   what: string,
 ): string => {
   const value = match?.[1];
-  if (!value) throw new Error(what);
+  assert(value, what);
   return value;
 };
 
@@ -427,10 +426,10 @@ export const opensListAtRow =
   (listPath: string, wayIn: RegExp): OpensAtOneRow =>
   async (world, name) => {
     const browser = await openAdminPage(world, listPath);
-    const found = rowsOnList(browser.page, wayIn).find(
-      (row) => row.name === name,
+    const found = requireValue(
+      rowsOnList(browser.page, wayIn).find((row) => row.name === name),
+      `The list offers no row named "${name}"`,
     );
-    if (!found) throw new Error(`The list offers no row named "${name}"`);
     return { ...found, browser };
   };
 
@@ -484,8 +483,8 @@ export const tableRowContaining = (
   page: PageScope,
   address: string,
   label: string,
-): string => {
-  const row = pageRoot(page).querySelector(`tr a[${address}]`)?.closest("tr");
-  if (!row) throw new Error(`The list does not offer "${label}"`);
-  return row.outerHTML;
-};
+): string =>
+  requireValue(
+    pageRoot(page).querySelector(`tr a[${address}]`)?.closest("tr"),
+    `The list does not offer "${label}"`,
+  ).outerHTML;
